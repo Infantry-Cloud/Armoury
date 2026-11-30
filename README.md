@@ -19,6 +19,8 @@ Agents: read `AGENTS.md` first.
 ```sh
 mise install
 cp mise.local.toml.example mise.local.toml   # then fill in the three site values
+# jj has no hooks: `jj push` runs the fast checks before it pushes (once per machine).
+jj config set --user aliases.push '["util", "exec", "--", "mise", "run", "push", "--"]'
 ```
 
 `mise.local.toml` is untracked and holds `ARMOURY_OKTETO_CONTEXT` (your Okteto context),
@@ -39,6 +41,7 @@ your current Okteto or kube context.
 | `mise run ci` | The CI tiers in CI order: `ci:fast`, `ci:cluster`, `ci:e2e`. Stops at the first failing tier. |
 | `mise run ci:contracts` | Binds the JUnit reports of a run to their story contracts and validates every contract against them. After `mise run ci` it reads `$TMPDIR/armoury-check` as a local preview; only a CI run is delivery evidence. |
 | `mise run ci:e2e` | Deploys the working tree into a fresh `armoury-ci-<suffix>` namespace, prints the namespace and base URL, runs the smoke test with `okteto test` and deletes the namespace (also on failure or Ctrl-C). |
+| `jj push --bookmark <name>` | Pre-push gate (`mise run push`): the fast-tier checks without `contracts`, then `jj git push` of the named bookmarks. Refuses `--all`, `--tracked` and `--deleted`. |
 | `mise run renovate` | Renovate dry run: lists every dependency it would keep up to date; changes nothing. |
 
 ## CI

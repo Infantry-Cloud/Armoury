@@ -73,4 +73,5 @@ If the loop is unhealthy, fix it before writing code.
 
 Use jj, never git. Agents run `jj new` and `jj describe`, and may set and push any bookmark except
 `main` (forward moves only, no force or deletes; see `_bmad/custom/jj-vcs.md`). Only the user moves or
-pushes `main`. There is no `CLAUDE.md`; this file is the agent context.
+pushes `main`. Push with `jj push --bookmark <name>`: jj has no hooks, so this alias (README "Init")
+runs the fast checks first. There is no `CLAUDE.md`; this file is the agent context.
