@@ -7,6 +7,10 @@
 		"helpers:pinGitHubActionDigests"
 	],
 	"rangeStrategy": "pin",
+	"timezone": "Europe/London",
+	"schedule": ["before 6am on monday"],
+	"prConcurrentLimit": 3,
+	"prHourlyLimit": 2,
 	"ignorePaths": [
 		"**/node_modules/**",
 		"control-plane/src/httpapi/server/generated/**",
@@ -55,6 +59,11 @@
 			"description": "Cargo requirements stay `=x.y.z`",
 			"matchManagers": ["cargo"],
 			"rangeStrategy": "replace"
+		},
+		{
+			"description": "One weekly pull request for every non-major update; each runs the full CI on the ARC runners",
+			"matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+			"groupName": "non-major dependencies"
 		},
 		{
 			"description": "The generator image must stay in step with the committed generated code; bump with mise run gen:api",
