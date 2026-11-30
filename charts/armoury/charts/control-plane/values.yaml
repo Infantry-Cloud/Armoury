@@ -3,8 +3,6 @@ image:
   ref: ""
   pullPolicy: IfNotPresent
 
-replicas: 1
-
 service:
   type: ClusterIP
   port: 8080

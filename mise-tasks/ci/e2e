@@ -44,7 +44,8 @@ fi
 
 echo "ci:e2e: namespace $namespace"
 echo "ci:e2e: base URL http://armoury-control-plane.$namespace.svc.cluster.local:8080"
-rm -rf web/test-results
+# Remove only this task's stale report: the rest of web/test-results is local Playwright output.
+rm -f web/test-results/e2e.xml
 status=0
 okteto test e2e "${okteto_flags[@]}" --namespace "$namespace" --timeout 15m || status=$?
 # okteto test returns the report into the workspace; move it out for the contract step.

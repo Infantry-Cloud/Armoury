@@ -226,6 +226,7 @@ Nothing exists yet except the files marked EXISTING.
 ## Implementation Notes
 
 - Implementation session: a2f4088c-aed1-43be-bfff-1af12c5f041b
+- Implementation session: 2ef36343-930a-4e4d-a1ce-764435374334 (test review H4 fix, change `roqpuyym`)
 - Implementation stage: change `ttwsqvwx`, baseline `52e5b8e6a2e7f62197df63c653fb5756f0dcf637` (`mztrkprp`, approval change r1).
 - Historical (superseded by the 2026-11-20 notes below): Environment (2026-11-19): macOS arm64, no Okteto context (`okteto context list`: "Your context is not set"; no `~/.okteto/context`), no `mise.local.toml`. The assumption "Before T3, T4 and T9: a working Okteto context" is unmet, so no cluster-tier check (`api`, `test-db`, `test-tasks-cluster`, `ci:e2e`, `dev`, image builds) has run. T3, T4, T7, T9 and T13 stay unticked until their checks run.
 - Evidence files: `_bmad-output/implementation-artifacts/evidence/1-1/`. Locked tests: only skip markers removed; `validate_story_contract.py lock` reproduces all eight lock digests; `validate --phase approved` VALID.
@@ -274,6 +275,12 @@ Test Architect inputs for VAL-11 (2026-11-26, `evidence/1-1/val-11-defect-and-pr
 Test Architect inputs for VAL-12 (2026-11-30, `evidence/1-1/val-12-publish.md`): `build.yml` run 46441971871 on `main` (`3b676d55`) built both images through `okteto build` on the `armoury-arc` runner, packaged `armoury-0.1.0.tgz` and published; each GHCR digest (`crane digest`) equals its built digest. Run 45882720052 on `develop` skipped `publish`.
 
 Test Architect inputs for VAL-9 (2026-11-20): `val-9-dev.log` (`mise run dev`: `okteto up` built and deployed, forward 8080, `cargo watch` running; a temporary string edit in `control-plane/src/main.rs`, reverted afterwards, recompiled only `armoury v0.1.0` in 2.04 s); `val-9-pod-images.log` (both Pods run `registry.okteto.lab.danielbooth.cloud/...@sha256:` images, the control plane as `armoury-control-plane-dev`); `val-9-pgrep.log` (none of the eight processes running); `localhost:8080` served the SPA and `/api/v1/healthz` `{"status":"ok"}`. The restart-and-edit-again step is not recorded. Also `val-18-renovate-dry-run.log` (local platform, `--dry-run=lookup`, no token: 16 package files, 133 dependencies across cargo, dockerfile, github-actions, helmv3, kubernetes, mise, npm and the Okteto regex manager).
+
+Test review fixes (2026-11-30, change `roqpuyym`, implementation session `2ef36343-…`; test review report `_bmad-output/test-artifacts/test-reviews/test-review-1-1-monorepo-scaffold-with-an-aggregate-local-gate-and-ci.md`):
+
+- H4: `ci/e2e` removed the whole `web/test-results` in the checkout, also when VAL-15 ran it with shims. It now removes only `web/test-results/e2e.xml`. No locked test changed. `h4-fix-verify.log` (sentinel kept, `check:test-tasks` 6/6) and `h4-fix-ci-e2e.log` (`ci:e2e` exit 0, report moved out, sentinel kept).
+- VAL-9 restart defect: after a stop, `mise run dev` failed in `helm upgrade` (`conflict with "okteto" ... .spec.replicas`), because `okteto up` leaves dev mode active. The control-plane chart no longer sets `replicas` (default 1). Candidate PASS for VAL-9: `val-9-restart.md` (two restarts with dev mode active, each first edit compiles only `armoury`). Fresh install: `chart-replicas-fix-ci-e2e.log` (exit 0).
+- Gate: `fix-roqpuyym-check-fast.log` (exit 0) and `fix-roqpuyym-check-full.log` (`mise run check` exit 0 in 9 m 36 s).
 
 ### Decisions and deviations for review
 

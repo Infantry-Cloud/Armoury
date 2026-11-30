@@ -1,0 +1,23 @@
+# H4 fix verification, change roqpuyym, 2026-11-30T15:37:41Z
+## sentinel: web/test-results/sentinel.txt, then node --test mise-tasks/cluster-context.test.mjs
+# tests 1
+# pass 1
+# fail 0
+web/test-results after run: sentinel.txt
+## mise run check:test-tasks
+[check:test-tasks] $ ~/projects/home/armoury/mise-tasks/check/test-tasks
+✔ AC-3 check runs every step in tier order and stops at the first failure (3145.084083ms)
+✔ VAL-5 pins check rejects floating references (1466.164792ms)
+✔ AC-11 ci:build builds both images in the explicit context and outputs their digests (759.309417ms)
+✔ VAL-16 mise run ci runs the CI tiers in order and stops at the first failure (349.719167ms)
+✔ AC-10 ci-gate passes only when every needed job succeeded (381.286417ms)
+✔ VAL-15 cluster tasks require and pass an explicit Okteto and kube context (3085.727334ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3226.707875
+exit=0

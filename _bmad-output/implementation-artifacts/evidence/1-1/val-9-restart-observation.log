@@ -1,0 +1,210 @@
+== 2026-11-30T15:42:14Z VAL-9 start; jj change roqpuyym; pgrep before:
+none docker
+none dockerd
+none podman
+none containerd
+none colima
+none kind
+none postgres
+none buildkitd
+== 2026-11-30T15:42:14Z started mise run dev (pid 92846), log _bmad-output/implementation-artifacts/evidence/1-1/val-9-run1-dev.log
+== 2026-11-30T15:46:36Z healthz ready
+== 2026-11-30T15:46:36Z Pod images (kubectl --context $ARMOURY_KUBE_CONTEXT -n $ARMOURY_NAMESPACE):
+armoury-agent-c4c48f975-pfcsz registry.okteto.lab.danielbooth.cloud/danielboothcloud/armoury-agent@sha256:132718a669461c370ae6850397524a24e7c4e2d8087d35f5f885f93b6d055868
+armoury-control-plane-okteto-5b58cd9777-8jrrx registry.okteto.lab.danielbooth.cloud/danielboothcloud/armoury-control-plane-dev@sha256:a3540b4c450f0978acdab73f00ae7c6f14a57ac4833d501603c84826eeae8ea9
+== 2026-11-30T15:46:40Z GET / (one origin):
+status 200 type text/html
+<title>Armoury</title>
+== 2026-11-30T15:46:40Z GET /api/v1/healthz:
+{"status":"ok"}
+== 2026-11-30T15:46:40Z edited control-plane/src/main.rs: message now 'control plane listening (val-9 edit 1)'
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+tail: illegal offset -- +   17111: Invalid argument
+== 2026-11-30T15:54:12Z rebuild output after edit 'val-9 edit 1' (Compiling lines and the new message):
+tail: illegal offset -- +   17111: Invalid argument
+== 2026-11-30T15:54:12Z reverted control-plane/src/main.rs
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+tail: illegal offset -- +   18565: Invalid argument
+{"status":"ok"}
+== 2026-11-30T16:01:50Z sent SIGTERM to okteto up
+== 2026-11-30T16:01:52Z okteto up stopped
+== 2026-11-30T16:01:52Z control-plane Pod after stop:
+armoury-agent-c4c48f975-pfcsz Running registry.okteto.lab.danielbooth.cloud/danielboothcloud/armoury-agent@sha256:132718a669461c370ae6850397524a24e7c4e2d8087d35f5f885f93b6d055868
+armoury-control-plane-okteto-5b58cd9777-8jrrx Running registry.okteto.lab.danielbooth.cloud/danielboothcloud/armoury-control-plane-dev@sha256:a3540b4c450f0978acdab73f00ae7c6f14a57ac4833d501603c84826eeae8ea9
+== 2026-11-30T16:01:57Z started mise run dev (pid 24005), log _bmad-output/implementation-artifacts/evidence/1-1/val-9-run2-dev.log

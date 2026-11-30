@@ -406,6 +406,17 @@ Green automation alone is not approval. VAL-9 and VAL-18 lack required evidence,
 
 ---
 
+## Addendum: fixes after this review (2026-11-30, change `roqpuyym`)
+
+The score and verdict above describe the reviewed state and do not change. Code Review must confirm these items.
+
+- **H4 fixed in the task, not the locked test.** `mise-tasks/ci/e2e` now removes only `web/test-results/e2e.xml`. The sentinel check keeps the file (`h4-fix-verify.log`), and a real `ci:e2e` passes (`h4-fix-ci-e2e.log`).
+- **VAL-9 found a defect.** After a stop, the restart of `mise run dev` failed with a Helm conflict on `.spec.replicas`. The control-plane chart no longer sets `replicas`. Two restarts then passed, and each first edit compiled only `armoury` (`val-9-restart.md`). VAL-9 candidate: PASS.
+- **Gate after the fixes:** `mise run check` exit 0 (`fix-roqpuyym-check-full.log`); a fresh install passes `ci:e2e` (`chart-replicas-fix-ci-e2e.log`).
+- **VAL-18 is still INCOMPLETE.** It needs a `RENOVATE_TOKEN` secret and a registered `renovate.yml`.
+
+---
+
 ## Appendix
 
 ### Violation Summary by Location

@@ -6,7 +6,7 @@ metadata:
   labels:
     {{- include "control-plane.labels" . | nindent 4 }}
 spec:
-  replicas: {{ .Values.replicas }}
+  {{- /* NOTE: no `replicas` (default 1): `okteto up` scales this to 0, and Helm must not reclaim it on redeploy. */}}
   selector:
     matchLabels:
       {{- include "control-plane.selectorLabels" . | nindent 6 }}
