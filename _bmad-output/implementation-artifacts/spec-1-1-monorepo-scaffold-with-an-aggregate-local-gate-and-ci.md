@@ -181,7 +181,7 @@ Nothing exists yet except the files marked EXISTING.
 - [x] T11 `AGENTS.md`, `README.md` -- rules, layout, PROC3, commands, Okteto prerequisites -- AC-12 via VAL-13
 - [x] T12 every task that calls `okteto` or `kubectl` -- explicit-context guard, activated by its test -- AC-14 via VAL-15
 - [x] T13 `mise-tasks/check/codeql`, `.github/codeql/codeql-config.yml` -- CodeQL cluster-tier step with reasoned dismissals -- AC-3, AC-16 via VAL-1, VAL-17
-- [ ] T14 `mise-tasks/renovate`, `renovate.json` -- Renovate dry-run task; remove `.github/workflows/renovate.yml` (r3) -- AC-17 via VAL-18
+- [x] T14 `mise-tasks/renovate`, `renovate.json` -- Renovate dry-run task; remove `.github/workflows/renovate.yml` (r3) -- AC-17 via VAL-18
 
 ## Contract Approval
 
@@ -281,6 +281,8 @@ Test review fixes (2026-11-30, change `roqpuyym`, implementation session `2ef363
 - H4: `ci/e2e` removed the whole `web/test-results` in the checkout, also when VAL-15 ran it with shims. It now removes only `web/test-results/e2e.xml`. No locked test changed. `h4-fix-verify.log` (sentinel kept, `check:test-tasks` 6/6) and `h4-fix-ci-e2e.log` (`ci:e2e` exit 0, report moved out, sentinel kept).
 - VAL-9 restart defect: after a stop, `mise run dev` failed in `helm upgrade` (`conflict with "okteto" ... .spec.replicas`), because `okteto up` leaves dev mode active. The control-plane chart no longer sets `replicas` (default 1). Candidate PASS for VAL-9: `val-9-restart.md` (two restarts with dev mode active, each first edit compiles only `armoury`). Fresh install: `chart-replicas-fix-ci-e2e.log` (exit 0).
 - Gate: `fix-roqpuyym-check-fast.log` (exit 0) and `fix-roqpuyym-check-full.log` (`mise run check` exit 0 in 9 m 36 s).
+
+Correct Course r3 implementation (2026-11-30, change `vvsquvyq`, implementation session `2ef36343-…`): deleted `.github/workflows/renovate.yml`; `mise-tasks/renovate` is always a token-free dry run; `README.md` and `AGENTS.md` name the Mend Renovate app. Approved-phase validation with `--require-jj`: VALID. `val-18-r3-dry-run.log` (exit 0, 21 package files, 143 deps, no new `renovate/` branch) and `r3-check-full.log` (`mise run check` exit 0 in 12 m 3 s). Test Architect inputs for VAL-18: app `renovate` installed on Infantry-Cloud (all repositories, 2026-11-30T16:46Z); Dependency Dashboard issue #4; pull requests #2 (rust base image digest) and #3 (node base image digest) keep tag plus `@sha256:`; their `fast` jobs passed and `build.yml` run 46466710664 for #2 passed; the `cluster`/`e2e` runs were still queued on `armoury-arc` at 17:43Z. Scheduled run 46468297785 of the old `renovate.yml` failed without a token; this change removes the workflow.
 
 ### Decisions and deviations for review
 

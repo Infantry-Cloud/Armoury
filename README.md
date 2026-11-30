@@ -53,12 +53,15 @@ GitHub Actions only installs mise and runs one task per job (`.github/workflows/
   `ci:publish` on `main` copies both images by digest to `ghcr.io/<owner>/armoury-control-plane`
   and `ghcr.io/<owner>/armoury-agent`.
 - `preview-cleanup.yml`: destroys the preview of a closed same-repository pull request.
-- `renovate.yml`: weekly and on demand, Renovate opens pull requests that keep every pin exact.
+
+Dependency updates come from the Mend Renovate GitHub App, not from a workflow. It reads
+`renovate.json` and opens pull requests that keep every pin exact; they run CI like any
+same-repository pull request. `mise run renovate` previews it locally as a dry run.
 
 Repository setup (outside this repository): an ARC scale set named `armoury-arc` for the
 Infantry-Cloud organisation (GitOps `devops/arc`) whose runners provide `ARMOURY_OKTETO_CONTEXT`,
 `ARMOURY_KUBE_CONTEXT`, `ARMOURY_NAMESPACE` and an Okteto identity; Okteto access to the repository
-for previews; the `RENOVATE_TOKEN` secret; workflow approval required for all external
+for previews; the Mend Renovate app (Renovate Only, Interactive mode); workflow approval required for all external
 contributors on every public Infantry-Cloud repository, because any of them can use these runners.
 
 ## Licence

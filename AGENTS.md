@@ -23,7 +23,7 @@ web/                       SvelteKit SPA (adapter-static, SSR off), Tailwind v4,
 charts/armoury/            umbrella chart; charts/control-plane and charts/agent subcharts
 okteto.yaml                Okteto build, deploy, dev container and e2e test container
 mise.toml, mise-tasks/     pinned tools and every task (gate steps, CI tiers, dev loop)
-.github/workflows/         ci.yml, build.yml, preview-cleanup.yml, renovate.yml (mise tasks only)
+.github/workflows/         ci.yml, build.yml, preview-cleanup.yml (mise tasks only)
 ```
 
 ## Locality of Behaviour (ARCH25)
