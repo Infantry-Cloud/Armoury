@@ -404,7 +404,6 @@ armoury/
 ├── .github/workflows/
 │   ├── ci.yml                    # mise run ci:<tier> only (fast on hosted; cluster, e2e on ARC)
 │   ├── build.yml                 # mise run ci:build; ci:publish to ghcr.io by digest on main
-│   ├── renovate.yml              # scheduled: mise run renovate
 │   ├── release.yml               # reuse built digests; SLSA provenance, cosign-sign images/charts and the CLI (NFR7)
 │   └── bundles.yml               # scheduled (daily): build, KMS-sign and attest Armoury-published feed bundles (Story 10.2)
 ├── action/                       # GitHub Action for `armoury scan` (FR31), released with the CLI version tags

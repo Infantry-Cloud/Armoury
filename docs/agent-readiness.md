@@ -143,8 +143,8 @@ and prints the failing step name. Story 1.1 builds the product steps; phase 3 ad
 
 `mise run check:fast` runs only the fast tier. It is for iteration and the fork-PR CI tier,
 never for handoff. `mise run e2e` runs Playwright against an Okteto deployment.
-`mise run renovate` is a task, not a gate step: it runs in dry-run mode unless
-`RENOVATE_DRY_RUN=false` (set only by the scheduled workflow).
+`mise run renovate` is a task, not a gate step: it is always a token-free dry run. The Mend
+Renovate GitHub App, installed outside this repository, opens the update pull requests (r3).
 
 `mise run ci` runs the CI tiers in CI order on the workstation: `ci:fast`, `ci:cluster`, `ci:e2e`.
 `ci:e2e` deploys an Okteto preview (`okteto preview deploy pr-<n>`) for a pull request in CI, or
@@ -278,7 +278,6 @@ overwrites another. Every mechanical VAL must appear in a report that reaches `c
 | `build.yml` | `build` | ARC | push | `mise run ci:build` (`okteto build`, chart package); image digests as job outputs |
 | `build.yml` | `publish` | ARC | push to `main`; needs `build` | `mise run ci:publish` (`crane` copy to GHCR by digest); only job with `packages: write` |
 | `preview-cleanup.yml` | `preview-destroy` | ARC | same-repo PR closed | `mise run ci:preview-destroy` |
-| `renovate.yml` | `renovate` | hosted | schedule; manual dispatch | `RENOVATE_DRY_RUN=false mise run renovate` |
 
 All workflows set top-level `permissions: contents: read`. Only the `main` image push job gets
 `packages: write`. Actions are pinned by 40-character SHA. The `main` ruleset requires `ci-gate`.
@@ -469,7 +468,7 @@ deterministic check for it at the next RV.
 
 1. Fast-tier checks: `check/lob`, `check/workflows`, `check/secrets`, `deny.toml`, workspace lints, `.pi/readiness.rules.json`.
 2. JUnit adapter `mise-tasks/ci/junit-contract`, `check/contracts` and `ci:contracts`; the report uploads and the `contracts` job in `ci.yml` (SD-6).
-3. ARC scale set and runner group (external Okteto identity, public repositories allowed). `ci.yml`, `check/codeql` and `renovate.yml` moved to Story 1.1 (OQ-7).
+3. ARC scale set and runner group (external Okteto identity, public repositories allowed). `ci.yml`, `check/codeql` and Renovate moved to Story 1.1 (OQ-7); `renovate.yml` was replaced by the Mend Renovate app (Story 1.1 r3).
 4. GitHub MCP (`actions`, read-only) in `.mcp.json` and `.pi/mcp.json`.
 5. `SECURITY.md`; `CODEOWNERS`. Renovate and `mise.local.toml.example` moved to Story 1.1 (OQ-7).
 6. Rehearse L2, L4, L5, L9, L10, L13 and L16; prove the contract step; fresh-clone and Pi discovery checks.
