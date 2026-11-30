@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-#MISE description="Aggregate gate: fast tier, then cluster tier (api, test-db, test-tasks-cluster, codeql). The handoff gate."
+#MISE description="Aggregate gate: fast tier, then cluster tier (api, test-db, test-tasks-cluster, codeql), then contracts. The handoff gate."
 set -uo pipefail
 steps="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-"$steps/fast" || exit 1
-for step in api test-db test-tasks-cluster codeql; do
+# `contracts` runs last, so every report is written before an open story obligation stops the gate.
+for step in pins rust test-rust web chart test-tasks api test-db test-tasks-cluster codeql contracts; do
   echo "==> check:$step"
   if ! "$steps/$step"; then
     echo "check: FAILED at step '$step' (rerun it with: mise run check:$step)" >&2

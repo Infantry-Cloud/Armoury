@@ -11,6 +11,9 @@ helm = "4.3.1"
 kubectl = "1.37.2"
 actionlint = "1.7.12"
 node = "26.13.1"
+# The contract validator and the JUnit adapter (`_bmad/custom/scripts`, `mise-tasks/ci/junit-contract`).
+python = "3.14.10"
+uv = "0.13.10"
 "npm:renovate" = { version = "44.236.3", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] }
 rust = { version = "1.100.0", components = "rustfmt,clippy", profile = "minimal" }
 "aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"

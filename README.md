@@ -31,12 +31,13 @@ your current Okteto or kube context.
 | Command | What it does |
 | --- | --- |
 | `mise run dev` | Dev loop: `okteto up` builds both images on Okteto, deploys the chart into your namespace and runs the control plane with `cargo watch`; the UI and API are on `http://localhost:8080`. Keep it running while you work. |
-| `mise run check` | The handoff gate. Fast tier: `pins`, `rust`, `test-rust`, `web`, `chart`, `test-tasks`. Cluster tier: `api`, `test-db`, `test-tasks-cluster`, `codeql`. Stops at the first failing step and names it. |
-| `mise run check:fast` | Only the fast tier, for iteration. Needs no Okteto or kube context. |
+| `mise run check` | The handoff gate. Fast tier: `pins`, `rust`, `test-rust`, `web`, `chart`, `test-tasks`. Cluster tier: `api`, `test-db`, `test-tasks-cluster`, `codeql`. Then `contracts` (every story contract at the phase it has reached). Stops at the first failing step and names it. |
+| `mise run check:fast` | Only the fast tier and `contracts`, for iteration. Needs no Okteto or kube context. |
 | `mise run check:<step>` | One gate step, for example `mise run check:web`. |
 | `mise run e2e` | Playwright smoke test against `http://localhost:8080` (override with `ARMOURY_E2E_BASE_URL`). Fails when nothing is reachable. |
 | `mise run gen:api` | Regenerates the Rust server types (openapi-generator in an `okteto test` container) and the TS types from `api/openapi.yaml`. Never edit generated code. |
 | `mise run ci` | The CI tiers in CI order: `ci:fast`, `ci:cluster`, `ci:e2e`. Stops at the first failing tier. |
+| `mise run ci:contracts` | Binds the JUnit reports of a run to their story contracts and validates every contract against them. After `mise run ci` it reads `$TMPDIR/armoury-check` as a local preview; only a CI run is delivery evidence. |
 | `mise run ci:e2e` | Deploys the working tree into a fresh `armoury-ci-<suffix>` namespace, prints the namespace and base URL, runs the smoke test with `okteto test` and deletes the namespace (also on failure or Ctrl-C). |
 | `mise run renovate` | Renovate dry run: lists every dependency it would keep up to date; changes nothing. |
 
@@ -47,7 +48,9 @@ GitHub Actions only installs mise and runs one task per job (`.github/workflows/
 - `ci.yml`: `fast` (`ci:fast`, hosted, every event); `cluster` (`ci:cluster`) and `e2e`
   (`ci:e2e`; for a pull request, the Okteto preview `pr-<n>`) on ARC runners for pushes and
   same-repository pull requests only. Pushes run `ci.yml` only on `main` and `develop`; other
-  branches get CI through their pull request; `ci-gate` always runs and fails unless every job succeeded.
+  branches get CI through their pull request. `cluster` and `e2e` upload their JUnit reports, and
+  `contracts` (hosted) checks them against every story contract (`ci:contracts`); `ci-gate` always
+  runs and fails unless every job succeeded.
   A fork pull request therefore never passes `ci-gate`: a maintainer pushes its commits to a
   branch of this repository to run the cluster tiers.
 - `build.yml`: `ci:build` on every push (images with `okteto build`, chart with `helm package`);

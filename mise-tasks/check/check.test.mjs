@@ -1,4 +1,4 @@
-// AC-3/AC-4: `check` runs the fast tier then the cluster tier in order, stops at the first failing step and names it.
+// AC-3/AC-4: `check` runs the fast tier then the cluster tier in order, ends with contracts, stops at the first failing step and names it.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 
 const FAST = ['pins', 'rust', 'test-rust', 'web', 'chart', 'test-tasks'];
 const CLUSTER = ['api', 'test-db', 'test-tasks-cluster', 'codeql'];
+// AR phase 3: the contract validator ends each tier.
+const LAST = 'contracts';
 
 // A copy of the two runners next to shim steps that record their name and fail when named in CHECK_FAIL.
 function stepsDir(dir) {
@@ -16,7 +18,7 @@ function stepsDir(dir) {
 		copyFileSync(fileURLToPath(new URL(`./${runner}`, import.meta.url)), join(dir, runner));
 		chmodSync(join(dir, runner), 0o755);
 	}
-	for (const step of [...FAST, ...CLUSTER]) {
+	for (const step of [...FAST, ...CLUSTER, LAST]) {
 		writeFileSync(join(dir, step), `#!/bin/sh\necho ${step} >> "$CHECK_CALLS"\n[ "$CHECK_FAIL" = ${step} ] && exit 1\nexit 0\n`);
 		chmodSync(join(dir, step), 0o755);
 	}
@@ -41,10 +43,10 @@ test('AC-3 check runs every step in tier order and stops at the first failure', 
 	t.after(() => rmSync(dir, { recursive: true, force: true }));
 	stepsDir(dir);
 
-	assert.deepEqual(run(dir, 'fast'), { status: 0, calls: FAST, namesStep: true });
-	assert.deepEqual(run(dir, '_default'), { status: 0, calls: [...FAST, ...CLUSTER], namesStep: true });
+	assert.deepEqual(run(dir, 'fast'), { status: 0, calls: [...FAST, LAST], namesStep: true });
+	assert.deepEqual(run(dir, '_default'), { status: 0, calls: [...FAST, ...CLUSTER, LAST], namesStep: true });
 
-	const all = [...FAST, ...CLUSTER];
+	const all = [...FAST, ...CLUSTER, LAST];
 	for (const [index, failing] of all.entries()) {
 		assert.deepEqual(run(dir, '_default', failing), { status: 1, calls: all.slice(0, index + 1), namesStep: true }, failing);
 	}

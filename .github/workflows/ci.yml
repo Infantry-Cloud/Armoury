@@ -35,6 +35,18 @@ jobs:
         with:
           version: 2026.11.8
       - run: mise run ci:cluster
+      # The contract step needs every report, also from a failed run (docs/agent-readiness.md, SD-6).
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-cluster
+          path: |
+            ${{ runner.temp }}/armoury-check/rust.xml
+            ${{ runner.temp }}/armoury-check/rust-db.xml
+            ${{ runner.temp }}/armoury-check/web-unit.xml
+            ${{ runner.temp }}/armoury-check/tasks.xml
+            ${{ runner.temp }}/armoury-check/tasks-cluster.xml
+          retention-days: 30
 
   e2e:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
@@ -47,11 +59,39 @@ jobs:
         with:
           version: 2026.11.8
       - run: mise run ci:e2e
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-e2e
+          path: ${{ runner.temp }}/armoury-check/e2e.xml
+          retention-days: 30
+
+  # Binds every report to its contract and validates every story contract against this run (R23).
+  contracts:
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    needs: [cluster, e2e]
+    runs-on: ubuntu-24.04
+    steps:
+      # Full history: ci:contracts imports it into jj to read the sealed approval changes.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        with:
+          version: 2026.11.8
+          install_args: jj python uv
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: junit-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/junit
+      - run: mise run ci:contracts
 
   # Always runs (never skipped), so a ruleset can require it; fails unless every job succeeded.
   ci-gate:
     if: always()
-    needs: [fast, cluster, e2e]
+    needs: [fast, cluster, e2e, contracts]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

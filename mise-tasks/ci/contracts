@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+#MISE description="CI contracts (ci.yml contracts job): bind every JUnit report to its contract and validate every story contract against this run's results"
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# CI downloads the reports to $RUNNER_TEMP/junit; on the workstation, `mise run ci` leaves them in armoury-check.
+if [ -n "${ARMOURY_JUNIT_DIR:-}" ]; then
+  dir="$ARMOURY_JUNIT_DIR"
+elif [ -n "${RUNNER_TEMP:-}" ]; then
+  dir="$RUNNER_TEMP/junit"
+else
+  dir="${TMPDIR:-/tmp}/armoury-check"
+fi
+
+# report:kind[:base] for ci/junit-contract; every report must exist (docs/agent-readiness.md, SD-6).
+reports=(rust.xml:cargo rust-db.xml:cargo web-unit.xml:classname:web e2e.xml:classname:web/e2e tasks.xml:file tasks-cluster.xml:file)
+missing=()
+for entry in "${reports[@]}"; do
+  [ -f "$dir/${entry%%:*}" ] || missing+=("${entry%%:*}")
+done
+if [ "${#missing[@]}" -gt 0 ]; then
+  echo "ci:contracts: missing JUnit report(s) in $dir: ${missing[*]} (the step that writes each one did not run)" >&2
+  exit 1
+fi
+
+cd "$root"
+# --require-jj reads the sealed approval changes; a CI checkout is plain Git, so CI imports it once.
+if [ "${GITHUB_ACTIONS:-}" = true ] && [ ! -d .jj ]; then
+  jj git init --colocate
+fi
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+junit=()
+for entry in "${reports[@]}"; do
+  IFS=: read -r name kind base <<<"$entry"
+  "$root/mise-tasks/ci/junit-contract" --kind "$kind" ${base:+--base "$base"} "$dir/$name" "$work/$name"
+  junit+=(--junit "$work/$name")
+done
+
+validator="$root/_bmad/custom/scripts/validate_story_contract.py"
+status=0
+uv run --quiet "$validator" ci --require-jj "${junit[@]}" || status=$?
+uv run --quiet "$validator" ci --require-jj --json "${junit[@]}" >"$work/contracts.json" || true
+run="${GITHUB_RUN_ID:-local preview}"
+commit="${GITHUB_SHA:-$(jj log -r @ --no-graph -T commit_id 2>/dev/null || echo unknown)}"
+echo "ci:contracts: run $run, commit $commit, exit $status"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  {
+    echo "## Contract results"
+    echo "Run \`$run\`, commit \`$commit\`, validator exit $status."
+    echo '```json'
+    cat "$work/contracts.json"
+    echo '```'
+  } >>"$GITHUB_STEP_SUMMARY"
+fi
+exit "$status"

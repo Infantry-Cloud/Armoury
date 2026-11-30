@@ -1,0 +1,24 @@
+### 1 fault injected: mise-tasks/ci/_default continues after a failing tier (copy only) 22:59:12
+test-tasks exit=1
+junit-contract: tasks.xml: STORY-1.1 mise-tasks/ci/ci.test.mjs::VAL-16 mise run ci runs the CI tiers in order and stops at the first failure
+- VAL-16 failed in CI ('VAL-16 mise run ci runs the CI tiers in order and stops at the first failure')
+- VAL-16 has no delivery evidence
+ci:contracts: run local preview, commit d437c1cf9892e61c5a94c157181d38279fb7c65c, exit 1
+
+real	0m2.192s
+### 2 the VAL-16 test file is deleted (copy only) 22:59:29
+test-tasks exit=0
+- VAL-16 has no CI result for 'VAL-16 mise run ci runs the CI tiers in order and stops at the first failure' bound to contract STORY-1.1 and test mise-tasks/ci/ci.test.mjs::VAL-16 mise run ci runs the CI tiers in order and stops at the first failure; CI did not run it or the report is missing/mismatching contract or full test identity
+- VAL-16 has no delivery evidence
+ci:contracts: run local preview, commit d437c1cf9892e61c5a94c157181d38279fb7c65c, exit 1
+
+real	0m2.070s
+### 3 repair: restore mise-tasks/ci/_default and the test from the repository 22:59:34
+test-tasks exit=0
+junit-contract: tasks.xml: STORY-1.1 mise-tasks/ci/ci.test.mjs::VAL-16 mise run ci runs the CI tiers in order and stops at the first failure
+- VAL-16 has no delivery evidence
+ci:contracts: run local preview, commit d437c1cf9892e61c5a94c157181d38279fb7c65c, exit 1
+
+real	0m2.080s
+(raw report has no contract property, so the validator alone does not bind it)
+after repair ci_results: {'VAL-2': 'passed', 'VAL-3': 'passed', 'VAL-4': 'passed', 'VAL-5': 'passed', 'VAL-7': 'passed', 'VAL-10': 'failed', 'VAL-15': 'passed', 'VAL-16': 'passed'}
