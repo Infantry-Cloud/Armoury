@@ -1,9 +1,11 @@
 # Each job installs mise and runs one `mise run ci:<tier>` task (D14); the logic lives in mise-tasks/.
 # Fork pull requests get only the hosted `fast` tier; ARC jobs run for pushes and same-repo PRs (D13).
+# Pushes run only for the long-lived branches: a pull request already runs CI for its branch.
 name: ci
 
 on:
   push:
+    branches: [main, develop]
   pull_request:
 
 permissions:

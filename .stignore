@@ -9,3 +9,7 @@ web/playwright-report
 .jj
 .mise
 mise.local.toml
+.pi
+.agents
+_bmad
+_bmad-output

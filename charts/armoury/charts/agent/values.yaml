@@ -1,3 +1,4 @@
+# Values for the read-only cluster agent; the umbrella chart or `okteto.yaml` sets image.ref.
 image:
   # Required: `repository@sha256:<digest>` (or `repository:tag@sha256:<digest>`).
   ref: ""

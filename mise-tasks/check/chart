@@ -5,7 +5,26 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
 # The chart requires images by digest; a probe digest lets lint and render run locally.
 probe="sha256:0000000000000000000000000000000000000000000000000000000000000000"
-images=(--set "control-plane.image.ref=registry.invalid/armoury-control-plane@$probe"
-  --set "agent.image.ref=registry.invalid/armoury-agent@$probe")
+control_plane="registry.invalid/armoury-control-plane@$probe"
+agent="registry.invalid/armoury-agent@$probe"
+images=(--set "control-plane.image.ref=$control_plane" --set "agent.image.ref=$agent")
 helm lint charts/armoury --strict "${images[@]}"
 helm template armoury charts/armoury "${images[@]}" >/dev/null
+
+# AC-2: a tag-only image ref must not render.
+for ref in "control-plane.image.ref=registry.invalid/armoury-control-plane:0.1.0 --set agent.image.ref=$agent" \
+  "agent.image.ref=registry.invalid/armoury-agent:0.1.0 --set control-plane.image.ref=$control_plane"; do
+  # shellcheck disable=SC2086 # $ref holds two --set arguments on purpose.
+  if helm template armoury charts/armoury --set $ref >/dev/null 2>&1; then
+    echo "chart: a tag-only image rendered (${ref%% *}); the digest guard in _helpers.tpl is missing" >&2
+    exit 1
+  fi
+done
+
+# `okteto up` owns the replica count of the dev container; a chart value makes the next deploy conflict.
+if helm template armoury charts/armoury "${images[@]}" --show-only charts/control-plane/templates/deployment.yaml |
+  grep -q '^ *replicas:'; then
+  echo "chart: the control-plane Deployment sets replicas; okteto up restarts then fail in helm upgrade" >&2
+  exit 1
+fi
+echo "chart: digest guard and dev-mode replicas checked"

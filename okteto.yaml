@@ -14,7 +14,7 @@ build:
     dockerfile: control-plane/Dockerfile
     target: dev
 
-# Runs remotely in a digest-pinned runner; `helm4` comes with the Okteto CLI (pinned in mise.toml).
+# Runs remotely in the digest-pinned pipeline-runner image, which provides `helm4`.
 # The OKTETO_BUILD_<NAME>_IMAGE values are `<registry>/<namespace>/<name>@sha256:<digest>`.
 deploy:
   image: ghcr.io/okteto/pipeline-runner:1.50.2@sha256:ab32e7e76b65dbb999cc44162cb8f9a1be6d8186d7a94c9f196e7e1ea4edb588

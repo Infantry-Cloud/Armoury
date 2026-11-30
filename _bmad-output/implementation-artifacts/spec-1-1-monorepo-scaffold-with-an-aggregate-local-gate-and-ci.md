@@ -2,7 +2,7 @@
 title: 'Story 1.1: Monorepo scaffold with an aggregate local gate and CI'
 type: 'chore'
 created: '2026-11-06'
-status: 'done'
+status: 'in-progress'
 route: 'dispatch'
 baseline_commit: '52e5b8e6a2e7f62197df63c653fb5756f0dcf637'
 review_loop_iteration: 0
@@ -183,6 +183,52 @@ Nothing exists yet except the files marked EXISTING.
 - [x] T13 `mise-tasks/check/codeql`, `.github/codeql/codeql-config.yml` -- CodeQL cluster-tier step with reasoned dismissals -- AC-3, AC-16 via VAL-1, VAL-17
 - [x] T14 `mise-tasks/renovate`, `renovate.json` -- Renovate dry-run task; remove `.github/workflows/renovate.yml` (r3) -- AC-17 via VAL-18
 
+### Review Findings
+
+Code Review 2026-11-30, review session `30930d01-33ce-44af-92ac-785e44e195fd`, review change `yvlypvnv`. Range: `knkuuyxl..kyzustmz` (ATDD `wsqtxwxm` to the last story stage). The range also holds `oyqnzyns`, `volrxxvv` and `wmmnzwvn`, which are not story stages. Line review excluded lockfiles, generated code, `_bmad/` and `_bmad-output/`. Daniel chose "Apply every patch"; each new guard or test was shown to fail on an injected defect in a temporary copy. Layers: Blind Hunter (BH), Edge Case Hunter (EC), Verification Gap (VG), Acceptance Auditor (AA), QA enforcement (QA).
+
+- [ ] [Review][Decision] AR phase 3 is not complete, so delivery cannot be accepted (high; QA) — `docs/agent-readiness.md` Status is `building`, so the readiness gate fails. No `ci:contracts`, JUnit adapter or report upload exists, so no mechanical VAL (2, 3, 4, 5, 7, 10, 15, 16) can have a CI-written JUnit result. Delivered-phase validation stays INVALID. Owner: Vera (AR phase 3 items 2 and 6) and Daniel. Daniel's decision: keep the story in progress and route it to Vera; a fresh Code Review then writes the delivery evidence.
+- [x] [Review][Decision] The TEA Test Review report is for r2, not r3 (medium; QA) — the report digest is `sha256:7e80df…`, and the approved r3 digest is `sha256:e9e5a2…`. The r3 addendum was written by Build (`roqpuyym`), not by TEA. Resolved: Daniel accepted the r2 report plus the addendum, because r3 changed only the manual VAL-18, which this review verified independently.
+- [x] [Review][Patch] (Decision resolved by Daniel: limit the `ci.yml` `push` trigger to `main` and `develop`; fixed in `ci.yml` and README) Same-repository pull-request branches run the ARC tiers twice (medium; BH) — `ci.yml` has `on: push` and `on: pull_request` with no branch filter. Each push to a PR branch runs `cluster` and `e2e` as a push (an `armoury-ci-*` namespace) and as a pull request (`pr-<n>`). Renovate PR #2 ran `ci` run 46466710459 (push) and run 46466720986 (pull_request). A filter conflicts with the VAL-12 non-`main` push build, so the choice is Daniel's.
+- [x] [Review][Patch] (Decision resolved by Daniel: a task-level CI check in `ci:publish`; fixed: it waits for the `ci.yml` push run of `GITHUB_SHA` and exits before `crane copy` unless it succeeded; `publish` gets `actions: read`; test `ci/publish.test.mjs`) The GHCR publish does not depend on CI success (medium; BH) — `build.yml` `publish` needs only `build`. A `main` push whose `ci-gate` fails still publishes `sha-<sha>` images. Options: a `workflow_run` gate on `ci`, a `main` ruleset (phase 3), or accept this, because `main` moves only by Daniel after review.
+- [x] [Review][Patch] The spec status was set to `done` by the Build review (`rmrwxunv`), but Code Review is the only writer of delivery status [spec frontmatter `status`] — fixed: Code Review sets `in-progress`
+- [x] [Review][Patch] No check proves that the chart rejects an image ref without a digest [mise-tasks/check/chart:11]
+- [x] [Review][Patch] No check proves that the control-plane Deployment leaves out `replicas` (the `okteto up` restart fix) [mise-tasks/check/chart:11]
+- [x] [Review][Patch] Scaffold comments and missing purpose lines break the AGENTS.md comment rules [web/src/app.d.ts:1, web/eslint.config.js:22, web/prettier.config.js:1, web/src/routes/+page.svelte:1, web/src/routes/+layout.svelte:1, charts/armoury/charts/*/values.yaml:1]
+- [x] [Review][Patch] `.stignore` syncs `_bmad`, `_bmad-output`, `.pi` and `.agents` into the dev container, but `.dockerignore` and `.oktetoignore` exclude them [.stignore:11]
+- [x] [Review][Patch] An old JUnit report stays in place when a step fails before it writes a new report [mise-tasks/check/test-rust:10, mise-tasks/check/test-db, mise-tasks/check/web:8, mise-tasks/ci/e2e:48]
+- [x] [Review][Patch] No test covers the pins forms added by the Build review: dotted keys, `[dependencies.x]` tables, rev-less git, `=1`, Okteto build images outside Okteto manifests, `COPY --from=<image>` [mise-tasks/check/pins.test.mjs:53]
+- [x] [Review][Patch] No test runs `ci:publish` past its first `crane` call, so the copy and the digest-equality check are unverified [mise-tasks/ci/publish:31]
+- [x] [Review][Patch] No test checks that `ci:build` runs `okteto context show` and `registrytoken get` with `OKTETO_CONTEXT` (AC-14); the VAL-15 all-set pass stops after `context show` [mise-tasks/ci/build.test.mjs:31]
+- [x] [Review][Patch] The `okteto.yaml` comment says `helm4` comes from the Okteto CLI in `mise.toml`; it comes from the digest-pinned pipeline-runner image [okteto.yaml:17]
+- [x] [Review][Patch] The example kube context `okteto_example_com/your-namespace` has the wrong form; `okteto kubeconfig` writes the host form, for example `okteto_example_com` [mise.local.toml.example:6]
+- [x] [Review][Defer] `docs/agent-readiness.md` CI design and Aggregate gate tables state phase 3 items as current: `contracts` job, report uploads, gitleaks full history, `cargo deny`, `npm audit signatures` [docs/agent-readiness.md:133] — deferred: Vera's document; update at the RV hand-over or in AR phase 3.
+- [x] [Review][Defer] The nextest database group is every integration test of the `armoury` package, so a non-database test in `control-plane/tests/` leaves the fast tier [.config/nextest.toml:4] — deferred: Story 1.2 adds the first database tests and chooses the selector.
+- [x] [Review][Defer] No workflow `concurrency`, so two runs can deploy and test the same `pr-<n>` preview [.github/workflows/ci.yml:5] — deferred: Correct Course r2 deferred it, but `deferred-work.md` had no entry; entry added.
+- [x] [Review][Defer] `ci:e2e` deploys the PR preview from the branch tip, not `GITHUB_SHA` [mise-tasks/ci/e2e:34] — deferred: already in `deferred-work.md`; AC-13 names the branch.
+- [x] [Review][Defer] `check/codeql` may pass when a language database is missing [mise-tasks/check/codeql:34] — deferred: already in `deferred-work.md` (maybe-false, medium if true); CodeQL normally fails `database create` for a language with no extracted source.
+- [x] [Review][Defer] No automated test proves that a CodeQL result fails the `codeql` step [mise-tasks/check/codeql:41] — deferred: VAL-17 is manual by contract; add `check/codeql.test.mjs` when the step next changes.
+- [x] [Review][Defer] `AGENTS.md` and `project-context.md` let agents push non-`main` bookmarks, but the frozen Assumption says "The user pushes; the agent never pushes." [AGENTS.md:74] — deferred: project-level change `volrxxvv`, outside the story; the fix edits agent-context files or the contract (Correct Course).
+- [x] [Review][Defer] The generated `armoury-httpapi` crate calls `.unwrap()` and is outside the workspace lints; CodeQL does not scan `.svelte` scripts — deferred: already in `deferred-work.md`.
+
+Gate evidence (this review, `evidence/1-1/`): `code-review-check-full.log` (`mise run check` exit 0 in 692 s on the reviewed tip `kyzustmz`); after the patches, `code-review-check-fast-patches.log` (exit 0, 8 task tests) and `code-review-check-full-patches.log` (`mise run check` exit 0 in 697 s, `codeql: no results`). Approved-phase validation `--require-jj`: VALID. Delivered-phase validation: INVALID (18 VALs without delivery evidence, D1).
+Evidence impact of the review patches: `ci.yml` (push filter), `build.yml` (`actions: read`) and `ci:publish` (CI wait) changed, so the VAL-11 and VAL-12 run records are stale. The next Code Review needs a fresh `ci.yml` run, and a `main` `build.yml` run in which `publish` waits for `ci.yml` and the GHCR digests match. No Delivery Evidence row was written in this review (D1).
+
+Rejected:
+
+- BH9+EC2 control plane starts without `index.html` — low: images always ship the web root; the guard was already rejected in the Build review.
+- BH11+EC9/EC10/EC11 more floating forms (`cargo install` without `--version`, `[tools.x]` subtables, `Containerfile`, `action.yml`, `[patch]` git) — low: no such file or form exists; each rule adds parser state.
+- BH12 dev command in `okteto.yaml` and the Dockerfile `CMD` — low: Okteto's `dev.command` defaults to `sh`, so a deletion is not a direct fix.
+- BH13 service name `armoury-control-plane` in several places — low: the release name is fixed in `okteto.yaml`; a fix adds plumbing.
+- BH16 `ci:build` tags accumulate in the Okteto Registry — low: dev registry only; retention adds a new task.
+- BH17 `.pi-recipe` advisor change in the range — low: it is from `oyqnzyns`, not a story stage; a split is a history edit.
+- EC1 `ctrl_c()` error ends the server at startup — low: signal registration fails only in abnormal environments; the fix adds a branch.
+- EC7 `ci:preview-destroy` fails when no preview exists — maybe-false, low if true.
+- EC8 `test-db` rename does not check the `sed` result — low: the template is in this repository; the fix adds a guard.
+- EC12 malformed `@sha256:` digest passes the chart — low: the Pod pull fails loudly.
+- AA5 stale "Decisions and deviations" notes 2, 7 and 10 — the fix edits the spec under review.
+- AA7 Renovate does not track the CodeQL query-pack pins — low: a regex manager adds configuration; the drift is visible at the next CodeQL bump.
+
 ## Contract Approval
 
 - Status: approved
@@ -219,9 +265,9 @@ Nothing exists yet except the files marked EXISTING.
 
 ### Review Record
 
-- Reviewed by: pending
-- Review session: pending
-- Reviewed at: pending
+- Reviewed by: Code Review agent (Claude, Anthropic) in Pi, for Daniel
+- Review session: 30930d01-33ce-44af-92ac-785e44e195fd
+- Reviewed at: 2026-11-30T21:35:44Z
 
 ## Implementation Notes
 

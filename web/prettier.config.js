@@ -1,3 +1,4 @@
+// Prettier for the web app: tabs, single quotes, Svelte and Tailwind class sorting.
 /** @type {import("prettier").Config} */
 const config = {
 	useTabs: true,

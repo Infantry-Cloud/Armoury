@@ -1,4 +1,5 @@
-# Builds both images with okteto build on every push; only main publishes them to GHCR by digest.
+# Builds both images with okteto build on every push; only main publishes them to GHCR by digest,
+# and only after ci.yml passed for the same commit.
 # Each job installs mise and runs one task (D14). Chart publication is Epic 10.
 name: build
 
@@ -30,6 +31,8 @@ jobs:
     needs: build
     runs-on: armoury-arc
     permissions:
+      # actions: read lets ci:publish wait for the ci.yml run of the same commit.
+      actions: read
       contents: read
       packages: write
     steps:
