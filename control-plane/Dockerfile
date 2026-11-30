@@ -3,7 +3,7 @@
 # ponytail: slow Rust rebuilds are the ceiling; cargo-chef caches the dependency layer and the dev
 # container keeps a persistent cargo cache. Upgrade path: a remote build cache shared by Okteto and CI.
 
-FROM docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS chef
+FROM docker.io/library/rust:1.100.0-bookworm@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94 AS chef
 RUN cargo install cargo-chef --version 0.1.78 --locked
 WORKDIR /src
 
