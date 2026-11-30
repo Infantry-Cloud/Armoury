@@ -346,7 +346,7 @@ This checklist is meant to live in the repo. Every area and item keeps its guida
     - Which imports would you reject in review (UI → DB, domain → framework, package A → package B internals)?
     - Does your language already have a boundary tool your team uses, or could a few lint rules express the same rules?
 - [x] **Agent harness enforcement rules** (L3, `agent-harness-rules`)
-  - Status: passing — `.pi/readiness.rules.json` (R1, R20, CLAUDE.md) enforced on every Write/Edit/apply_patch by `.pi/extensions/readiness-enforce.ts`; `.pi/extensions/contract-guard.ts` protects approved contracts and locked tests. Test `check/readiness-rules.test.mjs`; the in-session proof (L2) needs a Pi restart.
+  - Status: passing — `.pi/readiness.rules.json` (R1, R20, CLAUDE.md) enforced on every Write/Edit/apply_patch by `.pi/extensions/readiness-enforce.ts`; `.pi/extensions/contract-guard.ts` protects approved contracts and locked tests. Test `check/readiness-rules.test.mjs`; proven in the agent channel on 2026-11-30 (`docs/agent-readiness-evidence/l2-agent-channel.md`).
   - Why it matters: Agents get feedback on rule violations while they edit instead of only after CI fails or review catches it
   - Goal: Give agents your project rules as an enforced rules file, judged on every edit rather than only read once (effort: low, impact: medium)
   - Ask yourself:
@@ -411,7 +411,7 @@ This checklist is meant to live in the repo. Every area and item keeps its guida
     - pi: `pi install -l npm:pi-warden` — its offline guards hold irreversible commands (no key needed); commit .pi/pi-warden.json for project settings, and add repo-specific bans to .pi/aio-blocklist.json or .pi/hook/hooks.yaml
     - Claude Code: Add `permissions.deny`/`ask` rules and PreToolUse hooks to .claude/settings.json
 - [x] **In-edit code feedback for agents** (L3, `agent-edit-feedback`)
-  - Status: passing — pi-lens (`.pi/settings.json`, `.pi-recipe`): LSP diagnostics for Rust and TS/Svelte after every write (L1). No project `.pi-lens.json` or ast-grep rules yet.
+  - Status: passing — pi-lens (`.pi/settings.json`, `.pi-recipe`): LSP diagnostics for Rust and TS/Svelte after every write (L1). No project `.pi-lens.json` or ast-grep rules yet. Gap (2026-11-30): clippy lints such as `unwrap_used` are not reported at edit time; `check:rust` catches them.
   - Why it matters: Per-edit diagnostics let agents fix mistakes in the same turn instead of compounding them until CI fails
   - Goal: Feed lint, type and structural diagnostics back to the agent right after each edit, not only in CI (effort: low, impact: medium)
   - Ask yourself:

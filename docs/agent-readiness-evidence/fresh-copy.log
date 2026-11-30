@@ -1,0 +1,15 @@
+# Fresh copy (tracked files only, 2026-11-30): mise install && check:fast without site values, KUBECONFIG=/nonexistent
+==> check:pins
+==> check:workflows
+==> check:lob
+==> check:secrets
+==> check:rust
+==> check:test-rust
+==> check:web
+==> check:chart
+==> check:test-tasks
+==> check:contracts
+check: FAILED at step 'contracts' (rerun it with: mise run check:contracts)
+real	3m12.334s
+EXIT=1
+Pi discovery in the copy: 'pi mcp list' finds .pi/mcp.json and .pi-recipe but skips them until project trust (expected; needs an interactive trust decision).

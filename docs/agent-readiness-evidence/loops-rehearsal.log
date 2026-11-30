@@ -1,0 +1,60 @@
+### L4 fault: control-plane/src/probe.rs without purpose line, anyhow outside main.rs (23:54:49)
+[check:lob] $ ~/projects/home/armoury/mise-tasks/check/lob
+lob: warning R7 mise-tasks/cluster-context.test.mjs: 418 lines (split before 500)
+lob: R6 control-plane/src/probe.rs:1: anyhow only in main.rs; use the capability thiserror enum
+lob: R7 control-plane/src/probe.rs:1: open the file with a one-line purpose comment
+lob: 2 Locality of Behaviour violation(s); see AGENTS.md and docs/agent-readiness.md (R1-R8)
+[check:lob] ERROR task failed
+
+real	0m0.719s
+user	0m0.194s
+sys	0m0.158s
+exit recorded above
+### L4 repair: purpose line added, std::io::Error instead of anyhow (23:55:07)
+[check:lob] $ ~/projects/home/armoury/mise-tasks/check/lob
+lob: warning R7 mise-tasks/cluster-context.test.mjs: 418 lines (split before 500)
+lob: Locality of Behaviour rules hold
+
+real	0m0.323s
+user	0m0.190s
+sys	0m0.099s
+### L4 probe removed
+### L5 fault: .unwrap() on ARMOURY_WEB_ROOT in control-plane/src/main.rs (23:55:22)
+3:error: constant `DEFAULT_WEB_ROOT` is never used
+4:  --> control-plane/src/main.rs:14:7
+12:error: used `unwrap()` on a `Result` value
+13:  --> control-plane/src/main.rs:25:34
+19:   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.100.0/index.html#unwrap_used
+22:error: could not compile `armoury` (bin "armoury") due to 2 previous errors
+24:error: could not compile `armoury` (bin "armoury" test) due to 2 previous errors
+27:real	0m1.474s
+Gap: pi-lens (L1) reported 'Rust clean' after this edit; it does not run clippy, so unwrap_used reached only the gate step.
+### L5 repair: default web root restored, no unwrap (23:55:32)
+advisories ok, bans ok, licenses ok, sources ok
+real	0m2.435s
+### L10 fault: web/package.json vitest ^4.1.12 (23:55:48)
+[check:pins] $ ~/projects/home/armoury/mise-tasks/check/pins
+pins: 1 floating reference(s) or missing lockfile(s)
+[check:pins] ERROR task failed
+real	0m0.218s
+web/package.json: devDependencies.vitest "^4.1.12" is not an exact version
+pins: 1 floating reference(s) or missing lockfile(s)
+### L10 repair: exact version restored (23:55:57)
+pins: every reference is pinned exactly
+real	0m0.217s
+### L9 fault: hand edit of generated header.rs through bash (23:56:04)
+39:api: generated file differs from the spec: control-plane/src/httpapi/server/generated/src/header.rs
+51:api: generated code does not match api/openapi.yaml; run 'mise run gen:api' and never edit generated files
+52:[check:api] ERROR task failed
+54:real	0m38.467s
+### L9 repair: mise run gen:api (23:56:57)
+gen:api: wrote control-plane/src/httpapi/server/generated and web/src/lib/api/schema.d.ts under /Users/danielbooth/projects/home/armoury
+real	0m39.397s
+check:api exit=0
+39:api: generated code matches api/openapi.yaml
+41:real	0m28.876s
+### L16: failed CI job log read through the GitHub MCP (mcp__github_actions__get_job_logs, read-only), job 142250345429 (ci.yml run 46532655773, fast)
+elapsed 1433 ms; log lines seen by the agent:
+contracts: INVALID _bmad-output/implementation-artifacts/spec-1-1-...md (delivered)
+check: FAILED at step 'contracts' (rerun it with: mise run check:contracts)
+Local reproduction: mise run check:contracts fails with the same STORY-1.1 errors (expected until its Code Review writes Delivery Evidence).
