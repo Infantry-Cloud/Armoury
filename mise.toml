@@ -17,3 +17,4 @@ uv = "0.13.10"
 "npm:renovate" = { version = "44.236.3", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] }
 rust = { version = "1.100.0", components = "rustfmt,clippy", profile = "minimal" }
 "aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"
+"aqua:EmbarkStudios/cargo-deny" = "0.22.2"

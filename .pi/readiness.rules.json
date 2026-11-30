@@ -1,0 +1,19 @@
+{
+  "rules": [
+    {
+      "id": "R1",
+      "pattern": "(^|/)(utils|helpers|common)/",
+      "reason": "Locality of Behaviour: give shared code a named home by capability, and only at its third use."
+    },
+    {
+      "id": "R20",
+      "pattern": "^(control-plane/src/httpapi/server/generated|web/src/lib/api)/",
+      "reason": "Generated code is never edited by hand: change api/openapi.yaml (or mise-tasks/gen/), then run `mise run gen:api`."
+    },
+    {
+      "id": "AGENTS",
+      "pattern": "(^|/)CLAUDE\\.md$",
+      "reason": "AGENTS.md is the only agent context file; put the instruction there."
+    }
+  ]
+}

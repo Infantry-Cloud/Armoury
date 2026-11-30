@@ -1,3 +1,4 @@
+/* Global styles: Tailwind v4 and the shadcn-svelte theme tokens. */
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn-svelte/tailwind.css';

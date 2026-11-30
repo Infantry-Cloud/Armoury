@@ -1,6 +1,5 @@
 use std::{convert::TryFrom, fmt, ops::Deref};
 
-use chrono::{DateTime, Utc};
 use http::HeaderValue;
 
 /// A struct to allow homogeneous conversion into a HeaderValue. We can't
@@ -141,15 +140,15 @@ impl TryFrom<IntoHeaderValue<bool>> for HeaderValue {
     }
 }
 
-// DateTime
+// jiff::Timestamp (date-time)
 
-impl TryFrom<HeaderValue> for IntoHeaderValue<DateTime<Utc>> {
+impl TryFrom<HeaderValue> for IntoHeaderValue<jiff::Timestamp> {
     type Error = String;
 
     fn try_from(hdr_value: HeaderValue) -> Result<Self, Self::Error> {
         match hdr_value.to_str() {
-            Ok(hdr_value) => match DateTime::parse_from_rfc3339(hdr_value) {
-                Ok(date) => Ok(IntoHeaderValue(date.with_timezone(&Utc))),
+            Ok(hdr_value) => match hdr_value.parse::<jiff::Timestamp>() {
+                Ok(date) => Ok(IntoHeaderValue(date)),
                 Err(e) => Err(format!(r#"Unable to parse: {hdr_value} as date - {e}"#)),
             },
             Err(e) => Err(format!(r#"Unable to convert header {hdr_value:?} to string {e}"#)),
@@ -157,11 +156,11 @@ impl TryFrom<HeaderValue> for IntoHeaderValue<DateTime<Utc>> {
     }
 }
 
-impl TryFrom<IntoHeaderValue<DateTime<Utc>>> for HeaderValue {
+impl TryFrom<IntoHeaderValue<jiff::Timestamp>> for HeaderValue {
     type Error = String;
 
-    fn try_from(hdr_value: IntoHeaderValue<DateTime<Utc>>) -> Result<Self, Self::Error> {
-        match HeaderValue::from_str(hdr_value.0.to_rfc3339().as_str()) {
+    fn try_from(hdr_value: IntoHeaderValue<jiff::Timestamp>) -> Result<Self, Self::Error> {
+        match HeaderValue::from_str(hdr_value.0.to_string().as_str()) {
             Ok(hdr_value) => Ok(hdr_value),
             Err(e) => Err(format!(r#"Unable to convert {hdr_value:?} to a header: {e}"#)),
         }

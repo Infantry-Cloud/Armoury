@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+//MISE description="Gate step workflows: actionlint plus R13 (read-only top-level permissions, no pull_request_target, fork code never on ARC)"
+// Usage: check/workflows [root]  (default: this repository). Exit 1 names each file, line and rule.
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = process.argv[2] ?? fileURLToPath(new URL('../..', import.meta.url));
+const ARC_LABEL = 'armoury-arc';
+const SAME_REPO = 'github.event.pull_request.head.repo.full_name == github.repository';
+// The only agreed write scopes: build.yml publish copies images to GHCR (D5, AC-11).
+const WRITE_ALLOWED = { 'build.yml': { publish: ['packages'] } };
+
+const errors = [];
+const fail = (file, line, message) => errors.push(`workflows: R13 .github/workflows/${file}:${line}: ${message}`);
+const strip = (line) => line.replace(/(^|\s)#.*$/, '');
+const indent = (line) => line.length - line.trimStart().length;
+
+// Lines of the block that starts at `start` and holds every deeper-indented line after it.
+function block(lines, start) {
+	const end = lines.findIndex((line, index) => index > start && line.trim() !== '' && indent(line) <= indent(lines[start]));
+	return { start, end: end === -1 ? lines.length : end };
+}
+
+function checkWorkflow(file) {
+	const lines = readFileSync(join(root, '.github/workflows', file), 'utf8').split('\n').map(strip);
+	const top = (key) => lines.findIndex((line) => line.startsWith(`${key}:`) || line.startsWith(`"${key}":`));
+
+	lines.forEach((line, index) => {
+		if (/\bpull_request_target\b/.test(line)) fail(file, index + 1, 'pull_request_target runs fork code with secrets; use pull_request (D13)');
+	});
+
+	const permissions = top('permissions');
+	if (permissions === -1) fail(file, 1, 'declare top-level `permissions: contents: read`');
+	else {
+		const { start, end } = block(lines, permissions);
+		for (let index = start; index < end; index += 1) {
+			if (/\bwrite\b|write-all/.test(lines[index])) fail(file, index + 1, 'top-level permissions must be read-only; grant write to one job');
+		}
+	}
+
+	const on = top('on');
+	const onBlock = on === -1 ? '' : lines.slice(on, block(lines, on).end).join('\n');
+	const pullRequests = /\bpull_request\b/.test(onBlock);
+
+	const jobs = top('jobs');
+	if (jobs === -1) return;
+	const { end: jobsEnd } = block(lines, jobs);
+	for (let index = jobs + 1; index < jobsEnd; index += 1) {
+		const name = lines[index].match(/^ {2}([A-Za-z0-9_-]+):\s*$/)?.[1];
+		if (!name) continue;
+		const { end } = block(lines, index);
+		const body = lines.slice(index, end);
+		const at = (pattern) => body.findIndex((line) => pattern.test(line));
+		const runsOn = at(/^\s{4}runs-on:/);
+		const condition = body.find((line) => /^\s{4}if:/.test(line)) ?? '';
+		if (pullRequests && runsOn !== -1 && body[runsOn].includes(ARC_LABEL) && !condition.includes(SAME_REPO)) {
+			fail(file, index + runsOn + 1, `job ${name} runs on ${ARC_LABEL} for pull requests; add \`if:\` with ${SAME_REPO}`);
+		}
+		const jobPermissions = at(/^\s{4}permissions:/);
+		if (jobPermissions === -1) continue;
+		const allowed = WRITE_ALLOWED[file]?.[name] ?? [];
+		const { end: permEnd } = block(body, jobPermissions);
+		for (let line = jobPermissions; line < permEnd; line += 1) {
+			const scope = body[line].match(/^\s*([a-z-]+):\s*write\b/)?.[1];
+			if ((scope && !allowed.includes(scope)) || /write-all/.test(body[line])) {
+				fail(file, index + line + 1, `job ${name} may not have ${scope ?? 'write-all'}: write; agree it in docs/agent-readiness.md first`);
+			}
+		}
+	}
+}
+
+const dir = join(root, '.github/workflows');
+const files = existsSync(dir) ? readdirSync(dir).filter((name) => /\.ya?ml$/.test(name)).sort() : [];
+// Explicit config: actionlint finds it only through a .git folder, which a jj or fixture tree may lack.
+const config = existsSync(join(root, '.github/actionlint.yaml')) ? ['-config-file', '.github/actionlint.yaml'] : [];
+const lint = spawnSync('actionlint', [...config, ...files.map((name) => join('.github/workflows', name))], { cwd: root, encoding: 'utf8' });
+if (lint.error) errors.push(`workflows: actionlint did not run: ${lint.error.message}`);
+else if (lint.status !== 0) errors.push(`${lint.stdout}${lint.stderr}`.trim());
+files.forEach(checkWorkflow);
+
+if (errors.length > 0) {
+	console.error(errors.join('\n'));
+	console.error(`workflows: ${errors.length} problem(s); see docs/agent-readiness.md (R13, D13, D14)`);
+	process.exit(1);
+}
+console.log(`workflows: ${files.length} workflow(s) pass actionlint and R13`);

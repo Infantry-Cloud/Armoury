@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "linear": {
+      "url": "https://mcp.linear.app/mcp"
+    },
+    "github-actions": {
+      "url": "https://api.githubcopilot.com/mcp/x/actions/readonly",
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_TOKEN}"
+      },
+      "description": "Read-only GitHub Actions for this repository: workflow runs, jobs and failed-job logs (CI feedback, AR loop L16)"
+    }
+  }
+}

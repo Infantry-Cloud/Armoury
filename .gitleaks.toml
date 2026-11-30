@@ -1,0 +1,16 @@
+# gitleaks configuration for `check/secrets` (R10): the default rules, minus build, dependency and VCS folders.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Build output, installed dependencies and VCS state are not project sources"
+paths = [
+  '''(^|/)(target|node_modules|\.svelte-kit|build|test-results|playwright-report|\.jj|\.git|\.mise)/''',
+]
+
+[[allowlists]]
+description = "Known false positives: SHA-256 file hashes in the BMAD manifest; a sample expired JWT in vendored TEA guidance"
+paths = [
+  '''^_bmad/_config/files-manifest\.csv$''',
+  '''^\.agents/skills/bmad-[a-z-]+/resources/knowledge/api-testing-patterns\.md$''',
+]

@@ -1,35 +1,61 @@
 /**
- * Project readiness starter: block configured write/edit paths only.
- * AR builds any lint feedback and context integration for the project's chosen runtime.
- * The shared contract edit guard lives separately in contract-guard.ts.
+ * readiness-enforce — refuses agent writes to paths the project rules forbid (AR loop L2).
+ * The rules live in .pi/readiness.rules.json and are read on each call, so a rule change needs
+ * no Pi restart. bash and humans are not intercepted: `check/lob` and `check/api` stay the gate.
  *
  * .pi/readiness.rules.json:
- *   { "blockPaths": ["(^|/)(utils|helpers)/"] }
- *
- * Uses pi 1.4 event.toolName/event.input, with the older event.tool/event.args fallback.
+ *   { "rules": [{ "id": "R1", "pattern": "(^|/)(utils|helpers|common)/", "reason": "..." }] }
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { patchPaths, resolveToolPath } from "./contract-guard.ts";
 
-function loadRules(pi: any): any {
+type Rule = { id: string; pattern: RegExp; reason: string };
+
+// Lowercased: some provider extensions present built-in tools as `Edit`/`Write`.
+const toolOf = (e: any): string => String(e?.toolName ?? e?.tool ?? "").toLowerCase();
+const inputOf = (e: any): any => e?.input ?? e?.args ?? {};
+
+export function loadRules(cwd: string): Rule[] {
   try {
-    return JSON.parse(readFileSync(`${pi.cwd ?? "."}/.pi/readiness.rules.json`, "utf8"));
+    const raw = JSON.parse(readFileSync(join(cwd, ".pi/readiness.rules.json"), "utf8"));
+    return (raw.rules ?? []).map((r: any) => ({ id: String(r.id), pattern: new RegExp(r.pattern), reason: String(r.reason) }));
   } catch {
-    return {};
+    return [];
   }
 }
 
-export default function (pi: any) {
-  const rules = loadRules(pi);
-  const blockPaths: RegExp[] = (rules.blockPaths ?? []).map((p: string) => new RegExp(p));
+/** Paths a write, edit or apply_patch call would change. */
+export function targetPaths(tool: string, input: any): string[] {
+  if (tool === "write" || tool === "edit") return [String(input?.path ?? input?.file_path ?? "")];
+  if (tool === "apply_patch") return patchPaths(input);
+  return [];
+}
 
-  if (blockPaths.length) {
-    pi.on("tool_call", (event: any) => {
-      const tool = event?.toolName ?? event?.tool ?? "";
-      if (tool !== "write" && tool !== "edit") return undefined;
-      const path = String((event?.input ?? event?.args ?? {}).path ?? "");
-      if (blockPaths.some((r) => r.test(path)))
-        return { block: true, reason: `Blocked by readiness rules (${path}). See docs/agent-readiness.md.` };
-      return undefined;
-    });
+/** The refusal for one tool call, or undefined when every target is allowed. */
+export function verdict(event: any, cwd: string): { block: true; reason: string } | undefined {
+  const tool = toolOf(event);
+  const rules = loadRules(cwd);
+  let root = cwd;
+  try {
+    root = realpathSync(cwd);
+  } catch {
+    // keep cwd
   }
+  for (const raw of targetPaths(tool, inputOf(event))) {
+    if (!raw) continue;
+    const path = relative(root, resolveToolPath(cwd, raw)).split(sep).join("/");
+    if (path.startsWith("../")) continue;
+    const rule = rules.find((r) => r.pattern.test(path));
+    if (rule) return { block: true, reason: `Readiness rule ${rule.id}: ${path} is refused. ${rule.reason} (docs/agent-readiness.md)` };
+  }
+  return undefined;
+}
+
+export default function (pi: any) {
+  pi.on("tool_call", (event: any, ctx: any) => {
+    const outcome = verdict(event, ctx?.cwd ?? pi.cwd ?? ".");
+    if (outcome && ctx?.hasUI) ctx.ui.notify(outcome.reason, "warning");
+    return outcome;
+  });
 }

@@ -1,0 +1,39 @@
+// AR L2: the readiness extension refuses Write, Edit and apply_patch on forbidden paths and allows the rest.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const { default: extension } = await import('../../.pi/extensions/readiness-enforce.ts');
+
+// Registers the extension on a stub Pi and returns its tool_call handler.
+function handler() {
+	let onToolCall;
+	extension({ on: (name, fn) => name === 'tool_call' && (onToolCall = fn) });
+	return (toolName, input) => onToolCall({ toolName, input }, { cwd: REPO_ROOT, hasUI: false });
+}
+
+// [tool, input, refused rule ID or null]
+const CALLS = [
+	['Write', { path: 'control-plane/src/utils/mod.rs', content: '' }, 'R1'],
+	['Edit', { path: 'web/src/lib/common/x.ts', edits: [] }, 'R1'],
+	['Edit', { path: 'control-plane/src/httpapi/server/generated/src/models.rs', edits: [] }, 'R20'],
+	['write', { path: `${REPO_ROOT}web/src/lib/api/schema.d.ts`, content: '' }, 'R20'],
+	['apply_patch', { changes: [{ path: 'README.md', action: 'update' }, { path: 'CLAUDE.md', action: 'add' }] }, 'AGENTS'],
+	['apply_patch', { patch: '--- a/web/src/lib/api/schema.d.ts\n+++ b/web/src/lib/api/schema.d.ts\n' }, 'R20'],
+	['Write', { path: 'control-plane/src/scan/mod.rs', content: '' }, null],
+	['Edit', { path: 'mise-tasks/gen/okteto.yml', edits: [] }, null],
+	['Read', { path: 'control-plane/src/httpapi/server/generated/src/models.rs' }, null],
+];
+
+test('AR L2 readiness extension refuses forbidden paths for every write tool', () => {
+	const call = handler();
+	const observed = CALLS.map(([tool, input]) => {
+		const outcome = call(tool, input);
+		return { tool, path: input.path ?? input.changes?.at(-1)?.path ?? 'patch', refused: outcome?.reason?.match(/^Readiness rule (\S+):/)?.[1] ?? null };
+	});
+	assert.deepEqual(
+		observed,
+		CALLS.map(([tool, input, rule]) => ({ tool, path: input.path ?? input.changes?.at(-1)?.path ?? 'patch', refused: rule })),
+	);
+});

@@ -3,6 +3,8 @@
 !/.pi/
 /.pi/*
 !/.pi/extensions/
+!/.pi/readiness.rules.json
+!/.pi/mcp.json
 __pycache__/
 _bmad/config.user.toml
 

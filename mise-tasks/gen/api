@@ -14,10 +14,11 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 # Okteto runs `git` when it works inside a Git repository, so `okteto test` runs in a scratch
-# directory that holds only the spec and the generator manifest (no VCS command, AC-6).
-mkdir -p "$work/api"
+# directory that holds only the spec, the generator manifest and its template (no VCS command, AC-6).
+mkdir -p "$work/api" "$work/templates"
 cp "$root/api/openapi.yaml" "$work/api/openapi.yaml"
 cp "$repo/mise-tasks/gen/okteto.yml" "$work/okteto.yml"
+cp -R "$repo/mise-tasks/gen/rust-axum" "$work/templates/rust-axum"
 (cd "$work" && okteto test generate --context "$ARMOURY_OKTETO_CONTEXT" --namespace "$ARMOURY_NAMESPACE" \
   --file okteto.yml --name "armoury-gen-api-$$-$RANDOM" --timeout 5m)
 

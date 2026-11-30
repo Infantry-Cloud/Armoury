@@ -1,0 +1,96 @@
+#!/usr/bin/env node
+//MISE description="Gate step lob: Locality of Behaviour rules R1, R2, R4, R6, R7 and R8 (docs/agent-readiness.md)"
+// Usage: check/lob [root]  (default: this repository). Exit 1 names each file, line and rule.
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { basename, join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = process.argv[2] ?? fileURLToPath(new URL('../..', import.meta.url));
+
+// Agent tooling, dependency, build and VCS folders hold no product code; generated code has its own guard (R20).
+const SKIP_DIRS = new Set(['_bmad', '_bmad-output', '.agents', '.pi', '.mise', 'node_modules', 'target', '.jj', '.git', '.svelte-kit', 'build', 'test-results', 'playwright-report']);
+const GENERATED = [/^control-plane\/src\/httpapi\/server\/generated\//, /^web\/src\/lib\/api\//];
+const LAYER_DIRS = new Set(['utils', 'helpers', 'common']);
+// Source files that must open with a purpose line; data manifests (Cargo.toml, Chart.yaml, package.json) do not.
+const SOURCE = /\.(rs|ts|js|mjs|cjs|svelte|sh|py|css|proto|tpl)$|(^|\/)Dockerfile$|^mise-tasks\/[^.]+$|^\.github\/workflows\/.+\.ya?ml$|^charts\/.+\/templates\/.+\.ya?ml$/;
+const PURPOSE = /^\s*(\/\/|\/\*|#|<!--|\{\{-?\s*\/\*)/;
+const WARN_LINES = 400;
+const MAX_LINES = 500;
+
+const errors = [];
+const warnings = [];
+const fail = (rule, file, line, message) => errors.push(`lob: ${rule} ${file}${line ? `:${line}` : ''}: ${message}`);
+
+function walk(dir, files = []) {
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const path = join(dir, entry.name);
+		const rel = relative(root, path).split(sep).join('/');
+		if (entry.isDirectory()) {
+			if (SKIP_DIRS.has(entry.name) || GENERATED.some((re) => re.test(`${rel}/`))) continue;
+			if (LAYER_DIRS.has(entry.name)) fail('R1', `${rel}/`, 0, `no ${entry.name}/ folder; give shared code a named home by capability`);
+			walk(path, files);
+		} else if (entry.isFile()) {
+			files.push(rel);
+		}
+	}
+	return files;
+}
+
+// R2, R4, R6: Rust rules the compiler cannot express. Startup code lives in `src/main.rs`.
+function checkRust(file, lines) {
+	const isMain = /(^|\/)src\/main\.rs$/.test(file);
+	lines.forEach((line, index) => {
+		const code = line.replace(/\/\/.*$/, '');
+		if (!isMain && /allow\s*\(\s*clippy::(unwrap_used|expect_used)/.test(code)) fail('R2', file, index + 1, 'unwrap/expect may be allowed only in src/main.rs; use `?`');
+		if (/\bstatic\s+mut\b/.test(code)) fail('R4', file, index + 1, 'no `static mut`; pass the value explicitly from main.rs');
+		if (/\bstatic\s+\w+\s*:[^=]*\b(Mutex|RwLock|OnceLock|LazyLock|OnceCell|Lazy)\b/.test(code)) fail('R4', file, index + 1, 'no global singleton; construct it in main.rs and pass it');
+		if (/\b(lazy_static!|once_cell::)/.test(code)) fail('R4', file, index + 1, 'no lazy_static/once_cell globals; construct in main.rs and pass it');
+		if (!isMain && /\banyhow\b/.test(code)) fail('R6', file, index + 1, 'anyhow only in main.rs; use the capability thiserror enum');
+	});
+}
+
+function checkFile(file) {
+	const text = readFileSync(join(root, file), 'utf8');
+	const lines = text.split('\n');
+	if (file.endsWith('.rs')) checkRust(file, lines);
+	if (!SOURCE.test(file)) return;
+	const first = lines.find((line) => line.trim() !== '' && !/^#!/.test(line));
+	if (!first || !PURPOSE.test(first)) fail('R7', file, 1, 'open the file with a one-line purpose comment');
+	const count = text.endsWith('\n') ? lines.length - 1 : lines.length;
+	if (count > MAX_LINES) fail('R7', file, 0, `${count} lines; split it by capability (max ${MAX_LINES})`);
+	else if (count > WARN_LINES) warnings.push(`lob: warning R7 ${file}: ${count} lines (split before ${MAX_LINES})`);
+}
+
+// R8: the agent crate depends on nothing in the control plane (cargo resolves workspace inheritance).
+function checkAgentDependencies() {
+	if (!existsSync(join(root, 'Cargo.toml'))) return;
+	const result = spawnSync('cargo', ['metadata', '--format-version', '1', '--no-deps', '--offline', '--manifest-path', join(root, 'Cargo.toml')], { encoding: 'utf8', maxBuffer: 64 << 20 });
+	if (result.status !== 0) {
+		fail('R8', 'Cargo.toml', 0, `cargo metadata failed: ${result.stderr.trim().split('\n').pop()}`);
+		return;
+	}
+	const { packages } = JSON.parse(result.stdout);
+	const controlPlane = join(root, 'control-plane');
+	const owned = new Set(packages.filter((p) => p.manifest_path.startsWith(controlPlane + sep)).map((p) => p.name));
+	for (const agent of packages.filter((p) => p.manifest_path === join(root, 'agent', 'Cargo.toml'))) {
+		for (const dependency of agent.dependencies) {
+			if (owned.has(dependency.name) || dependency.path?.startsWith(controlPlane)) {
+				fail('R8', 'agent/Cargo.toml', 0, `the agent depends on control-plane package ${dependency.name}; move shared code to its own crate`);
+			}
+		}
+	}
+}
+
+for (const file of walk(root)) {
+	if (statSync(join(root, file)).size < 2_000_000) checkFile(file);
+}
+checkAgentDependencies();
+
+for (const warning of warnings) console.log(warning);
+if (errors.length > 0) {
+	console.error(errors.join('\n'));
+	console.error(`lob: ${errors.length} Locality of Behaviour violation(s); see AGENTS.md and docs/agent-readiness.md (R1-R8)`);
+	process.exit(1);
+}
+console.log('lob: Locality of Behaviour rules hold');

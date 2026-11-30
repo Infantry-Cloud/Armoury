@@ -31,7 +31,7 @@ your current Okteto or kube context.
 | Command | What it does |
 | --- | --- |
 | `mise run dev` | Dev loop: `okteto up` builds both images on Okteto, deploys the chart into your namespace and runs the control plane with `cargo watch`; the UI and API are on `http://localhost:8080`. Keep it running while you work. |
-| `mise run check` | The handoff gate. Fast tier: `pins`, `rust`, `test-rust`, `web`, `chart`, `test-tasks`. Cluster tier: `api`, `test-db`, `test-tasks-cluster`, `codeql`. Then `contracts` (every story contract at the phase it has reached). Stops at the first failing step and names it. |
+| `mise run check` | The handoff gate. Fast tier: `pins`, `workflows`, `lob`, `secrets`, `rust` (with `cargo deny`), `test-rust`, `web` (with `npm audit signatures`), `chart`, `test-tasks`. Cluster tier: `api`, `test-db`, `test-tasks-cluster`, `codeql`. Then `contracts` (every story contract at the phase it has reached). Stops at the first failing step and names it. |
 | `mise run check:fast` | Only the fast tier and `contracts`, for iteration. Needs no Okteto or kube context. |
 | `mise run check:<step>` | One gate step, for example `mise run check:web`. |
 | `mise run e2e` | Playwright smoke test against `http://localhost:8080` (override with `ARMOURY_E2E_BASE_URL`). Fails when nothing is reachable. |

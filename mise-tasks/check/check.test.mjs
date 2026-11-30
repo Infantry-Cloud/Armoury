@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const FAST = ['pins', 'rust', 'test-rust', 'web', 'chart', 'test-tasks'];
+const FAST = ['pins', 'workflows', 'lob', 'secrets', 'rust', 'test-rust', 'web', 'chart', 'test-tasks'];
 const CLUSTER = ['api', 'test-db', 'test-tasks-cluster', 'codeql'];
 // AR phase 3: the contract validator ends each tier.
 const LAST = 'contracts';
