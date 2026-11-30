@@ -1,4 +1,8 @@
 !_bmad
+# Track the project's Pi extensions (.pi-recipe loads them) despite a global `.pi` ignore.
+!/.pi/
+/.pi/*
+!/.pi/extensions/
 __pycache__/
 _bmad/config.user.toml
 

@@ -1,22 +1,25 @@
 {
-  "defaultRecipe": "default",
+  "defaultRecipe": "bmad",
   "recipes": {
-    "default": {
+    "bmad": {
       "description": "Recipe for Armoury",
       "model": "anthropic/claude-opus-5-5",
       "thinkingLevel": "high",
       "permissionMode": "auto",
       "style": "ste",
       "models": [
-          "anthropic/claude-opus-5-5",
-          "anthropic/claude-fable-5-2"
+        "anthropic/claude-opus-5-5",
+        "anthropic/claude-fable-5-2"
       ],
       "advisor": "anthropic/claude-fable-5-2",
       "mcpServers": {},
       "extensions": [
         "npm:@upstash/context7-pi",
         "npm:pi-lens",
-        "npm:@gotgenes/pi-anthropic-auth"
+        "npm:@gotgenes/pi-anthropic-auth",
+        "npm:pi-cache-optimizer",
+        "./.pi/extensions/contract-guard.ts",
+        "./.pi/extensions/readiness-enforce.ts"
       ],
       "blocklist": {}
     }

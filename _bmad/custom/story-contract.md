@@ -385,13 +385,14 @@ those identities correctly. Locally, without `--junit`, the evidence-file checks
 ## Edit guard (Pi)
 
 `.pi/extensions/contract-guard.ts` (shipped by sync.sh, separate from the project's own
-readiness extension) intercepts the agent's `write` and `edit` tool calls and
+readiness extension) intercepts the agent's `write`, `edit` and `apply_patch` tool calls and
 asks the validator's `guard` command whether the change is allowed. It refuses:
 
 - changes to the `## Acceptance Contract` or `## Contract Approval` sections (including
   `### Locked Tests`) of a spec whose Status is `approved` or `superseded`;
 - changes to a locked ATDD test other than removing skip markers;
-- any edit to those files it cannot reproduce exactly (it fails closed).
+- any edit to those files it cannot reproduce exactly (it fails closed), which includes every
+  `apply_patch` that touches them.
 
 Recording approval on a draft spec is allowed; record every approval field and the Locked Tests
 table in a **single** edit, because after Status becomes `approved` the section is protected.
@@ -401,8 +402,12 @@ Only the user can lift the guard: `/contract-unlock <spec path>` allows changes 
 locked tests for the session (Correct Course), and `/contract-lock` re-locks. The agent cannot run
 slash commands.
 
-Limits: it sees only the `write` and `edit` tools; `bash` (for example `sed -i`), other tools and
-humans are not intercepted. It catches mistakes early; validation and protected CI remain the gate.
+It only works when Pi loads it. A launcher that starts Pi with `-ne` (for example a pi-aio recipe)
+skips `.pi/extensions/`, so list `./.pi/extensions/contract-guard.ts` in the recipe's `extensions`.
+Check with `/contract-lock`: Pi must answer with a notice, not send the text to the agent.
+
+Limits: it sees only the `write`, `edit` and `apply_patch` tools; `bash` (for example `sed -i`),
+other tools and humans are not intercepted. It catches mistakes early; validation and protected CI remain the gate.
 
 ## Developer rules (implementation subagent)
 

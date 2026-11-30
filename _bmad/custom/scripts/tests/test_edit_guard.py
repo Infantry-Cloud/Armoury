@@ -147,6 +147,41 @@ class EditGuardTests(unittest.TestCase):
         self.assertFalse(during["blocked"], during)
         self.assertTrue(after["blocked"])
 
+    def test_apply_patch_to_the_approved_contract_is_blocked(self) -> None:
+        changes = {
+            "tool": "apply_patch",
+            "input": {
+                "changes": [
+                    {
+                        "path": SPEC_PATH,
+                        "action": "update",
+                        "oldText": "Users can save a valid profile.",
+                        "newText": "Users can replace it.",
+                    }
+                ]
+            },
+        }
+        patch = {
+            "tool": "apply_patch",
+            "input": {"patch": f"--- a/{SPEC_PATH}\n+++ b/{SPEC_PATH}\n@@ -1 +1 @@\n-x\n+y\n"},
+        }
+        for result in self.run_steps(changes, patch):
+            self.assert_blocked(result, "could not be verified")
+
+    def test_apply_patch_to_ordinary_files_is_allowed(self) -> None:
+        [result] = self.run_steps(
+            {
+                "tool": "apply_patch",
+                "input": {"changes": [{"path": "src/app.py", "action": "add", "content": "x\n"}]},
+            }
+        )
+        self.assertFalse(result["blocked"], result)
+
+    def test_tool_names_are_matched_case_insensitively(self) -> None:
+        change = self.edit(SPEC_PATH, "Users can save a valid profile.", "Users can replace it.")
+        [result] = self.run_steps({**change, "tool": "Edit"})
+        self.assert_blocked(result, "approved 'Acceptance Contract' section")
+
     def test_draft_contracts_and_ordinary_files_are_untouched(self) -> None:
         self.write(SPEC_PATH, anchor.fixtures.BUILD_SPEC)
         results = self.run_steps(
