@@ -185,11 +185,11 @@ Nothing exists yet except the files marked EXISTING.
 
 ## Contract Approval
 
-- Status: draft
-- Approved by: pending
-- Validation approved by: pending
-- Approved at: pending
-- Contract digest: pending
+- Status: approved
+- Approved by: Daniel
+- Validation approved by: Daniel (r2 correction; no separate TEA session)
+- Approved at: 2026-11-30T14:46:27Z
+- Contract digest: sha256:7e80df3a1f581e9f0b2c87eedce5a6f9eeb04bc64cc13bf58c91294eca7b390b
 - Validation artifacts: `_bmad-output/test-artifacts/atdd-checklist-1-1-monorepo-scaffold-with-an-aggregate-local-gate-and-ci.md`; `agent-proto/tests/val_2_roundtrip.rs`; `control-plane/tests/val_3_age.rs`; `web/src/routes/val-4.test.ts`; `mise-tasks/check/pins.test.mjs`; `mise-tasks/gen/api.cluster.test.mjs`; `web/e2e/smoke.spec.ts`; `mise-tasks/cluster-context.test.mjs`; `mise-tasks/ci/ci.test.mjs`
 
 ### Locked Tests
