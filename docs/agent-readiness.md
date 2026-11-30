@@ -111,8 +111,10 @@ of that user's permissions. Nothing here is sandboxed. A devcontainer was offere
 
 - Network egress: unrestricted host network. No proxy is claimed.
 - CI boundary: hosted runners for untrusted code (fork PRs); ARC runners only for `push` and
-  same-repo PRs, ephemeral, in a runner group limited to this repository, in a separate runner
-  cluster that reaches the dev cluster through an Okteto identity (external).
+  same-repo PRs, ephemeral, in the Infantry-Cloud organisation scale set `armoury-arc` (Free plan:
+  one `Default` runner group, so any Infantry-Cloud repository can request it), in a separate
+  runner cluster that reaches the dev cluster through an Okteto identity (external). Fork-PR
+  approval for all external contributors is set on every public Infantry-Cloud repository.
 - Merge protection: a ruleset on `main` requires the CI gate job (phase 3, applied by Daniel).
 - Validation evidence: pending (phase 3): fresh-clone `mise install && mise run check`, explicit
   context use, absence of production credentials, Pi discovery of the agent surface.
@@ -335,7 +337,7 @@ the only other steps move JUnit reports between jobs (D14 amendment, SD-6).
 - Machine-readable decision registry: **rejected**. One maintainer and one document; the
   traceability matrix is enough. Revisit if the matrix and checks drift twice.
 - Repository-host controls: **adopted** (phase 3): ruleset on `main` with required `ci-gate` and
-  CodeQL, fork-PR approval, ARC runner group limited to this repository, `CODEOWNERS`.
+  CodeQL, fork-PR approval, organisation-level ARC scale set `armoury-arc`, `CODEOWNERS`.
 
 ## Residual manual assurance plan
 
