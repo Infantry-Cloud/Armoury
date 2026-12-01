@@ -124,7 +124,11 @@ of that user's permissions. Nothing here is sandboxed. A devcontainer was offere
 - Validation evidence (2026-11-30): a fresh copy of the tracked files ran `mise install` and every
   product step of `check:fast` with no site values and `KUBECONFIG=/nonexistent` in 3 min 12 s
   (`docs/agent-readiness-evidence/fresh-copy.log`); explicit context use is VAL-15; no production credentials on this host
-  (threat model). Open: Pi discovery in a fresh clone stops at project trust until Daniel approves it.
+  (threat model). Pi discovery: in Daniel's fresh sandbox clone (Linux, 2026-12-01), after project
+  trust, `pi mcp list` listed both project servers (`linear` needs sign-in; `github-actions` needed a
+  token, now with a `gh auth token` fallback). Loading of the project extensions there is not yet
+  confirmed. A pi-lens autoformat of generated code (outside a turn) is now prevented by
+  `.pi-lens.json` `ignore`.
 
 ## Aggregate gate
 
@@ -304,7 +308,7 @@ the only other steps move JUnit reports between jobs (D14 amendment, SD-6).
 | Readiness rules | `.pi/readiness.rules.json` (R1, R20, CLAUDE.md) | active: L2 proven 2026-11-30 | L2 rehearsal |
 | Pi packages | `npm:pi-lens`, `npm:@upstash/context7-pi`, `npm:@gotgenes/pi-anthropic-auth` (in `.pi-recipe`) | active on this host; project declaration to verify | Fresh clone starts Pi with pi-lens |
 | MCP | `.mcp.json`, `.pi/mcp.json`: `linear` | active | Linear tools listed |
-| MCP | `github-actions` in `.mcp.json` and `.pi/mcp.json`: `https://api.githubcopilot.com/mcp/x/actions/readonly`, `Bearer ${GITHUB_TOKEN}` | active: `pi mcp list` connected (3 tools); L16 proven | Agent reads a failed job log |
+| MCP | `github-actions` in `.mcp.json` and `.pi/mcp.json`: `https://api.githubcopilot.com/mcp/x/actions/readonly`, `Bearer ${GITHUB_TOKEN}` | active: `pi mcp list` connected (3 tools); L16 proven. The header falls back to `gh auth token` and names the fix when no token exists | Agent reads a failed job log |
 | Skills | `.agents/skills/` (BMAD, TEA, steward) | active | Skills listed |
 | TEA module | `bmad-tea`, `bmad-testarch-*` | active | - |
 | Prompts, presets, themes | - | not-needed: no requirement | - |

@@ -377,7 +377,7 @@ This checklist is meant to live in the repo. Every area and item keeps its guida
     - pi: Add AGENTS.md at the repo root (pi loads AGENTS.md / CLAUDE.md from the working directory and its ancestors); add nested AGENTS.md per package in monorepos
     - Claude Code: Add CLAUDE.md, or a one-line CLAUDE.md that imports @AGENTS.md to share one source
 - [x] **MCP servers / connectors configured** (L3, `mcp-servers`)
-  - Status: passing — `.mcp.json` and `.pi/mcp.json`: `linear`, and `github-actions` (GitHub MCP, Actions toolset, read-only, `${GITHUB_TOKEN}`). `pi mcp list`: both connected, 2026-11-30.
+  - Status: passing — `.mcp.json` and `.pi/mcp.json`: `linear`, and `github-actions` (GitHub MCP, Actions toolset, read-only, `${GITHUB_TOKEN}`). `pi mcp list`: both connected, 2026-11-30. The token falls back to `gh auth token`; README.md "Init" lists the sign-in steps.
   - Why it matters: Committed MCP config gives every agent session the same external context instead of each user wiring it up
   - Goal: Declare the MCP servers the codebase needs (databases, APIs, observability, domain tools) in a committed config (effort: medium)
   - Ask yourself:

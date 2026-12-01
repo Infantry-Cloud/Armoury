@@ -1,0 +1,6 @@
+{
+  "ignore": [
+    "control-plane/src/httpapi/server/generated/**",
+    "web/src/lib/api/**"
+  ]
+}

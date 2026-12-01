@@ -23,6 +23,10 @@ cp mise.local.toml.example mise.local.toml   # then fill in the three site value
 jj config set --user aliases.push '["util", "exec", "--", "mise", "run", "push", "--"]'
 ```
 
+Agents get two MCP servers from `.pi/mcp.json` after you approve project trust in Pi: run
+`pi mcp login linear` once, and set `GITHUB_TOKEN` or run `gh auth login` for `github-actions`
+(read-only CI logs).
+
 `mise.local.toml` is untracked and holds `ARMOURY_OKTETO_CONTEXT` (your Okteto context),
 `ARMOURY_KUBE_CONTEXT` (the kube context that `okteto kubeconfig` writes for your namespace) and
 `ARMOURY_NAMESPACE` (your Okteto namespace). Every task passes them explicitly; nothing relies on

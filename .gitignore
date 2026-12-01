@@ -5,6 +5,8 @@
 !/.pi/extensions/
 !/.pi/readiness.rules.json
 !/.pi/mcp.json
+# The project pi-lens config (generated-code ignore) despite a global `.pi-lens.json` ignore.
+!/.pi-lens.json
 __pycache__/
 _bmad/config.user.toml
 

@@ -469,7 +469,15 @@
         "milestone_id": null,
         "block_digest": "sha256:1418952761b8fc21",
         "at": "2026-11-08T13:30:04+00:00"
-      }
+      },
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:planning:ar:changed:phase3-2026-11-30",
+          "kind": "comment",
+          "publication": "published",
+          "id": "61a335f1-0a11-4718-a588-bcd5631aae7e"
+        }
+      ]
     },
     {
       "key": "epic:1",
