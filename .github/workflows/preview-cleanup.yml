@@ -22,4 +22,6 @@ jobs:
       - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
         with:
           version: 2026.11.8
+          # ARC runners keep tools in MISE_DATA_DIR on the shared cache volume (GitOps devops/arc).
+          cache: false
       - run: mise run ci:preview-destroy
