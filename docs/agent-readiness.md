@@ -9,8 +9,7 @@ each loop works. Owner: Daniel (decisions), Vera (mechanisms), Murat (validation
 - Status: building
 - Phase: 3 (build, rehearse, assess) in progress since 2026-11-30. Built: items 1-5. Rehearsed: L2, L4, L5,
   L9, L10, L13 (local and CI), L16; scorer run and in CI (item 7); fresh-clone Pi discovery confirmed.
-  Open: Daniel's decision on the CI latency (R25: 18 min to `ci-gate`, 10 min to the contract result)
-  and his reading of the threshold.
+  CI latency budget accepted (SD-11). Open: Daniel's reading of the threshold.
 - Agreed threshold: scorer 8/10 or more AND every applicable critical loop proven (fail, then pass)
   through the channel the agent uses. A score alone never makes this document `ready`.
 - Last scorer result (2026-12-01, `mise run ci:readiness`, pinned 0.3.2): level 3, 39/42 criteria
@@ -225,7 +224,7 @@ Enforcement levels: hard, warning, context, manual. "Trigger" lists the agent-fa
 | R22 | P4 | Aggregate gate passes before handoff and in CI | hard | `mise run check`; Build and Code Review hooks; ruleset on `main` | handoff; CI | H, A | active: `mise run check`; `main` ruleset requires `ci-gate` (2026-11-30) |
 | R23 | P4 | Acceptance tests run, pass and stay unweakened | hard | Locked tests; `ci:contracts` with every JUnit report; edit guard | gate; CI | H | active: locally and in CI (run 46532655773) |
 | R24 | P4 | Coverage measured | - | not adopted now | - | - | deferred: trigger = a review finds untested logic twice |
-| R25 | P5 | Feedback within budget | warning | Budgets in register; phase 3 measures; slow steps get routed, not removed | phase 3 | - | active: measured 2026-12-01 (`docs/agent-readiness-evidence/ci-latency.md`): contract result 10 min, `ci-gate` 18 min per push, down from 56 and 57 min; CodeQL is the floor. Decision open: accept, or run CodeQL less often on `develop` |
+| R25 | P5 | Feedback within budget | warning | Budgets in register; phase 3 measures; slow steps get routed, not removed | phase 3 | - | active: budget accepted 2026-12-01 (SD-11): contract result within 10 min, `ci-gate` within 18 min per push; CodeQL is the floor (`docs/agent-readiness-evidence/ci-latency.md`) |
 | R26 | P6 | `AGENTS.md` states LoB rules, layout, PROC3; README commands work | manual | VAL-13 (STORY-1.1); M7 | review | - | active |
 | R27 | P6 | `LICENSE`, `SECURITY.md`, `CODEOWNERS` present | context | Files at repo root | - | - | active: `LICENSE`, `SECURITY.md`, `.github/CODEOWNERS` |
 | R28 | process | `mise run dev` (`okteto up`) runs during development (PROC3) | context + manual | `AGENTS.md`; review asks for redeploy evidence (M5) | - | - | active (M5) |
@@ -527,6 +526,17 @@ deterministic check for it at the next RV.
   compile; `cargo deny check` passes; `check:api` passes.
 - Gives up: one template to compare with upstream at each generator bump.
 - Revisit: each `openapi-generator` image bump (Renovate pull request).
+
+### SD-11: CI latency budget of 18 minutes (2026-12-01)
+
+- Trigger: R25. The ARC `cluster` job took 46-56 min, far over the register budgets.
+- Done before the decision: ops workers 3 -> 7 vCPU (IaC), runners with a shared cargo and mise
+  cache (GitOps `devops/arc`), CodeQL in its own `codeql` job. Measured: contract result 10 min,
+  `ci-gate` 18 min (`docs/agent-readiness-evidence/ci-latency.md`).
+- Options: accept 18 min; run CodeQL only on `main`, pull requests to `main` and nightly.
+- Decision (Daniel): accept 18 min. CodeQL stays a hard gate on every push (R12).
+- Gives up: about 8 min per push compared with the CodeQL-on-`main` option.
+- Revisit: if `ci-gate` exceeds 25 min, or when the crate count grows by half (393 crates now).
 
 ## Open items
 
