@@ -9,7 +9,8 @@ each loop works. Owner: Daniel (decisions), Vera (mechanisms), Murat (validation
 - Status: building
 - Phase: 3 (build, rehearse, assess) in progress since 2026-11-30. Built: items 1-5. Rehearsed: L2, L4, L5,
   L9, L10, L13 (local and CI), L16; scorer run and in CI (item 7); fresh-clone Pi discovery confirmed.
-  Open: the ARC `cluster` latency (R25) and Daniel's reading of the threshold.
+  Open: Daniel's decision on the CI latency (R25: 18 min to `ci-gate`, 10 min to the contract result)
+  and his reading of the threshold.
 - Agreed threshold: scorer 8/10 or more AND every applicable critical loop proven (fail, then pass)
   through the channel the agent uses. A score alone never makes this document `ready`.
 - Last scorer result (2026-12-01, `mise run ci:readiness`, pinned 0.3.2): level 3, 39/42 criteria
@@ -186,7 +187,7 @@ Budgets are initial targets; phase 3 records the first measurements without clai
 | L14 | Change breaks the running system | `mise run dev` (`okteto up` dev container) on the dev cluster (PROC3) | `cargo watch` output in the dev container, pod logs | Fix, wait for the incremental rebuild | < 2 min rebuild | E | active: VAL-9 (STORY-1.1 evidence) |
 | L15 | UI does not load | `mise run e2e` (VAL-10) | Playwright report | Fix code | < 5 min | L, A | active: VAL-10 and VAL-14 (STORY-1.1 evidence) |
 | L16 | CI-only failure | GitHub MCP `actions` (read-only) | Failed job logs in agent | Reproduce locally, fix | < 1 min to read | A, H | active: proven 2026-11-30: failed job log read through the GitHub MCP in 1.4 s (`docs/agent-readiness-evidence/loops-rehearsal.log`) |
-| L17 | SAST finding | `check/codeql` (CodeQL CLI) in the local gate and `ci:cluster` | CodeQL results in the gate output | Fix or dismiss with reason | per push | L, A | active: `check/codeql`, VAL-17 injection. Over budget: ARC `cluster` job 46-56 min (runs 46530025443, 46532655773) |
+| L17 | SAST finding | `check/codeql` (CodeQL CLI) in the local gate and `ci:cluster` | CodeQL results in the gate output | Fix or dismiss with reason | per push | L, A | active: `check/codeql`, VAL-17 injection. In CI since 2026-12-01 in its own `codeql` job beside `cluster`: 16.6 min, the critical path of `ci-gate` (`docs/agent-readiness-evidence/ci-latency.md`) |
 | L18 | Stale pins | Renovate PRs (weekly) | PR with CI result | Review and merge | weekly | H, A | active: Mend Renovate app (VAL-18) |
 | L19 | Readiness coverage drift | Scorer in CI, non-blocking | CI annotation | Investigate gap | per push | H | active: `ci.yml` job `readiness` runs `mise run ci:readiness` (warning annotation below 80 %, never fails); test `ci/readiness.test.mjs` |
 | L20 | Unchecked change pushed | `jj push --bookmark <name>` (user alias for `mise run push`; jj has no hooks) | Failing step named; nothing pushed | Fix, push again | < 1 min (33 s measured) | L | active (soft: nothing forces the alias; `ci-gate` and the `main` ruleset are the hard gate); test `mise-tasks/push.test.mjs` (SD-8) |
@@ -224,7 +225,7 @@ Enforcement levels: hard, warning, context, manual. "Trigger" lists the agent-fa
 | R22 | P4 | Aggregate gate passes before handoff and in CI | hard | `mise run check`; Build and Code Review hooks; ruleset on `main` | handoff; CI | H, A | active: `mise run check`; `main` ruleset requires `ci-gate` (2026-11-30) |
 | R23 | P4 | Acceptance tests run, pass and stay unweakened | hard | Locked tests; `ci:contracts` with every JUnit report; edit guard | gate; CI | H | active: locally and in CI (run 46532655773) |
 | R24 | P4 | Coverage measured | - | not adopted now | - | - | deferred: trigger = a review finds untested logic twice |
-| R25 | P5 | Feedback within budget | warning | Budgets in register; phase 3 measures; slow steps get routed, not removed | phase 3 | - | active: measured 2026-11-30; ARC `cluster` job (46 min) is over budget |
+| R25 | P5 | Feedback within budget | warning | Budgets in register; phase 3 measures; slow steps get routed, not removed | phase 3 | - | active: measured 2026-12-01 (`docs/agent-readiness-evidence/ci-latency.md`): contract result 10 min, `ci-gate` 18 min per push, down from 56 and 57 min; CodeQL is the floor. Decision open: accept, or run CodeQL less often on `develop` |
 | R26 | P6 | `AGENTS.md` states LoB rules, layout, PROC3; README commands work | manual | VAL-13 (STORY-1.1); M7 | review | - | active |
 | R27 | P6 | `LICENSE`, `SECURITY.md`, `CODEOWNERS` present | context | Files at repo root | - | - | active: `LICENSE`, `SECURITY.md`, `.github/CODEOWNERS` |
 | R28 | process | `mise run dev` (`okteto up`) runs during development (PROC3) | context + manual | `AGENTS.md`; review asks for redeploy evidence (M5) | - | - | active (M5) |
