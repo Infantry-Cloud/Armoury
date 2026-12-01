@@ -83,12 +83,14 @@ criteria:
 # - A file: counts as evidence the check is met (for setups it can't recognise).
 # This list is exactly where the check looks, so keep `.` if the root counts.
 # Pre-filled with the repo root; add folders where your setup lives.
+# Armoury: every CI step is a mise task (D14), so the evidence files below name the mise task,
+# config or document that the manual review (agent-readiness-checklist.md) accepted.
 paths:
   # Style & Linting
   linter: [.]
   formatter: [.]
   type-checker: [.]
-  pre-commit-hooks: [.]
+  pre-commit-hooks: [., mise-tasks/push]
   editorconfig: [.]
   naming-conventions: [.]
   # Testing
@@ -96,42 +98,42 @@ paths:
   test-files-exist: [.]
   test-script: [.]
   coverage-config: [.]
-  e2e-tests: [.]
+  e2e-tests: [., web/e2e/smoke.spec.ts]
   test-quality: [.]
   # Documentation
   readme: [.]
   contributing: [.]
-  api-docs: [.]
+  api-docs: [., api/openapi.yaml]
   codeowners: [.]
-  architecture-docs: [.]
+  architecture-docs: [., _bmad-output/planning-artifacts/architecture.md]
   readme-quality: [.]
   docs-agent-friendliness: [.]
   # Developer Environment
   lock-file: [.]
   containerization: [.]
-  env-documentation: [.]
-  setup-script: [.]
+  env-documentation: [., mise.local.toml.example]
+  setup-script: [., mise-tasks/dev]
   version-pinned: [.]
   # CI/CD
   ci-config: [.]
-  ci-runs-tests: [.]
-  ci-runs-linters: [.]
-  build-automated: [.]
+  ci-runs-tests: [., mise-tasks/check/test-rust]
+  ci-runs-linters: [., mise-tasks/check/rust]
+  build-automated: [., mise-tasks/ci/build]
   deploy-pipeline: [.]
-  branch-protection: [.]
+  branch-protection: [., CONTRIBUTING.md]
   # Code Health
   no-outdated-deps: [.]
   dead-code-detection: [.]
   bundle-analysis: [.]
   # Security
   license: [.]
-  security-scanning: [.]
+  security-scanning: [., mise-tasks/check/codeql]
   secrets-detection: [.]
   security-policy: [.]
   dep-update-automation: [.]
   # Architecture & Methodology
   methodology-documented: [.]
-  boundary-enforcement: [.]
+  boundary-enforcement: [., mise-tasks/check/lob]
   agent-harness-rules: [.]
   # Agent Context & Capabilities
   ai-context-file: [.]

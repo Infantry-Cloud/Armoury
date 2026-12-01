@@ -1,0 +1,42 @@
+#!/usr/bin/env node
+//MISE description="CI readiness (ci.yml readiness job, loop L19): run the pinned agent-readiness scorer; warn below 80 %, never block"
+// Coverage diagnostic only; the proven loops in docs/agent-readiness.md decide `ready`.
+import { spawnSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../..', import.meta.url));
+const THRESHOLD = 0.8; // docs/agent-readiness.md "Agreed threshold"
+// GitHub Actions turns a `::warning::` line into an annotation; elsewhere it is plain output.
+const warn = (message) => console.log(`::warning title=Agent readiness::${message}`);
+
+// --no-web: without it the scorer starts a dashboard server and never exits.
+const run = spawnSync('agent-readiness', [root, '--format', 'json', '--no-web'], { encoding: 'utf8', maxBuffer: 64 << 20 });
+let report;
+try {
+	if (run.error) throw run.error;
+	report = JSON.parse(run.stdout);
+} catch (error) {
+	warn(`the scorer gave no report (${error.message}); ${run.stderr?.trim().split('\n').pop() ?? ''}`);
+	process.exit(0);
+}
+
+let passed = 0;
+let total = 0;
+const failing = [];
+for (const [pillar, rows] of Object.entries(report.results ?? {})) {
+	for (const row of rows) {
+		if (row.skipped) continue;
+		total += 1;
+		if (row.pass) passed += 1;
+		else failing.push(`${pillar}/${row.criterionId}: ${row.message}`);
+	}
+}
+const ratio = total ? passed / total : 0;
+const line = `level ${report.levelResult?.level}, ${passed}/${total} criteria (${Math.round(ratio * 100)} %)`;
+console.log(`ci:readiness: ${line}`);
+for (const item of failing) console.log(`ci:readiness: failing ${item}`);
+if (ratio < THRESHOLD) warn(`${line} is below ${THRESHOLD * 100} %; see agent-readiness-checklist.md`);
+if (process.env.GITHUB_STEP_SUMMARY) {
+	appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Agent readiness\n\n${line}\n\n${failing.map((item) => `- ${item}`).join('\n')}\n`);
+}

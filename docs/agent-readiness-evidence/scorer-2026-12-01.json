@@ -1,0 +1,901 @@
+{
+  "repoName": "armoury",
+  "repoPath": "/Users/danielbooth/projects/home/armoury",
+  "projectInfo": {
+    "detectedTypes": [
+      "rust"
+    ],
+    "isMonorepo": false,
+    "packages": [],
+    "workspaces": [],
+    "knowledge": [],
+    "harnesses": [
+      "pi"
+    ],
+    "harnessSource": "config"
+  },
+  "pillars": [
+    {
+      "id": "style-linting",
+      "name": "Style & Linting",
+      "description": "Ensures the project enforces consistent code style and catches errors through static analysis.",
+      "icon": "🎨",
+      "criteria": [
+        {
+          "id": "linter",
+          "name": "Linter configured",
+          "description": "A static analysis linter is configured (ESLint, Biome, Ruff, golangci-lint, etc.).",
+          "pillarId": "style-linting",
+          "level": 2,
+          "requiresLLM": false
+        },
+        {
+          "id": "formatter",
+          "name": "Formatter configured",
+          "description": "A code formatter is configured (Prettier, Biome formatter, Black, Ruff format).",
+          "pillarId": "style-linting",
+          "level": 2,
+          "requiresLLM": false
+        },
+        {
+          "id": "type-checker",
+          "name": "Type checker configured",
+          "description": "A type-checking tool is configured in strict mode (TypeScript strict, mypy, pyright).",
+          "pillarId": "style-linting",
+          "level": 3,
+          "requiresLLM": false
+        },
+        {
+          "id": "pre-commit-hooks",
+          "name": "Pre-commit hooks configured",
+          "description": "Git hooks are configured to run linting/formatting before commits (Husky, Lefthook, pre-commit).",
+          "pillarId": "style-linting",
+          "level": 3,
+          "requiresLLM": false
+        },
+        {
+          "id": "editorconfig",
+          "name": "EditorConfig present",
+          "description": "An .editorconfig file is present to enforce consistent editor settings.",
+          "pillarId": "style-linting",
+          "level": 1,
+          "requiresLLM": false
+        },
+        {
+          "id": "naming-conventions",
+          "name": "Naming conventions (AI)",
+          "description": "The codebase follows consistent naming conventions for files, functions, and variables.",
+          "pillarId": "style-linting",
+          "level": 5,
+          "requiresLLM": true
+        }
+      ]
+    },
+    {
+      "id": "testing",
+      "name": "Testing",
+      "description": "Evaluates the presence, breadth, and automation of the project's test suite.",
+      "icon": "🧪",
+      "criteria": [
+        {
+          "id": "test-framework",
+          "name": "Test framework configured",
+          "description": "A test framework is installed and configured (Jest, Vitest, pytest, Go testing).",
+          "pillarId": "testing",
+          "level": 2,
+          "requiresLLM": false
+        },
+        {
+          "id": "test-files-exist",
+          "name": "Test files exist",
+          "description": "The project contains actual test files (.test.*, .spec.*, test_*.py, *_test.go).",
+          "pillarId": "testing",
+          "level": 2,
+          "requiresLLM": false
+        },
+        {
+          "id": "test-script",
+          "name": "Test script defined",
+          "description": "A \"test\" script is defined in package.json or a test target in Makefile.",
+          "pillarId": "testing",
+          "level": 2,
+          "requiresLLM": false
+        },
+        {
+          "id": "coverage-config",
+          "name": "Coverage configured",
+          "description": "Test coverage reporting is configured (coverage in Jest/Vitest, .coveragerc, .nycrc).",
+          "pillarId": "testing",
+          "level": 4,
+          "requiresLLM": false
+        },
+        {
+          "id": "e2e-tests",
+          "name": "E2E / integration tests",
+          "description": "End-to-end or integration tests are configured (Playwright, Cypress, e2e directories).",
+          "pillarId": "testing",
+          "level": 4,
+          "requiresLLM": false
+        },
+        {
+          "id": "test-quality",
+          "name": "Test quality (AI)",
+          "description": "Tests are meaningful, well-structured, and provide good coverage of key functionality.",
+          "pillarId": "testing",
+          "level": 5,
+          "requiresLLM": true
+        }
+      ]
+    },
+    {
+      "id": "documentation",
+      "name": "Documentation",
+      "description": "Assesses the quality and breadth of project documentation for both humans and AI agents.",
+      "icon": "📚",
+      "criteria": [
+        {
+          "id": "readme",
+          "name": "README with substance",
+          "description": "A README.md exists and has meaningful content (more than 500 characters).",
+          "pillarId": "documentation",
+          "level": 1,
+          "requiresLLM": false
+        },
+        {
+          "id": "contributing",
+          "name": "Contributing guide",
+          "description": "A CONTRIBUTING.md or docs/contributing guide exists to help new contributors.",
+          "pillarId": "documentation",
+          "level": 2,
+          "requiresLLM": false
+        },
+        {
+          "id": "api-docs",
+          "name": "API documentation",
+          "description": "API documentation exists (OpenAPI/Swagger specs, JSDoc/TypeDoc config, docs/api).",
+          "pillarId": "documentation",
+          "level": 3,
+          "requiresLLM": false
+        },
+        {
+          "id": "codeowners",
+          "name": "CODEOWNERS defined",
+          "description": "A CODEOWNERS file is present to define ownership of code areas.",
+          "pillarId": "documentation",
+          "level": 3,
+          "requiresLLM": false
+        },
+        {
+          "id": "architecture-docs",
+          "name": "Architecture documentation",
+          "description": "Architecture documentation or ADRs exist (docs/architecture, docs/adr, ARCHITECTURE.md).",
+          "pillarId": "documentation",
+          "level": 4,
+          "requiresLLM": false
+        },
+        {
+          "id": "readme-quality",
+          "name": "README quality (AI)",
+          "description": "The README effectively communicates project purpose, setup, usage, and contributing guidelines.",
+          "pillarId": "documentation",
+          "level": 5,
+          "requiresLLM": true
+        },
+        {
+          "id": "docs-agent-friendliness",
+          "name": "Documentation agent-friendliness (AI)",
+          "description": "Documentation is structured and detailed enough for AI agents to understand the codebase.",
+          "pillarId": "documentation",
+          "level": 5,
+          "requiresLLM": true
+        }
+      ]
+    },
+    {
+      "id": "dev-environment",
+      "name": "Developer Environment",
+      "description": "Checks that the project provides a reproducible, well-documented developer environment.",
+      "icon": "🔧",
+      "criteria": [
+        {
+          "id": "lock-file",
+          "name": "Lock file present",
+          "description": "A dependency lock file exists (package-lock.json, yarn.lock, pnpm-lock.yaml, go.sum, etc.).",
+          "pillarId": "dev-environment",
+          "level": 1,
+          "requiresLLM": false
+        },
+        {
+          "id": "containerization",
+          "name": "Containerization",
+          "description": "The project includes container configuration (Dockerfile, docker-compose, devcontainer).",
+          "pillarId": "dev-environment",
+          "level": 3,
+          "requiresLLM": false
+        },
+        {
+          "id": "env-documentation",
+          "name": "Environment variables documented",
+          "description": "An .env.example, .env.template, or .env.sample file documents required environment variables.",
+          "pillarId": "dev-environment",
+          "level": 2,
+          "requiresLLM": false
+        },
+        {
+          "id": "setup-script",
+          "name": "Setup script or dev command",
+          "description": "A setup script or dev command is available (Makefile setup/install, scripts/setup, package.json \"dev\").",
+          "pillarId": "dev-environment",
+          "level": 2,
+          "requiresLLM": false
+        },
+        {
+          "id": "version-pinned",
+          "name": "Runtime version pinned",
+          "description": "The runtime/language version is pinned (.nvmrc, .python-version, .tool-versions, mise.toml, go.mod).",
+          "pillarId": "dev-environment",
+          "level": 2,
+          "requiresLLM": false
+        }
+      ]
+    },
+    {
+      "id": "ci-cd",
+      "name": "CI/CD",
+      "description": "Verifies that continuous integration and delivery pipelines are in place and comprehensive.",
+      "icon": "⚙️",
+      "criteria": [
+        {
+          "id": "ci-config",
+          "name": "CI configuration present",
+          "description": "A CI configuration file exists (GitHub Actions, GitLab CI, CircleCI, Jenkins, Travis).",
+          "pillarId": "ci-cd",
+          "level": 2,
+          "requiresLLM": false
+        },
+        {
+          "id": "ci-runs-tests",
+          "name": "CI runs tests",
+          "description": "The CI pipeline runs tests (jest, vitest, pytest, go test, or generic test commands).",
+          "pillarId": "ci-cd",
+          "level": 3,
+          "requiresLLM": false
+        },
+        {
+          "id": "ci-runs-linters",
+          "name": "CI runs linters",
+          "description": "The CI pipeline runs linting or formatting checks (eslint, biome, oxlint, oxfmt, ruff, golangci-lint, or generic lint commands).",
+          "pillarId": "ci-cd",
+          "level": 3,
+          "requiresLLM": false
+        },
+        {
+          "id": "build-automated",
+          "name": "Build automated",
+          "description": "The build process is automated via a script or CI step.",
+          "pillarId": "ci-cd",
+          "level": 3,
+          "requiresLLM": false
+        },
+        {
+          "id": "deploy-pipeline",
+          "name": "Deploy pipeline",
+          "description": "A deployment pipeline or stage is configured in CI or as a dedicated deploy config.",
+          "pillarId": "ci-cd",
+          "level": 4,
+          "requiresLLM": false
+        },
+        {
+          "id": "branch-protection",
+          "name": "Branch protection awareness",
+          "description": "Branch protection rules are mentioned in docs or configured via .github settings.",
+          "pillarId": "ci-cd",
+          "level": 4,
+          "requiresLLM": false
+        }
+      ]
+    },
+    {
+      "id": "code-health",
+      "name": "Code Health",
+      "description": "Measures ongoing code health signals such as dependency freshness, dead code detection, and bundle analysis.",
+      "icon": "💚",
+      "criteria": [
+        {
+          "id": "no-outdated-deps",
+          "name": "Dependencies recently updated",
+          "description": "If a package.json exists, the lock file was modified within the last 6 months (heuristic for freshness).",
+          "pillarId": "code-health",
+          "level": 3,
+          "requiresLLM": false
+        },
+        {
+          "id": "dead-code-detection",
+          "name": "Dead code detection configured",
+          "description": "A tool for detecting dead/unused code is configured (knip, .deadcode, eslint unused-exports).",
+          "pillarId": "code-health",
+          "level": 4,
+          "requiresLLM": false
+        },
+        {
+          "id": "bundle-analysis",
+          "name": "Bundle analysis configured",
+          "description": "Bundle analysis or size limits are configured (webpack-bundle-analyzer, @next/bundle-analyzer, size-limit).",
+          "pillarId": "code-health",
+          "level": 5,
+          "requiresLLM": false
+        }
+      ]
+    },
+    {
+      "id": "security",
+      "name": "Security",
+      "description": "Evaluates the project's security posture including licensing, vulnerability scanning, and secret detection.",
+      "icon": "🔒",
+      "criteria": [
+        {
+          "id": "license",
+          "name": "License file present",
+          "description": "A LICENSE file exists in the repository root.",
+          "pillarId": "security",
+          "level": 1,
+          "requiresLLM": false
+        },
+        {
+          "id": "security-scanning",
+          "name": "Security scanning in CI",
+          "description": "CI workflows include security scanning tools (CodeQL, Snyk, Trivy, Semgrep).",
+          "pillarId": "security",
+          "level": 4,
+          "requiresLLM": false
+        },
+        {
+          "id": "secrets-detection",
+          "name": "Secrets detection configured",
+          "description": "A secrets detection tool is configured (gitleaks, detect-secrets, or similar).",
+          "pillarId": "security",
+          "level": 4,
+          "requiresLLM": false
+        },
+        {
+          "id": "security-policy",
+          "name": "Security policy",
+          "description": "A SECURITY.md file exists outlining the security disclosure process.",
+          "pillarId": "security",
+          "level": 3,
+          "requiresLLM": false
+        },
+        {
+          "id": "dep-update-automation",
+          "name": "Dependency update automation",
+          "description": "Automated dependency updates are configured (Dependabot, Renovate).",
+          "pillarId": "security",
+          "level": 3,
+          "requiresLLM": false
+        }
+      ]
+    },
+    {
+      "id": "architecture",
+      "name": "Architecture & Methodology",
+      "description": "Verifies the project declares a code-organisation methodology and enforces it mechanically, so agents follow a consistent structure.",
+      "icon": "🏛️",
+      "criteria": [
+        {
+          "id": "methodology-documented",
+          "name": "Methodology documented",
+          "description": "The repo declares how code is organised (LoB, layered, hexagonal, DDD, feature-sliced, …) in a discoverable doc.",
+          "pillarId": "architecture",
+          "level": 2,
+          "requiresLLM": false
+        },
+        {
+          "id": "boundary-enforcement",
+          "name": "Architecture boundaries enforced",
+          "description": "A tool mechanically enforces module/dependency boundaries (import-linter, dependency-cruiser, eslint-plugin-boundaries, go-arch-lint, depguard, ArchUnit, tflint).",
+          "pillarId": "architecture",
+          "level": 3,
+          "requiresLLM": false
+        },
+        {
+          "id": "agent-harness-rules",
+          "name": "Agent harness enforcement rules",
+          "description": "Coding agents get the same structure rules the CI enforces, via a harness rules file (.pi/readiness.rules.json, pi-warden.md or equivalent).",
+          "pillarId": "architecture",
+          "level": 3,
+          "requiresLLM": false
+        }
+      ]
+    },
+    {
+      "id": "context",
+      "name": "Agent Context & Capabilities",
+      "description": "Verifies the repo gives coding agents the context, capabilities and guardrails they need — AI context files, MCP servers/connectors, skills, and hooks/permissions scoped to this codebase.",
+      "icon": "🧠",
+      "criteria": [
+        {
+          "id": "ai-context-file",
+          "name": "AI context file present",
+          "description": "An agent context file exists (CLAUDE.md, AGENTS.md, .cursorrules, copilot-instructions, project-context.md).",
+          "pillarId": "context",
+          "level": 2,
+          "requiresLLM": false
+        },
+        {
+          "id": "mcp-servers",
+          "name": "MCP servers / connectors configured",
+          "description": "The repo declares the MCP servers or connectors the codebase needs (databases, APIs, domain tools).",
+          "pillarId": "context",
+          "level": 3,
+          "requiresLLM": false
+        },
+        {
+          "id": "agent-skills",
+          "name": "Agent skills & packages available",
+          "description": "Repo-scoped skills / commands / harness packages are present so agents have codebase-specific capabilities.",
+          "pillarId": "context",
+          "level": 3,
+          "requiresLLM": false
+        },
+        {
+          "id": "agent-guardrails",
+          "name": "Agent guardrails (hooks / permissions) configured",
+          "description": "Committed, repo-scoped hooks, permission rules or guard configs intercept agent tool calls (Claude Code, Cursor, Codex, Gemini CLI, pi hooks / blocklist / pi-warden).",
+          "pillarId": "context",
+          "level": 3,
+          "requiresLLM": false
+        },
+        {
+          "id": "agent-edit-feedback",
+          "name": "In-edit code feedback for agents",
+          "description": "Agents get lint/type/structural diagnostics right after each edit, not only in CI: pi-lens (project config, project ast-grep/tree-sitter rules, or project package) or post-edit hooks (Claude Code / Codex PostToolUse, Cursor afterFileEdit, Gemini CLI AfterTool).",
+          "pillarId": "context",
+          "level": 3,
+          "requiresLLM": false
+        }
+      ]
+    }
+  ],
+  "results": {
+    "style-linting": [
+      {
+        "criterionId": "linter",
+        "pass": true,
+        "message": "Clippy configuration found: clippy.toml"
+      },
+      {
+        "criterionId": "formatter",
+        "pass": true,
+        "message": "Rust project detected (rustfmt is built-in via cargo fmt)"
+      },
+      {
+        "criterionId": "type-checker",
+        "pass": true,
+        "message": "Rust has a built-in static type system with ownership model"
+      },
+      {
+        "criterionId": "pre-commit-hooks",
+        "pass": true,
+        "message": "Mapped in .agent-profile.yml: mise-tasks/push"
+      },
+      {
+        "criterionId": "editorconfig",
+        "pass": true,
+        "message": ".editorconfig found"
+      },
+      {
+        "criterionId": "naming-conventions",
+        "pass": false,
+        "message": "Requires --ai flag",
+        "skipped": true
+      }
+    ],
+    "testing": [
+      {
+        "criterionId": "test-framework",
+        "pass": true,
+        "message": "Rust project detected (built-in #[test] framework)"
+      },
+      {
+        "criterionId": "test-files-exist",
+        "pass": true,
+        "message": "Found 167 test file(s)",
+        "details": "mise-tasks/cluster-context.test.mjs, mise-tasks/push.test.mjs, mise-tasks/ci/build.test.mjs, mise-tasks/ci/ci.test.mjs, mise-tasks/ci/gate.test.mjs, mise-tasks/ci/junit-contract.test.mjs, mise-tasks/ci/publish.test.mjs, mise-tasks/check/check.test.mjs, mise-tasks/check/lob.test.mjs, mise-tasks/check/pins-forms.test.mjs"
+      },
+      {
+        "criterionId": "test-script",
+        "pass": true,
+        "message": "Cargo.toml found (provides cargo test)"
+      },
+      {
+        "criterionId": "coverage-config",
+        "pass": false,
+        "message": "No coverage configuration found.",
+        "details": "Configure test coverage reporting in your test framework, CI pipeline, JaCoCo, Kover, Coverlet, SimpleCov, or PHPUnit coverage."
+      },
+      {
+        "criterionId": "e2e-tests",
+        "pass": true,
+        "message": "Mapped in .agent-profile.yml: web/e2e/smoke.spec.ts"
+      },
+      {
+        "criterionId": "test-quality",
+        "pass": false,
+        "message": "Requires --ai flag",
+        "skipped": true
+      }
+    ],
+    "documentation": [
+      {
+        "criterionId": "readme",
+        "pass": true,
+        "message": "README.md found with 5570 characters"
+      },
+      {
+        "criterionId": "contributing",
+        "pass": true,
+        "message": "Contributing guide found: CONTRIBUTING.md"
+      },
+      {
+        "criterionId": "api-docs",
+        "pass": true,
+        "message": "Mapped in .agent-profile.yml: api/openapi.yaml"
+      },
+      {
+        "criterionId": "codeowners",
+        "pass": true,
+        "message": "CODEOWNERS found: .github/CODEOWNERS"
+      },
+      {
+        "criterionId": "architecture-docs",
+        "pass": true,
+        "message": "Mapped in .agent-profile.yml: _bmad-output/planning-artifacts/architecture.md"
+      },
+      {
+        "criterionId": "readme-quality",
+        "pass": false,
+        "message": "Requires --ai flag",
+        "skipped": true
+      },
+      {
+        "criterionId": "docs-agent-friendliness",
+        "pass": false,
+        "message": "Requires --ai flag",
+        "skipped": true
+      }
+    ],
+    "dev-environment": [
+      {
+        "criterionId": "lock-file",
+        "pass": true,
+        "message": "Lock file found: Cargo.lock"
+      },
+      {
+        "criterionId": "containerization",
+        "pass": true,
+        "message": "Container configuration found: agent/Dockerfile"
+      },
+      {
+        "criterionId": "env-documentation",
+        "pass": true,
+        "message": "Mapped in .agent-profile.yml: mise.local.toml.example"
+      },
+      {
+        "criterionId": "setup-script",
+        "pass": true,
+        "message": "Mapped in .agent-profile.yml: mise-tasks/dev"
+      },
+      {
+        "criterionId": "version-pinned",
+        "pass": true,
+        "message": "Version pinning found: mise.toml"
+      }
+    ],
+    "ci-cd": [
+      {
+        "criterionId": "ci-config",
+        "pass": true,
+        "message": "CI configuration found: .github/workflows/build.yml"
+      },
+      {
+        "criterionId": "ci-runs-tests",
+        "pass": true,
+        "message": "Mapped in .agent-profile.yml: mise-tasks/check/test-rust"
+      },
+      {
+        "criterionId": "ci-runs-linters",
+        "pass": true,
+        "message": "Mapped in .agent-profile.yml: mise-tasks/check/rust"
+      },
+      {
+        "criterionId": "build-automated",
+        "pass": true,
+        "message": "Mapped in .agent-profile.yml: mise-tasks/ci/build"
+      },
+      {
+        "criterionId": "deploy-pipeline",
+        "pass": true,
+        "message": "Deploy stage found in .github/workflows/build.yml"
+      },
+      {
+        "criterionId": "branch-protection",
+        "pass": true,
+        "message": "Mapped in .agent-profile.yml: CONTRIBUTING.md"
+      }
+    ],
+    "code-health": [
+      {
+        "criterionId": "no-outdated-deps",
+        "pass": true,
+        "message": "Cargo.lock was modified 0 day(s) ago"
+      },
+      {
+        "criterionId": "dead-code-detection",
+        "pass": false,
+        "message": "No dead code detection tool found.",
+        "details": "Add knip, deadcode detection, or eslint-plugin-unused-exports to find unused code."
+      },
+      {
+        "criterionId": "bundle-analysis",
+        "pass": false,
+        "message": "No bundle analysis configuration found.",
+        "details": "Add webpack-bundle-analyzer, @next/bundle-analyzer, or size-limit to monitor bundle size."
+      }
+    ],
+    "security": [
+      {
+        "criterionId": "license",
+        "pass": true,
+        "message": "License file found: LICENSE"
+      },
+      {
+        "criterionId": "security-scanning",
+        "pass": true,
+        "message": "Mapped in .agent-profile.yml: mise-tasks/check/codeql"
+      },
+      {
+        "criterionId": "secrets-detection",
+        "pass": true,
+        "message": "Gitleaks configuration found: .gitleaks.toml"
+      },
+      {
+        "criterionId": "security-policy",
+        "pass": true,
+        "message": "Security policy found: SECURITY.md"
+      },
+      {
+        "criterionId": "dep-update-automation",
+        "pass": true,
+        "message": "Dependency update automation found: renovate.json"
+      }
+    ],
+    "architecture": [
+      {
+        "criterionId": "methodology-documented",
+        "pass": true,
+        "message": "Methodology/architecture documented: docs/agent-readiness.md"
+      },
+      {
+        "criterionId": "boundary-enforcement",
+        "pass": true,
+        "message": "Mapped in .agent-profile.yml: mise-tasks/check/lob"
+      },
+      {
+        "criterionId": "agent-harness-rules",
+        "pass": true,
+        "message": "Agent harness enforcement found: .pi/readiness.rules.json"
+      }
+    ],
+    "context": [
+      {
+        "criterionId": "ai-context-file",
+        "pass": true,
+        "message": "AI context file found: AGENTS.md"
+      },
+      {
+        "criterionId": "mcp-servers",
+        "pass": true,
+        "message": "MCP configuration found: .pi/mcp.json"
+      },
+      {
+        "criterionId": "agent-skills",
+        "pass": true,
+        "message": "Agent skills/packages found: .pi/extensions/contract-guard.ts"
+      },
+      {
+        "criterionId": "agent-guardrails",
+        "pass": true,
+        "message": "Agent guardrails found: .pi/extensions/contract-guard.ts, .pi/extensions/readiness-enforce.ts"
+      },
+      {
+        "criterionId": "agent-edit-feedback",
+        "pass": true,
+        "message": "In-edit feedback configured: .pi-lens.json (pi-lens), .pi/settings.json (pi-lens package)"
+      }
+    ]
+  },
+  "levelResult": {
+    "level": 3,
+    "nextLevelProgress": {
+      "current": 6,
+      "needed": 7,
+      "remaining": 1,
+      "nextLevel": 4
+    }
+  },
+  "pillarScores": [
+    {
+      "pillarId": "style-linting",
+      "passed": 5,
+      "total": 5,
+      "percentage": 100
+    },
+    {
+      "pillarId": "testing",
+      "passed": 4,
+      "total": 5,
+      "percentage": 80
+    },
+    {
+      "pillarId": "documentation",
+      "passed": 5,
+      "total": 5,
+      "percentage": 100
+    },
+    {
+      "pillarId": "dev-environment",
+      "passed": 5,
+      "total": 5,
+      "percentage": 100
+    },
+    {
+      "pillarId": "ci-cd",
+      "passed": 6,
+      "total": 6,
+      "percentage": 100
+    },
+    {
+      "pillarId": "code-health",
+      "passed": 1,
+      "total": 3,
+      "percentage": 33
+    },
+    {
+      "pillarId": "security",
+      "passed": 5,
+      "total": 5,
+      "percentage": 100
+    },
+    {
+      "pillarId": "architecture",
+      "passed": 3,
+      "total": 3,
+      "percentage": 100
+    },
+    {
+      "pillarId": "context",
+      "passed": 5,
+      "total": 5,
+      "percentage": 100
+    }
+  ],
+  "recommendations": [
+    {
+      "title": "Dead code detection configured",
+      "description": "Configure dead code detection using Knip, ts-unused-exports, vulture, or a similar tool",
+      "reason": "Dead code detection helps agents avoid modifying unused code and keeps the codebase lean",
+      "explore": [
+        "How much code here is no longer called, and would an agent know not to extend it?"
+      ],
+      "effort": "medium",
+      "impact": "high",
+      "pillarId": "code-health",
+      "criterionId": "dead-code-detection"
+    },
+    {
+      "title": "Coverage configured",
+      "description": "Set up code coverage reporting in your test framework configuration",
+      "reason": "Coverage metrics help agents understand which parts of the codebase are well-tested and which need attention",
+      "explore": [
+        "Do you want coverage as a gate, or as a map of which areas are risky to change?",
+        "Which untested areas get changed most often?"
+      ],
+      "effort": "high",
+      "impact": "high",
+      "pillarId": "testing",
+      "criterionId": "coverage-config"
+    },
+    {
+      "title": "Bundle analysis configured",
+      "description": "Set up bundle analysis with webpack-bundle-analyzer, @next/bundle-analyzer, or a similar tool",
+      "reason": "Bundle analysis helps agents understand the impact of adding dependencies on application size",
+      "explore": [
+        "Does bundle size matter for this project's users? Who would notice a dependency that doubles it?"
+      ],
+      "effort": "high",
+      "impact": "medium",
+      "pillarId": "code-health",
+      "criterionId": "bundle-analysis"
+    }
+  ],
+  "considerations": [
+    {
+      "id": "promote-gotchas-to-rules",
+      "title": "Turn context-file prohibitions into enforced rules",
+      "signal": "7 \"never/don't\" line(s) in AGENTS.md",
+      "description": "Prohibitions in a context file are read once and easily lost in a long session. As enforced rules, each write is checked against them and the broken rule is quoted back to the agent.",
+      "explore": [
+        "Which of these prohibitions has an agent actually broken? Start with those.",
+        "Can any be expressed as a lint rule instead (cheaper and deterministic)? Keep the judgement-call ones as rules-file entries."
+      ],
+      "harnessAdvice": [
+        {
+          "harness": "pi",
+          "advice": "`pi install -l npm:pi-warden`, `/warden init`, then move each prohibition into pi-warden.md as a `#` rule (scope with `paths:` where it applies to part of the tree)"
+        }
+      ]
+    },
+    {
+      "id": "pi-lens-project-rules",
+      "title": "Give pi-lens codebase-specific rules",
+      "signal": "pi-lens is enabled but the repo has no project ast-grep / tree-sitter rules",
+      "description": "pi-lens runs its built-in rules only. Project rules merge with them, so recurring review comments and AGENTS.md conventions become per-edit diagnostics.",
+      "explore": [
+        "Which review comments recur on agent-written code?",
+        "Which internal APIs are banned, deprecated, or must be wrapped?"
+      ],
+      "harnessAdvice": [
+        {
+          "harness": "pi",
+          "advice": "Add rules under rules/ast-grep-rules/rules/<lang>/<id>.yml with fixtures in rules/ast-grep-rules/rule-tests/ (the pi-lens-write-ast-grep-rule skill scaffolds them), or tree-sitter queries under rules/tree-sitter-queries/<lang>/"
+        }
+      ]
+    },
+    {
+      "id": "pi-lens-helm-render",
+      "title": "Let pi-lens render-validate Helm charts",
+      "signal": "3 Helm chart(s), e.g. charts/armoury/Chart.yaml",
+      "description": "Template errors in Helm charts only surface at render time. pi-lens can render charts after edits, but rendering executes chart templates, so it is opt-in per chart.",
+      "explore": [
+        "Do you trust these charts' templates enough to render them automatically?"
+      ],
+      "harnessAdvice": [
+        {
+          "harness": "pi",
+          "advice": "Set `\"helm\": { \"renderValidation\": { \"enabled\": true } }` in a .pi-lens.json at the chart's project root (also requires the host to trust the project)"
+        }
+      ]
+    },
+    {
+      "id": "api-contract-codegen",
+      "title": "Contract-first codegen workflow",
+      "signal": "API contract: api/openapi.yaml",
+      "description": "When the spec is the source of truth, agents should edit the spec and regenerate rather than patch generated clients by hand.",
+      "explore": [
+        "Is the spec or the code the source of truth here, and does the agent know which?",
+        "Has someone already packaged this for your stack? Search before you build."
+      ],
+      "harnessAdvice": [
+        {
+          "harness": "pi",
+          "advice": "Add a .pi/prompts/regen.md template (edit spec → regenerate → typecheck), and a pi-warden.md rule scoped with `paths:` to generated code: \"Generated files are never edited by hand\""
+        }
+      ]
+    },
+    {
+      "id": "mark-generated-code",
+      "title": "Mark generated code so agents leave it alone",
+      "signal": "26 generated file(s), e.g. web/.svelte-kit/generated/root.js, and no linguist-generated in .gitattributes",
+      "description": "Unmarked generated files look like hand-written source; agents will \"fix\" them and the change is lost on the next regen. Mark them with `linguist-generated` in .gitattributes.",
+      "explore": [
+        "Which of these files are regenerated, and from what source? Is the regen command documented?"
+      ],
+      "harnessAdvice": [
+        {
+          "harness": "pi",
+          "advice": "Also add a pi-warden.md rule (`paths:` the generated globs) or a pi-lens ast-grep rule that flags edits there"
+        }
+      ]
+    }
+  ]
+}

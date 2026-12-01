@@ -23,6 +23,19 @@ jobs:
           version: 2026.11.8
       - run: mise run ci:fast
 
+  # Readiness coverage diagnostic (loop L19): warns below 80 %, never fails.
+  readiness:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        with:
+          version: 2026.11.8
+          install_args: node npm:@danielboothcloud/agent-readiness
+      - run: mise run ci:readiness
+
   cluster:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     # Infantry-Cloud ARC scale set; the runner provides the ARMOURY_* site values (README).
@@ -91,7 +104,7 @@ jobs:
   # Always runs (never skipped), so a ruleset can require it; fails unless every job succeeded.
   ci-gate:
     if: always()
-    needs: [fast, cluster, e2e, contracts]
+    needs: [fast, readiness, cluster, e2e, contracts]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

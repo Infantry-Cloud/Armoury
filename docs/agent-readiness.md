@@ -8,13 +8,14 @@ each loop works. Owner: Daniel (decisions), Vera (mechanisms), Murat (validation
 
 - Status: building
 - Phase: 3 (build, rehearse, assess) in progress since 2026-11-30. Built: items 1-5. Rehearsed: L2, L4, L5,
-  L9, L10, L13 (local and CI), L16. Open: the scorer (item 7), Pi discovery in a fresh clone (needs
-  Daniel's interactive project trust), and the ARC `cluster` latency (R25).
+  L9, L10, L13 (local and CI), L16; scorer run and in CI (item 7). Open: loading of the project
+  extensions in a fresh clone, the ARC `cluster` latency (R25), and Daniel's reading of the threshold.
 - Agreed threshold: scorer 8/10 or more AND every applicable critical loop proven (fail, then pass)
   through the channel the agent uses. A score alone never makes this document `ready`.
-- Last scorer result: level 1 (Foundational), 3 of 10 level-2 criteria (2026-11-06, before any code).
-  `agent-readiness-checklist.md` was reviewed by hand on 2026-11-30 (39 passing, 3 deferred); that
-  review is not a scorer result. The phase 3 scorer run is open (item 7).
+- Last scorer result (2026-12-01, `mise run ci:readiness`, pinned 0.3.2): level 3, 39/42 criteria
+  (93 %), equal to the manual review in `agent-readiness-checklist.md`. Before `.agent-profile.yml`
+  named evidence files for mise-task setups (D14), the same scorer reported level 2, 28/42.
+  The earlier result (2026-11-06, before any code) was level 1.
 - Linear: INF-12 (In Progress), https://linear.app/infantry-cloud/issue/INF-12/agent-readiness-ar
 - Designed: 2026-11-06, Vera with Daniel.
 
@@ -187,7 +188,7 @@ Budgets are initial targets; phase 3 records the first measurements without clai
 | L16 | CI-only failure | GitHub MCP `actions` (read-only) | Failed job logs in agent | Reproduce locally, fix | < 1 min to read | A, H | active: proven 2026-11-30: failed job log read through the GitHub MCP in 1.4 s (`docs/agent-readiness-evidence/loops-rehearsal.log`) |
 | L17 | SAST finding | `check/codeql` (CodeQL CLI) in the local gate and `ci:cluster` | CodeQL results in the gate output | Fix or dismiss with reason | per push | L, A | active: `check/codeql`, VAL-17 injection. Over budget: ARC `cluster` job 46-56 min (runs 46530025443, 46532655773) |
 | L18 | Stale pins | Renovate PRs (weekly) | PR with CI result | Review and merge | weekly | H, A | active: Mend Renovate app (VAL-18) |
-| L19 | Readiness coverage drift | Scorer in CI, non-blocking | CI annotation | Investigate gap | per push | H | deferred: item 7 (pin the scorer version, then add it to CI) |
+| L19 | Readiness coverage drift | Scorer in CI, non-blocking | CI annotation | Investigate gap | per push | H | active: `ci.yml` job `readiness` runs `mise run ci:readiness` (warning annotation below 80 %, never fails); test `ci/readiness.test.mjs` |
 | L20 | Unchecked change pushed | `jj push --bookmark <name>` (user alias for `mise run push`; jj has no hooks) | Failing step named; nothing pushed | Fix, push again | < 1 min (33 s measured) | L | active (soft: nothing forces the alias; `ci-gate` and the `main` ruleset are the hard gate); test `mise-tasks/push.test.mjs` (SD-8) |
 
 Representative failure and repair rehearsal (phase 3): at least L2, L4, L5, L9, L10 and L13,
@@ -287,8 +288,9 @@ overwrites another. Every mechanical VAL must appear in a report that reaches `c
 | `ci.yml` | `fast` | `ubuntu-24.04` (hosted) | push to `main`/`develop`, all PRs | `mise run ci:fast` (`check:fast`) |
 | `ci.yml` | `cluster` | ARC scale set | push; same-repo PRs | `mise run ci:cluster` (`check` all tiers incl. `api`, `test-tasks-cluster` and `codeql`); uploads its JUnit reports |
 | `ci.yml` | `e2e` | ARC scale set | push; same-repo PRs | `mise run ci:e2e` (Okteto preview `pr-<n>` or a fresh `armoury-ci-*` namespace, `okteto test`); uploads `e2e.xml` |
+| `ci.yml` | `readiness` | `ubuntu-24.04` (hosted) | push to `main`/`develop`, all PRs | `mise run ci:readiness` (scorer, warning only, L19) |
 | `ci.yml` | `contracts` | hosted | push; same-repo PRs; needs `cluster`, `e2e` | Downloads the reports; `mise run ci:contracts` (SD-6) |
-| `ci.yml` | `ci-gate` | hosted | always (`if: always()`) | Fails unless `fast`, `cluster`, `e2e` and `contracts` all succeeded (skipped or cancelled counts as failure) |
+| `ci.yml` | `ci-gate` | hosted | always (`if: always()`) | Fails unless `fast`, `readiness`, `cluster`, `e2e` and `contracts` all succeeded (skipped or cancelled counts as failure) |
 | `build.yml` | `build` | ARC | push | `mise run ci:build` (`okteto build`, chart package); image digests as job outputs |
 | `build.yml` | `publish` | ARC | push to `main`; needs `build` | `mise run ci:publish`: waits for a green `ci.yml` push run of the same commit, then `crane` copy to GHCR by digest; only job with `packages: write` (and `actions: read`) |
 | `preview-cleanup.yml` | `preview-destroy` | ARC | same-repo PR closed | `mise run ci:preview-destroy` |
@@ -543,5 +545,5 @@ deterministic check for it at the next RV.
 4. Done 2026-11-30. GitHub MCP (`actions`, read-only) in `.mcp.json` and `.pi/mcp.json`.
 5. Done 2026-11-30. `SECURITY.md`; `.github/CODEOWNERS`. Renovate and `mise.local.toml.example` moved to Story 1.1 (OQ-7).
 6. Done 2026-11-30 except Pi discovery in a fresh clone (needs Daniel's project trust): L2, L4, L5, L9, L10, L13 (local and CI) and L16 proven; fresh copy passes. Rehearse L2, L4, L5, L9, L10, L13 and L16; prove the contract step; fresh-clone and Pi discovery checks.
-7. Open: the command needs an exact version (R9). Run the scorer (`pnpm dlx @danielboothcloud/agent-readiness . --format json`); fix real gaps; add it to CI.
+7. Done 2026-12-01: the scorer is a pinned mise tool (`npm:@danielboothcloud/agent-readiness` 0.3.2); `mise run ci:readiness` runs it with `--no-web` (without it the scorer starts a dashboard and never exits) and runs in the `ci.yml` `readiness` job; `.agent-profile.yml` maps evidence files; result level 3, 39/42.
 8. Set Status `ready` only when the threshold and all applicable critical loops are proven.
