@@ -48,6 +48,9 @@ jobs:
         with:
           version: 2026.11.8
       - run: mise run ci:cluster
+        env:
+          # The codeql job below runs that step in parallel; locally `check` keeps it (AC-3).
+          ARMOURY_CODEQL_SEPARATE_JOB: "true"
       # The contract step needs every report, also from a failed run (docs/agent-readiness.md, SD-6).
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -60,6 +63,19 @@ jobs:
             ${{ runner.temp }}/armoury-check/tasks.xml
             ${{ runner.temp }}/armoury-check/tasks-cluster.xml
           retention-days: 30
+
+  # The slowest gate step (about 14 min), on its own ARC runner so it overlaps cluster and e2e.
+  codeql:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: armoury-arc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        with:
+          version: 2026.11.8
+      - run: mise run ci:codeql
 
   e2e:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
@@ -104,7 +120,7 @@ jobs:
   # Always runs (never skipped), so a ruleset can require it; fails unless every job succeeded.
   ci-gate:
     if: always()
-    needs: [fast, readiness, cluster, e2e, contracts]
+    needs: [fast, readiness, cluster, codeql, e2e, contracts]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

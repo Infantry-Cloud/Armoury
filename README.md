@@ -57,7 +57,8 @@ GitHub Actions only installs mise and runs one task per job (`.github/workflows/
   (`ci:e2e`; for a pull request, the Okteto preview `pr-<n>`) on ARC runners for pushes and
   same-repository pull requests only. Pushes run `ci.yml` only on `main` and `develop`; other
   branches get CI through their pull request. `cluster` and `e2e` upload their JUnit reports, and
-  `contracts` (hosted) checks them against every story contract (`ci:contracts`); `ci-gate` always
+  `codeql` (`ci:codeql`) runs the CodeQL step in parallel with `cluster`. `contracts` (hosted)
+  checks the reports against every story contract (`ci:contracts`); `ci-gate` always
   runs and fails unless every job succeeded.
   A fork pull request therefore never passes `ci-gate`: a maintainer pushes its commits to a
   branch of this repository to run the cluster tiers.

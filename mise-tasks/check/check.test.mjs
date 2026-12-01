@@ -24,11 +24,12 @@ function stepsDir(dir) {
 	}
 }
 
-function run(dir, runner, failing) {
-	const calls = join(dir, `calls-${runner}-${failing ?? 'none'}.log`);
+let runCount = 0;
+function run(dir, runner, failing, extra = {}) {
+	const calls = join(dir, `calls-${runner}-${failing ?? 'none'}-${(runCount += 1)}.log`);
 	const result = spawnSync(join(dir, runner), [], {
 		encoding: 'utf8',
-		env: { ...process.env, CHECK_CALLS: calls, CHECK_FAIL: failing ?? '' },
+		env: { ...process.env, ARMOURY_CODEQL_SEPARATE_JOB: '', GITHUB_ACTIONS: '', CHECK_CALLS: calls, CHECK_FAIL: failing ?? '', ...extra },
 		timeout: 30_000,
 	});
 	return {
@@ -45,6 +46,11 @@ test('AC-3 check runs every step in tier order and stops at the first failure', 
 
 	assert.deepEqual(run(dir, 'fast'), { status: 0, calls: [...FAST, LAST], namesStep: true });
 	assert.deepEqual(run(dir, '_default'), { status: 0, calls: [...FAST, ...CLUSTER, LAST], namesStep: true });
+
+	// The ci.yml cluster job leaves codeql to its own job; outside GitHub Actions the switch is ignored.
+	const withoutCodeql = [...FAST, ...CLUSTER.filter((step) => step !== 'codeql'), LAST];
+	assert.deepEqual(run(dir, '_default', undefined, { ARMOURY_CODEQL_SEPARATE_JOB: 'true', GITHUB_ACTIONS: 'true' }).calls, withoutCodeql);
+	assert.deepEqual(run(dir, '_default', undefined, { ARMOURY_CODEQL_SEPARATE_JOB: 'true' }).calls, [...FAST, ...CLUSTER, LAST]);
 
 	const all = [...FAST, ...CLUSTER, LAST];
 	for (const [index, failing] of all.entries()) {

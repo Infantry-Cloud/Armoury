@@ -287,10 +287,11 @@ overwrites another. Every mechanical VAL must appear in a report that reaches `c
 | --- | --- | --- | --- | --- |
 | `ci.yml` | `fast` | `ubuntu-24.04` (hosted) | push to `main`/`develop`, all PRs | `mise run ci:fast` (`check:fast`) |
 | `ci.yml` | `cluster` | ARC scale set | push; same-repo PRs | `mise run ci:cluster` (`check` all tiers incl. `api`, `test-tasks-cluster` and `codeql`); uploads its JUnit reports |
+| `ci.yml` | `codeql` | ARC scale set | push; same-repo PRs | `mise run ci:codeql` (the `codeql` step, in parallel; `cluster` sets `ARMOURY_CODEQL_SEPARATE_JOB=true`, which `check` honours only in GitHub Actions) |
 | `ci.yml` | `e2e` | ARC scale set | push; same-repo PRs | `mise run ci:e2e` (Okteto preview `pr-<n>` or a fresh `armoury-ci-*` namespace, `okteto test`); uploads `e2e.xml` |
 | `ci.yml` | `readiness` | `ubuntu-24.04` (hosted) | push to `main`/`develop`, all PRs | `mise run ci:readiness` (scorer, warning only, L19) |
 | `ci.yml` | `contracts` | hosted | push; same-repo PRs; needs `cluster`, `e2e` | Downloads the reports; `mise run ci:contracts` (SD-6) |
-| `ci.yml` | `ci-gate` | hosted | always (`if: always()`) | Fails unless `fast`, `readiness`, `cluster`, `e2e` and `contracts` all succeeded (skipped or cancelled counts as failure) |
+| `ci.yml` | `ci-gate` | hosted | always (`if: always()`) | Fails unless `fast`, `readiness`, `cluster`, `codeql`, `e2e` and `contracts` all succeeded (skipped or cancelled counts as failure) |
 | `build.yml` | `build` | ARC | push | `mise run ci:build` (`okteto build`, chart package); image digests as job outputs |
 | `build.yml` | `publish` | ARC | push to `main`; needs `build` | `mise run ci:publish`: waits for a green `ci.yml` push run of the same commit, then `crane` copy to GHCR by digest; only job with `packages: write` (and `actions: read`) |
 | `preview-cleanup.yml` | `preview-destroy` | ARC | same-repo PR closed | `mise run ci:preview-destroy` |
