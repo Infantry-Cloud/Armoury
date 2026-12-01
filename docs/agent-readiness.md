@@ -8,8 +8,8 @@ each loop works. Owner: Daniel (decisions), Vera (mechanisms), Murat (validation
 
 - Status: building
 - Phase: 3 (build, rehearse, assess) in progress since 2026-11-30. Built: items 1-5. Rehearsed: L2, L4, L5,
-  L9, L10, L13 (local and CI), L16; scorer run and in CI (item 7). Open: loading of the project
-  extensions in a fresh clone, the ARC `cluster` latency (R25), and Daniel's reading of the threshold.
+  L9, L10, L13 (local and CI), L16; scorer run and in CI (item 7); fresh-clone Pi discovery confirmed.
+  Open: the ARC `cluster` latency (R25) and Daniel's reading of the threshold.
 - Agreed threshold: scorer 8/10 or more AND every applicable critical loop proven (fail, then pass)
   through the channel the agent uses. A score alone never makes this document `ready`.
 - Last scorer result (2026-12-01, `mise run ci:readiness`, pinned 0.3.2): level 3, 39/42 criteria
@@ -127,8 +127,8 @@ of that user's permissions. Nothing here is sandboxed. A devcontainer was offere
   (`docs/agent-readiness-evidence/fresh-copy.log`); explicit context use is VAL-15; no production credentials on this host
   (threat model). Pi discovery: in Daniel's fresh sandbox clone (Linux, 2026-12-01), after project
   trust, `pi mcp list` listed both project servers (`linear` needs sign-in; `github-actions` needed a
-  token, now with a `gh auth token` fallback). Loading of the project extensions there is not yet
-  confirmed. A pi-lens autoformat of generated code (outside a turn) is now prevented by
+  token, now with a `gh auth token` fallback). Daniel confirmed on 2026-12-01 that the project
+  extensions load there and refuse a forbidden write (readiness rules, L2). A pi-lens autoformat of generated code (outside a turn) is now prevented by
   `.pi-lens.json` `ignore`.
 
 ## Aggregate gate
@@ -544,6 +544,6 @@ deterministic check for it at the next RV.
 3. Done 2026-11-30 (runners online; fork approval set; `main` ruleset). ARC scale set and runner group (external Okteto identity, public repositories allowed). `ci.yml`, `check/codeql` and Renovate moved to Story 1.1 (OQ-7); `renovate.yml` was replaced by the Mend Renovate app (Story 1.1 r3).
 4. Done 2026-11-30. GitHub MCP (`actions`, read-only) in `.mcp.json` and `.pi/mcp.json`.
 5. Done 2026-11-30. `SECURITY.md`; `.github/CODEOWNERS`. Renovate and `mise.local.toml.example` moved to Story 1.1 (OQ-7).
-6. Done 2026-11-30 except Pi discovery in a fresh clone (needs Daniel's project trust): L2, L4, L5, L9, L10, L13 (local and CI) and L16 proven; fresh copy passes. Rehearse L2, L4, L5, L9, L10, L13 and L16; prove the contract step; fresh-clone and Pi discovery checks.
+6. Done 2026-12-01 (fresh-clone Pi discovery confirmed by Daniel): L2, L4, L5, L9, L10, L13 (local and CI) and L16 proven; fresh copy passes. Rehearse L2, L4, L5, L9, L10, L13 and L16; prove the contract step; fresh-clone and Pi discovery checks.
 7. Done 2026-12-01: the scorer is a pinned mise tool (`npm:@danielboothcloud/agent-readiness` 0.3.2); `mise run ci:readiness` runs it with `--no-web` (without it the scorer starts a dashboard and never exits) and runs in the `ci.yml` `readiness` job; `.agent-profile.yml` maps evidence files; result level 3, 39/42.
 8. Set Status `ready` only when the threshold and all applicable critical loops are proven.
