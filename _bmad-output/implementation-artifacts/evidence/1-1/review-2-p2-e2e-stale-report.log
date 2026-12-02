@@ -1,0 +1,18 @@
+## RED: ci/e2e at 10db8a9d, okteto deploy fails, stale e2e.xml present
+ci:e2e: creating namespace armoury-ci-20261202153602-76597-12365
+shim: okteto deploy fails
+ci:e2e: deleting namespace armoury-ci-20261202153602-76597-12365
+exit 1
+stale e2e.xml still present
+okteto namespace create armoury-ci-20261202153602-76597-12365 --use=false
+okteto deploy --context probe --file okteto.yaml --namespace armoury-ci-20261202153602-76597-12365 --wait --timeout 20m
+okteto namespace delete armoury-ci-20261202153602-76597-12365
+## GREEN: patched ci/e2e, same setup
+ci:e2e: creating namespace armoury-ci-20261202153602-76608-979
+shim: okteto deploy fails
+ci:e2e: deleting namespace armoury-ci-20261202153602-76608-979
+exit 1
+stale e2e.xml removed
+okteto namespace create armoury-ci-20261202153602-76608-979 --use=false
+okteto deploy --context probe --file okteto.yaml --namespace armoury-ci-20261202153602-76608-979 --wait --timeout 20m
+okteto namespace delete armoury-ci-20261202153602-76608-979

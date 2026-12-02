@@ -22,8 +22,9 @@ for ref in "control-plane.image.ref=registry.invalid/armoury-control-plane:0.1.0
 done
 
 # `okteto up` owns the replica count of the dev container; a chart value makes the next deploy conflict.
-if helm template armoury charts/armoury "${images[@]}" --show-only charts/control-plane/templates/deployment.yaml |
-  grep -q '^ *replicas:'; then
+# Render first: a failed render inside the `if` pipeline would pass the check silently.
+deployment="$(helm template armoury charts/armoury "${images[@]}" --show-only charts/control-plane/templates/deployment.yaml)"
+if grep -q '^ *replicas:' <<<"$deployment"; then
   echo "chart: the control-plane Deployment sets replicas; okteto up restarts then fail in helm upgrade" >&2
   exit 1
 fi

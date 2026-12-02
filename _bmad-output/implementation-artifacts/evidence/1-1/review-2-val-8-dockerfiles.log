@@ -1,0 +1,44 @@
+## Dockerfile inspection 2026-12-02T15:39:26Z at 10db8a9d5f
+### control-plane/Dockerfile
+3:# ponytail: slow Rust rebuilds are the ceiling; cargo-chef caches the dependency layer and the dev
+6:FROM docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS chef
+7:RUN cargo install cargo-chef --version 0.1.78 --locked
+10:FROM chef AS planner
+16:RUN cargo chef prepare --recipe-path recipe.json
+18:FROM chef AS rust-build
+21:RUN cargo chef cook --profile "$CARGO_PROFILE" --locked --package armoury --recipe-path recipe.json
+27:RUN cargo build --profile "$CARGO_PROFILE" --locked --package armoury \
+30:FROM docker.io/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1 AS web-build
+37:# Dev container for `mise run dev`: debug profile, `cargo watch`, source synced to /usr/src/armoury.
+38:FROM chef AS dev
+39:RUN cargo install cargo-watch --version 8.5.3 --locked
+44:CMD ["cargo", "watch", "--why", "--watch", "control-plane", "--watch", "Cargo.toml", "--watch", "Cargo.lock", "-x", "run --locked --package armoury"]
+46:FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
+50:ENTRYPOINT ["/usr/local/bin/armoury"]
+### agent/Dockerfile
+3:# ponytail: slow Rust rebuilds are the ceiling; cargo-chef caches the dependency layer.
+6:FROM docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS chef
+7:RUN cargo install cargo-chef --version 0.1.78 --locked
+10:FROM chef AS planner
+16:RUN cargo chef prepare --recipe-path recipe.json
+18:FROM chef AS rust-build
+21:RUN cargo chef cook --profile "$CARGO_PROFILE" --locked --package armoury-agent --recipe-path recipe.json
+27:RUN cargo build --profile "$CARGO_PROFILE" --locked --package armoury-agent \
+30:FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
+32:ENTRYPOINT ["/usr/local/bin/armoury-agent"]
+### okteto.yaml build section
+build:
+  control-plane:
+    context: .
+    dockerfile: control-plane/Dockerfile
+  agent:
+    context: .
+    dockerfile: agent/Dockerfile
+  control-plane-dev:
+    context: .
+    dockerfile: control-plane/Dockerfile
+    target: dev
+
+# Runs remotely in the digest-pinned pipeline-runner image, which provides `helm4`.
+# The OKTETO_BUILD_<NAME>_IMAGE values are `<registry>/<namespace>/<name>@sha256:<digest>`.
+deploy:

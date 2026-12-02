@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="1" failures="0" errors="0" time="0.033020497">
+    <testsuite name="src/routes/val-4.test.ts" timestamp="2026-12-02T15:03:37.683Z" hostname="armoury-arc-runner-zpz77" tests="1" failures="0" errors="0" skipped="0" time="0.033020497">
+        <testcase classname="src/routes/val-4.test.ts" name="VAL-4 root layout disables SSR and uses the static adapter" time="0.030753736">
+        </testcase>
+    </testsuite>
+</testsuites>

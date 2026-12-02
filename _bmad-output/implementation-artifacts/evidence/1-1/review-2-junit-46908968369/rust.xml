@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="4" skipped="0" failures="0" errors="0" uuid="c9e1e0c4-8a22-4efa-8670-b46936a0554d" timestamp="2026-12-02T15:02:18.293+00:00" time="0.047">
+    <testsuite name="agent-proto::val_2_roundtrip" tests="1" skipped="0" errors="0" failures="0">
+        <testcase name="val_2_generated_message_roundtrip" classname="agent-proto::val_2_roundtrip" timestamp="2026-12-02T15:02:18.294+00:00" time="0.016"/>
+    </testsuite>
+    <testsuite name="armoury::bin/armoury" tests="3" skipped="0" errors="0" failures="0">
+        <testcase name="httpapi::tests::healthz_reports_ok" classname="armoury::bin/armoury" timestamp="2026-12-02T15:02:18.293+00:00" time="0.021"/>
+        <testcase name="httpapi::tests::unknown_api_routes_are_not_found" classname="armoury::bin/armoury" timestamp="2026-12-02T15:02:18.293+00:00" time="0.027"/>
+        <testcase name="httpapi::tests::client_routes_fall_back_to_the_web_app" classname="armoury::bin/armoury" timestamp="2026-12-02T15:02:18.294+00:00" time="0.046"/>
+    </testsuite>
+</testsuites>

@@ -1,0 +1,12 @@
+# VAL-6 record 2026-12-02T15:37:51Z; copy /tmp/cr-1-1/val6-copy of jj file list at 2df9811ec63c3d8f8a0de3adeb30d0c73534c944; one defect at a time, restored after each run
+- unformatted Rust (agent/src/main.rs): exit=1 failing step=rust expected=rust OK (3 s, d1-unformatted.log)
+- clippy warning (control-plane/src/main.rs): exit=1 failing step=rust expected=rust OK (65 s, d2-clippy.log)
+- failing Rust test (agent-proto/src/lib.rs): exit=1 failing step=test-rust expected=test-rust OK (111 s, d3-rust-test.log)
+- failing #[sqlx::test] (control-plane/tests/probe_db.rs): exit=1 failing step=test-db expected=test-db OK (99 s, d4-sqlx-test.log)
+- web lint error (web/src/routes/+layout.ts): exit=1 failing step=web expected=web OK (18 s, d5-web-lint.log)
+- svelte-check type error (web/src/routes/+page.svelte): exit=1 failing step=lob expected=web MISMATCH (1 s, d6-svelte-check.log)
+- failing Vitest test (web/src/routes/probe.test.ts): exit=1 failing step=web expected=web OK (22 s, d7-vitest.log)
+- invalid chart template (charts/armoury/charts/agent/templates/serviceaccount.yaml): exit=1 failing step=chart expected=chart OK (23 s, d8-chart.log)
+- edited generated code (control-plane/src/httpapi/server/generated/src/models.rs): exit=1 failing step=api expected=api OK (57 s, d9-generated.log)
+done
+- svelte-check type error, rerun with the purpose comment kept first (web/src/routes/+page.svelte): exit=1 failing step=web expected=web OK (23 s, d6b-svelte-check.log)

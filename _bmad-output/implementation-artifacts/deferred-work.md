@@ -20,3 +20,16 @@
 - `ci.yml` has no `concurrency` group, so two runs can deploy and test the same `pr-<n>` preview. Correct Course r2 deferred it; the fix adds YAML logic that Boundaries limit to job `if:` conditions.
 - No automated test proves that a CodeQL result fails `check/codeql` (VAL-17 is manual). Add `mise-tasks/check/codeql.test.mjs` with a `codeql` shim that writes one SARIF result when the step next changes.
 - `AGENTS.md:74` and `project-context.md` let agents push non-`main` bookmarks (change `volrxxvv`), but the STORY-1.1 Assumption says "The user pushes; the agent never pushes." Needs a Correct Course or a recorded project decision.
+
+## Deferred from: code review of spec-1-1-monorepo-scaffold-with-an-aggregate-local-gate-and-ci.md (2026-12-02)
+
+Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
+
+- `mise-tasks/ci/contracts` and `mise-tasks/check/contracts` have no tests. A masked validator exit or a removed missing-report check keeps every test green (R23, L13).
+- `mise-tasks/check/workflows` reads YAML line by line. A block-form `runs-on:`, 4-space indentation or a multi-line `if:` escapes the R13 fork-code check, and `workflow_run` is not banned.
+- `mise-tasks/check/lob` misses `#[expect(clippy::unwrap_used)]` outside `main.rs` (R2). R8 checks only direct agent dependencies, without a separator in the path test. It skips any folder named `build` and files of 2 MB or more.
+- The Pi guards fail open. An unreadable `.pi/readiness.rules.json` gives no rules. `contract-guard.ts` allows an `apply_patch` whose paths it cannot read. A `file_path` input, a subdirectory cwd or a symlinked missing folder can skip a check. The guard tests (`_bmad/custom/scripts/tests/test_edit_guard.py`) do not run in this repository. `readiness-rules.test.mjs` does not cover the `*** Update File:` patch form.
+- `mise-tasks/push` checks the working copy, not the pushed bookmark revision. It accepts `--bookmark main`, and its comment names `check.test.mjs` instead of `push.test.mjs`.
+- `mise-tasks/ci/contracts` reads `ARMOURY_JUNIT_DIR`, but the gate steps write to `ARMOURY_REPORT_DIR`.
+- `docs/agent-readiness.md` still says `cluster`/`ci:cluster` runs CodeQL (L17, R12, CI design) and keeps leftover instruction text after "Done". `SECURITY.md` says every change runs `mise run check`, but fork pull requests run only `fast`.
+- `mise-tasks/push` (`jj git push`) and `mise-tasks/ci/contracts` (`jj git init --colocate`) issue jj Git commands. This conflicts with the STORY-1.1 Never rule "git commands issued by a task" and the Assumption "the agent never pushes". It extends the 2026-11-30 deferral and needs Correct Course or a recorded project decision.

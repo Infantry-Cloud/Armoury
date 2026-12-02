@@ -1,0 +1,11 @@
+[check] $ /private/tmp/cr-1-1/val6-copy/mise-tasks/check/_default
+==> check:pins
+pins: every reference is pinned exactly
+==> check:workflows
+workflows: 3 workflow(s) pass actionlint and R13
+==> check:lob
+lob: warning R7 mise-tasks/cluster-context.test.mjs: 418 lines (split before 500)
+lob: R7 web/src/routes/+page.svelte:1: open the file with a one-line purpose comment
+lob: 1 Locality of Behaviour violation(s); see AGENTS.md and docs/agent-readiness.md (R1-R8)
+check: FAILED at step 'lob' (rerun it with: mise run check:lob)
+[check] ERROR task failed

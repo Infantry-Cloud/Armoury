@@ -1,0 +1,21 @@
+## GREEN: patched check/chart, deployment.yaml renamed (expected: exit non-zero)
+==> Linting charts/armoury
+[INFO] Chart.yaml: icon is recommended
+
+1 chart(s) linted, 0 chart(s) failed
+Error: could not find template charts/control-plane/templates/deployment.yaml in chart
+exit 1
+## GREEN: patched check/chart, replicas injected (expected: exit 1 naming replicas)
+==> Linting charts/armoury
+[INFO] Chart.yaml: icon is recommended
+
+1 chart(s) linted, 0 chart(s) failed
+chart: the control-plane Deployment sets replicas; okteto up restarts then fail in helm upgrade
+exit 1
+## patched check/chart on the repository (expected: exit 0)
+==> Linting charts/armoury
+[INFO] Chart.yaml: icon is recommended
+
+1 chart(s) linted, 0 chart(s) failed
+chart: digest guard and dev-mode replicas checked
+exit 0

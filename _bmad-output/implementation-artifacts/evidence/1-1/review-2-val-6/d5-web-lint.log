@@ -1,0 +1,56 @@
+[check] $ /private/tmp/cr-1-1/val6-copy/mise-tasks/check/_default
+==> check:pins
+pins: every reference is pinned exactly
+==> check:workflows
+workflows: 3 workflow(s) pass actionlint and R13
+==> check:lob
+lob: warning R7 mise-tasks/cluster-context.test.mjs: 418 lines (split before 500)
+lob: Locality of Behaviour rules hold
+==> check:secrets
+secrets: no secrets found
+==> check:rust
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.91s
+advisories ok, bans ok, licenses ok, sources ok
+==> check:test-rust
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.42s
+────────────
+ Nextest run ID d010f886-b481-4144-94b9-f50af3812508 with nextest profile: ci
+    Starting 4 tests across 5 binaries (1 binary skipped via profile.ci.default-filter)
+        PASS [   0.013s] (1/4) agent-proto::val_2_roundtrip val_2_generated_message_roundtrip
+        PASS [   0.020s] (2/4) armoury::bin/armoury httpapi::tests::healthz_reports_ok
+        PASS [   0.021s] (3/4) armoury::bin/armoury httpapi::tests::client_routes_fall_back_to_the_web_app
+        PASS [   0.021s] (4/4) armoury::bin/armoury httpapi::tests::unknown_api_routes_are_not_found
+────────────
+     Summary [   0.021s] 4 tests run: 4 passed, 0 skipped
+==> check:web
+
+> armoury-web@0.1.0 prepare
+> svelte-kit sync || echo ''
+
+
+added 265 packages in 5s
+npm warn install-scripts 1 package has install scripts not yet covered by allowScripts:
+npm warn install-scripts   fsevents@2.3.3 (install: (install scripts present))
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+audited 271 packages in 3s
+
+271 packages have verified registry signatures
+
+119 packages have verified attestations
+(use --json --include-attestations to view attestation details)
+
+
+> armoury-web@0.1.0 lint
+> prettier --check . && eslint .
+
+Checking formatting...
+All matched files use Prettier code style!
+
+/private/tmp/cr-1-1/val6-copy/web/src/routes/+layout.ts
+  3:7  error  'probeUnused' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+✖ 1 problem (1 error, 0 warnings)
+
+check: FAILED at step 'web' (rerun it with: mise run check:web)
+[check] ERROR task failed

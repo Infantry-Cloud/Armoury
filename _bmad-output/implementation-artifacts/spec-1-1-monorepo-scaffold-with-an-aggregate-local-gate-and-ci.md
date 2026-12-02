@@ -2,7 +2,7 @@
 title: 'Story 1.1: Monorepo scaffold with an aggregate local gate and CI'
 type: 'chore'
 created: '2026-11-06'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 baseline_commit: '52e5b8e6a2e7f62197df63c653fb5756f0dcf637'
 review_loop_iteration: 0
@@ -187,7 +187,7 @@ Nothing exists yet except the files marked EXISTING.
 
 Code Review 2026-11-30, review session `30930d01-33ce-44af-92ac-785e44e195fd`, review change `yvlypvnv`. Range: `knkuuyxl..kyzustmz` (ATDD `wsqtxwxm` to the last story stage). The range also holds `oyqnzyns`, `volrxxvv` and `wmmnzwvn`, which are not story stages. Line review excluded lockfiles, generated code, `_bmad/` and `_bmad-output/`. Daniel chose "Apply every patch"; each new guard or test was shown to fail on an injected defect in a temporary copy. Layers: Blind Hunter (BH), Edge Case Hunter (EC), Verification Gap (VG), Acceptance Auditor (AA), QA enforcement (QA).
 
-- [ ] [Review][Decision] AR phase 3 is not complete, so delivery cannot be accepted (high; QA) — `docs/agent-readiness.md` Status is `building`, so the readiness gate fails. No `ci:contracts`, JUnit adapter or report upload exists, so no mechanical VAL (2, 3, 4, 5, 7, 10, 15, 16) can have a CI-written JUnit result. Delivered-phase validation stays INVALID. Owner: Vera (AR phase 3 items 2 and 6) and Daniel. Daniel's decision: keep the story in progress and route it to Vera; a fresh Code Review then writes the delivery evidence.
+- [x] [Review][Decision] (Resolved 2026-12-02: AR status `ready` (SD-12); `ci:contracts` bound all 8 mechanical VALs in CI run 46908968369) AR phase 3 is not complete, so delivery cannot be accepted (high; QA) — `docs/agent-readiness.md` Status is `building`, so the readiness gate fails. No `ci:contracts`, JUnit adapter or report upload exists, so no mechanical VAL (2, 3, 4, 5, 7, 10, 15, 16) can have a CI-written JUnit result. Delivered-phase validation stays INVALID. Owner: Vera (AR phase 3 items 2 and 6) and Daniel. Daniel's decision: keep the story in progress and route it to Vera; a fresh Code Review then writes the delivery evidence.
 - [x] [Review][Decision] The TEA Test Review report is for r2, not r3 (medium; QA) — the report digest is `sha256:7e80df…`, and the approved r3 digest is `sha256:e9e5a2…`. The r3 addendum was written by Build (`roqpuyym`), not by TEA. Resolved: Daniel accepted the r2 report plus the addendum, because r3 changed only the manual VAL-18, which this review verified independently.
 - [x] [Review][Patch] (Decision resolved by Daniel: limit the `ci.yml` `push` trigger to `main` and `develop`; fixed in `ci.yml` and README) Same-repository pull-request branches run the ARC tiers twice (medium; BH) — `ci.yml` has `on: push` and `on: pull_request` with no branch filter. Each push to a PR branch runs `cluster` and `e2e` as a push (an `armoury-ci-*` namespace) and as a pull request (`pr-<n>`). Renovate PR #2 ran `ci` run 46466710459 (push) and run 46466720986 (pull_request). A filter conflicts with the VAL-12 non-`main` push build, so the choice is Daniel's.
 - [x] [Review][Patch] (Decision resolved by Daniel: a task-level CI check in `ci:publish`; fixed: it waits for the `ci.yml` push run of `GITHUB_SHA` and exits before `crane copy` unless it succeeded; `publish` gets `actions: read`; test `ci/publish.test.mjs`) The GHCR publish does not depend on CI success (medium; BH) — `build.yml` `publish` needs only `build`. A `main` push whose `ci-gate` fails still publishes `sha-<sha>` images. Options: a `workflow_run` gate on `ci`, a `main` ruleset (phase 3), or accept this, because `main` moves only by Daniel after review.
@@ -229,6 +229,41 @@ Rejected:
 - AA5 stale "Decisions and deviations" notes 2, 7 and 10 — the fix edits the spec under review.
 - AA7 Renovate does not track the CodeQL query-pack pins — low: a regex manager adds configuration; the drift is visible at the next CodeQL bump.
 
+Code Review 2026-12-02, review session `bebeac5c-af56-4818-af2e-4f8b08d769af`, review change `wqqroqqo`. Story range `knkuuyxl..xknkqqyk` (tip `10db8a9d`), including 17 non-story AR changes as context where they touch story deliverables (Daniel's choice). The four layers read the change since the last review, `kyzustmz..10db8a9d` (69 files, 3140 lines; lockfiles, generated code, `_bmad*` and evidence logs excluded). Layers: Blind Hunter (BH), Edge Case Hunter (EC), Verification Gap (VG), Acceptance Auditor (AA), QA enforcement (QA). Findings in AR-only mechanisms are deferred to Vera's RV hand-over.
+
+- [x] [Review][Decision] (Resolved by Daniel 2026-12-02: VAL-11 PASS on the earlier full run, the defect and preview records and the job results of run 46908968369, with the first fully green run of the review change added after the push; VAL-12 WAIVED until the first `main` publish after this review, owner Daniel, expires 2026-12-16) VAL-11 and VAL-12 cannot get fresh evidence before Delivery Evidence exists (high; AA) — `ci-gate` needs `contracts`, which fails until every VAL has a result row, so no `ci.yml` run can be green with every job (VAL-11) before the rows exist. `ci:publish` now waits for a green `ci.yml` push run, and the `main` ruleset needs `ci-gate`, so no `main` publish (VAL-12) can happen before delivery. Run 46908968369 on `10db8a9d`: `e2e`, `readiness`, `codeql`, the product steps of `fast` and `cluster`, and the CI binding of all 8 mechanical VALs passed; `fast`, `cluster` and `contracts` failed only at the missing Delivery Evidence. The last full publish is run 46441971871 (before the CI wait).
+- [x] [Review][Patch] (Fixed: render first, then grep; red and green in `review-2-p1-chart-*.log`) The control-plane `replicas` guard passes when `helm template --show-only` fails, for example after a template rename [mise-tasks/check/chart:25]
+- [x] [Review][Patch] (Fixed: the removal moved before the deploy; `review-2-p2-e2e-stale-report.log`, VAL-14 rerun) `ci:e2e` removes a stale `e2e.xml` only after a successful deploy, so a failed deploy leaves the old report for the local `ci:contracts` preview [mise-tasks/ci/e2e:48]
+- [x] [Review][Defer] `ci:contracts` and `check:contracts` have no tests: a masked validator exit or a removed missing-report check keeps every test green (medium; VG, BH) [mise-tasks/ci/contracts:42, mise-tasks/check/contracts:38] — deferred: AR mechanism (R23, L13); Vera's RV.
+- [x] [Review][Defer] `check/workflows` reads YAML line by line: a block-form `runs-on:`, 4-space indentation or a multi-line `if:` escapes the R13 fork-code check, and `workflow_run` is not banned (medium; BH, EC) [mise-tasks/check/workflows:51] — deferred: AR mechanism (R13); Vera's RV.
+- [x] [Review][Defer] `check/lob` misses `#[expect(clippy::unwrap_used)]` outside `main.rs` (R2), checks only direct agent dependencies and has no separator in the path test (R8), and skips any folder named `build` and files of 2 MB or more (medium; EC, BH) [mise-tasks/check/lob:45] — deferred: AR mechanism (R2, R7, R8); Vera's RV.
+- [x] [Review][Defer] The Pi guards fail open: unreadable `readiness.rules.json` gives no rules; `contract-guard` allows an `apply_patch` whose paths it cannot read; a `file_path` input, a subdirectory cwd or a symlinked missing folder can skip the check; the guard tests do not run in this repository; `readiness-rules.test.mjs` does not cover the `*** Update File:` patch form (medium; BH, EC, VG) [.pi/extensions/readiness-enforce.ts:21, .pi/extensions/contract-guard.ts:125] — deferred: AR mechanisms (L2, L3); `contract-guard.ts` is synced from bmad-customisations; Vera's RV.
+- [x] [Review][Defer] `mise run push` checks the working copy, not the pushed bookmark revision; it accepts `--bookmark main`; its comment names `check.test.mjs` instead of `push.test.mjs` (low; BH, EC, VG) [mise-tasks/push:22] — deferred: AR mechanism (L20, SD-8); Vera's RV.
+- [x] [Review][Defer] `ci:contracts` reads `ARMOURY_JUNIT_DIR`, but the steps write to `ARMOURY_REPORT_DIR` (low; BH, EC) [mise-tasks/ci/contracts:6] — deferred: AR mechanism; Vera's RV.
+- [x] [Review][Defer] `docs/agent-readiness.md` still says `cluster`/`ci:cluster` runs CodeQL (L17, R12, CI design) and keeps leftover instruction text after "Done"; `SECURITY.md` says every change runs `mise run check`, but fork pull requests run only `fast` (low; BH, AA) — deferred: Vera's documents; RV.
+- [x] [Review][Defer] `mise-tasks/push` (`jj git push`) and `ci:contracts` (`jj git init --colocate`) issue jj Git commands, against the Never rule "git commands issued by a task" and the Assumption "the agent never pushes" (medium; AA) — deferred: extends the 2026-11-30 deferral; needs Correct Course or a recorded project decision.
+
+Rejected (2026-12-02):
+
+- AA1+VG6 `check` and `check:fast` cannot exit 0 — the cause is the missing Delivery Evidence that this review writes; SD-7 accepts a red `contracts` step until then.
+- AA3 `mise run ci` does not run `ci:contracts` or the separate `ci:codeql` job — the fix edits AC-15 and the locked VAL-16 test (Correct Course); passed to Vera.
+- AA4 a CodeQL defect fails job `codeql`, not `check: FAILED at step 'codeql'` — low: the job name is the step name and the output names file and rule.
+- AA5 `ci/fast` and README say "every event" — false: that is every event of `ci.yml`; the branch filter is Daniel's 2026-11-30 decision.
+- BH4+EC16 `readiness` in `ci-gate.needs` can block merges — false: AC-10 requires every job; `ci:readiness` exits 0 when the scorer fails.
+- BH5+EC14+EC15 the `ci:publish` wait holds an ARC runner; a non-numeric wait variable loops — low: Daniel chose the task-level wait (2026-11-30); no workflow sets those variables.
+- EC13 `ci:publish` does not retry an HTTP 5xx — low: a job rerun recovers; a retry adds branches.
+- BH8 `junit-contract.test.mjs` reads the live STORY-1.1 spec — low: a fixture adds setup; it breaks only on a Correct Course of STORY-1.1.
+- BH9 `check/secrets` writes a fixed report path and reports any gitleaks error as a secret — low: the step still fails loudly; concurrent runs are rare.
+- BH11 `.editorconfig` gives Python 2-space indentation — low: no Python formatter runs; cosmetic.
+- BH14 README and `mise.local.toml.example` describe the kube context differently — false: README does not state the name form.
+- BH15 `.mcp.json` and `.pi/mcp.json` duplicate the server list — low: two small files; a sync check adds a task.
+- BH16 nothing ties `header.mustache` to the generator version — already SD-10 (revisit at each generator bump).
+- EC19 `junit-contract` ignores glob workspace members — low: the workspace has no glob member.
+- EC21 the `ci.yml` comment about reports from a failed run is wrong — false: it explains why the upload runs `if: always()`.
+- EC23 `test-tasks` steps never remove stale reports — false: node writes the report whenever the step runs, and CI starts each job with an empty `RUNNER_TEMP`.
+
+Gate and validation evidence (this review, `evidence/1-1/`, record `review-2-qa-record.md`): `review-2-check-full-10db8a9d.log` (every product step passed; `contracts` failed only on the missing evidence); CI run 46908968369 bound all 8 mechanical VALs (`review-2-ci-run-46908968369.md`); after the patches and the Delivery Evidence, `review-2-check-full-final.log` (`mise run check` exit 0 in 771 s on `3d0a96bc`, `codeql: no results`, `contracts` VALID) and the VAL-1 fresh copy `review-2-val-1-fresh-copy.log` (`check` exit 0 in 959 s, `check:fast` without contexts exit 0 in 34 s). Approved-phase and delivered-phase validation with `--require-jj` and the CI-written JUnit: VALID. Status set to `done` by this review.
+
 ## Contract Approval
 
 - Status: approved
@@ -257,17 +292,37 @@ Rejected:
 
 | VAL ID | Result | Evidence | Build or run |
 | --- | --- | --- | --- |
+| VAL-1 | PASS | Fresh copy rerun: _bmad-output/implementation-artifacts/evidence/1-1/review-2-val-1-fresh-copy.log; earlier copy _bmad-output/implementation-artifacts/evidence/1-1/val-1-fresh-copy-okteto.log | fresh copy of the review change (commit in the log) |
+| VAL-2 | PASS | CI-written JUnit result, bound by the review: _bmad-output/implementation-artifacts/evidence/1-1/review-2-ci-run-46908968369.md; local gate _bmad-output/implementation-artifacts/evidence/1-1/review-2-check-full-10db8a9d.log | CI run 46908968369 (commit 10db8a9d); rechecked by the CI run of the review change |
+| VAL-3 | PASS | CI-written JUnit result, bound by the review: _bmad-output/implementation-artifacts/evidence/1-1/review-2-ci-run-46908968369.md; local gate _bmad-output/implementation-artifacts/evidence/1-1/review-2-check-full-10db8a9d.log | CI run 46908968369 (commit 10db8a9d); rechecked by the CI run of the review change |
+| VAL-4 | PASS | CI-written JUnit result, bound by the review: _bmad-output/implementation-artifacts/evidence/1-1/review-2-ci-run-46908968369.md; local gate _bmad-output/implementation-artifacts/evidence/1-1/review-2-check-full-10db8a9d.log | CI run 46908968369 (commit 10db8a9d); rechecked by the CI run of the review change |
+| VAL-5 | PASS | CI-written JUnit result, bound by the review: _bmad-output/implementation-artifacts/evidence/1-1/review-2-ci-run-46908968369.md; local gate _bmad-output/implementation-artifacts/evidence/1-1/review-2-check-full-10db8a9d.log | CI run 46908968369 (commit 10db8a9d); rechecked by the CI run of the review change |
+| VAL-6 | PASS | Review rerun, nine defects each at the expected step: _bmad-output/implementation-artifacts/evidence/1-1/review-2-val-6/summary.log; _bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md | copy of commit 2df9811e (review change) |
+| VAL-7 | PASS | CI-written JUnit result, bound by the review: _bmad-output/implementation-artifacts/evidence/1-1/review-2-ci-run-46908968369.md; local gate _bmad-output/implementation-artifacts/evidence/1-1/review-2-check-full-10db8a9d.log | CI run 46908968369 (commit 10db8a9d); rechecked by the CI run of the review change |
+| VAL-8 | PASS | Image listings and Dockerfile inspection: _bmad-output/implementation-artifacts/evidence/1-1/review-2-val-8-images.log; _bmad-output/implementation-artifacts/evidence/1-1/review-2-val-8-dockerfiles.log; _bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md | build run 46908968201 (commit 10db8a9d) |
+| VAL-9 | PASS | Audit of the raw dev logs: _bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md; _bmad-output/implementation-artifacts/evidence/1-1/val-9-restart-observation.log; _bmad-output/implementation-artifacts/evidence/1-1/val-9-restart-observation-2.log; _bmad-output/implementation-artifacts/evidence/1-1/val-9-run3-dev.log; _bmad-output/implementation-artifacts/evidence/1-1/val-9-run4-dev.log | dev deployment of change roqpuyym (2026-11-30) |
+| VAL-10 | PASS | CI-written JUnit result, bound by the review: _bmad-output/implementation-artifacts/evidence/1-1/review-2-ci-run-46908968369.md; unreachable URL _bmad-output/implementation-artifacts/evidence/1-1/val-10-e2e.log | CI run 46908968369 (commit 10db8a9d); rechecked by the CI run of the review change |
+| VAL-11 | PASS | _bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md; _bmad-output/implementation-artifacts/evidence/1-1/review-2-val-11-18-settings.log; _bmad-output/implementation-artifacts/evidence/1-1/ci-runs.md; _bmad-output/implementation-artifacts/evidence/1-1/val-11-defect-and-preview.md | runs 45882719992, 45939500209, 45939485587, 45942171669, 46908968369; first fully green run of the review change in the Review Findings |
+| VAL-12 | WAIVED | _bmad-output/implementation-artifacts/evidence/1-1/val-12-publish.md; see Exceptions | build run 46441971871 (commit 3b676d55, before the CI wait) |
+| VAL-13 | PASS | _bmad-output/implementation-artifacts/evidence/1-1/review-2-val-13-17-inspection.log; _bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md | commit 10db8a9d |
+| VAL-14 | PASS | Review rerun: _bmad-output/implementation-artifacts/evidence/1-1/review-2-val-14-run1.log; _bmad-output/implementation-artifacts/evidence/1-1/review-2-val-14-run2.log; _bmad-output/implementation-artifacts/evidence/1-1/review-2-val-14-run3.log; _bmad-output/implementation-artifacts/evidence/1-1/review-2-val-14-namespaces-after.log | working tree of commit 2df9811e (patched ci:e2e) |
+| VAL-15 | PASS | CI-written JUnit result, bound by the review: _bmad-output/implementation-artifacts/evidence/1-1/review-2-ci-run-46908968369.md; patched ci:e2e _bmad-output/implementation-artifacts/evidence/1-1/review-2-p2-e2e-stale-report.log | CI run 46908968369 (commit 10db8a9d); rechecked by the CI run of the review change |
+| VAL-16 | PASS | CI-written JUnit result, bound by the review: _bmad-output/implementation-artifacts/evidence/1-1/review-2-ci-run-46908968369.md; local gate _bmad-output/implementation-artifacts/evidence/1-1/review-2-check-full-10db8a9d.log | CI run 46908968369 (commit 10db8a9d); rechecked by the CI run of the review change |
+| VAL-17 | PASS | _bmad-output/implementation-artifacts/evidence/1-1/val-17-whole-gate.log; clean runs _bmad-output/implementation-artifacts/evidence/1-1/review-2-check-full-10db8a9d.log; _bmad-output/implementation-artifacts/evidence/1-1/review-2-val-13-17-inspection.log | copy of change volrxxvv; clean on commit 10db8a9d and CI job codeql of run 46908968369 |
+| VAL-18 | PASS | Review rerun: _bmad-output/implementation-artifacts/evidence/1-1/review-2-val-18-dry-run.log; _bmad-output/implementation-artifacts/evidence/1-1/review-2-val-11-18-settings.log; _bmad-output/implementation-artifacts/evidence/1-1/val-18-mend-app.md | commit 10db8a9d; PR 2 runs 46466710459 and 46466710664 |
 
 ### Exceptions
 
 | VAL ID | Reason | Owner | Expires |
 | --- | --- | --- | --- |
+| VAL-12 | A `main` publish needs a green `ci-gate`, which needs this Delivery Evidence, so no publish with the new CI wait can exist before delivery. The copy and digest comparison are unchanged since run 46441971871 (GHCR digests equal the built digests); `mise-tasks/ci/publish.test.mjs` covers the wait. Daniel authorised the waiver on 2026-12-02. Close it with the first `main` publish after this review. | Daniel | 2026-12-16 |
 
 ### Review Record
 
 - Reviewed by: Code Review agent (Claude, Anthropic) in Pi, for Daniel
-- Review session: 30930d01-33ce-44af-92ac-785e44e195fd
-- Reviewed at: 2026-11-30T21:35:44Z
+- Review session: bebeac5c-af56-4818-af2e-4f8b08d769af
+- Reviewed at: 2026-12-02T15:48:54Z
+- Earlier review: session 30930d01-33ce-44af-92ac-785e44e195fd, 2026-11-30T21:35:44Z
 
 ## Implementation Notes
 

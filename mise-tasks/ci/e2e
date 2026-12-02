@@ -25,6 +25,8 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 cd "$root"
+# Remove only this task's stale reports, before a deploy can fail: the rest of web/test-results is local Playwright output.
+rm -f web/test-results/e2e.xml "$reports/e2e.xml"
 if [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then
   : "${GITHUB_EVENT_PATH:?is not set for a pull_request event}"
   number="$(node -e 'const e = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); const n = e.pull_request?.number ?? e.number; if (!Number.isInteger(n)) process.exit(1); console.log(n)' "$GITHUB_EVENT_PATH")"
@@ -44,8 +46,6 @@ fi
 
 echo "ci:e2e: namespace $namespace"
 echo "ci:e2e: base URL http://armoury-control-plane.$namespace.svc.cluster.local:8080"
-# Remove only this task's stale reports: the rest of web/test-results is local Playwright output.
-rm -f web/test-results/e2e.xml "$reports/e2e.xml"
 status=0
 okteto test e2e "${okteto_flags[@]}" --namespace "$namespace" --timeout 15m || status=$?
 # okteto test returns the report into the workspace; move it out for the contract step.
