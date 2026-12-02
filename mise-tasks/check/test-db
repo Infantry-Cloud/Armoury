@@ -57,7 +57,7 @@ fi
 export DATABASE_URL="postgres://postgres@127.0.0.1:$port/postgres"
 cd "$root"
 mkdir -p "$reports"
-junit="${CARGO_TARGET_DIR:-$root/target}/nextest/ci-db/junit.xml"
+junit="$root/target/nextest/ci-db/junit.xml" # [store] dir in .config/nextest.toml
 # A run that fails before nextest writes its report must not leave an old report behind.
 rm -f "$junit" "$reports/rust-db.xml"
 status=0

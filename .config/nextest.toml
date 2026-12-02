@@ -1,5 +1,9 @@
 # Database tests are the control plane's integration tests (`control-plane/tests/`); only the
 # `test-db` gate step runs them, against its AGE Pod. Every other run leaves them out.
+# Reports stay here even when CARGO_TARGET_DIR points elsewhere (the CI runners use a shared cache).
+[store]
+dir = "target/nextest"
+
 [profile.default]
 default-filter = "not (package(armoury) & kind(test))"
 

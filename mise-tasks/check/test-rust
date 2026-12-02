@@ -6,7 +6,7 @@ reports="${ARMOURY_REPORT_DIR:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/armoury-check}"
 cd "$root"
 mkdir -p "$reports"
 
-junit="${CARGO_TARGET_DIR:-$root/target}/nextest/ci/junit.xml"
+junit="$root/target/nextest/ci/junit.xml" # [store] dir in .config/nextest.toml
 # A run that fails before nextest writes its report must not leave an old report behind.
 rm -f "$junit" "$reports/rust.xml"
 status=0
