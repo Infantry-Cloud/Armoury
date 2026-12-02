@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-//MISE description="Gate step workflows: actionlint plus R13 (read-only top-level permissions, no pull_request_target, fork code never on ARC)"
+//MISE description="Gate step workflows: actionlint plus R13 on the parsed YAML (read-only top-level permissions, no pull_request_target or workflow_run, fork code never on ARC)"
 // Usage: check/workflows [root]  (default: this repository). Exit 1 names each file, line and rule.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -14,59 +14,65 @@ const WRITE_ALLOWED = { 'build.yml': { publish: ['packages'] } };
 
 const errors = [];
 const fail = (file, line, message) => errors.push(`workflows: R13 .github/workflows/${file}:${line}: ${message}`);
-const strip = (line) => line.replace(/(^|\s)#.*$/, '');
-const indent = (line) => line.length - line.trimStart().length;
+// Fork-triggered events that run with repository secrets (D13); pull_request is the safe form.
+const BANNED_EVENTS = {
+	pull_request_target: 'pull_request_target runs fork code with secrets; use pull_request (D13)',
+	workflow_run: 'workflow_run runs with secrets after a fork pull request; keep the work in the triggering workflow (D13)',
+};
+const normalise = (text) => String(text ?? '').replace(/\s+/g, ' ').trim();
+const asList = (value) => (value == null ? [] : Array.isArray(value) ? value : [value]);
 
-// Lines of the block that starts at `start` and holds every deeper-indented line after it.
-function block(lines, start) {
-	const end = lines.findIndex((line, index) => index > start && line.trim() !== '' && indent(line) <= indent(lines[start]));
-	return { start, end: end === -1 ? lines.length : end };
+// SD-14: parse the YAML (yq), so indentation, flow lists and block forms cannot hide a key.
+function parse(file) {
+	const result = spawnSync('yq', ['-o=json', '.', join('.github/workflows', file)], { cwd: root, encoding: 'utf8' });
+	if (result.error || result.status !== 0) {
+		fail(file, 1, `yq could not parse the workflow: ${result.error?.message ?? result.stderr.trim()}`);
+		return null;
+	}
+	return JSON.parse(result.stdout || 'null') ?? {};
+}
+
+// The first line that defines `key:` at any indentation after `after`; 1 when not found.
+function lineOf(lines, key, after = 0) {
+	const index = lines.findIndex((line, at) => at >= after && new RegExp(`^\\s*["']?${key}["']?\\s*:`).test(line));
+	return index === -1 ? 1 : index + 1;
+}
+
+function writeScopes(permissions) {
+	if (typeof permissions === 'string') return permissions === 'write-all' ? ['write-all'] : [];
+	return Object.entries(permissions ?? {}).filter(([, access]) => access === 'write').map(([scope]) => scope);
+}
+
+function runnerLabels(runsOn) {
+	if (runsOn && typeof runsOn === 'object' && !Array.isArray(runsOn)) return [...asList(runsOn.group), ...asList(runsOn.labels)];
+	return asList(runsOn);
 }
 
 function checkWorkflow(file) {
-	const lines = readFileSync(join(root, '.github/workflows', file), 'utf8').split('\n').map(strip);
-	const top = (key) => lines.findIndex((line) => line.startsWith(`${key}:`) || line.startsWith(`"${key}":`));
+	const workflow = parse(file);
+	if (!workflow) return;
+	const lines = readFileSync(join(root, '.github/workflows', file), 'utf8').split('\n');
 
-	lines.forEach((line, index) => {
-		if (/\bpull_request_target\b/.test(line)) fail(file, index + 1, 'pull_request_target runs fork code with secrets; use pull_request (D13)');
-	});
+	const on = workflow.on ?? workflow.true;
+	const events = typeof on === 'string' ? [on] : Array.isArray(on) ? on : Object.keys(on ?? {});
+	for (const event of events) if (BANNED_EVENTS[event]) fail(file, lineOf(lines, event), BANNED_EVENTS[event]);
 
-	const permissions = top('permissions');
-	if (permissions === -1) fail(file, 1, 'declare top-level `permissions: contents: read`');
-	else {
-		const { start, end } = block(lines, permissions);
-		for (let index = start; index < end; index += 1) {
-			if (/\bwrite\b|write-all/.test(lines[index])) fail(file, index + 1, 'top-level permissions must be read-only; grant write to one job');
-		}
+	if (!('permissions' in workflow)) fail(file, 1, 'declare top-level `permissions: contents: read`');
+	else if (writeScopes(workflow.permissions).length > 0) {
+		fail(file, lineOf(lines, 'permissions'), 'top-level permissions must be read-only; grant write to one job');
 	}
 
-	const on = top('on');
-	const onBlock = on === -1 ? '' : lines.slice(on, block(lines, on).end).join('\n');
-	const pullRequests = /\bpull_request\b/.test(onBlock);
-
-	const jobs = top('jobs');
-	if (jobs === -1) return;
-	const { end: jobsEnd } = block(lines, jobs);
-	for (let index = jobs + 1; index < jobsEnd; index += 1) {
-		const name = lines[index].match(/^ {2}([A-Za-z0-9_-]+):\s*$/)?.[1];
-		if (!name) continue;
-		const { end } = block(lines, index);
-		const body = lines.slice(index, end);
-		const at = (pattern) => body.findIndex((line) => pattern.test(line));
-		const runsOn = at(/^\s{4}runs-on:/);
-		const condition = body.find((line) => /^\s{4}if:/.test(line)) ?? '';
-		if (pullRequests && runsOn !== -1 && body[runsOn].includes(ARC_LABEL) && !condition.includes(SAME_REPO)) {
-			fail(file, index + runsOn + 1, `job ${name} runs on ${ARC_LABEL} for pull requests; add \`if:\` with ${SAME_REPO}`);
+	const pullRequests = events.includes('pull_request');
+	const jobsLine = lineOf(lines, 'jobs');
+	for (const [name, job] of Object.entries(workflow.jobs ?? {})) {
+		const line = lineOf(lines, name, jobsLine);
+		const onArc = runnerLabels(job?.['runs-on']).some((label) => normalise(label) === ARC_LABEL);
+		if (pullRequests && onArc && !normalise(job.if).includes(SAME_REPO)) {
+			fail(file, line, `job ${name} runs on ${ARC_LABEL} for pull requests; add \`if:\` with ${SAME_REPO}`);
 		}
-		const jobPermissions = at(/^\s{4}permissions:/);
-		if (jobPermissions === -1) continue;
 		const allowed = WRITE_ALLOWED[file]?.[name] ?? [];
-		const { end: permEnd } = block(body, jobPermissions);
-		for (let line = jobPermissions; line < permEnd; line += 1) {
-			const scope = body[line].match(/^\s*([a-z-]+):\s*write\b/)?.[1];
-			if ((scope && !allowed.includes(scope)) || /write-all/.test(body[line])) {
-				fail(file, index + line + 1, `job ${name} may not have ${scope ?? 'write-all'}: write; agree it in docs/agent-readiness.md first`);
-			}
+		for (const scope of writeScopes(job?.permissions)) {
+			if (!allowed.includes(scope)) fail(file, line, `job ${name} may not have ${scope === 'write-all' ? 'write-all' : `${scope}: write`}; agree it in docs/agent-readiness.md first`);
 		}
 	}
 }

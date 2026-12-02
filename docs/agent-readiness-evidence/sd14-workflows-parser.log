@@ -1,0 +1,37 @@
+## RED: SD-14 fixtures against the line-based check/workflows (c6696216)
+✖ AR L12 workflows check rejects actionlint errors and R13 violations (804.089667ms)
+ℹ pass 0
+ℹ fail 1
+✖ failing tests:
+✖ AR L12 workflows check rejects actionlint errors and R13 violations (804.089667ms)
+        defect: 'actionlint error',
+        named: true,
+        status: 1
+        defect: 'ARC label in a runs-on group',
+  +     named: false,
+  +     status: 0
+  -     named: true,
+  -     status: 1
+        defect: '4-space indentation',
+  +     named: false,
+  +     status: 0
+  -     named: true,
+  -     status: 1
+        defect: 'pull_request_target in an on list',
+        named: true,
+        status: 1
+        defect: 'workflow_run trigger',
+  +     named: false,
+  +     status: 0
+  -     named: true,
+  -     status: 1
+    actual: [ { defect: 'actionlint error', status: 1, named: true }, { defect: 'no top-level permissions', status: 1, named: true }, { defect: 'write at top level', status: 1, named: true }, { defect: 'pull_request_target', status: 1, named: true }, { defect: 'ARC job without same-repo condition', status: 1, named: true }, { defect: 'unagreed job write scope', status: 1, named: true }, { defect: 'ARC label in a runs-on list', status: 1, named: true }, { defect: 'ARC label in a runs-on group', status: 0, named: false }, { defect: '4-space indentation', status: 0, named: false }, { defect: 'pull_request_target in an on list', status: 1, named: true }, { defect: 'workflow_run trigger', status: 0, named: false } ],
+    expected: [ { defect: 'actionlint error', status: 1, named: true }, { defect: 'no top-level permissions', status: 1, named: true }, { defect: 'write at top level', status: 1, named: true }, { defect: 'pull_request_target', status: 1, named: true }, { defect: 'ARC job without same-repo condition', status: 1, named: true }, { defect: 'unagreed job write scope', status: 1, named: true }, { defect: 'ARC label in a runs-on list', status: 1, named: true }, { defect: 'ARC label in a runs-on group', status: 1, named: true }, { defect: '4-space indentation', status: 1, named: true }, { defect: 'pull_request_target in an on list', status: 1, named: true }, { defect: 'workflow_run trigger', status: 1, named: true } ],
+
+## GREEN: SD-14 fixtures against the parsed-YAML check/workflows
+✔ AR L12 workflows check rejects actionlint errors and R13 violations (4800.366375ms)
+ℹ pass 1
+ℹ fail 0
+## this repository
+workflows: 3 workflow(s) pass actionlint and R13
+exit 0

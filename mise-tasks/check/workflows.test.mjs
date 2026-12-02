@@ -1,4 +1,5 @@
 // AR L12: `check/workflows` rejects actionlint errors and each R13 violation, naming the workflow file.
+// SD-14: it reads the parsed YAML, so other runs-on, indentation and trigger forms cannot escape R13.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,8 +14,14 @@ const SHA = 'a'.repeat(40);
 const STEP = `      - uses: actions/checkout@${SHA} # v7\n      - run: mise run ci:fast\n`;
 const SAME_REPO = "github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository";
 
-const ci = ({ on = 'on:\n  push:\n  pull_request:\n', permissions = 'permissions:\n  contents: read\n', arcIf = `    if: ${SAME_REPO}\n`, jobPermissions = '' } = {}) =>
-	`name: ci\n${on}${permissions}jobs:\n  fast:\n    runs-on: ubuntu-24.04\n    steps:\n${STEP}  cluster:\n${arcIf}    runs-on: armoury-arc\n${jobPermissions}    steps:\n${STEP}`;
+const ci = ({
+	on = 'on:\n  push:\n  pull_request:\n',
+	permissions = 'permissions:\n  contents: read\n',
+	arcIf = `    if: ${SAME_REPO}\n`,
+	runsOn = '    runs-on: armoury-arc\n',
+	jobPermissions = '',
+} = {}) => `name: ci\n${on}${permissions}jobs:\n  fast:\n    runs-on: ubuntu-24.04\n    steps:\n${STEP}  cluster:\n${arcIf}${runsOn}${jobPermissions}    steps:\n${STEP}`;
+const doubleIndent = (text) => text.replace(/^( +)/gm, (spaces) => spaces + spaces);
 
 const CLEAN = {
 	'.github/actionlint.yaml': 'self-hosted-runner:\n  labels:\n    - armoury-arc\n',
@@ -30,6 +37,18 @@ const DEFECTS = [
 	['pull_request_target', ci({ on: 'on:\n  pull_request_target:\n' }), 'pull_request_target'],
 	['ARC job without same-repo condition', ci({ arcIf: '' }), 'job cluster runs on armoury-arc for pull requests'],
 	['unagreed job write scope', ci({ jobPermissions: '    permissions:\n      contents: write\n' }), 'job cluster may not have contents: write'],
+	['ARC label in a runs-on list', ci({ arcIf: '', runsOn: '    runs-on: [self-hosted, armoury-arc]\n' }), 'job cluster runs on armoury-arc for pull requests'],
+	['ARC label in a runs-on group', ci({ arcIf: '', runsOn: '    runs-on:\n      group: arc\n      labels: armoury-arc\n' }), 'job cluster runs on armoury-arc for pull requests'],
+	['4-space indentation', doubleIndent(ci({ arcIf: '' })), 'job cluster runs on armoury-arc for pull requests'],
+	['pull_request_target in an on list', ci({ on: 'on: [push, pull_request_target]\n' }), 'pull_request_target'],
+	['workflow_run trigger', ci({ on: 'on:\n  pull_request:\n  workflow_run:\n    workflows: [ci]\n    types: [completed]\n' }), 'workflow_run'],
+];
+
+// Allowed forms that a line-based reader rejected or misread.
+const CLEAN_FORMS = [
+	['multi-line if', ci({ arcIf: `    if: >-\n      github.event_name == 'push' ||\n      github.event.pull_request.head.repo.full_name == github.repository\n` })],
+	['4-space indentation with the condition', doubleIndent(ci())],
+	['push-only workflow on ARC', ci({ on: 'on:\n  push:\n', arcIf: '' })],
 ];
 
 function fixture(overrides = {}) {
@@ -58,6 +77,11 @@ test('AR L12 workflows check rejects actionlint errors and R13 violations', (t) 
 		return { defect, status, named: output.includes(expected) };
 	});
 	assert.deepEqual(observed, DEFECTS.map(([defect]) => ({ defect, status: 1, named: true })));
+	const allowed = CLEAN_FORMS.map(([form, content]) => {
+		const { status, output } = run({ '.github/workflows/ci.yml': content });
+		return { form, status, output: status === 0 ? '' : output };
+	});
+	assert.deepEqual(allowed, CLEAN_FORMS.map(([form]) => ({ form, status: 0, output: '' })));
 
 	const repo = spawnSync(WORKFLOWS, [REPO_ROOT], { encoding: 'utf8', timeout: 60_000 });
 	assert.equal(repo.status, 0, `${repo.stdout}${repo.stderr}`);
