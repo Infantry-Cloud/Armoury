@@ -6,21 +6,21 @@ each loop works. Owner: Daniel (decisions), Vera (mechanisms), Murat (validation
 
 ## Status
 
-- Status: building
-- Phase: 3 (build, rehearse, assess) in progress since 2026-11-30. Built: items 1-5. Rehearsed: L2, L4, L5,
-  L9, L10, L13 (local and CI), L16; scorer run and in CI (item 7); fresh-clone Pi discovery confirmed.
-  CI latency budget accepted (SD-11). Open: Daniel's reading of the threshold.
+- Status: ready (2026-12-02, Daniel, SD-12)
+- Phase: 3 of 3 complete. Built: items 1-7. Rehearsed: L2, L4, L5, L9, L10, L13 (local and CI), L16;
+  scorer in CI (item 7); fresh-clone Pi discovery confirmed; CI latency budget accepted (SD-11).
 - Agreed threshold: scorer 8/10 or more AND every applicable critical loop proven (fail, then pass)
-  through the channel the agent uses. A score alone never makes this document `ready`.
+  through the channel the agent uses. A score alone never makes this document `ready`. "8/10" means
+  80 % or more of the criteria the scorer does not skip (SD-12).
 - Last scorer result (2026-12-01, `mise run ci:readiness`, pinned 0.3.2): level 3, 39/42 criteria
   (93 %), equal to the manual review in `agent-readiness-checklist.md`. Before `.agent-profile.yml`
   named evidence files for mise-task setups (D14), the same scorer reported level 2, 28/42.
   The earlier result (2026-11-06, before any code) was level 1.
-- Linear: INF-12 (In Progress), https://linear.app/infantry-cloud/issue/INF-12/agent-readiness-ar
+- Linear: INF-12 (Done 2026-12-02), https://linear.app/infantry-cloud/issue/INF-12/agent-readiness-ar
 - Designed: 2026-11-06, Vera with Daniel.
 
-While the status is `building`, Story 1.1 Build may run as user-authorised readiness work
-(Steward Decision SD-2). No other story starts Build until the status is `ready` (PROC1).
+The status is `ready`, so the PROC1 gate is open: later stories may start Build. If a critical loop
+breaks, the status goes back to `building` until the loop is proven again. SD-2 has expired.
 
 ## Methodology and principles
 
@@ -538,6 +538,19 @@ deterministic check for it at the next RV.
 - Gives up: about 8 min per push compared with the CodeQL-on-`main` option.
 - Revisit: if `ci-gate` exceeds 25 min, or when the crate count grows by half (393 crates now).
 
+### SD-12: Threshold reading and `ready` (2026-12-02)
+
+- Trigger: the agreed threshold says "scorer 8/10", but the scorer reports a level (1-5) and criteria.
+- Decision (Daniel): "8/10" means 80 % or more of the criteria that the scorer does not skip.
+- Result: 39/42 (93 %, level 3, `docs/agent-readiness-evidence/scorer-2026-12-01.json`); every phase 3
+  rehearsal loop proven (L2, L4, L5, L9, L10, L13 local and CI, L16); fresh clone and Pi discovery
+  confirmed; CI budget accepted (SD-11). Status set to `ready`.
+- Last CI proof: run 46906452423 on `c18e108e` bound all 8 STORY-1.1 mechanical VALs; the remaining
+  errors are the missing Delivery Evidence rows, which the next Code Review of Story 1.1 writes.
+- Known gaps (tracked, not blockers): L1 does not report clippy lints at edit time; no task test
+  catches a missing nextest report before CI (run 46756413397 found it at the contract step).
+- Revisit: at each scorer version bump, or when a register loop changes its mechanism.
+
 ## Open items
 
 | ID | Item | Owner | Needed before |
@@ -558,4 +571,4 @@ deterministic check for it at the next RV.
 5. Done 2026-11-30. `SECURITY.md`; `.github/CODEOWNERS`. Renovate and `mise.local.toml.example` moved to Story 1.1 (OQ-7).
 6. Done 2026-12-01 (fresh-clone Pi discovery confirmed by Daniel): L2, L4, L5, L9, L10, L13 (local and CI) and L16 proven; fresh copy passes. Rehearse L2, L4, L5, L9, L10, L13 and L16; prove the contract step; fresh-clone and Pi discovery checks.
 7. Done 2026-12-01: the scorer is a pinned mise tool (`npm:@danielboothcloud/agent-readiness` 0.3.2); `mise run ci:readiness` runs it with `--no-web` (without it the scorer starts a dashboard and never exits) and runs in the `ci.yml` `readiness` job; `.agent-profile.yml` maps evidence files; result level 3, 39/42.
-8. Set Status `ready` only when the threshold and all applicable critical loops are proven.
+8. Done 2026-12-02: Status `ready` (SD-12). Set Status `ready` only when the threshold and all applicable critical loops are proven.

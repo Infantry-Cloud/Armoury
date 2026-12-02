@@ -444,14 +444,21 @@
         "story:1:1.1"
       ],
       "done_when": "docs/agent-readiness.md ready at agreed score with proven correction loops; contract validator wired into CI and shown to block invalid contracts. Runs after the scaffold story exists.",
-      "local_status": "in_progress",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "26bcccc9-ba66-44e4-8fdf-537e1afbbb62",
         "identifier": "INF-12",
         "url": "https://linear.app/infantry-cloud/issue/INF-12/agent-readiness-ar"
       },
-      "evidence": null,
+      "evidence": {
+        "artifact": "docs/agent-readiness.md",
+        "status": "ready",
+        "decision": "SD-12",
+        "scorer": "level 3, 39/42 (93 %)",
+        "ci_run": "46906452423",
+        "date": "2026-12-02"
+      },
       "started": {
         "date": "2026-11-06",
         "note": "AR phases 0-2 (design) start before Story 1.1 Build by Daniel's decision (Steward BG, 2026-11-06); phase 3 (build and prove) runs after Story 1.1. Done when is unchanged."
@@ -476,6 +483,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "61a335f1-0a11-4718-a588-bcd5631aae7e"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:planning:ar:done:ready-2026-12-02",
+          "kind": "comment",
+          "publication": "published",
+          "id": "25b53682-ac90-4fc4-bb99-3f5c52101fe3"
         }
       ]
     },
