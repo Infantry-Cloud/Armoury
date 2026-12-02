@@ -181,15 +181,15 @@ Budgets are initial targets; phase 3 records the first measurements without clai
 | L9 | Generated code drift or hand edit | `check/api` | `diff -r` output | Run `mise run gen:api` | < 1 min | L, A | active: proven 2026-11-30: 38 s, `header.rs` named; repair `mise run gen:api` (39 s); 29 s pass (`docs/agent-readiness-evidence/loops-rehearsal.log`) |
 | L10 | Floating version, missing lockfile | `check/pins` (VAL-5) | Offending file named | Pin exactly | < 5 s | L, H | active: proven 2026-11-30: 0.2 s, `web/package.json` named; repair; 0.2 s pass (`docs/agent-readiness-evidence/loops-rehearsal.log`); tests `pins.test.mjs`, `pins-forms.test.mjs` |
 | L11 | Secret, vulnerable crate, bad npm signature | `check/secrets`, `cargo deny`, `npm audit signatures` | Tool output | Remove secret / bump dep | < 1 min | L, H | active: `check/secrets` (test `secrets.test.mjs`), `cargo deny` (found 4 RustSec advisories on 2026-11-30, all fixed), `npm audit signatures` |
-| L12 | Unsafe workflow change | `check/workflows` | actionlint / rule output | Fix workflow | < 5 s | L, H | active: `check/workflows` (test `workflows.test.mjs`, 6 defects) |
-| L13 | Weakened, skipped or missing acceptance test; contract drift | `check/contracts` (validator `ci --require-jj` + JUnit) | Validator errors with `Read:` links | Activate or fix test; Correct Course | < 10 s | L, A | active: proven 2026-11-30. Local (`docs/agent-readiness-evidence/l13-local-rehearsal.log`): a failing and a missing VAL-16 test named, repair passes. CI (`docs/agent-readiness-evidence/l13-ci-run.log`, run 46532655773): all 8 STORY-1.1 mechanical VALs bound and passed; the remaining errors are missing Delivery Evidence rows. A failing VAL was not injected in CI |
+| L12 | Unsafe workflow change | `check/workflows` (parsed YAML through `yq`, SD-14) | actionlint / rule output | Fix workflow | < 5 s | L, H | active: `check/workflows` (test `workflows.test.mjs`, 13 defects and 4 allowed forms; SD-14, SD-15) |
+| L13 | Weakened, skipped or missing acceptance test; contract drift | `check/contracts` (validator `ci --require-jj` + JUnit) | Validator errors with `Read:` links | Activate or fix test; Correct Course | < 10 s | L, A | active: proven 2026-11-30. Local (`docs/agent-readiness-evidence/l13-local-rehearsal.log`): a failing and a missing VAL-16 test named, repair passes. CI (`docs/agent-readiness-evidence/l13-ci-run.log`, run 46532655773): all 8 STORY-1.1 mechanical VALs bound and passed; the remaining errors are missing Delivery Evidence rows. A failing VAL was not injected in CI. Tests since 2026-12-02: `ci/contracts.test.mjs`, `check/contracts.test.mjs`; five mutants caught (`docs/agent-readiness-evidence/contracts-tests-mutation.log`) |
 | L14 | Change breaks the running system | `mise run dev` (`okteto up` dev container) on the dev cluster (PROC3) | `cargo watch` output in the dev container, pod logs | Fix, wait for the incremental rebuild | < 2 min rebuild | E | active: VAL-9 (STORY-1.1 evidence) |
 | L15 | UI does not load | `mise run e2e` (VAL-10) | Playwright report | Fix code | < 5 min | L, A | active: VAL-10 and VAL-14 (STORY-1.1 evidence) |
 | L16 | CI-only failure | GitHub MCP `actions` (read-only) | Failed job logs in agent | Reproduce locally, fix | < 1 min to read | A, H | active: proven 2026-11-30: failed job log read through the GitHub MCP in 1.4 s (`docs/agent-readiness-evidence/loops-rehearsal.log`) |
 | L17 | SAST finding | `check/codeql` (CodeQL CLI) in the local gate and `ci:cluster` | CodeQL results in the gate output | Fix or dismiss with reason | per push | L, A | active: `check/codeql`, VAL-17 injection. In CI since 2026-12-01 in its own `codeql` job beside `cluster`: 16.6 min, the critical path of `ci-gate` (`docs/agent-readiness-evidence/ci-latency.md`) |
 | L18 | Stale pins | Renovate PRs (weekly) | PR with CI result | Review and merge | weekly | H, A | active: Mend Renovate app (VAL-18) |
 | L19 | Readiness coverage drift | Scorer in CI, non-blocking | CI annotation | Investigate gap | per push | H | active: `ci.yml` job `readiness` runs `mise run ci:readiness` (warning annotation below 80 %, never fails); test `ci/readiness.test.mjs` |
-| L20 | Unchecked change pushed | `jj push --bookmark <name>` (user alias for `mise run push`; jj has no hooks) | Failing step named; nothing pushed | Fix, push again | < 1 min (33 s measured) | L | active (soft: nothing forces the alias; `ci-gate` and the `main` ruleset are the hard gate); test `mise-tasks/push.test.mjs` (SD-8) |
+| L20 | Unchecked change pushed | `jj push --bookmark <name>` (user alias for `mise run push`; jj has no hooks) | Failing step named; nothing pushed | Fix, push again | < 1 min (33 s measured) | L | active (soft: nothing forces the alias; `ci-gate` and the `main` ruleset are the hard gate); test `mise-tasks/push.test.mjs` (SD-8). Since SD-13 it also refuses `main`, bookmark patterns and a move that is not forward |
 
 Representative failure and repair rehearsal (phase 3): at least L2, L4, L5, L9, L10 and L13,
 plus one CI failure read through L16, each recorded with elapsed time and evidence.
@@ -212,7 +212,7 @@ Enforcement levels: hard, warning, context, manual. "Trigger" lists the agent-fa
 | R10 | P2 | No secrets in repo or history | hard | `check/secrets` (gitleaks dir, `.gitleaks.toml`); GitHub secret scanning and push protection; one-off full-history scan (OI-6) instead of a per-run history scan (SD-9) | gate; CI | H | active |
 | R11 | P2 | No known-vulnerable or disallowed dependency | hard | `cargo deny check` (`deny.toml`); `npm audit signatures`; Renovate; Dependabot alerts once public | gate; weekly | H | active: `cargo deny`, `npm audit signatures`, Renovate app |
 | R12 | P2 | SAST clean or reasoned dismissal | hard | `check/codeql` (Rust, JS/TS, Actions) in `ci:cluster` | gate; CI | A | active |
-| R13 | P2 | Workflows least privilege; no `pull_request_target`; fork code never on ARC | hard | `check/workflows`; job `if:` conditions; `ci-gate` job fails when the ARC tier was skipped | gate; CI | H | active: `check/workflows` |
+| R13 | P2 | Workflows least privilege; no `pull_request_target` or `workflow_run`; fork code never on ARC | hard | `check/workflows` on the parsed YAML (SD-14); job `if:` conditions; `ci-gate` needs every job and fails when the ARC tier was skipped | gate; CI | H | active: `check/workflows` |
 | R14 | P2 | Agent image has no scanners (NFR12) | manual now | VAL-8 (STORY-1.1); mechanical in Story 10.1 (release SBOM) | review | - | active 1.1 |
 | R15 | P2 | Outbound only from owning modules; off in air-gap (NFR4) | hard later | Story 10.3 check | gate | H | deferred: Story 10.3 |
 | R16 | P2 | Evidence append-only (NFR11) | hard later | DB grant test (no UPDATE/DELETE for `armoury_app`) | gate | A | deferred: Story 1.2 / 2.1 |
@@ -221,7 +221,7 @@ Enforcement levels: hard, warning, context, manual. "Trigger" lists the agent-fa
 | R19 | P3 | No warnings; strict types | hard | `clippy -D warnings`; `svelte-check` with strict `tsconfig` | pi-lens; gate | H | active |
 | R20 | P3 | Generated code never hand-edited | hard | `check/api` drift; R1 block list includes generated paths | write/edit; gate | A | active: L2 rule R20, `check/api` |
 | R21 | P3 | Locked enums and glossary, never free strings | manual now | Review (M6); typed enums in OpenAPI/Rust/TS | review | - | deferred check: first triage-status story (Epic 5) |
-| R22 | P4 | Aggregate gate passes before handoff and in CI | hard | `mise run check`; Build and Code Review hooks; ruleset on `main` | handoff; CI | H, A | active: `mise run check`; `main` ruleset requires `ci-gate` (2026-11-30) |
+| R22 | P4 | Aggregate gate passes before handoff and in CI | hard | `mise run check`; Build and Code Review hooks; ruleset on `main` (copy in `.github/rulesets/main.json`, checked by `ci:ruleset`, SD-15) | handoff; CI | H, A | active: `mise run check`; `main` ruleset requires `ci-gate` (2026-11-30); drift check since 2026-12-02 |
 | R23 | P4 | Acceptance tests run, pass and stay unweakened | hard | Locked tests; `ci:contracts` with every JUnit report; edit guard | gate; CI | H | active: locally and in CI (run 46532655773) |
 | R24 | P4 | Coverage measured | - | not adopted now | - | - | deferred: trigger = a review finds untested logic twice |
 | R25 | P5 | Feedback within budget | warning | Budgets in register; phase 3 measures; slow steps get routed, not removed | phase 3 | - | active: budget accepted 2026-12-01 (SD-11): contract result within 10 min, `ci-gate` within 18 min per push; CodeQL is the floor (`docs/agent-readiness-evidence/ci-latency.md`) |
@@ -290,8 +290,9 @@ overwrites another. Every mechanical VAL must appear in a report that reaches `c
 | `ci.yml` | `codeql` | ARC scale set | push; same-repo PRs | `mise run ci:codeql` (the `codeql` step, in parallel; `cluster` sets `ARMOURY_CODEQL_SEPARATE_JOB=true`, which `check` honours only in GitHub Actions) |
 | `ci.yml` | `e2e` | ARC scale set | push; same-repo PRs | `mise run ci:e2e` (Okteto preview `pr-<n>` or a fresh `armoury-ci-*` namespace, `okteto test`); uploads `e2e.xml` |
 | `ci.yml` | `readiness` | `ubuntu-24.04` (hosted) | push to `main`/`develop`, all PRs | `mise run ci:readiness` (scorer, warning only, L19) |
+| `ci.yml` | `ruleset` | `ubuntu-24.04` (hosted) | push to `main`/`develop`, all PRs | `mise run ci:ruleset`: fails unless the GitHub `main` ruleset equals `.github/rulesets/main.json` (SD-15) |
 | `ci.yml` | `contracts` | hosted | push; same-repo PRs; needs `cluster`, `e2e` | Downloads the reports; `mise run ci:contracts` (SD-6) |
-| `ci.yml` | `ci-gate` | hosted | always (`if: always()`) | Fails unless `fast`, `readiness`, `cluster`, `codeql`, `e2e` and `contracts` all succeeded (skipped or cancelled counts as failure) |
+| `ci.yml` | `ci-gate` | hosted | always (`if: always()`) | Fails unless `fast`, `readiness`, `ruleset`, `cluster`, `codeql`, `e2e` and `contracts` all succeeded (skipped or cancelled counts as failure) |
 | `build.yml` | `build` | ARC | push | `mise run ci:build` (`okteto build`, chart package); image digests as job outputs |
 | `build.yml` | `publish` | ARC | push to `main`; needs `build` | `mise run ci:publish`: waits for a green `ci-gate` check run (GitHub Actions) on the same commit, then `crane` copy to GHCR by digest; only job with `packages: write` (and `checks: read`) |
 | `preview-cleanup.yml` | `preview-destroy` | ARC | same-repo PR closed | `mise run ci:preview-destroy` |
@@ -487,6 +488,7 @@ deterministic check for it at the next RV.
 - Re-proof: `check.test.mjs` (order and stop at first failure); `docs/agent-readiness-evidence/l13-local-rehearsal.log`.
 - Gives up: a green local gate until STORY-1.1 is reviewed again.
 - Revisit: if a red `contracts` step stays red for more than one story.
+- First case (RV of STORY-1.1, 2026-12-02): red from the first Code Review (2026-11-30) to the second (2026-12-02). It also made the VAL-11/VAL-12 loop that needed a short waiver. Daniel kept the step (SD-16); the trigger is not met.
 
 ### SD-8: `jj push` pre-push gate instead of pre-commit hooks (2026-11-30)
 
@@ -550,6 +552,74 @@ deterministic check for it at the next RV.
 - Known gaps (tracked, not blockers): L1 does not report clippy lints at edit time; no task test
   catches a missing nextest report before CI (run 46756413397 found it at the contract step).
 - Revisit: at each scorer version bump, or when a register loop changes its mechanism.
+
+### SD-13: The push task refuses `main` and non-forward moves (2026-12-02)
+
+- Trigger and evidence: RV of STORY-1.1. The Code Review agent amended a pushed change and
+  `jj push --bookmark develop` moved `develop` sideways (`b98343ac` to `1cb05966`). jj asked
+  nothing, and `mise run push` also accepted `--bookmark main`.
+- Concern: agents forget the forward-only rule in `jj-vcs.md` (agent failure: forgets a project
+  rule). A sideways move can drop pushed work.
+- Options: a check in `mise run push`; keep the soft rule.
+- Decision (Daniel): a check in `mise run push`.
+- What changed: `mise-tasks/push` refuses `main`, bookmark patterns and a bookmark whose
+  `<name>@<remote>` is not an ancestor of the new target, before the checks run; `push.test.mjs`;
+  README. jj change `kspmonyw`.
+- Re-proof: the new test failed against the old task (it pushed `main`) and passes now; the guard
+  revset is empty for a forward `develop` and not empty for a sideways target
+  (`docs/agent-readiness-evidence/sd13-push-guard.log`).
+- Gives up: nothing. A bypass with `jj git push` stays possible, so L20 stays soft; the ruleset
+  protects `main`.
+- Revisit: when jj ships hooks.
+
+### SD-14: `check/workflows` reads the parsed YAML (2026-12-02)
+
+- Trigger and evidence: RV of STORY-1.1 (deferred review finding). The line-based check missed a
+  block-form `runs-on` (`group`/`labels`), 4-space indentation and a `workflow_run` trigger, and
+  misread a multi-line `if:`.
+- Concern: R13 is critical: fork code must never run on the ARC runners that hold the Okteto
+  identity.
+- Options: parse the YAML; keep line matching with more patterns; defer.
+- Decision (Daniel): parse the YAML.
+- What changed: `check/workflows` converts each workflow with `yq` and checks triggers,
+  permissions and every `runs-on` form; `workflow_run` is banned. `yq` 4.54.3 is pinned with the
+  `github:` backend (checksum and GitHub attestations in `mise.lock`), because the aqua cosign
+  check fails on this workstation (TUF "bad protocol version"). jj change `zztozmxk`.
+- Re-proof: three of the new fixtures passed the old check (red); all 11 defects fail and the
+  allowed forms pass with the new check (`docs/agent-readiness-evidence/sd14-workflows-parser.log`).
+- Gives up: one more pinned tool. A `runs-on` built from an expression (`${{ }}`) is still not
+  resolved.
+- Revisit: if a workflow needs an expression in `runs-on`.
+
+### SD-15: Drift check for the `main` ruleset (2026-12-02)
+
+- Trigger and evidence: RV of STORY-1.1. The ruleset that requires `ci-gate` (R22) existed only
+  on GitHub, so nothing found a change to it. While the job was added, the review also saw that
+  nothing checked that `ci-gate` needs every other job (AC-10).
+- Options: commit the ruleset and compare it in CI; keep it as a manual check (M4).
+- Decision (Daniel): commit it and compare it in CI.
+- What changed: `.github/rulesets/main.json`; `mise-tasks/ci/ruleset` and a hosted `ruleset`
+  job that `ci-gate` needs; `check/workflows` fails when `ci-gate` does not need every other job
+  or lacks `if: always()`. jj change `nymwlxrs`.
+- Re-proof: `ruleset.test.mjs` failed before the task existed and passes now (disabled, a removed
+  `ci-gate` rule, a new bypass actor and a deleted ruleset each fail); the live ruleset matches; a
+  `ci.yml` copy without `ruleset` in the `ci-gate` needs fails (`docs/agent-readiness-evidence/sd15-ruleset-drift.log`).
+- Gives up: one hosted job per push. If the job token cannot see `bypass_actors`, the task warns
+  and does not compare that field; the first CI run shows which case applies.
+- Revisit: after the first CI run, and when the ruleset changes (update the copy with a recorded
+  decision).
+
+### SD-16: Story 1.1 RV, decisions without a mechanism change (2026-12-02)
+
+- SD-7 (`contracts` red from Build until Code Review): keep it; first case recorded under SD-7.
+- Mocked external APIs in task tests (the `ci:publish` wait passed a fake API and failed on the
+  real one): accepted. L16 shows CI failures to the agent, each task fails safe, and the wait now
+  reads the check that the ruleset requires. Revisit if a CI-only wiring failure reaches `main`
+  again.
+- Not chosen now, still in `deferred-work.md`: Pi guards that fail open (L2, L3), `check/lob`
+  gaps (R2, R8), the push task checks the working copy, not the pushed revision, the report
+  folder variable in `ci:contracts`, stale CodeQL rows here and in `SECURITY.md`, and the
+  `jj git` commands against the STORY-1.1 Never rule.
 
 ## Open items
 
