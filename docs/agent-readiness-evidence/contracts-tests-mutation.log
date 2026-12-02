@@ -1,0 +1,9 @@
+## mutation proof 2026-12-02T23:27:53Z
+ci/contracts masks the validator exit: test failed (caught)
+ci/contracts ignores a missing report: test failed (caught)
+ci/contracts skips the jj import in CI: test failed (caught)
+check/contracts never fails: test failed (caught)
+check/contracts skips every phase: test failed (caught)
+## unmutated
+ℹ pass 2
+ℹ fail 0
