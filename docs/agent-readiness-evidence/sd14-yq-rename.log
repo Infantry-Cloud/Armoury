@@ -1,0 +1,37 @@
+## RED: check/workflows without Homebrew yq on PATH (pinned github:mikefarah/yq installs yq_<os>_<arch>)
+workflows: R13 .github/workflows/build.yml:1: yq could not parse the workflow: mise ERROR github:mikefarah/yq@4.54.3 does not provide yq (it provides: install-man-page.sh, yq_darwin_arm64)
+yq is provided by: yq@4.54.1
+exit 1
+
+## GREEN: same command after rename_exe
+workflows: 3 workflow(s) pass actionlint and R13
+exit 0
+## CI run 46997659739 (c1a7a076), job cluster on armoury-arc-runner-zfz7s:
+mise install --locked: github:mikefarah/yq@4.54.3 already installed (shared cache /cache/armoury/mise)
+check:workflows: spawnSync yq ENOENT for build.yml, ci.yml and preview-cleanup.yml (fail closed)
+The hosted fast job passed only because ubuntu-24.04 has a system yq.
+## mise keeps an install when only rename_exe changes (local probe): already installed, files stay install-man-page.sh yq_darwin_arm64 yq.1
+
+## ARC cache clean 2026-12-02T23:59:59Z: context omni-ops-microcloud-k8s, namespace arc-runners, Pod armoury-arc-runner-fks6k, PVC arc-runners-cache (cephfs-rwx, mounted at /cache)
+### before
+install-man-page.sh
+yq.1
+yq_linux_amd64
+rm exit 0
+### after
+actionlint
+aqua-embark-studios-cargo-deny
+aqua-nextest-rs-nextest-cargo-nextest
+codeql
+crane
+gitleaks
+helm
+jj
+kubectl
+node
+npm-danielboothcloud-agent-readiness
+npm-renovate
+okteto
+python
+rust
+uv

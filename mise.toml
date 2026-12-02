@@ -12,7 +12,8 @@ kubectl = "1.37.2"
 actionlint = "1.7.12"
 # YAML to JSON for check/workflows (R13). NOTE: github backend (checksum + GitHub attestations);
 # the aqua cosign check fails on this workstation (TUF "bad protocol version", 2026-12-02).
-"github:mikefarah/yq" = "4.54.3"
+# The release archive holds yq_<os>_<arch>; rename_exe installs it as yq (hosted runners also have a system yq).
+"github:mikefarah/yq" = { version = "4.54.3", rename_exe = "yq" }
 node = "26.13.1"
 # The contract validator and the JUnit adapter (`_bmad/custom/scripts`, `mise-tasks/ci/junit-contract`).
 python = "3.14.10"

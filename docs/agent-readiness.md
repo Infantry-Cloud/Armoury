@@ -590,6 +590,11 @@ deterministic check for it at the next RV.
 - Gives up: one more pinned tool. A `runs-on` built from an expression (`${{ }}`) is still not
   resolved.
 - Revisit: if a workflow needs an expression in `runs-on`.
+- Follow-up (2026-12-02): the `yq` release archive holds `yq_<os>_<arch>`, so the pinned tool had no
+  `yq` program. The hosted `fast` job and this workstation used a system `yq`; the ARC `cluster` job
+  failed closed (`spawnSync yq ENOENT`, run 46997659739). `rename_exe = "yq"` fixes the install. mise
+  does not reinstall when only an option changes, so the cached `yq` folder was deleted once from the ARC
+  cache PVC `arc-runners-cache` (context `omni-ops-microcloud-k8s`, namespace `arc-runners`, 2026-12-02) (`docs/agent-readiness-evidence/sd14-yq-rename.log`). jj change `vrlowmnt`.
 
 ### SD-15: Drift check for the `main` ruleset (2026-12-02)
 

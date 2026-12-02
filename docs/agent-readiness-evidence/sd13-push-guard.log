@@ -20,3 +20,8 @@
 develop forward check: '' (empty = forward)
 ## revset probe: the guard query is non-empty for a sideways target (develop@origin against the grandparent of @)
 jj log -r 'present(remote_bookmarks(exact:"develop", exact:"origin")) ~ ::(@-)-' -> c66962160588
+## live probes 2026-12-02T23:46:44Z
+push: main is pushed only by the user (jj-vcs.md); push it yourself with jj git push --bookmark main
+exit 2
+push: 'glob:*' is not a plain bookmark name; name each bookmark exactly (no patterns such as glob:)
+exit 2
