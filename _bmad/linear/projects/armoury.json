@@ -971,7 +971,12 @@
         "commit": "a742d003ec8cfcea8ad859c17fa7363d75007402",
         "record": "_bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md",
         "contract": "STORY-1.1 r3 sha256:e9e5a2db55ed9ab904ea7be0472cbd05d47f89c60357518a57698d78916c325a",
-        "delivered_validation": "VALID"
+        "delivered_validation": "VALID",
+        "val_12_publish": {
+          "build_run": 46939287084,
+          "commit": "82861581754c5048f35a62c9b5eee9f27b5334ce",
+          "record": "_bmad-output/implementation-artifacts/evidence/1-1/review-2-val-12-publish.md"
+        }
       },
       "milestone_key": "epic:1",
       "notes": [
@@ -1016,6 +1021,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "05639725-a65b-43c2-83ee-6db53316f918"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:1:1.1:changed:val-12-closed",
+          "kind": "comment",
+          "publication": "published",
+          "id": "544807dd-be62-455c-8f7c-ceecdcad9610"
         }
       ],
       "description_synced": "2026-11-06 (sprint-change-proposal-2026-11-06.md)"
