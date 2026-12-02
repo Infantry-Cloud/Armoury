@@ -1,25 +1,52 @@
 #!/usr/bin/env bash
-#MISE description="Pre-push gate (jj alias `jj push`; jj has no hooks): the fast product checks, then jj git push of the named bookmarks"
+#MISE description="Pre-push gate (jj alias `jj push`; jj has no hooks): refuse main and non-forward moves, run the fast product checks, then jj git push of the named bookmarks"
 # Usage: mise run push -- --bookmark <name> [jj git push options]. The CI contracts job checks contracts.
 set -uo pipefail
 steps="$(cd "$(dirname "${BASH_SOURCE[0]}")/check" && pwd)"
 
-bookmark=""
+bookmarks=()
+remote=origin
+previous=""
 for arg in "$@"; do
+  case "$previous" in
+    -b | --bookmark) bookmarks+=("$arg") ;;
+    --remote) remote="$arg" ;;
+  esac
+  previous="$arg"
   case "$arg" in
     --all | --tracked | --deleted)
       echo "push: $arg pushes more than the named bookmarks; name each with --bookmark (docs: _bmad/custom/jj-vcs.md)" >&2
       exit 2
       ;;
-    -b | --bookmark | --bookmark=* | -b=*) bookmark=1 ;;
+    --bookmark=* | -b=*) bookmarks+=("${arg#*=}") ;;
+    --remote=*) remote="${arg#*=}" ;;
   esac
 done
-if [ -z "$bookmark" ]; then
+if [ "${#bookmarks[@]}" -eq 0 ]; then
   echo "push: name the bookmark: mise run push -- --bookmark <name> (or jj push --bookmark <name>)" >&2
   exit 2
 fi
 
-# The fast tier without `contracts`; check.test.mjs keeps this list equal to check/fast.
+# SD-13: jj git push moves a bookmark sideways without asking; agents may only move non-main bookmarks forward.
+for name in "${bookmarks[@]}"; do
+  if [ "$name" = main ]; then
+    echo "push: main is pushed only by the user (jj-vcs.md); push it yourself with jj git push --bookmark main" >&2
+    exit 2
+  fi
+  if ! [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]]; then
+    echo "push: '$name' is not a plain bookmark name; name each bookmark exactly (no patterns such as glob:)" >&2
+    exit 2
+  fi
+  behind="$(jj log --no-graph -T 'commit_id.short() ++ " "' \
+    -r "present(remote_bookmarks(exact:\"$name\", exact:\"$remote\")) ~ ::bookmarks(exact:\"$name\")")" || exit 2
+  if [ -n "$behind" ]; then
+    echo "push: $name@$remote is not an ancestor of $name, so this push moves it sideways or backwards; nothing was pushed." >&2
+    echo "push: start a new change on top of the pushed one (jj new) and move $name forward instead (jj-vcs.md)" >&2
+    exit 2
+  fi
+done
+
+# The fast tier without `contracts`; push.test.mjs keeps this list equal to check/fast.
 for step in pins workflows lob secrets rust test-rust web chart test-tasks; do
   echo "==> check:$step"
   if ! "$steps/$step"; then

@@ -45,7 +45,7 @@ your current Okteto or kube context.
 | `mise run ci` | The CI tiers in CI order: `ci:fast`, `ci:cluster`, `ci:e2e`. Stops at the first failing tier. |
 | `mise run ci:contracts` | Binds the JUnit reports of a run to their story contracts and validates every contract against them. After `mise run ci` it reads `$TMPDIR/armoury-check` as a local preview; only a CI run is delivery evidence. |
 | `mise run ci:e2e` | Deploys the working tree into a fresh `armoury-ci-<suffix>` namespace, prints the namespace and base URL, runs the smoke test with `okteto test` and deletes the namespace (also on failure or Ctrl-C). |
-| `jj push --bookmark <name>` | Pre-push gate (`mise run push`): the fast-tier checks without `contracts`, then `jj git push` of the named bookmarks. Refuses `--all`, `--tracked` and `--deleted`. |
+| `jj push --bookmark <name>` | Pre-push gate (`mise run push`): the fast-tier checks without `contracts`, then `jj git push` of the named bookmarks. Refuses `--all`, `--tracked`, `--deleted`, `main`, bookmark patterns and a move that is not forward from the remote bookmark (SD-13). |
 | `mise run ci:readiness` | The pinned readiness scorer (coverage only): prints the level and the failing criteria. Never run the scorer with `--checklist`; `agent-readiness-checklist.md` is kept by hand. |
 | `mise run renovate` | Renovate dry run: lists every dependency it would keep up to date; changes nothing. |
 
