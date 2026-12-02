@@ -41,6 +41,8 @@ const DEFECTS = [
 	['ARC label in a runs-on group', ci({ arcIf: '', runsOn: '    runs-on:\n      group: arc\n      labels: armoury-arc\n' }), 'job cluster runs on armoury-arc for pull requests'],
 	['4-space indentation', doubleIndent(ci({ arcIf: '' })), 'job cluster runs on armoury-arc for pull requests'],
 	['pull_request_target in an on list', ci({ on: 'on: [push, pull_request_target]\n' }), 'pull_request_target'],
+	['ci-gate misses a job', `${ci()}  ci-gate:\n    if: always()\n    needs: [fast]\n    runs-on: ubuntu-24.04\n    steps:\n${STEP}`, 'job ci-gate must need every other job; add cluster'],
+	['ci-gate without always()', `${ci()}  ci-gate:\n    needs: [fast, cluster]\n    runs-on: ubuntu-24.04\n    steps:\n${STEP}`, 'job ci-gate needs `if: always()`'],
 	['workflow_run trigger', ci({ on: 'on:\n  pull_request:\n  workflow_run:\n    workflows: [ci]\n    types: [completed]\n' }), 'workflow_run'],
 ];
 
@@ -48,6 +50,7 @@ const DEFECTS = [
 const CLEAN_FORMS = [
 	['multi-line if', ci({ arcIf: `    if: >-\n      github.event_name == 'push' ||\n      github.event.pull_request.head.repo.full_name == github.repository\n` })],
 	['4-space indentation with the condition', doubleIndent(ci())],
+	['ci-gate needs every job', `${ci()}  ci-gate:\n    if: always()\n    needs: [fast, cluster]\n    runs-on: ubuntu-24.04\n    steps:\n${STEP}`],
 	['push-only workflow on ARC', ci({ on: 'on:\n  push:\n', arcIf: '' })],
 ];
 

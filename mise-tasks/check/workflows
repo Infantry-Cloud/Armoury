@@ -62,6 +62,16 @@ function checkWorkflow(file) {
 		fail(file, lineOf(lines, 'permissions'), 'top-level permissions must be read-only; grant write to one job');
 	}
 
+	// AC-10: the required ci-gate job always runs and needs every other job, so a new job cannot skip it.
+	const gate = workflow.jobs?.['ci-gate'];
+	if (gate) {
+		const others = Object.keys(workflow.jobs).filter((name) => name !== 'ci-gate').sort();
+		const missing = others.filter((name) => !asList(gate.needs).includes(name));
+		const line = lineOf(lines, 'ci-gate', lineOf(lines, 'jobs'));
+		if (missing.length > 0) fail(file, line, `job ci-gate must need every other job; add ${missing.join(', ')} to its needs`);
+		if (!normalise(gate.if).includes('always()')) fail(file, line, 'job ci-gate needs `if: always()`, so a failed job cannot skip it');
+	}
+
 	const pullRequests = events.includes('pull_request');
 	const jobsLine = lineOf(lines, 'jobs');
 	for (const [name, job] of Object.entries(workflow.jobs ?? {})) {
