@@ -958,14 +958,21 @@
         "planning:sprint"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-progress",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "3a2f765f-517a-4be6-b589-812ddd9acbd4",
         "identifier": "INF-23",
         "url": "https://linear.app/infantry-cloud/issue/INF-23"
       },
-      "evidence": null,
+      "evidence": {
+        "review_session": "bebeac5c-af56-4818-af2e-4f8b08d769af",
+        "ci_run": 46923304615,
+        "commit": "a742d003ec8cfcea8ad859c17fa7363d75007402",
+        "record": "_bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md",
+        "contract": "STORY-1.1 r3 sha256:e9e5a2db55ed9ab904ea7be0472cbd05d47f89c60357518a57698d78916c325a",
+        "delivered_validation": "VALID"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -1003,6 +1010,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "afcf5d7c-f85b-4e3e-88c4-893cba957154"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:1:1.1:done:cr-bebeac5c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "05639725-a65b-43c2-83ee-6db53316f918"
         }
       ],
       "description_synced": "2026-11-06 (sprint-change-proposal-2026-11-06.md)"
@@ -4773,14 +4786,21 @@
       "parent_key": "story:1:1.1",
       "after": [],
       "done_when": "AC-2 evidence for VAL-5 accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "a681983d-26c9-428c-829a-48ba38899dce",
         "identifier": "INF-101",
         "url": "https://linear.app/infantry-cloud/issue/INF-101"
       },
-      "evidence": null,
+      "evidence": {
+        "review_session": "bebeac5c-af56-4818-af2e-4f8b08d769af",
+        "ci_run": 46923304615,
+        "commit": "a742d003ec8cfcea8ad859c17fa7363d75007402",
+        "record": "_bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md",
+        "contract": "STORY-1.1 r3 sha256:e9e5a2db55ed9ab904ea7be0472cbd05d47f89c60357518a57698d78916c325a",
+        "delivered_validation": "VALID"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -4788,6 +4808,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "270284f2-f075-4be4-8010-c4d16ebd66ec"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.1:t1:done:cr-bebeac5c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "cb51fb08-0ce8-49f1-91ff-2d0e96c59c44"
         }
       ],
       "synced": {
@@ -4810,14 +4836,21 @@
       "parent_key": "story:1:1.1",
       "after": [],
       "done_when": "AC-1, AC-5 evidence for VAL-1, VAL-2 accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "0ac2180a-b554-48c4-9c57-d9757fee316f",
         "identifier": "INF-102",
         "url": "https://linear.app/infantry-cloud/issue/INF-102"
       },
-      "evidence": null,
+      "evidence": {
+        "review_session": "bebeac5c-af56-4818-af2e-4f8b08d769af",
+        "ci_run": 46923304615,
+        "commit": "a742d003ec8cfcea8ad859c17fa7363d75007402",
+        "record": "_bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md",
+        "contract": "STORY-1.1 r3 sha256:e9e5a2db55ed9ab904ea7be0472cbd05d47f89c60357518a57698d78916c325a",
+        "delivered_validation": "VALID"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -4825,6 +4858,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "2e583792-8ab0-4b1d-a4c4-0badbea7d6e3"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.1:t2:done:cr-bebeac5c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "0f1902f3-6508-4916-a31f-c9520a65d462"
         }
       ],
       "synced": {
@@ -4847,14 +4886,21 @@
       "parent_key": "story:1:1.1",
       "after": [],
       "done_when": "AC-1, AC-3 evidence for VAL-1, VAL-3 accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "22d3a082-a47c-48c5-a26b-82d8aa412937",
         "identifier": "INF-103",
         "url": "https://linear.app/infantry-cloud/issue/INF-103"
       },
-      "evidence": null,
+      "evidence": {
+        "review_session": "bebeac5c-af56-4818-af2e-4f8b08d769af",
+        "ci_run": 46923304615,
+        "commit": "a742d003ec8cfcea8ad859c17fa7363d75007402",
+        "record": "_bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md",
+        "contract": "STORY-1.1 r3 sha256:e9e5a2db55ed9ab904ea7be0472cbd05d47f89c60357518a57698d78916c325a",
+        "delivered_validation": "VALID"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -4862,6 +4908,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "aef1688e-325e-41c1-a06b-fa883838e666"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.1:t3:done:cr-bebeac5c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "3623b57d-90aa-4a5b-9f07-4bdc6e7972c9"
         }
       ],
       "synced": {
@@ -4884,14 +4936,21 @@
       "parent_key": "story:1:1.1",
       "after": [],
       "done_when": "AC-6 evidence for VAL-7 accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "78a63977-a5b0-48f3-b330-1bd5af67c936",
         "identifier": "INF-104",
         "url": "https://linear.app/infantry-cloud/issue/INF-104"
       },
-      "evidence": null,
+      "evidence": {
+        "review_session": "bebeac5c-af56-4818-af2e-4f8b08d769af",
+        "ci_run": 46923304615,
+        "commit": "a742d003ec8cfcea8ad859c17fa7363d75007402",
+        "record": "_bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md",
+        "contract": "STORY-1.1 r3 sha256:e9e5a2db55ed9ab904ea7be0472cbd05d47f89c60357518a57698d78916c325a",
+        "delivered_validation": "VALID"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -4899,6 +4958,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "aaeed88c-759e-4b9a-a90c-b81dae7d41bc"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.1:t4:done:cr-bebeac5c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "a748145c-f974-41ff-8d77-a09a914fb38b"
         }
       ],
       "synced": {
@@ -4921,14 +4986,21 @@
       "parent_key": "story:1:1.1",
       "after": [],
       "done_when": "AC-1, AC-5 evidence for VAL-4 accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "0adaf6b4-9631-479e-aaec-f56bc8563db6",
         "identifier": "INF-105",
         "url": "https://linear.app/infantry-cloud/issue/INF-105"
       },
-      "evidence": null,
+      "evidence": {
+        "review_session": "bebeac5c-af56-4818-af2e-4f8b08d769af",
+        "ci_run": 46923304615,
+        "commit": "a742d003ec8cfcea8ad859c17fa7363d75007402",
+        "record": "_bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md",
+        "contract": "STORY-1.1 r3 sha256:e9e5a2db55ed9ab904ea7be0472cbd05d47f89c60357518a57698d78916c325a",
+        "delivered_validation": "VALID"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -4936,6 +5008,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "5ba83244-7f06-4917-a5a7-f38a77936b3a"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.1:t5:done:cr-bebeac5c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "bada862c-53b8-48ab-9c18-fd98841d8cb6"
         }
       ],
       "synced": {
@@ -4958,14 +5036,21 @@
       "parent_key": "story:1:1.1",
       "after": [],
       "done_when": "AC-3, AC-5 evidence for VAL-1 accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "ee3a1123-ea97-42a0-bc99-8de4cf997787",
         "identifier": "INF-106",
         "url": "https://linear.app/infantry-cloud/issue/INF-106"
       },
-      "evidence": null,
+      "evidence": {
+        "review_session": "bebeac5c-af56-4818-af2e-4f8b08d769af",
+        "ci_run": 46923304615,
+        "commit": "a742d003ec8cfcea8ad859c17fa7363d75007402",
+        "record": "_bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md",
+        "contract": "STORY-1.1 r3 sha256:e9e5a2db55ed9ab904ea7be0472cbd05d47f89c60357518a57698d78916c325a",
+        "delivered_validation": "VALID"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -4973,6 +5058,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "4d68fcb1-2590-42eb-8ec3-c6d6c42673c8"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.1:t6:done:cr-bebeac5c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "f6ac9a21-ae8b-438f-82ac-0a7d96c511d6"
         }
       ],
       "synced": {
@@ -4995,14 +5086,21 @@
       "parent_key": "story:1:1.1",
       "after": [],
       "done_when": "AC-2, AC-3, AC-4 evidence for VAL-1, VAL-5, VAL-6 accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "b1b2afb1-5628-49e6-8abf-0e484f5874b0",
         "identifier": "INF-107",
         "url": "https://linear.app/infantry-cloud/issue/INF-107"
       },
-      "evidence": null,
+      "evidence": {
+        "review_session": "bebeac5c-af56-4818-af2e-4f8b08d769af",
+        "ci_run": 46923304615,
+        "commit": "a742d003ec8cfcea8ad859c17fa7363d75007402",
+        "record": "_bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md",
+        "contract": "STORY-1.1 r3 sha256:e9e5a2db55ed9ab904ea7be0472cbd05d47f89c60357518a57698d78916c325a",
+        "delivered_validation": "VALID"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5010,6 +5108,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "3db1df11-0c46-48ea-837d-fb9f7f54e342"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.1:t7:done:cr-bebeac5c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "8fbf34b2-870a-4b1d-8f2d-4d4415f96094"
         }
       ],
       "synced": {
@@ -5032,14 +5136,21 @@
       "parent_key": "story:1:1.1",
       "after": [],
       "done_when": "AC-7 evidence for VAL-8 accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "0c447401-bb7a-431f-a0cb-d100c75ecc74",
         "identifier": "INF-108",
         "url": "https://linear.app/infantry-cloud/issue/INF-108"
       },
-      "evidence": null,
+      "evidence": {
+        "review_session": "bebeac5c-af56-4818-af2e-4f8b08d769af",
+        "ci_run": 46923304615,
+        "commit": "a742d003ec8cfcea8ad859c17fa7363d75007402",
+        "record": "_bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md",
+        "contract": "STORY-1.1 r3 sha256:e9e5a2db55ed9ab904ea7be0472cbd05d47f89c60357518a57698d78916c325a",
+        "delivered_validation": "VALID"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5047,6 +5158,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "7027a43e-a0c2-45e5-ae29-909418d7e2c3"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.1:t8:done:cr-bebeac5c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "093ae0d7-e87b-4f68-9bf0-81be74e33a7e"
         }
       ],
       "synced": {
@@ -5069,14 +5186,21 @@
       "parent_key": "story:1:1.1",
       "after": [],
       "done_when": "AC-8, AC-9, AC-13 evidence for VAL-9, VAL-10, VAL-14 accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "20720ec5-587f-4106-b731-c071d2f10d98",
         "identifier": "INF-109",
         "url": "https://linear.app/infantry-cloud/issue/INF-109"
       },
-      "evidence": null,
+      "evidence": {
+        "review_session": "bebeac5c-af56-4818-af2e-4f8b08d769af",
+        "ci_run": 46923304615,
+        "commit": "a742d003ec8cfcea8ad859c17fa7363d75007402",
+        "record": "_bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md",
+        "contract": "STORY-1.1 r3 sha256:e9e5a2db55ed9ab904ea7be0472cbd05d47f89c60357518a57698d78916c325a",
+        "delivered_validation": "VALID"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5084,6 +5208,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "e540694c-877e-45e3-ad2c-37fec734db0a"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.1:t9:done:cr-bebeac5c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "1b4ec919-cf2a-4e1c-b9aa-a7a0fa8f93b6"
         }
       ],
       "synced": {
@@ -5106,14 +5236,21 @@
       "parent_key": "story:1:1.1",
       "after": [],
       "done_when": "AC-10, AC-11, AC-13, AC-15 evidence for VAL-11, VAL-12, VAL-16 accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "ccd648d1-66bc-4a42-ac3c-1e8125b60ccf",
         "identifier": "INF-110",
         "url": "https://linear.app/infantry-cloud/issue/INF-110"
       },
-      "evidence": null,
+      "evidence": {
+        "review_session": "bebeac5c-af56-4818-af2e-4f8b08d769af",
+        "ci_run": 46923304615,
+        "commit": "a742d003ec8cfcea8ad859c17fa7363d75007402",
+        "record": "_bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md",
+        "contract": "STORY-1.1 r3 sha256:e9e5a2db55ed9ab904ea7be0472cbd05d47f89c60357518a57698d78916c325a",
+        "delivered_validation": "VALID"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5121,6 +5258,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "1830216a-cd51-4b1a-a2d4-83e21db63bf8"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.1:t10:done:cr-bebeac5c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "16e5bb36-30ad-4313-85bc-8e7b0d37e532"
         }
       ],
       "synced": {
@@ -5143,14 +5286,21 @@
       "parent_key": "story:1:1.1",
       "after": [],
       "done_when": "AC-12 evidence for VAL-13 accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "cd4e716f-d797-4294-85a4-8b873d740afb",
         "identifier": "INF-111",
         "url": "https://linear.app/infantry-cloud/issue/INF-111"
       },
-      "evidence": null,
+      "evidence": {
+        "review_session": "bebeac5c-af56-4818-af2e-4f8b08d769af",
+        "ci_run": 46923304615,
+        "commit": "a742d003ec8cfcea8ad859c17fa7363d75007402",
+        "record": "_bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md",
+        "contract": "STORY-1.1 r3 sha256:e9e5a2db55ed9ab904ea7be0472cbd05d47f89c60357518a57698d78916c325a",
+        "delivered_validation": "VALID"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5158,6 +5308,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "6fca3cd0-be10-4225-ab89-178ffa212f68"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.1:t11:done:cr-bebeac5c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "f6e9bd7a-99c1-4f9d-8d69-515804ddcbf7"
         }
       ],
       "synced": {
@@ -5180,14 +5336,21 @@
       "parent_key": "story:1:1.1",
       "after": [],
       "done_when": "AC-14 evidence for VAL-15 accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "464c2647-3dad-4f22-87d6-9ca9a6502d1a",
         "identifier": "INF-121",
         "url": "https://linear.app/infantry-cloud/issue/INF-121"
       },
-      "evidence": null,
+      "evidence": {
+        "review_session": "bebeac5c-af56-4818-af2e-4f8b08d769af",
+        "ci_run": 46923304615,
+        "commit": "a742d003ec8cfcea8ad859c17fa7363d75007402",
+        "record": "_bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md",
+        "contract": "STORY-1.1 r3 sha256:e9e5a2db55ed9ab904ea7be0472cbd05d47f89c60357518a57698d78916c325a",
+        "delivered_validation": "VALID"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5195,6 +5358,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "b6aa8e94-3e0d-4b41-baa1-09163bb2c6ce"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.1:t12:done:cr-bebeac5c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "44c1d567-7fe0-40a3-a4da-d34f9050da47"
         }
       ]
     },
@@ -5290,14 +5459,21 @@
       "parent_key": "story:1:1.1",
       "after": [],
       "done_when": "AC-3, AC-16 evidence for VAL-1, VAL-17 accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "86ba235c-1258-4107-958e-83a12693a9aa",
         "identifier": "INF-122",
         "url": "https://linear.app/infantry-cloud/issue/INF-122"
       },
-      "evidence": null,
+      "evidence": {
+        "review_session": "bebeac5c-af56-4818-af2e-4f8b08d769af",
+        "ci_run": 46923304615,
+        "commit": "a742d003ec8cfcea8ad859c17fa7363d75007402",
+        "record": "_bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md",
+        "contract": "STORY-1.1 r3 sha256:e9e5a2db55ed9ab904ea7be0472cbd05d47f89c60357518a57698d78916c325a",
+        "delivered_validation": "VALID"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5305,6 +5481,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "53e29a8d-a755-4048-80f5-cc022eb0cefc"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.1:t13:done:cr-bebeac5c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "822b6c64-f2f1-4c29-9744-24d3baf8a240"
         }
       ]
     },
@@ -5320,14 +5502,21 @@
       "parent_key": "story:1:1.1",
       "after": [],
       "done_when": "AC-17 evidence for VAL-18 accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "76dfed5a-ef2f-4c98-9b0c-4fa32cfa9dc7",
         "identifier": "INF-123",
         "url": "https://linear.app/infantry-cloud/issue/INF-123"
       },
-      "evidence": null,
+      "evidence": {
+        "review_session": "bebeac5c-af56-4818-af2e-4f8b08d769af",
+        "ci_run": 46923304615,
+        "commit": "a742d003ec8cfcea8ad859c17fa7363d75007402",
+        "record": "_bmad-output/implementation-artifacts/evidence/1-1/review-2-qa-record.md",
+        "contract": "STORY-1.1 r3 sha256:e9e5a2db55ed9ab904ea7be0472cbd05d47f89c60357518a57698d78916c325a",
+        "delivered_validation": "VALID"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5335,6 +5524,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "7bd28c4d-6b84-45a1-853f-52669e4395fd"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.1:t14:done:cr-bebeac5c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "82442b42-4e25-45b6-a198-ae39b368d278"
         }
       ]
     }
