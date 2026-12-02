@@ -1,4 +1,4 @@
-// AC-11/AC-14: `ci:publish` waits for a green ci.yml run, then copies both images to GHCR and checks their digests.
+// AC-11/AC-14: `ci:publish` waits for a green ci-gate check run, then copies both images to GHCR and checks their digests.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,7 +12,7 @@ const PUBLISH = fileURLToPath(new URL('./publish', import.meta.url));
 const SHA = 'c'.repeat(40);
 const BUILT = `sha256:${'a'.repeat(64)}`;
 const OTHER = `sha256:${'f'.repeat(64)}`;
-const RUN = (status, conclusion = null) => ({ id: 7, status, conclusion });
+const CHECK = (status, conclusion = null) => ({ id: 7, name: 'ci-gate', status, conclusion });
 
 // Shims record `tool<TAB>OKTETO_CONTEXT<TAB>args`; crane digest prints $PUBLISH_DIGEST.
 const SHIMS = {
@@ -31,21 +31,26 @@ function shimBin(dir) {
 	return bin;
 }
 
-// A fake GitHub API that answers each ci.yml runs query with the next run in `runs` (the last repeats).
-async function fakeApi(runs, queries) {
+// A fake GitHub API: each check-runs query gets the next entry of `checks` (the last repeats).
+// The ci.yml runs list stays empty, as GitHub's head_sha filter did for 1cb05966 (2026-12-02).
+async function fakeApi(checks, queries) {
 	const server = createServer((request, response) => {
 		queries.push({ url: request.url, auth: request.headers.authorization });
-		const run = runs.length > 1 ? runs.shift() : runs[0];
 		response.setHeader('content-type', 'application/json');
-		response.end(JSON.stringify({ workflow_runs: run ? [run] : [] }));
+		if (!request.url.includes('/check-runs')) {
+			response.end(JSON.stringify({ total_count: 0, workflow_runs: [] }));
+			return;
+		}
+		const check = checks.length > 1 ? checks.shift() : checks[0];
+		response.end(JSON.stringify({ total_count: check ? 1 : 0, check_runs: check ? [check] : [] }));
 	});
 	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 	return server;
 }
 
-async function publish(dir, runs, digest) {
+async function publish(dir, checks, digest) {
 	const queries = [];
-	const server = await fakeApi([...runs], queries);
+	const server = await fakeApi([...checks], queries);
 	const calls = join(mkdtempSync(join(dir, 'case-')), 'calls.log');
 	const env = {
 		...process.env,
@@ -81,26 +86,26 @@ async function publish(dir, runs, digest) {
 	};
 }
 
-test('AC-11 ci:publish copies to GHCR only after a green ci.yml run and checks each digest', async (t) => {
+test('AC-11 ci:publish copies to GHCR only after a green ci-gate check run and checks each digest', async (t) => {
 	const dir = mkdtempSync(join(tmpdir(), 'ci-publish-'));
 	t.after(() => rmSync(dir, { recursive: true, force: true }));
 	shimBin(dir);
 
-	const green = await publish(dir, [RUN('in_progress'), RUN('completed', 'success')], BUILT);
+	const green = await publish(dir, [CHECK('in_progress'), CHECK('completed', 'success')], BUILT);
 	assert.equal(green.status, 0, green.output);
 	assert.deepEqual(green.copies, [
 		`copy registry.invalid/ns/armoury-control-plane@${BUILT} ghcr.io/infantry-cloud/armoury-control-plane:sha-${SHA}`,
 		`copy registry.invalid/ns/armoury-agent@${BUILT} ghcr.io/infantry-cloud/armoury-agent:sha-${SHA}`,
 	]);
 	assert.deepEqual(green.tokenContexts, ['okteto-probe'], 'registrytoken runs in the explicit Okteto context');
-	assert.ok(green.queries.length >= 2, 'it waits while the ci.yml run is in progress');
-	assert.match(green.queries[0].url, new RegExp(`/repos/Infantry-Cloud/Armoury/actions/workflows/ci\\.yml/runs\\?head_sha=${SHA}&event=push`));
+	assert.ok(green.queries.length >= 2, 'it waits while ci-gate is in progress');
+	assert.match(green.queries[0].url, new RegExp(`/repos/Infantry-Cloud/Armoury/commits/${SHA}/check-runs\\?check_name=ci-gate&app_id=15368`));
 	assert.equal(green.queries[0].auth, 'Bearer token-probe');
 
 	const observed = {
-		redCi: await publish(dir, [RUN('completed', 'failure')], BUILT),
+		redCi: await publish(dir, [CHECK('completed', 'failure')], BUILT),
 		noCiRun: await publish(dir, [], BUILT),
-		digestMismatch: await publish(dir, [RUN('completed', 'success')], OTHER),
+		digestMismatch: await publish(dir, [CHECK('completed', 'success')], OTHER),
 	};
 	assert.deepEqual(
 		Object.fromEntries(Object.entries(observed).map(([name, run]) => [name, { failed: run.status !== 0, copies: run.copies.length }])),

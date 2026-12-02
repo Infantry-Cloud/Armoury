@@ -1,0 +1,6 @@
+## GREEN: new test against the patched ci/publish
+✔ AC-11 ci:publish copies to GHCR only after a green ci-gate check run and checks each digest (1614.742458ms)
+ℹ pass 1
+ℹ fail 0
+## live API: the patched query for 1cb05966
+total 2: 143646397163 completed/success, 143633619782 completed/success

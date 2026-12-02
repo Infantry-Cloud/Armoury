@@ -293,7 +293,7 @@ overwrites another. Every mechanical VAL must appear in a report that reaches `c
 | `ci.yml` | `contracts` | hosted | push; same-repo PRs; needs `cluster`, `e2e` | Downloads the reports; `mise run ci:contracts` (SD-6) |
 | `ci.yml` | `ci-gate` | hosted | always (`if: always()`) | Fails unless `fast`, `readiness`, `cluster`, `codeql`, `e2e` and `contracts` all succeeded (skipped or cancelled counts as failure) |
 | `build.yml` | `build` | ARC | push | `mise run ci:build` (`okteto build`, chart package); image digests as job outputs |
-| `build.yml` | `publish` | ARC | push to `main`; needs `build` | `mise run ci:publish`: waits for a green `ci.yml` push run of the same commit, then `crane` copy to GHCR by digest; only job with `packages: write` (and `actions: read`) |
+| `build.yml` | `publish` | ARC | push to `main`; needs `build` | `mise run ci:publish`: waits for a green `ci-gate` check run (GitHub Actions) on the same commit, then `crane` copy to GHCR by digest; only job with `packages: write` (and `checks: read`) |
 | `preview-cleanup.yml` | `preview-destroy` | ARC | same-repo PR closed | `mise run ci:preview-destroy` |
 
 All workflows set top-level `permissions: contents: read`. Only the `main` image push job gets

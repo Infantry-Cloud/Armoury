@@ -1,0 +1,7 @@
+## RED: new test against ci/publish at 1cb05966 (runs list empty, ci-gate check run green)
+4:ℹ pass 0
+5:ℹ fail 1
+15:  AssertionError [ERR_ASSERTION]: ci:publish: waiting for ci.yml on cccccccccccccccccccccccccccccccccccccccc (not started)
+20:  ci:publish: no completed ci.yml run for cccccccccccccccccccccccccccccccccccccccc in time; nothing is published
+31:    actual: 1,
+32:    expected: 0,

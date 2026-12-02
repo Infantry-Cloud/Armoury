@@ -243,6 +243,8 @@ Code Review 2026-12-02, review session `bebeac5c-af56-4818-af2e-4f8b08d769af`, r
 - [x] [Review][Defer] `docs/agent-readiness.md` still says `cluster`/`ci:cluster` runs CodeQL (L17, R12, CI design) and keeps leftover instruction text after "Done"; `SECURITY.md` says every change runs `mise run check`, but fork pull requests run only `fast` (low; BH, AA) — deferred: Vera's documents; RV.
 - [x] [Review][Defer] `mise-tasks/push` (`jj git push`) and `ci:contracts` (`jj git init --colocate`) issue jj Git commands, against the Never rule "git commands issued by a task" and the Assumption "the agent never pushes" (medium; AA) — deferred: extends the 2026-11-30 deferral; needs Correct Course or a recorded project decision.
 
+- [x] [Review][Patch] (Found after review on the first `main` publish, 2026-12-02; fixed in change `tmvzzsoo`) `ci:publish` waited for the `ci.yml` run through the `head_sha` filter of the runs list, which returned no run for `1cb05966` for over an hour, so `build.yml` run 46930851437 published nothing and was cancelled (high; QA) [mise-tasks/ci/publish:31] — the task now waits for a green `ci-gate` check run from GitHub Actions (app 15368), the check the `main` ruleset requires; `publish` has `checks: read` instead of `actions: read`; `publish.test.mjs` keeps the runs list empty. Evidence: `review-2-publish-stuck-46930851437.md`, `review-2-publish-wait-red.log`, `review-2-publish-wait-green.log`, `review-2-check-full-publish-fix.log` (`mise run check` exit 0 in 619 s). The VAL-12 waiver stays until a `main` publish passes.
+
 Rejected (2026-12-02):
 
 - AA1+VG6 `check` and `check:fast` cannot exit 0 — the cause is the missing Delivery Evidence that this review writes; SD-7 accepts a red `contracts` step until then.
