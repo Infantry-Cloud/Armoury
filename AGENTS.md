@@ -10,6 +10,8 @@ Cargo.toml                 Cargo workspace (resolver 3, edition 2024)
 proto/agent/v1/            agent <-> control-plane protocol (agent.proto)
 agent-proto/               prost types generated from proto/ (build.rs, protox; no protoc)
 control-plane/             `armoury` binary: web app + REST API on one origin, port 8080
+  src/{postgres,blob,health,instance}/  capabilities: database and migrate, S3, readyz, air-gap mode
+  migrations/              forward-only sqlx migrations (`armoury migrate`, Helm hook Job)
   src/main.rs              wiring only
   src/httpapi/             router mount; server/generated/ is gen:api output (never edit)
 agent/                     `armoury-agent` binary: read-only cluster watcher
@@ -19,8 +21,9 @@ web/                       SvelteKit SPA (adapter-static, SSR off), Tailwind v4,
   src/lib/components/ui/   shadcn-svelte primitives only
   src/lib/{command,design,theme}/  palette, brand-layer components, tokens and fonts
   src/routes/              each surface owns its components, loaders and tests
-  e2e/                     Playwright smoke tests
-charts/armoury/            umbrella chart; charts/control-plane and charts/agent subcharts
+  e2e/                     Playwright specs (durability and airgap are destructive: ci:e2e only)
+charts/armoury/            umbrella chart (settings, migration Job, egress policy); subcharts
+                           control-plane, agent, postgres-age, seaweedfs; ci/ holds render-test values
 okteto.yaml                Okteto build, deploy, dev container and e2e test container
 mise.toml, mise-tasks/     pinned tools and every task (gate steps, CI tiers, dev loop)
 .github/workflows/         ci.yml, build.yml, preview-cleanup.yml (mise tasks only)

@@ -1,0 +1,9 @@
+# Chart test values (VAL-8): the agent port behind a TLS-passthrough Ingress.
+control-plane:
+  agentPort:
+    ingress:
+      enabled: true
+      className: passthrough-class
+      host: agents.external.example
+      annotations:
+        example.test/tls-passthrough: "true"

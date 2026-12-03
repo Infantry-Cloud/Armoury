@@ -8,6 +8,22 @@ service:
   type: ClusterIP
   port: 8080
 
+# The separate port where cluster agents connect (mTLS, ended by the control plane itself).
+agentPort:
+  port: 8443
+  service:
+    # LoadBalancer or NodePort; ClusterIP when the Ingress below is enabled.
+    type: LoadBalancer
+    # Fixed node port for type NodePort; empty lets Kubernetes choose.
+    nodePort: ""
+    annotations: {}
+  # TLS passthrough only: an Ingress that ends TLS breaks the agents' mTLS.
+  ingress:
+    enabled: false
+    className: ""
+    host: ""
+    annotations: {}
+
 resources:
   requests:
     cpu: 100m

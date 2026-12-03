@@ -1,0 +1,5 @@
+# Chart test values (VAL-8): the agent port on a NodePort Service.
+control-plane:
+  agentPort:
+    service:
+      type: NodePort

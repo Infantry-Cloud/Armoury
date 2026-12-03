@@ -44,7 +44,6 @@ async fn record_run(
 }
 
 #[sqlx::test(migrations = false)]
-#[ignore = "ATDD red phase: task T4 activates this test"]
 async fn val_5_committed_jobs_run_and_rolled_back_jobs_never_run(
     pool: PgPool,
 ) -> Result<(), Box<dyn Error>> {

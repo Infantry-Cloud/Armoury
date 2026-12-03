@@ -1,0 +1,56 @@
+{{- /* `armoury migrate` as the owner login: River and sqlx migrations, grants, bucket. A hook, so it runs before
+the control plane can be ready; a failed Job stays for inspection until the next hook run. */ -}}
+{{- if index .Values "control-plane" "enabled" }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "%s-migrate" .Release.Name | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "armoury.labels" . | nindent 4 }}
+    app.kubernetes.io/name: armoury-migrate
+  annotations:
+    helm.sh/hook: post-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  # `migrate` retries the database itself; a Pod retry would only repeat a clear failure.
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        {{- include "armoury.binaryPodLabels" . | nindent 8 }}
+        app.kubernetes.io/name: armoury-migrate
+        app.kubernetes.io/part-of: armoury
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: {{ include "armoury.controlPlaneImage" . }}
+          imagePullPolicy: IfNotPresent
+          args: [migrate]
+          env:
+            {{- range $name, $value := include "armoury.settings" . | fromYaml }}
+            {{- if ne $name "ARMOURY_DB_USER" }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+            {{- end }}
+            - name: ARMOURY_DB_USER
+              value: {{ include "armoury.postgres.ownerUser" . | quote }}
+            - name: ARMOURY_DB_APP_USER
+              value: {{ include "armoury.postgres.appUser" . | quote }}
+            - name: ARMOURY_MIGRATE_TIMEOUT
+              value: {{ .Values.migration.timeout | quote }}
+            {{- include "armoury.secretEnv" (dict "context" . "owner" true) | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            {{- toYaml .Values.migration.resources | nindent 12 }}
+{{- end }}

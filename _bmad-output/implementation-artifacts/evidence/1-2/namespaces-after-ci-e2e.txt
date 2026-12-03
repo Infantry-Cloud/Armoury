@@ -1,0 +1,3 @@
+Namespace           Status    Persistent
+armoury-gate        Sleeping  false
+danielboothcloud *  Sleeping  false

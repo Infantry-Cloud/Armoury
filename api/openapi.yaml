@@ -20,6 +20,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Health'
+  /api/v1/readyz:
+    get:
+      operationId: getReadyz
+      tags:
+        - health
+      summary: Report whether the database, its schema version and the bucket are ready
+      responses:
+        '200':
+          description: The database answers, the schema is current and the bucket exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Readiness'
+        '503':
+          description: A dependency is not ready; the message names it (code `not_ready`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/instance:
+    get:
+      operationId: getInstance
+      tags:
+        - instance
+      summary: Report the deployment configuration of this instance (read-only)
+      responses:
+        '200':
+          description: The deployment configuration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Instance'
 components:
   schemas:
     Health:
@@ -31,3 +63,49 @@ components:
           type: string
           enum:
             - ok
+    Readiness:
+      type: object
+      required:
+        - status
+        - schema_version
+      properties:
+        status:
+          type: string
+          enum:
+            - ready
+        schema_version:
+          description: The highest applied database migration.
+          type: integer
+          format: int64
+    Instance:
+      type: object
+      required:
+        - air_gapped
+      properties:
+        air_gapped:
+          description: True when the deployment allows no outbound connections (Helm value `airGapped`).
+          type: boolean
+    Error:
+      description: The error envelope of every failed request.
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorBody'
+    ErrorBody:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          description: A stable machine-readable code, for example `not_ready`.
+          type: string
+        message:
+          description: A plain-language message for people.
+          type: string
+        details:
+          description: Optional structured context.
+          type: object
+          additionalProperties: true

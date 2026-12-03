@@ -1,0 +1,19 @@
+# Chart test values (VAL-7, VAL-16): an external Postgres-AGE and an external S3 store.
+global:
+  postgres:
+    external:
+      host: db.external.example
+      port: 5432
+      database: armoury
+      sslMode: verify-full
+      ownerUser: armoury_owner
+      appUser: armoury_app
+      ownerSecret: external-owner-secret
+      appSecret: external-app-secret
+  objectStore:
+    external:
+      endpoint: https://s3.external.example
+      bucket: armoury
+      region: eu-west-1
+      pathStyle: true
+      secret: external-s3-secret

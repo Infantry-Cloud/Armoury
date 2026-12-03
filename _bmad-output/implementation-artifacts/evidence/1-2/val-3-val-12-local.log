@@ -1,0 +1,15 @@
+    Blocking waiting for file lock on build directory
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.89s
+────────────
+ Nextest run ID 485ec434-1b4f-4685-ab3d-a52451292c43 with nextest profile: default
+    Starting 8 tests across 3 binaries (2 tests and 3 binaries skipped)
+        PASS [   0.042s] (1/8) armoury::bin/armoury postgres::migrate::tests::parses_timeouts
+        PASS [   0.043s] (2/8) armoury::bin/armoury postgres::tests::quotes_identifiers
+        PASS [   0.051s] (3/8) armoury::bin/armoury postgres::tests::the_compiled_version_is_the_highest_migration
+        PASS [   0.056s] (4/8) armoury::bin/armoury httpapi::tests::healthz_reports_ok
+        PASS [   0.057s] (5/8) armoury::bin/armoury httpapi::tests::client_routes_fall_back_to_the_web_app
+        PASS [   0.059s] (6/8) armoury::bin/armoury httpapi::tests::unknown_api_routes_are_not_found
+        PASS [   0.905s] (7/8) armoury::instance val_12_instance_reports_the_air_gap_mode_read_only
+        PASS [   3.747s] (8/8) armoury::migrate val_3_migrate_retries_then_names_the_host
+────────────
+     Summary [   3.750s] 8 tests run: 8 passed, 2 skipped

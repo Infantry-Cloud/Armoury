@@ -1,0 +1,70 @@
+{{- /* Egress of the control-plane and migration Job Pods: DNS, the database, the object store and
+networkPolicy.extraEgress only (NFR4). An external endpoint gets a rule here only when it is an IPv4 address. */ -}}
+{{- if include "armoury.networkPolicyEnabled" . }}
+{{- $ipv4 := "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$" }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-egress" .Release.Name | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "armoury.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "armoury.binaryPodLabels" . | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    {{- $db := .Values.global.postgres.external }}
+    {{- if include "armoury.postgres.bundled" . }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "armoury.postgresAge.selectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 5432
+    {{- else if regexMatch $ipv4 $db.host }}
+    - to:
+        - ipBlock:
+            cidr: {{ printf "%s/32" $db.host }}
+      ports:
+        - protocol: TCP
+          port: {{ $db.port }}
+    {{- end }}
+    {{- if include "armoury.objectStore.bundled" . }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "armoury.seaweedfs.selectorLabels" . | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 8333
+    {{- else }}
+    {{- $url := urlParse .Values.global.objectStore.external.endpoint }}
+    {{- $host := regexReplaceAll ":[0-9]+$" $url.host "" }}
+    {{- $port := regexFind "[0-9]+$" (regexFind ":[0-9]+$" $url.host) | default (ternary "443" "80" (eq $url.scheme "https")) }}
+    {{- if regexMatch $ipv4 $host }}
+    - to:
+        - ipBlock:
+            cidr: {{ printf "%s/32" $host }}
+      ports:
+        - protocol: TCP
+          port: {{ $port | int }}
+    {{- end }}
+    {{- end }}
+    {{- with .Values.networkPolicy.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}

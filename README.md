@@ -5,6 +5,21 @@ SvelteKit web app on the same origin) and a read-only cluster agent, installed w
 
 Agents: read `AGENTS.md` first.
 
+## Install
+
+One command, with default values and no other configuration:
+
+```sh
+helm install armoury oci://ghcr.io/infantry-cloud/charts/armoury --namespace armoury --create-namespace
+```
+
+This published chart works from the first release (Epic 10); until then, `mise run ci:e2e` installs
+the same chart from this repository with only the image references set. The install brings up the
+control plane, a bundled Postgres-AGE and a bundled SeaweedFS on persistent volumes, and a migration
+Job that prepares the database. Do not add `--wait` or `--atomic`: the control plane becomes ready
+(`GET /api/v1/readyz`) only after that post-install Job has finished. External database and object
+store, air-gapped mode, the agent port and every other value: [`charts/armoury/README.md`](charts/armoury/README.md).
+
 ## Prerequisites
 
 - [mise](https://mise.jdx.dev). `mise install` provides every other tool at its pinned version
@@ -40,11 +55,11 @@ your current Okteto or kube context.
 | `mise run check` | The handoff gate. Fast tier: `pins`, `workflows`, `lob`, `secrets`, `rust` (with `cargo deny`), `test-rust`, `web` (with `npm audit signatures`), `chart`, `test-tasks`. Cluster tier: `api`, `test-db`, `test-tasks-cluster`, `codeql`. Then `contracts` (every story contract at the phase it has reached). Stops at the first failing step and names it. |
 | `mise run check:fast` | Only the fast tier and `contracts`, for iteration. Needs no Okteto or kube context. |
 | `mise run check:<step>` | One gate step, for example `mise run check:web`. |
-| `mise run e2e` | Playwright smoke test against `http://localhost:8080` (override with `ARMOURY_E2E_BASE_URL`). Fails when nothing is reachable. |
+| `mise run e2e` | The Playwright specs that only read (smoke, install, same origin) against `http://localhost:8080` (override with `ARMOURY_E2E_BASE_URL`) and the kube context and namespace of `mise.local.toml`. The destructive durability and air-gap specs never run here. Fails when nothing is reachable. |
 | `mise run gen:api` | Regenerates the Rust server types (openapi-generator in an `okteto test` container) and the TS types from `api/openapi.yaml`. Never edit generated code. |
 | `mise run ci` | The CI tiers in CI order: `ci:fast`, `ci:cluster`, `ci:e2e`. Stops at the first failing tier. |
 | `mise run ci:contracts` | Binds the JUnit reports of a run to their story contracts and validates every contract against them. After `mise run ci` it reads `$TMPDIR/armoury-check` as a local preview; only a CI run is delivery evidence. |
-| `mise run ci:e2e` | Deploys the working tree into a fresh `armoury-ci-<suffix>` namespace, prints the namespace and base URL, runs the smoke test with `okteto test` and deletes the namespace (also on failure or Ctrl-C). |
+| `mise run ci:e2e` | Deploys the working tree into a fresh `armoury-ci-<suffix>` namespace, prints the namespace and base URL, runs the smoke, install, same-origin and durability specs with `okteto test`, redeploys the namespace with `airGapped: true` and runs the air-gap spec, merges both reports into one `e2e.xml` and deletes the namespace (also on failure or Ctrl-C). |
 | `jj push --bookmark <name>` | Pre-push gate (`mise run push`): the fast-tier checks without `contracts`, then `jj git push` of the named bookmarks. Refuses `--all`, `--tracked`, `--deleted`, `main`, bookmark patterns and a move that is not forward from the remote bookmark (SD-13). |
 | `mise run ci:readiness` | The pinned readiness scorer (coverage only): prints the level and the failing criteria. Never run the scorer with `--checklist`; `agent-readiness-checklist.md` is kept by hand. |
 | `mise run renovate` | Renovate dry run: lists every dependency it would keep up to date; changes nothing. |

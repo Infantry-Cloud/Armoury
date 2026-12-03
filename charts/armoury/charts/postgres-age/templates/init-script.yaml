@@ -1,0 +1,23 @@
+{{- /* First-start script: both logins (the owner owns `armoury`, without CREATEDB) and the AGE extension. */ -}}
+{{- if include "armoury.postgres.bundled" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "postgresAge.fullname" . }}-init
+  labels:
+    {{- include "postgresAge.labels" . | nindent 4 }}
+data:
+  armoury.sh: |
+    #!/bin/sh
+    # Runs once, on an empty data directory. Passwords come from the owner and application Secrets.
+    set -eu
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres \
+      -v owner_password="$ARMOURY_OWNER_PASSWORD" -v app_password="$ARMOURY_APP_PASSWORD" <<'SQL'
+    CREATE ROLE armoury_owner LOGIN PASSWORD :'owner_password';
+    CREATE ROLE armoury_app LOGIN PASSWORD :'app_password';
+    CREATE DATABASE armoury OWNER armoury_owner;
+    \connect armoury
+    CREATE EXTENSION age;
+    GRANT USAGE ON SCHEMA ag_catalog TO armoury_owner WITH GRANT OPTION;
+    SQL
+{{- end }}

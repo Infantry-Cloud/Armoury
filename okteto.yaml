@@ -16,6 +16,10 @@ build:
 
 # Runs remotely in the digest-pinned pipeline-runner image, which provides `helm4`.
 # The OKTETO_BUILD_<NAME>_IMAGE values are `<registry>/<namespace>/<name>@sha256:<digest>`.
+# Default values otherwise (no --wait: the migration hook runs while the storage starts). `ci:e2e`
+# sets ARMOURY_AIR_GAPPED and ARMOURY_EXTRA_EGRESS (`okteto deploy --var`) for the air-gap run.
+# NOTE: the dev vCluster syncer rewrites `.spec.type` of the LoadBalancer agent Service, so Helm's
+# server-side apply needs --force-conflicts on every upgrade there.
 deploy:
   image: ghcr.io/okteto/pipeline-runner:1.50.2@sha256:ab32e7e76b65dbb999cc44162cb8f9a1be6d8186d7a94c9f196e7e1ea4edb588
   commands:
@@ -23,8 +27,11 @@ deploy:
       command: >-
         helm4 upgrade --install armoury charts/armoury
         --namespace "${OKTETO_NAMESPACE}"
+        --force-conflicts
         --set control-plane.image.ref="${OKTETO_BUILD_CONTROL_PLANE_IMAGE}"
         --set agent.image.ref="${OKTETO_BUILD_AGENT_IMAGE}"
+        --set airGapped="${ARMOURY_AIR_GAPPED:-false}"
+        --set-json networkPolicy.extraEgress="${ARMOURY_EXTRA_EGRESS:-[]}"
 
 dev:
   control-plane:
@@ -54,7 +61,9 @@ dev:
       limits:
         memory: 6Gi
 
-# Same Playwright spec and configuration as `mise run e2e`, against the in-cluster service URL.
+# The Playwright specs and configuration of `mise run e2e`, against the in-cluster service URL.
+# `ci:e2e` runs `e2e` after the default deploy and `e2e-airgap` after the air-gapped redeploy. Each
+# selects its spec files and writes its own JUnit file; `ci:e2e` merges them into e2e.xml.
 test:
   e2e:
     image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
@@ -65,8 +74,26 @@ test:
       - npm ci --no-audit --no-fund
       - >-
         CI=true
+        ARMOURY_E2E_DESTRUCTIVE=true
         PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e.xml
         ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080"
-        npx playwright test
+        npx playwright test e2e/smoke.spec.ts e2e/install.spec.ts e2e/durability.spec.ts
+    artifacts:
+      - test-results
+  e2e-airgap:
+    image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+    context: web
+    caches:
+      - /root/.npm
+    # ARMOURY_E2E_PROBE_IMAGE: busybox (with `nc`) by digest, for the ephemeral egress probe.
+    commands:
+      - npm ci --no-audit --no-fund
+      - >-
+        CI=true
+        ARMOURY_E2E_DESTRUCTIVE=true
+        ARMOURY_E2E_PROBE_IMAGE=docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+        PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e-airgap.xml
+        ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080"
+        npx playwright test e2e/airgap.spec.ts
     artifacts:
       - test-results

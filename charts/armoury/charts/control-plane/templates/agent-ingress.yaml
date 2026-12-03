@@ -1,0 +1,29 @@
+{{- /* Optional TLS-passthrough Ingress for the agent port; the class and annotations select passthrough. */ -}}
+{{- $agent := .Values.agentPort }}
+{{- if $agent.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ printf "%s-agent-port" .Release.Name | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "control-plane.labels" . | nindent 4 }}
+  {{- with $agent.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with $agent.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  rules:
+    - host: {{ required "control-plane.agentPort.ingress.host is required with the agent Ingress" $agent.ingress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ printf "%s-agent-port" .Release.Name | trunc 63 | trimSuffix "-" }}
+                port:
+                  number: {{ $agent.port }}
+{{- end }}

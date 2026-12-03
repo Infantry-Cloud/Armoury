@@ -62,7 +62,6 @@ fn words(output: &str) -> Vec<String> {
 }
 
 #[sqlx::test(migrations = false)]
-#[ignore = "ATDD red phase: tasks T1 and T2 activate this test"]
 async fn val_2_migrate_prepares_the_database_once(superuser: PgPool) -> TestResult {
     let database = Database::create(&superuser, "val2", Missing::Nothing).await?;
     let store = S3Stub::start(false)?;
@@ -157,7 +156,6 @@ async fn val_2_migrate_prepares_the_database_once(superuser: PgPool) -> TestResu
 }
 
 #[test]
-#[ignore = "ATDD red phase: task T1 activates this test"]
 fn val_3_migrate_retries_then_names_the_host() -> TestResult {
     // A listener that closes every connection: the database never answers, and each attempt counts.
     let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))?;
@@ -210,7 +208,6 @@ fn val_3_migrate_retries_then_names_the_host() -> TestResult {
 }
 
 #[sqlx::test(migrations = false)]
-#[ignore = "ATDD red phase: tasks T1 and T2 activate this test"]
 async fn val_9_external_owner_needs_exactly_the_documented_rights(superuser: PgPool) -> TestResult {
     let store = S3Stub::start(false)?;
 

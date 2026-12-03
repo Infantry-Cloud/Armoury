@@ -1046,7 +1046,7 @@
         "planning:ar"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "ready-for-dev",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "4ac4e335-0c9a-4149-bdc1-89c931d22306",

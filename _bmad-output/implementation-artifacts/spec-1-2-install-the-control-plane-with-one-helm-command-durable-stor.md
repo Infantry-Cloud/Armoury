@@ -2,8 +2,9 @@
 title: 'Story 1.2: Install the control plane with one Helm command, durable storage included'
 type: 'feature'
 created: '2026-12-03'
-status: 'ready-for-dev'
+status: 'in-progress'
 route: 'dispatch'
+baseline_commit: '917cd406c503206b114d2c6f3c69c5eff5048162'
 review_loop_iteration: 0
 story_key: '1-2-install-the-control-plane-with-one-helm-command-durable-stor'
 context:
@@ -215,6 +216,38 @@ After approval, any change to intent, scope, sources, assumptions, acceptance cr
 - Reviewed at: pending
 
 ## Implementation Notes
+
+- Implementation session: e1c6b09c-cdff-4f01-b06c-e94c5bbb5ee6
+- Implementation stage: jj change `zlurskkq` (`feat(story-1.2): implement the one-command Helm install`), baseline `917cd406c503206b114d2c6f3c69c5eff5048162`.
+- Locked tests: only skip markers removed (`#[ignore = "ATDD red phase…"]` lines, `test.skip` → `test`). VAL-6 keeps its `test.skip` (blocker B1 below).
+- Red phase: the ATDD run of 2026-12-03 (checklist "Red-phase verification") is the red evidence for VAL-2/3/4/9/12 (no `migrate`, no `ARMOURY_LISTEN_ADDR`) and VAL-7/8/16 (missing values files, no `ARMOURY_AIR_GAPPED`); no new red run was made in this session.
+
+### Evidence candidates (Dev, not independent)
+
+Evidence files: `_bmad-output/implementation-artifacts/evidence/1-2/`. All on the working copy of change `zlurskkq`; no CI run yet.
+
+| VAL | Result | Evidence |
+| --- | --- | --- |
+| VAL-1 | PASS | `ci-e2e-run3.log`, `e2e.xml` (`mise run ci:e2e`, namespace `armoury-ci-20261203195228-2141-9486`) |
+| VAL-2 | PASS | `test-db-run1.log` (`mise run check:test-db`) |
+| VAL-3 | PASS | `test-db-run1.log`; `val-3-val-12-local.log` |
+| VAL-4 | PASS | `test-db-run1.log` |
+| VAL-5 | PASS (River; no `graphile_worker` switch) | `test-db-run1.log` |
+| VAL-6 | BLOCKED (locked-test defect B1) | Every other assertion passes in a temporary copy with the flag renamed (not kept) |
+| VAL-7, VAL-8, VAL-16, VAL-17 | PASS | `node --test mise-tasks/check/chart.test.mjs` (also in `check:test-tasks`) |
+| VAL-9 | PASS | `test-db-run1.log` |
+| VAL-10, VAL-11 | PASS | `ci-e2e-run3.log`, `e2e.xml` |
+| VAL-12 | PASS | `test-db-run1.log`; `val-3-val-12-local.log` (now in the fast tier, see nextest) |
+| VAL-13 | PASS | `ci-e2e-run3.log`, `e2e.xml` (after the air-gapped redeploy) |
+| VAL-14 | PARTIAL | `ci:e2e` part done (all specs pass, namespace deleted: `namespaces-after-ci-e2e.txt`); the `mise run e2e` part against `mise run dev` is blocked by B2 |
+
+### Blockers and decisions for review
+
+- **B1 (Correct Course, VAL-6):** `chart.test.mjs` requires the element `-telemetry=false`, but `weed mini` 4.56 has no such flag ("flag provided but not defined: -telemetry", probe 2026-12-03); the flag is `-master.telemetry=false`, which the chart uses. VAL-6 stays skipped until TEA fixes the oracle.
+- **B2 (user, dev loop):** `mise run dev` in `danielboothcloud` upgrades a Story 1.1 release that has no storage. The `pre-upgrade` migration hook then waits for Secrets and a database that the same upgrade creates only after the hook, so the upgrade times out (`dev-loop-upgrade-from-1-1.log`). A fresh install works (`ci:e2e`). The namespace needs a one-off reset by Daniel (for example `okteto destroy` there); agents may not delete in `ARMOURY_NAMESPACE`. The same deadlock recurs for any later upgrade that adds a Secret the Job reads.
+- Agent decisions: S3 client `rusty-s3 =0.12.0` (sans-IO signing) with `reqwest =0.13.5` (rustls, no proxy support); River tables in schema `river`, `_sqlx_migrations` in `public`, graph schema `armoury`. External settings and Secret names live under `global.postgres.external` and `global.objectStore.external`, because subcharts see only `global`. The control-plane Pod restarts on every upgrade (revision annotation), because the umbrella's settings ConfigMap cannot be hashed in the subchart. `okteto.yaml` passes `--force-conflicts`, because the dev vCluster rewrites `.spec.type` of the agent `LoadBalancer` Service; the agent Service is `<release>-agent-port`, because Okteto derives a host name of at most 63 characters from `<service>-<namespace>`. `tests/instance.rs` runs in the fast tier (`.config/nextest.toml`).
+- **B3 (user or Vera, gate):** `mise run check` passes every step up to `codeql`, which reports `rust/hard-coded-cryptographic-value` twice in the locked harness `control-plane/tests/blackbox/mod.rs:23-24` (test-only passwords). The only sanctioned dismissal (a rule-wide `query-filters` exclude) would also hide the rule in product code, so no dismissal was made. `check:contracts` passes on its own. Evidence: `check-gate.log`.
+- pi-lens reports render errors for `postgres-age`, `seaweedfs` and `control-plane` rendered alone; they use umbrella helpers and `global` and render only as part of `charts/armoury` (`helm lint --strict` passes).
 
 ## Spec Change Log
 

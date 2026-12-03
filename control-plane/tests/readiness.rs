@@ -34,7 +34,6 @@ fn assert_healthy(server: &Server, when: &str) -> TestResult {
 }
 
 #[sqlx::test(migrations = false)]
-#[ignore = "ATDD red phase: tasks T2 and T3 activate this test"]
 async fn val_4_readyz_follows_the_schema_version(superuser: PgPool) -> TestResult {
     let database = Database::create(&superuser, "val4", Missing::Nothing).await?;
     // The bucket exists from the start, so only the schema is behind before `migrate`.

@@ -3,6 +3,7 @@
 Cargo.toml
 README.md
 src/apis/health.rs
+src/apis/instance.rs
 src/apis/mod.rs
 src/header.rs
 src/lib.rs

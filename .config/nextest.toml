@@ -1,21 +1,22 @@
 # Database tests are the control plane's integration tests (`control-plane/tests/`); only the
 # `test-db` gate step runs them, against its AGE Pod. Every other run leaves them out.
+# `tests/instance.rs` needs no database, so it runs with the unit tests instead.
 # Reports stay here even when CARGO_TARGET_DIR points elsewhere (the CI runners use a shared cache).
 [store]
 dir = "target/nextest"
 
 [profile.default]
-default-filter = "not (package(armoury) & kind(test))"
+default-filter = "not (package(armoury) & kind(test)) | binary_id(armoury::instance)"
 
 [profile.ci]
-default-filter = "not (package(armoury) & kind(test))"
+default-filter = "not (package(armoury) & kind(test)) | binary_id(armoury::instance)"
 fail-fast = false
 
 [profile.ci.junit]
 path = "junit.xml"
 
 [profile.ci-db]
-default-filter = "package(armoury) & kind(test)"
+default-filter = "package(armoury) & kind(test) & not binary_id(armoury::instance)"
 fail-fast = false
 
 [profile.ci-db.junit]

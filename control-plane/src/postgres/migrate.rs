@@ -1,0 +1,188 @@
+//! `armoury migrate`, database part: connect with retry, check preconditions, run River and sqlx
+//! migrations, then (re-)apply the application login's grants.
+
+use std::time::{Duration, Instant};
+
+use riverqueue_migrate::{PostgresMigrator, SchemaName};
+use sqlx::{AssertSqlSafe, PgPool, postgres::PgPoolOptions};
+
+use super::{Config, Error, migrator, quote_identifier};
+
+/// River's tables live in their own schema, so the application grants stay narrow.
+const RIVER_SCHEMA: &str = "river";
+/// The AGE graph; `create_graph` makes a schema of the same name.
+const GRAPH_SCHEMA: &str = "armoury";
+const RETRY_DELAY: Duration = Duration::from_secs(1);
+const ATTEMPT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Prepares the database as the owner login and returns the applied schema version.
+pub async fn migrate(config: &Config, timeout: Duration) -> Result<i64, Error> {
+    let app_user = config
+        .app_user
+        .clone()
+        .ok_or(Error::MissingSetting("ARMOURY_DB_APP_USER"))?;
+    let pool = connect_with_retry(config, timeout).await?;
+    check_preconditions(&pool, config, &app_user).await?;
+
+    sqlx::query(AssertSqlSafe(format!(
+        "CREATE SCHEMA IF NOT EXISTS {}",
+        quote_identifier(RIVER_SCHEMA)
+    )))
+    .execute(&pool)
+    .await?;
+    let schema =
+        SchemaName::new(RIVER_SCHEMA).map_err(|error| Error::Precondition(error.to_string()))?;
+    let river = PostgresMigrator::new(pool.clone())
+        .with_schema(schema)
+        .migrate_up()
+        .await?;
+    tracing::info!(applied = ?river, "River migrations done");
+
+    migrator().run(&pool).await?;
+    let version = super::schema_version(&pool).await.map_err(|_| {
+        Error::Precondition("the owner login cannot read the schema version".to_owned())
+    })?;
+    tracing::info!(version, "schema migrations done");
+
+    grant(&pool, &app_user).await?;
+    tracing::info!(app_user, "grants applied");
+    pool.close().await;
+    Ok(version)
+}
+
+/// Parses `ARMOURY_MIGRATE_TIMEOUT`: a whole number with `s`, `m` or `h`, or plain seconds.
+pub fn parse_timeout(value: &str) -> Option<Duration> {
+    let value = value.trim();
+    let (number, unit) = match value.char_indices().last()? {
+        (index, 's') => (&value[..index], 1),
+        (index, 'm') => (&value[..index], 60),
+        (index, 'h') => (&value[..index], 3600),
+        _ => (value, 1),
+    };
+    number
+        .parse::<u64>()
+        .ok()
+        .and_then(|count| count.checked_mul(unit))
+        .map(Duration::from_secs)
+}
+
+/// The database may still be starting (a post-install hook runs beside it), so keep trying.
+async fn connect_with_retry(config: &Config, timeout: Duration) -> Result<PgPool, Error> {
+    let deadline = Instant::now() + timeout;
+    let mut attempt = 0_u32;
+    loop {
+        attempt += 1;
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        let connect = PgPoolOptions::new()
+            .max_connections(2)
+            .connect_with(config.connect_options());
+        let last = match tokio::time::timeout(
+            remaining.clamp(RETRY_DELAY, ATTEMPT_TIMEOUT),
+            connect,
+        )
+        .await
+        {
+            Ok(Ok(pool)) => return Ok(pool),
+            Ok(Err(error)) => error,
+            Err(_) => sqlx::Error::PoolTimedOut,
+        };
+        tracing::warn!(attempt, host = %config.host, port = config.port, error = %last, "database not answering yet");
+        let now = Instant::now();
+        if now >= deadline {
+            return Err(Error::Unreachable {
+                host: config.host.clone(),
+                port: config.port,
+                waited: timeout,
+                last,
+            });
+        }
+        tokio::time::sleep(RETRY_DELAY.min(deadline - now)).await;
+    }
+}
+
+/// The external-database rights that the chart documentation lists, each with a clear message.
+async fn check_preconditions(pool: &PgPool, config: &Config, app_user: &str) -> Result<(), Error> {
+    let can_create_schemas: bool =
+        sqlx::query_scalar("SELECT has_database_privilege(current_database(), 'CREATE')")
+            .fetch_one(pool)
+            .await?;
+    if !can_create_schemas {
+        return Err(Error::Precondition(format!(
+            "the owner login {} cannot create schemas in database {}; make it the database owner",
+            config.user, config.database
+        )));
+    }
+    let age_installed: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'age')")
+            .fetch_one(pool)
+            .await?;
+    if !age_installed {
+        return Err(Error::Precondition(format!(
+            "the AGE extension (age) is not installed in database {}; an administrator runs CREATE EXTENSION age",
+            config.database
+        )));
+    }
+    let can_use_age: bool =
+        sqlx::query_scalar("SELECT has_schema_privilege('ag_catalog', 'USAGE')")
+            .fetch_one(pool)
+            .await?;
+    if !can_use_age {
+        return Err(Error::Precondition(format!(
+            "the owner login {} cannot use the AGE extension (age); an administrator runs GRANT USAGE ON SCHEMA ag_catalog TO {} WITH GRANT OPTION",
+            config.user, config.user
+        )));
+    }
+    let app_exists: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)")
+            .bind(app_user)
+            .fetch_one(pool)
+            .await?;
+    if !app_exists {
+        return Err(Error::Precondition(format!(
+            "the application login {app_user} does not exist; an administrator creates it with LOGIN"
+        )));
+    }
+    Ok(())
+}
+
+/// Re-applied on every run, so a replaced application login gets its rights again.
+async fn grant(pool: &PgPool, app_user: &str) -> Result<(), Error> {
+    let app = quote_identifier(app_user);
+    let river = quote_identifier(RIVER_SCHEMA);
+    let graph = quote_identifier(GRAPH_SCHEMA);
+    let statements = [
+        // NOTE: PostgreSQL before 15 lets every login create tables in `public`.
+        "REVOKE CREATE ON SCHEMA public FROM PUBLIC".to_owned(),
+        format!("GRANT SELECT ON {} TO {app}", super::SCHEMA_VERSION_TABLE),
+        format!("GRANT USAGE ON SCHEMA {river} TO {app}"),
+        format!("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {river} TO {app}"),
+        format!("GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA {river} TO {app}"),
+        format!("GRANT USAGE ON SCHEMA ag_catalog TO {app}"),
+        format!("GRANT USAGE ON SCHEMA {graph} TO {app}"),
+        format!("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {graph} TO {app}"),
+        format!("GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA {graph} TO {app}"),
+    ];
+    let mut transaction = pool.begin().await?;
+    for statement in statements {
+        sqlx::query(AssertSqlSafe(statement))
+            .execute(&mut *transaction)
+            .await?;
+    }
+    transaction.commit().await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_timeouts() {
+        assert_eq!(parse_timeout("3s"), Some(Duration::from_secs(3)));
+        assert_eq!(parse_timeout("10m"), Some(Duration::from_secs(600)));
+        assert_eq!(parse_timeout("1h"), Some(Duration::from_secs(3600)));
+        assert_eq!(parse_timeout("45"), Some(Duration::from_secs(45)));
+        assert_eq!(parse_timeout("soon"), None);
+        assert_eq!(parse_timeout(""), None);
+    }
+}

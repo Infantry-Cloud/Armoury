@@ -19,7 +19,12 @@ axum.workspace = true
 axum-extra.workspace = true
 headers.workspace = true
 http.workspace = true
-tokio.workspace = true
+reqwest.workspace = true
+riverqueue-migrate.workspace = true
+rusty-s3.workspace = true
+sqlx = { workspace = true, features = ["macros"] }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["time"] }
 tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
@@ -28,8 +33,6 @@ tracing-subscriber.workspace = true
 riverqueue.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sqlx = { workspace = true, features = ["macros"] }
-tokio = { workspace = true, features = ["time"] }
 tower.workspace = true
 
 [lints]

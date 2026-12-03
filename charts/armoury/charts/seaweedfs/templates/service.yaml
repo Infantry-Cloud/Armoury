@@ -1,0 +1,17 @@
+{{- /* The S3 endpoint of the control plane and the migration Job (port 8333 only). */ -}}
+{{- if include "armoury.objectStore.bundled" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "seaweedfs.fullname" . }}
+  labels:
+    {{- include "seaweedfs.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "armoury.seaweedfs.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: s3
+      port: 8333
+      targetPort: s3
+{{- end }}

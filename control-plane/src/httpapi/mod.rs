@@ -2,46 +2,27 @@
 
 use std::{path::Path, sync::Arc};
 
-use armoury_httpapi::{
-    apis::{
-        ErrorHandler,
-        health::{GetHealthzResponse, Health},
-    },
-    models,
-};
-use async_trait::async_trait;
+use armoury_httpapi::apis::ErrorHandler;
 use axum::{Router, routing::any};
-use axum_extra::extract::CookieJar;
-use headers::Host;
-use http::{Method, StatusCode};
+use http::StatusCode;
 use tower_http::services::{ServeDir, ServeFile};
 
-/// Implements the API traits generated from `api/openapi.yaml`.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Api;
+use crate::health::Readiness;
+
+/// Implements the API traits generated from `api/openapi.yaml`; each capability module holds
+/// the handlers of its own operations.
+#[derive(Clone, Debug)]
+pub struct Api {
+    pub readiness: Readiness,
+    pub air_gapped: bool,
+}
 
 impl ErrorHandler for Api {}
 
-#[async_trait]
-impl Health for Api {
-    async fn get_healthz(
-        &self,
-        _method: &Method,
-        _host: &Host,
-        _cookies: &CookieJar,
-    ) -> Result<GetHealthzResponse, ()> {
-        Ok(
-            GetHealthzResponse::Status200_TheControlPlaneIsServingRequests(models::Health::new(
-                "ok".to_owned(),
-            )),
-        )
-    }
-}
-
 /// The API under `/api`, and the web app (with `index.html` as the SPA fallback) everywhere else.
-pub fn router(web_root: &Path) -> Router {
+pub fn router(web_root: &Path, api: Api) -> Router {
     let web_app = ServeDir::new(web_root).fallback(ServeFile::new(web_root.join("index.html")));
-    armoury_httpapi::server::new(Arc::new(Api))
+    armoury_httpapi::server::new(Arc::new(api))
         // `{*rest}` needs a non-empty segment, so `/api` and `/api/` get their own 404 routes.
         .route("/api", any(|| async { StatusCode::NOT_FOUND }))
         .route("/api/", any(|| async { StatusCode::NOT_FOUND }))
@@ -56,6 +37,26 @@ mod tests {
     use tower::ServiceExt;
 
     use super::*;
+    use crate::blob;
+
+    /// An `Api` whose database and object store these tests never contact.
+    fn api() -> Api {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .connect_lazy_with(sqlx::postgres::PgConnectOptions::new());
+        let store = blob::Store::new(blob::Config {
+            endpoint: "http://127.0.0.1:9".to_owned(),
+            bucket: "armoury".to_owned(),
+            region: "us-east-1".to_owned(),
+            path_style: true,
+            access_key_id: "unused".to_owned(),
+            secret_access_key: "unused".to_owned(),
+        })
+        .unwrap();
+        Api {
+            readiness: Readiness::new(pool, store, "127.0.0.1:9".to_owned(), 1),
+            air_gapped: false,
+        }
+    }
 
     /// Serves `uri` from a router whose web root holds only an `index.html`, then removes it.
     async fn get(test: &str, uri: &str) -> (StatusCode, String) {
@@ -68,7 +69,7 @@ mod tests {
             .header(HOST, "localhost")
             .body(Body::empty())
             .unwrap();
-        let response = router(&root).oneshot(request).await.unwrap();
+        let response = router(&root, api()).oneshot(request).await.unwrap();
         let status = response.status();
         let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
         std::fs::remove_dir_all(&root).unwrap();

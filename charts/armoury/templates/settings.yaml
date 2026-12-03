@@ -1,0 +1,9 @@
+{{- /* Non-secret ARMOURY_* settings of the control plane; the migration Job gets the same values inline. */ -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "armoury.settingsName" . }}
+  labels:
+    {{- include "armoury.labels" . | nindent 4 }}
+data:
+  {{- include "armoury.settings" . | nindent 2 }}

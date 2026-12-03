@@ -1,0 +1,122 @@
+# Armoury Helm chart
+
+Installs the Armoury control plane, the cluster agent and, by default, a bundled Postgres-AGE and a
+bundled SeaweedFS on persistent volumes. Requires Helm 4.
+
+```sh
+helm install armoury oci://ghcr.io/infantry-cloud/charts/armoury --namespace armoury --create-namespace
+```
+
+The published chart and its default image digests arrive with the first release (Epic 10). Do not
+use `--wait`, `--atomic` or `--rollback-on-failure`: the migration Job is a `post-install` hook, and
+the control plane reports ready (`GET /api/v1/readyz`) only after it has finished.
+
+## What the install does
+
+- `<release>-migrate` (Job, `post-install,pre-upgrade` hook) runs `armoury migrate` as the owner
+  login: River migrations, then the schema migrations (the first one creates the AGE graph
+  `armoury`), then the application login's grants, then the bucket when it does not exist. It
+  retries the first database connection for `migration.timeout` (default `10m`). A failed Job stays
+  for inspection until the next install or upgrade; read it with `kubectl logs job/<release>-migrate`.
+- **Hook timeout:** `helm` waits 5 minutes for a hook Job by default. When the database starts
+  slowly, `helm` can report a hook timeout while the Job keeps retrying and then succeeds. Pass a
+  longer `--timeout` (for example `--timeout 15m`) to `helm install` or `helm upgrade`.
+- The control plane uses only the application login and never reads the owner Secret. Liveness is
+  `GET /api/v1/healthz`; readiness is `GET /api/v1/readyz` (database answers, schema current, bucket
+  exists). `GET /api/v1/instance` reports the air-gap mode; no API operation changes it.
+- Generated passwords and S3 keys are kept across `helm upgrade`. Helm output and `NOTES.txt` never
+  print them.
+
+## Values
+
+| Value | Default | Meaning |
+| --- | --- | --- |
+| `airGapped` | `false` | No outbound connection except to the database and object store; turns on the egress NetworkPolicy. |
+| `networkPolicy.enabled` | `""` | Empty follows `airGapped`; `true` or `false` overrides it. |
+| `networkPolicy.extraEgress` | `[]` | Extra egress rules, appended unchanged (see below). |
+| `migration.timeout` | `10m` | How long `armoury migrate` retries the first database connection. |
+| `global.postgres.external.host` | `""` | Set to use an external Postgres-AGE; the bundled one is then not rendered. |
+| `global.postgres.external.port` | `5432` | External database port. |
+| `global.postgres.external.database` | `armoury` | External database name. |
+| `global.postgres.external.sslMode` | `require` | `disable`, `allow`, `prefer`, `require`, `verify-ca` or `verify-full`. |
+| `global.postgres.external.ownerUser` | `armoury_owner` | Owner login (migration Job only). |
+| `global.postgres.external.appUser` | `armoury_app` | Application login (control plane). |
+| `global.postgres.external.ownerSecret` | `""` | Existing Secret with key `password` for the owner login. Required with an external database. |
+| `global.postgres.external.appSecret` | `""` | Existing Secret with key `password` for the application login. Required with an external database. |
+| `global.objectStore.external.endpoint` | `""` | Set to use an external S3 endpoint (for example `https://s3.eu-west-1.amazonaws.com`); the bundled SeaweedFS is then not rendered. |
+| `global.objectStore.external.bucket` | `armoury` | Bucket; `armoury migrate` creates it when it does not exist. Also used by the bundled store. |
+| `global.objectStore.external.region` | `us-east-1` | S3 region. |
+| `global.objectStore.external.pathStyle` | `true` | Path-style URLs (`false`: virtual-host style). |
+| `global.objectStore.external.secret` | `""` | Existing Secret with keys `access-key-id` and `secret-access-key`. Required with an external store. |
+| `control-plane.image.ref` / `agent.image.ref` | `""` | Images by digest (`repository@sha256:<digest>`); a tag-only reference does not render. |
+| `control-plane.agentPort.port` | `8443` | The agent port (container port `agent`). |
+| `control-plane.agentPort.service.type` | `LoadBalancer` | `LoadBalancer` or `NodePort`; the Service is `ClusterIP` when the Ingress is enabled. |
+| `control-plane.agentPort.service.nodePort` | `""` | Fixed node port for `NodePort`; empty lets Kubernetes choose. |
+| `control-plane.agentPort.service.annotations` | `{}` | Annotations of the agent Service. |
+| `control-plane.agentPort.ingress.enabled` | `false` | An Ingress with TLS passthrough to the agent Service. |
+| `control-plane.agentPort.ingress.className` | `""` | Ingress class that supports TLS passthrough. |
+| `control-plane.agentPort.ingress.host` | `""` | Host name of the agent endpoint (required with the Ingress). |
+| `control-plane.agentPort.ingress.annotations` | `{}` | Annotations that turn on passthrough, for example `nginx.ingress.kubernetes.io/ssl-passthrough: "true"`. |
+| `postgres-age.persistence.size` | `20Gi` | Bundled Postgres volume. |
+| `postgres-age.persistence.storageClass` | `""` | Empty: the cluster default StorageClass. |
+| `seaweedfs.persistence.size` | `50Gi` | Bundled SeaweedFS volume. |
+| `seaweedfs.persistence.storageClass` | `""` | Empty: the cluster default StorageClass. |
+
+The bundled Postgres runs `apache/age:release_PG18_1.8.0` and the bundled SeaweedFS runs
+`chrislusf/seaweedfs:4.56` (`weed mini`, S3 on port 8333, admin UI and telemetry off), both pinned
+by digest. The bundled database has three generated passwords in three Secrets: the superuser (only
+the Postgres Pod reads it), `armoury_owner` and `armoury_app`.
+
+## Agent port
+
+Cluster agents connect to a separate port, 8443, through its own Service. The control plane ends
+the agents' mutual TLS itself (the listener arrives in Story 3.1), so an Ingress must pass TLS
+through unchanged. **An Ingress that ends TLS is not supported for the agent port.**
+
+## External database
+
+An administrator prepares the database once. The owner login then needs exactly these rights;
+`armoury migrate` fails with a message that names a missing one:
+
+```sql
+CREATE ROLE armoury_owner LOGIN PASSWORD '<owner password>';
+CREATE ROLE armoury_app LOGIN PASSWORD '<application password>';
+CREATE DATABASE armoury OWNER armoury_owner;   -- the owner creates schemas in it
+\connect armoury
+CREATE EXTENSION age;
+GRANT USAGE ON SCHEMA ag_catalog TO armoury_owner WITH GRANT OPTION;
+```
+
+The server must load AGE (`shared_preload_libraries = 'age'`). `armoury migrate` creates the schemas
+`river` and `armoury` (the graph) and grants `armoury_app` what it needs on every run; the
+application login owns nothing and cannot create schemas or tables.
+
+## Air-gapped mode and the egress NetworkPolicy
+
+With `airGapped: true` the chart renders an egress NetworkPolicy for the control-plane and
+migration Job Pods. It allows only:
+
+- DNS (UDP and TCP 53) to the Pods `k8s-app=kube-dns` in `kube-system`;
+- the bundled database (TCP 5432) and object store (TCP 8333), or an external database or object
+  store given as an IPv4 address;
+- the rules in `networkPolicy.extraEgress`.
+
+The policy needs a CNI that enforces egress NetworkPolicies (for example Cilium or Calico); without
+one it has no effect. Add rules to `networkPolicy.extraEgress`:
+
+- for an external database or object store given by host name (an `ipBlock` for its addresses);
+- when the cluster DNS Pods are not `k8s-app=kube-dns` in `kube-system` on port 53, for example in
+  a vCluster, on OpenShift or with NodeLocal DNSCache. Example for a vCluster whose DNS listens on
+  port 1053:
+
+```yaml
+networkPolicy:
+  extraEgress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - protocol: UDP
+          port: 1053
+        - protocol: TCP
+          port: 1053
+```

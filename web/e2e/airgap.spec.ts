@@ -95,7 +95,7 @@ async function probeFrom(
 	return results;
 }
 
-test.skip('air-gapped control plane makes no outbound connections @VAL-13', async ({ request }) => {
+test('air-gapped control plane makes no outbound connections @VAL-13', async ({ request }) => {
 	test.setTimeout(15 * 60_000);
 	requireDisposableNamespace();
 	// Pinned in okteto.yaml, where the pins check and Renovate see it.

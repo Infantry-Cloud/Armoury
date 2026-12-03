@@ -40,3 +40,7 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
 - The default DNS egress rule (`k8s-app=kube-dns` in `kube-system`, port 53) is proven by render only (STORY-1.2 VAL-16). The dev vCluster serves DNS on backend port 1053 from Pods that the rule does not select, so `ci:e2e` uses `networkPolicy.extraEgress`. Prove the default rule on a standard cluster in the air-gap journey (Stories 10.3 and 10.4).
 - The migration Job under the egress policy is proven by render only (selector and rules, VAL-16). `ci:e2e` upgrades to `airGapped: true`, and a `pre-upgrade` hook runs before the policy exists. A fresh air-gapped install must prove it (Stories 10.3 and 10.4).
 - STORY-1.2 AC-2 "in that order" has no direct oracle: Daniel declined order evidence for VAL-2. Code Review checks the order by inspection.
+
+## Deferred from: Build of spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md (2026-12-03)
+
+- The migration Job is a `pre-upgrade` hook, so it runs before the upgrade creates new objects. An upgrade that adds a Secret or the database the Job needs deadlocks until `helm` times out. This happened in `danielboothcloud` when the Story 1.1 release was upgraded (`evidence/1-2/dev-loop-upgrade-from-1-1.log`); Daniel reset the namespace once. Daniel deferred a switch to `post-install,post-upgrade` (with `readyz` holding the rollout). Owner: product (Daniel); decide before a story adds a Secret or other object that the Job reads.

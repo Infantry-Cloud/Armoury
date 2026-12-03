@@ -9,7 +9,6 @@ mod blackbox;
 use blackbox::{Settings, TestResult, s3_stub::S3Stub};
 
 #[test]
-#[ignore = "ATDD red phase: task T3 activates this test"]
 fn val_12_instance_reports_the_air_gap_mode_read_only() -> TestResult {
     let store = S3Stub::start(true)?;
 

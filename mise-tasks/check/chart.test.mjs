@@ -188,7 +188,7 @@ test.skip('VAL-6 bundled install separates the logins and pins every image', () 
 	}
 });
 
-test.skip('VAL-7 external values render no bundled storage', () => {
+test('VAL-7 external values render no bundled storage', () => {
 	const values = readFileSync(join(REPO, EXTERNAL_VALUES), 'utf8');
 	for (const sentinel of Object.values(EXTERNAL)) assert.ok(values.includes(sentinel), `${EXTERNAL_VALUES} must set ${sentinel}`);
 	const bundled = bundledSecrets(render().docs);
@@ -215,7 +215,7 @@ test.skip('VAL-7 external values render no bundled storage', () => {
 	assert.ok(!secretNames(podSpec(controlPlane(docs))).has(EXTERNAL.ownerSecret), 'the control plane must not read the owner Secret');
 });
 
-test.skip('VAL-8 agent port has its own Service in each exposure mode', () => {
+test('VAL-8 agent port has its own Service in each exposure mode', () => {
 	for (const file of [NODEPORT_VALUES, INGRESS_VALUES]) assert.ok(readFileSync(join(REPO, file), 'utf8').length > 0);
 	const ingressValues = readFileSync(join(REPO, INGRESS_VALUES), 'utf8');
 	for (const sentinel of Object.values(INGRESS)) assert.ok(ingressValues.includes(sentinel), `${INGRESS_VALUES} must set ${sentinel}`);
@@ -255,7 +255,7 @@ test.skip('VAL-8 agent port has its own Service in each exposure mode', () => {
 	}
 });
 
-test.skip('VAL-16 egress policy follows the air-gap mode', () => {
+test('VAL-16 egress policy follows the air-gap mode', () => {
 	const airGapped = (docs) => environment(docs, armouryContainer(controlPlane(docs))).get('ARMOURY_AIR_GAPPED');
 	const extra = [{ to: [{ ipBlock: { cidr: '192.0.2.10/32' } }], ports: [{ protocol: 'TCP', port: 6432 }] }];
 
@@ -310,7 +310,7 @@ test.skip('VAL-16 egress policy follows the air-gap mode', () => {
 	assert.equal(airGapped(forced), 'false');
 });
 
-test.skip('VAL-17 okteto deploys the chart with one helm command and default values', () => {
+test('VAL-17 okteto deploys the chart with one helm command and default values', () => {
 	const manifest = JSON.parse(tool('yq', ['-o=json', '.', 'okteto.yaml']));
 	const commands = manifest.deploy.commands.map((entry) => (typeof entry === 'string' ? entry : entry.command));
 	const helm = only(commands.filter((command) => /(^|\s)helm4?\s/.test(command)), 'helm command in okteto.yaml deploy');

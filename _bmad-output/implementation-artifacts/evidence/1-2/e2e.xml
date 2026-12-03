@@ -1,0 +1,21 @@
+<testsuites id="" name="" tests="4" failures="0" skipped="0" errors="0" time="31.865907">
+<testsuite name="durability.spec.ts" timestamp="2026-12-03T19:54:52.344Z" hostname="" tests="1" failures="0" skipped="0" time="27.629" errors="0">
+<testcase name="stored data survives pod deletion @VAL-10" classname="durability.spec.ts" time="27.629">
+</testcase>
+</testsuite>
+<testsuite name="install.spec.ts" timestamp="2026-12-03T19:54:52.344Z" hostname="" tests="2" failures="0" skipped="0" time="2.093" errors="0">
+<testcase name="fresh install is ready with bundled storage @VAL-1" classname="install.spec.ts" time="1.738">
+</testcase>
+<testcase name="serves the web app and the API from one origin @VAL-11" classname="install.spec.ts" time="0.355">
+</testcase>
+</testsuite>
+<testsuite name="smoke.spec.ts" timestamp="2026-12-03T19:54:52.344Z" hostname="" tests="1" failures="0" skipped="0" time="0.316" errors="0">
+<testcase name="loads the web app @VAL-10" classname="smoke.spec.ts" time="0.316">
+</testcase>
+</testsuite>
+
+<testsuite name="airgap.spec.ts" timestamp="2026-12-03T19:57:38.042Z" hostname="" tests="1" failures="0" skipped="0" time="19.226" errors="0">
+<testcase name="air-gapped control plane makes no outbound connections @VAL-13" classname="airgap.spec.ts" time="19.226">
+</testcase>
+</testsuite>
+</testsuites>

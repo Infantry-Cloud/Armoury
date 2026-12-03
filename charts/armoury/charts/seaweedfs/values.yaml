@@ -1,0 +1,12 @@
+# Bundled SeaweedFS; not rendered when global.objectStore.external.endpoint is set.
+image: docker.io/chrislusf/seaweedfs:4.56@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+persistence:
+  size: 50Gi
+  # Empty: the cluster default StorageClass.
+  storageClass: ""
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi

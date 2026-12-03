@@ -1,0 +1,12 @@
+# Bundled Postgres-AGE; not rendered when global.postgres.external.host is set.
+image: docker.io/apache/age:release_PG18_1.8.0@sha256:47a0b054c3663a3e64a25fc0c5a982f1b58348019274b326a691cdf77f78eb58
+persistence:
+  size: 20Gi
+  # Empty: the cluster default StorageClass.
+  storageClass: ""
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi

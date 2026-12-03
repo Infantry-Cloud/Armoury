@@ -1,0 +1,278 @@
+[ci:e2e] $ ~/projects/home/armoury/mise-tasks/ci/e2e
+ci:e2e: creating namespace armoury-ci-20261203195228-2141-9486
+ ✓  Namespace 'armoury-ci-20261203195228-2141-9486' created
+ i  Using armoury-ci-20261203195228-2141-9486 @ dashboard.okteto.lab.danielbooth.cloud as context
+ !  Repository not detected: the env vars 'OKTETO_GIT_BRANCH' and 'OKTETO_GIT_COMMIT' might not be available.
+    For more information, check out: https://www.okteto.com/docs/core/okteto-variables/#default-environment-variables
+ !  Smart builds: git metadata unavailable for "agent"
+ !  Smart builds: git metadata unavailable for "control-plane-dev"
+ !  Smart builds: git metadata unavailable for "control-plane"
+ i  Building '/Users/danielbooth/projects/home/armoury/agent/Dockerfile'...
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ✓  Image 'registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203195228-2141-9486/armoury-agent:okteto' successfully pushed
+ i  Building '/Users/danielbooth/projects/home/armoury/control-plane/Dockerfile'...
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ✓  Image 'registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203195228-2141-9486/armoury-control-plane:okteto' successfully pushed
+ i  Building '/Users/danielbooth/projects/home/armoury/control-plane/Dockerfile'...
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ✓  Image 'registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203195228-2141-9486/armoury-control-plane-dev:okteto' successfully pushed
+ i  Running stage 'Deploy the Armoury chart'
+Executing command 'Deploy the Armoury chart'...
+Release "armoury" does not exist. Installing it now.
+NAME: armoury
+LAST DEPLOYED: Thu Dec  3 19:53:44 2026
+NAMESPACE: armoury-ci-20261203195228-2141-9486
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+TEST SUITE: None
+NOTES:
+Armoury 0.1.0 is installed in namespace armoury-ci-20261203195228-2141-9486.
+Open the web app:
+  kubectl --namespace armoury-ci-20261203195228-2141-9486 port-forward service/armoury-control-plane 8080:8080
+  then browse to http://localhost:8080
+Command 'Deploy the Armoury chart' successfully executed
+ i  There are no available endpoints for 'armoury'.
+    Follow this link to know more about how to create public endpoints for your application:
+    https://www.okteto.com/docs/core/endpoints/automatic-ssl
+ ✓  Development environment 'armoury' successfully deployed
+ci:e2e: namespace armoury-ci-20261203195228-2141-9486
+ci:e2e: base URL http://armoury-control-plane.armoury-ci-20261203195228-2141-9486.svc.cluster.local:8080
+ i  Using armoury-ci-20261203195228-2141-9486 @ dashboard.okteto.lab.danielbooth.cloud as context
+ i  Executing test container 'e2e'
+ i  Running 'npm ci --no-audit --no-fund'
+> armoury-web@0.1.0 prepare
+> svelte-kit sync || echo ''
+added 264 packages in 15s
+ ✓  Command 'npm ci --no-audit --no-fund' successfully executed
+ i  Running 'CI=true ARMOURY_E2E_DESTRUCTIVE=true PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e.xml ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080" npx playwright test e2e/smoke.spec.ts e2e/install.spec.ts e2e/durability.spec.ts'
+Running 4 tests using 1 worker
+  ✓  1 e2e/durability.spec.ts:102:1 › stored data survives pod deletion @VAL-10 (27.6s)
+  ✓  2 e2e/install.spec.ts:17:1 › fresh install is ready with bundled storage @VAL-1 (1.7s)
+  ✓  3 e2e/install.spec.ts:56:1 › serves the web app and the API from one origin @VAL-11 (355ms)
+  ✓  4 e2e/smoke.spec.ts:12:1 › loads the web app @VAL-10 (316ms)
+  4 passed (31.9s)
+ ✓  Command 'CI=true ARMOURY_E2E_DESTRUCTIVE=true PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e.xml ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080" npx playwright test e2e/smoke.spec.ts e2e/install.spec.ts e2e/durability.spec.ts' successfully executed
+ ✓  Test container 'e2e' passed
+ci:e2e: redeploying armoury-ci-20261203195228-2141-9486 with airGapped=true
+ i  Using armoury-ci-20261203195228-2141-9486 @ dashboard.okteto.lab.danielbooth.cloud as context
+ !  Repository not detected: the env vars 'OKTETO_GIT_BRANCH' and 'OKTETO_GIT_COMMIT' might not be available.
+    For more information, check out: https://www.okteto.com/docs/core/okteto-variables/#default-environment-variables
+ !  Smart builds: git metadata unavailable for "control-plane-dev"
+ !  Smart builds: git metadata unavailable for "control-plane"
+ !  Smart builds: git metadata unavailable for "agent"
+ i  Building '/Users/danielbooth/projects/home/armoury/agent/Dockerfile'...
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ✓  Image 'registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203195228-2141-9486/armoury-agent:okteto' successfully pushed
+ i  Building '/Users/danielbooth/projects/home/armoury/control-plane/Dockerfile'...
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ✓  Image 'registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203195228-2141-9486/armoury-control-plane:okteto' successfully pushed
+ i  Building '/Users/danielbooth/projects/home/armoury/control-plane/Dockerfile'...
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ ✓  Image 'registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203195228-2141-9486/armoury-control-plane-dev:okteto' successfully pushed
+ i  Running stage 'Deploy the Armoury chart'
+Executing command 'Deploy the Armoury chart'...
+Release "armoury" has been upgraded. Happy Helming!
+NAME: armoury
+LAST DEPLOYED: Thu Dec  3 19:56:43 2026
+NAMESPACE: armoury-ci-20261203195228-2141-9486
+STATUS: deployed
+REVISION: 2
+DESCRIPTION: Upgrade complete
+TEST SUITE: None
+NOTES:
+Armoury 0.1.0 is installed in namespace armoury-ci-20261203195228-2141-9486.
+Open the web app:
+  kubectl --namespace armoury-ci-20261203195228-2141-9486 port-forward service/armoury-control-plane 8080:8080
+  then browse to http://localhost:8080
+Command 'Deploy the Armoury chart' successfully executed
+ i  Endpoints available:
+  - https://armoury-agent-port-armoury-ci-20261203195228-2141-9486.okteto.lab.danielbooth.cloud
+ ✓  Development environment 'armoury' successfully deployed
+ i  Using armoury-ci-20261203195228-2141-9486 @ dashboard.okteto.lab.danielbooth.cloud as context
+ i  Executing test container 'e2e-airgap'
+ i  Running 'npm ci --no-audit --no-fund'
+> armoury-web@0.1.0 prepare
+> svelte-kit sync || echo ''
+added 264 packages in 18s
+ ✓  Command 'npm ci --no-audit --no-fund' successfully executed
+ i  Running 'CI=true ARMOURY_E2E_DESTRUCTIVE=true ARMOURY_E2E_PROBE_IMAGE=docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e-airgap.xml ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080" npx playwright test e2e/airgap.spec.ts'
+Running 1 test using 1 worker
+  ✓  1 e2e/airgap.spec.ts:98:1 › air-gapped control plane makes no outbound connections @VAL-13 (19.2s)
+  1 passed (20.4s)
+ ✓  Command 'CI=true ARMOURY_E2E_DESTRUCTIVE=true ARMOURY_E2E_PROBE_IMAGE=docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e-airgap.xml ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080" npx playwright test e2e/airgap.spec.ts' successfully executed
+ ✓  Test container 'e2e-airgap' passed
+ci:e2e: deleting namespace armoury-ci-20261203195228-2141-9486
+Successfully assigned okteto/namespace-destroy-all-armoury-ci-20261203195228-2141-17963rgrgn to prod-microcloud-k8s-worker-4
+Container started
+Container image "ghcr.io/okteto/backend:1.50.1" already present on machine and can be accessed by the pod
+Container created
+Container started
+Destroy all started for armoury-ci-20261203195228-2141-9486
+Skipping Persistent Volume Claims
+no dev environments detected to be gracefully destroyed
+found helm releases installed at namespace
+ ✓  Context 'dashboard.okteto.lab.danielbooth.cloud' created
+ ✓  Updated kubernetes context 'dashboard_okteto_lab_danielbooth_cloud/armoury-ci-20261203195228-2141-9486' in '/home/backend/.kube/config'
+uninstalling helm release armoury
+release "armoury" uninstalled
+WARNING: Failed to list metrics.k8s.io/v1beta1 PodMetrics: invalid selector: [!space.okteto.com/managed]
+Kind=Job armoury-migrate destroyed
+Kind=PersistentVolumeClaim data-armoury-postgres-age-0 destroyed
+Kind=PersistentVolumeClaim data-armoury-seaweedfs-0 destroyed
+Kind=Pod armoury-agent-85f64848d7-9lxh9 destroyed
+Kind=ConfigMap okteto-git-armoury destroyed
+Kind=Pod armoury-migrate-pzctr destroyed
+Kind=Pod armoury-seaweedfs-0 destroyed
+Namespace successfully deleted
+ ✓  Namespace 'armoury-ci-20261203195228-2141-9486' deleted
+exit=0

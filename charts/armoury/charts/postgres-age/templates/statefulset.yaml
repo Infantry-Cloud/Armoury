@@ -1,0 +1,105 @@
+{{- /* Single-instance Postgres-AGE with its data on a PersistentVolumeClaim (NFR10). */ -}}
+{{- if include "armoury.postgres.bundled" . }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "postgresAge.fullname" . }}
+  labels:
+    {{- include "postgresAge.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ include "postgresAge.fullname" . }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "armoury.postgresAge.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "postgresAge.labels" . | nindent 8 }}
+      annotations:
+        checksum/init-script: {{ include (print $.Template.BasePath "/init-script.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        # The `postgres` user of the image.
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: {{ .Values.image }}
+          imagePullPolicy: IfNotPresent
+          args: [postgres, -c, shared_preload_libraries=age]
+          env:
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "armoury.postgres.superuserSecret" . }}
+                  key: password
+            - name: ARMOURY_OWNER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "armoury.postgres.ownerSecret" . }}
+                  key: password
+            - name: ARMOURY_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "armoury.postgres.appSecret" . }}
+                  key: password
+          ports:
+            - name: postgres
+              containerPort: 5432
+          readinessProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, postgres]
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: [pg_isready, -h, 127.0.0.1, -U, postgres]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+            - name: run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: init
+          configMap:
+            name: {{ include "postgresAge.fullname" . }}-init
+            defaultMode: 0555
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        labels:
+          {{- include "armoury.postgresAge.selectorLabels" . | nindent 10 }}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.persistence.size }}
+{{- end }}

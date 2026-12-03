@@ -1,9 +1,11 @@
 apiVersion: v2
 name: armoury
-description: Armoury control plane and cluster agent (umbrella chart).
+description: Armoury control plane, cluster agent and bundled storage (umbrella chart).
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
+# Local subcharts only. postgres-age and seaweedfs render nothing when global.postgres.external.host
+# or global.objectStore.external.endpoint is set.
 dependencies:
   - name: control-plane
     version: 0.1.0
@@ -11,3 +13,7 @@ dependencies:
   - name: agent
     version: 0.1.0
     condition: agent.enabled
+  - name: postgres-age
+    version: 0.1.0
+  - name: seaweedfs
+    version: 0.1.0

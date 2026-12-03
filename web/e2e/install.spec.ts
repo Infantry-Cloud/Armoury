@@ -14,7 +14,7 @@ import {
 	type Workload
 } from './cluster';
 
-test.skip('fresh install is ready with bundled storage @VAL-1', async ({ request }) => {
+test('fresh install is ready with bundled storage @VAL-1', async ({ request }) => {
 	const readiness = await request.get('/api/v1/readyz');
 	expect(readiness.status()).toBe(200);
 	const body = await readiness.json();
@@ -53,7 +53,7 @@ test.skip('fresh install is ready with bundled storage @VAL-1', async ({ request
 	expect(migrations.at(-1)?.status?.succeeded, 'the migration Job succeeded').toBe(1);
 });
 
-test.skip('serves the web app and the API from one origin @VAL-11', async ({ page }) => {
+test('serves the web app and the API from one origin @VAL-11', async ({ page }) => {
 	const response = await page.goto('/');
 	expect(response?.status()).toBe(200);
 	expect(response?.headers()['content-type']).toContain('text/html');

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: seaweedfs
+description: Bundled single-node SeaweedFS (`weed mini`, S3 on 8333) for Armoury blobs, on a persistent volume.
+type: application
+version: 0.1.0
+appVersion: "4.56"

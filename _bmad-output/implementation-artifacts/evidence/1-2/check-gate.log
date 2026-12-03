@@ -1,0 +1,60 @@
+1:[check] $ ~/projects/home/armoury/mise-tasks/check/_default
+3:pins: every reference is pinned exactly
+7:lob: warning R7 mise-tasks/cluster-context.test.mjs: 418 lines (split before 500)
+8:lob: Locality of Behaviour rules hold
+179:advisories ok, bans ok, licenses ok, sources ok
+196:     Summary [   0.832s] 8 tests run: 8 passed, 0 skipped
+296:  ✔ done
+313:chart: digest guard and dev-mode replicas checked
+316:✔ VAL-7 external values render no bundled storage (436.478917ms)
+317:✔ VAL-8 agent port has its own Service in each exposure mode (621.524625ms)
+318:✔ VAL-16 egress policy follows the air-gap mode (1209.421625ms)
+319:✔ VAL-17 okteto deploys the chart with one helm command and default values (36.437833ms)
+320:✔ AC-3 check runs every step in tier order and stops at the first failure (6961.370958ms)
+321:✔ AR L13 check:contracts skips drafts, passes valid contracts and fails on an invalid one (1602.838125ms)
+322:✔ AR L4 lob check names the file and rule of each Locality of Behaviour violation (2833.143708ms)
+323:✔ AC-2 pins check rejects dotted, table, rev-less git, =1, misplaced Okteto and COPY --from forms (1095.456208ms)
+324:✔ VAL-5 pins check rejects floating references (3481.611ms)
+325:✔ AR L2 readiness extension refuses forbidden paths for every write tool (5.491959ms)
+326:✔ AR L11 secrets check fails on a token in a source file and skips build output (2399.75775ms)
+327:✔ AR L12 workflows check rejects actionlint errors and R13 violations (4541.80625ms)
+328:✔ AC-11 ci:build builds both images in the explicit context and outputs their digests (1275.361959ms)
+329:✔ VAL-16 mise run ci runs the CI tiers in order and stops at the first failure (758.392375ms)
+330:✔ AR L13 ci:contracts needs every report and exits with the validator status (2416.270209ms)
+331:✔ AC-10 ci-gate passes only when every needed job succeeded (784.099375ms)
+332:✔ AR L13 junit-contract binds only exact planned tests and keeps every result (6200.11675ms)
+333:✔ AC-11 ci:publish copies to GHCR only after a green ci-gate check run and checks each digest (2875.62275ms)
+334:✔ AR L19 ci:readiness reports the score, warns below 80 % and never blocks (626.483667ms)
+335:✔ SD-15 ci:ruleset fails when the main ruleset on GitHub drifts from the committed copy (1670.110958ms)
+336:✔ VAL-15 cluster tasks require and pass an explicit Okteto and kube context (5633.856542ms)
+337:✔ AR push gate runs the fast checks, then pushes only the named bookmarks (2029.310167ms)
+338:✔ SD-13 push refuses main, bookmark patterns and a move that is not forward (901.23525ms)
+405:     Summary [  26.158s] 6 tests run: 6 passed, 0 skipped
+408:✔ VAL-7 gen:api is repeatable and the api step names an edited generated file (157521.547ms)
+911:codeql: analysing the actions database
+997:codeql: analysing the javascript database
+1084:[81/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Summary/LinesOfCode.qlx.
+1091:[88/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Summary/LinesOfUserCode.qlx.
+1180:Starting evaluation of codeql/javascript-queries/Summary/LinesOfCode.ql.
+1181:Starting evaluation of codeql/javascript-queries/Summary/LinesOfUserCode.ql.
+1185:[4/89 eval 8.3s] Evaluation done; writing results to codeql/javascript-queries/Summary/LinesOfCode.bqrs.
+1229:[48/89 eval 11.7s] Evaluation done; writing results to codeql/javascript-queries/Summary/LinesOfUserCode.bqrs.
+1361:Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Summary/LinesOfCode.ql...
+1362:Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Summary/LinesOfUserCode.ql...
+1367:codeql: analysing the rust database
+1409:[36/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/SummaryStats.qlx.
+1410:[37/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/SummaryStatsReduced.qlx.
+1444:Starting evaluation of codeql/rust-queries/queries/summary/SummaryStats.ql.
+1445:Starting evaluation of codeql/rust-queries/queries/summary/SummaryStatsReduced.ql.
+1478:[31/37 eval 3m15s] Evaluation done; writing results to codeql/rust-queries/queries/summary/SummaryStatsReduced.bqrs.
+1484:[37/37 eval 3m18s] Evaluation done; writing results to codeql/rust-queries/queries/summary/SummaryStats.bqrs.
+1517:Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/SummaryStats.ql...
+1523:Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/SummaryStatsReduced.ql...
+1536:codeql: control-plane/tests/blackbox/mod.rs:23 rust/hard-coded-cryptographic-value: This hard-coded value is used as [a password](1).
+1537:codeql: control-plane/tests/blackbox/mod.rs:24 rust/hard-coded-cryptographic-value: This hard-coded value is used as [a password](1).
+1538:codeql: 2 result(s); fix them or dismiss with a reasoned query-filters entry in .github/codeql/codeql-config.yml
+1539:check: FAILED at step 'codeql' (rerun it with: mise run check:codeql)
+1540:[check] ERROR task failed
+check: FAILED at step 'codeql' (rerun it with: mise run check:codeql)
+[check] ERROR task failed
+exit=1

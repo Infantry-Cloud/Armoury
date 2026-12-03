@@ -99,7 +99,7 @@ function sql(postgres: Workload, statement: string): string {
 	return kubectl(['exec', pod, '--', 'sh', '-c', script, 'sh', statement]).trim();
 }
 
-test.skip('stored data survives pod deletion @VAL-10', async ({ request }) => {
+test('stored data survives pod deletion @VAL-10', async ({ request }) => {
 	test.setTimeout(20 * 60_000);
 	requireDisposableNamespace();
 

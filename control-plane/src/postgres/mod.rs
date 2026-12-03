@@ -1,0 +1,185 @@
+//! Database capability: connection settings, the application pool and the schema version.
+
+mod migrate;
+
+use std::{str::FromStr, time::Duration};
+
+use sqlx::{
+    PgPool,
+    migrate::Migrator,
+    postgres::{PgConnectOptions, PgPoolOptions, PgSslMode},
+};
+
+pub use migrate::{migrate, parse_timeout};
+
+/// How long `readyz` waits for a pooled connection before it reports the database.
+const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(3);
+/// sqlx records applied migrations here; the application login may only read it.
+const SCHEMA_VERSION_TABLE: &str = "public._sqlx_migrations";
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("{0} is not set")]
+    MissingSetting(&'static str),
+    #[error("{name} has an invalid value {value:?}")]
+    InvalidSetting { name: &'static str, value: String },
+    #[error(
+        "no database answered at {host}:{port} within {waited:?} (ARMOURY_MIGRATE_TIMEOUT); last error: {last}"
+    )]
+    Unreachable {
+        host: String,
+        port: u16,
+        waited: Duration,
+        last: sqlx::Error,
+    },
+    #[error("database precondition not met: {0}")]
+    Precondition(String),
+    #[error("River migrations failed: {0}")]
+    River(#[from] riverqueue_migrate::Error),
+    #[error("schema migrations failed: {0}")]
+    Migrate(#[from] sqlx::migrate::MigrateError),
+    #[error("database statement failed: {0}")]
+    Sql(#[from] sqlx::Error),
+}
+
+/// Connection settings from `ARMOURY_DB_*`. The password never appears in `Debug` output.
+#[derive(Clone)]
+pub struct Config {
+    pub host: String,
+    pub port: u16,
+    pub database: String,
+    pub user: String,
+    password: String,
+    ssl_mode: PgSslMode,
+    /// The application login that `migrate` grants to (`ARMOURY_DB_APP_USER`, Job only).
+    pub app_user: Option<String>,
+}
+
+impl std::fmt::Debug for Config {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Config")
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("database", &self.database)
+            .field("user", &self.user)
+            .field("ssl_mode", &self.ssl_mode)
+            .field("app_user", &self.app_user)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Config {
+    pub fn from_env() -> Result<Self, Error> {
+        let port = optional("ARMOURY_DB_PORT").unwrap_or_else(|| "5432".to_owned());
+        let ssl_mode = optional("ARMOURY_DB_SSLMODE").unwrap_or_else(|| "prefer".to_owned());
+        Ok(Self {
+            host: required("ARMOURY_DB_HOST")?,
+            port: port.parse().map_err(|_| Error::InvalidSetting {
+                name: "ARMOURY_DB_PORT",
+                value: port.clone(),
+            })?,
+            database: required("ARMOURY_DB_NAME")?,
+            user: required("ARMOURY_DB_USER")?,
+            password: required("ARMOURY_DB_PASSWORD")?,
+            ssl_mode: PgSslMode::from_str(&ssl_mode).map_err(|_| Error::InvalidSetting {
+                name: "ARMOURY_DB_SSLMODE",
+                value: ssl_mode.clone(),
+            })?,
+            app_user: optional("ARMOURY_DB_APP_USER"),
+        })
+    }
+
+    fn connect_options(&self) -> PgConnectOptions {
+        PgConnectOptions::new()
+            .host(&self.host)
+            .port(self.port)
+            .database(&self.database)
+            .username(&self.user)
+            .password(&self.password)
+            .ssl_mode(self.ssl_mode)
+            .application_name("armoury")
+            // NOTE: a role-level search_path must not move `_sqlx_migrations` out of `public`.
+            .options([("search_path", "public")])
+    }
+
+    /// A pool that connects on first use, so the control plane serves while the database is down.
+    pub fn lazy_pool(&self) -> PgPool {
+        PgPoolOptions::new()
+            .max_connections(5)
+            .acquire_timeout(ACQUIRE_TIMEOUT)
+            .connect_lazy_with(self.connect_options())
+    }
+}
+
+/// The forward-only migrations in `control-plane/migrations`, compiled into the binary.
+pub fn migrator() -> Migrator {
+    sqlx::migrate!("./migrations")
+}
+
+/// The schema version that this binary needs: its highest compiled migration.
+pub fn compiled_schema_version() -> i64 {
+    migrator()
+        .iter()
+        .map(|migration| migration.version)
+        .max()
+        .unwrap_or(0)
+}
+
+/// Why the schema version could not be read.
+#[derive(Debug)]
+pub enum SchemaVersionError {
+    /// The database answered, but the schema is not migrated or not readable.
+    NotMigrated,
+    /// The database did not answer or refused the login.
+    Unavailable,
+}
+
+/// The highest applied migration, as the application login sees it.
+pub async fn schema_version(pool: &PgPool) -> Result<i64, SchemaVersionError> {
+    let query = format!("SELECT max(version) FROM {SCHEMA_VERSION_TABLE} WHERE success");
+    match sqlx::query_scalar::<_, Option<i64>>(sqlx::AssertSqlSafe(query))
+        .fetch_one(pool)
+        .await
+    {
+        Ok(version) => Ok(version.unwrap_or(0)),
+        Err(sqlx::Error::Database(error))
+            if matches!(error.code().as_deref(), Some("42P01" | "42501")) =>
+        {
+            Err(SchemaVersionError::NotMigrated)
+        }
+        Err(error) => {
+            tracing::debug!(%error, "schema version query failed");
+            Err(SchemaVersionError::Unavailable)
+        }
+    }
+}
+
+fn optional(name: &str) -> Option<String> {
+    std::env::var(name).ok().filter(|value| !value.is_empty())
+}
+
+fn required(name: &'static str) -> Result<String, Error> {
+    optional(name).ok_or(Error::MissingSetting(name))
+}
+
+/// A Postgres identifier, quoted; names come from configuration, never from requests.
+fn quote_identifier(name: &str) -> String {
+    format!("\"{}\"", name.replace('"', "\"\""))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quotes_identifiers() {
+        assert_eq!(quote_identifier("armoury_app"), "\"armoury_app\"");
+        assert_eq!(quote_identifier("a\"b"), "\"a\"\"b\"");
+    }
+
+    #[test]
+    fn the_compiled_version_is_the_highest_migration() {
+        assert!(compiled_schema_version() >= 1);
+    }
+}

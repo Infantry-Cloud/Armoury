@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-#MISE description="CI tier e2e: deploy to a fresh armoury-ci-* namespace (or the pr-<n> preview for a pull request), run the smoke test with okteto test, clean up"
+#MISE description="CI tier e2e: deploy to a fresh armoury-ci-* namespace (or the pr-<n> preview for a pull request), run the e2e specs with okteto test, redeploy air-gapped and run the air-gap spec, clean up"
 set -euo pipefail
 : "${ARMOURY_OKTETO_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 reports="${ARMOURY_REPORT_DIR:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/armoury-check}"
 okteto_flags=(--context "$ARMOURY_OKTETO_CONTEXT" --file okteto.yaml)
+# NOTE: the dev vCluster serves DNS on backend port 1053 from Pods that the chart's default DNS rule
+# does not select (ATDD probe P2), so the air-gapped redeploy adds this rule through extraEgress.
+default_egress='[{"to":[{"namespaceSelector":{}}],"ports":[{"protocol":"UDP","port":1053},{"protocol":"TCP","port":1053}]}]'
+extra_egress="${ARMOURY_E2E_EXTRA_EGRESS:-$default_egress}"
 namespace=""
 created=""
 
@@ -26,7 +30,7 @@ trap 'exit 143' TERM
 
 cd "$root"
 # Remove only this task's stale reports, before a deploy can fail: the rest of web/test-results is local Playwright output.
-rm -f web/test-results/e2e.xml "$reports/e2e.xml"
+rm -f web/test-results/e2e.xml web/test-results/e2e-airgap.xml "$reports/e2e.xml"
 if [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then
   : "${GITHUB_EVENT_PATH:?is not set for a pull_request event}"
   number="$(node -e 'const e = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); const n = e.pull_request?.number ?? e.number; if (!Number.isInteger(n)) process.exit(1); console.log(n)' "$GITHUB_EVENT_PATH")"
@@ -47,10 +51,28 @@ fi
 echo "ci:e2e: namespace $namespace"
 echo "ci:e2e: base URL http://armoury-control-plane.$namespace.svc.cluster.local:8080"
 status=0
-okteto test e2e "${okteto_flags[@]}" --namespace "$namespace" --timeout 15m || status=$?
-# okteto test returns the report into the workspace; move it out for the contract step.
-if [ -f web/test-results/e2e.xml ]; then
-  mkdir -p "$reports"
-  mv web/test-results/e2e.xml "$reports/e2e.xml"
+okteto test e2e "${okteto_flags[@]}" --namespace "$namespace" --timeout 30m || status=$?
+
+# The same namespace again with airGapped: true, then the air-gap spec under the egress policy.
+echo "ci:e2e: redeploying $namespace with airGapped=true"
+if okteto deploy "${okteto_flags[@]}" --namespace "$namespace" --var ARMOURY_AIR_GAPPED=true \
+  --var "ARMOURY_EXTRA_EGRESS=$extra_egress" --wait --timeout 20m; then
+  okteto test e2e-airgap "${okteto_flags[@]}" --namespace "$namespace" --timeout 20m || status=$?
+else
+  status=1
+  echo "ci:e2e: the air-gapped redeploy failed; the air-gap spec did not run" >&2
 fi
+
+# okteto test returns each report into the workspace; one e2e.xml outside it holds both runs.
+mkdir -p "$reports"
+node -e '
+const fs = require("fs");
+const [out, ...inputs] = process.argv.slice(1);
+const found = inputs.filter((file) => fs.existsSync(file)).map((file) => fs.readFileSync(file, "utf8"));
+if (found.length === 0) process.exit(0);
+const open = /^[\s\S]*?<testsuites[^>]*>/;
+const body = (xml) => xml.replace(open, "").replace(/<\/testsuites>\s*$/, "");
+fs.writeFileSync(out, `${found[0].match(open)?.[0] ?? "<testsuites>"}${found.map(body).join("")}</testsuites>\n`);
+' "$reports/e2e.xml" web/test-results/e2e.xml web/test-results/e2e-airgap.xml
+rm -f web/test-results/e2e.xml web/test-results/e2e-airgap.xml
 exit "$status"

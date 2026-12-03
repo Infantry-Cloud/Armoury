@@ -1,0 +1,6 @@
+apiVersion: v2
+name: postgres-age
+description: Bundled PostgreSQL 18 with Apache AGE for Armoury (single instance, persistent volume).
+type: application
+version: 0.1.0
+appVersion: "release_PG18_1.8.0"

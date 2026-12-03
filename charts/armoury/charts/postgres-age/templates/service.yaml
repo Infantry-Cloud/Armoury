@@ -1,0 +1,17 @@
+{{- /* The database host of the control plane and the migration Job. */ -}}
+{{- if include "armoury.postgres.bundled" . }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "postgresAge.fullname" . }}
+  labels:
+    {{- include "postgresAge.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "armoury.postgresAge.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+{{- end }}

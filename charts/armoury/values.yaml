@@ -1,5 +1,54 @@
-# Images are referenced by digest only (`repository@sha256:<digest>`). `okteto.yaml` sets them
-# from the Okteto build; there is no floating default.
+# Default values install everything with no further configuration: the control plane, the agent,
+# bundled Postgres-AGE and bundled SeaweedFS. charts/armoury/README.md documents every value.
+# Images are referenced by digest only (`repository@sha256:<digest>`). `okteto.yaml` sets the two
+# Armoury images from the Okteto build; there is no floating default.
+
+# true: the control plane makes no outbound connection except to its database and object store,
+# and the egress NetworkPolicy below is on (NFR4). `GET /api/v1/instance` reports it.
+airGapped: false
+
+networkPolicy:
+  # Empty: follow airGapped. true or false overrides it. Needs a CNI that enforces egress policies.
+  enabled: ""
+  # Extra egress rules, appended unchanged: external endpoints by address, or DNS when the cluster
+  # DNS Pods are not `k8s-app=kube-dns` in `kube-system` on port 53.
+  extraEgress: []
+
+global:
+  postgres:
+    # Set `host` to use an external Postgres-AGE; the bundled one is then not rendered.
+    external:
+      host: ""
+      port: 5432
+      database: armoury
+      # disable, allow, prefer, require, verify-ca or verify-full.
+      sslMode: require
+      ownerUser: armoury_owner
+      appUser: armoury_app
+      # Existing Secrets with the key `password`; the control plane reads only appSecret.
+      ownerSecret: ""
+      appSecret: ""
+  objectStore:
+    # Set `endpoint` to use an external S3 store; the bundled SeaweedFS is then not rendered.
+    external:
+      endpoint: ""
+      bucket: armoury
+      region: us-east-1
+      pathStyle: true
+      # Existing Secret with the keys `access-key-id` and `secret-access-key`.
+      secret: ""
+
+# The `armoury migrate` hook Job (post-install, pre-upgrade).
+migration:
+  # How long it retries the first database connection.
+  timeout: 10m
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
 control-plane:
   enabled: true
   image:
