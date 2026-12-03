@@ -4,7 +4,8 @@
 - Trigger: Daniel, 2026-12-03: "development is far too slow ... so much time is spent on tests etc and I have hardly made any actual progress"
 - Mode: batch
 - Change class: process change. No story contract, PRD, architecture or UX intent changes.
-- Decisions by Daniel: lean reset; keep full Linear tracking (activity notes and reconcile); keep the epic plan.
+- Decisions by Daniel: lean reset; keep full Linear tracking (activity notes and reconcile); keep the epic plan;
+  ATDD before high-risk stories only, without locked tests; Armoury stops the `bmad-customisations` sync.
 
 ## 1. Issue summary
 
@@ -52,7 +53,8 @@ the guardrails that only protect the process itself.
 Keep:
 
 - jj rules, exact pins, LoB rules, clippy denies, no generated-code edits (`readiness-enforce.ts`)
-- tests for non-trivial logic, written with the code (not before it, not locked)
+- tests for non-trivial logic, written with the code (not locked)
+- ATDD (`bmad-testarch-atdd`) before the code for high-risk stories only, without locked tests (P1)
 - `mise run check` as the handoff gate, made fast (P3)
 - CI with the cluster tier, CodeQL and e2e, and `ci-gate` on `main`
 - one independent code review for each story
@@ -62,7 +64,8 @@ Remove:
 
 - Acceptance Contracts, VAL design, digests and sealed approval changes
 - locked ATDD tests and the contract edit guard
-- mandatory TEA steps (ATDD, test review, trace). They stay available when you ask for them.
+- mandatory TEA steps for every story (ATDD, test review, trace). ATDD stays for high-risk stories;
+  test review and trace stay available on request.
 - delivery-evidence ledger, delivery provenance and session IDs, VAL IDs in test names
 - Vera RV after each review, and the readiness gate before each Build
 - `check:contracts`, `ci:contracts`, `ci:junit-contract`, `ci:readiness`, `ci:ruleset` and their tests
@@ -82,11 +85,18 @@ NEW: a short `_bmad/custom/story-lifecycle.md` (about 40 lines):
 
 1. **Plan** (`bmad-build`): the spec holds Intent, the ACs from `epics.md`, a Code Map and Tasks.
    It has no frozen block and no VAL table. Daniel approves at CHECKPOINT 1. Linear: In Progress.
-2. **Build**: write the code and tests together. Run `mise run check` and verify with `mise run dev`.
-3. **Review** (`bmad-code-review`): one independent review checks the diff against the ACs.
+2. **ATDD, high-risk stories only** (`bmad-testarch-atdd`): a separate agent writes failing acceptance
+   tests from the ACs before the code. The tests are not locked: the developer agent corrects a wrong
+   test and records the reason in the spec Change Log.
+3. **Build**: write the code and tests together. Run `mise run check` and verify with `mise run dev`.
+4. **Review** (`bmad-code-review`): one independent review checks the diff against the ACs.
    Fix the findings and run `mise run check` again.
-4. **Done**: push the bookmark. Mark the story done when CI `ci-gate` is green.
+5. **Done**: push the bookmark. Mark the story done when CI `ci-gate` is green.
    Linear: Done, with an activity note (CI run link, review summary).
+
+A story is high risk when it implements authentication, authorisation, cryptographic identity or
+signing, or tamper evidence. Known now: 1.3 (bootstrap-admin sign-in), 1.4 (OIDC and roles), 2.1
+(evidence ledger), 3.1 (agent mTLS). For any other story, Daniel decides at CHECKPOINT 1.
 
 Changes after approval: edit the spec and add one line to its Change Log. Use Correct Course only
 for a change to scope or to a higher-level artifact.
@@ -102,7 +112,8 @@ Rationale: the ACs in `epics.md` are already the contract. The extra layers repe
 | `bmad-code-review.toml` | 12.9 KB: rerun validator, residual assurance, evidence ledger, Vera handover | Run `mise run check`, review against the ACs, record the findings in the spec, Linear note. |
 | `bmad-agent-dev.toml` | Contract developer rules | Point to `story-lifecycle.md`. |
 | `bmad-correct-course.toml` | Contract revision, reapproval, locked tests, edit guard | Remove those entries. Keep Linear Correct Course. |
-| `bmad-testarch-*.toml`, `bmad-tea.toml` | Required in each story | Remove the "required for contracts" rules. Use only on request. |
+| `bmad-testarch-atdd.toml` | Contract validation, approval change, locked tests | Write failing tests from the spec ACs for a high-risk story. No lock, no approval change. |
+| Other `bmad-testarch-*.toml`, `bmad-tea.toml` | Required in each story | Remove the "required for contracts" rules. Use only on request. |
 | Other tomls that load `story-contract.md` | Load the contract standard | Load `story-lifecycle.md`. |
 | `instructions/implementation.md` | Approved-implementation procedure | Delete. `story-lifecycle.md` replaces it. |
 
@@ -151,6 +162,9 @@ Rationale: the handoff gate must take minutes, not the 18-minute CI budget. CI i
   CI green". Keep activity notes and reconcile.
 - `_bmad/custom/agent-readiness-workflow.md` and `project-guidance.md`: keep, but load only when
   Daniel asks for AR.
+- Sync: `_bmad/custom/`, `project-context.md` and `contract-guard.ts` came from the shared
+  `bmad-customisations` repository. Armoury stops running `sync.sh`, because a sync restores the
+  removed files. Record this in `docs/linear-integration.md` and `AGENTS.md`.
 
 ### P6 Planning documents
 
@@ -172,9 +186,8 @@ The working copy holds the open code-review fixes (spec, chart, `blob`, `migrate
   developer session can apply the change.
 - Owner: Developer agent (this session), then Daniel reviews the diff.
 - Order:
-  1. Daniel runs `/contract-unlock` on the Story 1.2 spec, or approves the guard removal (P4) first.
-     The guard refuses agent edits until then.
-  2. Apply P4, P3, P1, P2, P5 as separate jj changes, each with `mise run check` green.
+  1. Apply P4 and P3 as one jj change (guard, scripts, gate, CI).
+  2. Apply P1, P2 and P5 as one jj change (lifecycle, overrides, rules and docs). Run `mise run check`.
   3. Apply P7.
   4. Run Linear Correct Course: add a note to Story 1.2 and to the Epic 1 issue about the new
      lifecycle. No ticket is cancelled or renumbered.
@@ -182,4 +195,5 @@ The working copy holds the open code-review fixes (spec, chart, `blob`, `migrate
   - `mise run check` passes, and it finishes without the cluster, CodeQL and contracts steps.
   - CI `ci-gate` is green with the reduced job list.
   - `rg -l story-contract _bmad/custom .pi AGENTS.md project-context.md` returns no live reference.
-  - Story 1.3 (bootstrap-admin sign-in) goes from plan to Done in one session.
+  - Story 1.3 (bootstrap-admin sign-in, high risk) goes from plan through ATDD to Done without a
+    contract revision. Story 1.5 (not high risk) goes from plan to Done in one session.
