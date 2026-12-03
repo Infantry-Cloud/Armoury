@@ -213,3 +213,6 @@ The working copy holds the open code-review fixes (spec, chart, `blob`, `migrate
   files, because the tests are ordinary code now.
 - **Ruleset copy.** `.github/rulesets/main.json` stays as a copy of the GitHub `main` ruleset. No
   job compares them now.
+- **CodeQL (2026-12-04, Daniel).** CodeQL took 16.5 of the 18 CI minutes. It now runs on pushes to
+  `develop` and `main` only, in `codeql.yml`, outside `ci-gate`. `ci:cluster` no longer repeats the
+  fast tier. `ci:publish` waits for CodeQL. See SD-19 in `docs/agent-readiness.md`.

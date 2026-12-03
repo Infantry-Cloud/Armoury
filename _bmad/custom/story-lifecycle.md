@@ -50,8 +50,10 @@ CHECKPOINT 1 and record the answer in the spec.
 ## Gate and CI
 
 - `mise run check` is the handoff gate. It needs the Okteto context for its `api` step only.
-- CI (`ci.yml`) runs the fast tier, `ci:cluster`, `ci:codeql` and `ci:e2e`. Run
+- CI (`ci.yml`) runs `ci:fast`, `ci:cluster` and `ci:e2e`; `ci-gate` needs all three. Run
   `mise run check:<step>` yourself when a story changes that area, for example `check:test-db`.
+- CodeQL (`codeql.yml`) runs on pushes to `develop` and `main`, outside `ci-gate`. A story does not
+  wait for it. A CodeQL result is a defect: fix it in the next change. `ci:publish` waits for it.
 - A red check is a defect to fix. Never skip a step or weaken a check to finish a story.
 
 ## Specs written before 2026-12-03

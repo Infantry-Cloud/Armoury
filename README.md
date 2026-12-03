@@ -53,12 +53,12 @@ your current Okteto or kube context.
 | Command | What it does |
 | --- | --- |
 | `mise run dev` | Dev loop: `okteto up` builds both images on Okteto, deploys the chart into your namespace and runs the control plane with `cargo watch`; the UI and API are on `http://localhost:8080`. Keep it running while you work. |
-| `mise run check` | The handoff gate: `pins`, `workflows`, `lob`, `secrets`, `rust` (with `cargo deny`), `test-rust`, `web` (with `npm audit signatures`), `chart`, `api`. Stops at the first failing step and names it. CI runs the other steps (`test-tasks`, `test-db`, `test-tasks-cluster`, `codeql`) and the e2e specs. |
+| `mise run check` | The handoff gate: `pins`, `workflows`, `lob`, `secrets`, `rust` (with `cargo deny`), `test-rust`, `web` (with `npm audit signatures`), `chart`, `api`. Stops at the first failing step and names it. CI runs the other steps (`test-tasks`, `test-db`, `test-tasks-cluster`), the e2e specs and CodeQL. |
 | `mise run check:fast` | The fast tier (the handoff steps without `api`, plus `test-tasks`), for iteration. Needs no Okteto or kube context. |
 | `mise run check:<step>` | One step, for example `mise run check:web`. Run `check:test-db` when you change database code, and `check:test-tasks` when you change `mise-tasks/`. |
 | `mise run e2e` | The Playwright specs that only read (smoke, install, same origin) against `http://localhost:8080` (override with `ARMOURY_E2E_BASE_URL`) and the kube context and namespace of `mise.local.toml`. The destructive durability and air-gap specs never run here. Fails when nothing is reachable. |
 | `mise run gen:api` | Regenerates the Rust server types (openapi-generator in an `okteto test` container) and the TS types from `api/openapi.yaml`. Never edit generated code. |
-| `mise run ci` | The CI tiers in CI order: `ci:fast`, `ci:cluster` (the fast tier, then `api`, `test-db`, `test-tasks-cluster`, `codeql`), `ci:e2e`. Stops at the first failing tier. |
+| `mise run ci` | The CI tiers in CI order: `ci:fast`, `ci:cluster` (`api`, `test-db`, `test-tasks-cluster`), `ci:e2e`. Stops at the first failing tier. It does not run CodeQL: use `mise run ci:codeql` (about 15 minutes). |
 | `mise run ci:e2e` | Deploys the working tree into a fresh `armoury-ci-<suffix>` namespace, prints the namespace and base URL, runs the smoke, install, same-origin and durability specs with `okteto test`, redeploys the namespace with `airGapped: true` and runs the air-gap spec, merges both reports into one `e2e.xml` and deletes the namespace (also on failure or Ctrl-C). |
 | `jj push --bookmark <name>` | Pre-push gate (`mise run push`): the fast-tier checks, then `jj git push` of the named bookmarks. Refuses `--all`, `--tracked`, `--deleted`, `main`, bookmark patterns and a move that is not forward from the remote bookmark (SD-13). |
 | `mise run renovate` | Renovate dry run: lists every dependency it would keep up to date; changes nothing. |
@@ -72,11 +72,12 @@ GitHub Actions only installs mise and runs one task per job (`.github/workflows/
   same-repository pull requests only. Pushes run `ci.yml` only on `develop`; other
   branches get CI through their pull request. Move `main` only to a `develop` commit whose `ci-gate`
   has passed: the `main` ruleset needs that result, and a push to `main` runs no `ci.yml`.
-  `codeql` (`ci:codeql`) runs the CodeQL step in parallel with `cluster`. `ci-gate` always
-  runs and fails unless every job succeeded. `.github/rulesets/main.json` is a copy of the GitHub
+  `ci-gate` always runs and fails unless every job succeeded. `.github/rulesets/main.json` is a copy of the GitHub
   `main` ruleset; no job compares them.
   A fork pull request therefore never passes `ci-gate`: a maintainer pushes its commits to a
   branch of this repository to run the cluster tiers.
+- `codeql.yml`: `ci:codeql` on pushes to `develop` and `main` only, outside `ci-gate`, so a story
+  does not wait for it. A CodeQL result is a defect: fix it in the next change.
 - `build.yml`: `ci:build` on every push (images with `okteto build`, chart with `helm package`);
   `ci:publish` on `main` waits until `ci.yml` passed for the same commit, then copies both images
   by digest to `ghcr.io/<owner>/armoury-control-plane` and `ghcr.io/<owner>/armoury-agent`.

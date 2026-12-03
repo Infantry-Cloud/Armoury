@@ -1,5 +1,5 @@
 # Builds both images with okteto build on every push; only main publishes them to GHCR by digest,
-# and only after ci-gate passed for the same commit.
+# and only after ci-gate and codeql passed for the same commit.
 # Each job installs mise and runs one task (D14). Chart publication is Epic 10.
 name: build
 
@@ -33,7 +33,7 @@ jobs:
     needs: build
     runs-on: armoury-arc
     permissions:
-      # checks: read lets ci:publish wait for the ci-gate check run of the same commit.
+      # checks: read lets ci:publish wait for the ci-gate and codeql check runs of the same commit.
       checks: read
       contents: read
       packages: write

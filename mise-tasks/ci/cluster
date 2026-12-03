@@ -1,14 +1,9 @@
 #!/usr/bin/env bash
-#MISE description="CI tier cluster (ARC runners): the fast tier, then api, test-db, test-tasks-cluster and codeql"
+#MISE description="CI tier cluster (ARC runners): api, test-db and test-tasks-cluster; ci:fast runs the fast tier"
 set -uo pipefail
 steps="$(cd "$(dirname "${BASH_SOURCE[0]}")/../check" && pwd)"
 
-for step in pins workflows lob secrets rust test-rust web chart test-tasks api test-db test-tasks-cluster codeql; do
-  # ci.yml runs CodeQL in its own parallel job (ci:codeql); the switch works only in GitHub Actions.
-  if [ "$step" = codeql ] && [ "${ARMOURY_CODEQL_SEPARATE_JOB:-}" = true ] && [ "${GITHUB_ACTIONS:-}" = true ]; then
-    echo "==> check:codeql skipped: the ci.yml codeql job runs it"
-    continue
-  fi
+for step in api test-db test-tasks-cluster; do
   echo "==> check:$step"
   if ! "$steps/$step"; then
     echo "ci:cluster: FAILED at step '$step' (rerun it with: mise run check:$step)" >&2

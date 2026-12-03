@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const PRODUCT = ['pins', 'workflows', 'lob', 'secrets', 'rust', 'test-rust', 'web', 'chart'];
 const FAST = [...PRODUCT, 'test-tasks'];
 const HANDOFF = [...PRODUCT, 'api'];
-const CLUSTER = [...FAST, 'api', 'test-db', 'test-tasks-cluster', 'codeql'];
+const CLUSTER = ['api', 'test-db', 'test-tasks-cluster'];
 
 // A copy of the three runners beside shim steps that record their name and fail when named in CHECK_FAIL.
 function tree(dir) {
@@ -19,18 +19,18 @@ function tree(dir) {
 		copyFileSync(fileURLToPath(new URL(`../${folder}/${runner}`, import.meta.url)), join(dir, folder, runner));
 		chmodSync(join(dir, folder, runner), 0o755);
 	}
-	for (const step of CLUSTER) {
+	for (const step of new Set([...FAST, ...CLUSTER])) {
 		writeFileSync(join(dir, 'check', step), `#!/bin/sh\necho ${step} >> "$CHECK_CALLS"\n[ "$CHECK_FAIL" = ${step} ] && exit 1\nexit 0\n`);
 		chmodSync(join(dir, 'check', step), 0o755);
 	}
 }
 
 let runCount = 0;
-function run(dir, runner, failing, extra = {}) {
+function run(dir, runner, failing) {
 	const calls = join(dir, `calls-${(runCount += 1)}.log`);
 	const result = spawnSync(join(dir, runner), [], {
 		encoding: 'utf8',
-		env: { ...process.env, ARMOURY_CODEQL_SEPARATE_JOB: '', GITHUB_ACTIONS: '', CHECK_CALLS: calls, CHECK_FAIL: failing ?? '', ...extra },
+		env: { ...process.env, CHECK_CALLS: calls, CHECK_FAIL: failing ?? '' },
 		timeout: 30_000,
 	});
 	return {
@@ -51,9 +51,4 @@ test('check, check:fast and ci:cluster run their steps in order and stop at the 
 			assert.deepEqual(run(dir, runner, failing), { status: 1, calls: steps.slice(0, index + 1), namesStep: true }, `${runner} ${failing}`);
 		}
 	}
-
-	// The ci.yml cluster job leaves codeql to its own job; outside GitHub Actions the switch is ignored.
-	const withoutCodeql = CLUSTER.filter((step) => step !== 'codeql');
-	assert.deepEqual(run(dir, 'ci/cluster', undefined, { ARMOURY_CODEQL_SEPARATE_JOB: 'true', GITHUB_ACTIONS: 'true' }).calls, withoutCodeql);
-	assert.deepEqual(run(dir, 'ci/cluster', undefined, { ARMOURY_CODEQL_SEPARATE_JOB: 'true' }).calls, CLUSTER);
 });

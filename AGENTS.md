@@ -27,7 +27,7 @@ charts/armoury/            umbrella chart (settings, migration Job, egress polic
                            control-plane, agent, postgres-age, seaweedfs; ci/ holds render-test values
 okteto.yaml                Okteto build, deploy, dev container and e2e test container
 mise.toml, mise-tasks/     pinned tools and every task (gate steps, CI tiers, dev loop)
-.github/workflows/         ci.yml, build.yml, preview-cleanup.yml (mise tasks only)
+.github/workflows/         ci.yml, codeql.yml, build.yml, preview-cleanup.yml (mise tasks only)
 ```
 
 ## Locality of Behaviour (ARCH25)
@@ -56,7 +56,8 @@ on `localhost:8080`. Verify each change against that deployment and with `mise r
 If the loop is unhealthy, fix it before writing code.
 
 - `mise run check` is the handoff gate: the fast product checks and `api`. `mise run check:fast`
-  needs no cluster. CI runs the cluster tests, CodeQL and e2e; run `mise run check:<step>` yourself
+  needs no cluster. CI runs the cluster tests and e2e; CodeQL runs on `develop` and `main` pushes,
+  outside `ci-gate`. Run `mise run check:<step>` yourself
   when you change that area (for example `check:test-db`, `check:test-tasks`).
 - Tests are ordinary code, written with the code. No story contract, locked test or evidence file.
 - `mise run e2e` runs the Playwright smoke test against `localhost:8080`.

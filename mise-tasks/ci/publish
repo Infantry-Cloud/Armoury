@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="CI publish (build.yml, main only): after ci-gate passed for the commit, copy both built images by digest from the Okteto Registry to GHCR with crane"
+#MISE description="CI publish (build.yml, main only): after ci-gate and codeql passed for the commit, copy both built images by digest from the Okteto Registry to GHCR with crane"
 set -euo pipefail
 : "${ARMOURY_OKTETO_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
 if [ "${GITHUB_REF:-}" != refs/heads/main ]; then
@@ -28,7 +28,7 @@ printf '%s' "$credentials" | json_field Secret |
 : "${GITHUB_TOKEN:?is not set; build.yml passes the job token (packages: write)}"
 printf '%s' "$GITHUB_TOKEN" | crane auth login ghcr.io --username "${GITHUB_ACTOR:-$GITHUB_REPOSITORY_OWNER}" --password-stdin
 
-# Publish only a commit with a green ci-gate check run from GitHub Actions (app 15368), as the main ruleset requires.
+# Publish only a commit with green ci-gate and codeql check runs from GitHub Actions (app 15368).
 # NOTE: not the ci.yml runs list: its head_sha filter missed run 46930851087 for over an hour (2026-12-02).
 : "${GITHUB_REPOSITORY:?is not set}"
 : "${GITHUB_SHA:?is not set}"
@@ -37,28 +37,31 @@ const { GITHUB_REPOSITORY: repo, GITHUB_SHA: sha, GITHUB_TOKEN: token } = proces
 const api = process.env.GITHUB_API_URL ?? 'https://api.github.com';
 const pollMs = Number(process.env.ARMOURY_CI_POLL_SECONDS ?? 30) * 1000;
 const deadline = Date.now() + Number(process.env.ARMOURY_CI_WAIT_MINUTES ?? 60) * 60_000;
-const url = `${api}/repos/${repo}/commits/${sha}/check-runs?check_name=ci-gate&app_id=15368&filter=all&per_page=100`;
 const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' };
-for (;;) {
-	const response = await fetch(url, { headers });
-	if (!response.ok) {
-		console.error(`ci:publish: ${url} returned HTTP ${response.status}`);
-		process.exit(1);
+// ci-gate is what the main ruleset requires; codeql runs outside it (codeql.yml, SD-19).
+for (const name of ['ci-gate', 'codeql']) {
+	const url = `${api}/repos/${repo}/commits/${sha}/check-runs?check_name=${name}&app_id=15368&filter=all&per_page=100`;
+	for (;;) {
+		const response = await fetch(url, { headers });
+		if (!response.ok) {
+			console.error(`ci:publish: ${url} returned HTTP ${response.status}`);
+			process.exit(1);
+		}
+		const checks = (await response.json()).check_runs ?? [];
+		const green = checks.find((check) => check.status === 'completed' && check.conclusion === 'success');
+		if (green) {
+			console.log(`ci:publish: ${name} check run ${green.id} succeeded for ${sha}`);
+			break;
+		}
+		// A failed check run is not final: a rerun or the main push's own run can still pass.
+		const seen = checks.map((check) => `${check.status}/${check.conclusion ?? '-'}`).join(', ') || `no ${name} check run yet`;
+		if (Date.now() >= deadline) {
+			console.error(`ci:publish: no green ${name} for ${sha} in time (${seen}); nothing is published`);
+			process.exit(1);
+		}
+		console.log(`ci:publish: waiting for ${name} on ${sha} (${seen})`);
+		await new Promise((resolve) => setTimeout(resolve, pollMs));
 	}
-	const checks = (await response.json()).check_runs ?? [];
-	const green = checks.find((check) => check.status === 'completed' && check.conclusion === 'success');
-	if (green) {
-		console.log(`ci:publish: ci-gate check run ${green.id} succeeded for ${sha}`);
-		process.exit(0);
-	}
-	// A failed ci-gate is not final: a rerun or the main push's own ci.yml run can still pass.
-	const seen = checks.map((check) => `${check.status}/${check.conclusion ?? '-'}`).join(', ') || 'no ci-gate check run yet';
-	if (Date.now() >= deadline) {
-		console.error(`ci:publish: no green ci-gate for ${sha} in time (${seen}); nothing is published`);
-		process.exit(1);
-	}
-	console.log(`ci:publish: waiting for ci-gate on ${sha} (${seen})`);
-	await new Promise((resolve) => setTimeout(resolve, pollMs));
 }
 EOF
 

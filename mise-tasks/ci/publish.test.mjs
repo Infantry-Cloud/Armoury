@@ -1,4 +1,4 @@
-// AC-11/AC-14: `ci:publish` waits for a green ci-gate check run, then copies both images to GHCR and checks their digests.
+// AC-11/AC-14: `ci:publish` waits for green ci-gate and codeql check runs, then copies both images to GHCR and checks their digests.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -12,7 +12,8 @@ const PUBLISH = fileURLToPath(new URL('./publish', import.meta.url));
 const SHA = 'c'.repeat(40);
 const BUILT = `sha256:${'a'.repeat(64)}`;
 const OTHER = `sha256:${'f'.repeat(64)}`;
-const CHECK = (status, conclusion = null) => ({ id: 7, name: 'ci-gate', status, conclusion });
+const CHECK = (status, conclusion = null) => ({ id: 7, status, conclusion });
+const GREEN = [CHECK('completed', 'success')];
 
 // Shims record `tool<TAB>OKTETO_CONTEXT<TAB>args`; crane digest prints $PUBLISH_DIGEST.
 const SHIMS = {
@@ -31,7 +32,7 @@ function shimBin(dir) {
 	return bin;
 }
 
-// A fake GitHub API: each check-runs query gets the next entry of `checks` (the last repeats).
+// A fake GitHub API: each check-runs query gets the next entry of its check name's list (the last repeats).
 // The ci.yml runs list stays empty, as GitHub's head_sha filter did for 1cb05966 (2026-12-02).
 async function fakeApi(checks, queries) {
 	const server = createServer((request, response) => {
@@ -41,16 +42,17 @@ async function fakeApi(checks, queries) {
 			response.end(JSON.stringify({ total_count: 0, workflow_runs: [] }));
 			return;
 		}
-		const check = checks.length > 1 ? checks.shift() : checks[0];
+		const list = checks[new URL(request.url, 'http://x').searchParams.get('check_name')] ?? [];
+		const check = list.length > 1 ? list.shift() : list[0];
 		response.end(JSON.stringify({ total_count: check ? 1 : 0, check_runs: check ? [check] : [] }));
 	});
 	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 	return server;
 }
 
-async function publish(dir, checks, digest) {
+async function publish(dir, gate, digest, codeql = GREEN) {
 	const queries = [];
-	const server = await fakeApi([...checks], queries);
+	const server = await fakeApi({ 'ci-gate': [...gate], codeql: [...codeql] }, queries);
 	const calls = join(mkdtempSync(join(dir, 'case-')), 'calls.log');
 	const env = {
 		...process.env,
@@ -86,7 +88,7 @@ async function publish(dir, checks, digest) {
 	};
 }
 
-test('AC-11 ci:publish copies to GHCR only after a green ci-gate check run and checks each digest', async (t) => {
+test('AC-11 ci:publish copies to GHCR only after green ci-gate and codeql check runs and checks each digest', async (t) => {
 	const dir = mkdtempSync(join(tmpdir(), 'ci-publish-'));
 	t.after(() => rmSync(dir, { recursive: true, force: true }));
 	shimBin(dir);
@@ -101,17 +103,22 @@ test('AC-11 ci:publish copies to GHCR only after a green ci-gate check run and c
 	assert.ok(green.queries.length >= 2, 'it waits while ci-gate is in progress');
 	assert.match(green.queries[0].url, new RegExp(`/repos/Infantry-Cloud/Armoury/commits/${SHA}/check-runs\\?check_name=ci-gate&app_id=15368`));
 	assert.equal(green.queries[0].auth, 'Bearer token-probe');
+	assert.match(green.queries.at(-1).url, /check-runs\?check_name=codeql&app_id=15368/);
 
 	const observed = {
 		redCi: await publish(dir, [CHECK('completed', 'failure')], BUILT),
 		noCiRun: await publish(dir, [], BUILT),
-		digestMismatch: await publish(dir, [CHECK('completed', 'success')], OTHER),
+		redCodeql: await publish(dir, GREEN, BUILT, [CHECK('completed', 'failure')]),
+		noCodeqlRun: await publish(dir, GREEN, BUILT, []),
+		digestMismatch: await publish(dir, GREEN, OTHER),
 	};
 	assert.deepEqual(
 		Object.fromEntries(Object.entries(observed).map(([name, run]) => [name, { failed: run.status !== 0, copies: run.copies.length }])),
 		{
 			redCi: { failed: true, copies: 0 },
 			noCiRun: { failed: true, copies: 0 },
+			redCodeql: { failed: true, copies: 0 },
+			noCodeqlRun: { failed: true, copies: 0 },
 			digestMismatch: { failed: true, copies: 1 },
 		},
 	);

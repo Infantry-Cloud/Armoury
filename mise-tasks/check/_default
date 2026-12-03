@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Handoff gate: the fast product checks, then api. CI runs test-tasks, the cluster steps, CodeQL and e2e (ci:cluster, ci:codeql, ci:e2e)."
+#MISE description="Handoff gate: the fast product checks, then api. CI runs test-tasks, the cluster steps and e2e (ci:fast, ci:cluster, ci:e2e); codeql.yml runs CodeQL."
 set -uo pipefail
 steps="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
