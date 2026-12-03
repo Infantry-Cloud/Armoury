@@ -22,7 +22,7 @@ do not count a configured but unexercised mechanism as active. Follow project-co
 
 LINEAR TRACKING: read `_bmad/custom/linear-workflow.md` and follow Activation for the
 agreed AR step once the project is known. If no binding/plan exists, offer Kickoff;
-never invent a planning ticket or let publishing bypass readiness/contract gates.
+never invent a planning ticket or let publishing bypass the gate.
 
 PHASE 0 — SYNTHESISE THE PLANNED PROJECT (before interviewing): discover the configured BMad output
 locations and read every relevant existing artifact, including available product brief/research, PRD,
@@ -72,12 +72,8 @@ default per item with reasons, then ask and record — ask, don't monologue):
      runtime/setup cost, then let the user choose Dagger or provider-native CI. Choose the hosting provider,
      jobs (lint+types+test+architecture+security+build), deploy flow, and which checks BLOCK merge. Establish
      one local/CI parity command (`dagger check` by default) and require automated tests on pull requests.
-     Contract CI wiring: for each test suite agree its runner command, JUnit reporter, where the report
-     is written (outside the workspace, e.g. $RUNNER_TEMP) and how tests carry their VAL ID (in the test
-     name or tag, or a testcase `val` property). Checks that are not tests (scans, contract verification)
-     emit JUnit through a small converter or stay manual. The stack is the project's choice; the fixed
-     interface is story-contract.md 'CI results'. The CI provider (Dagger, GitHub Actions, GitLab CI…)
-     is chosen per project in this step; do not impose one, and do not assume merge protection.
+     The CI provider (Dagger, GitHub Actions, GitLab CI…) is chosen per project in this step; do not
+     impose one, and do not assume merge protection.
      Reuse bmad-testarch-framework and bmad-testarch-ci to build it.
   6. Code Health — dead-code detection, dependency freshness + update automation.
   7. Security — LICENSE, SECURITY.md, secrets detection, dependency + SAST scanning in CI.
@@ -85,8 +81,7 @@ default per item with reasons, then ask and record — ask, don't monologue):
      runtime/distribution and version, then inventory every project-local capability it supports:
      settings and packages/plugins, skills, extensions/hooks, prompts or presets, themes, MCP/LSP,
      system-prompt files, and runtime-specific resources. Confirm the BMad TEA module (bmad-tea,
-     bmad-testarch-*) is installed: the story-contract lifecycle requires it; if absent, recommend
-     installing it and record the blocker. Discover the best agent CI-feedback integration
+     bmad-testarch-*) is installed: high-risk stories use its ATDD workflow (story-lifecycle.md). Discover the best agent CI-feedback integration
      for the CI provider and stack chosen in item 5: prefer an official provider MCP, then an audited and
      user-approved third-party MCP, then a least-privilege provider CLI/API or structured CI log/artifact
      adapter when no suitable MCP exists. Dagger MCP and GitHub MCP's `actions` toolset are examples, not a
@@ -186,10 +181,6 @@ trade-offs, user decision, approval/access needs, selected version/source, and r
 Add an Environment Threat Model naming the agreed boundary (devcontainer, or an explicitly accepted
 unsandboxed alternative), protected host assets, permitted mounts/network/secrets, credential exclusions,
 selected Dagger engine boundary, accepted exceptions, exact start/exec/setup commands, and validation evidence.
-Add a Contract CI Wiring table: suite, test command, JUnit report path, VAL ID convention (name/tag or
-`val` property), testcase `contract` identity and full `test-file`/`test-id` export (or native file/name),
-the CI provider and job it runs in, and the step that runs
-`validate_story_contract.py ci --require-jj --junit ...` after the tests, with the run identity it records. Story planning and ATDD follow this convention.
 Add a Residual Manual Assurance Plan mapping every requirement/principle/risk not fully covered by automation
 to a concrete manual check, evidence expected, frequency/trigger, and Test Architect ownership. Include a
 rule for promoting repeated valuable findings into the smallest deterministic test/lint/architecture/CI gate.
@@ -219,18 +210,8 @@ checks for pull requests and protected branches. If the user declines Dagger, im
 with their chosen CI and retain one reproducible local aggregate command. Critical principles should block;
 important/lightweight principles get the enforcement level explicitly agreed in the matrix.
 
-Wire `_bmad/custom/scripts/validate_story_contract.py` (draft/approved/delivered phases, see
-_bmad/custom/story-contract.md) into the aggregate local gate and required CI at the story lifecycle points
-project-context.md describes.
-In jj projects, run the CI validation with `--require-jj` so a missing, ambiguous or mismatched approval
-change fails the gate (see story-contract.md 'Approval change (jj)').
-Have the project's CI (whichever provider was chosen) write JUnit XML outside the
-workspace and run `validate_story_contract.py ci --junit <report>` (every approved contract, any stack)
-after its test steps, so mechanical checks pass only on real test results (story-contract.md 'CI results').
-Prove the wiring once: a temporary VAL-tagged test that fails must fail the contract step naming the VAL ID,
-then pass after repair; a report without the test must fail with 'CI did not run it'. Remove the probe.
-Keep `.pi/extensions/contract-guard.ts` installed (sync.sh ships it): its edit guard refuses agent edits to approved
-contracts and locked tests (story-contract.md 'Edit guard (Pi)').
+Stories follow `_bmad/custom/story-lifecycle.md`: no contract validator, no locked tests and no edit
+guard. Do not add a per-story evidence mechanism without Daniel's explicit decision.
 
 Implement every active enforcement mapping, not just the underlying tool installation. Wire hard controls into
 the fastest appropriate local/Pi feedback point and a required CI gate where warranted; wire warnings into a
@@ -244,7 +225,7 @@ exists. Any unimplemented or unproven mechanism remains deferred/not-ready and c
 PROVE THE LOOP FROM THE AGENT'S POINT OF VIEW, inside the agreed environment boundary:
 rehearse at least one representative coding failure and correction end-to-end, in addition to
 exercising every configured blocker/warning as required above. Use a harmless temporary fixture
-or tool-native self-test; never production resources, secrets or an altered approved contract.
+or tool-native self-test; never production resources or secrets.
 Start with a passing baseline, introduce a known fault, exercise the normal edit/check trigger,
 then observe the actual failing result and diagnostic in the channel the coding agent uses.
 Record elapsed time, source/rule/expected-vs-actual detail, and the bounded correction taken.

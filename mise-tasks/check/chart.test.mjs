@@ -1,5 +1,4 @@
 // Acceptance tests STORY-1.2 VAL-6, VAL-7, VAL-8, VAL-16 (chart render) and VAL-17 (the Okteto deploy command).
-// ATDD red phase: locked at contract approval. Tasks T5 to T7 activate each test by removing `.skip` only.
 // The tests find objects by what they do (image, hook, selector, reference), not by chart-internal names.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

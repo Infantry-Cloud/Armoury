@@ -2,8 +2,7 @@
 //! in a committed transaction, and never runs one whose transaction rolled back.
 //!
 //! It runs in the `test-db` gate step against the digest-pinned AGE Pod and uses no Armoury code.
-//! ATDD red phase: locked at contract approval. Task T4 activates it by removing the `#[ignore]`
-//! line only. A switch to `graphile_worker` (AC-5) changes this file, so it needs Correct Course.
+//! A switch to `graphile_worker` (AC-5) changes this file.
 
 use std::{error::Error, time::Duration};
 

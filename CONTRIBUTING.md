@@ -19,11 +19,11 @@ A pull request from a fork runs only the hosted `fast` job. The cluster jobs nee
 self-hosted runners, so `ci-gate` stays red for a fork. When the change looks good, a maintainer
 pushes it to a branch of this repository, where the full CI runs. `main` requires `ci-gate`.
 
-## Stories and acceptance contracts
+## Stories
 
-Product work follows a story spec under `_bmad-output/implementation-artifacts/`. Its Acceptance
-Contract and locked tests change only through Correct Course and a new approval. If you think a
-contract is wrong, open an issue instead of changing it.
+Product work follows a story spec under `_bmad-output/implementation-artifacts/`, with the acceptance
+criteria from `_bmad-output/planning-artifacts/epics.md`. Tests are ordinary code: write them with
+the change. If you think an acceptance criterion is wrong, open an issue instead of changing it.
 
 ## Security
 

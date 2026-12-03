@@ -1,6 +1,5 @@
 // Acceptance test STORY-1.2 VAL-13 (AC-10, NFR4): with `airGapped: true`, the control-plane Pod reaches
 // only its database and its object store.
-// ATDD red phase: locked at contract approval. Task T9 activates it by removing `.skip` only.
 // `ci:e2e` runs it after the air-gapped redeploy. It adds an ephemeral container to the control-plane
 // Pod, so it refuses every namespace except armoury-ci-* and pr-<n>.
 import { connect } from 'node:net';

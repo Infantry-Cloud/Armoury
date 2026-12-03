@@ -1,7 +1,7 @@
 # Project Context
 
 Universal invariants for every agent. Detailed operating procedures load only when their
-operation is needed, as listed below; no workflow steps or mechanical checks are removed.
+operation is needed, as listed below.
 
 ## Universal ethos (methodology-agnostic)
 
@@ -40,11 +40,13 @@ Non-trivial logic leaves ONE runnable check behind — the smallest thing that f
 logic breaks (assert self-check or one small test; no frameworks/fixtures unless warranted).
 Trivial one-liners need no test. Never delete a test to make it pass.
 
-## Story contracts
+## Story lifecycle
 
-An approved Acceptance Contract is the source of truth. Never invent product or Test Architect
-approval, alter approved intent or locked tests without Correct Course and reapproval, or claim
-delivery from Build alone. Run the required validator phases and real tests; report actual evidence.
+The acceptance criteria in `epics.md` are the source of truth. Follow
+`_bmad/custom/story-lifecycle.md`: plan, build the code and its tests together, review, then done
+after a green CI `ci-gate`. High-risk stories add ATDD before the code and a fresh-session Code
+Review. Never invent an approval, weaken a test only to make it pass, or call a story done from
+Build alone. Change scope or a higher-level artifact through Correct Course.
 
 ## Linear project workflow
 
@@ -60,12 +62,11 @@ and push any bookmark except `main`, forward only (jj-vcs.md). `main`, history e
 with the user. Stop on unknown work or a missing jj workspace; never silently initialise it or fall
 back to Git.
 
-## Guardrail Steward
+## Guardrails
 
-Guardrails counter probabilistic agent failures, not just process mistakes. Never bypass a check
-to finish. Code Review hands over to Vera's RV analysis; she discusses benefits, friction and blind
-spots with the user. Only the user's explicit decision authorises a mechanism change.
-Agent Readiness (AR) is run by Vera (`bmad-agent-steward`, menu AR); other agents hand it over to her.
+A red check is a defect to fix; never bypass a check to finish. Vera (`bmad-agent-steward`) and
+Agent Readiness (AR) run only when Daniel asks. Only his explicit decision authorises a mechanism
+change.
 
 ## Methodology & structure — agreed per project
 
@@ -73,12 +74,11 @@ Follow the user's recorded engineering principles, environment boundary and chec
 docs/agent-readiness.md. Do not impose a methodology, CI provider or developer environment.
 Keep production credentials out; never describe host-user access as sandboxed.
 
-## Agent readiness (the environment makes the agent effective)
+## Feedback loop
 
 Mechanical feedback beats agent memory: change -> check -> diagnostic -> correction -> recheck.
-A score or configured tool alone is not readiness. Honour the agreed threshold, prove applicable
-critical loops and controls, and retain the full aggregate/CI backstop and independent review.
-Prompts, skills and docs are soft guidance, not mechanical enforcement.
+Use the fastest relevant check (`mise run check:<step>`) after a bounded change. `mise run check`
+is the handoff gate and CI is the backstop. Prompts, skills and docs are soft guidance.
 
 ## Operating procedures — load on demand
 
@@ -88,10 +88,9 @@ stop if it is missing rather than improvising. Reuse guidance already read while
 | Before this operation | Read |
 | --- | --- |
 | VCS commands, stage writes or closure recommendations | `_bmad/custom/jj-vcs.md` |
-| Approved implementation and its checks only | `_bmad/custom/instructions/implementation.md`; follow its stop conditions and full-manual fallback |
-| Contract planning, approval, independent test design/review or revision | `_bmad/custom/story-contract.md` |
+| Story planning, ATDD, implementation, review or closure | `_bmad/custom/story-lifecycle.md` |
 | Linear kickoff, activation, publication, status changes or reconciliation | `_bmad/custom/linear-workflow.md` |
-| AR setup/reassessment, or auditing/changing the guardrail design | `_bmad/custom/project-guidance.md` |
-| Running/redesigning AR itself (Vera, `bmad-agent-steward`, menu AR) | `_bmad/custom/agent-readiness-workflow.md` |
+| AR, only when Daniel asks (Vera, `bmad-agent-steward`, menu AR) | `_bmad/custom/project-guidance.md`, `_bmad/custom/agent-readiness-workflow.md` |
 
-These are loading boundaries, not exemptions: every existing gate and lifecycle step still applies.
+This file and `_bmad/custom/` are project-local: do not run `bmad-customisations/sync.sh` on Armoury
+(it restores the removed contract process; lean reset, 2026-12-03).

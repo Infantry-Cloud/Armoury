@@ -1,7 +1,6 @@
 //! A local stub of the S3 bucket calls (exists, create), so the STORY-1.2 tests need no object store.
 //!
-//! Not locked: it is a test double, not an oracle. Dev may extend the wire format for the S3
-//! client that `blob` uses; the assertions stay in the locked test files.
+//! It is a test double, not an oracle: the assertions stay in the test files.
 
 use std::{
     io::{BufRead, BufReader, Read, Write},

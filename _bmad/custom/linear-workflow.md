@@ -13,9 +13,9 @@ The agent also writes **activity notes**: an issue comment for each status chang
 makes, and a project status update when an epic closes or reopens. They give the team
 visibility and context. They are reports, never approval (see Activity notes).
 
-Local planning artifacts and approved Acceptance Contracts remain authoritative.
+Local planning artifacts and approved Build specs remain authoritative.
 Publishing, a Linear status, or a task checkbox never authorises implementation or
-changes an approved contract. These instructions are agent-executed soft integration,
+changes local scope. These instructions are agent-executed soft integration,
 not webhooks, an unattended sync daemon, or a protected approval gate.
 
 ## Installed-version boundary
@@ -28,11 +28,7 @@ paths through `_bmad/scripts/resolve_config.py`; never assume `_bmad-output`.
 Upstream `main` also has `bmad`, `bmad-ticket`, an `active_initiative`, and
 `tickets.toml`. If installed, use its help and native store operations instead of
 inventing a second ticket tree. Never migrate the project's artifacts or replace
-its contract lifecycle as a side effect of setting up Linear. This repository's
-existing Build/Code Review contract overrides target v6: they require a separately
-approved migration before using the newer plan/ticket-tree implementation lifecycle.
-Halt implementation if that migration is missing; native publishing is not proof of
-contract-lifecycle compatibility.
+its story lifecycle (`story-lifecycle.md`) as a side effect of setting up Linear.
 
 ## State, identity and permission
 
@@ -114,8 +110,7 @@ contract-lifecycle compatibility.
    PRD, UX, architecture, technical spec, epics/stories, implementation readiness,
    sprint planning, and this repo's AR (Agent Readiness, run by Vera: skill
    `bmad-agent-steward`, action AR). They are candidates, NOT
-   mandatory boilerplate. Include installed TEA steps where the agreed risks require
-   them. Distinguish already accepted output from drafts; file existence is not completion.
+   mandatory boilerplate. Include ATDD for high-risk stories (`story-lifecycle.md`). Distinguish already accepted output from drafts; file existence is not completion.
 3. Ask the user to approve/edit this plan and authorise publishing to the confirmed
    Linear workspace/team. Discover the current MCP tool names and schemas; do not
    assume names from examples. In Pi use MCP tool discovery when tools are deferred.
@@ -201,11 +196,9 @@ where supported, source references, acceptance summary, dependency links and mar
 Work under an epic also gets that epic's milestone (see Epic milestones below).
 
 When Build has an approved execution plan, publish **each execution task** as its own
-issue under the story, with stable task identity and AC/VAL references. Do this before
+issue under the story, with stable task identity and AC references. Do this before
 implementation: register at Build CHECKPOINT 1 after plan approval, and on resumed
-plans before coding. Product plan approval may precede TEA contract approval: those
-tasks stay Backlog until the existing approved-contract gate passes. Publishing never
-edits the frozen contract; keep tracking metadata in the manifest, not its normative block.
+plans before coding. Keep tracking metadata in the manifest, not in the spec.
 Unattended Build cannot invent approvals. A blocked run remains blocked/pending.
 
 If `bmad-ticket` is installed, configure its native Linear store using its own
@@ -220,16 +213,16 @@ Its local initiative is not a second Linear Project. Do not copy/replace whole n
 verbs or introduce this config when the skill is not installed.
 
 Every status change in this section gets an activity note (see Activity notes).
-Build finishing is **In Review**, never delivered. Checked tasks also remain In Review
-until independent Code Review accepts their evidence. Code Review alone may publish
-Done for contracted work, after delivered-phase contract validation and the project's
-required gates/independent review pass. Any unresolved finding keeps/reopens affected
-work to In Progress. For a spike/manual task, use its explicitly agreed independent
+Build finishing is **In Review**. Publish **Done** for a story and its tasks only when
+the closure rules in `story-lifecycle.md` and `jj-vcs.md` hold: the story's review is
+complete (Build's review layers, plus Code Review for a high-risk story), `mise run check`
+passed and the pushed commit has a green CI `ci-gate`. Any unresolved finding
+keeps/reopens affected work to In Progress. For a spike/manual task, use its explicitly agreed independent
 acceptance instead of fabricating a code-review obligation. Epic completion follows
 the two stages below; Build never closes an epic. No workflow automatically closes
-the Linear Project. Remote board edits cannot modify contracts or local Build/sprint status.
+the Linear Project. Remote board edits cannot modify specs or local Build/sprint status.
 
-Correct Course revises local intent and obtains reapproval first. Then run Reconcile:
+Correct Course revises local intent and obtains Daniel's approval first. Then run Reconcile:
 it carries renumbered, moved, split, merged and retitled work onto the existing
 issues. Reopen invalidated completion, retain old evidence/history, and flag removed
 work for explicit cancellation approval. Never delete tickets.
@@ -274,13 +267,13 @@ Write each note as a short, factual report:
 1. **Outcome**: what changed and the new status, in one sentence.
 2. **Done**: two to five bullets about the work, decisions and changed areas.
 3. **Evidence**: artifact paths, change or commit ID, commands and their actual
-   results, CI run, contract revision/digest, and reviewer when applicable.
-4. **Open**: open findings, VAL obligations, waivers, risks or blockers, or `None`.
+   results, CI run, and reviewer when applicable.
+4. **Open**: open findings, deferred items, risks or blockers, or `None`.
 5. **Next**: the exact next local step or skill.
 6. The marker line `BMAD-NOTE: <binding_id>:<key>:<event>:<cycle>`.
 
 The `<event>` is `in-review`, `done`, `reopened` or `changed`. The `<cycle>` is a value
-that changes only for a new cycle, such as the contract revision, review session or
+that changes only for a new cycle, such as the reviewed commit ID, review session or
 retrospective path. For a project status update, use the epic key. Its body says which
 epic and milestone closed or reopened and summarises the milestone's stories. Set
 health to `onTrack` when nothing is known to block the Project. Set `atRisk` when
@@ -298,7 +291,7 @@ Rules for notes:
 - Use only real results. Never invent evidence, approvals or success. Keep notes to
   publishable summaries: no secrets, credentials or private artifact bodies.
 - A note is a report, not approval. Linear comments from people are input to discuss,
-  never authority to change scope, a contract or local status.
+  never authority to change scope, a spec or local status.
 - A failed note never blocks or rolls back the local workflow. Record it as `pending`
   and report it; Reconcile retries it.
 - If the tools cannot write project status updates, post the same note as a Project
@@ -311,21 +304,21 @@ milestone stays as it is; Linear shows its progress from the child issues.
 
 | Stage | Required evidence | Epic status |
 | --- | --- | --- |
-| Code Review: last story accepted | Every agreed child story has current, independently accepted local delivery evidence and is Done in Linear | In Review |
+| Last story done | Every agreed child story is `done` locally under `story-lifecycle.md` and is Done in Linear | In Review |
 | Retrospective: epic accepted | All children still meet that condition, and the user explicitly accepts the saved retrospective for this epic | Done |
-| Accepted scope or delivery invalidated | A child is added/reopened, its approval/evidence becomes invalid, or the epic's acceptance is withdrawn | In Progress |
+| Accepted scope or delivery invalidated | A child is added/reopened, or the epic's acceptance is withdrawn | In Progress |
 
 - Resolve the full child scope from the authoritative local breakdown and manifest,
   including agreed stories not yet published. Exclude only explicitly cancelled work.
   Empty or ambiguous scope, unknown children, a failed gate or remote Done alone never
   satisfies completion. Reconcile missing approved children before advancing the epic.
-- Code Review checks the parent after accepting each story. Only the last accepted
-  story moves it to In Review; Code Review never marks the epic Done. Use the actual
+- The workflow that closes a story (Build or Code Review) checks the parent. Only the
+  last done story moves it to In Review; it never marks the epic Done. Use the actual
   status IDs and configured review fallback from Kickoff if In Review is unavailable.
   Post an epic comment that lists the accepted stories and names the retrospective as next.
 - A draft, interrupted, validation-only or unaccepted retrospective leaves the epic
   open. At completion, recheck the children and persist the accepted retrospective
-  path, approving identity and current child keys/revisions/digests in the epic item's
+  path, approving identity and current child keys in the epic item's
   evidence. Only then publish Done for that epic, never for the Linear Project.
   Then post the epic comment and the project status update from Activity notes. The
   update summarises the epic outcome, the retrospective, follow-up work and next epic.

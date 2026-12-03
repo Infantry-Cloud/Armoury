@@ -3,7 +3,6 @@
 // `okteto --context "$ARMOURY_OKTETO_CONTEXT"` (or OKTETO_CONTEXT for an okteto command without
 // that flag), `kubectl --context "$ARMOURY_KUBE_CONTEXT"`, with an explicit namespace. `helm` only
 // runs local commands, and no task removes what it does not own.
-// ATDD red phase: locked at contract approval. Task T12 activates it by removing `.skip` only.
 // Runs in the fast-tier `test-tasks` gate step (node:test over `mise-tasks/`, except
 // `*.cluster.test.mjs`) and needs no cluster, no Okteto context and no network.
 // Safety: each task runs with a closed environment (no inherited site values, no GitHub values),

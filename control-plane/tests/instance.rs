@@ -1,8 +1,7 @@
 //! Acceptance test STORY-1.2 VAL-12 (AC-10): `GET /api/v1/instance` reports the air-gap mode from
 //! the deployment configuration, and no operation changes it.
 //!
-//! It needs no database: the mode comes from `ARMOURY_AIR_GAPPED` alone. ATDD red phase: locked at
-//! contract approval. Task T3 activates it by removing the `#[ignore]` line only.
+//! It needs no database: the mode comes from `ARMOURY_AIR_GAPPED` alone.
 
 mod blackbox;
 

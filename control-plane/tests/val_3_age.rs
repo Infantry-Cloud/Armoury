@@ -3,10 +3,6 @@
 //! in the Okteto namespace (`ARMOURY_NAMESPACE`), reaches it through `kubectl port-forward` and
 //! provides it through `DATABASE_URL`. The test belongs to the database group, so `test-rust`
 //! skips it.
-//!
-//! ATDD red phase: locked at contract approval. Task T3 adds `control-plane` to the Cargo
-//! workspace and activates this test by removing the `#[ignore]` line only (the validator
-//! treats it as a skip marker, SD-1). Any other edit needs Correct Course.
 
 use sqlx::PgPool;
 

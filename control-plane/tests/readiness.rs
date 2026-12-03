@@ -1,8 +1,7 @@
 //! Acceptance test STORY-1.2 VAL-4 (AC-3): `GET /api/v1/readyz` follows the schema version, the
 //! database and the bucket, while `GET /api/v1/healthz` stays 200.
 //!
-//! It runs in the `test-db` gate step against the digest-pinned AGE Pod. ATDD red phase: locked at
-//! contract approval. Tasks T2 and T3 activate it by removing the `#[ignore]` line only.
+//! It runs in the `test-db` gate step against the digest-pinned AGE Pod.
 
 mod blackbox;
 

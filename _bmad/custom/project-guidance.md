@@ -4,20 +4,12 @@ Full operating guidance retained from project-context.md. Read it when running o
 reassessing AR, or auditing/changing guardrail design. Universal invariants stay in
 project-context.md; this reference does not replace the specific workflow manuals.
 
-## Story contracts
+## Story lifecycle
 
-Every tracked BMad story has one authoritative acceptance contract: the `## Acceptance Contract`
-inside its `bmad-build` spec's frozen block. Before implementation, it defines stable `AC-*`
-acceptance obligations and `VAL-*` mechanical/manual validation obligations, obtains explicit
-product and Test Architect (BMad TEA module) approval, and seals the normative section with a
-digest. Development may append evidence but must not silently change approved intent, scope,
-risk, acceptance behavior, or validation oracles; semantic changes go through Correct Course,
-revision, and reapproval. QA independently consumes the same contract and traces
-AC -> VAL -> evidence. Follow `_bmad/custom/story-contract.md`; prompts are soft policy, while
-the contract validator, actual tests, and protected CI/repository gates provide mechanical
-enforcement. During Agent Readiness, wire draft/approved/delivered validation at the appropriate
-lifecycle points into the target project's aggregate local check and required CI/repository
-controls; never claim the TOML hooks alone are hard gates.
+Every story follows `_bmad/custom/story-lifecycle.md`: the acceptance criteria in `epics.md` are the
+source of truth, Build writes the code and its tests together, and the story is done after its
+review and a green CI `ci-gate`. High-risk stories add ATDD before the code and a fresh-session
+Code Review after it. There is no Acceptance Contract, validator, locked test or evidence ledger.
 
 ## Linear project workflow
 
@@ -26,7 +18,7 @@ planning steps, create/reuse its Linear Project, and publish those step tickets 
 work starts. Follow `_bmad/custom/linear-workflow.md`: approved epics/stories and Build
 execution tasks go into the same Project as they are agreed, with durable identities
 under `_bmad/linear/`. Do not invent optional steps, confuse publishing with approval,
-mark Build output delivered, or import tracker edits as changes to a frozen contract.
+or import tracker edits as local decisions.
 
 ## Version control (jj)
 
@@ -35,20 +27,12 @@ Follow `_bmad/custom/jj-vcs.md`: agents run `jj new` and `jj describe` to give e
 (planning, ATDD, implementation, review) its own described change, and may set and push any
 bookmark except `main`, forward only; `main` and history edits stay with the user. If the
 workspace is not a jj workspace, stop and ask rather than falling back to git or initialising jj.
-A story contract's approval is its own sealed jj change, and the validator checks the contract
-against that recorded version (story-contract.md, "Approval change (jj)").
 
 ## Guardrail Steward
 
-The guardrails above exist to make agents effective, not to slow delivery. Vera, the Guardrail
-Steward (`bmad-agent-steward`), checks that they still serve that purpose. Code Review hands
-every reviewed story to her: she analyses whether the guardrails helped or hindered it (her
-read-only scan is one input, not the verdict) and discusses any concern with the user. The
-retrospective runs the scan project-wide. When a contract, locked test, edit guard or CI check blocks legitimate
-work, stop and bring in the steward instead of working around it: she diagnoses the cause with
-the user, routes requirement or test problems to Correct Course or TEA, and adjusts a mechanism
-only on the user's explicit decision, re-proven and recorded under `## Steward Decisions` in
-`docs/agent-readiness.md`.
+Vera, the Guardrail Steward (`bmad-agent-steward`), runs Agent Readiness and audits the gate only
+when Daniel asks. She adjusts a mechanism only on his explicit decision, recorded under
+`## Steward Decisions` in `docs/agent-readiness.md`.
 
 ## Methodology & structure — established per project, NOT baked in
 

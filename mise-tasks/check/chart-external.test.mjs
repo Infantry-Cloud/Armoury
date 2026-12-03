@@ -1,5 +1,5 @@
 // Chart render tests for the external storage settings and the IPv4 egress rules they produce.
-// Not acceptance tests: they extend the locked chart tests with the settings those leave out.
+// Not acceptance tests: they extend the chart tests with the settings those leave out.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';

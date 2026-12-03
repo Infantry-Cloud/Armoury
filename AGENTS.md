@@ -1,7 +1,8 @@
 # AGENTS.md
 
 Rules for every coding agent working in this repository. `project-context.md` holds the universal
-ethos; `docs/agent-readiness.md` holds the gate, CI design and decisions (D1-D14).
+ethos; `_bmad/custom/story-lifecycle.md` holds the story lifecycle; `docs/agent-readiness.md` holds
+the decisions (D1-D14) and the CI design.
 
 ## Layout
 
@@ -54,8 +55,10 @@ the images, deploys the chart into your namespace and runs the control plane wit
 on `localhost:8080`. Verify each change against that deployment and with `mise run check`.
 If the loop is unhealthy, fix it before writing code.
 
-- `mise run check` is the handoff gate (fast tier, then cluster tier). `mise run check:fast` is
-  for iteration only.
+- `mise run check` is the handoff gate: the fast product checks and `api`. `mise run check:fast`
+  needs no cluster. CI runs the cluster tests, CodeQL and e2e; run `mise run check:<step>` yourself
+  when you change that area (for example `check:test-db`, `check:test-tasks`).
+- Tests are ordinary code, written with the code. No story contract, locked test or evidence file.
 - `mise run e2e` runs the Playwright smoke test against `localhost:8080`.
 
 ## Explicit context (D3)
@@ -78,3 +81,6 @@ Use jj, never git. Agents run `jj new` and `jj describe`, and may set and push a
 `main` (forward moves only, no force or deletes; see `_bmad/custom/jj-vcs.md`). Only the user moves or
 pushes `main`. Push with `jj push --bookmark <name>`: jj has no hooks, so this alias (README "Init")
 runs the fast checks first. There is no `CLAUDE.md`; this file is the agent context.
+
+`_bmad/custom/` and `project-context.md` are project-local: never run `bmad-customisations/sync.sh`
+on this repository (`docs/linear-integration.md`).

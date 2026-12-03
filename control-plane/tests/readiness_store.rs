@@ -22,14 +22,14 @@ fn not_ready_message(server: &Server) -> TestResult<String> {
 }
 
 fn assert_no_address(message: &str, settings: &Settings) {
-    for secret_place in [
+    for address in [
         settings.db_host.as_str(),
         &settings.db_port.to_string(),
         settings.s3_endpoint.as_str(),
     ] {
         assert!(
-            !message.contains(secret_place),
-            "the public message holds {secret_place}: {message}"
+            !message.contains(address),
+            "the public message holds {address}: {message}"
         );
     }
 }

@@ -1,8 +1,7 @@
 //! Acceptance tests STORY-1.2 VAL-2, VAL-3 (AC-2) and VAL-9 (AC-7): `armoury migrate` as a black box.
 //!
 //! They run in the `test-db` gate step against the digest-pinned AGE Pod (`DATABASE_URL` is its
-//! superuser). ATDD red phase: locked at contract approval. Tasks T1 and T2 activate each test by
-//! removing its `#[ignore]` line only; any other edit needs Correct Course.
+//! superuser).
 
 mod blackbox;
 

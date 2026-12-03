@@ -1,0 +1,60 @@
+# Story lifecycle
+
+The lean lifecycle for every Armoury story. It replaced the Acceptance Contract standard on
+2026-12-03 (`_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-03-lean-reset.md`).
+
+The acceptance criteria (ACs) in `epics.md` are the source of truth. The Build spec
+(`spec-<story_key>.md`) copies them and adds a plan. A spec has no Acceptance Contract, no VAL
+table, no digest, no approval change and no locked tests.
+
+## Steps
+
+1. **Plan** (`bmad-build`, steps 1 and 2). Build writes the stock spec: intent, ACs, code map and
+   tasks. Daniel approves at CHECKPOINT 1. Linear: publish the tasks, story to In Progress.
+2. **ATDD, high-risk stories only** (`bmad-testarch-atdd`). A separate session writes failing
+   acceptance tests from the ACs before the code, then Build resumes with the spec path.
+3. **Build** (`bmad-build`, steps 3 to 5). Write the code and its tests together. Build runs its
+   review layers on the diff, including the Acceptance Auditor, and fixes the findings. Then run
+   `mise run check` and verify the behaviour against `mise run dev`. Linear: In Review.
+4. **Code review, high-risk stories only** (`bmad-code-review`). A fresh session reviews the full
+   story range against the ACs. Fix the findings and run `mise run check` again.
+5. **Done.** Push the bookmark with `jj push --bookmark <name>` when Daniel asks or agrees. When
+   the CI `ci-gate` job is green for that commit, set the story to `done` in `sprint-status.yaml`
+   and in Linear, with an activity note (CI run, review result, deferred items).
+
+For a story that is not high risk, the Build review layers are the story's one code review.
+Daniel can ask for `bmad-code-review`, `bmad-testarch-test-review` or `bmad-testarch-trace` on any
+story.
+
+## High-risk stories
+
+A story is high risk when it implements authentication, authorisation, cryptographic identity or
+signing, or tamper evidence. Known now: 1.3 (bootstrap-admin sign-in), 1.4 (OIDC and roles), 2.1
+(evidence ledger), 3.1 (agent mTLS). For any other story that the rule can cover, ask Daniel at
+CHECKPOINT 1 and record the answer in the spec.
+
+## Tests
+
+- Follow `project-context.md`: one runnable check for each piece of non-trivial logic, at the
+  cheapest level that can fail. Do not write a test for a trivial line.
+- Tests are ordinary code. Correct a wrong test, including an ATDD test, and record the reason in
+  the spec Change Log. Never delete or weaken a test only to make it pass.
+- Do not add VAL IDs, test-name conventions or evidence files for a story.
+
+## Changes after plan approval
+
+- A change inside the story's ACs or plan: edit the spec and add one line to its Change Log.
+- A change to scope, to the ACs in `epics.md`, or to the PRD, architecture or UX: run
+  `bmad-correct-course` first. The higher-level artifact changes before the story does.
+
+## Gate and CI
+
+- `mise run check` is the handoff gate. It needs the Okteto context for its `api` step only.
+- CI (`ci.yml`) runs the fast tier, `ci:cluster`, `ci:codeql` and `ci:e2e`. Run
+  `mise run check:<step>` yourself when a story changes that area, for example `check:test-db`.
+- A red check is a defect to fix. Never skip a step or weaken a check to finish a story.
+
+## Specs written before 2026-12-03
+
+The Story 1.1 and 1.2 specs keep their Acceptance Contract, Contract Approval and Delivery
+Evidence sections as history. Nothing validates them. Their tests are ordinary tests now.

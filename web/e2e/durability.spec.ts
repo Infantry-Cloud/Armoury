@@ -1,6 +1,5 @@
 // Acceptance test STORY-1.2 VAL-10 (AC-8, NFR10): a row in Postgres and an object in the bucket survive
 // the deletion of the control-plane, Postgres and SeaweedFS Pods.
-// ATDD red phase: locked at contract approval. Task T8 activates it by removing `.skip` only.
 // Destructive: it deletes Pods, so it refuses every namespace except armoury-ci-* and pr-<n>.
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';

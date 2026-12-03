@@ -88,9 +88,10 @@ NEW: a short `_bmad/custom/story-lifecycle.md` (about 40 lines):
 2. **ATDD, high-risk stories only** (`bmad-testarch-atdd`): a separate agent writes failing acceptance
    tests from the ACs before the code. The tests are not locked: the developer agent corrects a wrong
    test and records the reason in the spec Change Log.
-3. **Build**: write the code and tests together. Run `mise run check` and verify with `mise run dev`.
-4. **Review** (`bmad-code-review`): one independent review checks the diff against the ACs.
-   Fix the findings and run `mise run check` again.
+3. **Build**: write the code and tests together. Build runs its review layers on the diff, with an
+   Acceptance Auditor layer that checks the ACs. Run `mise run check` and verify with `mise run dev`.
+4. **Code review, high-risk stories only** (`bmad-code-review`): a fresh session reviews the story
+   against the ACs. For other stories, the Build review layers are the one code review (section 6).
 5. **Done**: push the bookmark. Mark the story done when CI `ci-gate` is green.
    Linear: Done, with an activity note (CI run link, review summary).
 
@@ -197,3 +198,18 @@ The working copy holds the open code-review fixes (spec, chart, `blob`, `migrate
   - `rg -l story-contract _bmad/custom .pi AGENTS.md project-context.md` returns no live reference.
   - Story 1.3 (bootstrap-admin sign-in, high risk) goes from plan through ATDD to Done without a
     contract revision. Story 1.5 (not high risk) goes from plan to Done in one session.
+
+## 6. Changes made during implementation
+
+- **One review.** Stock `bmad-build` already reviews the diff with three context-free reviewers.
+  A mandatory `bmad-code-review` after it is a second review of the same diff (Story 1.2 had both,
+  plus a TEA test review). The Build review layers are now the one review for a normal story.
+  High-risk stories also get `bmad-code-review` in a fresh session.
+- **Scripts.** The usage check found no user of `jj_wiring.py` or `install_linear.py` (both serve
+  `sync.sh`), so they are deleted. `linear_reconcile.py` and its tests stay.
+- **Vera.** Her skill ran `steward_scan.py` at activation. The scan and the HC, RV and BG menu
+  items are removed. AR, FA and SK stay, on request.
+- **Test comments.** The line "ATDD red phase: locked at contract approval" is removed from 20 test
+  files, because the tests are ordinary code now.
+- **Ruleset copy.** `.github/rulesets/main.json` stays as a copy of the GitHub `main` ruleset. No
+  job compares them now.

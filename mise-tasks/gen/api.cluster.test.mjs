@@ -1,6 +1,5 @@
 // Acceptance test STORY-1.1 VAL-7 (AC-6): gen:api is repeatable, needs no Java and no local
 // container runtime, runs no VCS command, and the `api` drift step names an edited generated file.
-// ATDD red phase: locked at contract approval. Task T4 activates it by removing `.skip` only.
 // Runs in the cluster-tier `test-tasks-cluster` gate step (node:test over
 // `mise-tasks/**/*.cluster.test.mjs`). It needs a working Okteto context: the mise environment
 // provides `okteto`, Node and the site values (ARMOURY_OKTETO_CONTEXT, ARMOURY_NAMESPACE).

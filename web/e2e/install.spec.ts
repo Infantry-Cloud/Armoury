@@ -1,6 +1,5 @@
 // Acceptance tests STORY-1.2 VAL-1 (AC-1, AC-12) and VAL-11 (AC-9): the installed chart is ready with
 // bundled storage, and the web app and the API share one origin.
-// ATDD red phase: locked at contract approval. Task T8 activates each test by removing `.skip` only.
 // Both tests only read, so `mise run e2e` runs them against the `mise run dev` deployment too.
 import { expect, test } from '@playwright/test';
 import {

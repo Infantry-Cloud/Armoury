@@ -6,6 +6,12 @@ each loop works. Owner: Daniel (decisions), Vera (mechanisms), Murat (validation
 
 ## Status
 
+> **Lean delivery reset, 2026-12-03 (SD-18).** Story contracts, the contract validator, locked tests,
+> the edit guard, the `contracts`, `readiness` and `ruleset` CI jobs and the scorer are removed.
+> The sections below that describe them (Contract CI Wiring, SD-1, SD-3, SD-6, SD-7, SD-15, loops
+> that name `contracts`) are history. The current rules are in `_bmad/custom/story-lifecycle.md`,
+> `AGENTS.md` and the README. AR and Vera run only when Daniel asks.
+
 - Status: ready (2026-12-02, Daniel, SD-12)
 - Phase: 3 of 3 complete. Built: items 1-7. Rehearsed: L2, L4, L5, L9, L10, L13 (local and CI), L16;
   scorer in CI (item 7); fresh-clone Pi discovery confirmed; CI latency budget accepted (SD-11).
@@ -133,8 +139,9 @@ of that user's permissions. Nothing here is sandboxed. A devcontainer was offere
 
 ## Aggregate gate
 
-`mise run check` is the handoff gate, locally and on ARC. It runs these steps in order, fails fast
-and prints the failing step name. Story 1.1 builds the product steps; phase 3 adds the rest.
+`mise run check` is the handoff gate on the workstation: `pins`, `workflows`, `lob`, `secrets`,
+`rust`, `test-rust`, `web`, `chart`, `api` (SD-18). `ci:cluster` runs every step in the table on
+ARC. Each runner fails fast and prints the failing step name.
 
 | Tier | Step (`mise-tasks/check/...`) | Purpose |
 | --- | --- | --- |
@@ -151,10 +158,9 @@ and prints the failing step name. Story 1.1 builds the product steps; phase 3 ad
 | cluster | `test-db` | `cargo nextest run --profile ci-db`, database group, against a run-unique AGE Pod |
 | cluster | `test-tasks-cluster` | node:test over `'mise-tasks/**/*.cluster.test.mjs'`, task tests that need Okteto (VAL-7) |
 | cluster | `codeql` | CodeQL CLI database create and analyze for Rust, JS/TS and Actions; runs on the local codebase |
-| both | `contracts` | Contract validator at the phase each spec has reached (`validate`, no JUnit). CI results are checked by `ci:contracts` (Contract CI Wiring) |
 
-`mise run check:fast` runs only the fast tier. It is for iteration and the fork-PR CI tier,
-never for handoff. `mise run e2e` runs Playwright against an Okteto deployment.
+`mise run check:fast` runs only the fast tier. It is for iteration, the push gate and the
+fork-PR CI tier. `mise run e2e` runs Playwright against an Okteto deployment.
 `mise run renovate` is a task, not a gate step: it is always a token-free dry run. The Mend
 Renovate GitHub App, installed outside this repository, opens the update pull requests (r3).
 
@@ -240,6 +246,8 @@ Enforcement levels: hard, warning, context, manual. "Trigger" lists the agent-fa
 
 ## Contract CI Wiring
 
+Superseded by SD-18 (2026-12-03): no VAL IDs, no `ci:contracts`. Kept as history.
+
 Every mechanical VAL-* is planned as `path::test name` and carries its VAL ID in the test name or
 a reporter tag. JUnit reports go outside the workspace (`$RUNNER_TEMP` in CI,
 `$TMPDIR/armoury-check/` locally). Each step writes its own report file, so no report
@@ -286,21 +294,17 @@ overwrites another. Every mechanical VAL must appear in a report that reaches `c
 | Workflow | Job | Runner | Events | Runs |
 | --- | --- | --- | --- | --- |
 | `ci.yml` | `fast` | `ubuntu-24.04` (hosted) | push to `develop`, all PRs | `mise run ci:fast` (`check:fast`) |
-| `ci.yml` | `cluster` | ARC scale set | push; same-repo PRs | `mise run ci:cluster` (`check` all tiers incl. `api`, `test-tasks-cluster` and `codeql`); uploads its JUnit reports |
-| `ci.yml` | `codeql` | ARC scale set | push; same-repo PRs | `mise run ci:codeql` (the `codeql` step, in parallel; `cluster` sets `ARMOURY_CODEQL_SEPARATE_JOB=true`, which `check` honours only in GitHub Actions) |
-| `ci.yml` | `e2e` | ARC scale set | push; same-repo PRs | `mise run ci:e2e` (Okteto preview `pr-<n>` or a fresh `armoury-ci-*` namespace, `okteto test`); uploads `e2e.xml` |
-| `ci.yml` | `readiness` | `ubuntu-24.04` (hosted) | push to `develop`, all PRs | `mise run ci:readiness` (scorer, warning only, L19) |
-| `ci.yml` | `ruleset` | `ubuntu-24.04` (hosted) | push to `develop`, all PRs | `mise run ci:ruleset`: fails unless the GitHub `main` ruleset equals `.github/rulesets/main.json` (SD-15) |
-| `ci.yml` | `contracts` | hosted | push; same-repo PRs; needs `cluster`, `e2e` | Downloads the reports; `mise run ci:contracts` (SD-6) |
-| `ci.yml` | `ci-gate` | hosted | always (`if: always()`) | Fails unless `fast`, `readiness`, `ruleset`, `cluster`, `codeql`, `e2e` and `contracts` all succeeded (skipped or cancelled counts as failure) |
+| `ci.yml` | `cluster` | ARC scale set | push; same-repo PRs | `mise run ci:cluster` (the fast tier, then `api`, `test-db`, `test-tasks-cluster` and `codeql`) |
+| `ci.yml` | `codeql` | ARC scale set | push; same-repo PRs | `mise run ci:codeql` (the `codeql` step, in parallel; `cluster` sets `ARMOURY_CODEQL_SEPARATE_JOB=true`, which `ci:cluster` honours only in GitHub Actions) |
+| `ci.yml` | `e2e` | ARC scale set | push; same-repo PRs | `mise run ci:e2e` (Okteto preview `pr-<n>` or a fresh `armoury-ci-*` namespace, `okteto test`) |
+| `ci.yml` | `ci-gate` | hosted | always (`if: always()`) | Fails unless `fast`, `cluster`, `codeql` and `e2e` all succeeded (skipped or cancelled counts as failure) |
 | `build.yml` | `build` | ARC | push | `mise run ci:build` (`okteto build`, chart package); image digests as job outputs |
 | `build.yml` | `publish` | ARC | push to `main`; needs `build` | `mise run ci:publish`: waits for a green `ci-gate` check run (GitHub Actions) on the same commit, then `crane` copy to GHCR by digest; only job with `packages: write` (and `checks: read`) |
 | `preview-cleanup.yml` | `preview-destroy` | ARC | same-repo PR closed | `mise run ci:preview-destroy` |
 
 All workflows set top-level `permissions: contents: read`. Only the `main` image push job gets
 `packages: write`. Actions are pinned by 40-character SHA. The `main` ruleset requires `ci-gate`.
-No workflow holds check, scan or build logic: each job installs mise and calls one task (D14);
-the only other steps move JUnit reports between jobs (D14 amendment, SD-6).
+No workflow holds check, scan or build logic: each job installs mise and calls one task (D14).
 
 ## Project agent surface
 
@@ -651,6 +655,26 @@ deterministic check for it at the next RV.
   `main` (record it here).
 - Revisit: if pull requests merge into `main` with merge commits, or if CI time is still a problem
   (options B and C).
+
+### SD-18: Lean delivery reset (2026-12-03)
+
+- Trigger: Daniel: development is far too slow; after four weeks, 1 of 79 stories was done and no
+  feature was visible. Evidence and measurements:
+  `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-03-lean-reset.md`.
+- Decision (Daniel): replace the Acceptance Contract lifecycle with `_bmad/custom/story-lifecycle.md`.
+  ATDD runs before the code for high-risk stories only, and its tests are not locked. Keep full
+  Linear tracking. Stop the `bmad-customisations` sync for Armoury.
+- Changed: removed `validate_story_contract.py`, `contract-guard.ts`, `check:contracts`,
+  `ci:contracts`, `ci:junit-contract`, `ci:readiness`, `ci:ruleset` and the scorer pin. `mise run
+  check` keeps the fast product steps and `api`; `ci:cluster` keeps every step. The BMAD overrides
+  in `_bmad/custom/` are rewritten for the lean lifecycle.
+- Kept: jj rules, exact pins, LoB and clippy rules, `readiness-enforce.ts` (R1, R20, AGENTS), the
+  push gate, `ci-gate` on `main`, CodeQL, e2e.
+- Gives up: mechanical proof that each acceptance criterion has a passing test in CI; protection of
+  a test against an agent that weakens it (the review layers and CI are the remaining defence);
+  the drift check between the GitHub `main` ruleset and `.github/rulesets/main.json`.
+- Re-proof: `mise run check` and `mise run check:test-tasks` pass after the change (2026-12-03).
+- Revisit: after Epic 1, in its retrospective: escaped defects, weakened tests, and story time.
 
 ## Open items
 

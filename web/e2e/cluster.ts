@@ -1,5 +1,4 @@
 // Reads cluster state for the STORY-1.2 e2e specs through `kubectl`, with an explicit target (D3).
-// ATDD red phase: locked at contract approval together with the specs that use it.
 // The specs find objects by what they do (image, command, selector), not by chart-internal names.
 import { execFileSync } from 'node:child_process';
 

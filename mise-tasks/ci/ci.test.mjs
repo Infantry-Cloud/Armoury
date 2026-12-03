@@ -1,6 +1,5 @@
 // Acceptance test STORY-1.1 VAL-16 (AC-15): `mise run ci` runs `ci:fast`, `ci:cluster` and
 // `ci:e2e` in that order, stops at the first failing tier, exits non-zero and names that tier.
-// ATDD red phase: locked at contract approval. Task T10 activates it by removing `.skip` only.
 // Runs in the fast-tier `test-tasks` gate step and needs no cluster: a `mise` shim first on PATH
 // records each call and exits 1 for the tier named by VAL_16_FAIL, 0 otherwise.
 // Interface under test: `mise-tasks/ci/_default` runs as a plain executable and calls exactly

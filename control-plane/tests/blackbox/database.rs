@@ -1,7 +1,6 @@
 //! The databases and logins of the STORY-1.2 acceptance tests, with the rights of AC-7.
 //!
-//! ATDD red phase: locked at contract approval. `Database::create` is the rights list that the
-//! chart documentation must match (VAL-15).
+//! `Database::create` is the rights list that the chart documentation must match (VAL-15).
 
 use sqlx::{
     AssertSqlSafe, ConnectOptions, PgConnection, PgPool, postgres::PgConnectOptions, query as sql,

@@ -12,4 +12,4 @@ activation_steps_append = [
   "Register Linear Activation from linear-workflow.md once the spec intent and target are known; preserve distinct stable IDs for multiple agreed specs.",
 ]
 
-on_complete = "Follow Linear Planning completion for bmad-spec and this target SPEC: unresolved gaps or unaccepted output do not close its planning issue. Link the accepted artifact without treating it as a substitute for a Build Acceptance Contract."
+on_complete = "Follow Linear Planning completion for bmad-spec and this target SPEC: unresolved gaps or unaccepted output do not close its planning issue. Link the accepted artifact; it does not replace a story's Build spec."

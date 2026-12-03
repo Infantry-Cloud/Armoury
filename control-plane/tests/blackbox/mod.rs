@@ -1,7 +1,6 @@
 //! Runs the built `armoury` binary as a black box for the STORY-1.2 acceptance tests.
 //!
-//! ATDD red phase: locked at contract approval together with the tests that use it. The tests
-//! set only the `ARMOURY_*` variables below, so these names are the binary's configuration.
+//! The tests set only the `ARMOURY_*` variables below, so these names are the binary's configuration.
 // NOTE: each test binary uses a different part of this module.
 #![allow(dead_code)]
 

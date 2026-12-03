@@ -1,4 +1,4 @@
-// AC-2: `check/pins` also rejects the Cargo, Okteto and COPY --from forms that VAL-5 (locked) does not list.
+// AC-2: `check/pins` also rejects the Cargo, Okteto and COPY --from forms that VAL-5 does not list.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

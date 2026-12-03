@@ -1,5 +1,4 @@
 // Acceptance test STORY-1.1 VAL-5 (AC-2): the pin checker rejects every floating reference.
-// ATDD red phase: locked at contract approval. Task T7 activates it by removing `.skip` only.
 // Runs in the `test-tasks` gate step (node:test over `mise-tasks/`). The file is not
 // executable, so mise does not treat it as a task.
 // Interface under test: `mise-tasks/check/pins <root>` exits 0 when every reference under

@@ -2,6 +2,9 @@
 
 ## Install into a BMAD project
 
+NOTE: Armoury no longer runs `sync.sh` (lean reset, 2026-12-03): a sync restores the removed
+contract process. The steps below are kept for reference only.
+
 These are customisations, not a BMAD installer. The checked release is v6.12.2.
 Sync into a real installation (preview first):
 
@@ -60,7 +63,7 @@ stays pending and Reconcile retries it.
 
 Stories are published when their breakdown is approved. Execution tasks are
 published when Build's plan is approved, before implementation; they are not invented
-at kickoff. The contract/TEA gates still apply. Build does not mark work delivered.
+at kickoff. A story is Done only under `story-lifecycle.md`.
 
 IDs and the agreed plan live in `_bmad/linear/`, which `sync.sh` does not mirror/delete.
 Commit the secret-free manifests so teammates reuse the same binding. To backfill
@@ -77,14 +80,11 @@ Linear test workspace configured; local tests prove deployment/wiring, not remot
 ## Supported surfaces and limitations
 
 - Agent `persistent_facts` and `menu` entries; workflow `persistent_facts`,
-  `activation_steps_append`, and `on_complete`. Existing contract summaries are
-  retained. The shared AR recipe calls the same integration explicitly.
+  `activation_steps_append`, and `on_complete`. The AR recipe calls the same integration explicitly.
 - The custom kickoff skill exists because released `bmad-help` has no workflow
   customization hook. Do not invent `bmad-help.toml`/`bmad.toml` setup interceptors.
 - Native `bmad-ticket` publishing support is additive for installations that have it;
-  it is on upstream `main`, not the verified v6.12.2 release. Existing v6 Build/Code
-  Review contract overrides need a separately approved migration before implementation
-  on that newer lifecycle. No automatic migration or upgrade.
+  it is on upstream `main`, not the verified v6.12.2 release. No automatic migration or upgrade.
 - Use `/skill:bmad-linear Run the next agreed step` for module/custom planning steps
   without their own workflow callback; the wrapper checks actual output before closing.
   Released `bmad-project-context` declares but does not execute `on_complete`; its
@@ -93,7 +93,7 @@ Linear test workspace configured; local tests prove deployment/wiring, not remot
 - Agent-executed callbacks, not a webhook/daemon or a mechanical uniqueness/approval
   gate. Interrupted runs need Reconcile; concurrent publishing needs a real lock.
 - Team auto-close/Git rules and human edits can change Linear status independently.
-  Only local contract validation and protected project gates establish delivery.
+  Only the closure rules in `story-lifecycle.md` establish delivery.
 - Milestones, comments and project status updates need a Linear MCP server with
   those tools (Linear added them on 5 February 2026). If they are absent, the
   workflow keeps them pending and reports the limitation.
