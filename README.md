@@ -55,8 +55,9 @@ GitHub Actions only installs mise and runs one task per job (`.github/workflows/
 
 - `ci.yml`: `fast` (`ci:fast`, hosted, every event); `cluster` (`ci:cluster`) and `e2e`
   (`ci:e2e`; for a pull request, the Okteto preview `pr-<n>`) on ARC runners for pushes and
-  same-repository pull requests only. Pushes run `ci.yml` only on `main` and `develop`; other
-  branches get CI through their pull request. `cluster` and `e2e` upload their JUnit reports, and
+  same-repository pull requests only. Pushes run `ci.yml` only on `develop`; other
+  branches get CI through their pull request. Move `main` only to a `develop` commit whose `ci-gate`
+  has passed: the `main` ruleset needs that result, and a push to `main` runs no `ci.yml`. `cluster` and `e2e` upload their JUnit reports, and
   `codeql` (`ci:codeql`) runs the CodeQL step in parallel with `cluster`. `ruleset` (`ci:ruleset`, hosted) fails when the GitHub `main` ruleset differs from `.github/rulesets/main.json`. `contracts` (hosted)
   checks the reports against every story contract (`ci:contracts`); `ci-gate` always
   runs and fails unless every job succeeded.

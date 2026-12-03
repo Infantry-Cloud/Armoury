@@ -285,12 +285,12 @@ overwrites another. Every mechanical VAL must appear in a report that reaches `c
 
 | Workflow | Job | Runner | Events | Runs |
 | --- | --- | --- | --- | --- |
-| `ci.yml` | `fast` | `ubuntu-24.04` (hosted) | push to `main`/`develop`, all PRs | `mise run ci:fast` (`check:fast`) |
+| `ci.yml` | `fast` | `ubuntu-24.04` (hosted) | push to `develop`, all PRs | `mise run ci:fast` (`check:fast`) |
 | `ci.yml` | `cluster` | ARC scale set | push; same-repo PRs | `mise run ci:cluster` (`check` all tiers incl. `api`, `test-tasks-cluster` and `codeql`); uploads its JUnit reports |
 | `ci.yml` | `codeql` | ARC scale set | push; same-repo PRs | `mise run ci:codeql` (the `codeql` step, in parallel; `cluster` sets `ARMOURY_CODEQL_SEPARATE_JOB=true`, which `check` honours only in GitHub Actions) |
 | `ci.yml` | `e2e` | ARC scale set | push; same-repo PRs | `mise run ci:e2e` (Okteto preview `pr-<n>` or a fresh `armoury-ci-*` namespace, `okteto test`); uploads `e2e.xml` |
-| `ci.yml` | `readiness` | `ubuntu-24.04` (hosted) | push to `main`/`develop`, all PRs | `mise run ci:readiness` (scorer, warning only, L19) |
-| `ci.yml` | `ruleset` | `ubuntu-24.04` (hosted) | push to `main`/`develop`, all PRs | `mise run ci:ruleset`: fails unless the GitHub `main` ruleset equals `.github/rulesets/main.json` (SD-15) |
+| `ci.yml` | `readiness` | `ubuntu-24.04` (hosted) | push to `develop`, all PRs | `mise run ci:readiness` (scorer, warning only, L19) |
+| `ci.yml` | `ruleset` | `ubuntu-24.04` (hosted) | push to `develop`, all PRs | `mise run ci:ruleset`: fails unless the GitHub `main` ruleset equals `.github/rulesets/main.json` (SD-15) |
 | `ci.yml` | `contracts` | hosted | push; same-repo PRs; needs `cluster`, `e2e` | Downloads the reports; `mise run ci:contracts` (SD-6) |
 | `ci.yml` | `ci-gate` | hosted | always (`if: always()`) | Fails unless `fast`, `readiness`, `ruleset`, `cluster`, `codeql`, `e2e` and `contracts` all succeeded (skipped or cancelled counts as failure) |
 | `build.yml` | `build` | ARC | push | `mise run ci:build` (`okteto build`, chart package); image digests as job outputs |
@@ -627,6 +627,30 @@ deterministic check for it at the next RV.
   gaps (R2, R8), the push task checks the working copy, not the pushed revision, the report
   folder variable in `ci:contracts`, stale CodeQL rows here and in `SECURITY.md`, and the
   `jj git` commands against the STORY-1.1 Never rule.
+
+### SD-17: No second `ci.yml` run on `main` (2026-12-03)
+
+- Trigger and evidence: Daniel, after the Story 1.1 RV: "about 5 minutes working, then 30 waiting
+  for CI". Each run takes 16 to 18 min (`codeql` 15 to 17 min is the critical path; runs 46997659739,
+  46999679078, 47002384676, 47004936637). Each change ran `ci.yml` twice on the same commit: once for
+  the `develop` push and once for the `main` push.
+- Concern: the delivery speed (P5) without a weaker gate (P2, P4).
+- Options: (A) no `ci.yml` run on a `main` push; (B) lighter runs for documentation-only changes
+  (needs a Correct Course of STORY-1.1 AC-10); (C) CodeQL only on `main` and nightly (reverses
+  SD-11); (D) work during CI: agents continue with the next task while CI runs, push `develop` once
+  for each piece of work and move `main` once for each story.
+- Decision (Daniel): A and D.
+- What changed: `ci.yml` push trigger `branches: [develop]`; README; CI design rows. D is a working
+  practice (soft), not a mechanism. jj change `txpuzklw`.
+- Why the gate stays as strong: the `main` ruleset (SD-15) refuses a `main` update unless that exact
+  commit has a green `ci-gate` from GitHub Actions, and `ci:publish` waits for the same check run.
+  Run 47004936660 shows `publish` used the `ci-gate` result of the commit at once.
+- Gives up: a merge commit made on GitHub (a pull request into `main` without a fast-forward) gets
+  no `ci.yml` run of its own. Today `main` moves only by fast-forward to a `develop` commit.
+- Re-proof: `check:workflows` passes; the next `main` move must publish with no `ci.yml` run on
+  `main` (record it here).
+- Revisit: if pull requests merge into `main` with merge commits, or if CI time is still a problem
+  (options B and C).
 
 ## Open items
 
