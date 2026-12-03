@@ -1,0 +1,213 @@
+---
+title: 'Story 1.2: Install the control plane with one Helm command, durable storage included'
+type: 'feature'
+created: '2026-12-03'
+status: 'ready-for-dev'
+route: 'dispatch'
+review_loop_iteration: 0
+story_key: '1-2-install-the-control-plane-with-one-helm-command-durable-stor'
+context:
+  - '{project-root}/_bmad/custom/instructions/implementation.md'
+  - '{project-root}/project-context.md'
+  - '{project-root}/_bmad-output/implementation-artifacts/epic-1-context.md'
+  - '{project-root}/docs/agent-readiness.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Acceptance Contract
+
+- Contract ID: STORY-1.2
+- Revision: 1
+- Risk: high
+
+### Intent
+
+A SecOps engineer must get a running control plane with one `helm install` and no tickets to the platform team. Today the chart deploys only a stateless control plane. Add bundled Postgres-AGE and SeaweedFS on persistent volumes, a migration Job that prepares the schema with two separate logins, a readiness signal tied to the schema version, the River job queue proof, opt-in external database and object store, an air-gapped mode with no outbound connections, and a separate agent port. Prove install, durability, same origin and air gap against real images in `mise run ci:e2e`.
+
+### Scope
+
+- In scope: local subcharts `postgres-age` and `seaweedfs` in `charts/armoury`; umbrella values for `airGapped`, the bundled or external database and object store; generated passwords in Secrets; the `armoury migrate` subcommand and its Helm hook Job; capability modules `postgres` (pool, migration runner, AGE bootstrap, grants), `blob` (S3 client), `health` (`healthz`, `readyz`) and `instance` (`GET /api/v1/instance`); `control-plane/migrations/`; the River transactional enqueue test; the agent port Service and optional TLS-passthrough Ingress; the optional egress NetworkPolicy; chart render tests; Playwright install, durability, same-origin and air-gap specs; `okteto.yaml`, `mise-tasks/ci/e2e` and `mise-tasks/e2e` changes; README and chart documentation.
+- Out of scope: product tables (sessions 1.3, ledger and partitions 2.1); the maintenance CronJob (2.1); the River client and worker loop in the running control plane (the first story with a real job); the agent listener and mTLS (3.1); health sizes and PVC headroom (2.x); chart publication, signing and default release image digests (Epic 10); the static outbound check (10.3); HA.
+
+### Boundaries & Constraints
+
+**Always:** pin every crate (`=x.y.z`), npm package and image (by `@sha256` digest, also in chart values); follow ARCH25 (capability modules, `main.rs` wiring only, one `thiserror` enum per capability, no `unwrap`/`expect` outside tests and startup); change `api/openapi.yaml` and run `mise run gen:api`, never edit generated code; pass explicit Okteto and kube contexts and namespaces (D3); keep `mise run dev` working (PROC3); keep the locked STORY-1.1 tests passing unchanged.
+
+**Never:** `--wait`, `--atomic` or `--rollback-on-failure` in the documented install or in `okteto.yaml`; the owner password or a superuser password in the control-plane Pod; credentials in logs, Helm output (`NOTES.txt`) or the repository; an upstream third-party chart dependency; any outbound connection from the control plane except to the configured database and object store; destructive e2e specs (Pod deletion, redeploy) outside a namespace that `ci:e2e` created or the preview `pr-<n>`; `helm` against a cluster from a task (deployments go through Okteto).
+
+**Decisions (agent-owned, recorded):**
+
+- Liveness stays `GET /api/v1/healthz` (200 while serving). Readiness is a new `GET /api/v1/readyz`: 200 `{"status":"ready","schema_version":<n>}` when the database answers, the applied sqlx schema version is at least the version compiled into the binary and the configured bucket exists; otherwise 503 with the error envelope, code `not_ready`, and a message that names the failing dependency. Both are unauthenticated (Story 1.3 exempts health).
+- The air-gap mode is `GET /api/v1/instance`, which returns `{"air_gapped": <bool>}` from the deployment configuration. The API has no operation that changes it. It declares `x-armoury-role: auditor` for Story 1.4.
+- The schema version is the highest applied `sqlx` migration. The first migration creates the AGE graph `armoury`. Grants are re-applied on every `armoury migrate` run, so a replaced external application login gets its rights. No product table is created in this story.
+- `armoury migrate` runs River migrations (`riverqueue-migrate`), then `sqlx` migrations, then grants, then creates the bucket when it does not exist. It retries the first database connection for up to 10 minutes (`ARMOURY_MIGRATE_TIMEOUT`, default `10m`), then exits non-zero naming the host and the last error. The Job is a `post-install,pre-upgrade` hook with delete policy `before-hook-creation`, so a failed Job stays for inspection.
+- Bundled Postgres runs `apache/age:release_PG18_1.8.0` (digest pinned) as a StatefulSet with a PVC mounted at `/var/lib/postgresql`; its init script creates `armoury_owner` (owns database `armoury`, `CREATEDB` not granted), `armoury_app` and the AGE extension. The superuser password is in a third Secret that only the Postgres Pod reads.
+- Bundled SeaweedFS runs `chrislusf/seaweedfs:4.56` (digest pinned) as a single-node StatefulSet (`weed mini`, S3 on 8333, admin UI off) with a PVC at `/data`; its S3 keys are in a Secret.
+- Generated passwords and keys use `lookup` so `helm upgrade` keeps them. PVC defaults: Postgres 20Gi, SeaweedFS 50Gi, the cluster default StorageClass.
+- The agent port is 8443, container port name `agent`. Default Service type `LoadBalancer`; values select `NodePort` or an Ingress with TLS passthrough (class, host and annotations from values; the Service is then `ClusterIP`).
+- External database values name host, port, database, SSL mode, both login names and two existing Secrets. External object store values name endpoint, bucket, region, path style and one existing Secret. Either external block disables its bundled subchart.
+- Install, durability, same-origin and air-gap checks are Playwright specs in `web/e2e/`, run by `okteto test` inside `ci:e2e`, so their results reach the existing `e2e.xml` report (Contract CI Wiring unchanged). Specs that read Kubernetes state use the test container's namespace credentials. `mise run e2e` runs only the non-destructive specs.
+- Durability deletes the control-plane, Postgres and SeaweedFS Pods, because the data lives in the storage Pods.
+- `ci:e2e` deploys the default values, runs the install, same-origin and durability specs, then redeploys the same namespace with `airGapped: true` through `okteto deploy` and runs the air-gap specs.
+- The River proof is a database-group integration test. If it cannot pass, the queue switches to `graphile_worker` (pinned) in this story and the test proves the same behaviour.
+- The egress NetworkPolicy selects the control-plane Pods and the migration Job Pods. It allows DNS to the cluster DNS Pods, the database host and port, the object store host and port, and the rules listed in `networkPolicy.extraEgress` (for external endpoints given by address). `networkPolicy.enabled` is empty by default, which means "follow `airGapped`"; `true` or `false` overrides it.
+- The air-gap e2e spec checks egress from inside the control-plane Pod's network namespace with an ephemeral container (pinned busybox digest), so no extra Pod matches the Deployment selector.
+
+**Decisions (user, 2026-12-03):**
+
+- OQ-1 → The README documents the future published one-liner `helm install armoury oci://ghcr.io/infantry-cloud/charts/armoury --namespace armoury --create-namespace` and states that it works from the first release (Epic 10). The install test proves the same chart with only the image references set by Okteto.
+- OQ-2 → The chart ships an optional egress NetworkPolicy that is on by default when `airGapped` is true. The proof uses the dev cluster's NetworkPolicy enforcement, which Daniel enabled on 2026-12-03 (see Assumptions).
+- Spec size → Daniel kept the full spec (about 7,500 tokens) and all goals of the epics story.
+
+### Sources
+
+- [Source: _bmad-output/planning-artifacts/epics.md#Story 1.2: Install the control plane with one Helm command, durable storage included]
+- [Source: _bmad-output/planning-artifacts/epics.md#ARCH2, ARCH3, ARCH4, ARCH5, ARCH8, ARCH19, ARCH22, ARCH34, PROC2, NFR4, NFR10]
+- [Source: _bmad-output/planning-artifacts/architecture.md#Data boundary (line 482); #Complete Project Directory Structure; #Implementation Patterns]
+- [Source: _bmad-output/implementation-artifacts/epic-1-context.md]
+- [Source: docs/agent-readiness.md#Aggregate gate; #Contract CI Wiring; D3]
+
+### Assumptions and Dependencies
+
+- The STORY-1.1 gate, Okteto dev loop and `ci:e2e` work (Story 1.1 done).
+- Okteto namespaces of the dev cluster get dynamically provisioned ReadWriteOnce volumes from the default StorageClass (`ceph-rbd`; probe PVC bound and written on 2026-12-03).
+- `okteto test` containers carry Kubernetes credentials for their namespace (Okteto documentation).
+- The dev cluster enforces NetworkPolicy: the vCluster syncs its policies to the host's Cilium (`sync.toHost.networkPolicies`, IaC `stacks/deploy/dev/vcluster-k8s.yaml`, applied by Daniel on 2026-12-03). On 2026-12-03 a Pod selected by a deny-all egress policy could not reach `1.1.1.1`, and an unselected Pod could (probe namespace created and deleted).
+- crates.io, npmjs, Docker Hub and the Okteto Registry are reachable during development and CI.
+
+### Acceptance Criteria
+
+- AC-1 [P0]: Given a fresh namespace and default values (only the image references set from the build), when the chart is installed with one `helm upgrade --install` without `--wait` or `--atomic`, then the control plane, the bundled Postgres-AGE and the bundled SeaweedFS start, both storage Pods use bound PersistentVolumeClaims, the migration Job succeeds, and the control plane reports ready on `GET /api/v1/readyz` without a second command.
+- AC-2 [P0]: Given the migration Job, when it runs as `armoury_owner`, then it applies River migrations, then `sqlx` migrations, creates the AGE graph `armoury`, grants `armoury_app` its rights and creates the bucket if absent, in that order; a second run changes nothing and exits 0; `armoury_app` owns no schema or table and cannot create one; with the database unreachable it retries until its timeout (default 10 minutes), then exits non-zero naming the host; no password appears in its output.
+- AC-3 [P0]: Given the control plane running as `armoury_app`, when `GET /api/v1/readyz` is called before the schema version reaches the compiled version, or while the database or bucket is unreachable, then it returns 503 with the error envelope, code `not_ready` and a message naming the dependency; once all three are ready it returns 200 with the schema version; `GET /api/v1/healthz` returns 200 throughout; the chart's readiness probe uses `readyz` and the liveness probe uses `healthz`.
+- AC-4 [P0]: Given the bundled database, when the chart renders, then it creates both logins and the AGE extension, the owner and application passwords are in two separate Secrets, the control-plane Pod references only the application Secret, the migration Job references the owner Secret, the bundled images are `apache/age:release_PG18_1.8.0` and `chrislusf/seaweedfs:4.56` pinned by digest, and every rendered image carries `@sha256:`.
+- AC-5 [P0]: Given the River queue (`riverqueue =0.5.0`), when a test enqueues a job inside a database transaction and commits, then a worker runs it; when a job is enqueued in a transaction that rolls back, then it never runs within the observation window that saw the committed job run. If this cannot pass, the queue is `graphile_worker` and the same test passes.
+- AC-6 [P0]: Given values for an external Postgres-AGE and an external S3 endpoint, when the chart renders, then no bundled Postgres or SeaweedFS object (StatefulSet, Service, PVC, Secret) is rendered, and the control plane and the migration Job read the external host, endpoint and the named existing Secrets.
+- AC-7 [P0]: Given an external database with two logins and the AGE extension installed by an administrator, when `armoury migrate` runs with an owner login that has exactly the rights the chart documentation lists, then it succeeds; when one listed precondition is missing (owner cannot create schemas, AGE extension absent, application login absent), then it exits non-zero with a message naming that precondition.
+- AC-8 [P0]: Given a running install with a marker row stored in Postgres and a marker object stored in the bucket, when the control-plane, Postgres and SeaweedFS Pods are deleted and rescheduled, then the control plane reports ready again and both markers read back unchanged (NFR10).
+- AC-9 [P0]: Given the running control plane, when a browser requests `/`, then it receives the SPA, and `/api/v1/healthz` and `/api/v1/instance` answer from the same origin.
+- AC-10 [P0]: Given an install with `airGapped: true`, when the control plane runs and serves requests, then the chart renders an egress NetworkPolicy for the control-plane and migration Job Pods that allows only DNS, the configured database and object store and the values-listed extra rules, the control plane reports ready under that policy, any other outbound connection from the control-plane Pod fails, and `GET /api/v1/instance` returns `{"air_gapped": true}`; with default values no policy renders and `instance` returns `false`; `networkPolicy.enabled` overrides the default in both modes; no API operation changes the mode (NFR4).
+- AC-11 [P1]: Given the chart values, when the chart renders, then the control plane exposes a separate agent port 8443 through its own Service, `LoadBalancer` by default, `NodePort` when selected, or a `ClusterIP` Service with an Ingress for TLS passthrough when selected; the chart documentation states that an Ingress that ends TLS is not supported for the agent port because the control plane ends mTLS itself (listener in Story 3.1).
+- AC-12 [P1]: Given `mise run ci:e2e`, when it runs, then it deploys the built images into a fresh namespace (or the `pr-<n>` preview), runs the install, same-origin, durability and air-gap specs there, and deletes the namespace afterwards; `mise run e2e` against `ARMOURY_NAMESPACE` runs no destructive spec.
+- AC-13 [P1]: Given the README and the chart documentation, when a reader follows them, then they show the one-line install without `--wait` or `--atomic`, every value named in AC-6, AC-10 and AC-11 with its default, that the NetworkPolicy needs a CNI that enforces egress policies, and the exact external database rights confirmed by AC-7.
+
+### Validation Design
+
+| VAL ID | Covers | Method | Level | Planned check or procedure | Expected evidence | Owner | Manual reason |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| VAL-1 | AC-1, AC-12 | mechanical | e2e | `web/e2e/install.spec.ts::fresh install is ready with bundled storage @VAL-1` | In the `ci:e2e` namespace: `readyz` returns 200; the Postgres and SeaweedFS StatefulSets are ready with Bound PVCs; the migration Job has succeeded; `e2e.xml` carries the result | Dev | - |
+| VAL-2 | AC-2 | mechanical | integration | `control-plane/tests/migrate.rs::val_2_migrate_prepares_the_database_once` | `#[sqlx::test]` in `test-db`: after `migrate` as a run-unique owner role, River tables, `_sqlx_migrations` and graph `armoury` exist; the app role can connect and read the schema version; the app role owns nothing and `CREATE SCHEMA`/`CREATE TABLE` fail for it; a second run exits 0 with no new migration | Dev | - |
+| VAL-3 | AC-2 | mechanical | integration | `control-plane/tests/migrate.rs::val_3_migrate_retries_then_names_the_host` | With an unreachable address and a 3-second timeout, `migrate` retries more than once, fails naming the host, and its captured output does not contain the password | Dev | - |
+| VAL-4 | AC-3 | mechanical | integration | `control-plane/tests/readiness.rs::val_4_readyz_follows_the_schema_version` | With a local stub S3 endpoint that answers the bucket check: before `migrate`, `readyz` 503 with code `not_ready` naming the schema; after, 200 with the version; with the pool pointed at a closed port, 503 naming the database; with the stub answering 404 for the bucket, 503 naming the bucket; `healthz` 200 in every case | Dev | - |
+| VAL-5 | AC-5 | mechanical | integration | `control-plane/tests/queue.rs::val_5_committed_jobs_run_and_rolled_back_jobs_never_run` | Committed job runs once; the rolled-back job never runs while the committed job is observed running and for 5 seconds after | Dev | - |
+| VAL-6 | AC-4, AC-3 | mechanical | analysis | `mise-tasks/check/chart.test.mjs::VAL-6 bundled install separates the logins and pins every image` | `helm template` with default values: two login Secrets plus the superuser and S3 Secrets; the control-plane Pod spec references only the application Secret; the Job references the owner Secret and carries the hook annotations; probes use `readyz` and `healthz`; every `image:` has `@sha256:`; both PVC templates have the default sizes | Dev | - |
+| VAL-7 | AC-6 | mechanical | analysis | `mise-tasks/check/chart.test.mjs::VAL-7 external values render no bundled storage` | `helm template` with external values: no object from `postgres-age` or `seaweedfs`; control-plane and Job environment name the external host, endpoint and the given Secret names | Dev | - |
+| VAL-8 | AC-11 | mechanical | analysis | `mise-tasks/check/chart.test.mjs::VAL-8 agent port has its own Service in each exposure mode` | Default: a separate `LoadBalancer` Service on 8443 to port `agent`; `NodePort` when selected; Ingress mode: `ClusterIP` Service plus an Ingress with the given class, host and annotations; the main Service is unchanged | Dev | - |
+| VAL-9 | AC-7 | mechanical | integration | `control-plane/tests/migrate.rs::val_9_external_owner_needs_exactly_the_documented_rights` | An owner role created with exactly the documented rights migrates successfully; three variants, each missing one precondition, fail with a message naming it | Dev | - |
+| VAL-10 | AC-8 | mechanical | e2e | `web/e2e/durability.spec.ts::stored data survives pod deletion @VAL-10` | The spec writes a marker row and a marker object, deletes the three Pods by name, waits for `readyz` 200 and reads both markers back; it refuses to run outside an `armoury-ci-` or `pr-` namespace | Dev | - |
+| VAL-11 | AC-9 | mechanical | e2e | `web/e2e/install.spec.ts::serves the web app and the API from one origin @VAL-11` | `/` returns the SPA HTML; `/api/v1/healthz` and `/api/v1/instance` return JSON from the same base URL | Dev | - |
+| VAL-12 | AC-10 | mechanical | integration | `control-plane/tests/instance.rs::val_12_instance_reports_the_air_gap_mode_read_only` | `GET /api/v1/instance` returns the configured flag for `true` and `false`; `PUT`, `PATCH`, `POST` and `DELETE` return 405 | Dev | - |
+| VAL-13 | AC-10 | mechanical | e2e | `web/e2e/airgap.spec.ts::air-gapped control plane makes no outbound connections @VAL-13` | After the air-gapped redeploy: the NetworkPolicy exists; `readyz` returns 200; `instance` returns `true`; from an ephemeral container in the control-plane Pod, TCP connections to the database and object store succeed, and connections to `1.1.1.1:80` and to a Service in another namespace fail within 5 seconds; a second ephemeral container check before the redeploy (default values) reaches `1.1.1.1:80`, so the failure comes from the policy | Dev | - |
+| VAL-16 | AC-10 | mechanical | analysis | `mise-tasks/check/chart.test.mjs::VAL-16 egress policy follows the air-gap mode` | `helm template`: default values render no NetworkPolicy; `airGapped=true` renders one `Egress` policy for the control-plane and Job Pods with only DNS, database and object store rules (bundled and external values); `extraEgress` rules appear unchanged; `networkPolicy.enabled=false` with `airGapped=true` renders none; `networkPolicy.enabled=true` with defaults renders it; the control-plane env has `ARMOURY_AIR_GAPPED` equal to `airGapped` | Dev | - |
+| VAL-14 | AC-12 | manual | demonstration | Run `mise run ci:e2e` and save its output; list namespaces with `okteto namespace list`; run `mise run e2e` against the `mise run dev` deployment and list its Pods before and after | All four e2e specs pass against images from the Okteto Registry; the namespace is gone afterwards; `mise run e2e` ran only non-destructive specs and Pod names and restarts are unchanged; observation record saved | Dev | Needs the real Okteto Platform; the CI `e2e` job repeats it on every run |
+| VAL-15 | AC-13 | manual | inspection | Read `README.md` and `charts/armoury/README.md`; compare the documented external rights with the roles created in VAL-9 | The one-liner has no `--wait`/`--atomic`; every AC-6, AC-10 and AC-11 value and default is listed; the rights list equals the VAL-9 grants; the TLS-termination limit and the CNI requirement for the NetworkPolicy are stated | Test Architect | Documentation accuracy needs human judgement |
+
+### Open Questions
+
+- None.
+
+### Change Control
+
+After approval, any change to intent, scope, sources, assumptions, acceptance criteria, validation oracles, risk, or required evidence creates a new revision and requires product and validation reapproval. A validation-mechanism-only refinement with an unchanged oracle requires Test Architect approval and rerunning affected checks. Never weaken the contract to match an implementation.
+
+</frozen-after-approval>
+
+## Code Map
+
+- `control-plane/src/main.rs` -- wiring only today (tracing, listener on 8080, `httpapi::router`). Add the `migrate` subcommand (plain `std::env::args`, no CLI crate), read configuration from `ARMOURY_*` env, build the pool and S3 client, pass them to modules.
+- `control-plane/src/httpapi/mod.rs` -- `Api` implements generated traits; the `Health` impl moves to `health/`. Keep the `/api` 404 routes and the SPA fallback; keep its three tests.
+- `control-plane/src/httpapi/server/generated/` -- generator output, never edit; `mise run gen:api` regenerates it and `web/src/lib/api/schema.d.ts`.
+- `api/openapi.yaml` -- add `GET /api/v1/readyz` (200 `Readiness`, 503 error envelope) and `GET /api/v1/instance` (`Instance {air_gapped}`, `x-armoury-role: auditor`); add the shared `Error` schema (`{error:{code,message,details}}`).
+- New modules: `control-plane/src/postgres/` (config, pool, `migrate`, grants, connection retry), `control-plane/src/blob/` (S3 config, bucket check and create), `control-plane/src/health/` (`healthz`, `readyz`), `control-plane/src/instance/` (air-gap flag). New `control-plane/migrations/` (first migration creates graph `armoury`).
+- `Cargo.toml` -- `sqlx =0.9.1` is pinned; add `riverqueue-migrate =0.5.0`, `riverqueue =0.5.0` (dev-dependency for VAL-5), `thiserror`, an S3 client (smallest crate that does path-style S3 with static keys; pin exactly) and `jiff` if needed. `control-plane/Cargo.toml` moves `sqlx` to `[dependencies]` with `macros`.
+- `control-plane/tests/val_3_age.rs` -- locked STORY-1.1 test; do not edit. New tests `migrate.rs`, `readiness.rs`, `queue.rs`, `instance.rs` sit beside it; tests that need no database go in the source module instead.
+- `.config/nextest.toml` -- database group is `package(armoury) & kind(test)`; deferred-work asks Story 1.2 to choose the selector. Keep it unless a non-database integration test appears; `instance.rs` needs no database, so make it a unit test in `instance/` or narrow the selector to `binary_id(armoury::migrate) | ...`.
+- `mise-tasks/check/test-db` and `test-db.yaml` -- run-unique AGE Pod; tests create run-unique roles because Postgres roles are cluster-wide.
+- `charts/armoury/` -- umbrella `Chart.yaml` adds dependencies `postgres-age` and `seaweedfs` (local subcharts with conditions); top-level values `airGapped`, `postgres`, `objectStore`; subcharts see only their own values and `global`, so shared settings render in umbrella templates (Secrets, Job, a ConfigMap of `ARMOURY_*` env) or move under `global`.
+- `charts/armoury/charts/control-plane/templates/deployment.yaml` -- no `replicas` (okteto up owns it; `check/chart` enforces); add env from the ConfigMap and the application Secret, port `agent` 8443, probes `readyz`/`healthz`. `_helpers.tpl` holds the digest guard; reuse its pattern for the new images.
+- `charts/armoury/templates/NOTES.txt` -- must not print passwords.
+- `mise-tasks/check/chart` -- probe digests for lint and render; keep its checks. New `mise-tasks/check/chart.test.mjs` (node:test, `test-tasks` step, `tasks.xml`).
+- New `charts/armoury/templates/networkpolicy.yaml` (umbrella, because it needs the database and object store settings). DNS in the vCluster is CoreDNS in `kube-system`; the vCluster rewrites namespace and pod selectors when it syncs the policy to the host, so prove the DNS rule in the e2e run, not only in the render test.
+- `okteto.yaml` -- `deploy` passes `--set airGapped="${ARMOURY_AIR_GAPPED:-false}"`; no `--wait`. `test.e2e` runs Playwright in the pinned image; add what the Kubernetes-reading specs need (for example a pinned `kubectl` with checksum, or a client library pinned in `web/package.json`).
+- `mise-tasks/ci/e2e` -- second `okteto deploy --var ARMOURY_AIR_GAPPED=true` into the same namespace, then the air-gap test run; keep cleanup and report moves. Locked STORY-1.1 tests `mise-tasks/cluster-context.test.mjs` (VAL-15) and `mise-tasks/ci/ci.test.mjs` (VAL-16) must still pass.
+- `mise-tasks/e2e`, `web/playwright.config.ts` -- exclude destructive specs (tag `@destructive`) from `mise run e2e`. `web/e2e/smoke.spec.ts` is locked; do not edit.
+- `README.md`, new `charts/armoury/README.md` -- one-liner, values, external rights, TLS-termination limit.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] T1 `Cargo.toml`, `control-plane/Cargo.toml`, `control-plane/src/postgres/`, `control-plane/migrations/`, `control-plane/src/main.rs` -- configuration, pool, `armoury migrate` with retry, River and sqlx migrations, graph and grants -- AC-2, AC-7 via VAL-2, VAL-3, VAL-9
+- [ ] T2 `control-plane/src/blob/` -- S3 client, bucket check and create in `migrate` -- AC-2, AC-3 via VAL-2, VAL-4
+- [ ] T3 `api/openapi.yaml`, generated output, `control-plane/src/health/`, `control-plane/src/instance/`, `control-plane/src/httpapi/mod.rs` -- `readyz`, `instance`, error envelope -- AC-3, AC-10 via VAL-4, VAL-12
+- [ ] T4 `control-plane/tests/queue.rs`, `Cargo.toml` -- River transactional enqueue proof (fallback `graphile_worker`) -- AC-5 via VAL-5
+- [ ] T5 `charts/armoury/charts/postgres-age/`, `charts/armoury/charts/seaweedfs/`, umbrella `Chart.yaml`, `values.yaml`, `templates/` -- bundled storage, Secrets, migration Job, external values, egress NetworkPolicy -- AC-1, AC-4, AC-6, AC-10 via VAL-1, VAL-6, VAL-7, VAL-16
+- [ ] T6 `charts/armoury/charts/control-plane/` -- env, probes, agent Service and Ingress -- AC-3, AC-11 via VAL-6, VAL-8
+- [ ] T7 `mise-tasks/check/chart.test.mjs`, `mise-tasks/check/chart` -- render tests -- AC-4, AC-6, AC-10, AC-11 via VAL-6, VAL-7, VAL-8, VAL-16
+- [ ] T8 `web/e2e/install.spec.ts`, `web/e2e/durability.spec.ts`, `web/playwright.config.ts`, `mise-tasks/e2e` -- install, same-origin and durability specs; destructive guard -- AC-1, AC-8, AC-9, AC-12 via VAL-1, VAL-10, VAL-11, VAL-14
+- [ ] T9 `web/e2e/airgap.spec.ts`, `okteto.yaml`, `mise-tasks/ci/e2e` -- air-gapped redeploy and the ephemeral-container egress proof -- AC-10, AC-12 via VAL-13, VAL-14
+- [ ] T10 `README.md`, `charts/armoury/README.md`, `.config/nextest.toml`, `AGENTS.md` layout lines -- documentation and database-test selector -- AC-13 via VAL-15
+
+## Contract Approval
+
+- Status: draft
+- Approved by: pending
+- Validation approved by: pending
+- Approved at: pending
+- Contract digest: pending
+- Validation artifacts: pending
+
+### Locked Tests
+
+| Path | Lock digest |
+| --- | --- |
+
+## Delivery Evidence
+
+### Validation Results
+
+| VAL ID | Result | Evidence | Build or run |
+| --- | --- | --- | --- |
+
+### Exceptions
+
+| VAL ID | Reason | Owner | Expires |
+| --- | --- | --- | --- |
+
+### Review Record
+
+- Reviewed by: pending
+- Review session: pending
+- Reviewed at: pending
+
+## Implementation Notes
+
+## Spec Change Log
+
+- 2026-12-03 — Build planning (change `wrlwunsn`). Daniel answered OQ-1 (A, future OCI one-liner) and OQ-2 (chart egress NetworkPolicy, on by default when air-gapped; proof through cluster enforcement) and kept the full spec. Daniel enabled `sync.toHost.networkPolicies` on the dev vCluster (IaC repository); the probe on 2026-12-03 showed that a deny-all egress policy now blocks `1.1.1.1`. AC-10, AC-13, VAL-13, VAL-15 and T5/T7/T9 updated; VAL-16 added. Revision 1, never approved.
+- 2026-12-03 — CHECKPOINT 1: Daniel approved the plan (product review, "Approve and stop"). Build status `ready-for-dev`. Contract Approval stays `draft`; the next step is TEA ATDD (`bmad-testarch-atdd`) with this spec path.
+
+## Review Triage Log
+
+## Design Notes
+
+- Environment names (suggested, not normative): `ARMOURY_DB_HOST`, `ARMOURY_DB_PORT`, `ARMOURY_DB_NAME`, `ARMOURY_DB_USER`, `ARMOURY_DB_PASSWORD` (from a Secret key), `ARMOURY_DB_SSLMODE`, `ARMOURY_DB_APP_USER` (grants, Job only), `ARMOURY_S3_ENDPOINT`, `ARMOURY_S3_BUCKET`, `ARMOURY_S3_REGION`, `ARMOURY_S3_PATH_STYLE`, `ARMOURY_S3_ACCESS_KEY_ID`, `ARMOURY_S3_SECRET_ACCESS_KEY`, `ARMOURY_AIR_GAPPED`.
+- Helm runs post-install hooks right after it creates resources when `--wait` is absent, so the Job must tolerate a Postgres that is still starting; the control plane stays not ready until the Job finishes, and `okteto deploy --wait` then waits for the Deployments.
+- `okteto up` copies the Deployment's env and Secret references into the dev container, so `mise run dev` gets the same database settings.
+
+## Verification
+
+**Commands:**
+- `mise run check` -- expected: exit 0, all fast and cluster steps, including the new database tests and chart tests
+- `mise run ci:e2e` -- expected: exit 0, all e2e specs pass, the namespace is deleted
+- `uv run _bmad/custom/scripts/validate_story_contract.py validate --phase draft _bmad-output/implementation-artifacts/spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md` -- expected: no errors
