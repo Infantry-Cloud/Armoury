@@ -173,17 +173,28 @@ After approval, any change to intent, scope, sources, assumptions, acceptance cr
 
 ## Contract Approval
 
-- Status: draft
-- Approved by: pending
-- Validation approved by: pending
-- Approved at: pending
-- Contract digest: pending
-- Validation artifacts: pending
+- Status: approved
+- Approved by: Daniel
+- Validation approved by: Murat (TEA ATDD session 2026-12-03)
+- Approved at: 2026-12-03T18:59:46Z
+- Contract digest: sha256:6ad1dee36c1a987b5ae034e88af76eac2f6fb3300ece598d160e7de46a4ce6e6
+- Validation artifacts: `_bmad-output/test-artifacts/atdd-checklist-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md`; `control-plane/tests/migrate.rs`; `control-plane/tests/readiness.rs`; `control-plane/tests/queue.rs`; `control-plane/tests/instance.rs`; `control-plane/tests/blackbox/mod.rs`; `control-plane/tests/blackbox/database.rs`; `control-plane/tests/blackbox/s3_stub.rs`; `mise-tasks/check/chart.test.mjs`; `web/e2e/install.spec.ts`; `web/e2e/durability.spec.ts`; `web/e2e/airgap.spec.ts`; `web/e2e/cluster.ts`
 
 ### Locked Tests
 
 | Path | Lock digest |
 | --- | --- |
+| web/e2e/install.spec.ts | sha256:d695939697f17d0d21ba39ad27a2becbb3a58d0fb112bb066564dce8d803f9a2 |
+| control-plane/tests/migrate.rs | sha256:05caeb1fd65c859920fcf7b4e8446f5aea329134b6fd4d4495a699203ef11d05 |
+| control-plane/tests/readiness.rs | sha256:d55b9ae932836b6510d5e04608a416879be707dde8abf9903a3c5de773de9159 |
+| control-plane/tests/queue.rs | sha256:bae7a06b4b58a407434b0c862b0b4ca3352042760b588ee193205a714c886752 |
+| mise-tasks/check/chart.test.mjs | sha256:e375ecda7b995b207b19c30400e17711d74055ad6fe1749d5dcc793b2bd2a3cf |
+| web/e2e/durability.spec.ts | sha256:05d0c438d4706f493182b689c2079b8388d9419271651888915595c8f6cb3a69 |
+| control-plane/tests/instance.rs | sha256:4baf2a18442f32782a2c83f987db5692a3aefa6e60269eb7c4ab74ec8d2048e3 |
+| web/e2e/airgap.spec.ts | sha256:afca961b118a5ea214ee1fecaae561846f0b7f423051d6035b5cb21d64b81c33 |
+| control-plane/tests/blackbox/mod.rs | sha256:d8f38ffdd4c710b5d9e65e57bbbbdcfb8c0c232d593203838e87fd54ffe943ae |
+| control-plane/tests/blackbox/database.rs | sha256:a096112fe6f67052f79a887c6302e1ecd089a25a2841a88524a881b0f522016c |
+| web/e2e/cluster.ts | sha256:b9af5e9bc02d207c168bfb254ba035725ff7debcb8f665694143c06f3bbd8cb8 |
 
 ## Delivery Evidence
 
