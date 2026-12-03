@@ -1,0 +1,16 @@
+✔ external settings reach the control plane and the migration Job (278.573166ms)
+✔ air-gapped external storage given by IPv4 address gets /32 egress rules with its ports (152.149667ms)
+✔ VAL-6 bundled install separates the logins and pins every image (357.04025ms)
+✔ VAL-7 external values render no bundled storage (166.055917ms)
+✔ VAL-8 agent port has its own Service in each exposure mode (293.972209ms)
+✔ VAL-16 egress policy follows the air-gap mode (560.947084ms)
+✔ VAL-17 okteto deploys the chart with one helm command and default values (15.918792ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1470.247167
+node-test exit=0
