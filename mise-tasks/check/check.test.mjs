@@ -1,32 +1,33 @@
-// AC-3/AC-4: `check` runs the fast tier then the cluster tier in order, ends with contracts, stops at the first failing step and names it.
+// `check`, `check:fast` and `ci:cluster` run their steps in order, stop at the first failing step and name it.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const FAST = ['pins', 'workflows', 'lob', 'secrets', 'rust', 'test-rust', 'web', 'chart', 'test-tasks'];
-const CLUSTER = ['api', 'test-db', 'test-tasks-cluster', 'codeql'];
-// AR phase 3: the contract validator ends each tier.
-const LAST = 'contracts';
+const PRODUCT = ['pins', 'workflows', 'lob', 'secrets', 'rust', 'test-rust', 'web', 'chart'];
+const FAST = [...PRODUCT, 'test-tasks'];
+const HANDOFF = [...PRODUCT, 'api'];
+const CLUSTER = [...FAST, 'api', 'test-db', 'test-tasks-cluster', 'codeql'];
 
-// A copy of the two runners next to shim steps that record their name and fail when named in CHECK_FAIL.
-function stepsDir(dir) {
-	for (const runner of ['_default', 'fast']) {
-		copyFileSync(fileURLToPath(new URL(`./${runner}`, import.meta.url)), join(dir, runner));
-		chmodSync(join(dir, runner), 0o755);
+// A copy of the three runners beside shim steps that record their name and fail when named in CHECK_FAIL.
+function tree(dir) {
+	for (const [folder, runner] of [['check', '_default'], ['check', 'fast'], ['ci', 'cluster']]) {
+		mkdirSync(join(dir, folder), { recursive: true });
+		copyFileSync(fileURLToPath(new URL(`../${folder}/${runner}`, import.meta.url)), join(dir, folder, runner));
+		chmodSync(join(dir, folder, runner), 0o755);
 	}
-	for (const step of [...FAST, ...CLUSTER, LAST]) {
-		writeFileSync(join(dir, step), `#!/bin/sh\necho ${step} >> "$CHECK_CALLS"\n[ "$CHECK_FAIL" = ${step} ] && exit 1\nexit 0\n`);
-		chmodSync(join(dir, step), 0o755);
+	for (const step of CLUSTER) {
+		writeFileSync(join(dir, 'check', step), `#!/bin/sh\necho ${step} >> "$CHECK_CALLS"\n[ "$CHECK_FAIL" = ${step} ] && exit 1\nexit 0\n`);
+		chmodSync(join(dir, 'check', step), 0o755);
 	}
 }
 
 let runCount = 0;
 function run(dir, runner, failing, extra = {}) {
-	const calls = join(dir, `calls-${runner}-${failing ?? 'none'}-${(runCount += 1)}.log`);
+	const calls = join(dir, `calls-${(runCount += 1)}.log`);
 	const result = spawnSync(join(dir, runner), [], {
 		encoding: 'utf8',
 		env: { ...process.env, ARMOURY_CODEQL_SEPARATE_JOB: '', GITHUB_ACTIONS: '', CHECK_CALLS: calls, CHECK_FAIL: failing ?? '', ...extra },
@@ -39,21 +40,20 @@ function run(dir, runner, failing, extra = {}) {
 	};
 }
 
-test('AC-3 check runs every step in tier order and stops at the first failure', (t) => {
+test('check, check:fast and ci:cluster run their steps in order and stop at the first failure', (t) => {
 	const dir = mkdtempSync(join(tmpdir(), 'check-gate-'));
 	t.after(() => rmSync(dir, { recursive: true, force: true }));
-	stepsDir(dir);
+	tree(dir);
 
-	assert.deepEqual(run(dir, 'fast'), { status: 0, calls: [...FAST, LAST], namesStep: true });
-	assert.deepEqual(run(dir, '_default'), { status: 0, calls: [...FAST, ...CLUSTER, LAST], namesStep: true });
+	for (const [runner, steps] of [['check/fast', FAST], ['check/_default', HANDOFF], ['ci/cluster', CLUSTER]]) {
+		assert.deepEqual(run(dir, runner), { status: 0, calls: steps, namesStep: true }, runner);
+		for (const [index, failing] of steps.entries()) {
+			assert.deepEqual(run(dir, runner, failing), { status: 1, calls: steps.slice(0, index + 1), namesStep: true }, `${runner} ${failing}`);
+		}
+	}
 
 	// The ci.yml cluster job leaves codeql to its own job; outside GitHub Actions the switch is ignored.
-	const withoutCodeql = [...FAST, ...CLUSTER.filter((step) => step !== 'codeql'), LAST];
-	assert.deepEqual(run(dir, '_default', undefined, { ARMOURY_CODEQL_SEPARATE_JOB: 'true', GITHUB_ACTIONS: 'true' }).calls, withoutCodeql);
-	assert.deepEqual(run(dir, '_default', undefined, { ARMOURY_CODEQL_SEPARATE_JOB: 'true' }).calls, [...FAST, ...CLUSTER, LAST]);
-
-	const all = [...FAST, ...CLUSTER, LAST];
-	for (const [index, failing] of all.entries()) {
-		assert.deepEqual(run(dir, '_default', failing), { status: 1, calls: all.slice(0, index + 1), namesStep: true }, failing);
-	}
+	const withoutCodeql = CLUSTER.filter((step) => step !== 'codeql');
+	assert.deepEqual(run(dir, 'ci/cluster', undefined, { ARMOURY_CODEQL_SEPARATE_JOB: 'true', GITHUB_ACTIONS: 'true' }).calls, withoutCodeql);
+	assert.deepEqual(run(dir, 'ci/cluster', undefined, { ARMOURY_CODEQL_SEPARATE_JOB: 'true' }).calls, CLUSTER);
 });

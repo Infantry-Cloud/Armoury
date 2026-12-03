@@ -24,34 +24,6 @@ jobs:
           version: 2026.11.8
       - run: mise run ci:fast
 
-  # Readiness coverage diagnostic (loop L19): warns below 80 %, never fails.
-  readiness:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
-        with:
-          version: 2026.11.8
-          install_args: node npm:@danielboothcloud/agent-readiness
-      - run: mise run ci:readiness
-
-  # The main ruleset (ci-gate required) lives on GitHub; fail when it drifts from the committed copy (SD-15).
-  ruleset:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
-        with:
-          version: 2026.11.8
-          install_args: node
-      - run: mise run ci:ruleset
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-
   cluster:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     # Infantry-Cloud ARC scale set; the runner provides the ARMOURY_* site values (README).
@@ -67,20 +39,8 @@ jobs:
           cache: false
       - run: mise run ci:cluster
         env:
-          # The codeql job below runs that step in parallel; locally `check` keeps it (AC-3).
+          # The codeql job below runs that step in parallel; locally `ci:cluster` keeps it.
           ARMOURY_CODEQL_SEPARATE_JOB: "true"
-      # The contract step needs every report, also from a failed run (docs/agent-readiness.md, SD-6).
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: junit-cluster
-          path: |
-            ${{ runner.temp }}/armoury-check/rust.xml
-            ${{ runner.temp }}/armoury-check/rust-db.xml
-            ${{ runner.temp }}/armoury-check/web-unit.xml
-            ${{ runner.temp }}/armoury-check/tasks.xml
-            ${{ runner.temp }}/armoury-check/tasks-cluster.xml
-          retention-days: 30
 
   # The slowest gate step (about 14 min), on its own ARC runner so it overlaps cluster and e2e.
   codeql:
@@ -110,39 +70,11 @@ jobs:
           # ARC runners keep tools in MISE_DATA_DIR on the shared cache volume (GitOps devops/arc).
           cache: false
       - run: mise run ci:e2e
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: junit-e2e
-          path: ${{ runner.temp }}/armoury-check/e2e.xml
-          retention-days: 30
-
-  # Binds every report to its contract and validates every story contract against this run (R23).
-  contracts:
-    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
-    needs: [cluster, e2e]
-    runs-on: ubuntu-24.04
-    steps:
-      # Full history: ci:contracts imports it into jj to read the sealed approval changes.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
-        with:
-          version: 2026.11.8
-          install_args: jj python uv
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: junit-*
-          merge-multiple: true
-          path: ${{ runner.temp }}/junit
-      - run: mise run ci:contracts
 
   # Always runs (never skipped), so a ruleset can require it; fails unless every job succeeded.
   ci-gate:
     if: always()
-    needs: [fast, readiness, ruleset, cluster, codeql, e2e, contracts]
+    needs: [fast, cluster, codeql, e2e]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

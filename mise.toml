@@ -15,11 +15,9 @@ actionlint = "1.7.12"
 # The release archive holds yq_<os>_<arch>; rename_exe installs it as yq (hosted runners also have a system yq).
 "github:mikefarah/yq" = { version = "4.54.3", rename_exe = "yq" }
 node = "26.13.1"
-# The contract validator and the JUnit adapter (`_bmad/custom/scripts`, `mise-tasks/ci/junit-contract`).
+# BMAD helper scripts (`_bmad/scripts`, `_bmad/custom/scripts/linear_reconcile.py`).
 python = "3.14.10"
 uv = "0.13.10"
-# Coverage diagnostic only (loop L19); never run it with --checklist on agent-readiness-checklist.md.
-"npm:@danielboothcloud/agent-readiness" = "0.3.2"
 "npm:renovate" = { version = "44.236.3", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] }
 rust = { version = "1.100.0", components = "rustfmt,clippy", profile = "minimal" }
 "aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"

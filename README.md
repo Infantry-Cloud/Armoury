@@ -53,16 +53,14 @@ your current Okteto or kube context.
 | Command | What it does |
 | --- | --- |
 | `mise run dev` | Dev loop: `okteto up` builds both images on Okteto, deploys the chart into your namespace and runs the control plane with `cargo watch`; the UI and API are on `http://localhost:8080`. Keep it running while you work. |
-| `mise run check` | The handoff gate. Fast tier: `pins`, `workflows`, `lob`, `secrets`, `rust` (with `cargo deny`), `test-rust`, `web` (with `npm audit signatures`), `chart`, `test-tasks`. Cluster tier: `api`, `test-db`, `test-tasks-cluster`, `codeql`. Then `contracts` (every story contract at the phase it has reached). Stops at the first failing step and names it. |
-| `mise run check:fast` | Only the fast tier and `contracts`, for iteration. Needs no Okteto or kube context. |
-| `mise run check:<step>` | One gate step, for example `mise run check:web`. |
+| `mise run check` | The handoff gate: `pins`, `workflows`, `lob`, `secrets`, `rust` (with `cargo deny`), `test-rust`, `web` (with `npm audit signatures`), `chart`, `api`. Stops at the first failing step and names it. CI runs the other steps (`test-tasks`, `test-db`, `test-tasks-cluster`, `codeql`) and the e2e specs. |
+| `mise run check:fast` | The fast tier (the handoff steps without `api`, plus `test-tasks`), for iteration. Needs no Okteto or kube context. |
+| `mise run check:<step>` | One step, for example `mise run check:web`. Run `check:test-db` when you change database code, and `check:test-tasks` when you change `mise-tasks/`. |
 | `mise run e2e` | The Playwright specs that only read (smoke, install, same origin) against `http://localhost:8080` (override with `ARMOURY_E2E_BASE_URL`) and the kube context and namespace of `mise.local.toml`. The destructive durability and air-gap specs never run here. Fails when nothing is reachable. |
 | `mise run gen:api` | Regenerates the Rust server types (openapi-generator in an `okteto test` container) and the TS types from `api/openapi.yaml`. Never edit generated code. |
-| `mise run ci` | The CI tiers in CI order: `ci:fast`, `ci:cluster`, `ci:e2e`. Stops at the first failing tier. |
-| `mise run ci:contracts` | Binds the JUnit reports of a run to their story contracts and validates every contract against them. After `mise run ci` it reads `$TMPDIR/armoury-check` as a local preview; only a CI run is delivery evidence. |
+| `mise run ci` | The CI tiers in CI order: `ci:fast`, `ci:cluster` (the fast tier, then `api`, `test-db`, `test-tasks-cluster`, `codeql`), `ci:e2e`. Stops at the first failing tier. |
 | `mise run ci:e2e` | Deploys the working tree into a fresh `armoury-ci-<suffix>` namespace, prints the namespace and base URL, runs the smoke, install, same-origin and durability specs with `okteto test`, redeploys the namespace with `airGapped: true` and runs the air-gap spec, merges both reports into one `e2e.xml` and deletes the namespace (also on failure or Ctrl-C). |
-| `jj push --bookmark <name>` | Pre-push gate (`mise run push`): the fast-tier checks without `contracts`, then `jj git push` of the named bookmarks. Refuses `--all`, `--tracked`, `--deleted`, `main`, bookmark patterns and a move that is not forward from the remote bookmark (SD-13). |
-| `mise run ci:readiness` | The pinned readiness scorer (coverage only): prints the level and the failing criteria. Never run the scorer with `--checklist`; `agent-readiness-checklist.md` is kept by hand. |
+| `jj push --bookmark <name>` | Pre-push gate (`mise run push`): the fast-tier checks, then `jj git push` of the named bookmarks. Refuses `--all`, `--tracked`, `--deleted`, `main`, bookmark patterns and a move that is not forward from the remote bookmark (SD-13). |
 | `mise run renovate` | Renovate dry run: lists every dependency it would keep up to date; changes nothing. |
 
 ## CI
@@ -73,10 +71,10 @@ GitHub Actions only installs mise and runs one task per job (`.github/workflows/
   (`ci:e2e`; for a pull request, the Okteto preview `pr-<n>`) on ARC runners for pushes and
   same-repository pull requests only. Pushes run `ci.yml` only on `develop`; other
   branches get CI through their pull request. Move `main` only to a `develop` commit whose `ci-gate`
-  has passed: the `main` ruleset needs that result, and a push to `main` runs no `ci.yml`. `cluster` and `e2e` upload their JUnit reports, and
-  `codeql` (`ci:codeql`) runs the CodeQL step in parallel with `cluster`. `ruleset` (`ci:ruleset`, hosted) fails when the GitHub `main` ruleset differs from `.github/rulesets/main.json`. `contracts` (hosted)
-  checks the reports against every story contract (`ci:contracts`); `ci-gate` always
-  runs and fails unless every job succeeded.
+  has passed: the `main` ruleset needs that result, and a push to `main` runs no `ci.yml`.
+  `codeql` (`ci:codeql`) runs the CodeQL step in parallel with `cluster`. `ci-gate` always
+  runs and fails unless every job succeeded. `.github/rulesets/main.json` is a copy of the GitHub
+  `main` ruleset; no job compares them.
   A fork pull request therefore never passes `ci-gate`: a maintainer pushes its commits to a
   branch of this repository to run the cluster tiers.
 - `build.yml`: `ci:build` on every push (images with `okteto build`, chart with `helm package`);

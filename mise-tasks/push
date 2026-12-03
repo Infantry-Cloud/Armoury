@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="Pre-push gate (jj alias `jj push`; jj has no hooks): refuse main and non-forward moves, run the fast product checks, then jj git push of the named bookmarks"
-# Usage: mise run push -- --bookmark <name> [jj git push options]. The CI contracts job checks contracts.
+# Usage: mise run push -- --bookmark <name> [jj git push options].
 set -uo pipefail
 steps="$(cd "$(dirname "${BASH_SOURCE[0]}")/check" && pwd)"
 
@@ -46,7 +46,7 @@ for name in "${bookmarks[@]}"; do
   fi
 done
 
-# The fast tier without `contracts`; push.test.mjs keeps this list equal to check/fast.
+# The fast tier; push.test.mjs keeps this list equal to check/fast.
 for step in pins workflows lob secrets rust test-rust web chart test-tasks; do
   echo "==> check:$step"
   if ! "$steps/$step"; then

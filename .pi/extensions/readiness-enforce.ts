@@ -7,14 +7,51 @@
  *   { "rules": [{ "id": "R1", "pattern": "(^|/)(utils|helpers|common)/", "reason": "..." }] }
  */
 import { readFileSync, realpathSync } from "node:fs";
-import { join, relative, sep } from "node:path";
-import { patchPaths, resolveToolPath } from "./contract-guard.ts";
+import { homedir } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 type Rule = { id: string; pattern: RegExp; reason: string };
 
 // Lowercased: some provider extensions present built-in tools as `Edit`/`Write`.
 const toolOf = (e: any): string => String(e?.toolName ?? e?.tool ?? "").toLowerCase();
 const inputOf = (e: any): any => e?.input ?? e?.args ?? {};
+
+function canonical(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    try {
+      return join(realpathSync(dirname(path)), path.slice(dirname(path).length + 1));
+    } catch {
+      return path;
+    }
+  }
+}
+
+export function resolveToolPath(cwd: string, raw: unknown): string {
+  let path = String(raw ?? "");
+  if (path.startsWith("@")) path = path.slice(1);
+  if (path === "~" || path.startsWith("~/")) path = join(homedir(), path.slice(1));
+  return canonical(isAbsolute(path) ? path : resolve(cwd, path));
+}
+
+/** Every path an apply_patch call touches: structured `changes` or a unified/`***` patch. */
+export function patchPaths(input: any): string[] {
+  const paths = new Set<string>();
+  for (const change of Array.isArray(input?.changes) ? input.changes : []) {
+    if (typeof change?.path === "string") paths.add(change.path);
+    if (typeof change?.movePath === "string") paths.add(change.movePath);
+  }
+  const patch = typeof input?.patch === "string" ? input.patch : "";
+  for (const line of patch.split("\n")) {
+    const match =
+      line.match(/^(?:---|\+\+\+) (?:[ab]\/)?(.+?)\s*$/) ??
+      line.match(/^\*\*\* (?:Add|Update|Delete) File: (.+?)\s*$/) ??
+      line.match(/^\*\*\* Move to: (.+?)\s*$/);
+    if (match && match[1] !== "/dev/null") paths.add(match[1]);
+  }
+  return [...paths];
+}
 
 export function loadRules(cwd: string): Rule[] {
   try {

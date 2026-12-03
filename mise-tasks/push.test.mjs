@@ -46,7 +46,7 @@ function run(dir, args, failing = '', sideways = '') {
 test('AR push gate runs the fast checks, then pushes only the named bookmarks', (t) => {
 	const dir = tree();
 	t.after(() => rmSync(dir, { recursive: true, force: true }));
-	assert.deepEqual(STEPS, stepsOf(FAST).filter((step) => step !== 'contracts'), 'the same steps as check:fast, without contracts');
+	assert.deepEqual(STEPS, stepsOf(FAST), 'the same steps as check:fast');
 
 	const pushed = run(dir, ['--bookmark', 'develop']);
 	assert.deepEqual({ status: pushed.status, calls: pushed.calls }, { status: 0, calls: [...STEPS, 'jj git push --bookmark develop'] });

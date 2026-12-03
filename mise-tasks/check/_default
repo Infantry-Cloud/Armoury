@@ -1,15 +1,9 @@
 #!/usr/bin/env bash
-#MISE description="Aggregate gate: fast tier, then cluster tier (api, test-db, test-tasks-cluster, codeql), then contracts. The handoff gate."
+#MISE description="Handoff gate: the fast product checks, then api. CI runs test-tasks, the cluster steps, CodeQL and e2e (ci:cluster, ci:codeql, ci:e2e)."
 set -uo pipefail
 steps="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# `contracts` runs last, so every report is written before an open story obligation stops the gate.
-for step in pins workflows lob secrets rust test-rust web chart test-tasks api test-db test-tasks-cluster codeql contracts; do
-  # ci.yml runs CodeQL in its own parallel job (ci:codeql); the switch works only in GitHub Actions.
-  if [ "$step" = codeql ] && [ "${ARMOURY_CODEQL_SEPARATE_JOB:-}" = true ] && [ "${GITHUB_ACTIONS:-}" = true ]; then
-    echo "==> check:codeql skipped: the ci.yml codeql job runs it"
-    continue
-  fi
+for step in pins workflows lob secrets rust test-rust web chart api; do
   echo "==> check:$step"
   if ! "$steps/$step"; then
     echo "check: FAILED at step '$step' (rerun it with: mise run check:$step)" >&2

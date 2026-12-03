@@ -493,12 +493,6 @@ url = "https://nodejs.org/dist/v26.13.1/node-v26.13.1-darwin-x64.tar.gz"
 checksum = "sha256:e2edda75bfb089654705cf65a13b58933bfd5f57148e8ebda916f58a2474f1f7"
 url = "https://nodejs.org/dist/v26.13.1/node-v26.13.1-win-x64.zip"
 
-[[tools."npm:@danielboothcloud/agent-readiness"]]
-version = "0.3.2"
-aube = { path = ".mise/locks/npm-danielboothcloud-agent-readiness/0.3.2", digest = "sha256:3b73e78d9a77c7972908c651f17e772ccf79d549f4423cdd145031f86c50f731" }
-backend = "npm:@danielboothcloud/agent-readiness"
-specifiers = ["0.3.2"]
-
 [[tools."npm:renovate"]]
 version = "44.236.3"
 aube = { path = ".mise/locks/npm-renovate/44.236.3~aa673d8d", digest = "sha256:f2be7fcbfeefb3dabdae86c54cb38da431f5764dbb9fcd8a91f4a503692b0166" }
