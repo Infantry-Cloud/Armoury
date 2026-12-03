@@ -594,7 +594,8 @@ deterministic check for it at the next RV.
   `yq` program. The hosted `fast` job and this workstation used a system `yq`; the ARC `cluster` job
   failed closed (`spawnSync yq ENOENT`, run 46997659739). `rename_exe = "yq"` fixes the install. mise
   does not reinstall when only an option changes, so the cached `yq` folder was deleted once from the ARC
-  cache PVC `arc-runners-cache` (context `omni-ops-microcloud-k8s`, namespace `arc-runners`, 2026-12-02) (`docs/agent-readiness-evidence/sd14-yq-rename.log`). jj change `vrlowmnt`.
+  cache PVC `arc-runners-cache` (context `omni-ops-microcloud-k8s`, namespace `arc-runners`, 2026-12-02) (`docs/agent-readiness-evidence/sd14-yq-rename.log`). jj change `vrlowmnt`. CI run 46999679078:
+  the ARC `cluster` job installed `yq` again and `check:workflows` passed.
 
 ### SD-15: Drift check for the `main` ruleset (2026-12-02)
 
@@ -611,8 +612,9 @@ deterministic check for it at the next RV.
   `ci.yml` copy without `ruleset` in the `ci-gate` needs fails (`docs/agent-readiness-evidence/sd15-ruleset-drift.log`).
 - Gives up: one hosted job per push. If the job token cannot see `bypass_actors`, the task warns
   and does not compare that field; the first CI run shows which case applies.
-- Revisit: after the first CI run, and when the ruleset changes (update the copy with a recorded
-  decision).
+- First CI run (46999679078 on `4965096b`, 2026-12-02): the `ruleset` job compared every field,
+  `bypass_actors` included, with no warning, and passed; `ci-gate` passed.
+- Revisit: when the ruleset changes (update the copy with a recorded decision).
 
 ### SD-16: Story 1.1 RV, decisions without a mechanism change (2026-12-02)
 
