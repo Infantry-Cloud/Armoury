@@ -2,7 +2,7 @@
 title: 'Story 1.2: Install the control plane with one Helm command, durable storage included'
 type: 'feature'
 created: '2026-12-03'
-status: 'draft'
+status: 'ready-for-dev'
 route: 'dispatch'
 baseline_commit: '917cd406c503206b114d2c6f3c69c5eff5048162'
 review_loop_iteration: 0
@@ -145,6 +145,7 @@ After approval, any change to intent, scope, sources, assumptions, acceptance cr
 - `api/openapi.yaml` -- add `GET /api/v1/readyz` (200 `Readiness`, 503 error envelope) and `GET /api/v1/instance` (`Instance {air_gapped}`, no session and no role, like health); add the shared `Error` schema (`{error:{code,message,details}}`).
 - New modules: `control-plane/src/postgres/` (config, pool, `migrate`, grants, connection retry), `control-plane/src/blob/` (S3 config, bucket check and create), `control-plane/src/health/` (`healthz`, `readyz`), `control-plane/src/instance/` (air-gap flag). New `control-plane/migrations/` (first migration creates graph `armoury`).
 - `Cargo.toml` -- `sqlx =0.9.1` is pinned; add `riverqueue-migrate =0.5.0`, `riverqueue =0.5.0` (dev-dependency for VAL-5), `thiserror`, an S3 client (smallest crate that does path-style S3 with static keys; pin exactly) and `jiff` if needed. `control-plane/Cargo.toml` moves `sqlx` to `[dependencies]` with `macros`.
+- r2: TEA ATDD changes the locked `chart.test.mjs` VAL-6 flag and the harness passwords (`control-plane/tests/blackbox/mod.rs`, `database.rs`, `migrate.rs`). Build only removes the VAL-6 skip marker and reruns; it does not edit those files.
 - `control-plane/tests/val_3_age.rs` -- locked STORY-1.1 test; do not edit. New tests `migrate.rs`, `readiness.rs`, `queue.rs`, `instance.rs` sit beside it; tests that need no database go in the source module instead.
 - `.config/nextest.toml` -- database group is `package(armoury) & kind(test)`; deferred-work asks Story 1.2 to choose the selector. Keep it unless a non-database integration test appears; `instance.rs` needs no database, so make it a unit test in `instance/` or narrow the selector to `binary_id(armoury::migrate) | ...`.
 - `mise-tasks/check/test-db` and `test-db.yaml` -- run-unique AGE Pod; tests create run-unique roles because Postgres roles are cluster-wide.
@@ -244,6 +245,7 @@ Evidence files: `_bmad-output/implementation-artifacts/evidence/1-2/`. All on th
 - 2026-12-03 — CHECKPOINT 1: Daniel approved the plan (product review, "Approve and stop"). Build status `ready-for-dev`. Contract Approval stays `draft`; the next step is TEA ATDD (`bmad-testarch-atdd`) with this spec path.
 - 2026-12-03 — TEA ATDD (change `uykssnns`). Daniel approved these draft-contract edits in the session: AC-4 and VAL-6 (database Secrets wording, generated passwords, SeaweedFS telemetry off), VAL-13 (same-time control from the test container; three named blocked targets), new VAL-17 (deploy guard for AC-1), AC-13 and VAL-15 (DNS note for `extraEgress`, hook-timeout note). He kept the standard DNS rule, deferred the SeaweedFS port hardening and declined a fourth AC-7 precondition and VAL-2 order evidence. T7 and the `okteto.yaml` Code Map line follow. Probe records are in the ATDD checklist. After the independent review he also approved: `instance` needs no session (Story 1.3 would otherwise break VAL-11, VAL-12 and VAL-13), and the VAL-3 and VAL-4 evidence wording. Design Notes and Code Map now state the normative environment names, the file-based exclusion of destructive specs, `workers: 1` and one `e2e.xml` for two test runs. Revision 1, never approved before this session.
 - 2026-12-03 — Correct Course r2 (change `ulmvnors`, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-03.md`, approved by Daniel). Class: semantic (VAL-6 expected evidence). VAL-6 and the "Chart oracles" decision now name `-master.telemetry=false`: `weed mini` 4.56 has no `-telemetry` flag (B1). AC-4 is unchanged. B3: the locked harness gets per-run passwords so CodeQL stays clean; no contract text changes. The r1 approval (change `pmvzyyrz`) and its locks are superseded; Contract Approval is draft again. Evidence to rerun: VAL-6, and VAL-2, VAL-3, VAL-4, VAL-5, VAL-9, VAL-12 (`check:test-db`). Next: Build CHECKPOINT 1, then TEA ATDD for the test changes and the r2 approval. B2 (dev namespace reset) needs no contract change; see `deferred-work.md`.
+- 2026-12-03 — CHECKPOINT 1 for r2 (change `tstkrwkn`): Daniel approved the plan (product review, "Approve and stop"). Build status `ready-for-dev`. One Code Map line names the r2 test files that only TEA changes. Contract Approval stays `draft`; next is TEA ATDD (`bmad-testarch-atdd`) with this spec path.
 
 ## Review Triage Log
 
