@@ -44,3 +44,6 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
 ## Deferred from: Build of spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md (2026-12-03)
 
 - The migration Job is a `pre-upgrade` hook, so it runs before the upgrade creates new objects. An upgrade that adds a Secret or the database the Job needs deadlocks until `helm` times out. This happened in `danielboothcloud` when the Story 1.1 release was upgraded (`evidence/1-2/dev-loop-upgrade-from-1-1.log`); Daniel reset the namespace once. Daniel deferred a switch to `post-install,post-upgrade` (with `readyz` holding the rollout). Owner: product (Daniel); decide before a story adds a Secret or other object that the Job reads.
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md`
+  summary: The `pre-upgrade` migration hook deadlocks an upgrade that adds a Secret or the database that the Job reads (Build review R20, Edge Case Hunter).
+  evidence: `charts/armoury/templates/migrate-job.yaml` runs before the upgrade creates objects; seen in `evidence/1-2/dev-loop-upgrade-from-1-1.log`. Same item as the B2 entry above, which Daniel deferred.

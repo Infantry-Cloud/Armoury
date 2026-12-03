@@ -5,7 +5,7 @@
 {{- end -}}
 
 {{- define "armoury.postgres.host" -}}
-{{- .Values.global.postgres.external.host | default (printf "%s-postgres-age" .Release.Name | trunc 63 | trimSuffix "-") -}}
+{{- .Values.global.postgres.external.host | default (printf "%s-postgres-age" (.Release.Name | trunc 39 | trimSuffix "-")) -}}
 {{- end -}}
 
 {{- define "armoury.postgres.ownerSecret" -}}
@@ -42,7 +42,7 @@
 {{- end -}}
 
 {{- define "armoury.objectStore.endpoint" -}}
-{{- .Values.global.objectStore.external.endpoint | default (printf "http://%s-seaweedfs:8333" (.Release.Name | trunc 50 | trimSuffix "-")) -}}
+{{- .Values.global.objectStore.external.endpoint | default (printf "http://%s-seaweedfs:8333" (.Release.Name | trunc 42 | trimSuffix "-")) -}}
 {{- end -}}
 
 {{- define "armoury.objectStore.secret" -}}

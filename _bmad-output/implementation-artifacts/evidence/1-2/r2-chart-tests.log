@@ -1,0 +1,13 @@
+✔ VAL-6 bundled install separates the logins and pins every image (474.905167ms)
+✔ VAL-7 external values render no bundled storage (146.452833ms)
+✔ VAL-8 agent port has its own Service in each exposure mode (237.648625ms)
+✔ VAL-16 egress policy follows the air-gap mode (440.337334ms)
+✔ VAL-17 okteto deploys the chart with one helm command and default values (11.637667ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1420.888417

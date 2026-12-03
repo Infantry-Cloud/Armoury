@@ -16,8 +16,6 @@ spec:
     metadata:
       labels:
         {{- include "postgresAge.labels" . | nindent 8 }}
-      annotations:
-        checksum/init-script: {{ include (print $.Template.BasePath "/init-script.yaml") . | sha256sum }}
     spec:
       automountServiceAccountToken: false
       securityContext:

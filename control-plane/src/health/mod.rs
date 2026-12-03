@@ -26,7 +26,7 @@ pub struct Readiness {
 }
 
 impl Readiness {
-    /// `database` names the database in messages (`host:port`); it must hold no credential.
+    /// `database` names the database in logs (`host:port`); it must hold no credential.
     pub fn new(pool: PgPool, store: blob::Store, database: String, needed_version: i64) -> Self {
         Self {
             pool,
@@ -37,14 +37,13 @@ impl Readiness {
     }
 
     /// The applied schema version, or a message that names the first dependency that is not ready.
+    /// NOTE: `readyz` is unauthenticated, so messages hold no host, port or endpoint; the log does.
     pub async fn check(&self) -> Result<i64, String> {
         let version = match postgres::schema_version(&self.pool).await {
             Ok(version) => version,
             Err(SchemaVersionError::Unavailable) => {
-                return Err(format!(
-                    "the database at {} does not answer or refuses the login",
-                    self.database
-                ));
+                tracing::info!(database = %self.database, "database check failed");
+                return Err("the database does not answer or refuses the login".to_owned());
             }
             Err(SchemaVersionError::NotMigrated) => 0,
         };
@@ -61,10 +60,9 @@ impl Readiness {
                 self.store.bucket_name()
             )),
             Err(error) => {
-                tracing::debug!(%error, "bucket check failed");
+                tracing::info!(%error, endpoint = self.store.endpoint(), "bucket check failed");
                 Err(format!(
-                    "the object store at {} does not answer for the bucket {}",
-                    self.store.endpoint(),
+                    "the object store does not answer or refuses the check of the bucket {}",
                     self.store.bucket_name()
                 ))
             }

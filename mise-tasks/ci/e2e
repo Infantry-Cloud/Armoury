@@ -30,7 +30,7 @@ trap 'exit 143' TERM
 
 cd "$root"
 # Remove only this task's stale reports, before a deploy can fail: the rest of web/test-results is local Playwright output.
-rm -f web/test-results/e2e.xml web/test-results/e2e-airgap.xml "$reports/e2e.xml"
+rm -f web/test-results/e2e.xml web/test-results/e2e-durability.xml web/test-results/e2e-airgap.xml "$reports/e2e.xml"
 if [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then
   : "${GITHUB_EVENT_PATH:?is not set for a pull_request event}"
   number="$(node -e 'const e = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); const n = e.pull_request?.number ?? e.number; if (!Number.isInteger(n)) process.exit(1); console.log(n)' "$GITHUB_EVENT_PATH")"
@@ -72,7 +72,8 @@ const found = inputs.filter((file) => fs.existsSync(file)).map((file) => fs.read
 if (found.length === 0) process.exit(0);
 const open = /^[\s\S]*?<testsuites[^>]*>/;
 const body = (xml) => xml.replace(open, "").replace(/<\/testsuites>\s*$/, "");
-fs.writeFileSync(out, `${found[0].match(open)?.[0] ?? "<testsuites>"}${found.map(body).join("")}</testsuites>\n`);
-' "$reports/e2e.xml" web/test-results/e2e.xml web/test-results/e2e-airgap.xml
-rm -f web/test-results/e2e.xml web/test-results/e2e-airgap.xml
+// A root without totals: the inputs count only their own run.
+fs.writeFileSync(out, `<?xml version="1.0" encoding="UTF-8"?>\n<testsuites>${found.map(body).join("")}</testsuites>\n`);
+' "$reports/e2e.xml" web/test-results/e2e.xml web/test-results/e2e-durability.xml web/test-results/e2e-airgap.xml
+rm -f web/test-results/e2e.xml web/test-results/e2e-durability.xml web/test-results/e2e-airgap.xml
 exit "$status"

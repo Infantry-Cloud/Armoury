@@ -2,7 +2,7 @@
 title: 'Story 1.2: Install the control plane with one Helm command, durable storage included'
 type: 'feature'
 created: '2026-12-03'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 baseline_commit: '917cd406c503206b114d2c6f3c69c5eff5048162'
 review_loop_iteration: 0
@@ -162,16 +162,16 @@ After approval, any change to intent, scope, sources, assumptions, acceptance cr
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `Cargo.toml`, `control-plane/Cargo.toml`, `control-plane/src/postgres/`, `control-plane/migrations/`, `control-plane/src/main.rs` -- configuration, pool, `armoury migrate` with retry, River and sqlx migrations, graph and grants -- AC-2, AC-7 via VAL-2, VAL-3, VAL-9
-- [ ] T2 `control-plane/src/blob/` -- S3 client, bucket check and create in `migrate` -- AC-2, AC-3 via VAL-2, VAL-4
-- [ ] T3 `api/openapi.yaml`, generated output, `control-plane/src/health/`, `control-plane/src/instance/`, `control-plane/src/httpapi/mod.rs` -- `readyz`, `instance`, error envelope -- AC-3, AC-10 via VAL-4, VAL-12
-- [ ] T4 `control-plane/tests/queue.rs`, `Cargo.toml` -- River transactional enqueue proof (fallback `graphile_worker`) -- AC-5 via VAL-5
-- [ ] T5 `charts/armoury/charts/postgres-age/`, `charts/armoury/charts/seaweedfs/`, umbrella `Chart.yaml`, `values.yaml`, `templates/` -- bundled storage, Secrets, migration Job, external values, egress NetworkPolicy -- AC-1, AC-4, AC-6, AC-10 via VAL-1, VAL-6, VAL-7, VAL-16
-- [ ] T6 `charts/armoury/charts/control-plane/` -- env, probes, agent Service and Ingress -- AC-3, AC-11 via VAL-6, VAL-8
-- [ ] T7 `mise-tasks/check/chart.test.mjs`, `mise-tasks/check/chart`, `charts/armoury/ci/` -- render tests, their value files and the deploy guard -- AC-1, AC-4, AC-6, AC-10, AC-11 via VAL-6, VAL-7, VAL-8, VAL-16, VAL-17
-- [ ] T8 `web/e2e/install.spec.ts`, `web/e2e/durability.spec.ts`, `web/playwright.config.ts`, `mise-tasks/e2e` -- install, same-origin and durability specs; destructive guard -- AC-1, AC-8, AC-9, AC-12 via VAL-1, VAL-10, VAL-11, VAL-14
-- [ ] T9 `web/e2e/airgap.spec.ts`, `okteto.yaml`, `mise-tasks/ci/e2e` -- air-gapped redeploy and the ephemeral-container egress proof -- AC-10, AC-12 via VAL-13, VAL-14
-- [ ] T10 `README.md`, `charts/armoury/README.md`, `.config/nextest.toml`, `AGENTS.md` layout lines -- documentation and database-test selector -- AC-13 via VAL-15
+- [x] T1 `Cargo.toml`, `control-plane/Cargo.toml`, `control-plane/src/postgres/`, `control-plane/migrations/`, `control-plane/src/main.rs` -- configuration, pool, `armoury migrate` with retry, River and sqlx migrations, graph and grants -- AC-2, AC-7 via VAL-2, VAL-3, VAL-9
+- [x] T2 `control-plane/src/blob/` -- S3 client, bucket check and create in `migrate` -- AC-2, AC-3 via VAL-2, VAL-4
+- [x] T3 `api/openapi.yaml`, generated output, `control-plane/src/health/`, `control-plane/src/instance/`, `control-plane/src/httpapi/mod.rs` -- `readyz`, `instance`, error envelope -- AC-3, AC-10 via VAL-4, VAL-12
+- [x] T4 `control-plane/tests/queue.rs`, `Cargo.toml` -- River transactional enqueue proof (fallback `graphile_worker`) -- AC-5 via VAL-5
+- [x] T5 `charts/armoury/charts/postgres-age/`, `charts/armoury/charts/seaweedfs/`, umbrella `Chart.yaml`, `values.yaml`, `templates/` -- bundled storage, Secrets, migration Job, external values, egress NetworkPolicy -- AC-1, AC-4, AC-6, AC-10 via VAL-1, VAL-6, VAL-7, VAL-16
+- [x] T6 `charts/armoury/charts/control-plane/` -- env, probes, agent Service and Ingress -- AC-3, AC-11 via VAL-6, VAL-8
+- [x] T7 `mise-tasks/check/chart.test.mjs`, `mise-tasks/check/chart`, `charts/armoury/ci/` -- render tests, their value files and the deploy guard -- AC-1, AC-4, AC-6, AC-10, AC-11 via VAL-6, VAL-7, VAL-8, VAL-16, VAL-17
+- [x] T8 `web/e2e/install.spec.ts`, `web/e2e/durability.spec.ts`, `web/playwright.config.ts`, `mise-tasks/e2e` -- install, same-origin and durability specs; destructive guard -- AC-1, AC-8, AC-9, AC-12 via VAL-1, VAL-10, VAL-11, VAL-14
+- [x] T9 `web/e2e/airgap.spec.ts`, `okteto.yaml`, `mise-tasks/ci/e2e` -- air-gapped redeploy and the ephemeral-container egress proof -- AC-10, AC-12 via VAL-13, VAL-14
+- [x] T10 `README.md`, `charts/armoury/README.md`, `.config/nextest.toml`, `AGENTS.md` layout lines -- documentation and database-test selector -- AC-13 via VAL-15
 
 ## Contract Approval
 
@@ -234,13 +234,13 @@ Evidence files: `_bmad-output/implementation-artifacts/evidence/1-2/`. All on th
 | VAL-3 | PASS | `test-db-run1.log`; `val-3-val-12-local.log` |
 | VAL-4 | PASS | `test-db-run1.log` |
 | VAL-5 | PASS (River; no `graphile_worker` switch) | `test-db-run1.log` |
-| VAL-6 | BLOCKED (locked-test defect B1) | Every other assertion passes in a temporary copy with the flag renamed (not kept) |
+| VAL-6 | PASS (r2, skip marker removed in `rvmxpznu`) | `r2-chart-tests.log`; `r2-check-gate.log` (`check:test-tasks`) |
 | VAL-7, VAL-8, VAL-16, VAL-17 | PASS | `node --test mise-tasks/check/chart.test.mjs` (also in `check:test-tasks`) |
 | VAL-9 | PASS | `test-db-run1.log` |
 | VAL-10, VAL-11 | PASS | `ci-e2e-run3.log`, `e2e.xml` |
 | VAL-12 | PASS | `test-db-run1.log`; `val-3-val-12-local.log` (now in the fast tier, see nextest) |
 | VAL-13 | PASS | `ci-e2e-run3.log`, `e2e.xml` (after the air-gapped redeploy) |
-| VAL-14 | PARTIAL | `ci:e2e` part done (all specs pass, namespace deleted: `namespaces-after-ci-e2e.txt`); the `mise run e2e` part against `mise run dev` is blocked by B2 |
+| VAL-14 | PASS (candidate; manual demonstration) | `ci:e2e` part: all specs pass, namespace deleted (`namespaces-after-ci-e2e.txt`); `mise run e2e` part against `mise run dev`: only `install.spec.ts` and `smoke.spec.ts` ran, Pod names, UIDs and restarts unchanged (`val-14-e2e-dev.log`) |
 
 ### Blockers and decisions for review
 
@@ -248,7 +248,14 @@ Evidence files: `_bmad-output/implementation-artifacts/evidence/1-2/`. All on th
 - **B2 (user, dev loop):** `mise run dev` in `danielboothcloud` upgrades a Story 1.1 release that has no storage. The `pre-upgrade` migration hook then waits for Secrets and a database that the same upgrade creates only after the hook, so the upgrade times out (`dev-loop-upgrade-from-1-1.log`). A fresh install works (`ci:e2e`). The namespace needs a one-off reset by Daniel (for example `okteto destroy` there); agents may not delete in `ARMOURY_NAMESPACE`. The same deadlock recurs for any later upgrade that adds a Secret the Job reads.
 - Agent decisions: S3 client `rusty-s3 =0.12.0` (sans-IO signing) with `reqwest =0.13.5` (rustls, no proxy support); River tables in schema `river`, `_sqlx_migrations` in `public`, graph schema `armoury`. External settings and Secret names live under `global.postgres.external` and `global.objectStore.external`, because subcharts see only `global`. The control-plane Pod restarts on every upgrade (revision annotation), because the umbrella's settings ConfigMap cannot be hashed in the subchart. `okteto.yaml` passes `--force-conflicts`, because the dev vCluster rewrites `.spec.type` of the agent `LoadBalancer` Service; the agent Service is `<release>-agent-port`, because Okteto derives a host name of at most 63 characters from `<service>-<namespace>`. `tests/instance.rs` runs in the fast tier (`.config/nextest.toml`).
 - **B3 (user or Vera, gate):** `mise run check` passes every step up to `codeql`, which reports `rust/hard-coded-cryptographic-value` twice in the locked harness `control-plane/tests/blackbox/mod.rs:23-24` (test-only passwords). The only sanctioned dismissal (a rule-wide `query-filters` exclude) would also hide the rule in product code, so no dismissal was made. `check:contracts` passes on its own. Evidence: `check-gate.log`.
+- r2 resume (2026-12-03): contract r2 approved (change `oopsrrvn`); B1 and B3 closed by the r2 ATDD change `kykvmtvv` (VAL-6 flag, per-run harness passwords; `check:codeql` no results). Implementation continues in change `rvmxpznu`; `baseline_commit` stays the parent of `zlurskkq`, so the review diff covers the whole implementation.
+- B2 resolved: Daniel ran `okteto destroy` in `danielboothcloud` and restarted `mise run dev`. A fresh install has both StatefulSets ready, PVCs Bound, `armoury-migrate` Complete, and `readyz` 200 (`evidence/1-2/dev-loop-after-reset.log`).
+- r2 finish (change `rvmxpznu`): VAL-6 `test.skip` removed (validator `approved` still VALID); `mise run check` exit 0, every step including `test-db`, `api`, `codeql` (no results) and `contracts` (`evidence/1-2/r2-check-gate.log`); VAL-14 `mise run e2e` part recorded (`evidence/1-2/val-14-e2e-dev.log`). The `ci:e2e` evidence (VAL-1, VAL-10, VAL-11, VAL-13) is from `zlurskkq`; r2 changed only test harness passwords and the VAL-6 flag, so it was not rerun. No CI run yet.
 - pi-lens reports render errors for `postgres-age`, `seaweedfs` and `control-plane` rendered alone; they use umbrella helpers and `global` and render only as part of `charts/armoury` (`helm lint --strict` passes).
+- Implementation session: 4a0cea65-cba9-4e1d-a07b-ea11da3edfb8
+- Review loop 0 patches (change `rvmxpznu`, R1–R25 "patch" rows): bucket step retried while unreachable until the migrate deadline (`blob::Store::ensure_bucket_until`); generated Secrets `helm.sh/resource-policy: keep` and README uninstall note; PostgreSQL 15 minimum and corrected `REVOKE` NOTE; merged `e2e.xml` root without totals; durability runs as a second Playwright command (`test-results/e2e-durability.xml`, own `--output` because Playwright empties its output directory); readiness probe `timeoutSeconds: 10`; `readyz` messages without host, port or endpoint, bucket error logged at info; `verify-ca`/`verify-full` public-CA limit documented; `checksum/init-script` removed; `post-install,pre-upgrade` in both READMEs; blob unit tests (region body, virtual host, 404/403); owner precondition `USAGE WITH GRANT OPTION`; StatefulSet names at most 52 characters; new non-locked `control-plane/tests/grants.rs` and `mise-tasks/check/chart-external.test.mjs`. The control plane gets no `ARMOURY_DB_APP_USER` (Job only, Design Notes), so the chart test asserts its application login through `ARMOURY_DB_USER`.
+- Review loop 0 checks: `evidence/1-2/review-0-test-db.log` (test-db narrowed to `migrate`, `readiness`, `grants`: 5 passed); `evidence/1-2/review-0-fast.log` (chart, chart-external, cluster-context, ci tests and the armoury unit tests). `ci:e2e` and the full gate were not rerun here (R5 and R4 need `ci:e2e`).
+- Review loop 0 verification (Build orchestrator, after the patches, change `rvmxpznu`): `validate --phase approved --require-jj` VALID. `mise run check`: every step passes (`test-rust` 11/11, `test-db` 7/7 with `grants.rs`, `codeql` no results) up to `contracts`, which fails as expected: status `in-review` makes the spec delivered-phase, and only Code Review writes Delivery Evidence and the Review Record (`evidence/1-2/review-0-check-gate.log`, CodeQL progress lines removed, R16). `mise run ci:e2e` exit 0: install and smoke before durability, then the air-gap spec; namespace `armoury-ci-20261203222937-19469-24817` deleted (`evidence/1-2/review-0-ci-e2e.log`). The merged `evidence/1-2/review-0-e2e.xml` holds 5 test cases, and `ci/junit-contract` binds VAL-1, VAL-10, VAL-11 and VAL-13 to STORY-1.2 with their full file identity.
 
 ## Spec Change Log
 
@@ -259,6 +266,37 @@ Evidence files: `_bmad-output/implementation-artifacts/evidence/1-2/`. All on th
 - 2026-12-03 — CHECKPOINT 1 for r2 (change `tstkrwkn`): Daniel approved the plan (product review, "Approve and stop"). Build status `ready-for-dev`. One Code Map line names the r2 test files that only TEA changes. Contract Approval stays `draft`; next is TEA ATDD (`bmad-testarch-atdd`) with this spec path.
 
 ## Review Triage Log
+
+Build step 4, review loop 0, 2026-12-03 (diff `917cd406..rvmxpznu`). Layers: Blind Hunter (BH), Edge Case Hunter (EC), Verification Gap (VG), Acceptance Auditor (AA).
+
+| ID | Finding | Verdict | Route | Evidence |
+| --- | --- | --- | --- | --- |
+| R1 | BH1, AA1: `migrate` calls `ensure_bucket` once; the Job has `backoffLimit: 0` | medium | patch | Nothing orders the Job after the SeaweedFS StatefulSet; a late S3 port fails the Job and `readyz` stays 503 until a second command (AC-1). |
+| R2 | BH2, EC5: reinstall over retained PVCs makes new passwords | medium | patch | `helm uninstall` keeps volumeClaimTemplate PVCs and deletes the Secrets; `lookup` then generates new passwords that the roles on disk do not have. |
+| R3 | BH4, EC2, EC10: `REVOKE CREATE ON SCHEMA public` is a no-op for a non-owner on PostgreSQL 13/14 | low | patch | On PG < 15 the bootstrap superuser owns `public`, so `armoury_app` keeps CREATE there; the README states no minimum version and the NOTE comment overclaims. |
+| R4 | BH5, AA3: merged `e2e.xml` keeps the first run's totals | low | patch | `evidence/1-2/e2e.xml` says `tests="4"` around 5 test cases. |
+| R5 | BH6: VAL-1 runs after the durability spec | medium | patch | `ci-e2e-run3.log:125-126`: Playwright orders files by name, so VAL-1 saw the restarted Pods, not the fresh install. |
+| R6 | BH7, EC4, AA2: readiness probe uses the 1 s default timeout | low | patch | `readyz` may wait 3 s for a connection and 5 s for S3; a slow healthy dependency flaps the Pod. |
+| R7 | BH8: a 403 or 5xx from S3 reads "does not answer"; the cause is logged at debug | low | patch | `health/mod.rs` maps every `bucket_exists` error to one message. The `42501` part is false: `migrate` re-applies the grants, so its advice fixes a lost grant. |
+| R8 | BH9: public `readyz` messages contain the internal database host and S3 endpoint | low | patch | `health/mod.rs` formats `host:port` and the endpoint into the unauthenticated 503 body. Caching part rejected: not demonstrated, adds state. |
+| R9 | BH10: `verify-ca`/`verify-full` cannot trust a private CA | medium | patch | `sqlx` `tls-rustls` uses `webpki-roots` and the chart mounts no CA; the README offers both modes without the limit. Smallest fix: document it. |
+| R10 | BH11: no render-time warning for an air-gapped external host name | low | reject | The chart README and `values.yaml` tell the user to add `extraEgress` for host names; a `fail` adds a branch and blocks DNS-aware CNI setups. |
+| R11 | BH12: `checksum/init-script` restarts Postgres for a script that never reruns | low | patch | The init script runs only on an empty data directory, so the restart is only downtime. |
+| R12 | BH12: StatefulSet `serviceName` is not headless | false | reject | No consumer uses per-Pod DNS names; Kubernetes accepts a ClusterIP governing Service. |
+| R13 | BH13, VG other: READMEs call the Job only a `post-install` hook | low | patch | `migrate-job.yaml` has `post-install,pre-upgrade`; the install warning in both READMEs omits `pre-upgrade`. |
+| R14 | BH14: `ponytail:` comment anchor | false | reject | `project-context.md` requires `ponytail:` for intentional shortcuts. |
+| R15 | BH15: spec, sprint and Linear status disagree; no CI run | false | reject | Step 5 syncs sprint status; Code Review owns Linear and CI evidence. `ci:e2e` reruns after these patches. |
+| R16 | BH16: about 300 KB of CodeQL progress output in evidence logs | low | patch | The new gate log after the patches keeps the result lines only; `atdd-r2-codeql.log` stays as the ATDD record that the checklist cites. |
+| R17 | BH17, VG4: no test for the region body, virtual-host URLs or S3 status mapping | low | patch | All Rust tests use `us-east-1` and path style, and the stub ignores the body. |
+| R18 | BH3, EC3: `migrate` retries a wrong password or missing database for 10 minutes | low | reject | Each attempt logs the cause at warn and the final error carries the last error; a fail-fast branch adds complexity for a setup mistake. |
+| R19 | EC1, EC9: owner `USAGE` on `ag_catalog` without GRANT OPTION passes the precondition | medium | patch | The GRANT to `armoury_app` then only warns, so `migrate` succeeds and the README claim "fails with a message that names a missing one" is false. |
+| R20 | EC6: `pre-upgrade` hook deadlock | medium | defer | Recorded B2; Daniel deferred the hook change (`deferred-work.md`). |
+| R21 | EC7: release names over 39 (Postgres) or 42 (SeaweedFS) characters | low | patch | The `controller-revision-hash` label is the StatefulSet name plus 11 characters and must fit 63. |
+| R22 | EC8: liveness probe can kill Postgres during a long crash recovery | low | reject | Recovery over about 60 s needs a large database; a startup probe is a new guard for a state not shown here. |
+| R23 | EC11: no egress rule for an external host name (AC-10) | false | reject | The contract decision limits chart rules to endpoints given by address and names `extraEgress` for others. |
+| R24 | VG1: no test that `armoury_app` can use the River and graph schemas | low | patch | Pre-verified gap; ATDD residual risk R5 named it. Add a non-locked test. |
+| R25 | VG2, VG3, BH11 test part: VAL-7/VAL-16 do not check most external settings or IPv4 egress rules | low | patch | Pre-verified gaps; add a non-locked chart test file. |
+| R26 | AA4: Implementation Notes keep stale B1/B3 lines | low | reject | The fix edits this build's spec. |
 
 ## Design Notes
 

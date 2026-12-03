@@ -1,6 +1,6 @@
-{{/* Name of every bundled SeaweedFS object: <release>-seaweedfs (the object store host). */}}
+{{/* <release>-seaweedfs (the object store host); at most 52 characters for the controller-revision-hash label. */}}
 {{- define "seaweedfs.fullname" -}}
-{{- printf "%s-seaweedfs" (.Release.Name | trunc 50 | trimSuffix "-") -}}
+{{- printf "%s-seaweedfs" (.Release.Name | trunc 42 | trimSuffix "-") -}}
 {{- end -}}
 
 {{/* Global name: the umbrella's egress policy selects these Pods. */}}

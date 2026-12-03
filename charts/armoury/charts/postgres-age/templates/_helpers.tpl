@@ -1,6 +1,6 @@
-{{/* Name of every bundled Postgres object: <release>-postgres-age (the database host). */}}
+{{/* <release>-postgres-age (the database host); at most 52 characters for the controller-revision-hash label. */}}
 {{- define "postgresAge.fullname" -}}
-{{- printf "%s-postgres-age" .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- printf "%s-postgres-age" (.Release.Name | trunc 39 | trimSuffix "-") -}}
 {{- end -}}
 
 {{/* Global name: the umbrella's egress policy selects these Pods. */}}

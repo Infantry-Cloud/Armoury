@@ -143,7 +143,7 @@ function assertDnsRule(rules) {
 	return dns;
 }
 
-test.skip('VAL-6 bundled install separates the logins and pins every image', () => {
+test('VAL-6 bundled install separates the logins and pins every image', () => {
 	const { docs } = render();
 	const postgres = only(statefulSets(docs, AGE_IMAGE), 'Postgres-AGE StatefulSet with the pinned apache/age image');
 	const seaweedfs = only(statefulSets(docs, SEAWEEDFS_IMAGE), 'SeaweedFS StatefulSet with the pinned chrislusf/seaweedfs image');

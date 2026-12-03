@@ -17,8 +17,9 @@ This published chart works from the first release (Epic 10); until then, `mise r
 the same chart from this repository with only the image references set. The install brings up the
 control plane, a bundled Postgres-AGE and a bundled SeaweedFS on persistent volumes, and a migration
 Job that prepares the database. Do not add `--wait` or `--atomic`: the control plane becomes ready
-(`GET /api/v1/readyz`) only after that post-install Job has finished. External database and object
-store, air-gapped mode, the agent port and every other value: [`charts/armoury/README.md`](charts/armoury/README.md).
+(`GET /api/v1/readyz`) only after that Job (a `post-install,pre-upgrade` hook) has finished.
+External database and object store, air-gapped mode, the agent port and every other value:
+[`charts/armoury/README.md`](charts/armoury/README.md).
 
 ## Prerequisites
 

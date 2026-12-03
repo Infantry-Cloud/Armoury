@@ -1,0 +1,27 @@
+# VAL-14 (mise run e2e part) 2026-12-03T21:49:15Z, jj change rvmxpznumurt namespace danielboothcloud
+## Pods before
+NAME                                            UID                                    PHASE       RESTARTS
+armoury-agent-698f6b6df6-phq7k                  9471bef7-f8e8-42f2-89c0-3c4e36d1d2d2   Running     0
+armoury-control-plane-okteto-6fbdbcb99b-nzdbl   36697ec5-4d12-4f56-9f31-a05ccbec4887   Running     0
+armoury-migrate-k5q9m                           25d69f98-6f82-4955-81db-13c009f6d483   Succeeded   0
+armoury-postgres-age-0                          22fca9f6-bb49-48f7-867d-0110f7364ce2   Running     0
+armoury-seaweedfs-0                             4efa6858-2685-48f4-8e4e-bbc89fa78d9f   Running     0
+## mise run e2e
+[e2e] $ ~/projects/home/armoury/mise-tasks/e2e
+e2e: testing http://localhost:8080 (namespace danielboothcloud, read-only specs)
+
+Running 3 tests using 1 worker
+
+  ✓  1 e2e/install.spec.ts:17:1 › fresh install is ready with bundled storage @VAL-1 (35.4s)
+  ✓  2 e2e/install.spec.ts:56:1 › serves the web app and the API from one origin @VAL-11 (1.1s)
+  ✓  3 e2e/smoke.spec.ts:12:1 › loads the web app @VAL-10 (1.3s)
+
+  3 passed (38.8s)
+exit=0
+## Pods after
+NAME                                            UID                                    PHASE       RESTARTS
+armoury-agent-698f6b6df6-phq7k                  9471bef7-f8e8-42f2-89c0-3c4e36d1d2d2   Running     0
+armoury-control-plane-okteto-6fbdbcb99b-nzdbl   36697ec5-4d12-4f56-9f31-a05ccbec4887   Running     0
+armoury-migrate-k5q9m                           25d69f98-6f82-4955-81db-13c009f6d483   Succeeded   0
+armoury-postgres-age-0                          22fca9f6-bb49-48f7-867d-0110f7364ce2   Running     0
+armoury-seaweedfs-0                             4efa6858-2685-48f4-8e4e-bbc89fa78d9f   Running     0

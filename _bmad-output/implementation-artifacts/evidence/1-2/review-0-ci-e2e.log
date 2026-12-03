@@ -1,0 +1,1657 @@
+[ci:e2e] $ ~/projects/home/armoury/mise-tasks/ci/e2e
+ci:e2e: creating namespace armoury-ci-20261203222937-19469-24817
+ ✓  Namespace 'armoury-ci-20261203222937-19469-24817' created
+ i  Using armoury-ci-20261203222937-19469-24817 @ dashboard.okteto.lab.danielbooth.cloud as context
+ !  Repository not detected: the env vars 'OKTETO_GIT_BRANCH' and 'OKTETO_GIT_COMMIT' might not be available.
+    For more information, check out: https://www.okteto.com/docs/core/okteto-variables/#default-environment-variables
+ !  Smart builds: git metadata unavailable for "control-plane-dev"
+ !  Smart builds: git metadata unavailable for "agent"
+ !  Smart builds: git metadata unavailable for "control-plane"
+ i  Building '/Users/danielbooth/projects/home/armoury/agent/Dockerfile'...
+#1 [internal] load build definition from buildkit-1348246285
+#1 transferring dockerfile: 39B 0.1s
+#1 transferring dockerfile: 1.47kB 0.3s done
+#1 DONE 0.3s
+
+#2 [internal] load metadata for docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea
+#2 ...
+
+#3 [internal] load metadata for gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
+#3 DONE 0.8s
+
+#2 [internal] load metadata for docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea
+#2 DONE 1.3s
+
+#4 [internal] load .dockerignore
+#4 transferring context:
+#4 transferring context: 256B 0.4s done
+#4 DONE 0.4s
+
+#5 [stage-3 1/2] FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
+#5 resolve gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f 0.1s done
+#5 DONE 0.1s
+
+#6 [chef 1/3] FROM docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea
+#6 resolve docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea 0.1s done
+#6 DONE 0.1s
+
+#7 [internal] load build context
+#7 transferring context: 277.17kB 1.8s done
+#7 DONE 1.8s
+
+#8 [chef 3/3] WORKDIR /src
+#8 CACHED
+
+#9 [planner 1/6] COPY Cargo.toml Cargo.lock ./
+#9 CACHED
+
+#10 [planner 2/6] COPY proto proto
+#10 CACHED
+
+#11 [planner 3/6] COPY agent-proto agent-proto
+#11 CACHED
+
+#12 [chef 2/3] RUN cargo install cargo-chef --version 0.1.78 --locked
+#12 CACHED
+
+#13 [planner 4/6] COPY agent agent
+#13 CACHED
+
+#14 [planner 5/6] COPY control-plane control-plane
+#14 DONE 0.2s
+
+#15 [planner 6/6] RUN cargo chef prepare --recipe-path recipe.json
+#15 DONE 0.5s
+
+#8 [chef 3/3] WORKDIR /src
+#8 CACHED
+
+#16 [rust-build 1/8] COPY --from=planner /src/recipe.json recipe.json
+#16 DONE 0.1s
+
+#17 [rust-build 2/8] RUN cargo chef cook --profile "release" --locked --package armoury-agent --recipe-path recipe.json
+#17 0.422     Updating crates.io index
+#17 2.465  Downloading crates ...
+#17 2.611   Downloaded slab v0.4.12
+#17 2.617   Downloaded tower-service v0.3.3
+#17 2.619   Downloaded try-lock v0.2.5
+#17 2.623   Downloaded untrusted v0.9.0
+#17 2.628   Downloaded want v0.3.2
+#17 2.631   Downloaded event-listener-strategy v0.5.4
+#17 2.636   Downloaded form_urlencoded v1.2.3
+#17 2.638   Downloaded signal-hook-registry v1.4.8
+#17 2.642   Downloaded simdutf8 v0.1.5
+#17 2.650   Downloaded smallvec v1.16.6
+#17 2.658   Downloaded subtle v2.6.1
+#17 2.658   Downloaded sync_wrapper v1.0.2
+#17 2.660   Downloaded thread_local v1.1.10
+#17 2.665   Downloaded tower-layer v0.3.3
+#17 2.669   Downloaded equivalent v1.0.3
+#17 2.673   Downloaded tracing-log v0.2.0
+#17 2.677   Downloaded tracing-serde v0.2.0
+#17 2.681   Downloaded async-stream-impl v0.3.6
+#17 2.685   Downloaded atomic-waker v1.1.2
+#17 2.689   Downloaded dunce v1.0.5
+#17 2.693   Downloaded enum-ordinalize v4.4.2
+#17 2.695   Downloaded errno v0.3.15
+#17 2.700   Downloaded http-body v1.1.0
+#17 2.704   Downloaded cfg-if v1.0.5
+#17 2.707   Downloaded futures-core v0.3.34
+#17 2.710   Downloaded futures-io v0.3.34
+#17 2.713   Downloaded futures-macro v0.3.34
+#17 2.722   Downloaded futures-sink v0.3.34
+#17 2.722   Downloaded futures-task v0.3.34
+#17 2.725   Downloaded itoa v1.0.19
+#17 2.730   Downloaded kube v5.2.0
+#17 2.734   Downloaded lazy_static v1.5.1
+#17 2.740   Downloaded matchers v0.2.0
+#17 2.744   Downloaded multiversion_no_op v1.0.0
+#17 2.747   Downloaded ordered-float v2.10.1
+#17 2.751   Downloaded pest_stack_guard v1.0.1
+#17 2.755   Downloaded rustc_version v0.4.1
+#17 2.762   Downloaded zmij v1.0.23
+#17 2.768   Downloaded anstyle v1.0.14
+#17 2.772   Downloaded arraydeque v0.5.1
+#17 2.774   Downloaded async-broadcast v0.7.2
+#17 2.780   Downloaded autocfg v1.5.1
+#17 2.786   Downloaded enum-ordinalize-derive v4.4.2
+#17 2.790   Downloaded fs_extra v1.3.0
+#17 2.796   Downloaded hostname v0.4.2
+#17 2.802   Downloaded json-patch v4.2.0
+#17 2.805   Downloaded jsonpath-rust v1.0.13
+#17 2.813   Downloaded jsonptr v0.7.1
+#17 2.823   Downloaded nohash-hasher v0.2.0
+#17 2.826   Downloaded openssl-probe v0.2.2
+#17 2.828   Downloaded parking v2.2.1
+#17 2.831   Downloaded scopeguard v1.2.0
+#17 2.834   Downloaded secrecy v0.10.3
+#17 2.836   Downloaded serde-value v0.7.0
+#17 2.838   Downloaded stacker v0.1.25
+#17 2.843   Downloaded thiserror v2.0.21
+#17 2.861   Downloaded thiserror-impl v2.0.21
+#17 2.864   Downloaded tokio-macros v2.7.2
+#17 2.866   Downloaded tokio-rustls v0.26.6
+#17 2.870   Downloaded fastrand v2.5.0
+#17 2.873   Downloaded jobserver v0.1.35
+#17 2.877   Downloaded mime v0.3.18
+#17 2.881   Downloaded nu-ansi-term v0.50.3
+#17 2.887   Downloaded either v1.19.0
+#17 2.890   Downloaded percent-encoding v2.3.2
+#17 2.892   Downloaded quote v1.0.47
+#17 2.900   Downloaded async-stream v0.3.6
+#17 2.907   Downloaded core_detect v1.0.0
+#17 2.912   Downloaded encoding_rs_io v0.1.8
+#17 2.916   Downloaded find-msvc-tools v0.1.15
+#17 2.922   Downloaded foldhash v0.2.0
+#17 2.925   Downloaded pem v4.0.0
+#17 2.930   Downloaded pest_generator v2.9.6
+#17 2.934   Downloaded pkg-config v0.3.34
+#17 2.938   Downloaded http-body-util v0.1.5
+#17 2.945   Downloaded hyper-timeout v0.5.2
+#17 2.949   Downloaded pest_derive v2.9.6
+#17 2.956   Downloaded psm v0.1.32
+#17 2.966   Downloaded rustls-native-certs v0.8.5
+#17 2.970   Downloaded shlex v2.0.1
+#17 2.973   Downloaded tracing-attributes v0.1.31
+#17 2.981   Downloaded ucd-trie v0.1.8
+#17 2.985   Downloaded zeroize v1.9.2
+#17 2.989   Downloaded pin-project-lite v0.2.18
+#17 3.009   Downloaded backon v1.6.0
+#17 3.018   Downloaded rustversion v1.0.23
+#17 3.028   Downloaded once_cell v1.21.4
+#17 3.036   Downloaded rustls-pki-types v1.16.0
+#17 3.043   Downloaded lock_api v0.5.0
+#17 3.048   Downloaded num-traits v0.2.19
+#17 3.056   Downloaded pin-project-internal v1.2.0
+#17 3.061   Downloaded anyhow v1.0.104
+#17 3.074   Downloaded cmake v0.1.57
+#17 3.078   Downloaded log v0.4.35
+#17 3.086   Downloaded parking_lot_core v0.10.0
+#17 3.092   Downloaded getrandom v0.2.17
+#17 3.101   Downloaded event-listener v5.4.2
+#17 3.105   Downloaded pin-project v1.2.0
+#17 3.152   Downloaded proc-macro2 v1.0.107
+#17 3.160   Downloaded semver v1.0.28
+#17 3.167   Downloaded serde_derive v1.0.229
+#17 3.176   Downloaded sharded-slab v0.1.7
+#17 3.186   Downloaded tracing-core v0.1.36
+#17 3.194   Downloaded annotate-snippets v0.12.18
+#17 3.205   Downloaded ar_archive_writer v0.5.5
+#17 3.212   Downloaded hyper-rustls v0.27.10
+#17 3.218   Downloaded parking_lot v0.13.0
+#17 3.226   Downloaded pest_meta v2.9.6
+#17 3.235   Downloaded rustls-platform-verifier v0.7.1
+#17 3.249   Downloaded serde v1.0.229
+#17 3.259   Downloaded serde_core v1.0.229
+#17 3.266   Downloaded socket2 v0.6.5
+#17 3.270   Downloaded allocator-api2 v0.2.21
+#17 3.276   Downloaded kube-core v5.2.0
+#17 3.283   Downloaded memchr v2.8.3
+#17 3.301   Downloaded rustls-webpki v0.103.17
+#17 3.313   Downloaded unicode-ident v1.0.27
+#17 3.322   Downloaded futures v0.3.34
+#17 3.336   Downloaded futures-channel v0.3.34
+#17 3.342   Downloaded bitflags v2.13.2
+#17 3.357   Downloaded httparse v1.10.1
+#17 3.364   Downloaded kube-runtime v5.2.0
+#17 3.374   Downloaded mio v1.2.5
+#17 3.392   Downloaded bytes v1.12.2
+#17 3.403   Downloaded serde_json v1.0.154
+#17 3.428   Downloaded kube-client v5.2.0
+#17 3.441   Downloaded pest v2.9.6
+#17 3.454   Downloaded regex v1.13.2
+#17 3.470   Downloaded base64 v0.22.1
+#17 3.481   Downloaded derive_more v2.1.1
+#17 3.529   Downloaded base64 v0.23.1
+#17 3.543   Downloaded derive_more-impl v2.1.1
+#17 3.563   Downloaded http v1.5.0
+#17 3.575   Downloaded regex-syntax v0.8.12
+#17 3.592   Downloaded tower v0.5.3
+#17 3.626   Downloaded educe v0.8.2
+#17 3.652   Downloaded aho-corasick v1.1.5
+#17 3.664   Downloaded object v0.39.1
+#17 3.695   Downloaded rustls v0.23.46
+#17 3.728   Downloaded hyper-util v0.1.21
+#17 3.747   Downloaded tokio-util v0.7.20
+#17 3.771   Downloaded jiff-core v0.1.8
+#17 3.780   Downloaded cc v1.11.2
+#17 3.792   Downloaded regex-automata v0.4.19
+#17 3.830   Downloaded futures-util v0.3.34
+#17 3.873   Downloaded tower-http v0.7.1
+#17 3.903   Downloaded unicode-width v0.2.3
+#17 3.913   Downloaded hyper v1.12.0
+#17 3.933   Downloaded serde-saphyr v2.2.0
+#17 4.073   Downloaded tracing-subscriber v0.3.23
+#17 4.097   Downloaded aws-lc-rs v1.19.0
+#17 4.129   Downloaded libc v0.2.191
+#17 4.284   Downloaded granit-parser v2.2.0
+#17 4.314   Downloaded syn v2.0.119
+#17 4.348   Downloaded syn v3.0.10
+#17 4.381   Downloaded zerocopy v0.8.63
+#17 4.472   Downloaded ring v0.17.14
+#17 4.606   Downloaded tracing v0.1.44
+#17 4.648   Downloaded encoding_rs v0.8.44
+#17 4.666   Downloaded k8s-openapi v0.29.0
+#17 5.673   Downloaded jiff v0.2.46
+#17 5.714   Downloaded tokio v1.54.1
+#17 5.880   Downloaded aws-lc-sys v0.47.0
+#17 7.012    Compiling libc v0.2.191
+#17 7.014    Compiling proc-macro2 v1.0.107
+#17 7.014    Compiling unicode-ident v1.0.27
+#17 7.014    Compiling quote v1.0.47
+#17 7.190    Compiling find-msvc-tools v0.1.15
+#17 7.468    Compiling shlex v2.0.1
+#17 7.645    Compiling memchr v2.8.3
+#17 9.423    Compiling syn v3.0.10
+#17 9.703    Compiling jobserver v0.1.35
+#17 10.04    Compiling pin-project-lite v0.2.18
+#17 10.15    Compiling cc v1.11.2
+#17 10.17    Compiling object v0.39.1
+#17 10.55    Compiling itoa v1.0.19
+#17 10.97    Compiling once_cell v1.21.4
+#17 11.35    Compiling serde_core v1.0.229
+#17 12.49    Compiling syn v2.0.119
+#17 13.97    Compiling futures-core v0.3.34
+#17 14.11    Compiling stacker v0.1.25
+#17 16.75    Compiling cfg-if v1.0.5
+#17 16.85    Compiling cmake v0.1.57
+#17 17.55    Compiling errno v0.3.15
+#17 17.94    Compiling log v0.4.35
+#17 18.48    Compiling ar_archive_writer v0.5.5
+#17 18.54    Compiling pkg-config v0.3.34
+#17 19.15    Compiling fs_extra v1.3.0
+#17 19.32    Compiling dunce v1.0.5
+#17 19.44    Compiling bytes v1.12.2
+#17 19.47    Compiling aws-lc-sys v0.47.0
+#17 19.85    Compiling psm v0.1.32
+#17 20.57    Compiling signal-hook-registry v1.4.8
+#17 20.95    Compiling tokio-macros v2.7.2
+#17 21.35    Compiling mio v1.2.5
+#17 21.37    Compiling socket2 v0.6.5
+#17 21.82    Compiling zmij v1.0.23
+#17 22.14    Compiling pest_stack_guard v1.0.1
+#17 22.25    Compiling tokio v1.54.1
+#17 22.60    Compiling tracing-core v0.1.36
+#17 23.17    Compiling smallvec v1.16.6
+#17 23.66    Compiling zeroize v1.9.2
+#17 23.96    Compiling serde v1.0.229
+#17 24.31    Compiling futures-sink v0.3.34
+#17 24.69    Compiling http v1.5.0
+#17 25.49    Compiling serde_derive v1.0.229
+#17 28.39    Compiling slab v0.4.12
+#17 28.80    Compiling aws-lc-rs v1.19.0
+#17 29.15    Compiling serde_json v1.0.154
+#17 29.51    Compiling futures-channel v0.3.34
+#17 30.06    Compiling tracing-attributes v0.1.31
+#17 31.94    Compiling futures-macro v0.3.34
+#17 32.34    Compiling autocfg v1.5.1
+#17 33.09    Compiling futures-task v0.3.34
+#17 33.32    Compiling rustversion v1.0.23
+#17 33.34    Compiling futures-io v0.3.34
+#17 33.58    Compiling futures-util v0.3.34
+#17 33.93    Compiling num-traits v0.2.19
+#17 34.17    Compiling tracing v0.1.44
+#17 39.50    Compiling http-body v1.1.0
+#17 39.72    Compiling rustls-pki-types v1.16.0
+#17 39.87    Compiling httparse v1.10.1
+#17 40.71    Compiling aho-corasick v1.1.5
+#17 41.09    Compiling rustls v0.23.46
+#17 41.20    Compiling ucd-trie v0.1.8
+#17 41.33    Compiling try-lock v0.2.5
+#17 41.47    Compiling scopeguard v1.2.0
+#17 41.71    Compiling thiserror v2.0.21
+#17 41.76    Compiling tower-service v0.3.3
+#17 41.95    Compiling untrusted v0.9.0
+#17 42.16    Compiling regex-syntax v0.8.12
+#17 42.46    Compiling pest v2.9.6
+#17 44.94    Compiling want v0.3.2
+#17 45.18    Compiling encoding_rs v0.8.44
+#17 47.10    Compiling regex-automata v0.4.19
+#17 52.97    Compiling thiserror-impl v2.0.21
+#17 55.16    Compiling subtle v2.6.1
+#17 55.41    Compiling atomic-waker v1.1.2
+#17 55.58    Compiling hyper v1.12.0
+#17 57.54    Compiling pest_meta v2.9.6
+#17 60.80    Compiling base64 v0.22.1
+#17 61.18    Compiling jiff-core v0.1.8
+#17 61.51    Compiling core_detect v1.0.0
+#17 61.76    Compiling k8s-openapi v0.29.0
+#17 62.19    Compiling simdutf8 v0.1.5
+#17 62.56    Compiling multiversion_no_op v1.0.0
+#17 62.86    Compiling percent-encoding v2.3.2
+#17 63.18    Compiling jiff v0.2.46
+#17 73.25    Compiling pest_generator v2.9.6
+#17 74.33    Compiling hyper-util v0.1.21
+#17 77.08    Compiling ordered-float v2.10.1
+#17 77.54    Compiling jsonptr v0.7.1
+#17 78.12    Compiling tokio-util v0.7.20
+#17 78.62    Compiling derive_more-impl v2.1.1
+#17 79.91    Compiling base64 v0.23.1
+#17 80.11    Compiling openssl-probe v0.2.2
+#17 80.32    Compiling zerocopy v0.8.63
+#17 80.48    Compiling unicode-width v0.2.3
+#17 80.77    Compiling anstyle v1.0.14
+#17 80.84    Compiling getrandom v0.3.4
+#17 81.24    Compiling parking v2.2.1
+#17 81.33    Compiling sync_wrapper v1.0.2
+#17 81.47    Compiling tower-layer v0.3.3
+#17 81.59    Compiling version_check v0.9.5
+#17 81.89    Compiling arraydeque v0.5.1
+#17 82.15    Compiling ahash v0.8.12
+#17 82.23    Compiling granit-parser v2.2.0
+#17 82.37    Compiling tower v0.5.3
+#17 83.88    Compiling event-listener v5.4.2
+#17 84.41    Compiling annotate-snippets v0.12.18
+#17 85.24    Compiling rustls-native-certs v0.8.5
+#17 85.78    Compiling derive_more v2.1.1
+#17 85.93    Compiling json-patch v4.2.0
+#17 86.95    Compiling serde-value v0.7.0
+#17 87.91    Compiling pest_derive v2.9.6
+#17 88.50    Compiling encoding_rs_io v0.1.8
+#17 88.90    Compiling form_urlencoded v1.2.3
+#17 89.35    Compiling regex v1.13.2
+#17 91.77    Compiling enum-ordinalize-derive v4.4.2
+#17 92.57    Compiling mime v0.3.18
+#17 93.14    Compiling bitflags v2.13.2
+#17 93.70    Compiling nohash-hasher v0.2.0
+#17 93.86    Compiling serde-saphyr v2.2.0
+#17 93.90    Compiling tower-http v0.7.1
+#17 96.05    Compiling enum-ordinalize v4.4.2
+#17 96.16    Compiling jsonpath-rust v1.0.13
+#17 112.1    Compiling kube-core v5.2.0
+#17 122.2    Compiling event-listener-strategy v0.5.4
+#17 122.5    Compiling pem v4.0.0
+#17 123.7    Compiling hyper-timeout v0.5.2
+#17 124.0    Compiling lock_api v0.5.0
+#17 124.6    Compiling http-body-util v0.1.5
+#17 125.2    Compiling futures v0.3.34
+#17 125.3    Compiling secrecy v0.10.3
+#17 125.5    Compiling parking_lot_core v0.10.0
+#17 126.0    Compiling async-stream-impl v0.3.6
+#17 126.5    Compiling pin-project-internal v1.2.0
+#17 128.1    Compiling fastrand v2.5.0
+#17 128.5    Compiling equivalent v1.0.3
+#17 128.5    Compiling either v1.19.0
+#17 128.8    Compiling allocator-api2 v0.2.21
+#17 129.0    Compiling foldhash v0.2.0
+#17 129.4    Compiling hashbrown v0.16.1
+#17 129.8    Compiling backon v1.6.0
+#17 130.3    Compiling pin-project v1.2.0
+#17 130.4    Compiling async-stream v0.3.6
+#17 130.6    Compiling parking_lot v0.13.0
+#17 130.9    Compiling async-broadcast v0.7.2
+#17 131.3    Compiling educe v0.8.2
+#17 131.7    Compiling hostname v0.4.2
+#17 131.9    Compiling lazy_static v1.5.1
+#17 132.0    Compiling anyhow v1.0.104
+#17 132.6    Compiling sharded-slab v0.1.7
+#17 133.5    Compiling matchers v0.2.0
+#17 133.7    Compiling tracing-serde v0.2.0
+#17 133.9    Compiling tracing-log v0.2.0
+#17 134.1    Compiling thread_local v1.1.10
+#17 134.4    Compiling nu-ansi-term v0.50.3
+#17 135.2    Compiling tracing-subscriber v0.3.23
+#17 149.7    Compiling rustls-webpki v0.103.17
+#17 157.0    Compiling tokio-rustls v0.26.6
+#17 157.0    Compiling rustls-platform-verifier v0.7.1
+#17 157.6    Compiling hyper-rustls v0.27.10
+#17 157.9    Compiling kube-client v5.2.0
+#17 166.7    Compiling kube-runtime v5.2.0
+#17 171.1    Compiling kube v5.2.0
+#17 182.9    Compiling armoury-agent v0.0.1 (/src/agent)
+#17 183.1 warning: unused dependency `anyhow`
+#17 183.1   --> agent/Cargo.toml:18:15
+#17 183.1    |
+#17 183.1 18 | [dependencies.anyhow]
+#17 183.1    |               ^^^^^^^
+#17 183.1    |
+#17 183.1    = note: `cargo::unused_dependencies` is set to `warn` by default
+#17 183.1 help: consider removing the dependency on `anyhow`
+#17 183.1 warning: unused dependency `kube`
+#17 183.1   --> agent/Cargo.toml:24:15
+#17 183.1    |
+#17 183.1 24 | [dependencies.kube]
+#17 183.1    |               ^^^^^
+#17 183.1    |
+#17 183.1 help: consider removing the dependency on `kube`
+#17 183.1 warning: unused dependency `tracing-subscriber`
+#17 183.1   --> agent/Cargo.toml:33:15
+#17 183.1    |
+#17 183.1 33 | [dependencies.tracing-subscriber]
+#17 183.1    |               ^^^^^^^^^^^^^^^^^^^
+#17 183.1    |
+#17 183.1 help: consider removing the dependency on `tracing-subscriber`
+#17 183.1 warning: `armoury-agent` (manifest) generated 3 warnings
+#17 183.1     Finished `release` profile [optimized] target(s) in 3m 02s
+#17 DONE 183.9s
+
+#18 [rust-build 3/8] COPY Cargo.toml Cargo.lock ./
+#18 DONE 0.8s
+
+#19 [rust-build 4/8] COPY proto proto
+#19 DONE 0.2s
+
+#20 [rust-build 5/8] COPY agent-proto agent-proto
+#20 DONE 0.2s
+
+#21 [rust-build 6/8] COPY agent agent
+#21 DONE 0.2s
+
+#22 [rust-build 7/8] COPY control-plane control-plane
+#22 DONE 0.2s
+
+#23 [rust-build 8/8] RUN cargo build --profile "release" --locked --package armoury-agent   && cp "target/$([ "release" = dev ] && echo debug || echo "release")/armoury-agent" /armoury-agent
+#23 2.086    Compiling armoury-agent v0.1.0 (/src/agent)
+#23 6.785     Finished `release` profile [optimized] target(s) in 6.47s
+#23 DONE 7.2s
+
+#24 [stage-3 2/2] COPY --from=rust-build /armoury-agent /usr/local/bin/armoury-agent
+#24 CACHED
+
+#25 exporting to image
+#25 exporting layers done
+#25 exporting manifest sha256:03f96f2b52c135e3f23d553420522cdb88b043e815b3e56db729586736ceb386 0.0s done
+#25 exporting config sha256:229b9c95ab35d3a4eb97fb188afdb4de92a075fe7f082d18f879cf3d81e35ebc 0.0s done
+#25 pushing layers
+#25 pushing layers 4.0s done
+#25 pushing manifest for registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-agent:okteto@sha256:03f96f2b52c135e3f23d553420522cdb88b043e815b3e56db729586736ceb386
+#25 pushing manifest for registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-agent:okteto@sha256:03f96f2b52c135e3f23d553420522cdb88b043e815b3e56db729586736ceb386 0.2s done
+#25 pushing layers 1.2s done
+#25 pushing manifest for registry.okteto.lab.danielbooth.cloud/okteto/armoury-agent:83fd20cd8d42a51a645f812e3ca1d234a11211cdcd0010f0c545cdc10bc3a284@sha256:03f96f2b52c135e3f23d553420522cdb88b043e815b3e56db729586736ceb386
+#25 pushing manifest for registry.okteto.lab.danielbooth.cloud/okteto/armoury-agent:83fd20cd8d42a51a645f812e3ca1d234a11211cdcd0010f0c545cdc10bc3a284@sha256:03f96f2b52c135e3f23d553420522cdb88b043e815b3e56db729586736ceb386 0.2s done
+#25 DONE 5.7s
+ ✓  Image 'registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-agent:okteto' successfully pushed
+ i  Building '/Users/danielbooth/projects/home/armoury/control-plane/Dockerfile'...
+#1 [internal] load build definition from buildkit-2315885791
+#1 transferring dockerfile: 39B 0.1s
+#1 transferring dockerfile: 2.36kB 0.2s done
+#1 DONE 0.3s
+
+#2 [internal] load metadata for docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea
+#2 DONE 0.2s
+
+#3 [internal] load metadata for docker.io/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+#3 ...
+
+#4 [internal] load metadata for gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
+#4 DONE 0.2s
+
+#3 [internal] load metadata for docker.io/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+#3 DONE 1.3s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 33B 0.1s
+#5 transferring context: 256B 0.2s done
+#5 DONE 0.3s
+
+#6 [internal] load build context
+#6 DONE 0.0s
+
+#7 [stage-5 1/3] FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
+#7 resolve gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
+#7 resolve gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f 0.2s done
+#7 DONE 0.2s
+
+#8 [chef 1/3] FROM docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea
+#8 resolve docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea 0.2s done
+#8 DONE 0.2s
+
+#6 [internal] load build context
+#6 ...
+
+#9 [web-build 1/6] FROM docker.io/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+#9 resolve docker.io/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1 0.2s done
+#9 DONE 0.2s
+
+#6 [internal] load build context
+#6 transferring context: 190.24kB 1.8s done
+#6 DONE 1.8s
+
+#10 [planner 5/6] COPY control-plane control-plane
+#10 CACHED
+
+#11 [chef 2/3] RUN cargo install cargo-chef --version 0.1.78 --locked
+#11 CACHED
+
+#12 [chef 3/3] WORKDIR /src
+#12 CACHED
+
+#13 [planner 1/6] COPY Cargo.toml Cargo.lock ./
+#13 CACHED
+
+#14 [planner 2/6] COPY proto proto
+#14 CACHED
+
+#15 [planner 3/6] COPY agent-proto agent-proto
+#15 CACHED
+
+#16 [planner 4/6] COPY agent agent
+#16 CACHED
+
+#17 [planner 6/6] RUN cargo chef prepare --recipe-path recipe.json
+#17 CACHED
+
+#18 [rust-build 1/8] COPY --from=planner /src/recipe.json recipe.json
+#18 CACHED
+
+#19 [rust-build 2/8] RUN cargo chef cook --profile "release" --locked --package armoury --recipe-path recipe.json
+#19 0.390     Updating crates.io index
+#19 4.225  Downloading crates ...
+#19 4.346   Downloaded num-conv v0.2.2
+#19 4.371   Downloaded nu-ansi-term v0.50.3
+#19 4.382   Downloaded openssl-probe v0.2.2
+#19 4.388   Downloaded once_cell v1.21.4
+#19 4.401   Downloaded tracing-attributes v0.1.31
+#19 4.412   Downloaded hashlink v0.11.1
+#19 4.423   Downloaded headers-core v0.3.0
+#19 4.425   Downloaded hex v0.4.3
+#19 4.433   Downloaded parking v2.2.1
+#19 4.442   Downloaded percent-encoding v2.3.2
+#19 4.449   Downloaded potential_utf v0.1.6
+#19 4.458   Downloaded powerfmt v0.2.1
+#19 4.485   Downloaded precomputed-hash v0.1.1
+#19 4.486   Downloaded proc-macro-error-attr3 v3.1.1
+#19 4.500   Downloaded sha1 v0.11.0
+#19 4.502   Downloaded scopeguard v1.2.0
+#19 4.507   Downloaded siphasher v1.0.4
+#19 4.513   Downloaded rand_pcg v0.10.3
+#19 4.518   Downloaded subtle v2.6.1
+#19 4.522   Downloaded tower-layer v0.3.3
+#19 4.527   Downloaded idna_adapter v1.2.2
+#19 4.540   Downloaded lru-slab v0.1.3
+#19 4.546   Downloaded string_cache_codegen v0.11.2
+#19 4.549   Downloaded sync_wrapper v1.0.2
+#19 4.554   Downloaded time-core v0.1.9
+#19 4.560   Downloaded tokio-macros v2.7.2
+#19 4.565   Downloaded tower-service v0.3.3
+#19 4.570   Downloaded headers v0.4.2
+#19 4.594   Downloaded http-range-header v0.4.2
+#19 4.598   Downloaded httpdate v1.0.3
+#19 4.603   Downloaded ident_case v1.0.1
+#19 4.606   Downloaded itoa v1.0.19
+#19 4.612   Downloaded serde_urlencoded v0.7.1
+#19 4.618   Downloaded sha1 v0.10.7
+#19 4.623   Downloaded stable_deref_trait v1.2.1
+#19 4.629   Downloaded thread_local v1.1.10
+#19 4.634   Downloaded http-body v1.1.0
+#19 4.637   Downloaded new_debug_unreachable v1.0.6
+#19 4.641   Downloaded phf_generator v0.14.0
+#19 4.646   Downloaded rand_core v0.10.1
+#19 4.652   Downloaded rustc-hash v2.1.3
+#19 4.657   Downloaded validator_derive v0.20.1
+#19 4.665   Downloaded block-buffer v0.10.4
+#19 4.669   Downloaded cpufeatures v0.2.17
+#19 4.675   Downloaded cpufeatures v0.3.1
+#19 4.680   Downloaded jiff-static v1.0.3
+#19 4.683   Downloaded lazy_static v1.5.1
+#19 4.689   Downloaded phf v0.14.0
+#19 4.693   Downloaded phf_codegen v0.14.0
+#19 4.696   Downloaded phf_shared v0.14.0
+#19 4.699   Downloaded pkg-config v0.3.34
+#19 4.703   Downloaded proc-macro-error3 v3.1.1
+#19 4.720   Downloaded rustversion v1.0.23
+#19 4.727   Downloaded serde_html_form v0.2.8
+#19 4.732   Downloaded serde_path_to_error v0.1.20
+#19 4.736   Downloaded simdutf8 v0.1.5
+#19 4.741   Downloaded slab v0.4.12
+#19 4.744   Downloaded string_cache v0.11.0
+#19 4.748   Downloaded synstructure v0.14.0
+#19 4.750   Downloaded tinystr v0.8.5
+#19 4.755   Downloaded tracing-serde v0.2.0
+#19 4.757   Downloaded try-lock v0.2.5
+#19 4.759   Downloaded untrusted v0.9.0
+#19 4.763   Downloaded utf8_iter v1.1.0
+#19 4.766   Downloaded validator v0.20.0
+#19 4.772   Downloaded maplit v1.0.2
+#19 4.774   Downloaded multiversion_no_op v1.0.0
+#19 4.776   Downloaded sha2 v0.11.1
+#19 4.785   Downloaded shlex v2.0.1
+#19 4.788   Downloaded signal-hook-registry v1.4.8
+#19 4.791   Downloaded pin-project-lite v0.2.18
+#19 4.807   Downloaded tracing-log v0.2.0
+#19 4.810   Downloaded want v0.3.2
+#19 4.812   Downloaded cfg-if v1.0.5
+#19 4.815   Downloaded cmake v0.1.57
+#19 4.818   Downloaded cmov v0.5.4
+#19 4.823   Downloaded core_detect v1.0.0
+#19 4.827   Downloaded darling_macro v0.23.0
+#19 4.829   Downloaded form_urlencoded v1.2.3
+#19 4.830   Downloaded zerofrom-derive v0.1.8
+#19 4.833   Downloaded parking_lot_core v0.9.12
+#19 4.838   Downloaded quote v1.0.47
+#19 4.844   Downloaded riverqueue-migrate v0.5.0
+#19 4.853   Downloaded cfg_aliases v0.2.2
+#19 4.855   Downloaded sqlx-macros v0.9.1
+#19 4.857   Downloaded stringprep v0.1.5
+#19 4.860   Downloaded time-macros v0.2.32
+#19 4.866   Downloaded rustls-pki-types v1.16.0
+#19 4.876   Downloaded thiserror v2.0.21
+#19 4.892   Downloaded tokio-rustls v0.26.6
+#19 4.900   Downloaded tokio-stream v0.1.19
+#19 4.914   Downloaded yoke-derive v0.8.4
+#19 4.917   Downloaded atoi v2.0.0
+#19 4.921   Downloaded quinn-udp v0.5.16
+#19 4.926   Downloaded smallvec v1.16.6
+#19 4.930   Downloaded spin v0.9.9
+#19 4.937   Downloaded thiserror-impl v2.0.21
+#19 4.941   Downloaded fs_extra v1.3.0
+#19 4.948   Downloaded num-traits v0.2.19
+#19 4.952   Downloaded cookie v0.18.3
+#19 4.959   Downloaded deranged v0.5.9
+#19 4.964   Downloaded dtoa-short v0.3.5
+#19 4.966   Downloaded dunce v1.0.5
+#19 4.969   Downloaded generic-array v0.14.9
+#19 4.974   Downloaded proc-macro2 v1.0.107
+#19 4.983   Downloaded equivalent v1.0.3
+#19 4.986   Downloaded http-body-util v0.1.5
+#19 4.993   Downloaded hyper-rustls v0.27.10
+#19 4.997   Downloaded rustls-native-certs v0.8.5
+#19 5.001   Downloaded rustls-platform-verifier v0.7.1
+#19 5.011   Downloaded ryu v1.0.23
+#19 5.019   Downloaded serde_derive v1.0.229
+#19 5.026   Downloaded sharded-slab v0.1.7
+#19 5.034   Downloaded crc v3.4.0
+#19 5.039   Downloaded futures-io v0.3.34
+#19 5.040   Downloaded parking_lot v0.12.5
+#19 5.046   Downloaded rusty-s3 v0.12.0
+#19 5.058   Downloaded tendril v0.5.1
+#19 5.063   Downloaded atomic-waker v1.1.2
+#19 5.069   Downloaded crypto-common v0.1.6
+#19 5.069   Downloaded futures-sink v0.3.34
+#19 5.070   Downloaded futures-task v0.3.34
+#19 5.073   Downloaded byteorder v1.5.0
+#19 5.077   Downloaded futures-core v0.3.34
+#19 5.080   Downloaded futures-macro v0.3.34
+#19 5.082   Downloaded tracing-core v0.1.36
+#19 5.089   Downloaded chacha20 v0.10.2
+#19 5.096   Downloaded const-oid v0.10.3
+#19 5.101   Downloaded crypto-common v0.2.2
+#19 5.103   Downloaded ctutils v0.4.8
+#19 5.108   Downloaded errno v0.3.15
+#19 5.112   Downloaded serde_core v1.0.229
+#19 5.118   Downloaded sqlx-macros-core v0.9.1
+#19 5.126   Downloaded tinyvec v1.13.3
+#19 5.134   Downloaded crossbeam-utils v0.8.23
+#19 5.141   Downloaded darling v0.23.0
+#19 5.155   Downloaded dtoa v1.0.11
+#19 5.162   Downloaded either v1.19.0
+#19 5.165   Downloaded futures-executor v0.3.34
+#19 5.169   Downloaded lock_api v0.4.14
+#19 5.173   Downloaded mime v0.3.18
+#19 5.178   Downloaded rustls-webpki v0.103.17
+#19 5.188   Downloaded utf_types v1.0.0
+#19 5.192   Downloaded markup5ever v0.40.0
+#19 5.196   Downloaded matchers v0.2.0
+#19 5.200   Downloaded sqlx-mysql v0.9.1
+#19 5.217   Downloaded foldhash v0.2.0
+#19 5.220   Downloaded getrandom v0.2.17
+#19 5.227   Downloaded md-5 v0.11.0
+#19 5.231   Downloaded rand v0.10.4
+#19 5.239   Downloaded serde v1.0.229
+#19 5.247   Downloaded socket2 v0.6.5
+#19 5.251   Downloaded unicase v2.10.0
+#19 5.255   Downloaded whoami v2.1.3
+#19 5.260   Downloaded writeable v0.6.4
+#19 5.265   Downloaded find-msvc-tools v0.1.15
+#19 5.269   Downloaded futures-channel v0.3.34
+#19 5.274   Downloaded quinn v0.11.12
+#19 5.282   Downloaded autocfg v1.5.1
+#19 5.286   Downloaded sqlx-sqlite v0.9.1
+#19 5.297   Downloaded tower v0.5.3
+#19 5.324   Downloaded zerofrom v0.1.8
+#19 5.326   Downloaded axum-core v0.5.6
+#19 5.333   Downloaded zeroize v1.9.2
+#19 5.335   Downloaded zmij v1.0.23
+#19 5.339   Downloaded aho-corasick v1.1.5
+#19 5.351   Downloaded bytes v1.12.2
+#19 5.364   Downloaded flume v0.12.0
+#19 5.374   Downloaded zerovec-derive v0.11.7
+#19 5.382   Downloaded async-trait v0.1.92
+#19 5.394   Downloaded block-buffer v0.12.1
+#19 5.398   Downloaded crc-catalog v2.5.0
+#19 5.403   Downloaded crossbeam-queue v0.3.14
+#19 5.407   Downloaded darling_core v0.23.0
+#19 5.426   Downloaded digest v0.10.7
+#19 5.434   Downloaded futures-intrusive v0.5.0
+#19 5.449   Downloaded jobserver v0.1.35
+#19 5.456   Downloaded multer v3.1.0
+#19 5.465   Downloaded digest v0.11.3
+#19 5.479   Downloaded displaydoc v0.2.7
+#19 5.487   Downloaded dotenvy v0.15.7
+#19 5.501   Downloaded fastrand v2.5.0
+#19 5.503   Downloaded regex v1.13.2
+#19 5.520   Downloaded reqwest v0.13.5
+#19 5.535   Downloaded serde_json v1.0.154
+#19 5.558   Downloaded sqlx-core v0.9.1
+#19 5.591   Downloaded sqlx-postgres v0.9.1
+#19 5.622   Downloaded cc v1.11.2
+#19 5.634   Downloaded ipnet v2.12.3
+#19 5.641   Downloaded tower-http v0.6.11
+#19 5.673   Downloaded tokio-util v0.7.20
+#19 5.698   Downloaded matchit v0.8.4
+#19 5.704   Downloaded unicode-properties v0.1.5
+#19 5.709   Downloaded tower-http v0.7.1
+#19 5.741   Downloaded unicode-ident v1.0.27
+#19 5.749   Downloaded litemap v0.8.3
+#19 5.758   Downloaded mime_guess v2.0.5
+#19 5.764   Downloaded yoke v0.8.4
+#19 5.766   Downloaded futures-util v0.3.34
+#19 5.808   Downloaded sqlx v0.9.1
+#19 5.855   Downloaded web_atoms v0.3.0
+#19 5.859   Downloaded anyhow v1.0.104
+#19 5.872   Downloaded hmac v0.13.0
+#19 5.878   Downloaded httparse v1.10.1
+#19 5.886   Downloaded hybrid-array v0.4.15
+#19 5.894   Downloaded quinn-proto v0.11.19
+#19 5.911   Downloaded event-listener v5.4.2
+#19 5.917   Downloaded syn v2.0.119
+#19 5.946   Downloaded syn v3.0.10
+#19 5.976   Downloaded time v0.3.55
+#19 6.023   Downloaded regex-syntax v0.8.12
+#19 6.042   Downloaded rustls v0.23.46
+#19 6.077   Downloaded bitflags v2.13.2
+#19 6.091   Downloaded tracing v0.1.44
+#19 6.137   Downloaded unicode-bidi v0.3.18
+#19 6.143   Downloaded icu_normalizer_data v2.4.0
+#19 6.149   Downloaded ammonia v4.2.5
+#19 6.157   Downloaded cssparser v0.38.0
+#19 6.163   Downloaded getrandom v0.4.3
+#19 6.173   Downloaded encoding_rs v0.8.44
+#19 6.195   Downloaded icu_provider v2.4.0
+#19 6.201   Downloaded uuid v1.29.3
+#19 6.209   Downloaded log v0.4.35
+#19 6.216   Downloaded regex-automata v0.4.19
+#19 6.251   Downloaded base64 v0.22.1
+#19 6.260   Downloaded icu_locale_core v2.4.0
+#19 6.282   Downloaded allocator-api2 v0.2.21
+#19 6.289   Downloaded html5ever v0.40.1
+#19 6.301   Downloaded tokio v1.54.1
+#19 6.468   Downloaded axum-extra v0.12.6
+#19 6.484   Downloaded base64 v0.23.1
+#19 6.500   Downloaded memchr v2.8.3
+#19 6.515   Downloaded mio v1.2.5
+#19 6.535   Downloaded typenum v1.20.1
+#19 6.545   Downloaded url v2.5.9
+#19 6.558   Downloaded zerotrie v0.2.5
+#19 6.574   Downloaded http v1.5.0
+#19 6.586   Downloaded icu_collections v2.4.0
+#19 6.603   Downloaded indexmap v2.14.2
+#19 6.615   Downloaded hyper-util v0.1.21
+#19 6.644   Downloaded ring v0.17.14
+#19 6.759   Downloaded jiff-core v1.0.2
+#19 6.769   Downloaded unicode-normalization v0.1.26
+#19 6.778   Downloaded zerovec v0.11.9
+#19 6.797   Downloaded icu_properties v2.4.0
+#19 6.807   Downloaded hashbrown v0.17.1
+#19 6.821   Downloaded hkdf v0.13.0
+#19 6.828   Downloaded hyper v1.12.0
+#19 6.848   Downloaded idna v1.1.0
+#19 6.857   Downloaded axum v0.8.9
+#19 6.883   Downloaded webpki-roots v1.0.12
+#19 6.889   Downloaded icu_properties_data v2.4.0
+#19 6.926   Downloaded tracing-subscriber v0.3.23
+#19 6.952   Downloaded vcpkg v0.2.15
+#19 7.156   Downloaded aws-lc-rs v1.19.0
+#19 7.193   Downloaded icu_normalizer v2.4.0
+#19 7.218   Downloaded jiff v1.0.3
+#19 7.261   Downloaded libc v0.2.191
+#19 7.427   Downloaded libsqlite3-sys v0.40.0
+#19 7.482   Downloaded aws-lc-sys v0.47.0
+#19 8.942    Compiling proc-macro2 v1.0.107
+#19 8.942    Compiling quote v1.0.47
+#19 8.942    Compiling unicode-ident v1.0.27
+#19 8.952    Compiling libc v0.2.191
+#19 9.270    Compiling serde v1.0.229
+#19 9.353    Compiling serde_core v1.0.229
+#19 9.669    Compiling cfg-if v1.0.5
+#19 11.47    Compiling syn v3.0.10
+#19 12.00    Compiling jobserver v0.1.35
+#19 12.01    Compiling find-msvc-tools v0.1.15
+#19 12.33    Compiling shlex v2.0.1
+#19 12.47    Compiling itoa v1.0.19
+#19 12.53    Compiling cc v1.11.2
+#19 12.87    Compiling syn v2.0.119
+#19 14.37    Compiling icu_normalizer_data v2.4.0
+#19 14.73    Compiling icu_properties_data v2.4.0
+#19 14.94    Compiling pin-project-lite v0.2.18
+#19 15.06    Compiling bytes v1.12.2
+#19 16.73    Compiling memchr v2.8.3
+#19 17.21    Compiling stable_deref_trait v1.2.1
+#19 17.45    Compiling futures-core v0.3.34
+#19 17.83    Compiling ring v0.17.14
+#19 19.42    Compiling parking_lot_core v0.9.12
+#19 19.75    Compiling once_cell v1.21.4
+#19 19.92    Compiling typenum v1.20.1
+#19 20.14    Compiling log v0.4.35
+#19 20.55    Compiling synstructure v0.14.0
+#19 21.56    Compiling percent-encoding v2.3.2
+#19 21.87    Compiling errno v0.3.15
+#19 22.11    Compiling zmij v1.0.23
+#19 22.43    Compiling signal-hook-registry v1.4.8
+#19 22.62    Compiling mio v1.2.5
+#19 23.00    Compiling socket2 v0.6.5
+#19 23.16    Compiling serde_derive v1.0.229
+#19 23.22    Compiling zerofrom-derive v0.1.8
+#19 23.84    Compiling yoke-derive v0.8.4
+#19 24.64    Compiling zerovec-derive v0.11.7
+#19 25.00    Compiling displaydoc v0.2.7
+#19 25.46    Compiling zerofrom v0.1.8
+#19 25.78    Compiling yoke v0.8.4
+#19 26.09    Compiling tracing-attributes v0.1.31
+#19 26.51    Compiling zerovec v0.11.9
+#19 26.71    Compiling tokio-macros v2.7.2
+#19 27.57    Compiling tokio v1.54.1
+#19 27.63    Compiling tinystr v0.8.5
+#19 28.03    Compiling tracing-core v0.1.36
+#19 29.14    Compiling smallvec v1.16.6
+#19 29.50    Compiling writeable v0.6.4
+#19 29.75    Compiling serde_json v1.0.154
+#19 29.93    Compiling scopeguard v1.2.0
+#19 30.02    Compiling futures-sink v0.3.34
+#19 30.08    Compiling version_check v0.9.5
+#19 30.19    Compiling utf_types v1.0.0
+#19 30.57    Compiling litemap v0.8.3
+#19 30.68    Compiling utf8_iter v1.1.0
+#19 30.88    Compiling icu_locale_core v2.4.0
+#19 31.08    Compiling potential_utf v0.1.6
+#19 32.26    Compiling zerotrie v0.2.5
+#19 32.28    Compiling cmake v0.1.57
+#19 32.78    Compiling fs_extra v1.3.0
+#19 32.86    Compiling pkg-config v0.3.34
+#19 33.24    Compiling dunce v1.0.5
+#19 33.60    Compiling aws-lc-sys v0.47.0
+#19 34.28    Compiling icu_provider v2.4.0
+#19 35.14    Compiling icu_collections v2.4.0
+#19 35.58    Compiling futures-macro v0.3.34
+#19 35.73    Compiling form_urlencoded v1.2.3
+#19 36.07    Compiling http v1.5.0
+#19 36.54    Compiling zeroize v1.9.2
+#19 36.75    Compiling futures-task v0.3.34
+#19 36.88    Compiling slab v0.4.12
+#19 37.03    Compiling futures-io v0.3.34
+#19 37.22    Compiling futures-util v0.3.34
+#19 39.71    Compiling tracing v0.1.44
+#19 41.98    Compiling crossbeam-utils v0.8.23
+#19 42.23    Compiling hybrid-array v0.4.15
+#19 42.37    Compiling icu_properties v2.4.0
+#19 43.25    Compiling icu_normalizer v2.4.0
+#19 46.14    Compiling aws-lc-rs v1.19.0
+#19 46.85    Compiling autocfg v1.5.1
+#19 47.36    Compiling num-traits v0.2.19
+#19 48.33    Compiling idna_adapter v1.2.2
+#19 48.50    Compiling rustls-pki-types v1.16.0
+#19 48.91    Compiling lock_api v0.4.14
+#19 49.86    Compiling getrandom v0.4.3
+#19 50.13    Compiling cmov v0.5.4
+#19 50.52    Compiling ctutils v0.4.8
+#19 50.68    Compiling parking_lot v0.12.5
+#19 51.59    Compiling idna v1.1.0
+#19 52.13    Compiling block-buffer v0.12.1
+#19 52.38    Compiling crypto-common v0.2.2
+#19 53.96    Compiling http-body v1.1.0
+#19 54.27    Compiling getrandom v0.2.17
+#19 54.75    Compiling untrusted v0.9.0
+#19 55.30    Compiling siphasher v1.0.4
+#19 55.66    Compiling phf_shared v0.14.0
+#19 56.30    Compiling digest v0.11.3
+#19 56.57    Compiling url v2.5.9
+#19 59.44    Compiling thiserror-impl v2.0.21
+#19 61.69    Compiling fastrand v2.5.0
+#19 61.89    Compiling rustls v0.23.46
+#19 62.14    Compiling tower-service v0.3.3
+#19 62.47    Compiling equivalent v1.0.3
+#19 62.55    Compiling httparse v1.10.1
+#19 62.88    Compiling phf_generator v0.14.0
+#19 68.81    Compiling generic-array v0.14.9
+#19 68.99    Compiling futures-channel v0.3.34
+#19 69.62    Compiling cpufeatures v0.3.1
+#19 69.65    Compiling subtle v2.6.1
+#19 69.89    Compiling rustversion v1.0.23
+#19 70.16    Compiling httpdate v1.0.3
+#19 73.71    Compiling hashbrown v0.17.1
+#19 73.76    Compiling thiserror v2.0.21
+#19 74.44    Compiling allocator-api2 v0.2.21
+#19 75.16    Compiling foldhash v0.2.0
+#19 75.39    Compiling tower-layer v0.3.3
+#19 75.48    Compiling rand_core v0.10.1
+#19 75.74    Compiling try-lock v0.2.5
+#19 75.89    Compiling mime v0.3.18
+#19 75.96    Compiling want v0.3.2
+#19 76.25    Compiling hashbrown v0.16.1
+#19 76.91    Compiling indexmap v2.14.2
+#19 78.38    Compiling rustls-webpki v0.103.17
+#19 81.89    Compiling phf_codegen v0.14.0
+#19 82.14    Compiling string_cache_codegen v0.11.2
+#19 82.51    Compiling sync_wrapper v1.0.2
+#19 82.62    Compiling tinyvec v1.13.3
+#19 83.40    Compiling atomic-waker v1.1.2
+#19 83.84    Compiling crc-catalog v2.5.0
+#19 83.98    Compiling new_debug_unreachable v1.0.6
+#19 84.07    Compiling parking v2.2.1
+#19 84.57    Compiling base64 v0.22.1
+#19 87.30    Compiling event-listener v5.4.2
+#19 88.98    Compiling crc v3.4.0
+#19 89.80    Compiling tokio-stream v0.1.19
+#19 90.30    Compiling hyper v1.12.0
+#19 90.69    Compiling unicode-normalization v0.1.26
+#19 91.57    Compiling web_atoms v0.3.0
+#19 94.28    Compiling encoding_rs v0.8.44
+#19 94.46    Compiling futures-intrusive v0.5.0
+#19 95.25    Compiling crossbeam-queue v0.3.14
+#19 95.68    Compiling hashlink v0.11.1
+#19 95.88    Compiling chacha20 v0.10.2
+#19 96.23    Compiling sha2 v0.11.1
+#19 96.26    Compiling webpki-roots v1.0.12
+#19 96.46    Compiling hmac v0.13.0
+#19 96.72    Compiling http-body-util v0.1.5
+#19 97.44    Compiling either v1.19.0
+#19 97.65    Compiling aho-corasick v1.1.5
+#19 97.84    Compiling uuid v1.29.3
+#19 98.15    Compiling regex-syntax v0.8.12
+#19 98.30    Compiling strsim v0.11.1
+#19 98.81    Compiling unicode-properties v0.1.5
+#19 99.10    Compiling ident_case v1.0.1
+#19 99.23    Compiling bitflags v2.13.2
+#19 99.87    Compiling unicode-bidi v0.3.18
+#19 101.2    Compiling ipnet v2.12.3
+#19 104.3    Compiling base64 v0.23.1
+#19 105.9    Compiling precomputed-hash v0.1.1
+#19 107.7    Compiling string_cache v0.11.0
+#19 108.1    Compiling hyper-util v0.1.21
+#19 108.6    Compiling sqlx-core v0.9.1
+#19 112.7    Compiling regex-automata v0.4.19
+#19 112.9    Compiling stringprep v0.1.5
+#19 113.3    Compiling darling_core v0.23.0
+#19 115.9    Compiling hkdf v0.13.0
+#19 116.1    Compiling rand v0.10.4
+#19 117.1    Compiling atoi v2.0.0
+#19 118.6    Compiling tower v0.5.3
+#19 119.1    Compiling crypto-common v0.1.6
+#19 119.2    Compiling block-buffer v0.10.4
+#19 119.5    Compiling phf v0.14.0
+#19 120.2    Compiling md-5 v0.11.0
+#19 120.7    Compiling multer v3.1.0
+#19 121.0    Compiling whoami v2.1.3
+#19 122.4    Compiling core_detect v1.0.0
+#19 122.6    Compiling time-core v0.1.9
+#19 122.9    Compiling simdutf8 v0.1.5
+#19 123.3    Compiling multiversion_no_op v1.0.0
+#19 123.4    Compiling hex v0.4.3
+#19 123.5    Compiling num-conv v0.2.2
+#19 123.7    Compiling dotenvy v0.15.7
+#19 123.8    Compiling byteorder v1.5.0
+#19 124.1    Compiling ryu v1.0.23
+#19 124.7    Compiling sqlx-postgres v0.9.1
+#19 125.1    Compiling time-macros v0.2.32
+#19 138.4    Compiling digest v0.10.7
+#19 138.7    Compiling darling_macro v0.23.0
+#19 139.6    Compiling tendril v0.5.1
+#19 140.7    Compiling cookie v0.18.3
+#19 141.0    Compiling proc-macro-error-attr3 v3.1.1
+#19 141.5    Compiling powerfmt v0.2.1
+#19 141.7    Compiling unicase v2.10.0
+#19 141.8    Compiling cpufeatures v0.2.17
+#19 142.4    Compiling spin v0.9.9
+#19 142.5    Compiling deranged v0.5.9
+#19 144.3    Compiling heck v0.5.0
+#19 144.6    Compiling dtoa v1.0.11
+#19 144.8    Compiling sqlx-macros-core v0.9.1
+#19 144.8    Compiling time v0.3.55
+#19 144.9    Compiling dtoa-short v0.3.5
+#19 148.9    Compiling mime_guess v2.0.5
+#19 149.5    Compiling sha1 v0.10.7
+#19 150.1    Compiling proc-macro-error3 v3.1.1
+#19 150.3    Compiling markup5ever v0.40.0
+#19 151.0    Compiling darling v0.23.0
+#19 151.3    Compiling serde_urlencoded v0.7.1
+#19 151.6    Compiling axum-core v0.5.6
+#19 151.9    Compiling headers-core v0.3.0
+#19 152.1    Compiling serde_path_to_error v0.1.20
+#19 152.9    Compiling matchit v0.8.4
+#19 154.1    Compiling jiff-core v1.0.2
+#19 154.2    Compiling openssl-probe v0.2.2
+#19 155.3    Compiling rustls-native-certs v0.8.5
+#19 156.3    Compiling jiff v1.0.3
+#19 156.9    Compiling axum v0.8.9
+#19 157.9    Compiling headers v0.4.2
+#19 160.6    Compiling validator_derive v0.20.1
+#19 162.3    Compiling html5ever v0.40.1
+#19 168.4    Compiling sqlx-macros v0.9.1
+#19 168.8    Compiling cssparser v0.38.0
+#19 170.1    Compiling serde_html_form v0.2.8
+#19 171.4    Compiling regex v1.13.2
+#19 171.5    Compiling lazy_static v1.5.1
+#19 171.7    Compiling anyhow v1.0.104
+#19 172.0    Compiling maplit v1.0.2
+#19 173.7    Compiling validator v0.20.0
+#19 174.5    Compiling ammonia v4.2.5
+#19 176.9    Compiling sharded-slab v0.1.7
+#19 177.8    Compiling axum-extra v0.12.6
+#19 178.1    Compiling matchers v0.2.0
+#19 178.3    Compiling tower-http v0.6.11
+#19 179.4    Compiling tokio-util v0.7.20
+#19 180.1    Compiling tracing-serde v0.2.0
+#19 180.3    Compiling tracing-log v0.2.0
+#19 180.8    Compiling async-trait v0.1.92
+#19 180.9    Compiling thread_local v1.1.10
+#19 181.4    Compiling nu-ansi-term v0.50.3
+#19 182.4    Compiling http-range-header v0.4.2
+#19 182.4    Compiling armoury-httpapi v0.0.1 (/src/control-plane/src/httpapi/server)
+#19 182.5    Compiling tracing-subscriber v0.3.23
+#19 183.0    Compiling tower-http v0.7.1
+#19 189.7    Compiling rusty-s3 v0.12.0
+#19 195.6    Compiling tokio-rustls v0.26.6
+#19 195.6    Compiling rustls-platform-verifier v0.7.1
+#19 196.2    Compiling hyper-rustls v0.27.10
+#19 196.5    Compiling reqwest v0.13.5
+#19 214.1    Compiling sqlx v0.9.1
+#19 214.3    Compiling riverqueue-migrate v0.5.0
+#19 225.6    Compiling armoury v0.0.1 (/src/control-plane)
+#19 225.8 warning: unused dependency `anyhow`
+#19 225.8   --> control-plane/Cargo.toml:18:15
+#19 225.8    |
+#19 225.8 18 | [dependencies.anyhow]
+#19 225.8    |               ^^^^^^^
+#19 225.8    |
+#19 225.8    = note: `cargo::unused_dependencies` is set to `warn` by default
+#19 225.8 help: consider removing the dependency on `anyhow`
+#19 225.8 warning: unused dependency `armoury-httpapi`
+#19 225.8   --> control-plane/Cargo.toml:21:15
+#19 225.8    |
+#19 225.8 21 | [dependencies.armoury-httpapi]
+#19 225.8    |               ^^^^^^^^^^^^^^^^
+#19 225.8    |
+#19 225.8 help: consider removing the dependency on `armoury-httpapi`
+#19 225.8 warning: unused dependency `reqwest`
+#19 225.8   --> control-plane/Cargo.toml:39:15
+#19 225.8    |
+#19 225.8 39 | [dependencies.reqwest]
+#19 225.8    |               ^^^^^^^^
+#19 225.8    |
+#19 225.8 help: consider removing the dependency on `reqwest`
+#19 225.8 warning: unused dependency `riverqueue-migrate`
+#19 225.8   --> control-plane/Cargo.toml:42:15
+#19 225.8    |
+#19 225.8 42 | [dependencies.riverqueue-migrate]
+#19 225.8    |               ^^^^^^^^^^^^^^^^^^^
+#19 225.8    |
+#19 225.8 help: consider removing the dependency on `riverqueue-migrate`
+#19 225.8 warning: unused dependency `rusty-s3`
+#19 225.8   --> control-plane/Cargo.toml:45:15
+#19 225.8    |
+#19 225.8 45 | [dependencies.rusty-s3]
+#19 225.8    |               ^^^^^^^^^
+#19 225.8    |
+#19 225.8 help: consider removing the dependency on `rusty-s3`
+#19 225.8 warning: unused dependency `tower-http`
+#19 225.8   --> control-plane/Cargo.toml:59:15
+#19 225.8    |
+#19 225.8 59 | [dependencies.tower-http]
+#19 225.8    |               ^^^^^^^^^^^
+#19 225.8    |
+#19 225.8 help: consider removing the dependency on `tower-http`
+#19 225.8 warning: unused dependency `tracing-subscriber`
+#19 225.8   --> control-plane/Cargo.toml:65:15
+#19 225.8    |
+#19 225.8 65 | [dependencies.tracing-subscriber]
+#19 225.8    |               ^^^^^^^^^^^^^^^^^^^
+#19 225.8    |
+#19 225.8 help: consider removing the dependency on `tracing-subscriber`
+#19 225.8 warning: `armoury` (manifest) generated 7 warnings
+#19 225.8     Finished `release` profile [optimized] target(s) in 3m 45s
+#19 DONE 227.0s
+
+#20 [rust-build 3/8] COPY Cargo.toml Cargo.lock ./
+#20 DONE 0.9s
+
+#21 [rust-build 4/8] COPY proto proto
+#21 DONE 0.2s
+
+#22 [rust-build 5/8] COPY agent-proto agent-proto
+#22 DONE 0.2s
+
+#23 [rust-build 6/8] COPY agent agent
+#23 DONE 0.2s
+
+#24 [rust-build 7/8] COPY control-plane control-plane
+#24 DONE 0.3s
+
+#25 [rust-build 8/8] RUN cargo build --profile "release" --locked --package armoury   && cp "target/$([ "release" = dev ] && echo debug || echo "release")/armoury" /armoury
+#25 1.086    Compiling armoury-httpapi v0.1.0 (/src/control-plane/src/httpapi/server)
+#25 3.158    Compiling armoury v0.1.0 (/src/control-plane)
+#25 22.89     Finished `release` profile [optimized] target(s) in 22.51s
+#25 DONE 23.4s
+
+#26 [web-build 4/6] RUN npm ci --no-audit --no-fund
+#26 CACHED
+
+#27 [web-build 5/6] COPY web/ ./
+#27 CACHED
+
+#28 [web-build 2/6] WORKDIR /src/web
+#28 CACHED
+
+#29 [web-build 3/6] COPY web/package.json web/package-lock.json web/.npmrc ./
+#29 CACHED
+
+#30 [web-build 6/6] RUN npm run build
+#30 CACHED
+
+#7 [stage-5 1/3] FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
+#7 CACHED
+
+#31 [stage-5 2/3] COPY --from=rust-build /armoury /usr/local/bin/armoury
+#31 DONE 0.4s
+
+#32 [stage-5 3/3] COPY --from=web-build /src/web/build /usr/share/armoury/web
+#32 DONE 0.2s
+
+#33 exporting to image
+#33 exporting layers
+#33 exporting layers 1.2s done
+#33 exporting manifest sha256:8a09550654c35e99caf6d1c36f2cd3389934f6df56588fd6bf05ebb6c832fbed 0.1s done
+#33 exporting config sha256:96a272194ee81a827d3ee2354e91176e6a95d7a3489c52938be2d47f0ee83f6e 0.1s done
+#33 DONE 1.3s
+
+#33 exporting to image
+#33 pushing layers
+#33 pushing layers 5.8s done
+#33 pushing manifest for registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-control-plane:okteto@sha256:8a09550654c35e99caf6d1c36f2cd3389934f6df56588fd6bf05ebb6c832fbed
+#33 pushing manifest for registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-control-plane:okteto@sha256:8a09550654c35e99caf6d1c36f2cd3389934f6df56588fd6bf05ebb6c832fbed 0.3s done
+#33 pushing layers 2.1s done
+#33 pushing manifest for registry.okteto.lab.danielbooth.cloud/okteto/armoury-control-plane:27714128c3d1e425408162f40d2052eafc042048f19da49d940bbe72b232c38b@sha256:8a09550654c35e99caf6d1c36f2cd3389934f6df56588fd6bf05ebb6c832fbed
+#33 pushing manifest for registry.okteto.lab.danielbooth.cloud/okteto/armoury-control-plane:27714128c3d1e425408162f40d2052eafc042048f19da49d940bbe72b232c38b@sha256:8a09550654c35e99caf6d1c36f2cd3389934f6df56588fd6bf05ebb6c832fbed 0.3s done
+#33 DONE 10.0s
+ ✓  Image 'registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-control-plane:okteto' successfully pushed
+ i  Building '/Users/danielbooth/projects/home/armoury/control-plane/Dockerfile'...
+#1 [internal] load build definition from buildkit-2245402153
+#1 transferring dockerfile: 39B 0.1s
+#1 transferring dockerfile: 2.36kB 0.2s done
+#1 DONE 0.3s
+
+#2 [internal] load metadata for docker.io/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+#2 DONE 0.1s
+
+#3 [internal] load metadata for docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea
+#3 DONE 0.1s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 254B 0.2s
+#4 transferring context: 256B 0.3s done
+#4 DONE 0.3s
+
+#5 [internal] load build context
+#5 DONE 0.0s
+
+#6 [chef 1/3] FROM docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea
+#6 resolve docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea 0.1s done
+#6 DONE 0.2s
+
+#7 [web-build 1/6] FROM docker.io/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+#7 resolve docker.io/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1 0.2s done
+#7 DONE 0.2s
+
+#5 [internal] load build context
+#5 transferring context: 1.70kB 0.3s done
+#5 DONE 0.4s
+
+#8 [web-build 3/6] COPY web/package.json web/package-lock.json web/.npmrc ./
+#8 CACHED
+
+#9 [web-build 4/6] RUN npm ci --no-audit --no-fund
+#9 CACHED
+
+#10 [chef 3/3] WORKDIR /src
+#10 CACHED
+
+#11 [web-build 5/6] COPY web/ ./
+#11 CACHED
+
+#12 [dev 2/3] COPY --from=web-build /src/web/build /usr/share/armoury/web
+#12 CACHED
+
+#13 [web-build 6/6] RUN npm run build
+#13 CACHED
+
+#14 [chef 2/3] RUN cargo install cargo-chef --version 0.1.78 --locked
+#14 CACHED
+
+#15 [dev 1/3] RUN cargo install cargo-watch --version 8.5.3 --locked
+#15 CACHED
+
+#16 [web-build 2/6] WORKDIR /src/web
+#16 CACHED
+
+#17 [dev 3/3] WORKDIR /usr/src/armoury
+#17 CACHED
+
+#18 exporting to image
+#18 exporting layers done
+#18 exporting manifest sha256:bba7be7215267c44d5ecc9b7e7ab527475e442f9cd9af5dc1b5018672e1f9b26 0.0s done
+#18 exporting config sha256:0263d9da27059c9616153674f3088557b91aed2f136f2f87f6f4e7bcda09f648 0.0s done
+#18 DONE 0.0s
+
+#18 exporting to image
+#18 pushing layers
+#18 pushing layers 1.7s done
+#18 pushing manifest for registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-control-plane-dev:okteto@sha256:bba7be7215267c44d5ecc9b7e7ab527475e442f9cd9af5dc1b5018672e1f9b26
+#18 pushing manifest for registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-control-plane-dev:okteto@sha256:bba7be7215267c44d5ecc9b7e7ab527475e442f9cd9af5dc1b5018672e1f9b26 0.3s done
+#18 pushing layers 1.0s done
+#18 pushing manifest for registry.okteto.lab.danielbooth.cloud/okteto/armoury-control-plane-dev:20a3fd37c14466c44929e2990985b8aa99146b5bfe4c9f728d1b341ee8e0d24f@sha256:bba7be7215267c44d5ecc9b7e7ab527475e442f9cd9af5dc1b5018672e1f9b26
+#18 pushing manifest for registry.okteto.lab.danielbooth.cloud/okteto/armoury-control-plane-dev:20a3fd37c14466c44929e2990985b8aa99146b5bfe4c9f728d1b341ee8e0d24f@sha256:bba7be7215267c44d5ecc9b7e7ab527475e442f9cd9af5dc1b5018672e1f9b26 0.3s done
+#18 DONE 3.3s
+ ✓  Image 'registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-control-plane-dev:okteto' successfully pushed
+ i  Running stage 'Deploy the Armoury chart'
+Executing command 'Deploy the Armoury chart'...
+Release "armoury" does not exist. Installing it now.
+NAME: armoury
+LAST DEPLOYED: Thu Dec  3 22:38:48 2026
+NAMESPACE: armoury-ci-20261203222937-19469-24817
+STATUS: deployed
+REVISION: 1
+DESCRIPTION: Install complete
+TEST SUITE: None
+NOTES:
+Armoury 0.1.0 is installed in namespace armoury-ci-20261203222937-19469-24817.
+Open the web app:
+  kubectl --namespace armoury-ci-20261203222937-19469-24817 port-forward service/armoury-control-plane 8080:8080
+  then browse to http://localhost:8080
+Command 'Deploy the Armoury chart' successfully executed
+ i  There are no available endpoints for 'armoury'.
+    Follow this link to know more about how to create public endpoints for your application:
+    https://www.okteto.com/docs/core/endpoints/automatic-ssl
+ ✓  Development environment 'armoury' successfully deployed
+ci:e2e: namespace armoury-ci-20261203222937-19469-24817
+ci:e2e: base URL http://armoury-control-plane.armoury-ci-20261203222937-19469-24817.svc.cluster.local:8080
+ i  Using armoury-ci-20261203222937-19469-24817 @ dashboard.okteto.lab.danielbooth.cloud as context
+ i  Executing test container 'e2e'
+ i  Running 'npm ci --no-audit --no-fund'
+> armoury-web@0.1.0 prepare
+> svelte-kit sync || echo ''
+added 264 packages in 17s
+ ✓  Command 'npm ci --no-audit --no-fund' successfully executed
+ i  Running 'CI=true ARMOURY_E2E_DESTRUCTIVE=true PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e.xml ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080" npx playwright test e2e/smoke.spec.ts e2e/install.spec.ts'
+Running 3 tests using 1 worker
+  ✓  1 e2e/install.spec.ts:17:1 › fresh install is ready with bundled storage @VAL-1 (1.6s)
+  ✓  2 e2e/install.spec.ts:56:1 › serves the web app and the API from one origin @VAL-11 (427ms)
+  ✓  3 e2e/smoke.spec.ts:12:1 › loads the web app @VAL-10 (268ms)
+  3 passed (8.4s)
+ ✓  Command 'CI=true ARMOURY_E2E_DESTRUCTIVE=true PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e.xml ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080" npx playwright test e2e/smoke.spec.ts e2e/install.spec.ts' successfully executed
+ i  Running 'CI=true ARMOURY_E2E_DESTRUCTIVE=true PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e-durability.xml ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080" npx playwright test --output test-results/durability e2e/durability.spec.ts'
+Running 1 test using 1 worker
+  ✓  1 e2e/durability.spec.ts:102:1 › stored data survives pod deletion @VAL-10 (35.6s)
+  1 passed (36.8s)
+ ✓  Command 'CI=true ARMOURY_E2E_DESTRUCTIVE=true PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e-durability.xml ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080" npx playwright test --output test-results/durability e2e/durability.spec.ts' successfully executed
+ ✓  Test container 'e2e' passed
+ci:e2e: redeploying armoury-ci-20261203222937-19469-24817 with airGapped=true
+ i  Using armoury-ci-20261203222937-19469-24817 @ dashboard.okteto.lab.danielbooth.cloud as context
+ !  Repository not detected: the env vars 'OKTETO_GIT_BRANCH' and 'OKTETO_GIT_COMMIT' might not be available.
+    For more information, check out: https://www.okteto.com/docs/core/okteto-variables/#default-environment-variables
+ !  Smart builds: git metadata unavailable for "control-plane-dev"
+ !  Smart builds: git metadata unavailable for "control-plane"
+ !  Smart builds: git metadata unavailable for "agent"
+ i  Building '/Users/danielbooth/projects/home/armoury/agent/Dockerfile'...
+#1 [internal] load build definition from buildkit-3112487787
+#1 transferring dockerfile:
+#1 transferring dockerfile: 1.47kB 0.5s done
+#1 DONE 0.5s
+
+#2 [internal] load metadata for docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea
+#2 DONE 0.1s
+
+#3 [internal] load metadata for gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
+#3 DONE 0.8s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 33B 0.1s
+#4 transferring context: 256B 0.2s done
+#4 DONE 0.4s
+
+#5 [internal] load build context
+#5 DONE 0.0s
+
+#6 [chef 1/3] FROM docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea
+#6 resolve docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea 0.2s done
+#6 DONE 0.2s
+
+#7 [stage-3 1/2] FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
+#7 resolve gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
+#7 DONE 0.2s
+
+#5 [internal] load build context
+#5 ...
+
+#7 [stage-3 1/2] FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
+#7 resolve gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f 0.2s done
+#7 DONE 0.2s
+
+#5 [internal] load build context
+#5 transferring context: 277.17kB 1.6s done
+#5 DONE 1.7s
+
+#8 [rust-build 6/8] COPY agent agent
+#8 CACHED
+
+#9 [planner 4/6] COPY agent agent
+#9 CACHED
+
+#10 [rust-build 8/8] RUN cargo build --profile "release" --locked --package armoury-agent   && cp "target/$([ "release" = dev ] && echo debug || echo "release")/armoury-agent" /armoury-agent
+#10 CACHED
+
+#11 [rust-build 4/8] COPY proto proto
+#11 CACHED
+
+#12 [planner 2/6] COPY proto proto
+#12 CACHED
+
+#13 [rust-build 3/8] COPY Cargo.toml Cargo.lock ./
+#13 CACHED
+
+#14 [planner 1/6] COPY Cargo.toml Cargo.lock ./
+#14 CACHED
+
+#15 [rust-build 7/8] COPY control-plane control-plane
+#15 CACHED
+
+#16 [rust-build 1/8] COPY --from=planner /src/recipe.json recipe.json
+#16 CACHED
+
+#17 [rust-build 2/8] RUN cargo chef cook --profile "release" --locked --package armoury-agent --recipe-path recipe.json
+#17 CACHED
+
+#18 [chef 3/3] WORKDIR /src
+#18 CACHED
+
+#19 [rust-build 5/8] COPY agent-proto agent-proto
+#19 CACHED
+
+#20 [planner 5/6] COPY control-plane control-plane
+#20 CACHED
+
+#21 [chef 2/3] RUN cargo install cargo-chef --version 0.1.78 --locked
+#21 CACHED
+
+#22 [planner 6/6] RUN cargo chef prepare --recipe-path recipe.json
+#22 CACHED
+
+#23 [planner 3/6] COPY agent-proto agent-proto
+#23 CACHED
+
+#24 [stage-3 2/2] COPY --from=rust-build /armoury-agent /usr/local/bin/armoury-agent
+#24 CACHED
+
+#25 exporting to image
+#25 exporting layers done
+#25 exporting manifest sha256:03f96f2b52c135e3f23d553420522cdb88b043e815b3e56db729586736ceb386 0.0s done
+#25 exporting config sha256:229b9c95ab35d3a4eb97fb188afdb4de92a075fe7f082d18f879cf3d81e35ebc
+#25 exporting config sha256:229b9c95ab35d3a4eb97fb188afdb4de92a075fe7f082d18f879cf3d81e35ebc 0.0s done
+#25 pushing layers
+#25 pushing layers 2.6s done
+#25 pushing manifest for registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-agent:okteto@sha256:03f96f2b52c135e3f23d553420522cdb88b043e815b3e56db729586736ceb386
+#25 pushing manifest for registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-agent:okteto@sha256:03f96f2b52c135e3f23d553420522cdb88b043e815b3e56db729586736ceb386 0.1s done
+#25 pushing layers 1.7s done
+#25 pushing manifest for registry.okteto.lab.danielbooth.cloud/okteto/armoury-agent:c59fd90309a94007ca5b829dc77edd0d5d1ca409585e223052348232d915fe0e@sha256:03f96f2b52c135e3f23d553420522cdb88b043e815b3e56db729586736ceb386
+#25 pushing manifest for registry.okteto.lab.danielbooth.cloud/okteto/armoury-agent:c59fd90309a94007ca5b829dc77edd0d5d1ca409585e223052348232d915fe0e@sha256:03f96f2b52c135e3f23d553420522cdb88b043e815b3e56db729586736ceb386 0.3s done
+#25 DONE 4.7s
+ ✓  Image 'registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-agent:okteto' successfully pushed
+ i  Building '/Users/danielbooth/projects/home/armoury/control-plane/Dockerfile'...
+#1 [internal] load build definition from buildkit-1294735243
+#1 transferring dockerfile: 39B 0.1s
+#1 transferring dockerfile: 2.36kB 0.3s done
+#1 DONE 0.4s
+
+#2 [internal] load metadata for docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea
+#2 DONE 0.2s
+
+#3 [internal] load metadata for docker.io/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+#3 DONE 0.2s
+
+#4 [internal] load metadata for gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
+#4 DONE 0.2s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 33B 0.0s
+#5 transferring context: 256B 0.2s done
+#5 DONE 0.3s
+
+#6 [internal] load build context
+#6 DONE 0.0s
+
+#7 [chef 1/3] FROM docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea
+#7 resolve docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea 0.1s done
+#7 DONE 0.2s
+
+#8 [stage-5 1/3] FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
+#8 resolve gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f 0.2s done
+#8 DONE 0.2s
+
+#9 [web-build 1/6] FROM docker.io/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+#9 resolve docker.io/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1 0.2s done
+#9 DONE 0.2s
+
+#6 [internal] load build context
+#6 transferring context: 190.24kB 1.3s done
+#6 DONE 1.3s
+
+#10 [rust-build 4/8] COPY proto proto
+#10 CACHED
+
+#11 [web-build 3/6] COPY web/package.json web/package-lock.json web/.npmrc ./
+#11 CACHED
+
+#12 [rust-build 6/8] COPY agent agent
+#12 CACHED
+
+#13 [stage-5 2/3] COPY --from=rust-build /armoury /usr/local/bin/armoury
+#13 CACHED
+
+#14 [planner 1/6] COPY Cargo.toml Cargo.lock ./
+#14 CACHED
+
+#15 [planner 5/6] COPY control-plane control-plane
+#15 CACHED
+
+#16 [web-build 6/6] RUN npm run build
+#16 CACHED
+
+#17 [rust-build 2/8] RUN cargo chef cook --profile "release" --locked --package armoury --recipe-path recipe.json
+#17 CACHED
+
+#18 [planner 2/6] COPY proto proto
+#18 CACHED
+
+#19 [chef 2/3] RUN cargo install cargo-chef --version 0.1.78 --locked
+#19 CACHED
+
+#20 [rust-build 1/8] COPY --from=planner /src/recipe.json recipe.json
+#20 CACHED
+
+#21 [rust-build 3/8] COPY Cargo.toml Cargo.lock ./
+#21 CACHED
+
+#22 [planner 6/6] RUN cargo chef prepare --recipe-path recipe.json
+#22 CACHED
+
+#23 [rust-build 5/8] COPY agent-proto agent-proto
+#23 CACHED
+
+#24 [chef 3/3] WORKDIR /src
+#24 CACHED
+
+#25 [web-build 5/6] COPY web/ ./
+#25 CACHED
+
+#26 [planner 3/6] COPY agent-proto agent-proto
+#26 CACHED
+
+#27 [rust-build 7/8] COPY control-plane control-plane
+#27 CACHED
+
+#28 [web-build 2/6] WORKDIR /src/web
+#28 CACHED
+
+#29 [rust-build 8/8] RUN cargo build --profile "release" --locked --package armoury   && cp "target/$([ "release" = dev ] && echo debug || echo "release")/armoury" /armoury
+#29 CACHED
+
+#30 [planner 4/6] COPY agent agent
+#30 CACHED
+
+#31 [web-build 4/6] RUN npm ci --no-audit --no-fund
+#31 CACHED
+
+#32 [stage-5 3/3] COPY --from=web-build /src/web/build /usr/share/armoury/web
+#32 CACHED
+
+#33 exporting to image
+#33 exporting layers done
+#33 exporting manifest sha256:8a09550654c35e99caf6d1c36f2cd3389934f6df56588fd6bf05ebb6c832fbed 0.0s done
+#33 exporting config sha256:96a272194ee81a827d3ee2354e91176e6a95d7a3489c52938be2d47f0ee83f6e 0.0s done
+#33 pushing layers
+#33 pushing layers 2.1s done
+#33 pushing manifest for registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-control-plane:okteto@sha256:8a09550654c35e99caf6d1c36f2cd3389934f6df56588fd6bf05ebb6c832fbed
+#33 pushing manifest for registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-control-plane:okteto@sha256:8a09550654c35e99caf6d1c36f2cd3389934f6df56588fd6bf05ebb6c832fbed 0.1s done
+#33 pushing layers 1.5s done
+#33 pushing manifest for registry.okteto.lab.danielbooth.cloud/okteto/armoury-control-plane:4172a0e7921ccfa637deff218729f7ae7d2aea9209cc5ac976b6ffd639b8b130@sha256:8a09550654c35e99caf6d1c36f2cd3389934f6df56588fd6bf05ebb6c832fbed
+#33 pushing manifest for registry.okteto.lab.danielbooth.cloud/okteto/armoury-control-plane:4172a0e7921ccfa637deff218729f7ae7d2aea9209cc5ac976b6ffd639b8b130@sha256:8a09550654c35e99caf6d1c36f2cd3389934f6df56588fd6bf05ebb6c832fbed 0.2s done
+#33 DONE 3.9s
+ ✓  Image 'registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-control-plane:okteto' successfully pushed
+ i  Building '/Users/danielbooth/projects/home/armoury/control-plane/Dockerfile'...
+#1 [internal] load build definition from buildkit-2424099672
+#1 transferring dockerfile: 2.36kB 0.2s
+#1 transferring dockerfile: 2.36kB 0.2s done
+#1 DONE 0.2s
+
+#2 [internal] load metadata for docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea
+#2 DONE 0.1s
+
+#3 [internal] load metadata for docker.io/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+#3 DONE 0.1s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 33B 0.1s
+#4 transferring context: 256B 0.3s done
+#4 DONE 0.3s
+
+#5 [web-build 1/6] FROM docker.io/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+#5 resolve docker.io/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1 0.1s done
+#5 DONE 0.1s
+
+#6 [chef 1/3] FROM docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea
+#6 resolve docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea 0.1s done
+#6 DONE 0.1s
+
+#7 [internal] load build context
+#7 transferring context: 1.70kB 0.5s done
+#7 DONE 0.5s
+
+#8 [web-build 6/6] RUN npm run build
+#8 CACHED
+
+#9 [chef 3/3] WORKDIR /src
+#9 CACHED
+
+#10 [web-build 4/6] RUN npm ci --no-audit --no-fund
+#10 CACHED
+
+#11 [chef 2/3] RUN cargo install cargo-chef --version 0.1.78 --locked
+#11 CACHED
+
+#12 [dev 1/3] RUN cargo install cargo-watch --version 8.5.3 --locked
+#12 CACHED
+
+#13 [web-build 3/6] COPY web/package.json web/package-lock.json web/.npmrc ./
+#13 CACHED
+
+#14 [web-build 5/6] COPY web/ ./
+#14 CACHED
+
+#15 [dev 2/3] COPY --from=web-build /src/web/build /usr/share/armoury/web
+#15 CACHED
+
+#16 [web-build 2/6] WORKDIR /src/web
+#16 CACHED
+
+#17 [dev 3/3] WORKDIR /usr/src/armoury
+#17 CACHED
+
+#18 exporting to image
+#18 exporting layers done
+#18 exporting manifest sha256:bba7be7215267c44d5ecc9b7e7ab527475e442f9cd9af5dc1b5018672e1f9b26 0.0s done
+#18 exporting config sha256:0263d9da27059c9616153674f3088557b91aed2f136f2f87f6f4e7bcda09f648 0.0s done
+#18 pushing layers
+#18 pushing layers 1.1s done
+#18 pushing manifest for registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-control-plane-dev:okteto@sha256:bba7be7215267c44d5ecc9b7e7ab527475e442f9cd9af5dc1b5018672e1f9b26
+#18 pushing manifest for registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-control-plane-dev:okteto@sha256:bba7be7215267c44d5ecc9b7e7ab527475e442f9cd9af5dc1b5018672e1f9b26 0.1s done
+#18 pushing layers 0.8s done
+#18 pushing manifest for registry.okteto.lab.danielbooth.cloud/okteto/armoury-control-plane-dev:bd016c9363f06d20331b54e8e1406f46111cebd3f9f44c00ee15aca2b239da53@sha256:bba7be7215267c44d5ecc9b7e7ab527475e442f9cd9af5dc1b5018672e1f9b26
+#18 pushing manifest for registry.okteto.lab.danielbooth.cloud/okteto/armoury-control-plane-dev:bd016c9363f06d20331b54e8e1406f46111cebd3f9f44c00ee15aca2b239da53@sha256:bba7be7215267c44d5ecc9b7e7ab527475e442f9cd9af5dc1b5018672e1f9b26 0.2s done
+#18 DONE 2.2s
+ ✓  Image 'registry.okteto.lab.danielbooth.cloud/armoury-ci-20261203222937-19469-24817/armoury-control-plane-dev:okteto' successfully pushed
+ i  Running stage 'Deploy the Armoury chart'
+Executing command 'Deploy the Armoury chart'...
+Release "armoury" has been upgraded. Happy Helming!
+NAME: armoury
+LAST DEPLOYED: Thu Dec  3 22:42:32 2026
+NAMESPACE: armoury-ci-20261203222937-19469-24817
+STATUS: deployed
+REVISION: 2
+DESCRIPTION: Upgrade complete
+TEST SUITE: None
+NOTES:
+Armoury 0.1.0 is installed in namespace armoury-ci-20261203222937-19469-24817.
+Open the web app:
+  kubectl --namespace armoury-ci-20261203222937-19469-24817 port-forward service/armoury-control-plane 8080:8080
+  then browse to http://localhost:8080
+Command 'Deploy the Armoury chart' successfully executed
+ i  Endpoints available:
+  - https://armoury-agent-port-armoury-ci-20261203222937-19469-24817.okteto.lab.danielbooth.cloud
+ ✓  Development environment 'armoury' successfully deployed
+ i  Using armoury-ci-20261203222937-19469-24817 @ dashboard.okteto.lab.danielbooth.cloud as context
+ i  Executing test container 'e2e-airgap'
+ i  Running 'npm ci --no-audit --no-fund'
+> armoury-web@0.1.0 prepare
+> svelte-kit sync || echo ''
+added 264 packages in 15s
+ ✓  Command 'npm ci --no-audit --no-fund' successfully executed
+ i  Running 'CI=true ARMOURY_E2E_DESTRUCTIVE=true ARMOURY_E2E_PROBE_IMAGE=docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e-airgap.xml ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080" npx playwright test e2e/airgap.spec.ts'
+Running 1 test using 1 worker
+  ✓  1 e2e/airgap.spec.ts:98:1 › air-gapped control plane makes no outbound connections @VAL-13 (19.6s)
+  1 passed (20.7s)
+ ✓  Command 'CI=true ARMOURY_E2E_DESTRUCTIVE=true ARMOURY_E2E_PROBE_IMAGE=docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e-airgap.xml ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080" npx playwright test e2e/airgap.spec.ts' successfully executed
+ ✓  Test container 'e2e-airgap' passed
+ci:e2e: deleting namespace armoury-ci-20261203222937-19469-24817
+Successfully assigned okteto/namespace-destroy-all-armoury-ci-20261203222937-1946-17963wbrgb to prod-microcloud-k8s-worker-4
+Container started
+Container image "ghcr.io/okteto/backend:1.50.1" already present on machine and can be accessed by the pod
+Container created
+Container started
+Destroy all started for armoury-ci-20261203222937-19469-24817
+Skipping Persistent Volume Claims
+no dev environments detected to be gracefully destroyed
+found helm releases installed at namespace
+ ✓  Context 'dashboard.okteto.lab.danielbooth.cloud' created
+ ✓  Updated kubernetes context 'dashboard_okteto_lab_danielbooth_cloud/armoury-ci-20261203222937-19469-24817' in '/home/backend/.kube/config'
+uninstalling helm release armoury
+These resources were kept due to the resource policy:
+[Secret] armoury-postgres-superuser
+[Secret] armoury-postgres-owner
+[Secret] armoury-postgres-app
+[Secret] armoury-s3
+release "armoury" uninstalled
+WARNING: Failed to list metrics.k8s.io/v1beta1 PodMetrics: invalid selector: [!space.okteto.com/managed]
+Kind=Secret armoury-postgres-app destroyed
+Kind=Secret armoury-postgres-owner destroyed
+Kind=Job armoury-migrate destroyed
+Kind=PersistentVolumeClaim data-armoury-postgres-age-0 destroyed
+Kind=Secret armoury-postgres-superuser destroyed
+Kind=ConfigMap okteto-git-armoury destroyed
+Kind=PersistentVolumeClaim data-armoury-seaweedfs-0 destroyed
+Kind=Pod armoury-agent-cd855869c-mtjsr destroyed
+Kind=Secret armoury-s3 destroyed
+Kind=Pod armoury-control-plane-7d8f645765-wtmgs destroyed
+Kind=Pod armoury-migrate-hg8tg destroyed
+Kind=Pod armoury-postgres-age-0 destroyed
+Kind=Pod armoury-seaweedfs-0 destroyed
+Namespace successfully deleted
+ ✓  Namespace 'armoury-ci-20261203222937-19469-24817' deleted
+ci:e2e exit=0

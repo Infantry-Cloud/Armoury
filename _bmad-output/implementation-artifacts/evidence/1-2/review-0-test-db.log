@@ -1,0 +1,16 @@
+test-db: starting Pod armoury-test-db-20261203221501-5207-28807 in namespace danielboothcloud
+pod/armoury-test-db-20261203221501-5207-28807 created
+pod/armoury-test-db-20261203221501-5207-28807 condition met
+   Compiling armoury v0.1.0 (/Users/danielbooth/projects/home/armoury/control-plane)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.34s
+────────────
+ Nextest run ID 26c59fb8-e063-40ab-8979-b8ad6e5cfd65 with nextest profile: ci-db
+    Starting 5 tests across 3 binaries (8 binaries skipped)
+        PASS [   3.735s] (1/5) armoury::migrate val_3_migrate_retries_then_names_the_host
+        PASS [  23.256s] (2/5) armoury::grants migrate_grants_the_application_login_the_queue_and_graph
+        PASS [  28.054s] (3/5) armoury::readiness val_4_readyz_follows_the_schema_version
+        PASS [  30.588s] (4/5) armoury::migrate val_9_external_owner_needs_exactly_the_documented_rights
+        PASS [  32.307s] (5/5) armoury::migrate val_2_migrate_prepares_the_database_once
+────────────
+     Summary [  32.309s] 5 tests run: 5 passed, 0 skipped
+mise-tasks/check/test-db: line 16:  5273 Terminated: 15          kubectl port-forward "pod/$pod" "${kube[@]}" --address 127.0.0.1 :5432 > "$work/forward.log" 2>&1

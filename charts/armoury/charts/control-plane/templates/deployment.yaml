@@ -47,6 +47,8 @@ spec:
               path: /api/v1/readyz
               port: http
             periodSeconds: 5
+            # NOTE: readyz may wait 3 s for a database connection and 5 s for S3.
+            timeoutSeconds: 10
           livenessProbe:
             httpGet:
               path: /api/v1/healthz

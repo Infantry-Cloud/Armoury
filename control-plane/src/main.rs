@@ -6,7 +6,11 @@ mod httpapi;
 mod instance;
 mod postgres;
 
-use std::{net::SocketAddr, path::PathBuf, time::Duration};
+use std::{
+    net::SocketAddr,
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 
 use anyhow::{Context, bail};
 use tracing_subscriber::EnvFilter;
@@ -45,8 +49,9 @@ async fn migrate(database: &postgres::Config, store: &blob::Store) -> anyhow::Re
         Err(_) => DEFAULT_MIGRATE_TIMEOUT,
     };
     tracing::info!(host = %database.host, port = database.port, ?timeout, "migrating the database");
+    let deadline = Instant::now() + timeout;
     let version = postgres::migrate(database, timeout).await?;
-    let created = store.ensure_bucket().await?;
+    let created = store.ensure_bucket_until(deadline).await?;
     tracing::info!(
         version,
         bucket = store.bucket_name(),

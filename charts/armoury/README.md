@@ -8,7 +8,7 @@ helm install armoury oci://ghcr.io/infantry-cloud/charts/armoury --namespace arm
 ```
 
 The published chart and its default image digests arrive with the first release (Epic 10). Do not
-use `--wait`, `--atomic` or `--rollback-on-failure`: the migration Job is a `post-install` hook, and
+use `--wait`, `--atomic` or `--rollback-on-failure`: the migration Job is a `post-install,pre-upgrade` hook, and
 the control plane reports ready (`GET /api/v1/readyz`) only after it has finished.
 
 ## What the install does
@@ -26,6 +26,9 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
   exists). `GET /api/v1/instance` reports the air-gap mode; no API operation changes it.
 - Generated passwords and S3 keys are kept across `helm upgrade`. Helm output and `NOTES.txt` never
   print them.
+- `helm uninstall` keeps the storage volumes (PVCs) and the Secrets with the generated passwords and
+  S3 keys, because the database on the volume still expects those passwords. A clean reinstall
+  deletes both first: `kubectl delete pvc,secret -l app.kubernetes.io/instance=<release>`.
 
 ## Values
 
@@ -38,7 +41,7 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `global.postgres.external.host` | `""` | Set to use an external Postgres-AGE; the bundled one is then not rendered. |
 | `global.postgres.external.port` | `5432` | External database port. |
 | `global.postgres.external.database` | `armoury` | External database name. |
-| `global.postgres.external.sslMode` | `require` | `disable`, `allow`, `prefer`, `require`, `verify-ca` or `verify-full`. |
+| `global.postgres.external.sslMode` | `require` | `disable`, `allow`, `prefer`, `require`, `verify-ca` or `verify-full`. `verify-ca` and `verify-full` trust only public CAs (the chart mounts no CA certificate); use `require` for a server with a private CA. |
 | `global.postgres.external.ownerUser` | `armoury_owner` | Owner login (migration Job only). |
 | `global.postgres.external.appUser` | `armoury_app` | Application login (control plane). |
 | `global.postgres.external.ownerSecret` | `""` | Existing Secret with key `password` for the owner login. Required with an external database. |
@@ -75,7 +78,9 @@ through unchanged. **An Ingress that ends TLS is not supported for the agent por
 
 ## External database
 
-An administrator prepares the database once. The owner login then needs exactly these rights;
+The server must be PostgreSQL 15 or later: on earlier versions every login can create tables in
+schema `public`, which the owner login cannot revoke. An administrator prepares the database once.
+The owner login then needs exactly these rights;
 `armoury migrate` fails with a message that names a missing one:
 
 ```sql

@@ -63,7 +63,7 @@ dev:
 
 # The Playwright specs and configuration of `mise run e2e`, against the in-cluster service URL.
 # `ci:e2e` runs `e2e` after the default deploy and `e2e-airgap` after the air-gapped redeploy. Each
-# selects its spec files and writes its own JUnit file; `ci:e2e` merges them into e2e.xml.
+# Playwright run selects its spec files and writes its own JUnit file; `ci:e2e` merges them into e2e.xml.
 test:
   e2e:
     image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
@@ -77,7 +77,15 @@ test:
         ARMOURY_E2E_DESTRUCTIVE=true
         PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e.xml
         ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080"
-        npx playwright test e2e/smoke.spec.ts e2e/install.spec.ts e2e/durability.spec.ts
+        npx playwright test e2e/smoke.spec.ts e2e/install.spec.ts
+      # Durability restarts the Pods, so it runs after the install spec has seen the fresh install.
+      # Its own --output: Playwright empties its output directory, which holds the first report.
+      - >-
+        CI=true
+        ARMOURY_E2E_DESTRUCTIVE=true
+        PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e-durability.xml
+        ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080"
+        npx playwright test --output test-results/durability e2e/durability.spec.ts
     artifacts:
       - test-results
   e2e-airgap:

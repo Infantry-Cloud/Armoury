@@ -122,13 +122,14 @@ async fn check_preconditions(pool: &PgPool, config: &Config, app_user: &str) -> 
             config.database
         )));
     }
+    // NOTE: without GRANT OPTION the later GRANT to the application login only warns.
     let can_use_age: bool =
-        sqlx::query_scalar("SELECT has_schema_privilege('ag_catalog', 'USAGE')")
+        sqlx::query_scalar("SELECT has_schema_privilege('ag_catalog', 'USAGE WITH GRANT OPTION')")
             .fetch_one(pool)
             .await?;
     if !can_use_age {
         return Err(Error::Precondition(format!(
-            "the owner login {} cannot use the AGE extension (age); an administrator runs GRANT USAGE ON SCHEMA ag_catalog TO {} WITH GRANT OPTION",
+            "the owner login {} cannot use and grant the AGE extension (age); an administrator runs GRANT USAGE ON SCHEMA ag_catalog TO {} WITH GRANT OPTION",
             config.user, config.user
         )));
     }
@@ -151,7 +152,8 @@ async fn grant(pool: &PgPool, app_user: &str) -> Result<(), Error> {
     let river = quote_identifier(RIVER_SCHEMA);
     let graph = quote_identifier(GRAPH_SCHEMA);
     let statements = [
-        // NOTE: PostgreSQL before 15 lets every login create tables in `public`.
+        // NOTE: keeps PostgreSQL 15+ closed; before 15 the owner login does not own `public`, so
+        // this only warns there (the documented minimum is 15).
         "REVOKE CREATE ON SCHEMA public FROM PUBLIC".to_owned(),
         format!("GRANT SELECT ON {} TO {app}", super::SCHEMA_VERSION_TABLE),
         format!("GRANT USAGE ON SCHEMA {river} TO {app}"),
