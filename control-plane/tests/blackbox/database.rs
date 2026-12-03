@@ -7,7 +7,7 @@ use sqlx::{
     AssertSqlSafe, ConnectOptions, PgConnection, PgPool, postgres::PgConnectOptions, query as sql,
 };
 
-use super::{APP_PASSWORD, OWNER_PASSWORD, Settings, TestResult, nanos};
+use super::{Settings, TestResult, nanos, secret};
 
 /// The one precondition of AC-7 that a database lacks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,6 +26,8 @@ pub struct Database {
     pub name: String,
     pub owner: String,
     pub app: String,
+    pub owner_password: String,
+    pub app_password: String,
 }
 
 impl Database {
@@ -38,16 +40,17 @@ impl Database {
             format!("{unique}_owner"),
             format!("{unique}_app"),
         );
+        let (owner_password, app_password) = (secret(), secret());
 
         run(
             superuser,
-            format!(r#"CREATE ROLE "{owner}" LOGIN PASSWORD '{OWNER_PASSWORD}'"#),
+            format!(r#"CREATE ROLE "{owner}" LOGIN PASSWORD '{owner_password}'"#),
         )
         .await?;
         if missing != Missing::ApplicationLogin {
             run(
                 superuser,
-                format!(r#"CREATE ROLE "{app}" LOGIN PASSWORD '{APP_PASSWORD}'"#),
+                format!(r#"CREATE ROLE "{app}" LOGIN PASSWORD '{app_password}'"#),
             )
             .await?;
         }
@@ -66,6 +69,8 @@ impl Database {
             name,
             owner,
             app,
+            owner_password,
+            app_password,
         };
         if missing != Missing::AgeExtension {
             let mut connection = database.superuser().await?;
@@ -91,18 +96,18 @@ impl Database {
             .admin
             .clone()
             .username(&self.app)
-            .password(APP_PASSWORD);
+            .password(&self.app_password);
         Ok(options.connect().await?)
     }
 
     /// Settings for the migration Job: the owner login, and the application login to grant to.
     pub fn owner_settings(&self, s3_endpoint: &str) -> Settings {
-        self.settings(&self.owner, OWNER_PASSWORD, s3_endpoint)
+        self.settings(&self.owner, &self.owner_password, s3_endpoint)
     }
 
     /// Settings for the control plane: the application login only.
     pub fn app_settings(&self, s3_endpoint: &str) -> Settings {
-        self.settings(&self.app, APP_PASSWORD, s3_endpoint)
+        self.settings(&self.app, &self.app_password, s3_endpoint)
     }
 
     fn settings(&self, user: &str, password: &str, s3_endpoint: &str) -> Settings {
@@ -114,13 +119,14 @@ impl Database {
             db_password: password.to_owned(),
             db_app_user: self.app.clone(),
             s3_endpoint: s3_endpoint.to_owned(),
+            s3_secret_access_key: secret(),
             air_gapped: false,
         }
     }
 }
 
 async fn run(pool: &PgPool, statement: String) -> sqlx::Result<()> {
-    // The statements hold only names that this module generates.
+    // The statements hold only names and passwords that this module generates.
     sql(AssertSqlSafe(statement)).execute(pool).await?;
     Ok(())
 }

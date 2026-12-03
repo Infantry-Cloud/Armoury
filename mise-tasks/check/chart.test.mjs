@@ -179,7 +179,7 @@ test.skip('VAL-6 bundled install separates the logins and pins every image', () 
 	assert.equal(plane.livenessProbe.httpGet.path, '/api/v1/healthz');
 
 	const weed = only(podSpec(seaweedfs).containers.filter((container) => SEAWEEDFS_IMAGE.test(container.image)), 'SeaweedFS container');
-	assert.ok([...(weed.command ?? []), ...(weed.args ?? [])].includes('-telemetry=false'), 'SeaweedFS runs with -telemetry=false');
+	assert.ok([...(weed.command ?? []), ...(weed.args ?? [])].includes('-master.telemetry=false'), 'SeaweedFS runs with -master.telemetry=false');
 
 	for (const [workload, size] of [[postgres, '20Gi'], [seaweedfs, '50Gi']]) {
 		const claim = only(workload.spec.volumeClaimTemplates ?? [], `volumeClaimTemplate of ${workload.metadata.name}`);

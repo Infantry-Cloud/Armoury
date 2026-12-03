@@ -1,0 +1,1121 @@
+[check:codeql] $ ~/projects/home/armoury/mise-tasks/check/codeql
+Package specifications to check for download: codeql/rust-queries@0.1.46, codeql/javascript-queries@2.5.0, codeql/actions-queries@0.6.39
+Did not need to download any packs.
+Package install location: /Users/danielbooth/.codeql/packages
+Already installed codeql/rust-queries@0.1.46
+Already installed codeql/javascript-queries@2.5.0
+Already installed codeql/actions-queries@0.6.39
+Initializing databases at /var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db.
+Package install location: /Users/danielbooth/.codeql/packages
+Already installed codeql/rust-queries@0.1.46
+Already installed codeql/javascript-queries@2.5.0
+Already installed codeql/actions-queries@0.6.39
+Running build command: []
+Running 3 commands for 3 databases:
+- /var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db/actions
+- /var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db/javascript
+- /var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db/rust
+Running command in /Users/danielbooth/projects/home/armoury: [/Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/actions/tools/autobuild.sh]
+[2026-12-03 21:09:36] [build-stdout] LGTM_INDEX_FILTERS set. Using the default filters together with the user-provided filters, and passing through to the JavaScript extractor.
+[2026-12-03 21:09:37] [build-stdout] Found JavaScript extractor at '/Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript'.
+[2026-12-03 21:09:37] [build-stdout] Running JavaScript autobuilder at '/Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/autobuild.sh'.
+[2026-12-03 21:09:37] [build-stdout] Single-threaded extraction.
+[2026-12-03 21:09:41] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/.github/workflows/build.yml
+[2026-12-03 21:09:41] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/.github/workflows/build.yml (53 ms)
+[2026-12-03 21:09:41] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/.github/workflows/ci.yml
+[2026-12-03 21:09:41] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/.github/workflows/ci.yml (17 ms)
+[2026-12-03 21:09:41] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/.github/workflows/preview-cleanup.yml
+[2026-12-03 21:09:41] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/.github/workflows/preview-cleanup.yml (3 ms)
+Running command in /Users/danielbooth/projects/home/armoury: [/Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/autobuild.sh]
+[2026-12-03 21:09:41] [build-stdout] Single-threaded extraction.
+[2026-12-03 21:09:43] [build-stdout] web/package.json: Main file not found
+[2026-12-03 21:09:43] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/src/app.html
+[2026-12-03 21:09:43] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/src/app.html (49 ms)
+[2026-12-03 21:09:43] [build-stdout] Found Node.js at: node
+[2026-12-03 21:09:43] [build-stdout] Found Node.js version: v26.13.1
+[2026-12-03 21:09:43] [build-stdout] Memory for TypeScript process: 2048 MB, and 400 MB reserve
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/src/lib/components/ui/cn.ts
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/src/lib/components/ui/cn.ts (65 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/src/lib/api/schema.d.ts
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/src/lib/api/schema.d.ts (40 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/src/routes/+layout.ts
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/src/routes/+layout.ts (3 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/src/routes/val-4.test.ts
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/src/routes/val-4.test.ts (12 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/e2e/airgap.spec.ts
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/e2e/airgap.spec.ts (55 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/e2e/cluster.ts
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/e2e/cluster.ts (47 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/e2e/durability.spec.ts
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/e2e/durability.spec.ts (44 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/e2e/install.spec.ts
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/e2e/install.spec.ts (31 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/e2e/smoke.spec.ts
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/e2e/smoke.spec.ts (7 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/src/app.d.ts
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/src/app.d.ts (3 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/playwright.config.ts
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/playwright.config.ts (7 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/vite.config.ts
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/vite.config.ts (5 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/agent/templates/deployment.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/agent/templates/deployment.yaml (22 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/agent/templates/serviceaccount.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/agent/templates/serviceaccount.yaml (2 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/control-plane/templates/agent-ingress.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/control-plane/templates/agent-ingress.yaml (2 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/control-plane/templates/agent-service.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/control-plane/templates/agent-service.yaml (2 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/control-plane/templates/deployment.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/control-plane/templates/deployment.yaml (2 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/control-plane/templates/service.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/control-plane/templates/service.yaml (3 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/control-plane/templates/serviceaccount.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/control-plane/templates/serviceaccount.yaml (1 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/postgres-age/templates/init-script.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/postgres-age/templates/init-script.yaml (2 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/postgres-age/templates/secrets.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/postgres-age/templates/secrets.yaml (1 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/postgres-age/templates/service.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/postgres-age/templates/service.yaml (1 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/postgres-age/templates/statefulset.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/postgres-age/templates/statefulset.yaml (1 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/seaweedfs/templates/secret.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/seaweedfs/templates/secret.yaml (2 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/seaweedfs/templates/service.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/seaweedfs/templates/service.yaml (1 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/seaweedfs/templates/statefulset.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/seaweedfs/templates/statefulset.yaml (1 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/agent/Chart.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/agent/Chart.yaml (3 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/agent/values.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/agent/values.yaml (2 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/control-plane/Chart.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/control-plane/Chart.yaml (1 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/control-plane/values.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/control-plane/values.yaml (4 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/postgres-age/Chart.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/postgres-age/Chart.yaml (2 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/postgres-age/values.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/postgres-age/values.yaml (2 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/seaweedfs/Chart.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/seaweedfs/Chart.yaml (1 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/seaweedfs/values.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/charts/seaweedfs/values.yaml (2 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/ci/agent-ingress-values.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/ci/agent-ingress-values.yaml (2 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/ci/agent-nodeport-values.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/ci/agent-nodeport-values.yaml (1 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/ci/external-values.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/ci/external-values.yaml (2 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/templates/migrate-job.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/templates/migrate-job.yaml (2 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/templates/networkpolicy.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/templates/networkpolicy.yaml (1 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/templates/settings.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/templates/settings.yaml (1 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/.github/codeql/codeql-config.yml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/.github/codeql/codeql-config.yml (5 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/.github/workflows/build.yml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/.github/workflows/build.yml (5 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/.github/workflows/ci.yml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/.github/workflows/ci.yml (12 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/.github/workflows/preview-cleanup.yml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/.github/workflows/preview-cleanup.yml (3 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/Chart.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/Chart.yaml (2 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/charts/armoury/values.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/charts/armoury/values.yaml (4 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/chart.test.mjs
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/chart.test.mjs (146 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/check.test.mjs
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/check.test.mjs (16 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/contracts.test.mjs
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/contracts.test.mjs (16 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/lob
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/lob (24 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/lob.test.mjs
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/lob.test.mjs (14 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/pins
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/pins (39 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/pins-forms.test.mjs
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/pins-forms.test.mjs (13 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/pins.test.mjs
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/pins.test.mjs (19 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/readiness-rules.test.mjs
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/readiness-rules.test.mjs (8 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/secrets.test.mjs
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/secrets.test.mjs (7 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/test-db.yaml
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/test-db.yaml (2 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/workflows
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/workflows (23 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/workflows.test.mjs
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/check/workflows.test.mjs (19 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/build.test.mjs
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/build.test.mjs (12 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/ci.test.mjs
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/ci.test.mjs (11 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/contracts.test.mjs
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/contracts.test.mjs (16 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/gate
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/gate (4 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/gate.test.mjs
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/gate.test.mjs (7 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/junit-contract.test.mjs
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/junit-contract.test.mjs (16 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/publish.test.mjs
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/publish.test.mjs (32 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/readiness
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/readiness (11 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/readiness.test.mjs
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/readiness.test.mjs (12 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/ruleset
+[2026-12-03 21:09:44] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/ruleset (12 ms)
+[2026-12-03 21:09:44] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/ruleset.test.mjs
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/ci/ruleset.test.mjs (18 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/gen/api.cluster.test.mjs
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/gen/api.cluster.test.mjs (21 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/gen/okteto.yml
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/gen/okteto.yml (2 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/.github/actionlint.yaml
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/.github/actionlint.yaml (1 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/api/openapi.yaml
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/api/openapi.yaml (4 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/cluster-context.test.mjs
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/cluster-context.test.mjs (106 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/mise-tasks/push.test.mjs
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/mise-tasks/push.test.mjs (25 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/eslint.config.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/eslint.config.js (6 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/package.json
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/package.json (4 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/prettier.config.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/prettier.config.js (2 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/svelte.config.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/svelte.config.js (4 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/web/tsconfig.json
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/web/tsconfig.json (1 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/.agent-profile.yml
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/.agent-profile.yml (9 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/projects/home/armoury/okteto.yaml
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/projects/home/armoury/okteto.yaml (4 ms)
+[2026-12-03 21:09:45] [build-stderr] No externs trap cache found
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/constants.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/constants.js (104 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/net.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/net.js (35 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/globals.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/globals.js (163 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/events.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/events.js (25 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/repl.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/repl.js (31 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/util.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/util.js (39 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/dgram.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/dgram.js (35 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/vm.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/vm.js (21 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/stream.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/stream.js (70 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/child_process.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/child_process.js (53 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/assert.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/assert.js (9 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/os.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/os.js (13 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/console.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/console.js (2 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/readline.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/readline.js (12 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/punycode.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/punycode.js (5 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/https.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/https.js (11 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/domain.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/domain.js (6 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/dns.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/dns.js (16 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/assert_legacy.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/assert_legacy.js (2 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/tty.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/tty.js (6 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/timers.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/timers.js (7 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/querystring.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/querystring.js (6 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/module.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/module.js (4 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/sys.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/sys.js (2 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/path.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/path.js (16 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/string_decoder.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/string_decoder.js (3 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/cluster.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/cluster.js (53 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/v8.js
+[2026-12-03 21:09:45] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/v8.js (5 ms)
+[2026-12-03 21:09:45] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/crypto.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/crypto.js (49 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/zlib.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/zlib.js (22 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/url.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/url.js (5 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/tls.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/tls.js (26 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/process.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/process.js (2 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/http.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/http.js (28 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/buffer.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/buffer.js (7 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/fs.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/nodejs/fs.js (83 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/ie_dom.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/ie_dom.js (44 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/mediasource.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/mediasource.js (7 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/html5.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/html5.js (152 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_anim_timing.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_anim_timing.js (5 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_dom3.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_dom3.js (29 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/fetchapi.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/fetchapi.js (19 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/streamsapi.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/streamsapi.js (22 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/fileapi.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/fileapi.js (35 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_navigation_timing.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_navigation_timing.js (13 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_range.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_range.js (9 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_indexeddb.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_indexeddb.js (29 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_dom2.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_dom2.js (74 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_elementtraversal.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_elementtraversal.js (4 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_webcrypto.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_webcrypto.js (14 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/ie_vml.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/ie_vml.js (2 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/intl.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/intl.js (8 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_rtc.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_rtc.js (73 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_requestidlecallback.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_requestidlecallback.js (2 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_geolocation.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_geolocation.js (5 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/webstorage.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/webstorage.js (5 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/webkit_usercontent.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/webkit_usercontent.js (2 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/window.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/window.js (5 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/page_visibility.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/page_visibility.js (1 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/webgl.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/webgl.js (119 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_touch_event.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_touch_event.js (8 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_event.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_event.js (20 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/whatwg_encoding.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/whatwg_encoding.js (3 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_event3.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_event3.js (3 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/gecko_xml.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/gecko_xml.js (2 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/ie_event.js
+[2026-12-03 21:09:46] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/ie_event.js (10 ms)
+[2026-12-03 21:09:46] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_css.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_css.js (73 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/ie_css.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/ie_css.js (9 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/webkit_css.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/webkit_css.js (44 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_xml.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_xml.js (14 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/gecko_css.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/gecko_css.js (10 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/iphone.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/iphone.js (6 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_selectors.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_selectors.js (4 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/chrome.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/chrome.js (21 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_batterystatus.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_batterystatus.js (2 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/webkit_notifications.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/webkit_notifications.js (8 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_screen_orientation.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_screen_orientation.js (2 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_midi.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_midi.js (9 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_serviceworker.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_serviceworker.js (22 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_device_sensor_event.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_device_sensor_event.js (4 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/webkit_event.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/webkit_event.js (1 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_permissions.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_permissions.js (3 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_gamepad.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_gamepad.js (3 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_dom1.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_dom1.js (34 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/url.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/url.js (5 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/gecko_event.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/gecko_event.js (4 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_encoding.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_encoding.js (2 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/flash.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/flash.js (8 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_pointer_events.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_pointer_events.js (4 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/gecko_ext.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/gecko_ext.js (1 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/gecko_dom.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/gecko_dom.js (28 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/webkit_dom.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/webkit_dom.js (12 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_css3d.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_css3d.js (6 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_dom4.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/web/w3c_dom4.js (1 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/vm/rhino.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/vm/rhino.js (4 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/vm/v8.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/vm/v8.js (4 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/vm/spidermonkey.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/vm/spidermonkey.js (1 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/vm/jsshell.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/vm/jsshell.js (24 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/lib/jquery-3.2.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/lib/jquery-3.2.js (106 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/lib/bdd.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/lib/bdd.js (4 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/lib/should.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/lib/should.js (10 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/lib/vows.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/lib/vows.js (12 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/es/proxy.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/es/proxy.js (1 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/es/es5.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/es/es5.js (9 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/es/intl.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/es/intl.js (8 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/es/es6_collections.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/es/es6_collections.js (8 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/es/es6.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/es/es6.js (52 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/es/es2017.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/es/es2017.js (3 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/es/es3.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/es/es3.js (72 ms)
+[2026-12-03 21:09:47] [build-stdout] Extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/es/es2016.js
+[2026-12-03 21:09:47] [build-stdout] Done extracting /Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/javascript/tools/data/externs/es/es2016.js (1 ms)
+Running command in /Users/danielbooth/projects/home/armoury: [/Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/rust/tools/autobuild.sh]
+[2026-12-03 21:09:48] [build-stderr] Scanning for files in /Users/danielbooth/projects/home/armoury...
+[2026-12-03 21:09:48] [build-stderr] /var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db/rust: Indexing files in in /Users/danielbooth/projects/home/armoury...
+[2026-12-03 21:09:48] [build-stderr] Running command in /Users/danielbooth/projects/home/armoury: [/Users/danielbooth/.local/share/mise/installs/codeql/2.27.4/codeql/rust/tools/index-files.sh, /var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db/rust/working/files-to-index7370183111653574414.list]
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout] [32m INFO[0m configuration: {
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     scratch_dir: "/var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db/rust/working",
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     trap_dir: "/var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db/rust/trap/rust",
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     source_archive_dir: "/var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db/rust/src",
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     diagnostic_dir: "/var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db/rust/diagnostic/extractors/rust",
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     cargo_target_dir: Some(
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]         "/Users/danielbooth/.cache/armoury/codeql-cargo-target",
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     ),
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     cargo_target: None,
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     cargo_features: [],
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     cargo_cfg_overrides: [],
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     cargo_extra_env: {},
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     cargo_extra_args: [],
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     cargo_all_targets: false,
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     logging_flamegraph: None,
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     logging_verbosity: Some(
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]         "progress",
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     ),
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     trap_compression: Zstd,
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     number of inputs: 27,
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     qltest: false,
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     qltest_cargo_check: false,
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     qltest_dependencies: [],
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     qltest_use_nightly: false,
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     qltest_edition: None,
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     sysroot: None,
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     sysroot_src: None,
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     rustc_src: None,
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     build_script_command: [],
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     extra_includes: [],
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     proc_macro_server: None,
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     extract_dependencies_as_source: false,
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]     force_library_mode: false,
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout] }
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout] [32m INFO[0m found manifests:
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]   /Users/danielbooth/projects/home/armoury/control-plane/src/httpapi/server/Cargo.toml
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout]   /Users/danielbooth/projects/home/armoury/Cargo.toml
+[2026-12-03 21:09:48] [build-stdout] [2026-12-03 21:09:48] [build-stdout] [32m INFO[0m project Rust toolchain: 1.100.0-aarch64-apple-darwin (overridden by environment variable RUSTUP_TOOLCHAIN)
+[2026-12-03 21:11:19] [build-stdout] [2026-12-03 21:11:19] [build-stdout] [32m INFO[0m total duration (CrateGraph): 1.100s
+[2026-12-03 21:11:19] [build-stdout] [2026-12-03 21:11:19] [build-stdout] [32m INFO[0m total duration (LoadManifest): 7.069s
+[2026-12-03 21:11:19] [build-stdout] [2026-12-03 21:11:19] [build-stdout] [32m INFO[0m total duration (LoadSource): 19.300s
+[2026-12-03 21:11:19] [build-stdout] [2026-12-03 21:11:19] [build-stdout] [32m INFO[0m total duration (ParseLibrary): 4.323s
+[2026-12-03 21:11:19] [build-stdout] [2026-12-03 21:11:19] [build-stdout] [32m INFO[0m total duration (Parse): 0.000s
+[2026-12-03 21:11:19] [build-stdout] [2026-12-03 21:11:19] [build-stdout] [32m INFO[0m total duration (FindManifests): 0.004s
+[2026-12-03 21:11:19] [build-stdout] [2026-12-03 21:11:19] [build-stdout] [32m INFO[0m total duration (ExtractLibrary): 35.743s
+[2026-12-03 21:11:19] [build-stdout] [2026-12-03 21:11:19] [build-stdout] [32m INFO[0m total duration (Extract): 1.164s
+[2026-12-03 21:11:19] [build-stdout] [2026-12-03 21:11:19] [build-stdout] [32m INFO[0m total duration: 1min30.909s
+Finalizing databases at /var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db.
+Running TRAP import for CodeQL database at /var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db/actions...
+Importing TRAP files
+Merging relations
+Finished writing database (relations: 7.70 KiB; string pool: 2.05 MiB).
+TRAP import complete (954ms).
+Finished zipping source archive (3.56 KiB).
+Running TRAP import for CodeQL database at /var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db/javascript...
+Importing TRAP files
+Merging relations
+Finished writing database (relations: 3.90 MiB; string pool: 5.53 MiB).
+TRAP import complete (3s).
+Finished zipping source archive (359.11 KiB).
+Running TRAP import for CodeQL database at /var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db/rust...
+Importing TRAP files
+Merging relations
+Finished writing database (relations: 137.21 MiB; string pool: 22.03 MiB).
+TRAP import complete (55.5s).
+Finished zipping source archive (40.98 MiB).
+Successfully created databases at /var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db.
+codeql: analysing the actions database
+Running queries.
+Resolving data extensions.
+Finished resolving data extensions.
+Merging data extensions.
+Finished merging data extensions.
+WARNING: Not caching stages during query-loading, since max heap size is only 1816 MB.
+[1/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-1395/UseOfKnownVulnerableAction.qlx.
+[2/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-312/UnmaskedSecretExposure.qlx.
+[3/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-312/ExcessiveSecretsExposure.qlx.
+[4/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-312/SecretsInArtifacts.qlx.
+[5/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-275/MissingActionsPermissions.qlx.
+[6/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-285/ImproperAccessControl.qlx.
+[7/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-367/UntrustedCheckoutTOCTOUCritical.qlx.
+[8/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-367/UntrustedCheckoutTOCTOUHigh.qlx.
+[9/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-349/CachePoisoningViaCodeInjection.qlx.
+[10/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-094/CodeInjectionCritical.qlx.
+[11/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Diagnostics/SuccessfullyExtractedFiles.qlx.
+[12/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-349/CachePoisoningViaPoisonableStep.qlx.
+[13/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-349/CachePoisoningViaDirectCache.qlx.
+[14/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-829/UntrustedCheckoutCritical.qlx.
+[15/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-829/ArtifactPoisoningCritical.qlx.
+[16/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-829/UntrustedCheckoutHigh.qlx.
+[17/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-077/EnvPathInjectionCritical.qlx.
+[18/18] Loaded /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-077/EnvVarInjectionCritical.qlx.
+Starting evaluation of codeql/actions-queries/Diagnostics/SuccessfullyExtractedFiles.ql.
+Starting evaluation of codeql/actions-queries/Security/CWE-1395/UseOfKnownVulnerableAction.ql.
+Starting evaluation of codeql/actions-queries/Security/CWE-275/MissingActionsPermissions.ql.
+Starting evaluation of codeql/actions-queries/Security/CWE-077/EnvPathInjectionCritical.ql.
+Starting evaluation of codeql/actions-queries/Security/CWE-312/ExcessiveSecretsExposure.ql.
+Starting evaluation of codeql/actions-queries/Security/CWE-077/EnvVarInjectionCritical.ql.
+Starting evaluation of codeql/actions-queries/Security/CWE-094/CodeInjectionCritical.ql.
+Starting evaluation of codeql/actions-queries/Security/CWE-285/ImproperAccessControl.ql.
+Starting evaluation of codeql/actions-queries/Security/CWE-312/SecretsInArtifacts.ql.
+Starting evaluation of codeql/actions-queries/Security/CWE-349/CachePoisoningViaCodeInjection.ql.
+Starting evaluation of codeql/actions-queries/Security/CWE-367/UntrustedCheckoutTOCTOUCritical.ql.
+Starting evaluation of codeql/actions-queries/Security/CWE-349/CachePoisoningViaDirectCache.ql.
+Starting evaluation of codeql/actions-queries/Security/CWE-367/UntrustedCheckoutTOCTOUHigh.ql.
+Starting evaluation of codeql/actions-queries/Security/CWE-312/UnmaskedSecretExposure.ql.
+Starting evaluation of codeql/actions-queries/Security/CWE-349/CachePoisoningViaPoisonableStep.ql.
+Starting evaluation of codeql/actions-queries/Security/CWE-829/ArtifactPoisoningCritical.ql.
+Starting evaluation of codeql/actions-queries/Security/CWE-829/UntrustedCheckoutCritical.ql.
+Starting evaluation of codeql/actions-queries/Security/CWE-829/UntrustedCheckoutHigh.ql.
+[1/18 eval 224ms] Evaluation done; writing results to codeql/actions-queries/Diagnostics/SuccessfullyExtractedFiles.bqrs.
+[2/18 eval 1.2s] Evaluation done; writing results to codeql/actions-queries/Security/CWE-312/UnmaskedSecretExposure.bqrs.
+[3/18 eval 1.2s] Evaluation done; writing results to codeql/actions-queries/Security/CWE-312/ExcessiveSecretsExposure.bqrs.
+[4/18 eval 1.2s] Evaluation done; writing results to codeql/actions-queries/Security/CWE-1395/UseOfKnownVulnerableAction.bqrs.
+[5/18 eval 1.6s] Evaluation done; writing results to codeql/actions-queries/Security/CWE-312/SecretsInArtifacts.bqrs.
+[6/18 eval 1.6s] Evaluation done; writing results to codeql/actions-queries/Security/CWE-275/MissingActionsPermissions.bqrs.
+[7/18 eval 1.9s] Evaluation done; writing results to codeql/actions-queries/Security/CWE-285/ImproperAccessControl.bqrs.
+[8/18 eval 1.9s] Evaluation done; writing results to codeql/actions-queries/Security/CWE-349/CachePoisoningViaDirectCache.bqrs.
+[9/18 eval 1.9s] Evaluation done; writing results to codeql/actions-queries/Security/CWE-094/CodeInjectionCritical.bqrs.
+[10/18 eval 1.9s] Evaluation done; writing results to codeql/actions-queries/Security/CWE-367/UntrustedCheckoutTOCTOUHigh.bqrs.
+[11/18 eval 1.9s] Evaluation done; writing results to codeql/actions-queries/Security/CWE-349/CachePoisoningViaCodeInjection.bqrs.
+[12/18 eval 1.9s] Evaluation done; writing results to codeql/actions-queries/Security/CWE-367/UntrustedCheckoutTOCTOUCritical.bqrs.
+[13/18 eval 1.9s] Evaluation done; writing results to codeql/actions-queries/Security/CWE-829/UntrustedCheckoutHigh.bqrs.
+[14/18 eval 1.9s] Evaluation done; writing results to codeql/actions-queries/Security/CWE-829/UntrustedCheckoutCritical.bqrs.
+[15/18 eval 1.9s] Evaluation done; writing results to codeql/actions-queries/Security/CWE-349/CachePoisoningViaPoisonableStep.bqrs.
+[16/18 eval 1.9s] Evaluation done; writing results to codeql/actions-queries/Security/CWE-077/EnvPathInjectionCritical.bqrs.
+[17/18 eval 1.9s] Evaluation done; writing results to codeql/actions-queries/Security/CWE-077/EnvVarInjectionCritical.bqrs.
+[18/18 eval 2.1s] Evaluation done; writing results to codeql/actions-queries/Security/CWE-829/ArtifactPoisoningCritical.bqrs.
+Shutting down query evaluator.
+Interpreting results.
+Resolving extensions
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-094/CodeInjectionCritical.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-367/UntrustedCheckoutTOCTOUCritical.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-367/UntrustedCheckoutTOCTOUHigh.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-285/ImproperAccessControl.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-1395/UseOfKnownVulnerableAction.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-349/CachePoisoningViaDirectCache.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-349/CachePoisoningViaCodeInjection.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-349/CachePoisoningViaPoisonableStep.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-312/UnmaskedSecretExposure.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-312/ExcessiveSecretsExposure.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-312/SecretsInArtifacts.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-275/MissingActionsPermissions.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-829/UntrustedCheckoutCritical.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-829/UntrustedCheckoutHigh.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-829/ArtifactPoisoningCritical.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-077/EnvPathInjectionCritical.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Security/CWE-077/EnvVarInjectionCritical.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/actions-queries/0.6.39/Diagnostics/SuccessfullyExtractedFiles.ql...
+Reading source archive /var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db/actions/src.zip
+CodeQL scanned 3 out of 3 GitHub Actions files in this invocation. Typically CodeQL is configured to analyze a single CodeQL language per invocation, so check other invocations to determine overall coverage information.
+Exporting results to SARIF...
+Exported results to SARIF (147ms).
+codeql: analysing the javascript database
+Running queries.
+Resolving data extensions.
+Finished resolving data extensions.
+Merging data extensions.
+Finished merging data extensions.
+WARNING: Not caching stages during query-loading, since max heap size is only 1800 MB.
+[1/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/AngularJS/DoubleCompilation.qlx.
+[2/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/AngularJS/DisablingSce.qlx.
+[3/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/RegExp/IdentityReplacement.qlx.
+[4/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/AngularJS/InsecureUrlWhitelist.qlx.
+[5/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-830/FunctionalityFromUntrustedSource.qlx.
+[6/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-830/FunctionalityFromUntrustedDomain.qlx.
+[7/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-200/PrivateFileExposure.qlx.
+[8/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-201/PostMessageStar.qlx.
+[9/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-094/CodeInjection.qlx.
+[10/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-326/InsufficientKeySize.qlx.
+[11/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-094/UnsafeDynamicMethodAccess.qlx.
+[12/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-094/ImproperCodeSanitization.qlx.
+[13/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-209/StackTraceExposure.qlx.
+[14/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-327/BadRandomness.qlx.
+[15/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-601/ClientSideUrlRedirect.qlx.
+[16/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-601/ServerSideUrlRedirect.qlx.
+[17/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-178/CaseSensitiveMiddlewarePath.qlx.
+[18/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-327/BrokenCryptoAlgorithm.qlx.
+[19/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-598/SensitiveGetQuery.qlx.
+[20/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-942/CorsPermissiveConfiguration.qlx.
+[21/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-614/ClearTextCookie.qlx.
+[22/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-918/RequestForgery.qlx.
+[23/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-020/IncompleteUrlSchemeCheck.qlx.
+[24/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-916/InsufficientPasswordHash.qlx.
+[25/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-020/IncorrectSuffixCheck.qlx.
+[26/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-020/UselessRegExpCharacterEscape.qlx.
+[27/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-020/IncompleteHostnameRegExp.qlx.
+[28/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-020/IncompleteUrlSubstringSanitization.qlx.
+[29/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-089/SqlInjection.qlx.
+[30/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-020/OverlyLargeRange.qlx.
+[31/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-073/TemplateObjectInjection.qlx.
+[32/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-640/HostHeaderPoisoningInEmailGeneration.qlx.
+[33/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-693/InsecureHelmet.qlx.
+[34/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-347/MissingJWTKeyVerification.qlx.
+[35/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-295/DisablingCertificateValidation.qlx.
+[36/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-400/DeepObjectResourceExhaustion.qlx.
+[37/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-1427/SystemPromptInjection.qlx.
+[38/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-834/LoopBoundInjection.qlx.
+[39/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-116/IncompleteSanitization.qlx.
+[40/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-116/UnsafeHtmlExpansion.qlx.
+[41/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-770/MissingRateLimiting.qlx.
+[42/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-116/BadTagFilter.qlx.
+[43/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-770/ResourceExhaustion.qlx.
+[44/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-116/DoubleEscaping.qlx.
+[45/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-116/IncompleteMultiCharacterSanitization.qlx.
+[46/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-915/PrototypePollutingFunction.qlx.
+[47/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-116/IncompleteHtmlAttributeSanitization.qlx.
+[48/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-346/CorsMisconfigurationForCredentials.qlx.
+[49/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-915/PrototypePollutingMergeCall.qlx.
+[50/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-915/PrototypePollutingAssignment.qlx.
+[51/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-312/CleartextStorage.qlx.
+[52/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-300/InsecureDependencyResolution.qlx.
+[53/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-312/CleartextLogging.qlx.
+[54/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-776/XmlBomb.qlx.
+[55/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-352/MissingCsrfMiddleware.qlx.
+[56/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-312/BuildArtifactLeak.qlx.
+[57/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-730/ServerCrash.qlx.
+[58/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-134/TaintedFormatString.qlx.
+[59/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-754/UnvalidatedDynamicMethodCall.qlx.
+[60/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-338/InsecureRandomness.qlx.
+[61/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-1004/ClientExposedCookie.qlx.
+[62/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-502/UnsafeDeserialization.qlx.
+[63/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-730/RegExpInjection.qlx.
+[64/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-078/UselessUseOfCat.qlx.
+[65/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-843/TypeConfusionThroughParameterTampering.qlx.
+[66/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-022/ZipSlip.qlx.
+[67/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-022/TaintedPath.qlx.
+[68/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-078/CommandInjection.qlx.
+[69/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-611/Xxe.qlx.
+[70/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-078/SecondOrderCommandInjection.qlx.
+[71/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-078/UnsafeShellCommandConstruction.qlx.
+[72/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-829/InsecureDownload.qlx.
+[73/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-078/ShellCommandInjectionFromEnvironment.qlx.
+[74/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-643/XpathInjection.qlx.
+[75/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-079/ReflectedXss.qlx.
+[76/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-079/XssThroughDom.qlx.
+[77/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-079/UnsafeJQueryPlugin.qlx.
+[78/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Performance/ReDoS.qlx.
+[79/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Diagnostics/ExtractionErrors.qlx.
+[80/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Diagnostics/ExtractedFiles.qlx.
+[81/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Summary/LinesOfCode.qlx.
+[82/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-079/UnsafeHtmlConstruction.qlx.
+[83/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-079/Xss.qlx.
+[84/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-079/ExceptionXss.qlx.
+[85/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-079/StoredXss.qlx.
+[86/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Electron/AllowRunningInsecureContent.qlx.
+[87/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Electron/DisablingWebSecurity.qlx.
+[88/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Summary/LinesOfUserCode.qlx.
+[89/89] Loaded /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Performance/PolynomialReDoS.qlx.
+Starting evaluation of codeql/javascript-queries/AngularJS/DisablingSce.ql.
+Starting evaluation of codeql/javascript-queries/AngularJS/DoubleCompilation.ql.
+Starting evaluation of codeql/javascript-queries/Diagnostics/ExtractedFiles.ql.
+Starting evaluation of codeql/javascript-queries/AngularJS/InsecureUrlWhitelist.ql.
+Starting evaluation of codeql/javascript-queries/Electron/AllowRunningInsecureContent.ql.
+Starting evaluation of codeql/javascript-queries/Diagnostics/ExtractionErrors.ql.
+Starting evaluation of codeql/javascript-queries/Electron/DisablingWebSecurity.ql.
+Starting evaluation of codeql/javascript-queries/Performance/PolynomialReDoS.ql.
+Starting evaluation of codeql/javascript-queries/Performance/ReDoS.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-020/IncompleteUrlSchemeCheck.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-020/IncompleteUrlSubstringSanitization.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-020/IncorrectSuffixCheck.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-020/IncompleteHostnameRegExp.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-020/OverlyLargeRange.ql.
+Starting evaluation of codeql/javascript-queries/RegExp/IdentityReplacement.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-022/TaintedPath.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-020/UselessRegExpCharacterEscape.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-022/ZipSlip.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-073/TemplateObjectInjection.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-078/CommandInjection.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-078/SecondOrderCommandInjection.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-078/ShellCommandInjectionFromEnvironment.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-078/UnsafeShellCommandConstruction.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-078/UselessUseOfCat.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-079/ExceptionXss.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-079/ReflectedXss.ql.
+[1/89 eval 2.3s] Evaluation done; writing results to codeql/javascript-queries/Diagnostics/ExtractedFiles.bqrs.
+[2/89 eval 2.6s] Evaluation done; writing results to codeql/javascript-queries/Diagnostics/ExtractionErrors.bqrs.
+Starting evaluation of codeql/javascript-queries/Security/CWE-079/StoredXss.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-079/UnsafeHtmlConstruction.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-079/UnsafeJQueryPlugin.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-079/Xss.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-079/XssThroughDom.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-089/SqlInjection.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-094/CodeInjection.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-094/ImproperCodeSanitization.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-094/UnsafeDynamicMethodAccess.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-1004/ClientExposedCookie.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-116/DoubleEscaping.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-116/BadTagFilter.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-116/IncompleteHtmlAttributeSanitization.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-116/IncompleteMultiCharacterSanitization.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-116/IncompleteSanitization.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-116/UnsafeHtmlExpansion.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-134/TaintedFormatString.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-1427/SystemPromptInjection.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-178/CaseSensitiveMiddlewarePath.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-200/PrivateFileExposure.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-201/PostMessageStar.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-209/StackTraceExposure.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-295/DisablingCertificateValidation.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-300/InsecureDependencyResolution.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-312/BuildArtifactLeak.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-312/CleartextStorage.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-312/CleartextLogging.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-326/InsufficientKeySize.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-327/BadRandomness.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-327/BrokenCryptoAlgorithm.ql.
+[3/89 eval 102ms] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-300/InsecureDependencyResolution.bqrs.
+Starting evaluation of codeql/javascript-queries/Security/CWE-338/InsecureRandomness.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-346/CorsMisconfigurationForCredentials.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-347/MissingJWTKeyVerification.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-352/MissingCsrfMiddleware.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-400/DeepObjectResourceExhaustion.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-502/UnsafeDeserialization.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-598/SensitiveGetQuery.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-601/ClientSideUrlRedirect.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-601/ServerSideUrlRedirect.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-614/ClearTextCookie.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-611/Xxe.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-640/HostHeaderPoisoningInEmailGeneration.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-643/XpathInjection.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-693/InsecureHelmet.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-730/RegExpInjection.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-730/ServerCrash.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-754/UnvalidatedDynamicMethodCall.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-770/MissingRateLimiting.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-770/ResourceExhaustion.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-776/XmlBomb.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-829/InsecureDownload.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-830/FunctionalityFromUntrustedDomain.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-830/FunctionalityFromUntrustedSource.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-834/LoopBoundInjection.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-843/TypeConfusionThroughParameterTampering.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-915/PrototypePollutingAssignment.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-915/PrototypePollutingFunction.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-915/PrototypePollutingMergeCall.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-916/InsufficientPasswordHash.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-918/RequestForgery.ql.
+Starting evaluation of codeql/javascript-queries/Security/CWE-942/CorsPermissiveConfiguration.ql.
+Starting evaluation of codeql/javascript-queries/Summary/LinesOfCode.ql.
+Starting evaluation of codeql/javascript-queries/Summary/LinesOfUserCode.ql.
+[4/89 eval 4ms] Evaluation done; writing results to codeql/javascript-queries/Summary/LinesOfCode.bqrs.
+[5/89 eval 10.1s] Evaluation done; writing results to codeql/javascript-queries/Electron/AllowRunningInsecureContent.bqrs.
+[6/89 eval 10.1s] Evaluation done; writing results to codeql/javascript-queries/AngularJS/DoubleCompilation.bqrs.
+[7/89 eval 10.1s] Evaluation done; writing results to codeql/javascript-queries/AngularJS/DisablingSce.bqrs.
+[8/89 eval 10.1s] Evaluation done; writing results to codeql/javascript-queries/Electron/DisablingWebSecurity.bqrs.
+[9/89 eval 10.1s] Evaluation done; writing results to codeql/javascript-queries/AngularJS/InsecureUrlWhitelist.bqrs.
+[10/89 eval 10.1s] Evaluation done; writing results to codeql/javascript-queries/RegExp/IdentityReplacement.bqrs.
+[11/89 eval 10.1s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-020/IncompleteUrlSchemeCheck.bqrs.
+[12/89 eval 10.1s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-020/IncompleteUrlSubstringSanitization.bqrs.
+[13/89 eval 10.1s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-020/IncorrectSuffixCheck.bqrs.
+[14/89 eval 4.7s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-1004/ClientExposedCookie.bqrs.
+[15/89 eval 4.6s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-116/DoubleEscaping.bqrs.
+[16/89 eval 3.7s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-116/IncompleteSanitization.bqrs.
+[17/89 eval 3.7s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-116/UnsafeHtmlExpansion.bqrs.
+[18/89 eval 3.4s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-326/InsufficientKeySize.bqrs.
+[19/89 eval 3.4s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-347/MissingJWTKeyVerification.bqrs.
+[20/89 eval 3.4s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-327/BadRandomness.bqrs.
+[21/89 eval 3.6s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-200/PrivateFileExposure.bqrs.
+[22/89 eval 3.1s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-693/InsecureHelmet.bqrs.
+[23/89 eval 2.7s] Evaluation done; writing results to codeql/javascript-queries/Summary/LinesOfUserCode.bqrs.
+[24/89 eval 3.3s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-352/MissingCsrfMiddleware.bqrs.
+[25/89 eval 3s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-915/PrototypePollutingFunction.bqrs.
+[26/89 eval 3.2s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-614/ClearTextCookie.bqrs.
+[27/89 eval 3.1s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-730/ServerCrash.bqrs.
+[28/89 eval 3.1s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-770/MissingRateLimiting.bqrs.
+[29/89 eval 10.3s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-022/ZipSlip.bqrs.
+[30/89 eval 3.2s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-830/FunctionalityFromUntrustedSource.bqrs.
+[31/89 eval 3.1s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-843/TypeConfusionThroughParameterTampering.bqrs.
+[32/89 eval 3.2s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-830/FunctionalityFromUntrustedDomain.bqrs.
+[33/89 eval 3.8s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-178/CaseSensitiveMiddlewarePath.bqrs.
+[34/89 eval 4.9s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-094/ImproperCodeSanitization.bqrs.
+[35/89 eval 10.3s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-073/TemplateObjectInjection.bqrs.
+[36/89 eval 3.8s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-201/PostMessageStar.bqrs.
+[37/89 eval 10.4s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-078/UnsafeShellCommandConstruction.bqrs.
+[38/89 eval 4s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-116/IncompleteHtmlAttributeSanitization.bqrs.
+[39/89 eval 3.9s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-134/TaintedFormatString.bqrs.
+[40/89 eval 5.2s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-079/UnsafeJQueryPlugin.bqrs.
+[41/89 eval 3.7s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-312/CleartextStorage.bqrs.
+[42/89 eval 3.6s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-400/DeepObjectResourceExhaustion.bqrs.
+[43/89 eval 3.6s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-601/ServerSideUrlRedirect.bqrs.
+[44/89 eval 3.8s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-295/DisablingCertificateValidation.bqrs.
+[45/89 eval 3.8s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-312/BuildArtifactLeak.bqrs.
+[46/89 eval 3.6s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-640/HostHeaderPoisoningInEmailGeneration.bqrs.
+[47/89 eval 3.6s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-611/Xxe.bqrs.
+[48/89 eval 3.6s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-502/UnsafeDeserialization.bqrs.
+[49/89 eval 3.4s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-776/XmlBomb.bqrs.
+[50/89 eval 3.1s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-942/CorsPermissiveConfiguration.bqrs.
+[51/89 eval 3.4s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-834/LoopBoundInjection.bqrs.
+[52/89 eval 3.5s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-643/XpathInjection.bqrs.
+[53/89 eval 3.3s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-915/PrototypePollutingMergeCall.bqrs.
+[54/89 eval 10.5s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-020/OverlyLargeRange.bqrs.
+[55/89 eval 3.7s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-601/ClientSideUrlRedirect.bqrs.
+[56/89 eval 10.5s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-020/UselessRegExpCharacterEscape.bqrs.
+[57/89 eval 10.6s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-020/IncompleteHostnameRegExp.bqrs.
+[58/89 eval 5.3s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-079/XssThroughDom.bqrs.
+[59/89 eval 10.6s] Evaluation done; writing results to codeql/javascript-queries/Performance/ReDoS.bqrs.
+[60/89 eval 10.6s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-078/SecondOrderCommandInjection.bqrs.
+[61/89 eval 5.5s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-079/Xss.bqrs.
+[62/89 eval 7.2s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-079/UnsafeHtmlConstruction.bqrs.
+[63/89 eval 10.7s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-078/ShellCommandInjectionFromEnvironment.bqrs.
+[64/89 eval 10.8s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-078/UselessUseOfCat.bqrs.
+[65/89 eval 10.8s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-079/ExceptionXss.bqrs.
+[66/89 eval 10.8s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-079/ReflectedXss.bqrs.
+[67/89 eval 8s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-079/StoredXss.bqrs.
+[68/89 eval 10.9s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-078/CommandInjection.bqrs.
+[69/89 eval 5.7s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-094/CodeInjection.bqrs.
+[70/89 eval 4.5s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-1427/SystemPromptInjection.bqrs.
+[71/89 eval 4.7s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-116/IncompleteMultiCharacterSanitization.bqrs.
+[72/89 eval 5.8s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-089/SqlInjection.bqrs.
+[73/89 eval 5.7s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-094/UnsafeDynamicMethodAccess.bqrs.
+[74/89 eval 4.6s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-209/StackTraceExposure.bqrs.
+[75/89 eval 4.5s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-327/BrokenCryptoAlgorithm.bqrs.
+[76/89 eval 5.7s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-116/BadTagFilter.bqrs.
+[77/89 eval 4.5s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-346/CorsMisconfigurationForCredentials.bqrs.
+[78/89 eval 4.4s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-598/SensitiveGetQuery.bqrs.
+[79/89 eval 4.6s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-338/InsecureRandomness.bqrs.
+[80/89 eval 11.4s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-022/TaintedPath.bqrs.
+[81/89 eval 11.5s] Evaluation done; writing results to codeql/javascript-queries/Performance/PolynomialReDoS.bqrs.
+[82/89 eval 4.5s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-770/ResourceExhaustion.bqrs.
+[83/89 eval 4.5s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-829/InsecureDownload.bqrs.
+[84/89 eval 4.6s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-730/RegExpInjection.bqrs.
+[85/89 eval 4.6s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-754/UnvalidatedDynamicMethodCall.bqrs.
+[86/89 eval 4.5s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-916/InsufficientPasswordHash.bqrs.
+[87/89 eval 4.8s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-915/PrototypePollutingAssignment.bqrs.
+[88/89 eval 4.7s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-918/RequestForgery.bqrs.
+[89/89 eval 6.4s] Evaluation done; writing results to codeql/javascript-queries/Security/CWE-312/CleartextLogging.bqrs.
+Shutting down query evaluator.
+Interpreting results.
+Resolving extensions
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/AngularJS/DisablingSce.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/AngularJS/DoubleCompilation.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/AngularJS/InsecureUrlWhitelist.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/RegExp/IdentityReplacement.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-201/PostMessageStar.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-830/FunctionalityFromUntrustedSource.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-830/FunctionalityFromUntrustedDomain.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-094/CodeInjection.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-094/UnsafeDynamicMethodAccess.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-094/ImproperCodeSanitization.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-209/StackTraceExposure.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-200/PrivateFileExposure.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-601/ClientSideUrlRedirect.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-601/ServerSideUrlRedirect.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-326/InsufficientKeySize.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-178/CaseSensitiveMiddlewarePath.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-327/BrokenCryptoAlgorithm.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-327/BadRandomness.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-916/InsufficientPasswordHash.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-918/RequestForgery.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-942/CorsPermissiveConfiguration.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-598/SensitiveGetQuery.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-614/ClearTextCookie.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-089/SqlInjection.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-073/TemplateObjectInjection.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-020/IncompleteUrlSchemeCheck.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-020/UselessRegExpCharacterEscape.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-020/IncompleteHostnameRegExp.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-020/IncorrectSuffixCheck.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-020/IncompleteUrlSubstringSanitization.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-020/OverlyLargeRange.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-640/HostHeaderPoisoningInEmailGeneration.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-400/DeepObjectResourceExhaustion.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-834/LoopBoundInjection.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-1427/SystemPromptInjection.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-295/DisablingCertificateValidation.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-693/InsecureHelmet.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-347/MissingJWTKeyVerification.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-770/ResourceExhaustion.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-770/MissingRateLimiting.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-346/CorsMisconfigurationForCredentials.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-116/IncompleteSanitization.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-116/BadTagFilter.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-116/UnsafeHtmlExpansion.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-116/IncompleteMultiCharacterSanitization.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-116/DoubleEscaping.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-116/IncompleteHtmlAttributeSanitization.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-915/PrototypePollutingAssignment.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-915/PrototypePollutingMergeCall.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-915/PrototypePollutingFunction.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-776/XmlBomb.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-312/CleartextStorage.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-312/CleartextLogging.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-312/BuildArtifactLeak.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-754/UnvalidatedDynamicMethodCall.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-134/TaintedFormatString.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-352/MissingCsrfMiddleware.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-338/InsecureRandomness.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-300/InsecureDependencyResolution.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-502/UnsafeDeserialization.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-730/RegExpInjection.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-730/ServerCrash.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-1004/ClientExposedCookie.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-022/ZipSlip.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-022/TaintedPath.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-843/TypeConfusionThroughParameterTampering.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-611/Xxe.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-078/UselessUseOfCat.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-078/CommandInjection.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-078/UnsafeShellCommandConstruction.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-078/SecondOrderCommandInjection.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-078/ShellCommandInjectionFromEnvironment.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-643/XpathInjection.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-829/InsecureDownload.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-079/ReflectedXss.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-079/XssThroughDom.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-079/UnsafeJQueryPlugin.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-079/Xss.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-079/ExceptionXss.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-079/UnsafeHtmlConstruction.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Security/CWE-079/StoredXss.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Performance/ReDoS.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Performance/PolynomialReDoS.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Electron/AllowRunningInsecureContent.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Electron/DisablingWebSecurity.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Diagnostics/ExtractionErrors.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Diagnostics/ExtractedFiles.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Summary/LinesOfCode.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/javascript-queries/2.5.0/Summary/LinesOfUserCode.ql...
+Reading source archive /var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db/javascript/src.zip
+CodeQL scanned 3 out of 3 GitHub Actions files and 42 out of 42 JavaScript/TypeScript files in this invocation. Typically CodeQL is configured to analyze a single CodeQL language per invocation, so check other invocations to determine overall coverage information.
+Exporting results to SARIF...
+Exported results to SARIF (139ms).
+codeql: analysing the rust database
+Running queries.
+Resolving data extensions.
+Finished resolving data extensions.
+Merging data extensions.
+Finished merging data extensions.
+WARNING: Not caching stages during query-loading, since max heap size is only 1800 MB.
+[1/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-311/CleartextTransmission.qlx.
+[2/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-319/UseOfHttp.qlx.
+[3/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-327/BrokenCryptoAlgorithm.qlx.
+[4/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-825/AccessInvalidPointer.qlx.
+[5/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-089/SqlInjection.qlx.
+[6/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-918/RequestForgery.qlx.
+[7/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-614/InsecureCookie.qlx.
+[8/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-327/WeakSensitiveDataHashing.qlx.
+[9/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-295/DisabledCertificateCheck.qlx.
+[10/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-020/RegexInjection.qlx.
+[11/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-312/CleartextLogging.qlx.
+[12/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/ExtractionErrors.qlx.
+[13/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-770/UncontrolledAllocationSize.qlx.
+[14/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-312/CleartextStorageDatabase.qlx.
+[15/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-798/HardcodedCryptographicValue.qlx.
+[16/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-078/CommandInjection.qlx.
+[17/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/UnextractedElements.qlx.
+[18/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/CfgConsistencyCounts.qlx.
+[19/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/AstConsistencyCounts.qlx.
+[20/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/ExtractedFiles.qlx.
+[21/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-022/TaintedPath.qlx.
+[22/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/ExtractionWarnings.qlx.
+[23/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/UnresolvedMacroCalls.qlx.
+[24/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/NumberOfFilesExtractedWithErrors.qlx.
+[25/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/TypeInferenceConsistencyCounts.qlx.
+[26/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/SsaConsistencyCounts.qlx.
+[27/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/LinesOfCode.qlx.
+[28/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/telemetry/DatabaseQualityDiagnostics.qlx.
+[29/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/telemetry/ExtractorInformation.qlx.
+[30/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/DataFlowConsistencyCounts.qlx.
+[31/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/LinesOfUserCode.qlx.
+[32/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/NumberOfSuccessfullyExtractedFiles.qlx.
+[33/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-079/XSS.qlx.
+[34/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/NodesWithTypeAtLengthLimit.qlx.
+[35/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/QuerySinkCounts.qlx.
+[36/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/SummaryStatsReduced.qlx.
+[37/37] Loaded /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/SummaryStats.qlx.
+Starting evaluation of codeql/rust-queries/queries/diagnostics/DataFlowConsistencyCounts.ql.
+Starting evaluation of codeql/rust-queries/queries/diagnostics/AstConsistencyCounts.ql.
+Starting evaluation of codeql/rust-queries/queries/diagnostics/CfgConsistencyCounts.ql.
+Starting evaluation of codeql/rust-queries/queries/diagnostics/ExtractedFiles.ql.
+Starting evaluation of codeql/rust-queries/queries/diagnostics/ExtractionErrors.ql.
+Starting evaluation of codeql/rust-queries/queries/diagnostics/ExtractionWarnings.ql.
+Starting evaluation of codeql/rust-queries/queries/diagnostics/SsaConsistencyCounts.ql.
+Starting evaluation of codeql/rust-queries/queries/diagnostics/TypeInferenceConsistencyCounts.ql.
+Starting evaluation of codeql/rust-queries/queries/diagnostics/UnextractedElements.ql.
+Starting evaluation of codeql/rust-queries/queries/diagnostics/UnresolvedMacroCalls.ql.
+Starting evaluation of codeql/rust-queries/queries/security/CWE-020/RegexInjection.ql.
+Starting evaluation of codeql/rust-queries/queries/security/CWE-022/TaintedPath.ql.
+Starting evaluation of codeql/rust-queries/queries/security/CWE-089/SqlInjection.ql.
+Starting evaluation of codeql/rust-queries/queries/security/CWE-078/CommandInjection.ql.
+Starting evaluation of codeql/rust-queries/queries/security/CWE-079/XSS.ql.
+Starting evaluation of codeql/rust-queries/queries/security/CWE-295/DisabledCertificateCheck.ql.
+Starting evaluation of codeql/rust-queries/queries/security/CWE-311/CleartextTransmission.ql.
+Starting evaluation of codeql/rust-queries/queries/security/CWE-312/CleartextLogging.ql.
+Starting evaluation of codeql/rust-queries/queries/security/CWE-312/CleartextStorageDatabase.ql.
+Starting evaluation of codeql/rust-queries/queries/security/CWE-319/UseOfHttp.ql.
+Starting evaluation of codeql/rust-queries/queries/security/CWE-327/BrokenCryptoAlgorithm.ql.
+Starting evaluation of codeql/rust-queries/queries/security/CWE-327/WeakSensitiveDataHashing.ql.
+Starting evaluation of codeql/rust-queries/queries/security/CWE-614/InsecureCookie.ql.
+Starting evaluation of codeql/rust-queries/queries/security/CWE-770/UncontrolledAllocationSize.ql.
+Starting evaluation of codeql/rust-queries/queries/security/CWE-798/HardcodedCryptographicValue.ql.
+Starting evaluation of codeql/rust-queries/queries/security/CWE-825/AccessInvalidPointer.ql.
+Starting evaluation of codeql/rust-queries/queries/security/CWE-918/RequestForgery.ql.
+Starting evaluation of codeql/rust-queries/queries/summary/LinesOfCode.ql.
+Starting evaluation of codeql/rust-queries/queries/summary/LinesOfUserCode.ql.
+Starting evaluation of codeql/rust-queries/queries/summary/NodesWithTypeAtLengthLimit.ql.
+Starting evaluation of codeql/rust-queries/queries/summary/NumberOfFilesExtractedWithErrors.ql.
+Starting evaluation of codeql/rust-queries/queries/summary/NumberOfSuccessfullyExtractedFiles.ql.
+Starting evaluation of codeql/rust-queries/queries/summary/QuerySinkCounts.ql.
+Starting evaluation of codeql/rust-queries/queries/summary/SummaryStats.ql.
+Starting evaluation of codeql/rust-queries/queries/summary/SummaryStatsReduced.ql.
+Starting evaluation of codeql/rust-queries/queries/telemetry/DatabaseQualityDiagnostics.ql.
+Starting evaluation of codeql/rust-queries/queries/telemetry/ExtractorInformation.ql.
+[1/37 eval 51.5s] Evaluation done; writing results to codeql/rust-queries/queries/diagnostics/ExtractionErrors.bqrs.
+[2/37 eval 51.6s] Evaluation done; writing results to codeql/rust-queries/queries/diagnostics/UnextractedElements.bqrs.
+[3/37 eval 51.6s] Evaluation done; writing results to codeql/rust-queries/queries/diagnostics/UnresolvedMacroCalls.bqrs.
+[4/37 eval 51.6s] Evaluation done; writing results to codeql/rust-queries/queries/diagnostics/ExtractedFiles.bqrs.
+[5/37 eval 51.6s] Evaluation done; writing results to codeql/rust-queries/queries/diagnostics/ExtractionWarnings.bqrs.
+[6/37 eval 44.3s] Evaluation done; writing results to codeql/rust-queries/queries/summary/NumberOfFilesExtractedWithErrors.bqrs.
+[7/37 eval 44.3s] Evaluation done; writing results to codeql/rust-queries/queries/summary/NumberOfSuccessfullyExtractedFiles.bqrs.
+[8/37 eval 55.2s] Evaluation done; writing results to codeql/rust-queries/queries/summary/LinesOfCode.bqrs.
+[9/37 eval 55.3s] Evaluation done; writing results to codeql/rust-queries/queries/summary/LinesOfUserCode.bqrs.
+[10/37 eval 1m45s] Evaluation done; writing results to codeql/rust-queries/queries/diagnostics/AstConsistencyCounts.bqrs.
+[11/37 eval 2m12s] Evaluation done; writing results to codeql/rust-queries/queries/diagnostics/CfgConsistencyCounts.bqrs.
+[12/37 eval 2m12s] Evaluation done; writing results to codeql/rust-queries/queries/diagnostics/SsaConsistencyCounts.bqrs.
+[13/37 eval 2m34s] Evaluation done; writing results to codeql/rust-queries/queries/diagnostics/TypeInferenceConsistencyCounts.bqrs.
+[14/37 eval 2m27s] Evaluation done; writing results to codeql/rust-queries/queries/summary/NodesWithTypeAtLengthLimit.bqrs.
+[15/37 eval 2m36s] Evaluation done; writing results to codeql/rust-queries/queries/diagnostics/DataFlowConsistencyCounts.bqrs.
+[16/37 eval 2m37s] Evaluation done; writing results to codeql/rust-queries/queries/security/CWE-079/XSS.bqrs.
+[17/37 eval 2m30s] Evaluation done; writing results to codeql/rust-queries/queries/security/CWE-614/InsecureCookie.bqrs.
+[18/37 eval 2m37s] Evaluation done; writing results to codeql/rust-queries/queries/security/CWE-020/RegexInjection.bqrs.
+[19/37 eval 2m37s] Evaluation done; writing results to codeql/rust-queries/queries/security/CWE-327/BrokenCryptoAlgorithm.bqrs.
+[20/37 eval 2m38s] Evaluation done; writing results to codeql/rust-queries/queries/security/CWE-295/DisabledCertificateCheck.bqrs.
+[21/37 eval 2m38s] Evaluation done; writing results to codeql/rust-queries/queries/security/CWE-022/TaintedPath.bqrs.
+[22/37 eval 2m38s] Evaluation done; writing results to codeql/rust-queries/queries/security/CWE-311/CleartextTransmission.bqrs.
+[23/37 eval 2m38s] Evaluation done; writing results to codeql/rust-queries/queries/security/CWE-089/SqlInjection.bqrs.
+[24/37 eval 2m38s] Evaluation done; writing results to codeql/rust-queries/queries/security/CWE-078/CommandInjection.bqrs.
+[25/37 eval 2m38s] Evaluation done; writing results to codeql/rust-queries/queries/security/CWE-319/UseOfHttp.bqrs.
+[26/37 eval 2m38s] Evaluation done; writing results to codeql/rust-queries/queries/security/CWE-312/CleartextStorageDatabase.bqrs.
+[27/37 eval 2m31s] Evaluation done; writing results to codeql/rust-queries/queries/security/CWE-825/AccessInvalidPointer.bqrs.
+[28/37 eval 2m38s] Evaluation done; writing results to codeql/rust-queries/queries/security/CWE-312/CleartextLogging.bqrs.
+[29/37 eval 2m31s] Evaluation done; writing results to codeql/rust-queries/queries/security/CWE-918/RequestForgery.bqrs.
+[30/37 eval 2m31s] Evaluation done; writing results to codeql/rust-queries/queries/security/CWE-770/UncontrolledAllocationSize.bqrs.
+[31/37 eval 2m31s] Evaluation done; writing results to codeql/rust-queries/queries/telemetry/ExtractorInformation.bqrs.
+[32/37 eval 2m31s] Evaluation done; writing results to codeql/rust-queries/queries/summary/SummaryStatsReduced.bqrs.
+[33/37 eval 2m32s] Evaluation done; writing results to codeql/rust-queries/queries/telemetry/DatabaseQualityDiagnostics.bqrs.
+[34/37 eval 2m32s] Evaluation done; writing results to codeql/rust-queries/queries/security/CWE-798/HardcodedCryptographicValue.bqrs.
+[35/37 eval 2m33s] Evaluation done; writing results to codeql/rust-queries/queries/summary/QuerySinkCounts.bqrs.
+[36/37 eval 2m40s] Evaluation done; writing results to codeql/rust-queries/queries/security/CWE-327/WeakSensitiveDataHashing.bqrs.
+[37/37 eval 2m33s] Evaluation done; writing results to codeql/rust-queries/queries/summary/SummaryStats.bqrs.
+Shutting down query evaluator.
+Interpreting results.
+Resolving extensions
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-319/UseOfHttp.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-327/BrokenCryptoAlgorithm.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-327/WeakSensitiveDataHashing.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-311/CleartextTransmission.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-918/RequestForgery.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-825/AccessInvalidPointer.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-614/InsecureCookie.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-089/SqlInjection.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-020/RegexInjection.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-295/DisabledCertificateCheck.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-770/UncontrolledAllocationSize.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-312/CleartextStorageDatabase.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-312/CleartextLogging.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-798/HardcodedCryptographicValue.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-022/TaintedPath.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-078/CommandInjection.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/security/CWE-079/XSS.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/ExtractionErrors.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/CfgConsistencyCounts.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/DataFlowConsistencyCounts.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/UnextractedElements.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/AstConsistencyCounts.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/TypeInferenceConsistencyCounts.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/UnresolvedMacroCalls.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/ExtractedFiles.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/ExtractionWarnings.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/diagnostics/SsaConsistencyCounts.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/telemetry/DatabaseQualityDiagnostics.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/telemetry/ExtractorInformation.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/SummaryStats.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/NumberOfFilesExtractedWithErrors.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/LinesOfCode.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/NodesWithTypeAtLengthLimit.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/NumberOfSuccessfullyExtractedFiles.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/LinesOfUserCode.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/SummaryStatsReduced.ql...
+Interpreting /Users/danielbooth/.codeql/packages/codeql/rust-queries/0.1.46/queries/summary/QuerySinkCounts.ql...
+Reading source archive /var/folders/p4/769jnb153l7dvdjxm2pvny1r0000gn/T/armoury-codeql.Dp5RP6/db/rust/src.zip
+CodeQL scanned 27 out of 27 Rust files in this invocation. Typically CodeQL is configured to analyze a single CodeQL language per invocation, so check other invocations to determine overall coverage information.
+Analysis produced the following metric data:
+
+|                            Metric                            | Value |
++--------------------------------------------------------------+-------+
+| Total number of Rust files that were extracted with errors   |     0 |
+| Total number of Rust files that were extracted without error |    27 |
+
+Exporting results to SARIF...
+Exported results to SARIF (140ms).
+codeql: no results
+exit=0

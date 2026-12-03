@@ -1,0 +1,22 @@
+[check:test-db] $ ~/projects/home/armoury/mise-tasks/check/test-db
+test-db: starting Pod armoury-test-db-20261203210928-52503-18942 in namespace danielboothcloud
+pod/armoury-test-db-20261203210928-52503-18942 created
+pod/armoury-test-db-20261203210928-52503-18942 condition met
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+   Compiling armoury v0.1.0 (/Users/danielbooth/projects/home/armoury/control-plane)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.91s
+────────────
+ Nextest run ID 4feb1452-3a45-4e66-8602-6b5eb125defd with nextest profile: ci-db
+    Starting 6 tests across 4 binaries (6 binaries skipped via profile.ci-db.default-filter)
+        PASS [   3.755s] (1/6) armoury::migrate val_3_migrate_retries_then_names_the_host
+        PASS [   6.891s] (2/6) armoury::val_3_age val_3_age_extension_is_available
+        PASS [  22.617s] (3/6) armoury::queue val_5_committed_jobs_run_and_rolled_back_jobs_never_run
+        PASS [  27.085s] (4/6) armoury::readiness val_4_readyz_follows_the_schema_version
+        PASS [  29.957s] (5/6) armoury::migrate val_9_external_owner_needs_exactly_the_documented_rights
+        PASS [  31.148s] (6/6) armoury::migrate val_2_migrate_prepares_the_database_once
+────────────
+     Summary [  31.151s] 6 tests run: 6 passed, 0 skipped
+/Users/danielbooth/projects/home/armoury/mise-tasks/check/test-db: line 16: 52603 Terminated: 15          kubectl port-forward "pod/$pod" "${kube[@]}" --address 127.0.0.1 :5432 > "$work/forward.log" 2>&1
+exit=0

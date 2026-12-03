@@ -9,7 +9,7 @@ mod blackbox;
 use std::time::Duration;
 
 use blackbox::{
-    APP_PASSWORD, OWNER_PASSWORD, S3_SECRET_ACCESS_KEY, Settings, TestResult,
+    Settings, TestResult,
     database::{Database, Missing},
     s3_stub::S3Stub,
 };
@@ -144,7 +144,11 @@ async fn val_2_migrate_prepares_the_database_once(superuser: PgPool) -> TestResu
     assert_eq!(after, before, "the second run applies no migration");
 
     for run in [&first, &second] {
-        for secret in [OWNER_PASSWORD, APP_PASSWORD, S3_SECRET_ACCESS_KEY] {
+        for secret in [
+            &database.owner_password,
+            &database.app_password,
+            &settings.s3_secret_access_key,
+        ] {
             assert!(
                 !run.output.contains(secret),
                 "a credential is in the output:\n{}",
@@ -174,7 +178,6 @@ fn val_3_migrate_retries_then_names_the_host() -> TestResult {
     let mut settings = Settings::without_database("http://localhost:9")?;
     settings.db_port = port;
     settings.db_user = "armoury_owner".to_owned();
-    settings.db_password = OWNER_PASSWORD.to_owned();
 
     let run = settings.migrate("3s", Duration::from_secs(60))?;
 
@@ -200,7 +203,7 @@ fn val_3_migrate_retries_then_names_the_host() -> TestResult {
         run.output
     );
     assert!(
-        !run.output.contains(OWNER_PASSWORD),
+        !run.output.contains(&settings.db_password),
         "the password is in the output:\n{}",
         run.output
     );
@@ -268,7 +271,7 @@ async fn val_9_external_owner_needs_exactly_the_documented_rights(superuser: PgP
             );
         }
         assert!(
-            !run.output.contains(OWNER_PASSWORD),
+            !run.output.contains(&database.owner_password),
             "the password is in the output:\n{}",
             run.output
         );

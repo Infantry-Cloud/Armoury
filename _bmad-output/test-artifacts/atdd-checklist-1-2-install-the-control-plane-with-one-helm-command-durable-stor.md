@@ -6,15 +6,17 @@ stepsCompleted:
   - step-04-generate-tests
   - step-04c-aggregate
   - step-05-validate-and-complete
-lastStep: step-05-validate-and-complete
+  - step-e-01-assess (r2)
+  - step-e-02-apply-edit (r2)
+lastStep: step-e-02-apply-edit (r2)
 lastSaved: '2026-12-03'
 storyId: '1.2'
 storyKey: 1-2-install-the-control-plane-with-one-helm-command-durable-stor
 storyFile: _bmad-output/implementation-artifacts/spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md
 atddChecklistPath: _bmad-output/test-artifacts/atdd-checklist-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md
 contract: STORY-1.2
-contractRevision: 1
-contractStatus: approved in the session (see the approval change)
+contractRevision: 2
+contractStatus: draft (r1 approved in change pmvzyyrz, superseded by r2)
 detectedStack: fullstack (Rust control plane, SvelteKit web app, Helm chart, mise task tests)
 generationMode: AI generation (the story adds no UI flow to record)
 executionMode: sequential (one writer; one fresh-context reviewer subagent afterwards)
@@ -64,11 +66,58 @@ acceptanceCriteria:
 
 # ATDD Checklist - Epic 1, Story 1.2: Install the control plane with one Helm command, durable storage included
 
-**Contract:** STORY-1.2, Revision 1, Risk high. Daniel gave product approval on 2026-12-03; the Test Architect review passed. The sealed approval change records both.
+**Contract:** STORY-1.2, Revision 2, Risk high. Revision 1 was approved on 2026-12-03 (change `pmvzyyrz`); Correct Course r2 superseded it. The r2 section below records the r2 ATDD work.
 **Story file:** `_bmad-output/implementation-artifacts/spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md`
-**ATDD change:** `uykssnns`, `test(story-1.2): add acceptance tests` (2026-12-03).
+**ATDD changes:** r1 `uykssnns`; r2 `kykvmtvv`, both `test(story-1.2): add acceptance tests` (2026-12-03).
 
 The story contract is the requirements oracle. This checklist supports it and does not compete with it.
+The sections after the r2 section are the r1 record. Where they differ from r2, r2 applies.
+
+## Revision 2 (Edit mode, 2026-12-03)
+
+Source: `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-03.md` (approved by Daniel). Daniel confirmed the Edit-mode scope and harness design A in this session.
+
+| Item | Result |
+| --- | --- |
+| `validate --phase draft` before any edit | VALID (r2, Build status `ready-for-dev`) |
+| P1 (B1) | `mise-tasks/check/chart.test.mjs` VAL-6 now requires the element `-master.telemetry=false`. The `test.skip` marker stays; Build T7 removes it. |
+| P2 (B3) | `blackbox/mod.rs` has `secret()`: two `RandomState` hashes as 32 hex characters. `Settings` has a new field `s3_secret_access_key`. `Database` holds `owner_password` and `app_password`, made in `create`. The three literal constants are gone. |
+| P2 oracle strength | VAL-2 still checks that neither password nor the S3 secret key is in the output of both runs. VAL-3 and VAL-9 check the password that the binary received. No assertion was removed. |
+| Scope | Only these four files changed. `s3_stub.rs`, `readiness.rs`, `queue.rs`, `instance.rs`, the e2e specs and `cluster.ts` are unchanged. |
+
+### r2 verification (actual runs, after the last edit)
+
+Evidence directory: `_bmad-output/implementation-artifacts/evidence/1-2/`.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| VAL-6 in a temporary copy without `test.skip` (copy deleted) | PASS against the chart, which has `-master.telemetry=false` | `atdd-r2-val-6-unskipped.log` |
+| `mise run check:test-db` | exit 0; 6 passed: VAL-2, VAL-3, VAL-4, VAL-5, VAL-9 and the STORY-1.1 `val_3_age` | `atdd-r2-test-db.log` |
+| `mise run check:codeql` | exit 0, "codeql: no results" (B3 resolved without a dismissal) | `atdd-r2-codeql.log` |
+| `mise run check:test-rust` | exit 0; 8 passed, including VAL-12 | `atdd-r2-test-rust.log` |
+| `mise run check:rust` | exit 0 (rustfmt, clippy `-D warnings`, cargo deny) | `atdd-r2-rust.log` |
+| `mise run check:test-tasks` | exit 0; 23 passed, 1 skipped (VAL-6, planned) | `atdd-r2-test-tasks.log` |
+| `mise run check:contracts` | exit 0 | `atdd-r2-contracts.log` |
+
+Red phase: the r1 record below is the red evidence. The implementation already exists (change `zlurskkq`), so r2 shows green, as the change proposal requires.
+
+### r2 CI naming check
+
+No test name, VAL ID, file or suite changed. The r1 CI naming check below still applies: VAL-2, VAL-3, VAL-4, VAL-5 and VAL-9 report through `rust-db.xml`; VAL-12 runs in the fast tier (`.config/nextest.toml`); VAL-6 reports through `tasks.xml`.
+
+### r2 independent review
+
+A fresh-context reviewer subagent checked the r2 diff: no blocker, no should-fix. Notes, no action:
+
+- VAL-9 now checks the password of each failing database. This is stricter than one shared constant.
+- The VAL-2 check for the application password cannot fail for `migrate`, because `migrate` never receives it. The r1 constant had the same gap; it stays as defence in depth.
+- `secret()` uses `RandomState`, which `std` calls "unlikely" to repeat. That is sufficient for test credentials.
+
+Linear: the 1.2 tasks INF-124 to INF-133 are still `todo`, and no ATDD obligation exists. r2 needs no Linear write.
+
+### r2 locks
+
+At the r2 approval, lock the eight planned test files plus `--file` for `control-plane/tests/blackbox/mod.rs`, `control-plane/tests/blackbox/database.rs` and `web/e2e/cluster.ts`, as in r1. After approval, Build may only remove the VAL-6 `test.skip`.
 
 ## Preflight
 

@@ -11,6 +11,7 @@ pub mod s3_stub;
 use std::{
     error::Error,
     fs::File,
+    hash::{BuildHasher, Hasher, RandomState},
     io::{Read, Write},
     net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
     path::PathBuf,
@@ -20,11 +21,14 @@ use std::{
 
 pub type TestResult<T = ()> = Result<T, Box<dyn Error + Send + Sync>>;
 
-pub const OWNER_PASSWORD: &str = "owner-password-9f2c1b7e";
-pub const APP_PASSWORD: &str = "app-password-4d8a6e03";
 pub const S3_ACCESS_KEY_ID: &str = "armourytestkey";
-pub const S3_SECRET_ACCESS_KEY: &str = "s3-secret-key-71c5e2aa";
 pub const BUCKET: &str = "armoury";
+
+/// A credential made at run time, so no password is a literal in the source (CodeQL).
+pub fn secret() -> String {
+    let part = || RandomState::new().build_hasher().finish();
+    format!("{:016x}{:016x}", part(), part())
+}
 
 /// Everything `armoury` reads from its environment.
 #[derive(Clone, Debug)]
@@ -36,6 +40,7 @@ pub struct Settings {
     pub db_password: String,
     pub db_app_user: String,
     pub s3_endpoint: String,
+    pub s3_secret_access_key: String,
     pub air_gapped: bool,
 }
 
@@ -47,9 +52,10 @@ impl Settings {
             db_port: closed_port()?,
             db_name: "armoury".to_owned(),
             db_user: "armoury_app".to_owned(),
-            db_password: APP_PASSWORD.to_owned(),
+            db_password: secret(),
             db_app_user: "armoury_app".to_owned(),
             s3_endpoint: s3_endpoint.to_owned(),
+            s3_secret_access_key: secret(),
             air_gapped: false,
         })
     }
@@ -70,7 +76,7 @@ impl Settings {
             .env("ARMOURY_S3_REGION", "us-east-1")
             .env("ARMOURY_S3_PATH_STYLE", "true")
             .env("ARMOURY_S3_ACCESS_KEY_ID", S3_ACCESS_KEY_ID)
-            .env("ARMOURY_S3_SECRET_ACCESS_KEY", S3_SECRET_ACCESS_KEY)
+            .env("ARMOURY_S3_SECRET_ACCESS_KEY", &self.s3_secret_access_key)
             .env("ARMOURY_AIR_GAPPED", self.air_gapped.to_string());
         command
     }

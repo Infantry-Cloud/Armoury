@@ -1,0 +1,168 @@
+[check:rust] $ ~/projects/home/armoury/mise-tasks/check/rust
+    Checking armoury v0.1.0 (/Users/danielbooth/projects/home/armoury/control-plane)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.04s
+warning[yanked]: detected yanked crate (try `cargo update -p pin-project-lite`)
+    ┌─ /Users/danielbooth/projects/home/armoury/Cargo.lock:218:1
+    │
+218 │ pin-project-lite 0.2.18 registry+https://github.com/rust-lang/crates.io-index
+    │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ yanked version
+    │
+    ├ pin-project-lite v0.2.18
+      ├── async-broadcast v0.7.2
+      │   └── kube-runtime v5.2.0
+      │       └── kube v5.2.0
+      │           └── armoury-agent v0.1.0
+      ├── async-stream v0.3.6
+      │   └── kube-runtime v5.2.0 (*)
+      ├── axum v0.8.9
+      │   ├── armoury v0.1.0
+      │   ├── armoury-httpapi v0.1.0
+      │   │   └── armoury v0.1.0 (*)
+      │   └── axum-extra v0.12.6
+      │       ├── armoury v0.1.0 (*)
+      │       └── armoury-httpapi v0.1.0 (*)
+      ├── axum-core v0.5.6
+      │   ├── axum v0.8.9 (*)
+      │   └── axum-extra v0.12.6 (*)
+      ├── axum-extra v0.12.6 (*)
+      ├── event-listener v5.4.2
+      │   ├── async-broadcast v0.7.2 (*)
+      │   ├── event-listener-strategy v0.5.4
+      │   │   └── async-broadcast v0.7.2 (*)
+      │   └── sqlx-core v0.9.1
+      │       ├── sqlx v0.9.1
+      │       │   ├── armoury v0.1.0 (*)
+      │       │   ├── jiff-sqlx v0.2.2
+      │       │   │   └── riverqueue v0.5.0
+      │       │   │       └── (dev) armoury v0.1.0 (*)
+      │       │   ├── riverqueue v0.5.0 (*)
+      │       │   └── riverqueue-migrate v0.5.0
+      │       │       ├── armoury v0.1.0 (*)
+      │       │       └── riverqueue v0.5.0 (*)
+      │       ├── sqlx-macros v0.9.1
+      │       │   └── sqlx v0.9.1 (*)
+      │       ├── sqlx-macros-core v0.9.1
+      │       │   └── sqlx-macros v0.9.1 (*)
+      │       └── sqlx-postgres v0.9.1
+      │           ├── sqlx v0.9.1 (*)
+      │           └── sqlx-macros-core v0.9.1 (*)
+      ├── event-listener-strategy v0.5.4 (*)
+      ├── futures-util v0.3.34
+      │   ├── armoury-httpapi v0.1.0 (*)
+      │   ├── axum v0.8.9 (*)
+      │   ├── axum-extra v0.12.6 (*)
+      │   ├── futures v0.3.34
+      │   │   ├── kube-client v5.2.0
+      │   │   │   ├── kube v5.2.0 (*)
+      │   │   │   └── kube-runtime v5.2.0 (*)
+      │   │   └── kube-runtime v5.2.0 (*)
+      │   ├── hyper-util v0.1.21
+      │   │   ├── axum v0.8.9 (*)
+      │   │   ├── hyper-rustls v0.27.10
+      │   │   │   ├── kube-client v5.2.0 (*)
+      │   │   │   └── reqwest v0.13.5
+      │   │   │       └── armoury v0.1.0 (*)
+      │   │   ├── hyper-timeout v0.5.2
+      │   │   │   └── kube-client v5.2.0 (*)
+      │   │   ├── kube-client v5.2.0 (*)
+      │   │   └── reqwest v0.13.5 (*)
+      │   ├── js-sys v0.3.107
+      │   │   ├── gloo-timers v0.3.0
+      │   │   │   └── backon v1.6.0
+      │   │   │       └── kube-runtime v5.2.0 (*)
+      │   │   ├── reqwest v0.13.5 (*)
+      │   │   ├── wasm-bindgen-futures v0.4.80
+      │   │   │   └── reqwest v0.13.5 (*)
+      │   │   └── web-sys v0.3.107
+      │   │       └── reqwest v0.13.5 (*)
+      │   ├── multer v3.1.0
+      │   │   └── axum v0.8.9 (*)
+      │   ├── riverqueue v0.5.0 (*)
+      │   ├── sqlx-core v0.9.1 (*)
+      │   ├── sqlx-postgres v0.9.1 (*)
+      │   ├── tokio-util v0.7.20
+      │   │   ├── kube-client v5.2.0 (*)
+      │   │   ├── kube-runtime v5.2.0 (*)
+      │   │   ├── riverqueue v0.5.0 (*)
+      │   │   ├── tower v0.5.3
+      │   │   │   ├── (dev) armoury v0.1.0 (*)
+      │   │   │   ├── axum v0.8.9 (*)
+      │   │   │   ├── kube-client v5.2.0 (*)
+      │   │   │   ├── reqwest v0.13.5 (*)
+      │   │   │   ├── tower-http v0.6.11
+      │   │   │   │   └── reqwest v0.13.5 (*)
+      │   │   │   └── tower-http v0.7.1
+      │   │   │       ├── armoury v0.1.0 (*)
+      │   │   │       └── kube-client v5.2.0 (*)
+      │   │   └── tower-http v0.7.1 (*)
+      │   ├── tower v0.5.3 (*)
+      │   ├── tower-http v0.6.11 (*)
+      │   └── tower-http v0.7.1 (*)
+      ├── http-body-util v0.1.5
+      │   ├── axum v0.8.9 (*)
+      │   ├── axum-core v0.5.6 (*)
+      │   ├── axum-extra v0.12.6 (*)
+      │   ├── kube-client v5.2.0 (*)
+      │   ├── reqwest v0.13.5 (*)
+      │   └── tower-http v0.7.1 (*)
+      ├── hyper v1.12.0
+      │   ├── axum v0.8.9 (*)
+      │   ├── hyper-rustls v0.27.10 (*)
+      │   ├── hyper-timeout v0.5.2 (*)
+      │   ├── hyper-util v0.1.21 (*)
+      │   ├── kube-client v5.2.0 (*)
+      │   └── reqwest v0.13.5 (*)
+      ├── hyper-timeout v0.5.2 (*)
+      ├── hyper-util v0.1.21 (*)
+      ├── reqwest v0.13.5 (*)
+      ├── tokio v1.54.1
+      │   ├── armoury v0.1.0 (*)
+      │   ├── armoury-agent v0.1.0 (*)
+      │   ├── armoury-httpapi v0.1.0 (*)
+      │   ├── axum v0.8.9 (*)
+      │   ├── backon v1.6.0 (*)
+      │   ├── hyper v1.12.0 (*)
+      │   ├── hyper-rustls v0.27.10 (*)
+      │   ├── hyper-timeout v0.5.2 (*)
+      │   ├── hyper-util v0.1.21 (*)
+      │   ├── kube-client v5.2.0 (*)
+      │   ├── kube-runtime v5.2.0 (*)
+      │   ├── reqwest v0.13.5 (*)
+      │   ├── riverqueue v0.5.0 (*)
+      │   ├── riverqueue-migrate v0.5.0 (*)
+      │   ├── sqlx-core v0.9.1 (*)
+      │   ├── sqlx-macros-core v0.9.1 (*)
+      │   ├── tokio-rustls v0.26.6
+      │   │   ├── hyper-rustls v0.27.10 (*)
+      │   │   └── reqwest v0.13.5 (*)
+      │   ├── tokio-stream v0.1.19
+      │   │   └── sqlx-core v0.9.1 (*)
+      │   ├── tokio-util v0.7.20 (*)
+      │   ├── tower v0.5.3 (*)
+      │   ├── tower-http v0.7.1 (*)
+      │   └── wasm-bindgen-futures v0.4.80 (*)
+      ├── tokio-stream v0.1.19 (*)
+      ├── tokio-util v0.7.20 (*)
+      ├── tower v0.5.3 (*)
+      ├── tower-http v0.6.11 (*)
+      ├── tower-http v0.7.1 (*)
+      └── tracing v0.1.44
+          ├── armoury v0.1.0 (*)
+          ├── armoury-agent v0.1.0 (*)
+          ├── armoury-httpapi v0.1.0 (*)
+          ├── axum v0.8.9 (*)
+          ├── axum-core v0.5.6 (*)
+          ├── axum-extra v0.12.6 (*)
+          ├── hyper-util v0.1.21 (*)
+          ├── kube-client v5.2.0 (*)
+          ├── kube-runtime v5.2.0 (*)
+          ├── riverqueue v0.5.0 (*)
+          ├── sqlx-core v0.9.1 (*)
+          ├── sqlx-postgres v0.9.1 (*)
+          ├── tower v0.5.3 (*)
+          ├── tower-http v0.7.1 (*)
+          └── tracing-subscriber v0.3.23
+              ├── armoury v0.1.0 (*)
+              └── armoury-agent v0.1.0 (*)
+
+advisories ok, bans ok, licenses ok, sources ok
