@@ -1,0 +1,126 @@
+//! The databases and logins of the STORY-1.2 acceptance tests, with the rights of AC-7.
+//!
+//! ATDD red phase: locked at contract approval. `Database::create` is the rights list that the
+//! chart documentation must match (VAL-15).
+
+use sqlx::{
+    AssertSqlSafe, ConnectOptions, PgConnection, PgPool, postgres::PgConnectOptions, query as sql,
+};
+
+use super::{APP_PASSWORD, OWNER_PASSWORD, Settings, TestResult, nanos};
+
+/// The one precondition of AC-7 that a database lacks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Missing {
+    Nothing,
+    OwnerCannotCreateSchemas,
+    AgeExtension,
+    ApplicationLogin,
+}
+
+/// A database of the test server and the two logins that `armoury` uses.
+pub struct Database {
+    admin: PgConnectOptions,
+    pub host: String,
+    pub port: u16,
+    pub name: String,
+    pub owner: String,
+    pub app: String,
+}
+
+impl Database {
+    /// What a database administrator does once for an external database (AC-7), less `missing`.
+    /// Roles are cluster-wide, so every name is unique to the run.
+    pub async fn create(superuser: &PgPool, label: &str, missing: Missing) -> TestResult<Self> {
+        let unique = format!("{label}_{}_{}", std::process::id(), nanos());
+        let (name, owner, app) = (
+            format!("{unique}_db"),
+            format!("{unique}_owner"),
+            format!("{unique}_app"),
+        );
+
+        run(
+            superuser,
+            format!(r#"CREATE ROLE "{owner}" LOGIN PASSWORD '{OWNER_PASSWORD}'"#),
+        )
+        .await?;
+        if missing != Missing::ApplicationLogin {
+            run(
+                superuser,
+                format!(r#"CREATE ROLE "{app}" LOGIN PASSWORD '{APP_PASSWORD}'"#),
+            )
+            .await?;
+        }
+        let create = if missing == Missing::OwnerCannotCreateSchemas {
+            format!(r#"CREATE DATABASE "{name}""#)
+        } else {
+            format!(r#"CREATE DATABASE "{name}" OWNER "{owner}""#)
+        };
+        run(superuser, create).await?;
+
+        let server = superuser.connect_options();
+        let database = Self {
+            admin: (*server).clone().database(&name),
+            host: server.get_host().to_owned(),
+            port: server.get_port(),
+            name,
+            owner,
+            app,
+        };
+        if missing != Missing::AgeExtension {
+            let mut connection = database.superuser().await?;
+            sql("CREATE EXTENSION age").execute(&mut connection).await?;
+            // NOTE: the owner of a database cannot use AGE without this grant (probe 2026-12-03).
+            let grant = format!(
+                r#"GRANT USAGE ON SCHEMA ag_catalog TO "{}" WITH GRANT OPTION"#,
+                database.owner
+            );
+            sql(AssertSqlSafe(grant)).execute(&mut connection).await?;
+        }
+        Ok(database)
+    }
+
+    /// A superuser connection to this database, for the assertions only.
+    pub async fn superuser(&self) -> TestResult<PgConnection> {
+        Ok(self.admin.connect().await?)
+    }
+
+    /// A connection as the application login.
+    pub async fn application(&self) -> TestResult<PgConnection> {
+        let options = self
+            .admin
+            .clone()
+            .username(&self.app)
+            .password(APP_PASSWORD);
+        Ok(options.connect().await?)
+    }
+
+    /// Settings for the migration Job: the owner login, and the application login to grant to.
+    pub fn owner_settings(&self, s3_endpoint: &str) -> Settings {
+        self.settings(&self.owner, OWNER_PASSWORD, s3_endpoint)
+    }
+
+    /// Settings for the control plane: the application login only.
+    pub fn app_settings(&self, s3_endpoint: &str) -> Settings {
+        self.settings(&self.app, APP_PASSWORD, s3_endpoint)
+    }
+
+    fn settings(&self, user: &str, password: &str, s3_endpoint: &str) -> Settings {
+        Settings {
+            db_host: self.host.clone(),
+            db_port: self.port,
+            db_name: self.name.clone(),
+            db_user: user.to_owned(),
+            db_password: password.to_owned(),
+            db_app_user: self.app.clone(),
+            s3_endpoint: s3_endpoint.to_owned(),
+            air_gapped: false,
+        }
+    }
+}
+
+async fn run(pool: &PgPool, statement: String) -> sqlx::Result<()> {
+    // The statements hold only names that this module generates.
+    sql(AssertSqlSafe(statement)).execute(pool).await?;
+    Ok(())
+}

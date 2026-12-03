@@ -33,3 +33,10 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
 - `mise-tasks/ci/contracts` reads `ARMOURY_JUNIT_DIR`, but the gate steps write to `ARMOURY_REPORT_DIR`.
 - `docs/agent-readiness.md` still says `cluster`/`ci:cluster` runs CodeQL (L17, R12, CI design) and keeps leftover instruction text after "Done". `SECURITY.md` says every change runs `mise run check`, but fork pull requests run only `fast`.
 - `mise-tasks/push` (`jj git push`) and `mise-tasks/ci/contracts` (`jj git init --colocate`) issue jj Git commands. This conflicts with the STORY-1.1 Never rule "git commands issued by a task" and the Assumption "the agent never pushes". It extends the 2026-11-30 deferral and needs Correct Course or a recorded project decision.
+
+## Deferred from: TEA ATDD of spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md (2026-12-03)
+
+- Bundled SeaweedFS (`weed mini` 4.56) serves its filer (8888), WebDAV (7333), master, volume and admin ports without authentication on every interface. A probe Pod read a stored S3 object through ports 8888 and 7333 without keys, while the S3 port returned 403. The S3 keys therefore do not protect stored SBOMs or evidence from other Pods in the cluster. Daniel deferred the hardening (security.toml JWT, loopback binds or an ingress NetworkPolicy) to a later story. Owner: product (Daniel); decide before Story 2.1 stores evidence.
+- The default DNS egress rule (`k8s-app=kube-dns` in `kube-system`, port 53) is proven by render only (STORY-1.2 VAL-16). The dev vCluster serves DNS on backend port 1053 from Pods that the rule does not select, so `ci:e2e` uses `networkPolicy.extraEgress`. Prove the default rule on a standard cluster in the air-gap journey (Stories 10.3 and 10.4).
+- The migration Job under the egress policy is proven by render only (selector and rules, VAL-16). `ci:e2e` upgrades to `airGapped: true`, and a `pre-upgrade` hook runs before the policy exists. A fresh air-gapped install must prove it (Stories 10.3 and 10.4).
+- STORY-1.2 AC-2 "in that order" has no direct oracle: Daniel declined order evidence for VAL-2. Code Review checks the order by inspection.

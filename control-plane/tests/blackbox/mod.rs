@@ -1,0 +1,287 @@
+//! Runs the built `armoury` binary as a black box for the STORY-1.2 acceptance tests.
+//!
+//! ATDD red phase: locked at contract approval together with the tests that use it. The tests
+//! set only the `ARMOURY_*` variables below, so these names are the binary's configuration.
+// NOTE: each test binary uses a different part of this module.
+#![allow(dead_code)]
+
+pub mod database;
+pub mod s3_stub;
+
+use std::{
+    error::Error,
+    fs::File,
+    io::{Read, Write},
+    net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
+    path::PathBuf,
+    process::{Child, Command, Stdio},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+
+pub type TestResult<T = ()> = Result<T, Box<dyn Error + Send + Sync>>;
+
+pub const OWNER_PASSWORD: &str = "owner-password-9f2c1b7e";
+pub const APP_PASSWORD: &str = "app-password-4d8a6e03";
+pub const S3_ACCESS_KEY_ID: &str = "armourytestkey";
+pub const S3_SECRET_ACCESS_KEY: &str = "s3-secret-key-71c5e2aa";
+pub const BUCKET: &str = "armoury";
+
+/// Everything `armoury` reads from its environment.
+#[derive(Clone, Debug)]
+pub struct Settings {
+    pub db_host: String,
+    pub db_port: u16,
+    pub db_name: String,
+    pub db_user: String,
+    pub db_password: String,
+    pub db_app_user: String,
+    pub s3_endpoint: String,
+    pub air_gapped: bool,
+}
+
+impl Settings {
+    /// Settings whose database port accepts no connection; for tests that need no database.
+    pub fn without_database(s3_endpoint: &str) -> TestResult<Self> {
+        Ok(Self {
+            db_host: Ipv4Addr::LOCALHOST.to_string(),
+            db_port: closed_port()?,
+            db_name: "armoury".to_owned(),
+            db_user: "armoury_app".to_owned(),
+            db_password: APP_PASSWORD.to_owned(),
+            db_app_user: "armoury_app".to_owned(),
+            s3_endpoint: s3_endpoint.to_owned(),
+            air_gapped: false,
+        })
+    }
+
+    /// The binary with these settings only; nothing leaks in from the caller's environment.
+    fn command(&self) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_armoury"));
+        command
+            .env_clear()
+            .env("ARMOURY_DB_HOST", &self.db_host)
+            .env("ARMOURY_DB_PORT", self.db_port.to_string())
+            .env("ARMOURY_DB_NAME", &self.db_name)
+            .env("ARMOURY_DB_USER", &self.db_user)
+            .env("ARMOURY_DB_PASSWORD", &self.db_password)
+            .env("ARMOURY_DB_SSLMODE", "disable")
+            .env("ARMOURY_S3_ENDPOINT", &self.s3_endpoint)
+            .env("ARMOURY_S3_BUCKET", BUCKET)
+            .env("ARMOURY_S3_REGION", "us-east-1")
+            .env("ARMOURY_S3_PATH_STYLE", "true")
+            .env("ARMOURY_S3_ACCESS_KEY_ID", S3_ACCESS_KEY_ID)
+            .env("ARMOURY_S3_SECRET_ACCESS_KEY", S3_SECRET_ACCESS_KEY)
+            .env("ARMOURY_AIR_GAPPED", self.air_gapped.to_string());
+        command
+    }
+
+    /// Runs `armoury migrate` to its exit. `timeout` is `ARMOURY_MIGRATE_TIMEOUT` (for example
+    /// `3s`); a run that is still alive after `limit` is killed and reported as an error.
+    pub fn migrate(&self, timeout: &str, limit: Duration) -> TestResult<Finished> {
+        let log = log_path("migrate");
+        let output = File::create(&log)?;
+        let started = Instant::now();
+        let mut child = self
+            .command()
+            .arg("migrate")
+            .env("ARMOURY_DB_APP_USER", &self.db_app_user)
+            .env("ARMOURY_MIGRATE_TIMEOUT", timeout)
+            .stdin(Stdio::null())
+            .stdout(output.try_clone()?)
+            .stderr(output)
+            .spawn()?;
+        let status = loop {
+            if let Some(status) = child.try_wait()? {
+                break status;
+            }
+            if started.elapsed() > limit {
+                child.kill()?;
+                child.wait()?;
+                let output = read_and_remove(&log);
+                return Err(
+                    format!("`armoury migrate` did not exit within {limit:?}:\n{output}").into(),
+                );
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        Ok(Finished {
+            code: status.code(),
+            elapsed: started.elapsed(),
+            output: read_and_remove(&log),
+        })
+    }
+
+    /// Starts the control plane on a free loopback port (`ARMOURY_LISTEN_ADDR`) and waits until
+    /// it accepts connections.
+    pub fn serve(&self) -> TestResult<Server> {
+        let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, closed_port()?));
+        let log = log_path("serve");
+        let output = File::create(&log)?;
+        let child = self
+            .command()
+            .env("ARMOURY_LISTEN_ADDR", addr.to_string())
+            .env("ARMOURY_WEB_ROOT", std::env::temp_dir())
+            .stdin(Stdio::null())
+            .stdout(output.try_clone()?)
+            .stderr(output)
+            .spawn()?;
+        let mut server = Server { child, log, addr };
+        let started = Instant::now();
+        while TcpStream::connect_timeout(&addr, Duration::from_secs(1)).is_err() {
+            let exited = server.child.try_wait()?;
+            if exited.is_some() || started.elapsed() > Duration::from_secs(30) {
+                return Err(format!(
+                    "the control plane does not listen on {addr} (exit: {exited:?}):\n{}",
+                    server.log()
+                )
+                .into());
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        Ok(server)
+    }
+}
+
+/// A finished `armoury migrate` run: stdout and stderr are in `output`.
+#[derive(Debug)]
+pub struct Finished {
+    pub code: Option<i32>,
+    pub elapsed: Duration,
+    pub output: String,
+}
+
+/// A running control plane; dropping it stops the process.
+pub struct Server {
+    child: Child,
+    log: PathBuf,
+    pub addr: SocketAddr,
+}
+
+impl Server {
+    pub fn get(&self, path: &str) -> TestResult<Response> {
+        self.request("GET", path)
+    }
+
+    /// One HTTP/1.1 request on a new connection.
+    pub fn request(&self, method: &str, path: &str) -> TestResult<Response> {
+        let mut stream = TcpStream::connect_timeout(&self.addr, Duration::from_secs(5))?;
+        stream.set_read_timeout(Some(Duration::from_secs(30)))?;
+        write!(
+            stream,
+            "{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+        )?;
+        let mut raw = String::new();
+        stream.read_to_string(&mut raw)?;
+        let (head, body) = raw
+            .split_once("\r\n\r\n")
+            .ok_or_else(|| format!("no HTTP response to {method} {path}: {raw:?}"))?;
+        let status = head
+            .split(' ')
+            .nth(1)
+            .and_then(|code| code.parse().ok())
+            .ok_or_else(|| format!("no HTTP status in {head:?}"))?;
+        let chunked = head
+            .to_ascii_lowercase()
+            .contains("transfer-encoding: chunked");
+        Ok(Response {
+            status,
+            body: if chunked {
+                dechunk(body)
+            } else {
+                body.to_owned()
+            },
+        })
+    }
+
+    /// Everything the process wrote to stdout and stderr so far.
+    pub fn log(&self) -> String {
+        std::fs::read_to_string(&self.log).unwrap_or_default()
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        let _ = std::fs::remove_file(&self.log);
+    }
+}
+
+#[derive(Debug)]
+pub struct Response {
+    pub status: u16,
+    pub body: String,
+}
+
+impl Response {
+    pub fn json(&self) -> TestResult<serde_json::Value> {
+        Ok(serde_json::from_str(&self.body)?)
+    }
+
+    /// `error.code` and `error.message` of the error envelope.
+    pub fn error(&self) -> TestResult<(String, String)> {
+        let json = self.json()?;
+        let field = |name: &str| json["error"][name].as_str().map(str::to_owned);
+        field("code")
+            .zip(field("message"))
+            .ok_or_else(|| format!("not an error envelope: {}", self.body).into())
+    }
+}
+
+/// Polls `check` until it returns true; false when `limit` passes first.
+pub fn becomes_true(
+    limit: Duration,
+    mut check: impl FnMut() -> TestResult<bool>,
+) -> TestResult<bool> {
+    let started = Instant::now();
+    loop {
+        if check()? {
+            return Ok(true);
+        }
+        if started.elapsed() > limit {
+            return Ok(false);
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+}
+
+/// A loopback port that accepts no connection: bound once, then released.
+pub fn closed_port() -> std::io::Result<u16> {
+    Ok(TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?
+        .local_addr()?
+        .port())
+}
+
+fn dechunk(body: &str) -> String {
+    let mut rest = body;
+    let mut text = String::new();
+    while let Some((size, tail)) = rest.split_once("\r\n") {
+        let size = usize::from_str_radix(size.trim(), 16).unwrap_or(0);
+        if size == 0 || tail.len() < size {
+            break;
+        }
+        text.push_str(&tail[..size]);
+        rest = tail[size..].trim_start_matches("\r\n");
+    }
+    text
+}
+
+fn nanos() -> u128 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos())
+}
+
+fn log_path(label: &str) -> PathBuf {
+    std::env::temp_dir().join(format!(
+        "armoury-blackbox-{label}-{}-{}.log",
+        std::process::id(),
+        nanos()
+    ))
+}
+
+fn read_and_remove(path: &PathBuf) -> String {
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    let _ = std::fs::remove_file(path);
+    text
+}
