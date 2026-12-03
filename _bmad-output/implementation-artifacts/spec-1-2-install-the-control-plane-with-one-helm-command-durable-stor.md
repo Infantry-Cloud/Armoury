@@ -2,7 +2,7 @@
 title: 'Story 1.2: Install the control plane with one Helm command, durable storage included'
 type: 'feature'
 created: '2026-12-03'
-status: 'in-progress'
+status: 'draft'
 route: 'dispatch'
 baseline_commit: '917cd406c503206b114d2c6f3c69c5eff5048162'
 review_loop_iteration: 0
@@ -19,7 +19,7 @@ context:
 ## Acceptance Contract
 
 - Contract ID: STORY-1.2
-- Revision: 1
+- Revision: 2
 - Risk: high
 
 ### Intent
@@ -65,7 +65,7 @@ A SecOps engineer must get a running control plane with one `helm install` and n
 
 - VAL-13 control → One test cannot span the air-gapped redeploy. The control is the test container, which the policy does not select: it connects to the blocked targets in the same test. The blocked targets are `1.1.1.1:80`, `1.1.1.1:53` and `kubernetes.default.svc.cluster.local:443`.
 - DNS rule → The policy allows DNS (UDP and TCP 53) to the Pods `k8s-app=kube-dns` in `kube-system`. The dev vCluster serves DNS on backend port 1053 from Pods that this rule does not select (probe 2026-12-03), so the air-gapped redeploy in `ci:e2e` passes a DNS rule through `networkPolicy.extraEgress`. The default DNS rule is proven by render only. The chart documentation names `extraEgress` for other DNS setups.
-- Chart oracles → AC-4 means the database Secrets when it says "only the application Secret" (the control plane also reads the S3 keys). The chart has no default password. The bundled SeaweedFS runs with `-telemetry=false`, because `weed mini` reports telemetry by default (NFR4).
+- Chart oracles → AC-4 means the database Secrets when it says "only the application Secret" (the control plane also reads the S3 keys). The chart has no default password. The bundled SeaweedFS runs with `-master.telemetry=false`, because `weed mini` reports telemetry by default (NFR4); `weed mini` 4.56 has no `-telemetry` flag.
 - Deploy guard → VAL-17 checks that `okteto.yaml` installs the chart with one `helm` command and sets only the image references, `airGapped` and `networkPolicy.extraEgress`.
 - Hook timeout → `helm` waits 5 minutes for a hook Job by default, and `migrate` retries for 10 minutes. The chart documentation states this and names `--timeout`.
 - SeaweedFS ports → `weed mini` serves its filer, WebDAV and admin ports without authentication (probe 2026-12-03). Hardening is deferred (`deferred-work.md`); this story does not change scope.
@@ -114,7 +114,7 @@ A SecOps engineer must get a running control plane with one `helm install` and n
 | VAL-3 | AC-2 | mechanical | integration | `control-plane/tests/migrate.rs::val_3_migrate_retries_then_names_the_host` | With an address where no database answers and a 3-second timeout, `migrate` tries the connection more than once, exits non-zero no earlier than its timeout naming the host, and its captured output does not contain the password | Dev | - |
 | VAL-4 | AC-3 | mechanical | integration | `control-plane/tests/readiness.rs::val_4_readyz_follows_the_schema_version` | With a local stub S3 endpoint that answers the bucket check: before `migrate`, `readyz` 503 with code `not_ready` naming the schema and not the bucket; after, 200 with the version; with the pool pointed at a closed port, 503 naming the database and not the bucket; with the stub answering 404 for the bucket, 503 naming the bucket and not the database or the schema; `healthz` 200 in every case | Dev | - |
 | VAL-5 | AC-5 | mechanical | integration | `control-plane/tests/queue.rs::val_5_committed_jobs_run_and_rolled_back_jobs_never_run` | Committed job runs once; the rolled-back job never runs while the committed job is observed running and for 5 seconds after | Dev | - |
-| VAL-6 | AC-4, AC-3 | mechanical | analysis | `mise-tasks/check/chart.test.mjs::VAL-6 bundled install separates the logins and pins every image` | `helm template` with default values: two login Secrets plus the superuser and S3 Secrets; the three database passwords differ from each other, and they and the S3 secret key differ between two renders; of the database Secrets, the control-plane Pod spec references only the application Secret; the Job references the owner Secret and carries the hook annotations; probes use `readyz` and `healthz`; every `image:` has `@sha256:`; the SeaweedFS container runs with `-telemetry=false`; both PVC templates have the default sizes | Dev | - |
+| VAL-6 | AC-4, AC-3 | mechanical | analysis | `mise-tasks/check/chart.test.mjs::VAL-6 bundled install separates the logins and pins every image` | `helm template` with default values: two login Secrets plus the superuser and S3 Secrets; the three database passwords differ from each other, and they and the S3 secret key differ between two renders; of the database Secrets, the control-plane Pod spec references only the application Secret; the Job references the owner Secret and carries the hook annotations; probes use `readyz` and `healthz`; every `image:` has `@sha256:`; the SeaweedFS container runs with `-master.telemetry=false`; both PVC templates have the default sizes | Dev | - |
 | VAL-7 | AC-6 | mechanical | analysis | `mise-tasks/check/chart.test.mjs::VAL-7 external values render no bundled storage` | `helm template` with external values: no object from `postgres-age` or `seaweedfs`; control-plane and Job environment name the external host, endpoint and the given Secret names | Dev | - |
 | VAL-8 | AC-11 | mechanical | analysis | `mise-tasks/check/chart.test.mjs::VAL-8 agent port has its own Service in each exposure mode` | Default: a separate `LoadBalancer` Service on 8443 to port `agent`; `NodePort` when selected; Ingress mode: `ClusterIP` Service plus an Ingress with the given class, host and annotations; the main Service is unchanged | Dev | - |
 | VAL-9 | AC-7 | mechanical | integration | `control-plane/tests/migrate.rs::val_9_external_owner_needs_exactly_the_documented_rights` | An owner role created with exactly the documented rights migrates successfully; three variants, each missing one precondition, fail with a message naming it | Dev | - |
@@ -174,28 +174,17 @@ After approval, any change to intent, scope, sources, assumptions, acceptance cr
 
 ## Contract Approval
 
-- Status: approved
-- Approved by: Daniel
-- Validation approved by: Murat (TEA ATDD session 2026-12-03)
-- Approved at: 2026-12-03T18:59:46Z
-- Contract digest: sha256:6ad1dee36c1a987b5ae034e88af76eac2f6fb3300ece598d160e7de46a4ce6e6
-- Validation artifacts: `_bmad-output/test-artifacts/atdd-checklist-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md`; `control-plane/tests/migrate.rs`; `control-plane/tests/readiness.rs`; `control-plane/tests/queue.rs`; `control-plane/tests/instance.rs`; `control-plane/tests/blackbox/mod.rs`; `control-plane/tests/blackbox/database.rs`; `control-plane/tests/blackbox/s3_stub.rs`; `mise-tasks/check/chart.test.mjs`; `web/e2e/install.spec.ts`; `web/e2e/durability.spec.ts`; `web/e2e/airgap.spec.ts`; `web/e2e/cluster.ts`
+- Status: draft
+- Approved by: pending
+- Validation approved by: pending
+- Approved at: pending
+- Contract digest: pending
+- Validation artifacts: pending
 
 ### Locked Tests
 
 | Path | Lock digest |
 | --- | --- |
-| web/e2e/install.spec.ts | sha256:d695939697f17d0d21ba39ad27a2becbb3a58d0fb112bb066564dce8d803f9a2 |
-| control-plane/tests/migrate.rs | sha256:05caeb1fd65c859920fcf7b4e8446f5aea329134b6fd4d4495a699203ef11d05 |
-| control-plane/tests/readiness.rs | sha256:d55b9ae932836b6510d5e04608a416879be707dde8abf9903a3c5de773de9159 |
-| control-plane/tests/queue.rs | sha256:bae7a06b4b58a407434b0c862b0b4ca3352042760b588ee193205a714c886752 |
-| mise-tasks/check/chart.test.mjs | sha256:e375ecda7b995b207b19c30400e17711d74055ad6fe1749d5dcc793b2bd2a3cf |
-| web/e2e/durability.spec.ts | sha256:05d0c438d4706f493182b689c2079b8388d9419271651888915595c8f6cb3a69 |
-| control-plane/tests/instance.rs | sha256:4baf2a18442f32782a2c83f987db5692a3aefa6e60269eb7c4ab74ec8d2048e3 |
-| web/e2e/airgap.spec.ts | sha256:afca961b118a5ea214ee1fecaae561846f0b7f423051d6035b5cb21d64b81c33 |
-| control-plane/tests/blackbox/mod.rs | sha256:d8f38ffdd4c710b5d9e65e57bbbbdcfb8c0c232d593203838e87fd54ffe943ae |
-| control-plane/tests/blackbox/database.rs | sha256:a096112fe6f67052f79a887c6302e1ecd089a25a2841a88524a881b0f522016c |
-| web/e2e/cluster.ts | sha256:b9af5e9bc02d207c168bfb254ba035725ff7debcb8f665694143c06f3bbd8cb8 |
 
 ## Delivery Evidence
 
@@ -254,6 +243,7 @@ Evidence files: `_bmad-output/implementation-artifacts/evidence/1-2/`. All on th
 - 2026-12-03 — Build planning (change `wrlwunsn`). Daniel answered OQ-1 (A, future OCI one-liner) and OQ-2 (chart egress NetworkPolicy, on by default when air-gapped; proof through cluster enforcement) and kept the full spec. Daniel enabled `sync.toHost.networkPolicies` on the dev vCluster (IaC repository); the probe on 2026-12-03 showed that a deny-all egress policy now blocks `1.1.1.1`. AC-10, AC-13, VAL-13, VAL-15 and T5/T7/T9 updated; VAL-16 added. Revision 1, never approved.
 - 2026-12-03 — CHECKPOINT 1: Daniel approved the plan (product review, "Approve and stop"). Build status `ready-for-dev`. Contract Approval stays `draft`; the next step is TEA ATDD (`bmad-testarch-atdd`) with this spec path.
 - 2026-12-03 — TEA ATDD (change `uykssnns`). Daniel approved these draft-contract edits in the session: AC-4 and VAL-6 (database Secrets wording, generated passwords, SeaweedFS telemetry off), VAL-13 (same-time control from the test container; three named blocked targets), new VAL-17 (deploy guard for AC-1), AC-13 and VAL-15 (DNS note for `extraEgress`, hook-timeout note). He kept the standard DNS rule, deferred the SeaweedFS port hardening and declined a fourth AC-7 precondition and VAL-2 order evidence. T7 and the `okteto.yaml` Code Map line follow. Probe records are in the ATDD checklist. After the independent review he also approved: `instance` needs no session (Story 1.3 would otherwise break VAL-11, VAL-12 and VAL-13), and the VAL-3 and VAL-4 evidence wording. Design Notes and Code Map now state the normative environment names, the file-based exclusion of destructive specs, `workers: 1` and one `e2e.xml` for two test runs. Revision 1, never approved before this session.
+- 2026-12-03 — Correct Course r2 (change `ulmvnors`, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-03.md`, approved by Daniel). Class: semantic (VAL-6 expected evidence). VAL-6 and the "Chart oracles" decision now name `-master.telemetry=false`: `weed mini` 4.56 has no `-telemetry` flag (B1). AC-4 is unchanged. B3: the locked harness gets per-run passwords so CodeQL stays clean; no contract text changes. The r1 approval (change `pmvzyyrz`) and its locks are superseded; Contract Approval is draft again. Evidence to rerun: VAL-6, and VAL-2, VAL-3, VAL-4, VAL-5, VAL-9, VAL-12 (`check:test-db`). Next: Build CHECKPOINT 1, then TEA ATDD for the test changes and the r2 approval. B2 (dev namespace reset) needs no contract change; see `deferred-work.md`.
 
 ## Review Triage Log
 

@@ -1067,6 +1067,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "ecef0b13-702d-4ab9-87cc-02ef689d730c"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:1:1.2:changed:scp-2026-12-03",
+          "kind": "comment",
+          "publication": "published",
+          "id": "cc1e9087-5380-4acb-bffc-6ff225fad66b"
         }
       ],
       "description_synced": "2026-11-06 (sprint-change-proposal-2026-11-06.md)",
