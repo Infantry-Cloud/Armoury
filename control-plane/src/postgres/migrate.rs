@@ -44,7 +44,7 @@ pub async fn migrate(config: &Config, timeout: Duration) -> Result<i64, Error> {
     })?;
     tracing::info!(version, "schema migrations done");
 
-    grant(&pool, &app_user).await?;
+    grant(&pool, &config.database, &app_user).await?;
     tracing::info!(app_user, "grants applied");
     pool.close().await;
     Ok(version)
@@ -133,28 +133,32 @@ async fn check_preconditions(pool: &PgPool, config: &Config, app_user: &str) -> 
             config.user, config.user
         )));
     }
-    let app_exists: bool =
-        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)")
-            .bind(app_user)
-            .fetch_one(pool)
-            .await?;
+    let app_exists: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1 AND rolcanlogin)",
+    )
+    .bind(app_user)
+    .fetch_one(pool)
+    .await?;
     if !app_exists {
         return Err(Error::Precondition(format!(
-            "the application login {app_user} does not exist; an administrator creates it with LOGIN"
+            "the application login {app_user} does not exist or cannot log in; an administrator creates it with LOGIN"
         )));
     }
     Ok(())
 }
 
 /// Re-applied on every run, so a replaced application login gets its rights again.
-async fn grant(pool: &PgPool, app_user: &str) -> Result<(), Error> {
+async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Error> {
     let app = quote_identifier(app_user);
+    let database = quote_identifier(database);
     let river = quote_identifier(RIVER_SCHEMA);
     let graph = quote_identifier(GRAPH_SCHEMA);
     let statements = [
         // NOTE: keeps PostgreSQL 15+ closed; before 15 the owner login does not own `public`, so
         // this only warns there (the documented minimum is 15).
         "REVOKE CREATE ON SCHEMA public FROM PUBLIC".to_owned(),
+        // NOTE: PUBLIC keeps TEMPORARY on a new database, so the application could create tables.
+        format!("REVOKE TEMPORARY ON DATABASE {database} FROM PUBLIC"),
         format!("GRANT SELECT ON {} TO {app}", super::SCHEMA_VERSION_TABLE),
         format!("GRANT USAGE ON SCHEMA {river} TO {app}"),
         format!("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {river} TO {app}"),

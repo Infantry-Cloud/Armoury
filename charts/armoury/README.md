@@ -16,7 +16,8 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 - `<release>-migrate` (Job, `post-install,pre-upgrade` hook) runs `armoury migrate` as the owner
   login: River migrations, then the schema migrations (the first one creates the AGE graph
   `armoury`), then the application login's grants, then the bucket when it does not exist. It
-  retries the first database connection for `migration.timeout` (default `10m`). A failed Job stays
+  retries the first database connection and an object store that does not answer yet until
+  `migration.timeout` (default `10m`) has passed since its start. A failed Job stays
   for inspection until the next install or upgrade; read it with `kubectl logs job/<release>-migrate`.
 - **Hook timeout:** `helm` waits 5 minutes for a hook Job by default. When the database starts
   slowly, `helm` can report a hook timeout while the Job keeps retrying and then succeeds. Pass a
@@ -37,7 +38,7 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `airGapped` | `false` | No outbound connection except to the database and object store; turns on the egress NetworkPolicy. |
 | `networkPolicy.enabled` | `""` | Empty follows `airGapped`; `true` or `false` overrides it. |
 | `networkPolicy.extraEgress` | `[]` | Extra egress rules, appended unchanged (see below). |
-| `migration.timeout` | `10m` | How long `armoury migrate` retries the first database connection. |
+| `migration.timeout` | `10m` | How long `armoury migrate` retries the first database connection and an object store that does not answer. |
 | `global.postgres.external.host` | `""` | Set to use an external Postgres-AGE; the bundled one is then not rendered. |
 | `global.postgres.external.port` | `5432` | External database port. |
 | `global.postgres.external.database` | `armoury` | External database name. |
@@ -46,7 +47,7 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `global.postgres.external.appUser` | `armoury_app` | Application login (control plane). |
 | `global.postgres.external.ownerSecret` | `""` | Existing Secret with key `password` for the owner login. Required with an external database. |
 | `global.postgres.external.appSecret` | `""` | Existing Secret with key `password` for the application login. Required with an external database. |
-| `global.objectStore.external.endpoint` | `""` | Set to use an external S3 endpoint (for example `https://s3.eu-west-1.amazonaws.com`); the bundled SeaweedFS is then not rendered. |
+| `global.objectStore.external.endpoint` | `""` | Set to use an external S3 endpoint (for example `https://s3.eu-west-1.amazonaws.com`); the bundled SeaweedFS is then not rendered. An `https` endpoint must have a certificate from a public CA (the chart mounts no CA certificate). The control plane connects directly and ignores `HTTP_PROXY`/`HTTPS_PROXY`. |
 | `global.objectStore.external.bucket` | `armoury` | Bucket; `armoury migrate` creates it when it does not exist. Also used by the bundled store. |
 | `global.objectStore.external.region` | `us-east-1` | S3 region. |
 | `global.objectStore.external.pathStyle` | `true` | Path-style URLs (`false`: virtual-host style). |
@@ -94,7 +95,8 @@ GRANT USAGE ON SCHEMA ag_catalog TO armoury_owner WITH GRANT OPTION;
 
 The server must load AGE (`shared_preload_libraries = 'age'`). `armoury migrate` creates the schemas
 `river` and `armoury` (the graph) and grants `armoury_app` what it needs on every run; the
-application login owns nothing and cannot create schemas or tables.
+application login owns nothing and cannot create schemas or tables, temporary tables included
+(`armoury migrate` revokes `TEMPORARY` on the database from `PUBLIC`).
 
 ## Air-gapped mode and the egress NetworkPolicy
 

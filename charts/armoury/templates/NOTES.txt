@@ -1,4 +1,7 @@
 Armoury {{ .Chart.AppVersion }} is installed in namespace {{ .Release.Namespace }}.
+
+The control plane reports ready after the migration Job has finished:
+  kubectl --namespace {{ .Release.Namespace }} wait --for=condition=complete --timeout=15m job/{{ printf "%s-migrate" .Release.Name | trunc 63 | trimSuffix "-" }}
 {{- if index .Values "control-plane" "enabled" }}
 
 Open the web app:

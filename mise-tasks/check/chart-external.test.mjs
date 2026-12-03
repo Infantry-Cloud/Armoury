@@ -89,3 +89,28 @@ test('air-gapped external storage given by IPv4 address gets /32 egress rules wi
 	const portless = airGapped('https://192.0.2.31');
 	assert.deepEqual(ports(ipRule(portless, '192.0.2.31/32')), ['TCP/443']);
 });
+
+test('air-gapped external storage given by host name gets only the DNS and extraEgress rules', () => {
+	const extra = { to: [{ ipBlock: { cidr: '198.51.100.0/24' } }], ports: [{ protocol: 'TCP', port: 5432 }] };
+	const rules = egressRules(render('--values', EXTERNAL_VALUES, '--set', 'airGapped=true', '--set-json', `networkPolicy.extraEgress=${JSON.stringify([extra])}`));
+	const dns = (rule) => rule.to?.every((peer) => peer.podSelector?.matchLabels?.['k8s-app'] === 'kube-dns' && peer.namespaceSelector);
+	assert.equal(rules.filter(dns).length, 1, 'one DNS rule');
+	assert.deepEqual(rules.filter((rule) => !dns(rule)), [extra], 'besides DNS, only the extraEgress rule');
+});
+
+test('a string airGapped value follows its text, in the policy and in the control plane', () => {
+	for (const value of ['false', 'true']) {
+		const docs = render('--set-string', `airGapped=${value}`);
+		assert.equal(ofKind(docs, 'NetworkPolicy').length, value === 'true' ? 1 : 0, `airGapped "${value}"`);
+		assert.equal(environment(docs, controlPlane(docs)).get('ARMOURY_AIR_GAPPED'), value);
+	}
+});
+
+test('generated Secrets survive helm uninstall and the readiness probe outlasts a slow dependency', () => {
+	const docs = render();
+	const secrets = ofKind(docs, 'Secret');
+	assert.ok(secrets.length >= 4, `the bundled install renders its generated Secrets, found ${secrets.length}`);
+	for (const secret of secrets) assert.equal(secret.metadata.annotations?.['helm.sh/resource-policy'], 'keep', `Secret ${secret.metadata.name}`);
+	// readyz may wait 3 s for the database and 5 s for the object store.
+	assert.ok(controlPlane(docs).readinessProbe.timeoutSeconds >= 8, 'readiness probe timeoutSeconds');
+});

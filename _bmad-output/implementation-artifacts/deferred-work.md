@@ -47,3 +47,11 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md`
   summary: The `pre-upgrade` migration hook deadlocks an upgrade that adds a Secret or the database that the Job reads (Build review R20, Edge Case Hunter).
   evidence: `charts/armoury/templates/migrate-job.yaml` runs before the upgrade creates objects; seen in `evidence/1-2/dev-loop-upgrade-from-1-1.log`. Same item as the B2 entry above, which Daniel deferred.
+
+## Deferred from: code review of spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md (2026-12-03)
+
+- Air-gapped installs from a private registry: the chart has no `imagePullSecrets`, and the README does not list the bundled image values (`postgres-age.image`, `seaweedfs.image`) for a mirror. New public surface; decide in the air-gap journey (Epic 10).
+- The application login cannot create new AGE labels: a Cypher `CREATE` with a new label needs `CREATE` on schema `armoury` and writes to `ag_catalog.ag_label`. Decide in the first story that stores graph data (labels created by migrations, with a test as the application login).
+- `lookup` returns nothing under `helm template` (Argo CD, Flux post-render), so each sync generates new passwords that the kept volume rejects. Needs `existingSecret` values for the bundled credentials and a README note.
+- Unverified, medium if true: `ensure_bucket_until` retries only connection errors. If `weed mini` answers 5xx while it starts, the migration Job (`backoffLimit: 0`) fails and the install needs a second command. Settle by probing the S3 port during a SeaweedFS start; AWS also documents 500/503 as retryable.
+- TEA Test Review of STORY-1.2 (score 70, Request Changes): 4 HIGH findings in locked tests: the VAL-16 external loop runs zero times (`mise-tasks/check/chart.test.mjs:302`), VAL-9 checks messages in loops over empty lists (`control-plane/tests/migrate.rs:265`), VAL-8 selects the Ingress result with `if`/`continue` (`chart.test.mjs:245`), VAL-5 waits a blind 5 s (`control-plane/tests/queue.rs:92`). Daniel chose recorded test debt at Code Review (2026-12-03): all tests pass, and `chart-external.test.mjs` closes the VAL-16 external gap. Owner: TEA; fix at the next Correct Course that touches these files.

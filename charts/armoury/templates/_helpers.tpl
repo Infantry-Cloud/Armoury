@@ -44,7 +44,7 @@ ARMOURY_AIR_GAPPED: {{ .Values.airGapped | toString | quote }}
 {{- $enabled := .Values.networkPolicy.enabled -}}
 {{- if or (kindIs "bool" $enabled) (has (toString $enabled) (list "true" "false")) -}}
 {{- if eq (toString $enabled) "true" }}true{{ end -}}
-{{- else if .Values.airGapped -}}
+{{- else if eq (toString .Values.airGapped) "true" -}}
 true
 {{- end -}}
 {{- end -}}

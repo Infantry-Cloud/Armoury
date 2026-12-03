@@ -173,6 +173,53 @@ After approval, any change to intent, scope, sources, assumptions, acceptance cr
 - [x] T9 `web/e2e/airgap.spec.ts`, `okteto.yaml`, `mise-tasks/ci/e2e` -- air-gapped redeploy and the ephemeral-container egress proof -- AC-10, AC-12 via VAL-13, VAL-14
 - [x] T10 `README.md`, `charts/armoury/README.md`, `.config/nextest.toml`, `AGENTS.md` layout lines -- documentation and database-test selector -- AC-13 via VAL-15
 
+### Review Findings
+
+Code Review 2026-12-03, session `76080879-d429-4ac4-8468-6f79cf3ca953`, range `1fc6f293..225b67a9` (all 11 story-1.2 changes). Layers: Blind Hunter (BH), Edge Case Hunter (EC), Verification Gap (VG), Acceptance Auditor (AA), plus the TEA Test Review report (TR).
+
+- [x] [Review][Patch] S3 client follows `HTTP(S)_PROXY`/`ALL_PROXY`, an outbound target that is not the object store (Never rule, NFR4); add `.no_proxy()` [control-plane/src/blob/mod.rs:101]
+- [x] [Review][Patch] `armoury_app` can `CREATE TEMP TABLE` (PUBLIC keeps `TEMPORARY` on the database), against AC-2 "cannot create one"; revoke it in `grant()` and test it [control-plane/src/postgres/migrate.rs:157]
+- [x] [Review][Patch] `airGapped: "false"` (a string) renders the NetworkPolicy while `instance` reports `false`; compare as a string [charts/armoury/templates/_helpers.tpl:47]
+- [x] [Review][Patch] An application role without `LOGIN` passes the "application login absent" precondition [control-plane/src/postgres/migrate.rs:137]
+- [x] [Review][Patch] No test for `readyz` 503 when the object store is unreachable or refuses (AC-3), or that 503 messages hold no host, port or endpoint (R8) [control-plane/tests/readiness_store.rs]
+- [x] [Review][Patch] No test for the owner precondition `USAGE WITH GRANT OPTION` on `ag_catalog` (R19) [control-plane/tests/grants.rs]
+- [x] [Review][Patch] No test for the bucket retry until the migrate deadline (R1) [control-plane/src/blob/mod.rs:168]
+- [x] [Review][Patch] No render test for `helm.sh/resource-policy: keep` on generated Secrets (R2) or readiness `timeoutSeconds` (R6) [mise-tasks/check/chart-external.test.mjs]
+- [x] [Review][Patch] `grants.rs` does not use the application login for a real River insert (sequence grant), `ag_catalog` usage or graph-table rights (VG6, BH12) [control-plane/tests/grants.rs]
+- [x] [Review][Patch] Air-gapped external host names: no non-locked check that the policy holds only DNS and `extraEgress` rules (TR route b) [mise-tasks/check/chart-external.test.mjs]
+- [x] [Review][Patch] README says `migration.timeout` bounds only the database connection; the bucket step uses the same deadline since R1 [charts/armoury/README.md:19,40]
+- [x] [Review][Patch] No statement that the S3 client trusts only public CAs (R9 documented it for Postgres only) [charts/armoury/README.md]
+- [x] [Review][Patch] `NOTES.txt` does not say that the control plane is ready only after the `<release>-migrate` Job [charts/armoury/templates/NOTES.txt]
+- [x] [Review][Patch] The busybox probe image digest is outside Renovate (the locked `airgap.spec.ts` comment says Renovate sees it) [renovate.json:31]
+- [x] [Review][Defer] TEA Test Review HIGH findings in locked tests (TR: VAL-16 external loop runs zero times `chart.test.mjs:302`, VAL-9 loops over empty lists `migrate.rs:265`, VAL-8 `if`/`continue` `chart.test.mjs:245`, VAL-5 blind 5 s sleep `queue.rs:92`) — deferred: Daniel chose recorded test debt (2026-12-03); all tests pass, and the non-locked `chart-external.test.mjs` now closes the VAL-16 external gap. Fix at the next revision that touches these files.
+- [x] [Review][Defer] `pre-upgrade` hook deadlock on an upgrade that adds a Secret the Job reads (BH, EC) [charts/armoury/templates/migrate-job.yaml:12] — deferred: already recorded (Build B2/R20), Daniel's decision.
+- [x] [Review][Defer] Migration Job under the egress policy proven by render only (BH) [web/e2e/airgap.spec.ts] — deferred: already recorded (TEA ATDD, Stories 10.3/10.4).
+- [x] [Review][Defer] Bundled storage Pods accept connections from every Pod; SeaweedFS filer has no authentication (BH) [charts/armoury/charts/seaweedfs/templates/statefulset.yaml:37] — deferred: already recorded (TEA ATDD, before Story 2.1).
+- [x] [Review][Defer] No `imagePullSecrets` and undocumented bundled image values for a private registry mirror (BH) [charts/armoury/values.yaml] — deferred: new public surface; belongs to the air-gap journey (Epic 10).
+- [x] [Review][Defer] The application login cannot create new AGE labels (needs `CREATE` on schema `armoury` and `ag_label` writes) (BH) [control-plane/src/postgres/migrate.rs:164] — deferred: no graph data in this story; decide label creation by migration in the first graph story.
+- [x] [Review][Defer] `lookup` returns nothing under `helm template` (Argo CD), so each sync makes new passwords (BH) [charts/armoury/templates/_helpers.tpl] — deferred: needs `existingSecret` values (new public surface).
+- [x] [Review][Defer] An S3 5xx while SeaweedFS starts is not retried, so the Job fails (EC) [control-plane/src/blob/mod.rs:173] — deferred: unverified, medium if true; settle by probing `weed mini` S3 answers during its start.
+
+Rejected:
+
+- BH3/AA3 (low): `ci:e2e` leaves a `pr-<n>` preview air-gapped until the next deploy; the PR path is not used today (SD-17) and the fix adds a redeploy. Listed as an automation blind spot.
+- BH4 (low): uncached `readyz` queries; adding a cache adds state (Build R8 rejected it).
+- BH5: LoadBalancer default for the agent port is a contract decision.
+- BH9: 10 m migrate timeout over Helm's 5 m is a contract decision; AC-13 documents `--timeout`.
+- BH10/EC6 (low): retry of permanent login errors; each attempt logs the cause (Build R18).
+- BH11 (low): application login equal to the owner or a superuser; operator values are trusted, the guard adds branches.
+- BH14 (low): 409 on bucket create needs two concurrent Jobs; `before-hook-creation` runs one.
+- BH15 (low): `42501` readiness message; a new enum variant for a rare state (Build R7).
+- BH17 (low): duplicated storage host names; `ci:e2e` fails at once on a drift.
+- BH19 (low): loose IPv4 pattern; an invalid CIDR fails loudly at apply.
+- BH20 (false): `ponytail:` is required by `project-context.md`.
+- EC2 (low): other `networkPolicy.enabled` strings; a `fail` guard for a typo.
+- EC5 (low): an overflow panic needs `ARMOURY_MIGRATE_TIMEOUT` near `u64::MAX`.
+- EC8 (low): liveness during Postgres init; measured init 4 s (`danielboothcloud`, 21:35:46 to 21:35:50 UTC) against a window of about 50 s.
+- EC9 (low): explicit spec list in `okteto.yaml`; a VAL-tagged spec that CI does not run fails `ci:contracts`.
+- AA5 (low): `--force-conflicts` is a recorded dev-cluster decision; VAL-17 allows it.
+- AA6 (false): Build sets `done` before review by design (story-contract.md Lifecycle 4).
+
 ## Contract Approval
 
 - Status: approved

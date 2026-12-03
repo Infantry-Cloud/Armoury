@@ -98,8 +98,10 @@ impl Store {
         let bucket = Bucket::new(url, style, config.bucket.clone(), config.region.clone())
             .map_err(|_| invalid_endpoint())?;
         let credentials = Credentials::new(config.access_key_id, config.secret_access_key);
+        // NOTE: no proxy from the environment; the store is the only S3 destination (NFR4).
         let http = reqwest::Client::builder()
             .timeout(REQUEST_TIMEOUT)
+            .no_proxy()
             .build()?;
         Ok(Self {
             bucket,
@@ -226,6 +228,18 @@ mod tests {
     fn listen(statuses: Vec<u16>) -> (SocketAddr, Arc<Mutex<Vec<Seen>>>) {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("bind");
         let addr = listener.local_addr().expect("address");
+        (addr, answer(listener, statuses))
+    }
+
+    /// A loopback address that accepts no connection: bound once, then released.
+    fn closed_address() -> SocketAddr {
+        TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .expect("bind")
+            .local_addr()
+            .expect("address")
+    }
+
+    fn answer(listener: TcpListener, statuses: Vec<u16>) -> Arc<Mutex<Vec<Seen>>> {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let shared = Arc::clone(&seen);
         std::thread::spawn(move || {
@@ -264,7 +278,7 @@ mod tests {
                 }
             }
         });
-        (addr, seen)
+        seen
     }
 
     fn store(endpoint: String, region: &str, path_style: bool) -> Store {
@@ -312,6 +326,42 @@ mod tests {
         let seen = seen.lock().expect("lock");
         assert_eq!(seen[0].host, format!("armoury.localhost:{}", addr.port()));
         assert!(!seen[0].line.contains("/armoury"), "{seen:?}");
+    }
+
+    #[tokio::test]
+    async fn retries_the_bucket_step_until_the_store_answers() {
+        let addr = closed_address();
+        let late = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(1500));
+            answer(TcpListener::bind(addr).expect("bind late"), vec![200])
+        });
+        let store = store(format!("http://{addr}"), DEFAULT_REGION, true);
+        let started = Instant::now();
+        let created = store
+            .ensure_bucket_until(started + Duration::from_secs(20))
+            .await
+            .expect("the store answers before the deadline");
+        assert!(!created, "the bucket exists");
+        assert!(started.elapsed() >= Duration::from_secs(1), "it waited");
+        assert_eq!(
+            late.join().expect("late store").lock().expect("lock").len(),
+            1
+        );
+    }
+
+    #[tokio::test]
+    async fn gives_up_on_a_silent_store_at_the_deadline() {
+        let store = store(format!("http://{}", closed_address()), DEFAULT_REGION, true);
+        let started = Instant::now();
+        let error = store
+            .ensure_bucket_until(started + Duration::from_secs(2))
+            .await
+            .expect_err("nothing answers");
+        assert!(matches!(error, Error::Unreachable { .. }), "{error}");
+        assert!(
+            started.elapsed() >= Duration::from_secs(2),
+            "it retried until the deadline"
+        );
     }
 
     #[tokio::test]
