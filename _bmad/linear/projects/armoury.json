@@ -1248,7 +1248,7 @@
         "story:1:1.4"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "9c160e7f-5b0e-4397-a810-6fd896c57244",
@@ -6633,6 +6633,190 @@
           "id": "ff786980-ef60-4482-b35f-9f07ec44d21d"
         }
       ]
+    },
+    {
+      "key": "task:story:1:1.5:t1",
+      "kind": "task",
+      "title": "Task T1: Preferences operations in the API contract",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-5-design-tokens-and-the-light-and-dark-themes.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:1:1.5",
+      "after": [],
+      "done_when": "Story 1.5 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "310de2ea-342e-4317-aa2d-0e9593e1a177",
+        "identifier": "INF-149",
+        "url": "https://linear.app/infantry-cloud/issue/INF-149"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": []
+    },
+    {
+      "key": "task:story:1:1.5:t2",
+      "kind": "task",
+      "title": "Task T2: user_preferences table, user ID in the session and the preferences capability",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-5-design-tokens-and-the-light-and-dark-themes.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:1:1.5",
+      "after": [],
+      "done_when": "Story 1.5 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "cef2bbde-7fab-4772-91ca-0883394d5100",
+        "identifier": "INF-150",
+        "url": "https://linear.app/infantry-cloud/issue/INF-150"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": []
+    },
+    {
+      "key": "task:story:1:1.5:t3",
+      "kind": "task",
+      "title": "Task T3: Database tests for preferences and grants",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-5-design-tokens-and-the-light-and-dark-themes.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:1:1.5",
+      "after": [],
+      "done_when": "Story 1.5 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "93ce22e9-3fa2-4d5a-a08c-f2fd104a60c1",
+        "identifier": "INF-151",
+        "url": "https://linear.app/infantry-cloud/issue/INF-151"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": []
+    },
+    {
+      "key": "task:story:1:1.5:t4",
+      "kind": "task",
+      "title": "Task T4: Fonts and every DESIGN.md token in the theme stylesheet",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-5-design-tokens-and-the-light-and-dark-themes.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:1:1.5",
+      "after": [],
+      "done_when": "Story 1.5 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "f72fcfd7-c5d0-455e-8c7b-b0c984a674dc",
+        "identifier": "INF-152",
+        "url": "https://linear.app/infantry-cloud/issue/INF-152"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": []
+    },
+    {
+      "key": "task:story:1:1.5:t5",
+      "kind": "task",
+      "title": "Task T5: Load, save and apply the theme without reload",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-5-design-tokens-and-the-light-and-dark-themes.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:1:1.5",
+      "after": [],
+      "done_when": "Story 1.5 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "b90bd5f7-919d-4189-9971-771fa418b7a9",
+        "identifier": "INF-153",
+        "url": "https://linear.app/infantry-cloud/issue/INF-153"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": []
+    },
+    {
+      "key": "task:story:1:1.5:t6",
+      "kind": "task",
+      "title": "Task T6: Token, contrast and source guards",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-5-design-tokens-and-the-light-and-dark-themes.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:1:1.5",
+      "after": [],
+      "done_when": "Story 1.5 AC-1, AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "225e2c8b-b74f-4353-b8c3-32fe2f27671c",
+        "identifier": "INF-154",
+        "url": "https://linear.app/infantry-cloud/issue/INF-154"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": []
+    },
+    {
+      "key": "task:story:1:1.5:t7",
+      "kind": "task",
+      "title": "Task T7: Existing pages on the token classes",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-5-design-tokens-and-the-light-and-dark-themes.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:1:1.5",
+      "after": [],
+      "done_when": "Story 1.5 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "da8d50ef-6136-44c4-a6d4-c049810d3c35",
+        "identifier": "INF-155",
+        "url": "https://linear.app/infantry-cloud/issue/INF-155"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": []
+    },
+    {
+      "key": "task:story:1:1.5:t8",
+      "kind": "task",
+      "title": "Task T8: Theme end-to-end test",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-5-design-tokens-and-the-light-and-dark-themes.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:1:1.5",
+      "after": [],
+      "done_when": "Story 1.5 AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "998f6c8c-99fd-454a-af99-f5a768ac6e99",
+        "identifier": "INF-156",
+        "url": "https://linear.app/infantry-cloud/issue/INF-156"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": []
     }
   ],
   "workspace": {
