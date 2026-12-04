@@ -134,6 +134,8 @@ context:
 - 2026-12-04 -- Review patch: the copy guard also flags an acronym-, number- or capital-led phrase, a template part with an English function word, any literal in a user-facing attribute's expression, and copy-like static text on any component prop or `value`. `lib/theme/guards.ts` is skipped as a test-only rule file (its rule names are test output). Ceiling unchanged otherwise: a lower-case script fragment without a function word, and a `+` join in a template, still escape.
 - 2026-12-04 -- Verification after the review patches: `mise run check` exit 0 (`check: all steps passed`; Vitest 271 passed) after one rerun: the first run failed once in `check:test-rust` with a connection reset in a Story 1.3 sign-in test (no Rust change here; deferred). `mise run e2e` 21 passed (a11y 9, install, shell, sign-in, smoke, theme) against the dev container with the new `web/build` copied in (`kubectl cp`, explicit context and namespace).
 - 2026-12-04 -- Linear: INF-165 to INF-172 and INF-29 moved to In Review, each with an activity note (cycle `uwnrpvlp`). Spec `done` and sprint status `review`; the loop close stage pushes `develop` and closes the story after a green `ci-gate`.
+- 2026-12-04 -- Close stage: CodeQL run 47310444816 still reported `js/incomplete-multi-character-sanitization` in the `text` helper of `surfaces.test.ts`: the Story 1.6 one-pass regex (`mrowspol`) did not satisfy the query. Change `ttzomkrw` splits the HTML on `<` instead of a regex replace; a local JavaScript CodeQL analysis gives no result; `mise run check` exit 0 (Vitest 271 passed).
+- 2026-12-04 -- Closed (change `ooppzyqq`): CI run 47310444701 green for `f4e2ccd4`; sprint status and Linear INF-29 with INF-165 to INF-172 set to `done`. CodeQL run 47310444816 is red with 26 results: the 25 known Story 1.3/1.4 results and the test-helper result, fixed in change `ttzomkrw`. See "Closure".
 
 ## Review Triage Log
 
@@ -169,6 +171,16 @@ Build review, iteration 0 (layers: blind hunter BH, edge-case hunter EC, verific
 | 26 | The glossary exemption applies to any property called `term` (AA) | low | patch | Scoped to the `GLOSSARY` declaration. |
 | 27 | The rail search button shows a magnifier, not "⌘K" (AA) | maybe-false | reject | DESIGN.md reads "the search field reduced to a ⌘K icon button": the button opens ⌘K (Story 1.8) and its tooltip shows the key. If wrong it is only cosmetic. |
 | 28 | A `+` join in a template and the static `app.html` title escape the guard (AA) | low | reject | Within the recorded heuristic ceiling; `app.html` holds only the pre-hydration fallback title. |
+
+### Closure (2026-12-04)
+
+Closed under `_bmad/custom/story-lifecycle.md` step 5, in the unattended loop (change `ooppzyqq`).
+
+- Review: Build review layers (28 findings: 20 patched, 2 deferred, 8 rejected). Risk `normal`, so no separate Code Review. No required finding is open; the deferred items are in `deferred-work.md`.
+- Local gate: `mise run check` exit 0 on the final patch `f4e2ccd4` (2026-12-04, close stage), and again on the CodeQL fix `ttzomkrw` (Vitest 271 passed).
+- Push: `jj push --bookmark develop` moved `develop` forward from `ee35fec0` to `f4e2ccd4` (with the Story 1.6 CodeQL fix `mrowspol` and closure record `nkrrqxzq`); the pre-push fast checks passed (40 of 40).
+- CI: run 47310444701 on `develop` commit `f4e2ccd41885`: `fast`, `cluster`, `e2e` and `ci-gate` succeeded (2026-12-04T10:04Z). https://github.com/Infantry-Cloud/Armoury/actions/runs/47310444701
+- CodeQL: run 47310444816 failed with 26 results. 25 are the known Story 1.3/1.4 results in `auth` and its tests (`deferred-work.md`). One is `js/incomplete-multi-character-sanitization` at `web/src/routes/(app)/surfaces.test.ts:124`, which `mrowspol` did not remove. Change `ttzomkrw` removes it (local JavaScript CodeQL analysis: no result); the next `develop` push confirms it. CodeQL is outside `ci-gate`, so the story does not wait; the red run blocks the epic end.
 
 ## Design Notes
 

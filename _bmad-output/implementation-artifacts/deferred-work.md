@@ -162,3 +162,9 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md`
   summary: The Rust test `armoury::sign_in the_address_limit_counts_the_peer_address_and_ignores_forwarded_headers` failed once with `Connection reset by peer` (os error 54) in `mise run check:test-rust`, then passed on the next run with no change (low).
   evidence: Observed during the Story 1.7 Build verification on macOS; Story 1.7 changes no Rust code. A repeat run of `mise run check:test-rust` in a loop would show the flake rate; the likely cause is the test client reading after the server closes a refused connection.
+
+## Deferred from: closure of spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md (2026-12-04)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md`
+  summary: CodeQL is still red on `develop` (26 results), so the Epic 1 end stays blocked. The 25 Story 1.3/1.4 results are open (see the Story 1.4 closure entry). The Story 1.6 test-helper result survived its fix `mrowspol`; change `ttzomkrw` fixes it locally and needs CodeQL confirmation at the next push (high).
+  evidence: Run 47310444816 (`f4e2ccd4`) fails in `mise run ci:codeql`. `js/incomplete-multi-character-sanitization` at `web/src/routes/(app)/surfaces.test.ts:124` (the one-pass `<[^>]*>` replace). A local JavaScript CodeQL analysis of `ttzomkrw` gives no result. The 25 Rust results are at the same lines as in run 47295008515.

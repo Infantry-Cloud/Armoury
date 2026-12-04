@@ -1384,14 +1384,19 @@
         "story:1:1.6"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "42d5e0d5-6327-4d7e-ad9d-d585735c2453",
         "identifier": "INF-29",
         "url": "https://linear.app/infantry-cloud/issue/INF-29"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47310444701,
+        "commit": "f4e2ccd41885c85ebb6b829fcfe6414e9da40ee7",
+        "record": "_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -1411,6 +1416,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "433e2203-1a23-4f59-b868-a6940e5dfc4c"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:1:1.7:done:f4e2ccd4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "b03b27c2-c31a-4151-a350-ff9b69e56cdb"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -1424,7 +1435,7 @@
         "source_title": "Accessibility, message catalogue and responsive baseline",
         "source_digest": "sha256:d20e2b7263d27606"
       },
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "story:1:1.8",
@@ -7361,14 +7372,19 @@
       "parent_key": "story:1:1.7",
       "after": [],
       "done_when": "Story 1.7 AC-1, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "9a52f425-0842-4af5-9198-d548192fc456",
         "identifier": "INF-165",
         "url": "https://linear.app/infantry-cloud/issue/INF-165"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47310444701,
+        "commit": "f4e2ccd41885c85ebb6b829fcfe6414e9da40ee7",
+        "record": "_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7376,9 +7392,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "0edeb4ad-eeae-41da-ac07-835cf5a3a2d6"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.7:t1:done:f4e2ccd4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "d8294639-5280-414f-9032-60d873eae2e2"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.7:t2",
@@ -7392,14 +7414,19 @@
       "parent_key": "story:1:1.7",
       "after": [],
       "done_when": "Story 1.7 AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "f3fbb448-0339-4d84-a6ba-d2d1e08dab83",
         "identifier": "INF-166",
         "url": "https://linear.app/infantry-cloud/issue/INF-166"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47310444701,
+        "commit": "f4e2ccd41885c85ebb6b829fcfe6414e9da40ee7",
+        "record": "_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7407,9 +7434,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "1d02bbcb-6cfa-49a0-b233-73c64cc10cf5"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.7:t2:done:f4e2ccd4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "86888b3c-2253-4ab6-9312-84a17f8987bb"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.7:t3",
@@ -7423,14 +7456,19 @@
       "parent_key": "story:1:1.7",
       "after": [],
       "done_when": "Story 1.7 AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "fbb49dc0-af52-45af-8a08-22eb0ac1c504",
         "identifier": "INF-167",
         "url": "https://linear.app/infantry-cloud/issue/INF-167"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47310444701,
+        "commit": "f4e2ccd41885c85ebb6b829fcfe6414e9da40ee7",
+        "record": "_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7438,9 +7476,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "548e5691-f2f6-4b17-b3ed-37314bdad8d2"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.7:t3:done:f4e2ccd4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "58b6e3f5-38be-4943-ad09-5afdd3412878"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.7:t4",
@@ -7454,14 +7498,19 @@
       "parent_key": "story:1:1.7",
       "after": [],
       "done_when": "Story 1.7 AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "de6cd0c4-07ec-4f48-8ef7-92bfa06aca62",
         "identifier": "INF-168",
         "url": "https://linear.app/infantry-cloud/issue/INF-168"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47310444701,
+        "commit": "f4e2ccd41885c85ebb6b829fcfe6414e9da40ee7",
+        "record": "_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7469,9 +7518,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "42136dde-fac8-49e6-ad76-6092f9826bed"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.7:t4:done:f4e2ccd4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "e7335231-eb25-4989-ab87-68917691e150"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.7:t5",
@@ -7485,14 +7540,19 @@
       "parent_key": "story:1:1.7",
       "after": [],
       "done_when": "Story 1.7 AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "24843b36-763f-4fcc-ad1b-b3affbed2017",
         "identifier": "INF-169",
         "url": "https://linear.app/infantry-cloud/issue/INF-169"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47310444701,
+        "commit": "f4e2ccd41885c85ebb6b829fcfe6414e9da40ee7",
+        "record": "_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7500,9 +7560,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "6b4036d9-d3a8-433f-902a-89ab2ed9d757"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.7:t5:done:f4e2ccd4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "0e0e7ac2-39c0-4b67-a6bd-c84c8dab4719"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.7:t6",
@@ -7516,14 +7582,19 @@
       "parent_key": "story:1:1.7",
       "after": [],
       "done_when": "Story 1.7 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "f1de9b51-2af0-4c89-a89f-d5947cc3373d",
         "identifier": "INF-170",
         "url": "https://linear.app/infantry-cloud/issue/INF-170"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47310444701,
+        "commit": "f4e2ccd41885c85ebb6b829fcfe6414e9da40ee7",
+        "record": "_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7531,9 +7602,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "4586cfb3-6fef-4a0b-9c92-0f05a9a92aca"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.7:t6:done:f4e2ccd4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "cc48bb04-3690-4684-a771-391a3c4ba200"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.7:t7",
@@ -7547,14 +7624,19 @@
       "parent_key": "story:1:1.7",
       "after": [],
       "done_when": "Story 1.7 AC-2, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "e4f0a971-c554-431e-a3f9-6053fc44190b",
         "identifier": "INF-171",
         "url": "https://linear.app/infantry-cloud/issue/INF-171"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47310444701,
+        "commit": "f4e2ccd41885c85ebb6b829fcfe6414e9da40ee7",
+        "record": "_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7562,9 +7644,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "c2f44d2a-b6b2-4a17-bd14-6e2500ec03fd"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.7:t7:done:f4e2ccd4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "8c4982bd-6a74-4231-84f2-6df1b6f4ea8c"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.7:t8",
@@ -7578,14 +7666,19 @@
       "parent_key": "story:1:1.7",
       "after": [],
       "done_when": "Story 1.7 AC-1, AC-2, AC-3, AC-4, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "68a28516-4f67-46c8-aee3-4da8bc4dc8a3",
         "identifier": "INF-172",
         "url": "https://linear.app/infantry-cloud/issue/INF-172"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47310444701,
+        "commit": "f4e2ccd41885c85ebb6b829fcfe6414e9da40ee7",
+        "record": "_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7593,9 +7686,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "04386db4-8c81-44c9-bfbe-86c9ac54b7ec"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.7:t8:done:f4e2ccd4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "aff20647-7ce9-4072-9f99-be1a061fd793"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     }
   ],
   "workspace": {
