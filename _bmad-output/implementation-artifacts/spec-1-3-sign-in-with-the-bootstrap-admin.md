@@ -5,6 +5,7 @@ created: '2026-12-04'
 status: 'done'
 route: 'dispatch'
 risk: 'high'
+code_review: 'passed'
 review_loop_iteration: 0
 baseline_commit: 'ccd238da46de78148ed6953f27cc972074481f9e'
 story_key: '1-3-sign-in-with-the-bootstrap-admin'
@@ -155,6 +156,11 @@ context:
 - 2026-12-04 -- Build review: a missing body field now answers 400 `invalid_request`, as in the frozen matrix. The 422 entry above is superseded: `httpapi` maps the generated plain-text 400/422 to the envelope, because the text echoed the password. `sign_in.rs` expects 400 (test corrected to the matrix).
 - 2026-12-04 -- Build review: `validator =0.20.0` (already in `Cargo.lock`) moved to the workspace pins, so `auth` applies the generated `SignIn` rules to the configured credential at start.
 - 2026-12-04 -- Unattended: review findings 6 (rotation) and 8 (IPv6 key) go to `deferred-work.md` with their recommended fixes, because each changes the captured intent.
+- 2026-12-04 -- Code Review (fresh session, change `wvxuoslu`, `fix(story-1.3)`): 4 layers on the full story range, 18 patches applied, 2 deferred, 11 rejected; see "Code Review". Verdict `code_review: 'passed'`.
+- 2026-12-04 -- Unattended: the review ran on one diff of 3,491 lines, not in chunks. Reason: a chunked review needs follow-up runs, and the loop has none.
+- 2026-12-04 -- Unattended: "Apply every patch" (the first option). The sign-out finding had two possible fixes; the recommended one is applied: only a 401 answer to `DELETE /api/v1/sessions/current` clears the cookie, so a short database failure does not end every browser session.
+- 2026-12-04 -- Code Review: the sign-in 400 has the `Error` body in `api/openapi.yaml` (`mise run gen:api`). `httpapi` gives 404, 405, 413 and 415 the envelope (codes `not_found`, `method_not_allowed`, `payload_too_large`, `unsupported_media_type`), sends `Cache-Control: no-store` on every API answer, and puts the peer address in the span of every API request. The web `signIn` asks for the current user after a 201 and reports a dropped cookie.
+- 2026-12-04 -- Code Review: `sign_in.rs` `the_sign_in_limits_follow_their_settings` uses a 2 s window and a 4 s block (tests corrected: the old 1 s values were equal and timing-sensitive). `serve_refuses_to_start_with_unusable_settings` requires the variable name or the credential message. `sessions.rs` reads the log of a sign-in and a sign-out and keeps a second session through a sign-out.
 
 ## Review Triage Log
 
@@ -193,6 +199,49 @@ Review range: `6d9313bf..@` (ATDD and implementation), without generated code, `
 | 29 | The 500 `internal` envelope has no test (VG) | medium | patch | Added `a_failing_session_store_gets_the_500_envelope_and_no_cookie`. |
 | 30 | No test that `helm upgrade` keeps the bootstrap password (VG) | medium | defer | Filed as defer by VG; the helper predates this story. |
 | 31 | "Address is logged" assertions cannot fail for the refusals they name (AA) | low | patch | Both rate-limit tests now assert one log line with the refusal and the address. |
+
+## Code Review (fresh session, 2026-12-04)
+
+Review range: `d08f7260..d51adc91` (planning `olxxmnml`, ATDD `vpnlvnwl`, implementation `kzrnxolz`); review fixes are in change `wvxuoslu`. The layers read the range without generated code, `Cargo.lock`, `_bmad-output/` and the Linear state file (3,491 lines). Layers: Blind Hunter (BH), Edge Case Hunter (ECH), Verification Gap (VG), Acceptance Auditor (AA). No layer failed. AA found no violated acceptance criterion or matrix row.
+
+### Review Findings
+
+- [x] [Review][Patch] Sign-out during a session-store error answers 401, the client counts it as success, and the cookie stays valid after the database returns (ECH, medium) [control-plane/src/httpapi/mod.rs:114]
+- [x] [Review][Patch] The sign-in page shows "Enter a username and a password." for a server failure (empty 500, proxy 502) (BH, ECH, VG, AA, medium) [web/src/lib/auth/session.ts:34]
+- [x] [Review][Patch] A browser that drops the session cookie returns the user to the sign-in page with no message (BH, medium; the Safari-on-localhost case is not verified) [web/src/lib/auth/session.ts:32]
+- [x] [Review][Patch] The start-up refusal test accepts "bootstrap admin", which every `from_env` error holds, so "the message names the setting" cannot fail (BH, VG, medium) [control-plane/tests/sign_in.rs:68]
+- [x] [Review][Patch] No test uses different values for the username window and the username block, so swapped settings pass (VG, AA, medium) [control-plane/src/auth/rate_limit.rs:131, control-plane/tests/sign_in.rs:275]
+- [x] [Review][Patch] The settings test needs consecutive requests inside 1 s windows, so a slow runner turns a 429 into a 401 (BH, ECH, medium) [control-plane/tests/sign_in.rs:270]
+- [x] [Review][Patch] No test shows that sign-out ends only the caller's session (BH, medium) [control-plane/tests/sessions.rs:266]
+- [x] [Review][Patch] No test reads the log of a successful sign-in or sign-out, so a logged cookie value or ID hash passes (AA, medium) [control-plane/tests/sessions.rs:92]
+- [x] [Review][Patch] The NOTES test accepts any template expression as the Secret name (VG, medium) [mise-tasks/check/chart.test.mjs:354]
+- [x] [Review][Patch] API answers 404, 405, 413 and 415 have no error envelope (BH, ECH, low) [control-plane/src/httpapi/mod.rs:75]
+- [x] [Review][Patch] The contract gives the sign-in 400 no body, but the server sends the `invalid_request` envelope (BH, AA, low) [api/openapi.yaml:86]
+- [x] [Review][Patch] The tab title stays "Sign in · Armoury" after sign-in (BH, low) [web/src/routes/+page.svelte:1]
+- [x] [Review][Patch] The sign-out log and the session-lookup error log have no source address (BH, AA, low) [control-plane/src/httpapi/mod.rs:141]
+- [x] [Review][Patch] The 429 message says "Wait a few minutes", but the default block is 15 minutes and a Helm value (BH, low) [control-plane/src/auth/mod.rs:32]
+- [x] [Review][Patch] API answers have no `Cache-Control: no-store` (BH, low) [control-plane/src/httpapi/mod.rs:89]
+- [x] [Review][Patch] The role names are written by hand next to the generated `Role` conversions (BH, low) [control-plane/src/auth/api.rs:28]
+- [x] [Review][Patch] `mise run e2e` says its specs only read, but the sign-in spec creates sessions and one failed attempt (BH, low) [mise-tasks/e2e:2]
+- [x] [Review][Patch] Two header comments are three lines long (AA, low) [web/e2e/sign-in.spec.ts:1, mise-tasks/check/chart.test.mjs:1]
+- [x] [Review][Defer] The insecure-origin warning and the sign-out failure alert have no test (VG) [web/src/routes/sign-in/+page.svelte:36, web/src/routes/+page.svelte:11] — deferred: both are placeholder-page branches that Story 1.6 replaces
+- [x] [Review][Defer] The chart test cannot read the rendered NOTES (VG) [mise-tasks/check/chart.test.mjs:412] — deferred: Helm 4.3.1 `template` has no NOTES output, and `helm install --dry-run=client` is outside the helm commands that `AGENTS.md` allows
+
+**Rejected:**
+
+- IPv6 clients get one address bucket per address (ECH) — low: already deferred by the Build review (row 8).
+- A new bootstrap password does not end existing sessions (ECH) — already deferred by the Build review (row 6).
+- Durations have no upper bound (ECH) — low: only an absurd operator value triggers it (Build row 26).
+- A 5xx from `GET /api/v1/me` shows the bare SvelteKit error page (ECH) — low: the error pages are Story 1.6 (Build row 17).
+- Seven `mise run e2e` runs in 15 minutes reach the address limit (ECH) — low: CI uses a new namespace for each run (Build row 21).
+- An empty `bootstrapAdmin.username` renders `""` and the binary uses `admin` (BH, ECH) — low: an operator must set the empty value on purpose, and the fix adds a guard.
+- No operation declares a 500 response (BH) — low: every operation can answer 500, and a declared one adds generated variants with no caller.
+- The 429 answers have no `Retry-After` header (BH) — low: a new contract surface; the message correction covers the wrong wait time.
+- A request with an unknown session cookie leaves no log line (BH) — low: each expired session would add a line; the fix is new behaviour.
+- `environment(container, only)` shadows the `only()` helper, and an `https` base URL also gets the insecure-origin flag (BH) — false: neither has a bad outcome; the compiler stops a wrong call and the flag does nothing for an `https` origin.
+- A blocked username returns before the credential compare (AA) — false: the 429 already reveals the block, so the timing reveals nothing more.
+
+**Checks after the last patch (2026-12-04, change `wvxuoslu`):** `mise run check` exit 0 (nextest 39/39, Vitest 14/14, `api`: generated code matches). `mise run check:test-db` 17/17. `mise run check:test-tasks` 33/33. `mise run e2e` against `mise run dev` 6/6, after the new web build was copied into the dev Pod (the dev image holds the web build). No CI run exists yet: the close stage pushes `develop`.
 
 ## Verification
 

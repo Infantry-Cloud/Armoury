@@ -14,7 +14,10 @@ use axum::{
 };
 use axum_extra::extract::CookieJar;
 use headers::Host;
-use http::{Method, StatusCode, header::CONTENT_TYPE};
+use http::{
+    HeaderValue, Method, StatusCode,
+    header::{ALLOW, CACHE_CONTROL, CONTENT_TYPE, SET_COOKIE},
+};
 use tower_http::services::{ServeDir, ServeFile};
 use tracing::Instrument;
 
@@ -25,6 +28,8 @@ use crate::{
 
 /// The sign-in operation (`createSession`), the only one under the address limit.
 const SIGN_IN_PATH: &str = "/api/v1/sessions";
+/// The sign-out operation (`deleteCurrentSession`).
+const SIGN_OUT_PATH: &str = "/api/v1/sessions/current";
 
 /// Implements the API traits generated from `api/openapi.yaml`; each capability module holds
 /// the handlers of its own operations.
@@ -72,65 +77,94 @@ pub fn router(web_root: &Path, api: Api) -> Router {
     let web_app = ServeDir::new(web_root).fallback(ServeFile::new(web_root.join("index.html")));
     let auth = api.auth.clone();
     armoury_httpapi::server::new(Arc::new(api))
-        .layer(middleware::map_response(error_envelopes))
-        .layer(middleware::from_fn_with_state(
-            auth,
-            limit_sign_in_by_address,
-        ))
         // `{*rest}` needs a non-empty segment, so `/api` and `/api/` get their own 404 routes.
         .route("/api", any(|| async { StatusCode::NOT_FOUND }))
         .route("/api/", any(|| async { StatusCode::NOT_FOUND }))
         .route("/api/{*rest}", any(|| async { StatusCode::NOT_FOUND }))
+        .layer(middleware::map_response(error_envelopes))
+        .layer(middleware::from_fn(sign_out_clears_the_cookie))
+        .layer(middleware::from_fn_with_state(auth, track_peer_address))
+        .layer(middleware::map_response(no_store))
         .fallback_service(web_app)
 }
 
-/// Adds the envelope to the generated router's bare errors: the empty 401 of a missing session,
-/// and the plain-text 400 or 422 of a bad body, whose text can echo the submitted password.
+/// API answers belong to one user, so no browser or proxy may store them.
+async fn no_store(mut response: Response) -> Response {
+    response
+        .headers_mut()
+        .insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
+}
+
+/// Adds the envelope to the router's bare errors, for example the empty 401 of a missing session.
 async fn error_envelopes(response: Response) -> Response {
-    let status = response.status();
-    if status == StatusCode::UNAUTHORIZED && response.body().size_hint().exact() == Some(0) {
-        return envelope(status, "unauthenticated", "Sign in to continue.");
-    }
     let is_json = response
         .headers()
         .get(CONTENT_TYPE)
         .is_some_and(|value| value.as_bytes().starts_with(b"application/json"));
-    if matches!(
-        status,
-        StatusCode::BAD_REQUEST | StatusCode::UNPROCESSABLE_ENTITY
-    ) && !is_json
-    {
-        return envelope(
+    let empty = response.body().size_hint().exact() == Some(0);
+    let status = response.status();
+    let (status, code, message) = match status {
+        StatusCode::UNAUTHORIZED if empty => (status, "unauthenticated", "Sign in to continue."),
+        _ if is_json => return response,
+        // NOTE: the generated text of a bad body can echo the submitted password.
+        StatusCode::BAD_REQUEST | StatusCode::UNPROCESSABLE_ENTITY => (
             StatusCode::BAD_REQUEST,
             "invalid_request",
             "The request is not valid.",
-        );
+        ),
+        StatusCode::NOT_FOUND => (status, "not_found", "The API has no such resource."),
+        StatusCode::METHOD_NOT_ALLOWED => (
+            status,
+            "method_not_allowed",
+            "The resource does not support this method.",
+        ),
+        StatusCode::PAYLOAD_TOO_LARGE => (
+            status,
+            "payload_too_large",
+            "The request body is too large.",
+        ),
+        StatusCode::UNSUPPORTED_MEDIA_TYPE => (
+            status,
+            "unsupported_media_type",
+            "Send the request body as application/json.",
+        ),
+        _ => return response,
+    };
+    let allow = response.headers().get(ALLOW).cloned();
+    let mut replaced = envelope(status, code, message);
+    if let Some(allow) = allow {
+        replaced.headers_mut().insert(ALLOW, allow);
+    }
+    replaced
+}
+
+/// A sign-out that cannot check its session (401, also on a store error) still removes the cookie.
+async fn sign_out_clears_the_cookie(request: Request, next: Next) -> Response {
+    let sign_out = request.method() == Method::DELETE && request.uri().path() == SIGN_OUT_PATH;
+    let response = next.run(request).await;
+    if sign_out && response.status() == StatusCode::UNAUTHORIZED {
+        return ([(SET_COOKIE, auth::clear_cookie())], response).into_response();
     }
     response
 }
 
-/// Counts each sign-in attempt against its TCP peer address; `X-Forwarded-For` and `Forwarded`
-/// are ignored, so behind a proxy every client shares the proxy's address.
-async fn limit_sign_in_by_address(
-    State(auth): State<Auth>,
-    request: Request,
-    next: Next,
-) -> Response {
-    if request.method() != Method::POST || request.uri().path() != SIGN_IN_PATH {
-        return next.run(request).await;
-    }
+/// Puts the TCP peer address in the log span of every API request and counts each sign-in attempt
+/// against it; `X-Forwarded-For` and `Forwarded` are ignored, so a proxy's clients share one address.
+async fn track_peer_address(State(auth): State<Auth>, request: Request, next: Next) -> Response {
+    let sign_in = request.method() == Method::POST && request.uri().path() == SIGN_IN_PATH;
     let (mut parts, body) = request.into_parts();
     let peer = ConnectInfo::<SocketAddr>::from_request_parts(&mut parts, &()).await;
     let request = Request::from_parts(parts, body);
     let Ok(ConnectInfo(peer)) = peer else {
         tracing::error!(
-            "the sign-in request has no peer address; the server is not serving with ConnectInfo"
+            "the API request has no peer address; the server is not serving with ConnectInfo"
         );
         return internal_error();
     };
     // An IPv4 client of a dual-stack listener has the same bucket as on an IPv4 listener.
     let address = peer.ip().to_canonical();
-    if !auth.admit_address(address) {
+    if sign_in && !auth.admit_address(address) {
         tracing::warn!(%address, outcome = "too_many_attempts", "sign-in refused: the address limit is reached");
         return envelope(
             StatusCode::TOO_MANY_REQUESTS,
@@ -139,7 +173,7 @@ async fn limit_sign_in_by_address(
         );
     }
     next.run(request)
-        .instrument(tracing::info_span!("sign_in", %address))
+        .instrument(tracing::info_span!("api", %address))
         .await
 }
 
@@ -214,20 +248,34 @@ mod tests {
         (app, WebRoot(root))
     }
 
+    /// The response head and body; the request body is JSON unless the request names a type.
+    async fn respond(
+        app: &Router,
+        mut request: http::request::Builder,
+        body: &str,
+    ) -> (http::response::Parts, String) {
+        let typed = request
+            .headers_ref()
+            .is_some_and(|headers| headers.contains_key(CONTENT_TYPE));
+        if !typed {
+            request = request.header(CONTENT_TYPE, "application/json");
+        }
+        let request = request
+            .header(HOST, "localhost")
+            .body(Body::from(body.to_owned()))
+            .unwrap();
+        let (parts, body) = app.clone().oneshot(request).await.unwrap().into_parts();
+        let body = to_bytes(body, 1 << 20).await.unwrap();
+        (parts, String::from_utf8(body.to_vec()).unwrap())
+    }
+
     async fn send(
         app: &Router,
         request: http::request::Builder,
         body: &str,
     ) -> (StatusCode, String) {
-        let request = request
-            .header(HOST, "localhost")
-            .header("content-type", "application/json")
-            .body(Body::from(body.to_owned()))
-            .unwrap();
-        let response = app.clone().oneshot(request).await.unwrap();
-        let status = response.status();
-        let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
-        (status, String::from_utf8(body.to_vec()).unwrap())
+        let (parts, body) = respond(app, request, body).await;
+        (parts.status, body)
     }
 
     async fn get(test: &str, uri: &str) -> (StatusCode, String) {
@@ -265,9 +313,62 @@ mod tests {
             ("api-root", "/api"),
             ("api-slash", "/api/"),
         ] {
-            let (status, _) = get(test, uri).await;
+            let (status, body) = get(test, uri).await;
             assert_eq!(status, StatusCode::NOT_FOUND, "{uri}");
+            assert_eq!(code(&body), "not_found", "{uri}");
         }
+    }
+
+    #[tokio::test]
+    async fn bare_router_errors_get_the_envelope() {
+        let (app, _root) = app("bare-errors", 20);
+        let too_large = "x".repeat(3 << 20);
+        for (request, body, status, expected) in [
+            (
+                Request::get(SIGN_IN_PATH),
+                "",
+                StatusCode::METHOD_NOT_ALLOWED,
+                "method_not_allowed",
+            ),
+            (
+                Request::post(SIGN_IN_PATH).header(CONTENT_TYPE, "text/plain"),
+                "{}",
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                "unsupported_media_type",
+            ),
+            (
+                Request::post(SIGN_IN_PATH),
+                too_large.as_str(),
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "payload_too_large",
+            ),
+        ] {
+            let (parts, body) = respond(&app, request, body).await;
+            assert_eq!(parts.status, status, "{expected}: {body}");
+            assert_eq!(code(&body), expected);
+            if status == StatusCode::METHOD_NOT_ALLOWED {
+                assert_eq!(parts.headers.get(ALLOW).unwrap(), "POST", "Allow is kept");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn api_answers_are_not_stored_and_the_web_app_is() {
+        let (app, _root) = app("no-store", 1);
+        let wrong = r#"{"username":"admin","password":"wrong"}"#;
+        for (request, body, what) in [
+            (Request::get("/api/v1/healthz"), "", "200"),
+            (Request::get("/api/v1/me"), "", "401"),
+            (Request::get("/api/v1/nothing-here"), "", "404"),
+            (Request::post(SIGN_IN_PATH), wrong, "sign-in"),
+            (Request::post(SIGN_IN_PATH), wrong, "address limit 429"),
+        ] {
+            let (parts, _) = respond(&app, request, body).await;
+            let cache_control = parts.headers.get(CACHE_CONTROL);
+            assert_eq!(cache_control.unwrap(), "no-store", "{what}");
+        }
+        let (parts, _) = respond(&app, Request::get("/issues"), "").await;
+        assert!(!parts.headers.contains_key(CACHE_CONTROL), "the web app");
     }
 
     #[tokio::test]

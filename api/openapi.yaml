@@ -84,7 +84,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Session'
         '400':
-          description: The body is not a valid sign-in request.
+          description: The body is not a valid sign-in request (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           description: The username or password is wrong (code `invalid_credentials`).
           content:

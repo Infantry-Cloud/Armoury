@@ -26,12 +26,7 @@ pub struct Claims {
 impl Claims {
     /// `None` for a role that the contract does not know.
     pub(super) fn new(id: session::IdHash, username: String, role: &str) -> Option<Self> {
-        let role = match role {
-            "admin" => models::Role::Admin,
-            "analyst" => models::Role::Analyst,
-            "auditor" => models::Role::Auditor,
-            _ => return None,
-        };
+        let role = role.parse().ok()?;
         Some(Self { id, username, role })
     }
 }

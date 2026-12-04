@@ -129,7 +129,8 @@ mod tests {
         Limiter::new(Limits {
             username_failures: 5,
             username_window: 15 * MINUTE,
-            username_block: 15 * MINUTE,
+            // Longer than the window, so the tests tell the two settings apart.
+            username_block: 30 * MINUTE,
             address_attempts: 20,
             address_window: 15 * MINUTE,
         })
@@ -145,12 +146,12 @@ mod tests {
         let fifth = start + MINUTE;
         limiter.record_failure("admin", fifth);
         assert!(limiter.username_blocked("admin", fifth));
-        assert!(limiter.username_blocked("admin", fifth + 15 * MINUTE - Duration::from_secs(1)));
+        assert!(limiter.username_blocked("admin", fifth + 30 * MINUTE - Duration::from_secs(1)));
         assert!(!limiter.username_blocked("other", fifth));
-        assert!(!limiter.username_blocked("admin", fifth + 15 * MINUTE));
+        assert!(!limiter.username_blocked("admin", fifth + 30 * MINUTE));
         // The block ended, so the count starts again.
-        limiter.record_failure("admin", fifth + 15 * MINUTE);
-        assert!(!limiter.username_blocked("admin", fifth + 15 * MINUTE));
+        limiter.record_failure("admin", fifth + 30 * MINUTE);
+        assert!(!limiter.username_blocked("admin", fifth + 30 * MINUTE));
     }
 
     #[test]

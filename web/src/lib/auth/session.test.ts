@@ -17,8 +17,8 @@ const json = (status: number, body: unknown) =>
 const envelope = (status: number, code: string, message: string) =>
 	json(status, { error: { code, message } });
 
-let answer: () => Response | Promise<Response>;
-const fetch = vi.fn(async () => answer());
+let answer: (request: Request) => Response | Promise<Response>;
+const fetch = vi.fn(async (input: RequestInfo | URL) => answer(input as Request));
 
 beforeEach(() => {
 	vi.stubGlobal('Request', OriginRequest);
@@ -34,7 +34,16 @@ test.each([
 		() => new Response('bad body', { status: 400 }),
 		'Enter a username and a password.'
 	],
-	['an empty 500', () => new Response(null, { status: 500 }), 'Enter a username and a password.'],
+	[
+		'an empty 500',
+		() => new Response(null, { status: 500 }),
+		'The server could not sign you in. Try again.'
+	],
+	[
+		'a proxy 502',
+		() => new Response('bad gateway', { status: 502 }),
+		'The server could not sign you in. Try again.'
+	],
 	[
 		'no answer',
 		() => Promise.reject(new TypeError('network')),
@@ -45,9 +54,16 @@ test.each([
 	await expect(signIn('admin', 'secret')).resolves.toEqual({ error: message });
 });
 
-test('a successful sign-in gives the user', async () => {
-	answer = () => json(201, user);
+test('a successful sign-in gives the user only when the browser kept the cookie', async () => {
+	const signedIn = (request: Request) => request.method === 'POST' && json(201, user);
+	answer = (request) => signedIn(request) || json(200, user);
 	await expect(signIn('admin', 'secret')).resolves.toEqual({ user });
+
+	// The cookie was dropped: the next request has no session.
+	answer = (request) => signedIn(request) || envelope(401, 'unauthenticated', 'Sign in.');
+	await expect(signIn('admin', 'secret')).resolves.toEqual({
+		error: expect.stringContaining('did not keep the sign-in cookie')
+	});
 });
 
 test('the current user is null without a session and an error on other failures', async () => {

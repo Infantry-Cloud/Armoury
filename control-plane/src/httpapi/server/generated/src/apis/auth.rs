@@ -22,8 +22,9 @@ pub enum CreateSessionResponse {
         >
     }
     ,
-    /// The body is not a valid sign-in request.
+    /// The body is not a valid sign-in request (code `invalid_request`).
     Status400_TheBodyIsNotAValidSign
+    (models::Error)
     ,
     /// The username or password is wrong (code `invalid_credentials`).
     Status401_TheUsernameOrPasswordIsWrong

@@ -7,6 +7,9 @@ type Fetch = typeof fetch;
 
 const NO_ANSWER = 'The server did not answer. Try again.';
 const INVALID_BODY = 'Enter a username and a password.';
+const SERVER_FAILED = 'The server could not sign you in. Try again.';
+const NO_COOKIE =
+	'Your browser did not keep the sign-in cookie. Open Armoury over HTTPS or on localhost, and allow its cookies.';
 
 // `fetch` is the load function's own in loaders, the browser's elsewhere.
 const api = (fetch: Fetch = globalThis.fetch) =>
@@ -26,13 +29,16 @@ export async function signIn(
 	password: string
 ): Promise<{ user: User } | { error: string }> {
 	try {
-		const { data, error } = await api().POST('/api/v1/sessions', {
+		const { data, error, response } = await api().POST('/api/v1/sessions', {
 			body: { username, password }
 		});
-		if (data) return { user: data };
+		if (data) {
+			// NOTE: a browser can drop the Secure cookie (plain http, blocked cookies); without this check the guard returns the user to the form with no message.
+			return (await currentUser(globalThis.fetch)) ? { user: data } : { error: NO_COOKIE };
+		}
 		// A proxy or a bare error can answer with text, which openapi-fetch gives as a string.
 		const message = typeof error === 'object' ? error?.error?.message : undefined;
-		return { error: message || INVALID_BODY };
+		return { error: message || (response.status === 400 ? INVALID_BODY : SERVER_FAILED) };
 	} catch {
 		return { error: NO_ANSWER };
 	}

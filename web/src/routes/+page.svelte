@@ -19,6 +19,11 @@
 	}
 </script>
 
+<!-- Without a title here, the tab keeps the sign-in page's title after a client-side navigation. -->
+<svelte:head>
+	<title>Armoury</title>
+</svelte:head>
+
 <main class="flex flex-col gap-4 p-6">
 	<h1 class="text-2xl font-semibold">Armoury</h1>
 	{#if data.user}

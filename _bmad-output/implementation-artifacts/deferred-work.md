@@ -76,3 +76,12 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md`
   summary: No test shows that `helm upgrade` keeps the generated bootstrap admin password.
   evidence: `chart.test.mjs` uses `helm template`, where `lookup` is empty; e2e signs in before the air-gapped upgrade and not after it. The test needs state across the two `okteto test` containers; the `keepOrGenerate` helper predates this story.
+
+## Deferred from: code review of spec-1-3-sign-in-with-the-bootstrap-admin.md (2026-12-04)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md`
+  summary: The insecure-origin warning on the sign-in page and the sign-out failure alert on the home page have no test.
+  evidence: No test names `isSecureContext` or "Sign-out did not work"; the e2e run is always a secure context and Vitest has no component tests. Both pages are placeholders that Story 1.6 replaces. Fix there: `page.route('**/api/v1/sessions/current', …)` with a 500 for the sign-out alert.
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md`
+  summary: The chart test reads the NOTES template text, not the rendered NOTES.
+  evidence: Helm 4.3.1 `helm template` prints no NOTES. `KUBECONFIG=/dev/null helm install … --dry-run=client` prints them without a cluster, but `AGENTS.md` allows only `lint`, `template` and `package`. The test now requires the `armoury.bootstrapAdmin.secret` helper in the command, and the rendered value of that helper is tested through the control-plane env. Daniel decides on the helm rule.

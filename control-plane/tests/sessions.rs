@@ -6,8 +6,9 @@ mod blackbox;
 use std::time::Duration;
 
 use blackbox::{
-    ADMIN, Settings, TestResult,
+    ADMIN, Server, Settings, TestResult,
     auth::{CURRENT_SESSION, ME},
+    becomes_true,
     database::{Database, Missing},
     s3_stub::S3Stub,
     secret,
@@ -18,6 +19,8 @@ const RUN_LIMIT: Duration = Duration::from_secs(120);
 const HOUR_IN_MINUTES: i32 = 60;
 /// The row of the session whose cookie is `$1` (hex): only the SHA-256 of the random ID is stored.
 const BY_COOKIE: &str = "id_hash = sha256(decode($1, 'hex'))";
+/// The source address of every request in these tests, as the log field of an API request.
+const PEER: &str = r#""address":"127.0.0.1""#;
 
 /// A migrated database and the settings of a control plane that uses it.
 struct Store {
@@ -53,6 +56,32 @@ async fn count(db: &mut PgConnection, filter: &str, cookie: &str) -> TestResult<
         .bind(cookie)
         .fetch_one(db)
         .await?)
+}
+
+/// True when one log line holds every part; a line can appear a moment after its response.
+fn logged_line(server: &Server, parts: &[&str]) -> TestResult<bool> {
+    becomes_true(Duration::from_secs(5), || {
+        Ok(server
+            .log()
+            .lines()
+            .any(|line| parts.iter().all(|part| line.contains(part))))
+    })
+}
+
+/// The stored hash of the session `cookie`, in hex.
+async fn id_hash(db: &mut PgConnection, cookie: &str) -> TestResult<String> {
+    let sql = format!("SELECT encode(id_hash, 'hex') FROM public.sessions WHERE {BY_COOKIE}");
+    Ok(query_scalar(sqlx::AssertSqlSafe(sql))
+        .bind(cookie)
+        .fetch_one(db)
+        .await?)
+}
+
+/// Asserts that the log holds neither the cookie value nor the stored hash of a session.
+fn assert_log_holds_no_session_id(server: &Server, cookie: &str, hash: &str) {
+    let log = server.log().to_ascii_lowercase();
+    assert!(!log.contains(cookie), "the log holds no cookie value");
+    assert!(!log.contains(hash), "the log holds no session ID hash");
 }
 
 /// Runs `set` on the row of `cookie`; an error unless exactly that row changes.
@@ -150,6 +179,19 @@ async fn sign_in_issues_a_secure_cookie_and_stores_only_its_hash(superuser: PgPo
     assert_eq!(
         (user["username"].as_str(), user["role"].as_str()),
         (Some(ADMIN), Some("admin"))
+    );
+
+    // The log names the user, the source address and the outcome, never the session ID.
+    assert!(
+        logged_line(&server, &["signed in", r#""username":"admin""#, PEER])?,
+        "the sign-in is logged with the username and the address:\n{}",
+        server.log()
+    );
+    let hash = id_hash(&mut db, &cookie.value).await?;
+    assert_log_holds_no_session_id(&server, &cookie.value, &hash);
+    assert!(
+        !server.log().contains(&store.settings.admin_password),
+        "the log holds no password"
     );
     Ok(())
 }
@@ -267,6 +309,9 @@ async fn sign_out_deletes_the_row_and_clears_the_cookie(superuser: PgPool) -> Te
     let store = Store::create(&superuser, "signout").await?;
     let server = store.settings.serve()?;
     let cookie = server.session(ADMIN, &store.settings.admin_password)?;
+    let other = server.session(ADMIN, &store.settings.admin_password)?;
+    let mut db = store.sql().await?;
+    let hash = id_hash(&mut db, &cookie).await?;
 
     let response = server.with_session("DELETE", CURRENT_SESSION, &cookie)?;
     assert_eq!(response.status, 204, "sign-out: {}", response.body);
@@ -278,7 +323,6 @@ async fn sign_out_deletes_the_row_and_clears_the_cookie(superuser: PgPool) -> Te
         cleared.attributes
     );
 
-    let mut db = store.sql().await?;
     assert_eq!(
         count(&mut db, BY_COOKIE, &cookie).await?,
         0,
@@ -287,6 +331,16 @@ async fn sign_out_deletes_the_row_and_clears_the_cookie(superuser: PgPool) -> Te
     server
         .with_session("GET", ME, &cookie)?
         .assert_unauthenticated("the old cookie after sign-out")?;
+    // The sign-out ends only its own session.
+    let me = server.with_session("GET", ME, &other)?;
+    assert_eq!(me.status, 200, "the other session: {}", me.body);
+
+    assert!(
+        logged_line(&server, &["signed out", r#""username":"admin""#, PEER])?,
+        "the sign-out is logged with the username and the address:\n{}",
+        server.log()
+    );
+    assert_log_holds_no_session_id(&server, &cookie, &hash);
     Ok(())
 }
 

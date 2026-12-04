@@ -1,6 +1,5 @@
-// Story 1.3: the bootstrap admin signs in on the sign-in page and signs out; a wrong credential
-// gets one generic message; the API answers 401 with the error envelope without a session.
-// It signs in 3 times per run: the address limit allows 20 attempts in 15 minutes.
+// Story 1.3: sign-in and sign-out of the bootstrap admin, the generic failure message and the 401 envelope.
+// NOTE: it signs in 3 times per run; the address limit allows 20 attempts in 15 minutes.
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { SESSION_COOKIE as COOKIE, bootstrapAdmin } from './cluster';
 
@@ -33,6 +32,7 @@ test('the bootstrap admin signs in and signs out', async ({ page, context, reque
 	await expect(page).toHaveURL(/\/sign-in$/);
 	await signIn(page, admin.username, admin.password);
 	await expect(page).toHaveURL(/\/$/);
+	await expect(page).toHaveTitle('Armoury');
 	await expect(page.getByText(admin.username).first()).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 

@@ -46,29 +46,44 @@ fn logged_line(server: &Server, parts: &[&str]) -> TestResult<bool> {
     })
 }
 
-/// Longer than the 1 s windows of the settings tests.
-const PAST_ONE_SECOND: Duration = Duration::from_millis(1500);
+/// Longer than the 2 s windows of the settings test, shorter than its 4 s block.
+const PAST_THE_WINDOW: Duration = Duration::from_millis(2500);
+/// After `PAST_THE_WINDOW`, the rest of the 4 s block.
+const TO_THE_BLOCK_END: Duration = Duration::from_millis(2000);
+/// The start-up message of a credential that the sign-in validation refuses.
+const UNUSABLE: &str = "cannot sign in";
 
 #[test]
 fn serve_refuses_to_start_with_unusable_settings() -> TestResult {
     let store = S3Stub::start(true)?;
-    for (name, value) in [
-        ("ARMOURY_SESSION_IDLE_TIMEOUT", "0s"),
-        ("ARMOURY_SESSION_MAX_LIFETIME", "soon"),
-        ("ARMOURY_SIGN_IN_USERNAME_WINDOW", "15x"),
-        ("ARMOURY_SIGN_IN_USERNAME_FAILURES", "0"),
-        ("ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS", "many"),
-        ("ARMOURY_BOOTSTRAP_ADMIN_PASSWORD", "has<b>tag"),
-        ("ARMOURY_BOOTSTRAP_ADMIN_PASSWORD", "ends-in-a-newline\n"),
+    // A bad duration or count names its variable; a bad credential names only the fault.
+    for (name, value, message) in [
+        ("ARMOURY_SESSION_IDLE_TIMEOUT", "0s", None),
+        ("ARMOURY_SESSION_MAX_LIFETIME", "soon", None),
+        ("ARMOURY_SIGN_IN_USERNAME_WINDOW", "15x", None),
+        ("ARMOURY_SIGN_IN_USERNAME_BLOCK", "1d", None),
+        ("ARMOURY_SIGN_IN_ADDRESS_WINDOW", "-5m", None),
+        ("ARMOURY_SIGN_IN_USERNAME_FAILURES", "0", None),
+        ("ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS", "many", None),
+        (
+            "ARMOURY_BOOTSTRAP_ADMIN_PASSWORD",
+            "has<b>tag",
+            Some(UNUSABLE),
+        ),
+        (
+            "ARMOURY_BOOTSTRAP_ADMIN_PASSWORD",
+            "ends-in-a-newline\n",
+            Some(UNUSABLE),
+        ),
     ] {
         let mut settings = Settings::without_database(&store.endpoint())?;
         settings.serve_env.push((name, Some(value.to_owned())));
         let run = settings.serve_to_exit(Duration::from_secs(20))?;
         assert_ne!(run.code, Some(0), "{name}={value:?}:\n{}", run.output);
-        let named = run.output.contains(name) || run.output.contains("bootstrap admin");
+        let expected = message.unwrap_or(name);
         assert!(
-            named,
-            "{name}={value:?}: the message names the setting:\n{}",
+            run.output.contains(expected),
+            "{name}={value:?}: the message holds {expected:?}:\n{}",
             run.output
         );
         assert!(
@@ -153,6 +168,21 @@ fn a_session_lookup_without_the_database_fails_closed_with_an_error_log() -> Tes
     assert!(
         !server.log().contains(&cookie),
         "the log holds no cookie value"
+    );
+
+    // A sign-out that cannot check its session still removes the cookie from the browser.
+    let sign_out = server.with_session("DELETE", CURRENT_SESSION, &cookie)?;
+    sign_out.assert_unauthenticated("a sign-out that cannot be looked up")?;
+    let cleared = sign_out.session_cookie()?;
+    assert!(
+        cleared.value.is_empty() && cleared.has("max-age=0"),
+        "the cookie is cleared: {:?}",
+        cleared.attributes
+    );
+    let me = server.with_session("GET", ME, &cookie)?;
+    assert!(
+        me.header_values("set-cookie").is_empty(),
+        "only a sign-out clears the cookie on 401"
     );
     Ok(())
 }
@@ -272,8 +302,9 @@ fn the_sign_in_limits_follow_their_settings() -> TestResult {
     let username_limits = [
         ("ARMOURY_BOOTSTRAP_ADMIN_USERNAME", "operator"),
         ("ARMOURY_SIGN_IN_USERNAME_FAILURES", "2"),
-        ("ARMOURY_SIGN_IN_USERNAME_WINDOW", "1s"),
-        ("ARMOURY_SIGN_IN_USERNAME_BLOCK", "1s"),
+        // Different values: swapped settings would block at "failure 1 again".
+        ("ARMOURY_SIGN_IN_USERNAME_WINDOW", "2s"),
+        ("ARMOURY_SIGN_IN_USERNAME_BLOCK", "4s"),
     ];
     let (settings, server) = plane(&store, &username_limits)?;
     let refuse = |status, code, what: &str| -> TestResult {
@@ -289,7 +320,7 @@ fn the_sign_in_limits_follow_their_settings() -> TestResult {
         .sign_in("operator", &settings.admin_password)?
         .assert_refused(500, "internal", "the configured username")?;
     refuse(401, "invalid_credentials", "failure 1")?;
-    std::thread::sleep(PAST_ONE_SECOND);
+    std::thread::sleep(PAST_THE_WINDOW);
     refuse(
         401,
         "invalid_credentials",
@@ -297,12 +328,18 @@ fn the_sign_in_limits_follow_their_settings() -> TestResult {
     )?;
     refuse(401, "invalid_credentials", "failure 2 of 2")?;
     refuse(429, "too_many_attempts", "blocked after 2 failures")?;
-    std::thread::sleep(PAST_ONE_SECOND);
-    refuse(401, "invalid_credentials", "the 1 s block has ended")?;
+    std::thread::sleep(PAST_THE_WINDOW);
+    refuse(
+        429,
+        "too_many_attempts",
+        "still blocked: the block lasts 4 s, not the 2 s window",
+    )?;
+    std::thread::sleep(TO_THE_BLOCK_END);
+    refuse(401, "invalid_credentials", "the 4 s block has ended")?;
 
     let address_limits = [
         ("ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS", "3"),
-        ("ARMOURY_SIGN_IN_ADDRESS_WINDOW", "1s"),
+        ("ARMOURY_SIGN_IN_ADDRESS_WINDOW", "2s"),
     ];
     let (_, server) = plane(&store, &address_limits)?;
     for attempt in 1..=3 {
@@ -319,11 +356,11 @@ fn the_sign_in_limits_follow_their_settings() -> TestResult {
         "too_many_attempts",
         "attempt 4 of 3",
     )?;
-    std::thread::sleep(PAST_ONE_SECOND);
+    std::thread::sleep(PAST_THE_WINDOW);
     server.sign_in("probe-5", &secret())?.assert_refused(
         401,
         "invalid_credentials",
-        "the 1 s address window has passed",
+        "the 2 s address window has passed",
     )?;
     Ok(())
 }

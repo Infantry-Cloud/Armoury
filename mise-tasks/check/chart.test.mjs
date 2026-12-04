@@ -1,5 +1,4 @@
-// Acceptance tests STORY-1.2 VAL-6, VAL-7, VAL-8, VAL-16 (chart render) and VAL-17 (the Okteto deploy command),
-// and the Story 1.3 bootstrap admin, session and sign-in settings.
+// Chart render tests: STORY-1.2 VAL-6, VAL-7, VAL-8, VAL-16, VAL-17 (the Okteto deploy command) and the Story 1.3 auth settings.
 // The tests find objects by what they do (image, hook, selector, reference), not by chart-internal names.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -350,8 +349,9 @@ const AUTH_DEFAULTS = {
 	ARMOURY_SIGN_IN_ADDRESS_WINDOW: '15m',
 };
 const ADMIN_PASSWORD = 'ARMOURY_BOOTSTRAP_ADMIN_PASSWORD';
-// A `kubectl` command that decodes the `password` key of a Secret whose name the template fills in.
-const RETRIEVAL = /kubectl[^\n]*get secret \{\{[^\n]*\{\.data\.password\}[^\n]*base64 (-d|--decode)/;
+// A `kubectl` command that decodes the `password` key of the Secret that the control plane reads.
+// NOTE: the NOTES are not rendered here, so this names the helper that `armoury.secretEnv` also uses.
+const RETRIEVAL = /kubectl[^\n]*get secret \{\{ include "armoury\.bootstrapAdmin\.secret" \. \}\}[^\n]*\{\.data\.password\}[^\n]*base64 (-d|--decode)/;
 
 // The Secret that the control plane reads the bootstrap admin password from, and its key.
 function adminPasswordSource(docs) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Playwright e2e specs that only read, against a running deployment (default http://localhost:8080 from mise run dev; override with ARMOURY_E2E_BASE_URL)"
+#MISE description="Playwright e2e specs that are not destructive (the sign-in spec creates sessions), against a running deployment (default http://localhost:8080 from mise run dev; override with ARMOURY_E2E_BASE_URL)"
 set -euo pipefail
 # The specs read cluster state with kubectl against this explicit context and namespace (D3).
 : "${ARMOURY_KUBE_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
@@ -9,7 +9,7 @@ export ARMOURY_E2E_BASE_URL="${ARMOURY_E2E_BASE_URL:-http://localhost:8080}"
 # playwright.config.ts leaves out the destructive spec files (Pod deletion, egress probe) unless this is true.
 unset ARMOURY_E2E_DESTRUCTIVE
 
-echo "e2e: testing $ARMOURY_E2E_BASE_URL (namespace $ARMOURY_NAMESPACE, read-only specs)"
+echo "e2e: testing $ARMOURY_E2E_BASE_URL (namespace $ARMOURY_NAMESPACE, non-destructive specs)"
 [ -d node_modules ] || npm ci --no-audit --no-fund
 # The browser build is pinned by the @playwright/test version in package-lock.json.
 npx --no -- playwright install chromium

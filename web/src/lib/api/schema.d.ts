@@ -259,12 +259,14 @@ export interface operations {
                     "application/json": components["schemas"]["Session"];
                 };
             };
-            /** @description The body is not a valid sign-in request. */
+            /** @description The body is not a valid sign-in request (code `invalid_request`). */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
             /** @description The username or password is wrong (code `invalid_credentials`). */
             401: {

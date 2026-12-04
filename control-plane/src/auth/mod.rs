@@ -18,19 +18,16 @@ use validator::Validate;
 pub use api::Claims;
 use rate_limit::Limiter;
 pub use rate_limit::Limits;
-pub use session::Lifetimes;
 use session::SessionId;
+pub use session::{Lifetimes, clear_cookie};
 
 use crate::postgres::parse_timeout;
 
 /// The bootstrap admin has a fixed user ID; OIDC users (Story 1.4) get issuer and subject.
 const BOOTSTRAP_ADMIN_ID: &str = "bootstrap-admin";
-/// The role column of a bootstrap admin session (`Role::Admin`).
-const ADMIN_ROLE: &str = "admin";
 
 /// The message of every refused sign-in over a limit, by username or by address.
-pub const TOO_MANY_ATTEMPTS: &str =
-    "Too many sign-in attempts. Wait a few minutes, then try again.";
+pub const TOO_MANY_ATTEMPTS: &str = "Too many sign-in attempts. Try again later.";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -230,7 +227,7 @@ impl Auth {
             id.hash(),
             BOOTSTRAP_ADMIN_ID,
             username,
-            ADMIN_ROLE,
+            &Role::Admin.to_string(),
             lifetimes,
         )
         .await?;
