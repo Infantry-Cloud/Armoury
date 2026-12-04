@@ -1,6 +1,7 @@
 // Shared types for the BMAD stage loop.
 
-export type Stage = "plan" | "atdd" | "build" | "review" | "close";
+/** `trace` runs one time at each epic end, for the last story of the epic. */
+export type Stage = "plan" | "atdd" | "build" | "review" | "test-review" | "close" | "trace";
 
 export interface BmadPaths {
   root: string;
@@ -50,6 +51,16 @@ export interface StoryState {
   highRisk: boolean;
   atddDone: boolean;
   codeReview?: string;
+  testReview?: string;
+}
+
+export interface EpicState {
+  epic: string;
+  /** The `epic-<n>` value of sprint-status.yaml, for example `in-progress` or `done`. */
+  status?: string;
+  /** Project-relative path of the epic trace report, whether or not the file exists. */
+  tracePath: string;
+  traced: boolean;
 }
 
 export type NextStep =

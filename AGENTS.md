@@ -30,7 +30,7 @@ okteto.yaml                Okteto build, deploy, dev container and e2e test cont
 .pi/extensions/           Pi extensions that .pi-recipe loads: readiness-enforce.ts (path rules)
                            and bmad-flow/ (`/bmad-loop`, the story stage loop)
 mise.toml, mise-tasks/     pinned tools and every task (gate steps, CI tiers, dev loop)
-.github/workflows/         ci.yml, codeql.yml, build.yml, preview-cleanup.yml (mise tasks only)
+.github/workflows/         ci.yml, build.yml, preview-cleanup.yml (mise tasks only)
 ```
 
 ## Locality of Behaviour (ARCH25)

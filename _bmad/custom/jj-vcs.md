@@ -190,19 +190,24 @@ Linear Project because its latest story passed.
 
 ### Epic end
 
-An epic ends when its last story is `done`. Then:
+An epic ends when its last story is `done`. In the loop, the `trace` stage does these steps
+after the trace report and the decision report exist (`story-lifecycle.md` "Epic end"):
 
-1. Push `develop` one more time. This push carries the closure record of the last story.
-2. Wait for a green `ci-gate` job and a green `codeql` run for that commit.
-3. Show Daniel these commands in a fish code block, then stop:
+1. Push `develop` one more time. This push carries the closure record of the last story, the
+   trace report and the decision report.
+2. Wait for a green `ci-gate` job for that commit. `ci-gate` includes CodeQL.
+3. Show Daniel these commands in a fish code block, with `<n>` set to the epic number, then stop:
 
    ```fish
    jj bookmark set main -r develop
    jj git push --bookmark main
+   jj tag set epic-<n> -r develop
+   git push origin epic-<n>
    ```
 
-Never run them. `main` does not move between epic ends. The push to `main` publishes the
-images, so a red `ci-gate` or `codeql` result means no commands: report the failure.
+Never run them: `main` and tags are Daniel's (retro DD-7). `main` does not move between epic
+ends. The push to `main` publishes the images, so a red `ci-gate`, a trace FAIL or a missing
+report means no commands: report the reason.
 
 ## Provenance
 

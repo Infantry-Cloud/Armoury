@@ -1,5 +1,5 @@
 # Team override for TEA Trace.
-# Epic or release gate, on request only (story-lifecycle.md).
+# The epic-end gate: a loop stage after the last story of each epic (story-lifecycle.md 'Epic end'); on request otherwise.
 
 [workflow]
 persistent_facts = [
@@ -13,7 +13,8 @@ activation_steps_append = [
   "DEV ENVIRONMENT (team policy; story-lifecycle.md 'Dev environment'). Use the `mise run dev` deployment on `localhost:8080`: confirm that it serves the code under test, then exercise the changed flows there (API calls, the UI, `mise run e2e`) and record what you saw. If `/readyz` does not answer 200, stop and report it; never claim a check that did not run.",
   "REVIEW MODEL (team policy). This workflow runs on `anthropic/claude-fable-5-2`. Launch every subagent of this workflow with that model (the `model` parameter of the subagent tool). If that model is not available, say so and use the session model.",
   "Register Linear Activation once Trace identifies the real story, epic or release scope; board completion never satisfies a trace gate.",
-  "Map each acceptance criterion to its tests and their latest CI result, and list criteria without a test. Issue PASS, CONCERNS or FAIL. JJ: never run git; trace is read-only.",
+  "Map each acceptance criterion to its tests and their latest CI result, and list criteria without a test. Use the `## AC-to-test` table of each spec as the starting point and check it. Issue PASS, CONCERNS or FAIL. JJ: never run git. The trace analysis changes no code or test.",
+  "EPIC END (team policy). For an epic, write the report and the decision to `_bmad-output/test-artifacts/traceability/epic-<n>-trace.md`, and add a `For Daniel` section from `_bmad-output/implementation-artifacts/epic-<n>-unattended-decisions.md` (the loop writes it; `/bmad-decisions <n>` writes it again). In a BMAD loop run, then do the epic end steps of story-lifecycle.md and jj-vcs.md 'Epic end'; on FAIL or a red `ci-gate`, show no `main` or tag commands.",
 ]
 
 on_complete = "Report the criterion-to-test matrix, the gaps and the decision. Follow Linear Planning completion for a matching agreed trace obligation."

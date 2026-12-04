@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
-#MISE description="CI codeql (codeql.yml, pushes to develop and main, outside ci-gate): the CodeQL step on its own runner"
+#MISE description="CI codeql (ci.yml codeql job, required by ci-gate): the CodeQL step on its own runner"
 set -euo pipefail
 exec "$(dirname "${BASH_SOURCE[0]}")/../check/codeql"

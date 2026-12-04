@@ -141,8 +141,8 @@ of that user's permissions. Nothing here is sandboxed. A devcontainer was offere
 
 `mise run check` is the handoff gate on the workstation: `pins`, `workflows`, `lob`, `secrets`,
 `rust`, `test-rust`, `web`, `chart`, `api` (SD-18). In CI, `ci:fast` runs the fast tier,
-`ci:cluster` runs `api`, `test-db` and `test-tasks-cluster`, and `codeql.yml` runs `codeql`
-(SD-19). Each runner fails fast and prints the failing step name.
+`ci:cluster` runs `api`, `test-db` and `test-tasks-cluster`, and the `codeql` job of `ci.yml` runs
+`codeql` (SD-21). Each runner fails fast and prints the failing step name.
 
 | Tier | Step (`mise-tasks/check/...`) | Purpose |
 | --- | --- | --- |
@@ -193,7 +193,7 @@ Budgets are initial targets; phase 3 records the first measurements without clai
 | L14 | Change breaks the running system | `mise run dev` (`okteto up` dev container) on the dev cluster (PROC3) | `cargo watch` output in the dev container, pod logs | Fix, wait for the incremental rebuild | < 2 min rebuild | E | active: VAL-9 (STORY-1.1 evidence) |
 | L15 | UI does not load | `mise run e2e` (VAL-10) | Playwright report | Fix code | < 5 min | L, A | active: VAL-10 and VAL-14 (STORY-1.1 evidence) |
 | L16 | CI-only failure | GitHub MCP `actions` (read-only) | Failed job logs in agent | Reproduce locally, fix | < 1 min to read | A, H | active: proven 2026-11-30: failed job log read through the GitHub MCP in 1.4 s (`docs/agent-readiness-evidence/loops-rehearsal.log`) |
-| L17 | SAST finding | `check/codeql` (CodeQL CLI) in `codeql.yml` on `develop` and `main` pushes (SD-19) | CodeQL results in the gate output | Fix or dismiss with reason | per push | L, A | active: `check/codeql`, VAL-17 injection. In CI since 2026-12-01 in its own `codeql` job beside `cluster`: 16.6 min, the critical path of `ci-gate` (`docs/agent-readiness-evidence/ci-latency.md`) |
+| L17 | SAST finding | `check/codeql` (CodeQL CLI) in the `codeql` job of `ci.yml`, required by `ci-gate` (SD-21); `mise run check:codeql` before the push of a high-risk story | CodeQL results in the gate output | Fix or dismiss with reason | per push | L, A | active: `check/codeql`, VAL-17 injection. In CI since 2026-12-01 in its own `codeql` job beside `cluster`: 16.6 min, the critical path of `ci-gate` (`docs/agent-readiness-evidence/ci-latency.md`) |
 | L18 | Stale pins | Renovate PRs (weekly) | PR with CI result | Review and merge | weekly | H, A | active: Mend Renovate app (VAL-18) |
 | L19 | Readiness coverage drift | Scorer in CI, non-blocking | CI annotation | Investigate gap | per push | H | active: `ci.yml` job `readiness` runs `mise run ci:readiness` (warning annotation below 80 %, never fails); test `ci/readiness.test.mjs` |
 | L20 | Unchecked change pushed | `jj push --bookmark <name>` (user alias for `mise run push`; jj has no hooks) | Failing step named; nothing pushed | Fix, push again | < 1 min (33 s measured) | L | active (soft: nothing forces the alias; `ci-gate` and the `main` ruleset are the hard gate); test `mise-tasks/push.test.mjs` (SD-8). Since SD-13 it also refuses `main`, bookmark patterns and a move that is not forward |
@@ -218,7 +218,7 @@ Enforcement levels: hard, warning, context, manual. "Trigger" lists the agent-fa
 | R9 | P2 | Exact pins (mise, Cargo `=`, npm exact, image `@sha256`, action SHA); lockfiles committed | hard | `check/pins` (VAL-5) | gate | H | active: `check/pins` |
 | R10 | P2 | No secrets in repo or history | hard | `check/secrets` (gitleaks dir, `.gitleaks.toml`); GitHub secret scanning and push protection; one-off full-history scan (OI-6) instead of a per-run history scan (SD-9) | gate; CI | H | active |
 | R11 | P2 | No known-vulnerable or disallowed dependency | hard | `cargo deny check` (`deny.toml`); `npm audit signatures`; Renovate; Dependabot alerts once public | gate; weekly | H | active: `cargo deny`, `npm audit signatures`, Renovate app |
-| R12 | P2 | SAST clean or reasoned dismissal | hard | `check/codeql` (Rust, JS/TS, Actions) in `codeql.yml`; `ci:publish` waits for it (SD-19) | CI | A | active |
+| R12 | P2 | SAST clean or reasoned dismissal | hard | `check/codeql` (Rust, JS/TS, Actions) in `ci.yml`, required by `ci-gate` (SD-21) | CI | A | active |
 | R13 | P2 | Workflows least privilege; no `pull_request_target` or `workflow_run`; fork code never on ARC | hard | `check/workflows` on the parsed YAML (SD-14); job `if:` conditions; `ci-gate` needs every job and fails when the ARC tier was skipped | gate; CI | H | active: `check/workflows` |
 | R14 | P2 | Agent image has no scanners (NFR12) | manual now | VAL-8 (STORY-1.1); mechanical in Story 10.1 (release SBOM) | review | - | active 1.1 |
 | R15 | P2 | Outbound only from owning modules; off in air-gap (NFR4) | hard later | Story 10.3 check | gate | H | deferred: Story 10.3 |
@@ -296,9 +296,9 @@ overwrites another. Every mechanical VAL must appear in a report that reaches `c
 | --- | --- | --- | --- | --- |
 | `ci.yml` | `fast` | `ubuntu-24.04` (hosted) | push to `develop`, all PRs | `mise run ci:fast` (`check:fast`) |
 | `ci.yml` | `cluster` | ARC scale set | push; same-repo PRs | `mise run ci:cluster` (`api`, `test-db`, `test-tasks-cluster`) |
-| `codeql.yml` | `codeql` | ARC scale set | push to `develop` and `main` | `mise run ci:codeql`; outside `ci-gate` (SD-19) |
+| `ci.yml` | `codeql` | ARC scale set | push; same-repo PRs | `mise run ci:codeql`, in parallel with `cluster` and `e2e`; `ci-gate` needs it (SD-21) |
 | `ci.yml` | `e2e` | ARC scale set | push; same-repo PRs | `mise run ci:e2e` (Okteto preview `pr-<n>` or a fresh `armoury-ci-*` namespace, `okteto test`) |
-| `ci.yml` | `ci-gate` | hosted | always (`if: always()`) | Fails unless `fast`, `cluster` and `e2e` all succeeded (skipped or cancelled counts as failure) |
+| `ci.yml` | `ci-gate` | hosted | always (`if: always()`) | Fails unless `fast`, `cluster`, `codeql` and `e2e` all succeeded (skipped or cancelled counts as failure) |
 | `build.yml` | `build` | ARC | push | `mise run ci:build` (`okteto build`, chart package); image digests as job outputs |
 | `build.yml` | `publish` | ARC | push to `main`; needs `build` | `mise run ci:publish`: waits for green `ci-gate` and `codeql` check runs (GitHub Actions) on the same commit, then `crane` copy to GHCR by digest; only job with `packages: write` (and `checks: read`) |
 | `preview-cleanup.yml` | `preview-destroy` | ARC | same-repo PR closed | `mise run ci:preview-destroy` |
@@ -713,6 +713,23 @@ deterministic check for it at the next RV.
   `readiness-rules.test.mjs` (301 warns; 300, non-source, failed and read calls do not) pass.
 - Gives up: nothing; the warning is soft and the hard limit is unchanged.
 - Revisit: if the warnings are ignored for a quarter, or a story splits a file only to pass.
+
+### SD-21: CodeQL back in `ci-gate` (2026-12-04)
+
+- Trigger: Epic 1 retrospective, finding A1. CodeQL was red for 12 hours, from Story 1.3 to the
+  epic end, while `ci-gate` was green for each story. SD-19 said "fix it in the next change", but
+  no stage owned the fix. One result was a true positive: an unsalted SHA-256 of the bootstrap
+  admin password.
+- Decision (Daniel, retro DD-4): put CodeQL back in `ci-gate`. This reverses SD-19.
+- Changed: the `codeql` job is in `ci.yml` again and `ci-gate` needs it; `codeql.yml` is removed.
+  A high-risk story runs `mise run check:codeql` before its push. The loop close prompt reads
+  `ci-gate` with CodeQL in it. `ci:publish` still waits for the `codeql` check run.
+- Gives up: about 16.5 CI minutes per story close (the SD-19 saving). In the unattended loop this
+  costs wall time only.
+- Re-proof: `mise run check:workflows` passes (`ci-gate` needs every job); the first `develop` push
+  must show `codeql` in `ci-gate` (record the run here).
+- Revisit: if CodeQL time grows past 20 minutes, or if CodeQL blocks a story on a false positive
+  that the location-scoped dismissal list cannot express.
 
 ## Open items
 

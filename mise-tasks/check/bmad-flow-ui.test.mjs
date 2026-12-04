@@ -83,13 +83,16 @@ test('a stopped loop shows a short status, and its panel only when /bmad-status 
 	assert.deepEqual(done.panel.slice(1), ['Nothing to run: No open story.']);
 });
 
-test('a high-risk story shows all five stages; a story title falls back to its key', () => {
-	assert.deepEqual(stagesOf(STORIES[2]), ['plan', 'atdd', 'build', 'review', 'close']);
+test('a high-risk story shows all six stages; a story title falls back to its key', () => {
+	assert.deepEqual(stagesOf(STORIES[2]), ['plan', 'atdd', 'build', 'review', 'test-review', 'close']);
 	assert.deepEqual(stagesOf(STORIES[1]), ['build', 'close']);
 	const shown = renderLoop(view({ ...RUNNING, storyKey: '2-1-ledger', stage: 'build' }), { pinned: false, titleSet: false });
 	assert.equal(shown.panel[1], 'Story 2.1  ledger  high risk');
-	assert.equal(shown.panel[2], 'Stages  ✓ plan › ✓ atdd › ● build › ○ review › ○ close');
+	assert.equal(shown.panel[2], 'Stages  ✓ plan › ✓ atdd › ● build › ○ review › ○ test-review › ○ close');
 	assert.match(shown.panel[0], /epic 2 ░{10} 0\/1 done/);
+	// The epic trace runs on the last story of the epic and shows after its close.
+	const trace = renderLoop(view({ ...RUNNING, storyKey: '2-1-ledger', stage: 'trace' }), { pinned: false, titleSet: false });
+	assert.equal(trace.panel[2], 'Stages  ✓ plan › ✓ atdd › ✓ build › ✓ review › ✓ test-review › ✓ close › ● trace');
 });
 
 test('the extension shows the loop in the Pi UI at session start and /bmad-status toggles the panel', async (t) => {

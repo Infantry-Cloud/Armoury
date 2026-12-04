@@ -10,19 +10,26 @@ table, no digest, no approval change and no locked tests.
 ## Steps
 
 1. **Plan** (`bmad-build`, steps 1 and 2). Build writes the stock spec: intent, ACs, code map and
-   tasks. Daniel approves at CHECKPOINT 1. Linear: publish the tasks, story to In Progress.
+   tasks, an `## AC-to-test` table (one row per AC: the planned test, its level, the result) and
+   the open deferred entries for the story ("Deferred work"). Daniel approves at CHECKPOINT 1.
+   Linear: publish the tasks, story to In Progress.
 2. **ATDD, high-risk stories only** (`bmad-testarch-atdd`). A separate session writes failing
    acceptance tests from the ACs before the code, then Build resumes with the spec path.
 3. **Build** (`bmad-build`, steps 3 to 5). Write the code and its tests together. Build runs its
-   review layers on the diff, including the Acceptance Auditor, and fixes the findings. Then run
-   `mise run check` and verify the behaviour against `mise run dev`. Linear: In Review.
+   review layers on the diff, including the Acceptance Auditor, which also checks the `AC-to-test`
+   table, and fixes the findings. Then run `mise run check` and verify the behaviour against
+   `mise run dev`. Linear: In Review.
 4. **Code review, high-risk stories only** (`bmad-code-review`). A fresh session reviews the full
    story range against the ACs. Fix the findings and run `mise run check` again.
-5. **Done.** Push `develop` with `jj push --bookmark develop`, one time and without a question
-   (`jj-vcs.md` "Pushing"). Do not push during the earlier steps. When the CI `ci-gate` job is green
-   for that commit, set the story to `done` in `sprint-status.yaml` and in Linear, with an activity
-   note (CI run, review result, deferred items). Then run `mise run clean`: it keeps only the
-   latest build on the disk.
+5. **TEA test review, high-risk stories only** (`bmad-testarch-test-review`). A fresh session checks
+   that each test can fail and that the `AC-to-test` table is true. It records `test_review` in the
+   spec; on `changes-requested`, Build fixes the tests and the test review runs again.
+6. **Done.** A high-risk story runs `mise run check:codeql` and fixes each result first. Push
+   `develop` with `jj push --bookmark develop`, one time and without a question
+   (`jj-vcs.md` "Pushing"). Do not push during the earlier steps. When the CI `ci-gate` job (CodeQL
+   included) is green for that commit, set the story to `done` in `sprint-status.yaml` and in
+   Linear, with an activity note (CI run, review result, deferred items). Then run
+   `mise run clean`: it keeps only the latest build on the disk.
 
 For a story that is not high risk, the Build review layers are the story's one code review.
 Daniel can ask for `bmad-code-review`, `bmad-testarch-test-review` or `bmad-testarch-trace` on any
@@ -48,10 +55,21 @@ continue messages to a stage that waits, and stops at the end of the epic.
 
 ## Epic end
 
-When the last story of an epic is `done`, push `develop` once more with the closure record, wait
-for a green `ci-gate` and a green `codeql` run, then show Daniel the two commands that move `main`
-(`jj-vcs.md` "Epic end"). Only Daniel moves `main`, and only at an epic end. In Linear the epic
-moves to In Review; the retrospective is optional and does not block `main`.
+When the last story of an epic is `done`, the epic end runs one time (in the loop: the `trace`
+stage, on the review model):
+
+1. The loop writes `_bmad-output/implementation-artifacts/epic-<n>-unattended-decisions.md`: every
+   `Unattended:` decision and every open deferred entry of the epic, for Daniel (retro DD-2).
+   `/bmad-decisions <n>` writes it again at any time.
+2. `bmad-testarch-trace` maps each AC of the epic to its tests and CI result and writes PASS,
+   CONCERNS or FAIL to `_bmad-output/test-artifacts/traceability/epic-<n>-trace.md`, with a
+   "For Daniel" section from the decision report.
+3. Push `develop` one more time, wait for a green `ci-gate` (CodeQL included), then show Daniel the
+   commands that move `main` and tag the commit (`jj-vcs.md` "Epic end"). On FAIL or a red
+   `ci-gate`, show no commands and report the reason.
+
+Only Daniel moves `main` and pushes the tag, and only at an epic end. In Linear the epic moves to
+In Review; the retrospective is optional and does not block `main`.
 
 ## High-risk stories
 
@@ -71,6 +89,7 @@ the spec frontmatter (`risk: 'high'`).
 | `status` | Build | `draft`, `ready-for-dev`, `in-progress`, `in-review`, `done` |
 | `risk` | Build, at the plan | `high`, `normal` |
 | `code_review` | Code Review | `passed`, `changes-requested` |
+| `test_review` | TEA test review | `passed`, `changes-requested` |
 
 Code Review, `bmad-review`, every `bmad-testarch-*` workflow (ATDD included) and the Build review
 layers run on `anthropic/claude-fable-5-2`. All other work runs on `anthropic/claude-opus-5-5`. The loop waits when the agent asks a question, for example the plan
@@ -93,10 +112,10 @@ approval. `/bmad-stop` stops it. Each step also works without the loop.
 ## Gate and CI
 
 - `mise run check` is the handoff gate. It needs the Okteto context for its `api` step only.
-- CI (`ci.yml`) runs `ci:fast`, `ci:cluster` and `ci:e2e`; `ci-gate` needs all three. Run
-  `mise run check:<step>` yourself when a story changes that area, for example `check:test-db`.
-- CodeQL (`codeql.yml`) runs on pushes to `develop` and `main`, outside `ci-gate`. A story does not
-  wait for it. A CodeQL result is a defect: fix it in the next change. `ci:publish` waits for it.
+- CI (`ci.yml`) runs `ci:fast`, `ci:cluster`, `ci:codeql` and `ci:e2e`; `ci-gate` needs all four
+  (retro DD-4, SD-21). No story is `done` on a red CodeQL result. Run `mise run check:<step>`
+  yourself when a story changes that area, for example `check:test-db`; a high-risk story runs
+  `mise run check:codeql` before its push.
 - A red check is a defect to fix. Never skip a step or weaken a check to finish a story.
 
 ## Dev environment

@@ -1,8 +1,9 @@
-// The slash commands: /bmad-status, /bmad-next, /bmad-loop and /bmad-stop.
-import { detectBmadInstall, detectStoryStates, loadFlowConfig } from "./detector.ts";
+// The slash commands: /bmad-status, /bmad-next, /bmad-loop, /bmad-stop and /bmad-decisions.
+import { detectBmadInstall, detectEpicStates, detectStoryStates, loadFlowConfig, tracePath } from "./detector.ts";
 import type { CommandCtx, Ctx, Pi } from "./host.ts";
 import { launchStage, readLoopState, stopLoop } from "./loop.ts";
 import { resolvePreset } from "./policy.ts";
+import { decisionReportPath, writeDecisionReport } from "./report.ts";
 import { decideNextStep } from "./router.ts";
 import type { FlowConfig, NextStep } from "./types.ts";
 import { type LoopView, type PanelState, applyLoopUi, describeStep, projectName, shownStage } from "./ui.ts";
@@ -15,7 +16,8 @@ export function readNextStep(cwd: string, ctx: Ctx): { step: NextStep; config: F
   }
   try {
     const config = loadFlowConfig(cwd);
-    return { step: decideNextStep(detectStoryStates(cwd, config), config), config };
+    const stories = detectStoryStates(cwd, config);
+    return { step: decideNextStep(stories, config, detectEpicStates(cwd, stories)), config };
   } catch (error) {
     ctx.ui.notify(`BMAD loop: ${error instanceof Error ? error.message : String(error)}`, "error");
     return undefined;
@@ -94,7 +96,10 @@ export function registerBmadCommands(pi: Pi, cwd: string, panel: PanelState): vo
       if (config.stopAtEpicEnd && prior.active && priorEpic && priorEpic !== step.story.epic) {
         stopLoop(cwd);
         showLoop(ctx, cwd, panel, next);
-        ctx.ui.notify(`BMAD loop stopped: epic ${priorEpic} is complete. Move main (jj-vcs.md "Epic end"), then run /bmad-loop for epic ${step.story.epic}.`, "info");
+        ctx.ui.notify(
+          `BMAD loop stopped: epic ${priorEpic} is complete. Read ${tracePath(priorEpic)} and ${decisionReportPath(priorEpic)}, move main (jj-vcs.md "Epic end"), then run /bmad-loop for epic ${step.story.epic}.`,
+          "info",
+        );
         return;
       }
       const launches = prior.storyKey === step.story.key ? prior.launches + 1 : 1;
@@ -107,7 +112,28 @@ export function registerBmadCommands(pi: Pi, cwd: string, panel: PanelState): vo
         );
         return;
       }
+      if (step.stage === "trace") {
+        // The trace session reads this report, so it exists before the kickoff.
+        const report = writeDecisionReport(cwd, step.story.epic, detectStoryStates(cwd, config));
+        ctx.ui.notify(`BMAD loop: wrote ${report} for the epic end.`, "info");
+      }
       await launchStage(ctx, cwd, step, launches);
+    },
+  });
+
+  pi.registerCommand("bmad-decisions", {
+    description: "Write the unattended decisions and open deferred work of an epic to one report: /bmad-decisions <epic>",
+    handler: async (args, ctx) => {
+      const next = readNextStep(cwd, ctx);
+      if (!next) return;
+      const stories = detectStoryStates(cwd, next.config);
+      const fallback = next.step.kind === "run" ? next.step.story.epic : undefined;
+      const epic = args.trim() || fallback;
+      if (!epic || !stories.some((story) => story.epic === epic)) {
+        ctx.ui.notify(`BMAD decisions: name an epic with stories, for example /bmad-decisions 1.`, "warning");
+        return;
+      }
+      ctx.ui.notify(`BMAD decisions: wrote ${writeDecisionReport(cwd, epic, stories)}.`, "info");
     },
   });
 

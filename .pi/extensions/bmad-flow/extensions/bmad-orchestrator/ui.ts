@@ -42,7 +42,7 @@ export function describeStep(step: NextStep): string {
 
 /** The stages of a story, in lifecycle order: a normal story plans inside Build. */
 export function stagesOf(story: StoryState): Stage[] {
-  return story.highRisk ? ["plan", "atdd", "build", "review", "close"] : ["build", "close"];
+  return story.highRisk ? ["plan", "atdd", "build", "review", "test-review", "close"] : ["build", "close"];
 }
 
 function storyTitle(story: StoryState): string {
@@ -140,7 +140,9 @@ function panelLines(view: LoopView, story: StoryState | undefined, stage: Stage 
   }
   const risk: Colour = story.highRisk ? "warning" : "dim";
   lines.push(`Story ${story.id}  ${theme.bold(storyTitle(story))}  ${theme.fg(risk, story.highRisk ? "high risk" : "normal risk")}`);
-  lines.push(`Stages  ${stageLine(stagesOf(story), stage, view.loop.active, theme)}`);
+  // The epic trace runs after the close of the epic's last story.
+  const stages = stage === "trace" ? [...stagesOf(story), "trace" as const] : stagesOf(story);
+  lines.push(`Stages  ${stageLine(stages, stage, view.loop.active, theme)}`);
   lines.push(factsLine(view, theme));
   const hint = hintLine(view, theme);
   if (hint) lines.push(hint);

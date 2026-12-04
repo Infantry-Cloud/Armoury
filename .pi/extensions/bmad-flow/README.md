@@ -21,6 +21,7 @@ repository root. Do not run `pi install` for this extension: the recipe launch r
 | `/bmad-next` | Shows the next stage, its model and its kickoff message. It starts nothing. |
 | `/bmad-status` | Shows or hides the loop panel while the loop is off. One line names the loop state, the next stage and the modules. |
 | `/bmad-stop` | Stops the loop. The current session continues. |
+| `/bmad-decisions <epic>` | Writes `epic-<n>-unattended-decisions.md`: every `Unattended:` decision and every open deferred entry of the epic. |
 
 ## What the UI shows
 
@@ -35,18 +36,25 @@ repository root. Do not run `pi install` for this extension: the recipe launch r
 ## Stages
 
 The loop reads `sprint-status.yaml` and the frontmatter of `spec-<story_key>.md`. It takes the first
-story that is not `done`.
+story that is not `done`. Before the first story of a later epic, it runs the epic `trace` stage for
+each epic whose stories are all `done`, unless the trace report exists or the epic is `done`.
 
 | Spec status | Normal story | High-risk story |
 | --- | --- | --- |
 | no spec, or `draft` | `build` (`bmad-build` plans, then implements) | `plan` (`bmad-build`, stops after the plan) |
 | `ready-for-dev` | `build` | `atdd` (`bmad-testarch-atdd`), then `build` |
 | `in-progress`, `in-review` | `build` | `build` |
-| `done` | `close` | `review` (`bmad-code-review`) until `code_review: 'passed'`, then `close` |
+| `done` | `close` | `review` (`bmad-code-review`) until `code_review: 'passed'`, then `test-review` (`bmad-testarch-test-review`) until `test_review: 'passed'`, then `close` |
 
-The `close` stage pushes the story, reads the `ci-gate` result, and sets the story to `done` in
-sprint status and in Linear. The push rules are in `_bmad/custom/jj-vcs.md` ("Pushing"), not in
-this extension.
+The `close` stage pushes the story, reads the `ci-gate` result (CodeQL included), and sets the
+story to `done` in sprint status and in Linear. A high-risk story also runs `mise run check:codeql`
+before the push. The push rules are in `_bmad/custom/jj-vcs.md` ("Pushing"), not in this extension.
+
+The `trace` stage (`bmad-testarch-trace`) writes
+`_bmad-output/test-artifacts/traceability/epic-<n>-trace.md`. Before its kickoff, the loop writes
+`_bmad-output/implementation-artifacts/epic-<n>-unattended-decisions.md` (retro DD-2). The trace
+stage then does the epic end steps: one push of `develop`, a green `ci-gate`, and the `main` and tag
+commands for Daniel. The loop stops after it, at the epic end.
 
 A story is high risk when `flow.json` lists its ID or its spec frontmatter has `risk: 'high'`.
 
@@ -66,7 +74,7 @@ The loop stops after `maxLaunchesPerStory` stage sessions for one story.
 
 | Stage | Model |
 | --- | --- |
-| `review`, `atdd` | `anthropic/claude-fable-5-2` |
+| `review`, `test-review`, `atdd`, `trace` | `anthropic/claude-fable-5-2` |
 | `plan`, `build`, `close` | `anthropic/claude-opus-5-5` |
 
 The defaults are in `extensions/bmad-orchestrator/policy.ts`. Both models must be in the `models`

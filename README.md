@@ -76,8 +76,8 @@ GitHub Actions only installs mise and runs one task per job (`.github/workflows/
   `main` ruleset; no job compares them.
   A fork pull request therefore never passes `ci-gate`: a maintainer pushes its commits to a
   branch of this repository to run the cluster tiers.
-- `codeql.yml`: `ci:codeql` on pushes to `develop` and `main` only, outside `ci-gate`, so a story
-  does not wait for it. A CodeQL result is a defect: fix it in the next change.
+- `ci.yml` also runs `codeql` (`ci:codeql`, ARC) in parallel with `cluster` and `e2e`, and
+  `ci-gate` needs it (SD-21): no story is done on a red CodeQL result.
 - `build.yml`: `ci:build` on every push (images with `okteto build`, chart with `helm package`);
   `ci:publish` on `main` waits until `ci.yml` passed for the same commit, then copies both images
   by digest to `ghcr.io/<owner>/armoury-control-plane` and `ghcr.io/<owner>/armoury-agent`.

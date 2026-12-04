@@ -38,7 +38,7 @@ const api = process.env.GITHUB_API_URL ?? 'https://api.github.com';
 const pollMs = Number(process.env.ARMOURY_CI_POLL_SECONDS ?? 30) * 1000;
 const deadline = Date.now() + Number(process.env.ARMOURY_CI_WAIT_MINUTES ?? 60) * 60_000;
 const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' };
-// ci-gate is what the main ruleset requires; codeql runs outside it (codeql.yml, SD-19).
+// ci-gate is what the main ruleset requires and includes codeql (SD-21); the codeql check is kept as a second guard.
 for (const name of ['ci-gate', 'codeql']) {
 	const url = `${api}/repos/${repo}/commits/${sha}/check-runs?check_name=${name}&app_id=15368&filter=all&per_page=100`;
 	for (;;) {

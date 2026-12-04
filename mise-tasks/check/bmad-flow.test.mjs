@@ -6,7 +6,8 @@ import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 
 const EXT = '../../.pi/extensions/bmad-flow/extensions/bmad-orchestrator';
-const { detectStoryStates, loadFlowConfig } = await import(`${EXT}/detector.ts`);
+const { detectEpicStates, detectStoryStates, loadFlowConfig } = await import(`${EXT}/detector.ts`);
+const { buildDecisionReport } = await import(`${EXT}/report.ts`);
 const { decideNextStep } = await import(`${EXT}/router.ts`);
 const { DEFAULT_PRESETS } = await import(`${EXT}/policy.ts`);
 const { default: extension } = await import(`${EXT}/index.ts`);
@@ -42,7 +43,8 @@ function spec(root, key, fields) {
 
 function next(root) {
 	const config = loadFlowConfig(root);
-	return decideNextStep(detectStoryStates(root, config), config);
+	const stories = detectStoryStates(root, config);
+	return decideNextStep(stories, config, detectEpicStates(root, stories));
 }
 
 test('the router picks the lifecycle stage and its skill from the sprint status and the spec', (t) => {
@@ -58,7 +60,9 @@ test('the router picks the lifecycle stage and its skill from the sprint status 
 		[{ [NORMAL]: 'review' }, { [NORMAL]: { status: 'done' } }, [], 'close', 'BMAD loop, story 1.5'],
 		[{ [RISKY]: 'review' }, { [RISKY]: { status: 'done' } }, [RISKY], 'review', `/skill:bmad-code-review ${SPEC_DIR}/spec-${RISKY}.md`],
 		[{ [RISKY]: 'review' }, { [RISKY]: { status: 'done', code_review: 'changes-requested' } }, [RISKY], 'review', '/skill:bmad-code-review'],
-		[{ [RISKY]: 'review' }, { [RISKY]: { status: 'done', code_review: 'passed' } }, [RISKY], 'close', 'BMAD loop, story 1.3'],
+		[{ [RISKY]: 'review' }, { [RISKY]: { status: 'done', code_review: 'passed' } }, [RISKY], 'test-review', `/skill:bmad-testarch-test-review ${SPEC_DIR}/spec-${RISKY}.md`],
+		[{ [RISKY]: 'review' }, { [RISKY]: { status: 'done', code_review: 'passed', test_review: 'changes-requested' } }, [RISKY], 'test-review', '/skill:bmad-testarch-test-review'],
+		[{ [RISKY]: 'review' }, { [RISKY]: { status: 'done', code_review: 'passed', test_review: 'passed' } }, [RISKY], 'close', 'BMAD loop, story 1.3'],
 		// The spec can mark a story high risk that flow.json does not list.
 		[{ [NORMAL]: 'review' }, { [NORMAL]: { status: 'done', risk: 'high' } }, [], 'review', '/skill:bmad-code-review'],
 		// A done story is skipped: the next story in sprint order is the target.
@@ -73,7 +77,14 @@ test('the router picks the lifecycle stage and its skill from the sprint status 
 	const close = next(project(t, { stories: { [NORMAL]: 'review' }, specs: { [NORMAL]: { status: 'done' } } }));
 	assert.match(close.prompt, /^1\. .*run `mise run e2e` against it .*readyz/m, 'the close stage checks the dev deployment before the push');
 	assert.match(close.prompt, /^5\. Run `mise run clean`/m, 'the close stage keeps only the latest build');
-	assert.equal(next(project(t, { stories: { [NORMAL]: 'done' } })).kind, 'stop');
+	assert.match(close.prompt, /`ci-gate` includes CodeQL/);
+	assert.doesNotMatch(close.prompt, /check:codeql/, 'a normal story relies on CI for CodeQL');
+	const riskyClose = next(project(t, { stories: { [RISKY]: 'review' }, specs: { [RISKY]: { status: 'done', code_review: 'passed', test_review: 'passed' } }, atdd: [RISKY] }));
+	assert.match(riskyClose.prompt, /high risk: also run `mise run check:codeql` .* before the push/);
+	const finished = project(t, { stories: { [NORMAL]: 'done' } });
+	assert.equal(next(finished).stage, 'trace', 'the last epic still gets its trace');
+	write(finished, '_bmad-output/test-artifacts/traceability/epic-1-trace.md', '# Trace\n');
+	assert.equal(next(finished).kind, 'stop');
 	assert.match(next(project(t, { stories: { [NORMAL]: 'review' }, specs: { [NORMAL]: { status: 'odd' } } })).reason, /unknown spec status 'odd'/);
 });
 
@@ -150,14 +161,22 @@ test('the loop starts Code Review with the review model, waits while the stage i
 	await pi.handlers.agent_settled({}, stubCtx('stage-1', { model: FABLE }));
 	assert.deepEqual(pi.sent, [['/bmad-loop', { expandPromptTemplates: true }]]);
 	await pi.commands['bmad-loop']('', stubCtx('stage-1', { model: FABLE, nextFile: 'stage-2', kickoffs }));
-	assert.ok(kickoffs[1][0].startsWith('BMAD loop, story 1.3'), kickoffs[1][0]);
-	assert.match(kickoffs[1][0], /jj-vcs\.md \("Pushing"\)/);
-	await pi.handlers.input({ source: 'extension', text: kickoffs[1][0] }, stubCtx('stage-2', { model: FABLE }));
-	assert.deepEqual([pi.models.at(-1), state().stage, state().launches], ['anthropic/claude-opus-5-5', 'close', 2]);
+	assert.ok(kickoffs[1][0].startsWith('/skill:bmad-testarch-test-review'), kickoffs[1][0]);
+	await pi.handlers.input({ source: 'extension', text: kickoffs[1][0] }, stubCtx('stage-2', { model: OPUS }));
+	assert.deepEqual([pi.models.at(-1), state().stage, state().launches], ['anthropic/claude-fable-5-2', 'test-review', 2]);
+
+	// The test review passes: the close stage runs on the work model.
+	spec(root, RISKY, { status: 'done', code_review: 'passed', test_review: 'passed' });
+	await pi.handlers.agent_settled({}, stubCtx('stage-2', { model: FABLE }));
+	await pi.commands['bmad-loop']('', stubCtx('stage-2', { model: FABLE, nextFile: 'stage-3', kickoffs }));
+	assert.ok(kickoffs[2][0].startsWith('BMAD loop, story 1.3'), kickoffs[2][0]);
+	assert.match(kickoffs[2][0], /jj-vcs\.md \("Pushing"\)/);
+	await pi.handlers.input({ source: 'extension', text: kickoffs[2][0] }, stubCtx('stage-3', { model: FABLE }));
+	assert.deepEqual([pi.models.at(-1), state().stage, state().launches], ['anthropic/claude-opus-5-5', 'close', 3]);
 
 	// An aborted run stops the loop and starts nothing.
-	await pi.handlers.agent_settled({ aborted: true }, stubCtx('stage-2'));
-	assert.deepEqual([state().active, pi.sent.length], [false, 1]);
+	await pi.handlers.agent_settled({ aborted: true }, stubCtx('stage-3'));
+	assert.deepEqual([state().active, pi.sent.length], [false, 2]);
 });
 
 test('the review and TestArch stages use the review model; the other stages use the work model', () => {
@@ -168,7 +187,9 @@ test('the review and TestArch stages use the review model; the other stages use 
 			atdd: 'anthropic/claude-fable-5-2',
 			build: 'anthropic/claude-opus-5-5',
 			review: 'anthropic/claude-fable-5-2',
+			'test-review': 'anthropic/claude-fable-5-2',
 			close: 'anthropic/claude-opus-5-5',
+			trace: 'anthropic/claude-fable-5-2',
 		},
 	);
 });
@@ -250,7 +271,73 @@ test('an unattended loop blocks questions, sends continue messages, and stops at
 	// After the last story of epic 1 closes, the next story is in epic 2: the loop stops.
 	await pi.commands['bmad-loop']('', stubCtx('main', { nextFile: 'stage-2', kickoffs }));
 	write(root, `${SPEC_DIR}/sprint-status.yaml`, `story_location: ${SPEC_DIR}\ndevelopment_status:\n  ${NORMAL}: done\n  ${other}: backlog\n`);
+	write(root, '_bmad-output/test-artifacts/traceability/epic-1-trace.md', '# Trace\n');
 	await pi.commands['bmad-loop']('', stubCtx('stage-2', { nextFile: 'stage-3', kickoffs, notes }));
 	assert.deepEqual([kickoffs.length, state().active], [2, false]);
 	assert.match(notes.at(-1)[1], /epic 1 is complete/);
+});
+
+test('the epic trace runs after the last story of an epic, writes the decision report, and the loop stops after it', async (t) => {
+	const last = '1-9-guards';
+	const later = '2-1-ledger';
+	const root = project(t, {
+		stories: { [NORMAL]: 'done', [last]: 'done', [later]: 'backlog' },
+		specs: {
+			[NORMAL]: { title: 'Story 1.5: Design tokens', status: 'done' },
+			[last]: { title: 'Story 1.9: Guards', status: 'done' },
+		},
+		flow: { unattended: true },
+	});
+	write(root, `${SPEC_DIR}/spec-${last}.md`, "---\ntitle: 'Story 1.9: Guards'\nstatus: 'done'\n---\n\n## Spec Change Log\n\n- 2026-12-04 -- Unattended: plan approved.\n- 2026-12-04 -- Build done.\n");
+
+	const step = next(root);
+	assert.deepEqual([step.kind, step.stage, step.story.key], ['run', 'trace', last]);
+	assert.ok(step.prompt.startsWith('/skill:bmad-testarch-trace epic 1'), step.prompt);
+	assert.match(step.prompt, /_bmad-output\/test-artifacts\/traceability\/epic-1-trace\.md/);
+	assert.match(step.prompt, /epic-1-unattended-decisions\.md/);
+
+	// The loop writes the report before the trace kickoff, then stops when the next story is in epic 2.
+	const origin = process.cwd();
+	process.chdir(root);
+	t.after(() => process.chdir(origin));
+	const pi = stubPi();
+	extension(pi);
+	const kickoffs = [];
+	const notes = [];
+	await pi.commands['bmad-loop']('', stubCtx('main', { nextFile: 'trace', kickoffs, notes }));
+	const report = readFileSync(join(root, `${SPEC_DIR}/epic-1-unattended-decisions.md`), 'utf8');
+	assert.match(report, /### Story 1\.9: Guards\n\nSpec: `.*spec-1-9-guards\.md`\n\n- 2026-12-04 -- Unattended: plan approved\./);
+	assert.doesNotMatch(report, /Build done/);
+	assert.ok(kickoffs[0][0].startsWith('/skill:bmad-testarch-trace'), kickoffs[0][0]);
+
+	write(root, '_bmad-output/test-artifacts/traceability/epic-1-trace.md', '# Trace\n\nPASS\n');
+	assert.deepEqual([next(root).stage, next(root).story.key], ['build', later]);
+	await pi.commands['bmad-loop']('', stubCtx('trace', { nextFile: 'later', kickoffs, notes }));
+	assert.equal(kickoffs.length, 1, 'no stage of epic 2 starts');
+	assert.match(notes.at(-1)[1], /epic 1 is complete\. Read .*epic-1-trace\.md and .*epic-1-unattended-decisions\.md/);
+
+	// An epic that the retrospective marked done needs no trace.
+	const closed = project(t, { stories: { [last]: 'done', [later]: 'backlog' } });
+	write(closed, `${SPEC_DIR}/sprint-status.yaml`, `story_location: ${SPEC_DIR}\ndevelopment_status:\n  epic-1: done\n  ${last}: done\n  ${later}: backlog\n`);
+	assert.equal(next(closed).story.key, later);
+});
+
+test('the decision report lists the unattended decisions and the open deferred entries of one epic', (t) => {
+	const root = project(t, { stories: { [RISKY]: 'done', '2-1-ledger': 'backlog' } });
+	write(root, `${SPEC_DIR}/spec-${RISKY}.md`, "---\ntitle: 'Story 1.3: Sign in'\nstatus: 'done'\n---\n\n- 2026-12-04 -- Unattended: kept the full spec.\n| 6 | Rotation | medium | defer | Real. Unattended: deferred | x |\n");
+	write(root, `${SPEC_DIR}/deferred-work.md`, [
+		'# Deferred work', '',
+		'## DW-01: Open from 1.3', '', '- Status: open', '- Owner: AI-5', '- Source: Story 1.3, code review (2026-12-04)', '- Severity: medium', '',
+		'## DW-02: Resolved from 1.3', '', '- Status: resolved', '- Owner: Story 1.3', '- Source: Story 1.3, Build review (2026-12-04)', '- Severity: low', '',
+		'## DW-03: Open from 2.1', '', '- Status: open', '- Owner: Story 2.2', '- Source: Story 2.1, closure (2026-12-05)', '- Severity: low', '',
+	].join('\n'));
+	const config = loadFlowConfig(root);
+	const report = buildDecisionReport(root, '1', detectStoryStates(root, config), new Date('2026-12-04T12:00:00Z'));
+	assert.match(report, /^# Epic 1: unattended decisions and open deferred work$/m);
+	assert.match(report, /on 2026-12-04/);
+	assert.match(report, /^- 2026-12-04 -- Unattended: kept the full spec\.$/m);
+	assert.match(report, /^- 6 · Rotation · medium · defer · Real\. Unattended: deferred · x$/m, 'a triage row becomes one line');
+	assert.match(report, /^\| DW-01 \| medium \| AI-5 \| Open from 1\.3 \|$/m);
+	assert.doesNotMatch(report, /DW-02|DW-03/, 'only open entries from this epic');
+	assert.match(report, /Totals: 2 unattended decisions in 1 stories; 1 open deferred entries\./);
 });

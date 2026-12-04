@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { loadSprintStatus, resolveSprintStatusPath, resolveStoryLocation } from "./sprint.ts";
-import type { BmadInstallState, BmadPaths, FlowConfig, StoryState } from "./types.ts";
+import type { BmadInstallState, BmadPaths, EpicState, FlowConfig, StoryState } from "./types.ts";
 
 const DEFAULT_CONFIG: FlowConfig = {
   highRiskStories: [],
@@ -91,6 +91,25 @@ export function detectStoryStates(cwd: string, config: FlowConfig): StoryState[]
       highRisk: config.highRiskStories.includes(id) || fields.risk === "high",
       atddDone: existsSync(join(paths.teaArtifactsDir, `atdd-checklist-${key}.md`)),
       codeReview: fields.code_review,
+      testReview: fields.test_review,
     };
   });
+}
+
+/** The project-relative path of an epic's trace report (bmad-testarch-trace at the epic end). */
+export function tracePath(epic: string): string {
+  return join("_bmad-output", "test-artifacts", "traceability", `epic-${epic}-trace.md`);
+}
+
+/** Every epic that has stories in sprint-status.yaml, with its status and whether its trace exists. */
+export function detectEpicStates(cwd: string, stories: StoryState[]): EpicState[] {
+  const paths = getBmadPaths(cwd);
+  const sprint = loadSprintStatus(resolveSprintStatusPath(paths.sprintStatusPath));
+  const epics = [...new Set(stories.map((story) => story.epic))];
+  return epics.map((epic) => ({
+    epic,
+    status: sprint?.developmentStatus[`epic-${epic}`],
+    tracePath: tracePath(epic),
+    traced: existsSync(join(cwd, tracePath(epic))),
+  }));
 }

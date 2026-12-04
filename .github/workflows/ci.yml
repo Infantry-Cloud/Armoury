@@ -2,7 +2,7 @@
 # Fork pull requests get only the hosted `fast` tier; ARC jobs run for pushes and same-repo PRs (D13).
 # Pushes run only for develop: a pull request already runs CI for its branch, and main moves only to
 # a commit whose ci-gate already passed (main ruleset), so a main run would repeat it (SD-17).
-# CodeQL is in codeql.yml (pushes to develop and main), outside ci-gate (SD-19).
+# CodeQL is a job here again and ci-gate needs it (SD-21, which reverses SD-19).
 name: ci
 
 on:
@@ -54,10 +54,25 @@ jobs:
           cache: false
       - run: mise run ci:e2e
 
+  # The slowest job (about 15 min), on its own ARC runner so it overlaps cluster and e2e.
+  codeql:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: armoury-arc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        with:
+          version: 2026.11.8
+          # ARC runners keep tools in MISE_DATA_DIR on the shared cache volume (GitOps devops/arc).
+          cache: false
+      - run: mise run ci:codeql
+
   # Always runs (never skipped), so a ruleset can require it; fails unless every job succeeded.
   ci-gate:
     if: always()
-    needs: [fast, cluster, e2e]
+    needs: [fast, cluster, codeql, e2e]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

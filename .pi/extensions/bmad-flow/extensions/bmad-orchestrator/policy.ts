@@ -22,7 +22,9 @@ export const DEFAULT_PRESETS: Record<Stage, PresetConfig> = {
   atdd: REVIEW,
   build: WORK,
   review: REVIEW,
+  "test-review": REVIEW,
   close: WORK,
+  trace: REVIEW,
 };
 
 function loadPolicyConfig(cwd: string): ModelPolicyConfig | undefined {
