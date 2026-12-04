@@ -112,6 +112,7 @@ context:
 - 2026-12-04 -- Review patch: the lime map and all-clear jobs are anchored to `lib/exposure/`, `routes/(app)/exposure/` and `lib/design/` paths (the frozen `*Map*.svelte` wording also matched `KeyboardMap.svelte`). The sign-in lime count moved to `routes/sign-in/view.test.ts`.
 - 2026-12-04 -- Verification after the review patches: `mise run check` exit 0 (`check: all steps passed`; Vitest 406 passed in 22 files; svelte-check clean). The patches change tests, guard rules and docs only, so the earlier `mise run e2e` result (40 passed) still covers the shipped `Overlay`, `Palette` and layout code.
 - 2026-12-04 -- Linear: INF-181 to INF-185 and INF-97 moved to In Review, each with an activity note (cycle `yxyznkmm`). Spec `done` and sprint status `review`; the loop close stage pushes `develop` and closes the story after a green `ci-gate`.
+- 2026-12-04 -- Closed (change `korzurmu`): CI run 47335848167 green for `a94d510f`; sprint status and Linear INF-97 with INF-181 to INF-185 set to `done`. CodeQL run 47335848050 is red with the 25 known Story 1.3/1.4 results only. Last Epic 1 story: `epic-1` `done` locally, INF-13 In Review; the `main` move is blocked by CodeQL. See "Closure".
 
 ## Review Triage Log
 
@@ -139,6 +140,18 @@ Build review, iteration 0 (layers: blind hunter BH, edge-case hunter EC, verific
 | 18 | `AGENTS.md` does not name `web/README.md` (BH) | low | defer | The fix edits an agent-context file; recorded in `deferred-work.md`. |
 | 19 | No reported sample for `ui/drawer`, `ui/sonner`, `spin-in`, `animate-[…]`; few near-miss clean samples (AA) | low | patch | Samples added with the rule changes. |
 | 20 | `limeFills` would count a `bg-lime` selected map node as an action (AA) | maybe-false | reject | Only if the node uses an HTML `bg-lime` fill; an SVG node uses `fill-lime`, which the count ignores. Settle in the Exposure map story. |
+
+### Closure (2026-12-04)
+
+Closed under `_bmad/custom/story-lifecycle.md` step 5, in the unattended loop (change `korzurmu`).
+
+- Review: Build review layers (20 findings: 13 patched, 6 rejected, 1 deferred to `deferred-work.md`). Risk `normal`, so no separate Code Review. No required finding is open.
+- Local gate: `mise run check` exit 0 on the final patch `a94d510f` (2026-12-04, close stage; `check: all steps passed`).
+- Push: `jj push --bookmark develop` moved `develop` forward from `bdb632e4` to `a94d510f` (with the Story 1.8 closure record `nnnqxnww` and the Story 1.9 plan `otmrqsyl`); the pre-push fast checks passed (40 of 40).
+- CI: run 47335848167 on `develop` commit `a94d510f26ef`: `fast`, `cluster`, `e2e` and `ci-gate` succeeded (2026-12-04T12:50Z). https://github.com/Infantry-Cloud/Armoury/actions/runs/47335848167
+- CodeQL: run 47335848050 failed with 25 results, all the known Story 1.3/1.4 Rust results in `control-plane/src/auth`, `httpapi/tests.rs` and `control-plane/tests` (`deferred-work.md`). Story 1.9 changes only `web/` and adds no result. CodeQL is outside `ci-gate`, so the story does not wait; the red run blocks the Epic 1 `main` move.
+- Linear: INF-97 and INF-181 to INF-185 moved to Done, each with an activity note (cycle `a94d510f`).
+- Epic end: Story 1.9 is the last Epic 1 story. `epic-1` is `done` in sprint status and INF-13 moved to In Review with an activity note. The closure record goes out with one more `develop` push; `main` stays put until a green `codeql` run.
 
 ## Design Notes
 

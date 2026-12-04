@@ -177,3 +177,9 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-9-banned-pattern-guards.md`
   summary: The repository layout block in `AGENTS.md` does not name the new frontend guide `web/README.md`, so an agent may miss the banned-pattern list (low).
   evidence: Build review finding (Story 1.9); the fix edits an agent-context file, which the Build triage rules defer.
+
+## Deferred from: closure of spec-1-9-banned-pattern-guards.md (2026-12-04)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-9-banned-pattern-guards.md`
+  summary: CodeQL is still red on `develop` (25 results), so the Epic 1 end (the `main` move) is blocked. All 25 are the known Story 1.3/1.4 Rust results (see the Story 1.4 closure entry). Story 1.9 adds no result. Fix them, or dismiss each with a reasoned `query-filters` entry, before `main` moves (high).
+  evidence: Run 47335848050 (`a94d510f`) fails in `mise run ci:codeql` with `codeql: 25 result(s)`: `rust/hard-coded-cryptographic-value` at `auth/api.rs:172`, `auth/mod.rs:356,374-378,383,385-388` and `httpapi/tests.rs:39`; `rust/cleartext-logging` at `auth/mod.rs:391`, `tests/blackbox/mod.rs:320`, `tests/blackbox/auth.rs:98,99` and `tests/oidc_sessions.rs`; `rust/weak-sensitive-data-hashing` at `auth/mod.rs:167`. No JavaScript result.
