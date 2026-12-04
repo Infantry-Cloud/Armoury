@@ -1317,7 +1317,7 @@
         "story:1:1.5"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "e5c9683d-0ae3-47c3-aef0-8616c4fc8765",
@@ -1350,7 +1350,8 @@
         "source_id": "1.6",
         "source_title": "App shell, sidebar navigation and the empty Home page",
         "source_digest": "sha256:6796bb67b4fc8285"
-      }
+      },
+      "remote_status": "in-progress"
     },
     {
       "key": "story:1:1.7",
@@ -6987,6 +6988,198 @@
         }
       ],
       "remote_status": "done"
+    },
+    {
+      "key": "task:story:1:1.6:t1",
+      "kind": "task",
+      "title": "Task T1: svelte-query, bits-ui and the shadcn dropdown menu and skeleton",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:1:1.6",
+      "after": [],
+      "done_when": "Story 1.6 AC-1, AC-5, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "2dd0a7ca-267f-48b6-ae45-92aebbd7923b",
+        "identifier": "INF-157",
+        "url": "https://linear.app/infantry-cloud/issue/INF-157"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.6:t2",
+      "kind": "task",
+      "title": "Task T2: Envelope message for API errors",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:1:1.6",
+      "after": [],
+      "done_when": "Story 1.6 AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "a497f232-c38f-426f-ab87-5a24287d9c10",
+        "identifier": "INF-158",
+        "url": "https://linear.app/infantry-cloud/issue/INF-158"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.6:t3",
+      "kind": "task",
+      "title": "Task T3: Preferences through svelte-query in the root layout",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:1:1.6",
+      "after": [],
+      "done_when": "Story 1.6 AC-3, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "c67520d9-04aa-43d2-978b-d0a88fe3b440",
+        "identifier": "INF-159",
+        "url": "https://linear.app/infantry-cloud/issue/INF-159"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.6:t4",
+      "kind": "task",
+      "title": "Task T4: Sidebar, user menu, surface layout and the loading and error pattern",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:1:1.6",
+      "after": [],
+      "done_when": "Story 1.6 AC-1, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "10a8f62f-b539-4c59-845e-ebb2485fa52c",
+        "identifier": "INF-160",
+        "url": "https://linear.app/infantry-cloud/issue/INF-160"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.6:t5",
+      "kind": "task",
+      "title": "Task T5: Shell wiring and the empty surfaces with Home",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:1:1.6",
+      "after": [],
+      "done_when": "Story 1.6 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "a891a2a9-2169-43ce-9fa1-aee05f56c439",
+        "identifier": "INF-161",
+        "url": "https://linear.app/infantry-cloud/issue/INF-161"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.6:t6",
+      "kind": "task",
+      "title": "Task T6: Settings panel list, Personal and Access",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:1:1.6",
+      "after": [],
+      "done_when": "Story 1.6 AC-3, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "d153f782-91e2-49d4-8ac1-4855a10bedc6",
+        "identifier": "INF-162",
+        "url": "https://linear.app/infantry-cloud/issue/INF-162"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.6:t7",
+      "kind": "task",
+      "title": "Task T7: Component tests for every surface, the auditor included",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:1:1.6",
+      "after": [],
+      "done_when": "Story 1.6 AC-1, AC-4, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "2e0b243b-4d6f-43c0-8626-0b2b5e6b72bf",
+        "identifier": "INF-163",
+        "url": "https://linear.app/infantry-cloud/issue/INF-163"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.6:t8",
+      "kind": "task",
+      "title": "Task T8: Shell end-to-end test",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:1:1.6",
+      "after": [],
+      "done_when": "Story 1.6 AC-1, AC-3, AC-4, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "570f54f7-a505-405f-89d3-e52572110c06",
+        "identifier": "INF-164",
+        "url": "https://linear.app/infantry-cloud/issue/INF-164"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
     }
   ],
   "workspace": {
