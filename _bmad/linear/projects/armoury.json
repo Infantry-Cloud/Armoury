@@ -1384,7 +1384,7 @@
         "story:1:1.6"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "42d5e0d5-6327-4d7e-ad9d-d585735c2453",
@@ -1417,7 +1417,8 @@
         "source_id": "1.7",
         "source_title": "Accessibility, message catalogue and responsive baseline",
         "source_digest": "sha256:d20e2b7263d27606"
-      }
+      },
+      "remote_status": "in-progress"
     },
     {
       "key": "story:1:1.8",
@@ -7341,6 +7342,198 @@
         }
       ],
       "remote_status": "done"
+    },
+    {
+      "key": "task:story:1:1.7:t1",
+      "kind": "task",
+      "title": "Task T1: axe for Playwright and the shadcn tooltip",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:1:1.7",
+      "after": [],
+      "done_when": "Story 1.7 AC-1, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "9a52f425-0842-4af5-9198-d548192fc456",
+        "identifier": "INF-165",
+        "url": "https://linear.app/infantry-cloud/issue/INF-165"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.7:t2",
+      "kind": "task",
+      "title": "Task T2: The message catalogue, glossary and review statuses",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:1:1.7",
+      "after": [],
+      "done_when": "Story 1.7 AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "f3fbb448-0339-4d84-a6ba-d2d1e08dab83",
+        "identifier": "INF-166",
+        "url": "https://linear.app/infantry-cloud/issue/INF-166"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.7:t3",
+      "kind": "task",
+      "title": "Task T3: The hard-coded string guard",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:1:1.7",
+      "after": [],
+      "done_when": "Story 1.7 AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "fbb49dc0-af52-45af-8a08-22eb0ac1c504",
+        "identifier": "INF-167",
+        "url": "https://linear.app/infantry-cloud/issue/INF-167"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.7:t4",
+      "kind": "task",
+      "title": "Task T4: Every component reads its copy from the catalogue",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:1:1.7",
+      "after": [],
+      "done_when": "Story 1.7 AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "de6cd0c4-07ec-4f48-8ef7-92bfa06aca62",
+        "identifier": "INF-168",
+        "url": "https://linear.app/infantry-cloud/issue/INF-168"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.7:t5",
+      "kind": "task",
+      "title": "Task T5: One global motion setting and its guard",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:1:1.7",
+      "after": [],
+      "done_when": "Story 1.7 AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "24843b36-763f-4fcc-ad1b-b3affbed2017",
+        "identifier": "INF-169",
+        "url": "https://linear.app/infantry-cloud/issue/INF-169"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.7:t6",
+      "kind": "task",
+      "title": "Task T6: The polite live region for surface changes",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:1:1.7",
+      "after": [],
+      "done_when": "Story 1.7 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "f1de9b51-2af0-4c89-a89f-d5947cc3373d",
+        "identifier": "INF-170",
+        "url": "https://linear.app/infantry-cloud/issue/INF-170"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.7:t7",
+      "kind": "task",
+      "title": "Task T7: The icon rail and the stacked layout with Back",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:1:1.7",
+      "after": [],
+      "done_when": "Story 1.7 AC-2, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "e4f0a971-c554-431e-a3f9-6053fc44190b",
+        "identifier": "INF-171",
+        "url": "https://linear.app/infantry-cloud/issue/INF-171"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.7:t8",
+      "kind": "task",
+      "title": "Task T8: The accessibility end-to-end test for every shell route",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:1:1.7",
+      "after": [],
+      "done_when": "Story 1.7 AC-1, AC-2, AC-3, AC-4, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "68a28516-4f67-46c8-aee3-4da8bc4dc8a3",
+        "identifier": "INF-172",
+        "url": "https://linear.app/infantry-cloud/issue/INF-172"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
     }
   ],
   "workspace": {
