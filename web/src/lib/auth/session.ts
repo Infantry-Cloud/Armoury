@@ -1,11 +1,11 @@
 // Session client: sign in, sign out, the current user and the sign-in options. The session cookie is httpOnly, so no token passes through here.
 import createClient from 'openapi-fetch';
 import type { components, paths } from '$lib/api/schema';
+import { NO_ANSWER } from '$lib/envelope';
 
 export type User = components['schemas']['User'];
 type Fetch = typeof fetch;
 
-const NO_ANSWER = 'The server did not answer. Try again.';
 const INVALID_BODY = 'Enter a username and a password.';
 const SERVER_FAILED = 'The server could not sign you in. Try again.';
 const NO_COOKIE =

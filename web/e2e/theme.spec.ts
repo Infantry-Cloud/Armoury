@@ -30,7 +30,7 @@ async function signedIn(
 	await page.getByLabel('Username').fill(admin.username);
 	await page.getByLabel('Password').fill(admin.password);
 	await page.getByRole('button', { name: 'Sign in' }).click();
-	await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+	await expect(page.getByRole('button', { name: admin.username })).toBeVisible();
 	return page;
 }
 
@@ -78,8 +78,12 @@ test('the theme is Light under an OS dark scheme and a saved Dark follows the us
 	let second: BrowserContext | undefined;
 	try {
 		await api.save({ ...before, theme: 'light' });
-		await first.reload();
-		await expect(first.getByRole('button', { name: 'Sign out' })).toBeVisible();
+		// Light is also the theme before the preferences answer, so the check waits for that answer.
+		await Promise.all([
+			first.waitForResponse((response) => response.url().endsWith(PREFERENCES)),
+			first.reload()
+		]);
+		await expect(first.getByRole('navigation', { name: 'Main' })).toBeVisible();
 		await expect(first.locator('html')).not.toHaveClass(/\bdark\b/);
 		expect(await canvas(first)).toBe(LIGHT_CANVAS);
 
@@ -117,7 +121,8 @@ test('the theme is Light under an OS dark scheme and a saved Dark follows the us
 		expect(await canvas(other)).toBe(DARK_CANVAS);
 
 		// Signing out of that browser returns its sign-in page to Light.
-		await other.getByRole('button', { name: 'Sign out' }).click();
+		await other.getByRole('button', { name: bootstrapAdmin().username }).click();
+		await other.getByRole('menuitem', { name: 'Sign out' }).click();
 		await expect(other).toHaveURL(/\/sign-in$/);
 		await expect(other.locator('html')).not.toHaveClass(/\bdark\b/);
 		expect(await canvas(other)).toBe(LIGHT_CANVAS);

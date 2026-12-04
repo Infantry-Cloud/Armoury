@@ -33,9 +33,9 @@ test('the bootstrap admin signs in and signs out', async ({ page, context, reque
 	await expect(page).toHaveURL(/\/sign-in$/);
 	await signIn(page, admin.username, admin.password);
 	await expect(page).toHaveURL(/\/$/);
-	await expect(page).toHaveTitle('Armoury');
-	await expect(page.getByText(admin.username).first()).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+	await expect(page).toHaveTitle('Home · Armoury');
+	const userMenu = page.getByRole('button', { name: admin.username });
+	await expect(userMenu).toBeVisible();
 
 	const cookies = (await context.cookies()).filter((cookie) => cookie.name === COOKIE);
 	expect(cookies).toHaveLength(1);
@@ -57,7 +57,8 @@ test('the bootstrap admin signs in and signs out', async ({ page, context, reque
 	expect(user.status()).toBe(200);
 	expect(await user.json()).toMatchObject({ username: admin.username, role: 'admin' });
 
-	await page.getByRole('button', { name: 'Sign out' }).click();
+	await userMenu.click();
+	await page.getByRole('menuitem', { name: 'Sign out' }).click();
 	await expect(page).toHaveURL(/\/sign-in$/);
 	expect((await context.cookies()).filter((cookie) => cookie.name === COOKIE)).toEqual([]);
 	await expectUnauthenticated(await me(request, session.value));

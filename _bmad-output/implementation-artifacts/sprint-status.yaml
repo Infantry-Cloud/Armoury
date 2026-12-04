@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-06-2026 00:18
-last_updated: 12-04-2026 07:13
+last_updated: 12-04-2026 08:20
 project: Armoury
 project_key: NOKEY
 tracking_system: file-system
@@ -41,7 +41,7 @@ development_status:
   1-3-sign-in-with-the-bootstrap-admin: done
   1-4-declarative-oidc-sign-in-and-role-based-access: done
   1-5-design-tokens-and-the-light-and-dark-themes: done
-  1-6-app-shell-sidebar-navigation-and-the-empty-home-page: backlog
+  1-6-app-shell-sidebar-navigation-and-the-empty-home-page: review
   1-7-accessibility-message-catalogue-and-responsive-baseline: backlog
   1-8-command-palette-and-keyboard-map: backlog
   1-9-banned-pattern-guards: backlog

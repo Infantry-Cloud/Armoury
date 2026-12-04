@@ -138,3 +138,9 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
   summary: CodeQL is still red on `develop` (26 results), so the Epic 1 end stays blocked. The 25 Story 1.3/1.4 results are open (see the Story 1.4 closure entry); the new Story 1.5 result is fixed locally in change `pnsnvzzn` and needs CodeQL confirmation at the next push (high).
   evidence: Run 47284668567 (`9364fac9`) fails in `mise run ci:codeql`. New result: `js/identity-replacement` at `web/src/lib/theme/tokens.test.ts:13` (a `.replace` of `0.` with itself). The 25 Rust results moved by a few lines in `auth/api.rs` (172) and `auth/mod.rs` (356-391); the rules and files are unchanged.
 
+
+## Deferred from: Build review of spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md (2026-12-04)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md`
+  summary: No test proves that sign-out clears the svelte-query cache (`queryClient.clear()` in `web/src/routes/(app)/+layout.svelte`), so the first later query with role- or user-scoped data and a key without the username could show the previous user's answer (low).
+  evidence: Deleting the `clear()` call fails no test. Nothing leaks in Story 1.6: preferences are keyed by username and `auth/config` is the same for every role. A proof needs a second sign-in in `shell.spec.ts` (sign in again without a page load, hold `auth/config`, expect the skeleton), which counts against the address limit of 20 attempts in 15 minutes.
