@@ -113,3 +113,9 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
   summary: No test sends a real session below a route's role through the served router and expects 403, because every operation declares `auditor` (low).
   evidence: The unit test of `caller_of` pins the role and the Bearer rule, and the `#[cfg(test)]` routes pin the 403 with an injected caller. `control-plane/tests/roles.rs` is table-driven and asserts 403 for `rank(role) < rank(operation.role)`, so the first operation above `auditor` closes the gap with no new test. Check this in the review of that story.
 
+
+## Deferred from: closure of spec-1-4-declarative-oidc-sign-in-and-role-based-access.md (2026-12-04)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-4-declarative-oidc-sign-in-and-role-based-access.md`
+  summary: CodeQL is red on `develop` with 25 results, so the Epic 1 end (green `codeql`) is blocked. Fix them in the next change (story-lifecycle.md "Gate and CI") (high).
+  evidence: Run 47274170333 (`528e5d45`) and run 47256716795 (`1d20f5b8`, Story 1.3) fail in `mise run ci:codeql`. Results: `rust/hard-coded-cryptographic-value` at `control-plane/src/auth/api.rs:160`, `auth/mod.rs:355,373-377,382,384-387` and `httpapi/tests.rs:39`; `rust/cleartext-logging` at `auth/mod.rs:390`, `tests/blackbox/mod.rs:320`, `tests/blackbox/auth.rs:98,99` and `tests/oidc_sessions.rs:69,72,83,91,98,128,159`; `rust/weak-sensitive-data-hashing` at `auth/mod.rs:167`. Fix each real result, or dismiss a false result with a reasoned `query-filters` entry in `.github/codeql/codeql-config.yml`.

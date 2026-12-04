@@ -196,6 +196,16 @@ Code review (fresh session, 2026-12-04). Range: `a0320148d654..9350ad2c73a5` (pl
 - e2e details: a cookie pattern without the constant, no `try/finally` around sign-out, no guard for an OIDC-on target, no render case for `existingSecret` without an issuer (BH) — low: none changes a result on the default install that e2e targets.
 - The missing-policy error log is not asserted (AA) — low: the status and the code are asserted; a log capture in the unit test adds a subscriber for one line.
 
+### Closure (2026-12-04)
+
+Closed under `_bmad/custom/story-lifecycle.md` step 5, in the unattended loop (change `onyrkumw`).
+
+- Review: Build review layers (28 findings) and the fresh-session Code Review (`code_review: 'passed'`). No required finding is open; 7 items are in `deferred-work.md`.
+- Local gate: `mise run check` exit 0 on the final patch `528e5d45` (2026-12-04, close stage).
+- Push: `jj push --bookmark develop` moved `develop` forward from `1d20f5b8` to `528e5d45` (with the Story 1.3 closure record `a0320148`); the pre-push fast checks passed.
+- CI: run 47274170252 on `develop` commit `528e5d45880d`: `fast`, `cluster`, `e2e` and `ci-gate` succeeded (2026-12-04T05:50Z). https://github.com/Infantry-Cloud/Armoury/actions/runs/47274170252
+- CodeQL: run 47274170333 failed with 25 results (`rust/hard-coded-cryptographic-value`, `rust/cleartext-logging`, `rust/weak-sensitive-data-hashing`) in `auth` and its tests. Run 47256716795 (`1d20f5b8`, Story 1.3) also failed. CodeQL is outside `ci-gate`, so the story does not wait; the defect is in `deferred-work.md` and blocks the epic end.
+
 ## Implementation Notes
 
 ## Spec Change Log
@@ -217,6 +227,7 @@ Code review (fresh session, 2026-12-04). Range: `a0320148d654..9350ad2c73a5` (pl
 - 2026-12-04 -- Unattended: the diff has 8,673 lines (4,679 without generated code, `Cargo.lock` and planning files), above the 3,000-line limit, so the review used file groups (first option): the three hunters ran on each of three groups (RBAC and contract, OIDC, chart and web), and the acceptance auditor on the whole diff. All groups ran in this session.
 - 2026-12-04 -- Unattended: checkpoint of step 1 confirmed; "Apply every patch" taken for the 23 patch findings (first option); verdict `code_review: 'passed'`. The story stays `review` in `sprint-status.yaml` until closure.
 - 2026-12-04 -- Linear: no write in this stage (INF-26 stays In Review; Done belongs to closure). The local drift gate still exits 3 for stories 1.1, 1.2, 2.12, 3.2 and 10.1 (block refresh, no identity step), so Reconcile stays pending for them.
+- 2026-12-04 -- Closed (change `onyrkumw`): CI run 47274170252 green for `528e5d45`; sprint status and Linear INF-26 set to `done`. CodeQL run 47274170333 is red (25 results), recorded in `deferred-work.md` as a defect for the next change. See "Closure".
 
 ## Review Triage Log
 
