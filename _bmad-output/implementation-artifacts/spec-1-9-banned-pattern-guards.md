@@ -2,7 +2,8 @@
 title: 'Story 1.9: Banned-pattern guards'
 type: 'feature'
 created: '2026-12-04'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: 'cf499b4fd0babf1a53a7f36790b489e02a2db468'
 route: 'dispatch'
 risk: 'normal'
 review_loop_iteration: 0
@@ -75,11 +76,11 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 new `web/src/lib/design/overlay.ts`, `Overlay.svelte`, `overlay-harness.svelte`, `overlay.test.ts`; `lib/command/Palette.svelte`; `routes/(app)/+layout.svelte` -- the one shared overlay with the slot claim; the palette uses it; server-render tests for one, two and no slot -- AC 1
-- [ ] T2 `web/src/lib/theme/guards.ts`, `guards.test.ts` -- modal and drawer, toast, density, grade-in-row and animation rules, with reported and clean samples -- AC 1, 2, 3
-- [ ] T3 new `web/src/lib/theme/lime.ts` (+ `lime.test.ts`); `guards.ts` -- the lime jobs table, the lime rule and the `limeFills(html)` count -- AC 3
-- [ ] T4 `web/src/routes/(app)/surfaces.test.ts` -- at most one lime fill per surface case and on sign-in; exactly one in the sidebar -- AC 3
-- [ ] T5 new `web/README.md`; `lib/design/README.md`, `lib/theme/README.md`; `deferred-work.md` -- the frontend guide (every UX-DR36 ban and its check), file notes, and the transition item marked done -- AC 1
+- [x] T1 new `web/src/lib/design/overlay.ts`, `Overlay.svelte`, `overlay-harness.svelte`, `overlay.test.ts`; `lib/command/Palette.svelte`; `routes/(app)/+layout.svelte` -- the one shared overlay with the slot claim; the palette uses it; server-render tests for one, two and no slot -- AC 1
+- [x] T2 `web/src/lib/theme/guards.ts`, `guards.test.ts` -- modal and drawer, toast, density, grade-in-row and animation rules, with reported and clean samples -- AC 1, 2, 3
+- [x] T3 new `web/src/lib/theme/lime.ts` (+ `lime.test.ts`); `guards.ts` -- the lime jobs table, the lime rule and the `limeFills(html)` count -- AC 3
+- [x] T4 `web/src/routes/(app)/surfaces.test.ts` -- at most one lime fill per surface case and on sign-in; exactly one in the sidebar -- AC 3
+- [x] T5 new `web/README.md`; `lib/design/README.md`, `lib/theme/README.md`; `deferred-work.md` -- the frontend guide (every UX-DR36 ban and its check), file notes, and the transition item marked done -- AC 1
 
 **Acceptance Criteria:**
 
@@ -105,8 +106,39 @@ context:
 - 2026-12-04 -- Unattended: kept the full spec above the 1,600-token target (about 2,800 tokens; recommended, as in Stories 1.7 and 1.8). Reason: the ACs come from `epics.md` as one story, and a split changes story scope, which needs Correct Course. Risk: a long spec for the implementation context.
 - 2026-12-04 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue", the first option). Status `ready-for-dev`.
 - 2026-12-04 -- Linear: tasks T1-T5 published under INF-97 (INF-181 to INF-185, Todo); INF-97 moved to In Progress. The local drift gate (`plan --check`) exits 3 for stories 1.1, 1.2, 2.12, 3.2 and 10.1 (block refresh only, no identity step), as in Stories 1.7 and 1.8.
+- 2026-12-04 -- Build (change `yxyznkmm`): T1-T5 done. Overlay claims the slot at mount and releases it in an effect teardown, so a server render holds the claim across the whole tree (two Overlays throw). The density rule name is joined at run time in `guards.test.ts` (the word itself is banned). `copy-guard.test.ts` used `bg-lime` as a clean class sample; it now uses `bg-forest` (same intent, passes the lime rule).
+- 2026-12-04 -- Verification: `mise run check:web` exit 0 (Vitest 405 passed, svelte-check 0/0); `mise run check` exit 0 (`check: all steps passed`). `mise run e2e` 40 passed (palette 19 unchanged) against the dev container with the new `web/build` copied in (`kubectl cp --no-preserve=true`, explicit context and namespace). A planted second `bg-primary` on Home fails `the view has one lime action at most`. The Build review layers have not run yet.
+- 2026-12-04 -- Build review (iteration 0): 20 findings; 13 patched, 6 rejected, 1 deferred (see the Review Triage Log). No intent gap or bad spec, so no loopback. The tool cannot re-engage the build worker, so the patches were applied in this session.
+- 2026-12-04 -- Review patch: the lime map and all-clear jobs are anchored to `lib/exposure/`, `routes/(app)/exposure/` and `lib/design/` paths (the frozen `*Map*.svelte` wording also matched `KeyboardMap.svelte`). The sign-in lime count moved to `routes/sign-in/view.test.ts`.
+- 2026-12-04 -- Verification after the review patches: `mise run check` exit 0 (`check: all steps passed`; Vitest 406 passed in 22 files; svelte-check clean). The patches change tests, guard rules and docs only, so the earlier `mise run e2e` result (40 passed) still covers the shipped `Overlay`, `Palette` and layout code.
+- 2026-12-04 -- Linear: INF-181 to INF-185 and INF-97 moved to In Review, each with an activity note (cycle `yxyznkmm`). Spec `done` and sprint status `review`; the loop close stage pushes `develop` and closes the story after a green `ci-gate`.
 
 ## Review Triage Log
+
+Build review, iteration 0 (layers: blind hunter BH, edge-case hunter EC, verification gap VG, acceptance auditor AA; model `anthropic/claude-fable-5-2`).
+
+| # | Finding | Verdict | Route | Evidence |
+| --- | --- | --- | --- | --- |
+| 1 | The lime jobs match the file's base name: `KeyboardMap.svelte` passes as a map file; any `Sidebar.svelte` or `AllClear*.svelte` anywhere is exempt (BH, EC, AA) | medium | patch | Probed: `bg-lime` in `lib/command/KeyboardMap.svelte` scanned clean. Anchor full paths: `lib/design/Sidebar.svelte`, `lib/design/AllClear*`, map files under `lib/exposure/` or `routes/(app)/exposure/`. |
+| 2 | The lime rule misses `var(--color-lime)`, `var(--sidebar-primary)`, `var(--lime, x)`, `bg-(--lime)`, `ring-offset-lime`, `inset-ring-lime` and the shadow prefixes (BH, EC, VG, AA) | medium | patch | All resolve to lime in `theme.css`; the Boundaries say every lime reference must match a job. Match the custom-property names and the extra prefixes. |
+| 3 | `zoom-in` in a lucide icon import or `cursor: zoom-in` is reported as celebratory animation (BH) | low | patch | Repo imports icons by that path; the Exposure zoom controls will hit it. Direct lookbehind fix. |
+| 4 | Motion through the CSS `animation` property, `element.animate()` and `svelte/motion` passes; the deferred note overstated the fix (BH, EC, AA) | medium | patch | The Web Animations API and `svelte/motion` bypass the reduced-motion rule, as the directives do. Three alternatives added; deferred note reworded. |
+| 5 | A native `<dialog>`, `showModal()`, `role="dialog"`, `aria-modal`, a namespace `bits-ui` import, a relative `../dialog` import, `provideModalSlot()` outside the layout or an `overlay-harness` import makes a second modal unreported (BH, EC, VG, AA) | medium | patch | None occurs today, but each skips the slot claim; one rule each, exempting the dialog primitive and the slot providers. |
+| 6 | The toast rule names libraries only: `<Toast>`, `showToast()`, `toasts.push()` and `new Notification()` pass (BH, EC) | medium | patch | AC 2 needs a lint that toasts are never used. Ban the word, as the density rule does; nothing in `web/src` uses it. |
+| 7 | The density rule misses `Compact mode` and `densities`; `\bdensity\b` reports comments (BH, EC, AA) | low | patch | Direct pattern change: `densit(y\|ies)` and a case-sensitive `Compact`; the lower-case rail prop still passes. Comments that say "density" are rare and rewordable. |
+| 8 | The grade rule misses `<li>` / `role="listitem"` rows and compound names (`GradeBadge`, `qualityGrade`) (BH, EC, AA) | medium | patch | Probed clean before; triggers and a case-sensitive `Grade` added, `Upgrade` and `degraded` still pass. |
+| 9 | A file with any table row that names data quality fails without a grade (EC, AA) | low | reject | The recorded per-file ceiling (`ponytail:` comment now names it); it fails loudly, and the upgrade path is per-list render checks. |
+| 10 | The focus-ring job needs `bg-ink` / `bg-forest` in the same quoted string, so `cn('bg-forest', 'focus-visible:outline-lime')` is reported (BH, EC) | low | reject | A false report, not a miss; today's uses pass, and the fix needs attribute parsing. |
+| 11 | No test ties `CASES` to the route files, so a new page skips the lime count; the count ran for admin only; the settings error page was never counted (BH, VG, AA) | medium | patch | One glob test lists every `(app)` `+page` and `+error`; the count runs for both roles and on the error page. |
+| 12 | An error band with a grey Try again beside a lime primary passes (EC) | false | reject | No error band exists yet; `InlineError` is not the band. When a band lands with its lime Try again, the count fails on a second lime primary. |
+| 13 | The sign-in count sits in the `(app)` surfaces file with a file-wide `$app/state` mock (BH) | low | patch | The mock would give any later `(app)` surface the wrong URL; moved to `routes/sign-in/view.test.ts`. |
+| 14 | The Overlay tests assert only a string; release and the layout's `provideModalSlot()` call are not unit-tested (BH, AA) | low | reject | `svelte/server` never renders the portal or runs effects, so neither can be seen there; `palette.spec.ts` (CI e2e) opens the palette through the layout. |
+| 15 | Sprint status `in-progress` while the spec is `in-review` (BH) | false | reject | Step 5 sets the sprint status to `review`; the review was still running. |
+| 16 | The deferred-work entry says "resolved" and "not banned" at once (BH) | low | patch | Reworded in the same edit as #4. |
+| 17 | The guide overclaims red fills, omits the dark focus ring and `::selection`, and names base-name job files (BH, AA) | low | patch | Direct wording fixes in `web/README.md`. |
+| 18 | `AGENTS.md` does not name `web/README.md` (BH) | low | defer | The fix edits an agent-context file; recorded in `deferred-work.md`. |
+| 19 | No reported sample for `ui/drawer`, `ui/sonner`, `spin-in`, `animate-[…]`; few near-miss clean samples (AA) | low | patch | Samples added with the rule changes. |
+| 20 | `limeFills` would count a `bg-lime` selected map node as an action (AA) | maybe-false | reject | Only if the node uses an HTML `bg-lime` fill; an SVG node uses `fill-lime`, which the count ignores. Settle in the Exposure map story. |
 
 ## Design Notes
 

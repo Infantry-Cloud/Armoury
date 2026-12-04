@@ -4,10 +4,10 @@
 	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
 	import { tick } from 'svelte';
 	import * as Command from '$lib/components/ui/command';
-	import * as Dialog from '$lib/components/ui/dialog';
 	import InlineError from '$lib/design/InlineError.svelte';
 	import Kbd from '$lib/design/Kbd.svelte';
 	import LiveRegion from '$lib/design/LiveRegion.svelte';
+	import Overlay from '$lib/design/Overlay.svelte';
 	import { ApiError, errorMessage } from '$lib/envelope';
 	import { failures, palette, personal, shell } from '$lib/messages/catalogue';
 	import {
@@ -136,83 +136,80 @@
 	</Command.Item>
 {/snippet}
 
-<Dialog.Root bind:open>
-	<Dialog.Content onCloseAutoFocus={closed}>
-		<Dialog.Title class="sr-only">{palette.title}</Dialog.Title>
-		<Command.Root shouldFilter={false} vimBindings={false} label={palette.title}>
-			<Command.Input
-				bind:ref={input}
-				bind:value={query}
-				placeholder={shell.search}
-				oninput={() => {
-					leaveTheme();
-					page = 'search';
-				}}
-			>
-				{#snippet end()}
-					<Kbd aria-hidden="true" class="shrink-0">{palette.escape}</Kbd>
-				{/snippet}
-			</Command.Input>
-			<LiveRegion message={announcement} />
-			{#if page === 'shortcuts'}
-				<!-- The input's aria-controls needs the (empty) list in the page. -->
-				<Command.List class="hidden" aria-label={palette.shortcuts} />
-				<!-- Focusable, so the keyboard can scroll the map at 200% text. -->
-				<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-				<div
-					role="region"
-					aria-label={palette.shortcuts}
-					tabindex="0"
-					class="min-h-0 flex-1 overflow-y-auto px-5 py-4"
-				>
-					<KeyboardMap />
-				</div>
-			{:else if page === 'theme'}
-				<Command.List aria-label={personal.theme}>
-					<Command.Group heading={personal.theme} value="theme">
-						{#each THEMES as option (option.value)}
-							<Command.Item value="theme.{option.value}" onSelect={() => saveTheme(option.value)}>
-								<span class="flex-1">{option.label}</span>
-								{#if option.value === theme}
-									<Check class="size-4 shrink-0" />
-									<span class="text-13">{palette.current}</span>
-								{/if}
-							</Command.Item>
-						{/each}
-					</Command.Group>
-				</Command.List>
-			{:else if searching && count === 0}
-				<p class="px-5 pt-4 text-15 text-text-2">{palette.noMatch}</p>
-				<Command.List aria-label={palette.commonActions}>
-					<Command.Group heading={palette.commonActions} count={common.length} value="common">
-						{#each common as action (action.id)}
-							{@render item(action, null)}
-						{/each}
-					</Command.Group>
-				</Command.List>
-			{:else}
-				<Command.List aria-label={palette.title}>
-					{#each results as { group, items } (group)}
-						<Command.Group heading={GROUP_LABELS[group]} count={items.length} value={group}>
-							{#each items as { id, action, range } (id)}
-								{@render item(action, searching ? range : null)}
-							{/each}
-						</Command.Group>
-					{/each}
-				</Command.List>
-			{/if}
-		</Command.Root>
-		{#if page === 'theme' && save.isError && save.variables}
-			{@const retry = save.variables}
-			<div class="px-5 pb-4">
-				<InlineError message={errorMessage(save.error)} onRetry={() => saveTheme(retry)} />
-			</div>
-		{/if}
-		<div
-			class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-rule bg-paper px-5 py-2.5 text-13 text-text-2"
+<Overlay bind:open label={palette.title} onCloseAutoFocus={closed}>
+	<Command.Root shouldFilter={false} vimBindings={false} label={palette.title}>
+		<Command.Input
+			bind:ref={input}
+			bind:value={query}
+			placeholder={shell.search}
+			oninput={() => {
+				leaveTheme();
+				page = 'search';
+			}}
 		>
-			<span>{page === 'shortcuts' ? palette.footerClose : palette.footerKeys}</span>
-			<span>{page === 'shortcuts' ? palette.footerTurnOff : palette.footerFinds}</span>
+			{#snippet end()}
+				<Kbd aria-hidden="true" class="shrink-0">{palette.escape}</Kbd>
+			{/snippet}
+		</Command.Input>
+		<LiveRegion message={announcement} />
+		{#if page === 'shortcuts'}
+			<!-- The input's aria-controls needs the (empty) list in the page. -->
+			<Command.List class="hidden" aria-label={palette.shortcuts} />
+			<!-- Focusable, so the keyboard can scroll the map at 200% text. -->
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+			<div
+				role="region"
+				aria-label={palette.shortcuts}
+				tabindex="0"
+				class="min-h-0 flex-1 overflow-y-auto px-5 py-4"
+			>
+				<KeyboardMap />
+			</div>
+		{:else if page === 'theme'}
+			<Command.List aria-label={personal.theme}>
+				<Command.Group heading={personal.theme} value="theme">
+					{#each THEMES as option (option.value)}
+						<Command.Item value="theme.{option.value}" onSelect={() => saveTheme(option.value)}>
+							<span class="flex-1">{option.label}</span>
+							{#if option.value === theme}
+								<Check class="size-4 shrink-0" />
+								<span class="text-13">{palette.current}</span>
+							{/if}
+						</Command.Item>
+					{/each}
+				</Command.Group>
+			</Command.List>
+		{:else if searching && count === 0}
+			<p class="px-5 pt-4 text-15 text-text-2">{palette.noMatch}</p>
+			<Command.List aria-label={palette.commonActions}>
+				<Command.Group heading={palette.commonActions} count={common.length} value="common">
+					{#each common as action (action.id)}
+						{@render item(action, null)}
+					{/each}
+				</Command.Group>
+			</Command.List>
+		{:else}
+			<Command.List aria-label={palette.title}>
+				{#each results as { group, items } (group)}
+					<Command.Group heading={GROUP_LABELS[group]} count={items.length} value={group}>
+						{#each items as { id, action, range } (id)}
+							{@render item(action, searching ? range : null)}
+						{/each}
+					</Command.Group>
+				{/each}
+			</Command.List>
+		{/if}
+	</Command.Root>
+	{#if page === 'theme' && save.isError && save.variables}
+		{@const retry = save.variables}
+		<div class="px-5 pb-4">
+			<InlineError message={errorMessage(save.error)} onRetry={() => saveTheme(retry)} />
 		</div>
-	</Dialog.Content>
-</Dialog.Root>
+	{/if}
+	<div
+		class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-rule bg-paper px-5 py-2.5 text-13 text-text-2"
+	>
+		<span>{page === 'shortcuts' ? palette.footerClose : palette.footerKeys}</span>
+		<span>{page === 'shortcuts' ? palette.footerTurnOff : palette.footerFinds}</span>
+	</div>
+</Overlay>

@@ -66,7 +66,7 @@ test.each([
 	],
 	[
 		'Component.svelte',
-		'<!-- A comment with Words. --><p class={active ? "bg-lime" : "text-text"}></p>'
+		'<!-- A comment with Words. --><p class={active ? "bg-forest" : "text-text"}></p>'
 	],
 	[
 		'Component.svelte',

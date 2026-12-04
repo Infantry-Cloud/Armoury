@@ -18,6 +18,7 @@
 	import { shell } from '$lib/messages/catalogue';
 	import { setAnnouncer } from '$lib/design/announcer';
 	import LiveRegion from '$lib/design/LiveRegion.svelte';
+	import { provideModalSlot } from '$lib/design/overlay';
 	import Sidebar from '$lib/design/Sidebar.svelte';
 	import { loadPreferences, preferencesKey } from '$lib/theme/preferences';
 
@@ -27,6 +28,7 @@
 	let signOutError = $state('');
 	let announcement = $state('');
 	setAnnouncer({ announce: (message) => (announcement = message) });
+	provideModalSlot();
 
 	// The same cache entry as the root layout's theme query.
 	const preferences = createQuery(() => ({

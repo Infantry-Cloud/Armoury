@@ -1,5 +1,5 @@
-// Stories 1.6 and 1.7 (UX-DR5, UX-DR31, UX-DR32, UX-DR35, UX-DR37): every surface renders for an auditor and an
-// admin with the same controls and none disabled; Loaded shows a skeleton or the message; the sidebar marks one item.
+// Stories 1.6, 1.7 and 1.9 (UX-DR5, UX-DR31, UX-DR32, UX-DR35, UX-DR36, UX-DR37): every surface renders for an auditor and an
+// admin with the same controls, none disabled, and one lime action at most; Loaded shows a skeleton or the message; the sidebar marks one item.
 import { QueryClient } from '@tanstack/svelte-query';
 import { createRawSnippet, type Component } from 'svelte';
 import { render } from 'svelte/server';
@@ -9,6 +9,7 @@ import Loaded from '$lib/design/Loaded.svelte';
 import Sidebar from '$lib/design/Sidebar.svelte';
 import Surface from '$lib/design/Surface.svelte';
 import { ApiError, NO_ANSWER } from '$lib/envelope';
+import { limeFills } from '$lib/theme/lime';
 import { preferencesKey } from '$lib/theme/preferences';
 import Harness from './query-harness.svelte';
 import Home from './+page.svelte';
@@ -156,6 +157,22 @@ describe.each(CASES)('$name', (item) => {
 		expect(controls(renderCase(item, admin).body)).toEqual(item.controls);
 		expect(forAuditor).not.toMatch(/\s(disabled|aria-disabled)(=|\s|>)/);
 	});
+
+	// An error band's Try again is the one lime action while it shows: a case with a band and a lime primary fails here.
+	test('the view has one lime action at most', () => {
+		for (const user of [auditor, admin]) {
+			expect(limeFills(renderCase(item, user).body)).toBeLessThanOrEqual(1);
+		}
+	});
+});
+
+// The lime count runs only on rendered views, so every (app) page and error page must be one of them.
+test('every (app) page and error page is a counted case', () => {
+	const views = import.meta.glob('./**/+{page,error}.svelte', { eager: true, import: 'default' });
+	const counted = new Set<unknown>([...CASES.map((item) => item.page), SettingsError]);
+	const missing = Object.keys(views).filter((path) => !counted.has(views[path]));
+	expect(Object.keys(views)).toHaveLength(11);
+	expect(missing).toEqual([]);
 });
 
 test('Settings marks the open panel only, and an unknown or missing panel is none', () => {
@@ -248,6 +265,7 @@ test('an unknown Settings panel is a 404 inside the panel list', () => {
 	});
 	expect(controls(body)).toEqual([...PANEL_LINKS, 'button:Back']);
 	expect(text(body)).toContain('Not found There is no such settings panel.');
+	expect(limeFills(body)).toBeLessThanOrEqual(1);
 });
 
 describe('Loaded', () => {
@@ -307,6 +325,8 @@ test.each([
 		render(Sidebar, { props: { pathname, user, onSignOut: () => {} } }).body;
 	const body = sidebar(auditor);
 	expect(body.match(/aria-current="page"/g)).toHaveLength(1);
+	// The active nav item is the sidebar's one lime fill.
+	expect(limeFills(body)).toBe(1);
 	// The user menu names the role; every control is otherwise the same.
 	const unnamed = (html: string) => controls(html.replace(/\b(Admin|Auditor)\b/g, 'Role'));
 	expect(unnamed(body)).toEqual(unnamed(sidebar(admin)));
