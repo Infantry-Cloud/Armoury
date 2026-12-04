@@ -57,9 +57,10 @@ After the breakdown changes, run Linear Reconcile so Linear follows BMAD, never 
 
 ## Version control (jj)
 
-Use jj, never git. Agents may run `jj new` and `jj describe` on the current change, and may set
-and push any bookmark except `main`, forward only (jj-vcs.md). `main`, history edits and setup stay
-with the user. Stop on unknown work or a missing jj workspace; never silently initialise it or fall
+Use jj, never git. Agents may run `jj new` and `jj describe` on the current change. An agent pushes
+`develop` one time at the close of each story, forward only, and not during a story (jj-vcs.md
+"Pushing"). `main` moves only at the end of an epic, and only Daniel moves it. History edits and
+setup stay with the user. Stop on unknown work or a missing jj workspace; never silently initialise it or fall
 back to Git.
 
 ## Guardrails

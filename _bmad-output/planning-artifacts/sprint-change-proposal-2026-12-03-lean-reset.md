@@ -220,3 +220,7 @@ The working copy holds the open code-review fixes (spec, chart, `blob`, `migrate
   `/bmad-loop` runs each stage of the story lifecycle in a new Pi session: Code Review and the Build
   review layers on `anthropic/claude-fable-5-2`, all other stages on `anthropic/claude-opus-5-5`.
   `.pi-recipe` loads it and no longer lists the removed `contract-guard.ts`.
+- **Push rules (2026-12-04, Daniel).** The agent pushes `develop` one time at the close of each
+  story, without a question, and not during a story. `main` moves only at the end of an epic (last
+  story done, `ci-gate` and `codeql` green), and only Daniel moves it. The rules are in
+  `_bmad/custom/jj-vcs.md` ("Pushing"); the loop extension only points to them.

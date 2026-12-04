@@ -18,6 +18,7 @@ A colocated Git backend is supported, but the agent-facing interface remains jj.
   target, and `conflicts() & ::<target>` must be empty. Never pass `--allow-backwards`,
   never delete, rename, forget or force-push a bookmark, and never push `--all`.
 - `main` stays with the user: never create, set, move or push it.
+- Push `develop` only at story close and at epic end (see "Pushing"); not during a story.
 - Fetches, history edits, squash, split, rebase, abandon, restore, edit, undo,
   operation restore and repository setup stay with the user. Never hide
   prohibited operations inside a script, alias or wrapper.
@@ -155,25 +156,53 @@ Entering review is a new stage before the first fix, review artifact or status w
 change description, run checks after the last patch, and review review-time code/test
 fixes too. Later edits invalidate affected evidence; do not close from stale results.
 
-## Closing a story and pushing a bookmark
+## Pushing: `develop` at story close, `main` at epic end
 
-When Daniel asks or agrees, any agent may set and push a non-`main` bookmark under the
-hard rules above. A push shares work; it is not closure. Close a story (sprint status
-`done`, Linear Done) only when all of these are freshly true:
+| When | Who | Push |
+| --- | --- | --- |
+| During a story | nobody | None. Every stage change stays local. |
+| Story close | the agent, without a question | `develop`, one time |
+| Epic end | Daniel | `main`, to the green `develop` commit |
+
+A push shares work; it is not closure. Push any other bookmark, or `develop` at another
+time, only when Daniel asks.
+
+### Story close
+
+Close a story (sprint status `done`, Linear Done) only after these steps, in this order:
 
 1. The story's review is complete (`story-lifecycle.md`): the Build review layers, plus
    a fresh-session Code Review for a high-risk story. Required findings are resolved;
    each deferral is recorded in `deferred-work.md`.
 2. `mise run check` passed after the final patch.
-3. The pushed commit has a green CI `ci-gate` job. Never substitute a partial run.
-4. `conflicts() & ::@` is empty and the story stages have final descriptions.
+3. `conflicts() & ::@` is empty and the story stages have final descriptions.
+4. Set `develop` to the top story change and push it with `jj push --bookmark develop`.
+   Do not ask first: this rule is Daniel's standing agreement. Inspect the bookmark and
+   its ancestry before the move; never move it backwards or sideways.
+5. The pushed commit has a green CI `ci-gate` job. Never substitute a partial run. If
+   the job is red, fix the defect in a new change and push `develop` again.
+
+Then record the closure (sprint status, spec, Linear) in a new local change. Do not push
+that change by itself: it goes out with the next push.
 
 On any failure, keep the story open and list the blockers. Do not close an epic or the
 Linear Project because its latest story passed.
 
-The project's bookmark for story work is `develop`. Inspect the existing bookmark and
-its ancestry first; never move it backwards or sideways. For `main`, show the command
-in a fish code block for the user to run manually, and never execute it or push it.
+### Epic end
+
+An epic ends when its last story is `done`. Then:
+
+1. Push `develop` one more time. This push carries the closure record of the last story.
+2. Wait for a green `ci-gate` job and a green `codeql` run for that commit.
+3. Show Daniel these commands in a fish code block, then stop:
+
+   ```fish
+   jj bookmark set main -r develop
+   jj git push --bookmark main
+   ```
+
+Never run them. `main` does not move between epic ends. The push to `main` publishes the
+images, so a red `ci-gate` or `codeql` result means no commands: report the failure.
 
 ## Provenance
 

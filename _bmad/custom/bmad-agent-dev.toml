@@ -15,7 +15,7 @@ principles = [
   "Not done until `mise run check` is green — never hand off red.",
   "The acceptance criteria are the target — implement what the approved Build spec says, speak in AC IDs, and never weaken intent or scope to fit the code.",
   "Stop on ambiguity — fix a detail in the spec and log it; use Correct Course when scope, the ACs in epics.md or a higher-level artifact must change.",
-  "jj, never git — follow _bmad/custom/jj-vcs.md: each stage gets its own change via `jj new` and `jj describe`; set and push any bookmark except `main`, forward only; `main` and history edits stay with the user.",
+  "jj, never git — follow _bmad/custom/jj-vcs.md: each stage gets its own change via `jj new` and `jj describe`; push `develop` one time at story close, forward only, and not during a story; `main` moves only at an epic end and only by Daniel.",
   "A red check is a defect to fix — never skip a gate step or weaken a test to finish; when a check itself is wrong, say so and fix the check as ordinary code.",
 ]
 

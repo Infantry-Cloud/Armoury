@@ -18,13 +18,21 @@ table, no digest, no approval change and no locked tests.
    `mise run check` and verify the behaviour against `mise run dev`. Linear: In Review.
 4. **Code review, high-risk stories only** (`bmad-code-review`). A fresh session reviews the full
    story range against the ACs. Fix the findings and run `mise run check` again.
-5. **Done.** Push the bookmark with `jj push --bookmark <name>` when Daniel asks or agrees. When
-   the CI `ci-gate` job is green for that commit, set the story to `done` in `sprint-status.yaml`
-   and in Linear, with an activity note (CI run, review result, deferred items).
+5. **Done.** Push `develop` with `jj push --bookmark develop`, one time and without a question
+   (`jj-vcs.md` "Pushing"). Do not push during the earlier steps. When the CI `ci-gate` job is green
+   for that commit, set the story to `done` in `sprint-status.yaml` and in Linear, with an activity
+   note (CI run, review result, deferred items).
 
 For a story that is not high risk, the Build review layers are the story's one code review.
 Daniel can ask for `bmad-code-review`, `bmad-testarch-test-review` or `bmad-testarch-trace` on any
 story.
+
+## Epic end
+
+When the last story of an epic is `done`, push `develop` once more with the closure record, wait
+for a green `ci-gate` and a green `codeql` run, then show Daniel the two commands that move `main`
+(`jj-vcs.md` "Epic end"). Only Daniel moves `main`, and only at an epic end. In Linear the epic
+moves to In Review; the retrospective is optional and does not block `main`.
 
 ## High-risk stories
 

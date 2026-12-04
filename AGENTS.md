@@ -80,9 +80,10 @@ If the loop is unhealthy, fix it before writing code.
 
 ## Version control
 
-Use jj, never git. Agents run `jj new` and `jj describe`, and may set and push any bookmark except
-`main` (forward moves only, no force or deletes; see `_bmad/custom/jj-vcs.md`). Only the user moves or
-pushes `main`. Push with `jj push --bookmark <name>`: jj has no hooks, so this alias (README "Init")
+Use jj, never git. Agents run `jj new` and `jj describe`. An agent pushes `develop` one time at the
+close of each story and not during a story (forward moves only, no force or deletes; see
+`_bmad/custom/jj-vcs.md` "Pushing"). `main` moves only at the end of an epic, and only the user
+moves or pushes it. Push with `jj push --bookmark <name>`: jj has no hooks, so this alias (README "Init")
 runs the fast checks first. There is no `CLAUDE.md`; this file is the agent context.
 
 `_bmad/custom/` and `project-context.md` are project-local: never run `bmad-customisations/sync.sh`
