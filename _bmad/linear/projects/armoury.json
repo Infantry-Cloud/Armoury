@@ -525,6 +525,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "1d950e66-d665-431a-a433-fe766a866234"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:epic:1:changed:scp-2026-12-03-lean-reset",
+          "kind": "comment",
+          "publication": "published",
+          "id": "668b68e4-76b6-47c9-a327-d0ec886a6ff9"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -1046,14 +1052,19 @@
         "planning:ar"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "4ac4e335-0c9a-4149-bdc1-89c931d22306",
         "identifier": "INF-24",
         "url": "https://linear.app/infantry-cloud/issue/INF-24"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47231319214,
+        "commit": "cebdecc3f5eed551a9335fee933638a7dbb6cd89",
+        "record": "_bmad-output/implementation-artifacts/spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md (SD-18)"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -1079,6 +1090,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "c534d626-6350-42e3-99f9-d21149767ae2"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:1:1.2:done:cebdecc3",
+          "kind": "comment",
+          "publication": "published",
+          "id": "13082356-36de-4585-aa4f-b8d793c79192"
         }
       ],
       "description_synced": "2026-11-06 (sprint-change-proposal-2026-11-06.md)",
@@ -5568,14 +5585,19 @@
       "parent_key": "story:1:1.2",
       "after": [],
       "done_when": "AC-2, AC-7 via VAL-2, VAL-3, VAL-9 evidence accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "5ffa3365-ed5a-4196-a90d-16e4b3b166b2",
         "identifier": "INF-124",
         "url": "https://linear.app/infantry-cloud/issue/INF-124"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47231319214,
+        "commit": "cebdecc3f5eed551a9335fee933638a7dbb6cd89",
+        "record": "_bmad-output/implementation-artifacts/spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md (SD-18)"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5583,6 +5605,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "69b77847-6227-412c-8283-82e5ce1f0c67"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.2:t1:done:cebdecc3",
+          "kind": "comment",
+          "publication": "published",
+          "id": "8716674a-cc98-488f-9ae2-fe2b83d7522a"
         }
       ]
     },
@@ -5598,14 +5626,19 @@
       "parent_key": "story:1:1.2",
       "after": [],
       "done_when": "AC-2, AC-3 via VAL-2, VAL-4 evidence accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "f9dd0685-ee1e-49bb-9c81-aa402db10e06",
         "identifier": "INF-125",
         "url": "https://linear.app/infantry-cloud/issue/INF-125"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47231319214,
+        "commit": "cebdecc3f5eed551a9335fee933638a7dbb6cd89",
+        "record": "_bmad-output/implementation-artifacts/spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md (SD-18)"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5613,6 +5646,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "7979dd6e-b321-4edb-96f0-ccd4b6cf58e1"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.2:t2:done:cebdecc3",
+          "kind": "comment",
+          "publication": "published",
+          "id": "528974ee-06b4-4676-a797-32e52e075583"
         }
       ]
     },
@@ -5628,14 +5667,19 @@
       "parent_key": "story:1:1.2",
       "after": [],
       "done_when": "AC-3, AC-10 via VAL-4, VAL-12 evidence accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "6fbdd5c2-bf09-4fb9-8c61-87e6261958ec",
         "identifier": "INF-126",
         "url": "https://linear.app/infantry-cloud/issue/INF-126"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47231319214,
+        "commit": "cebdecc3f5eed551a9335fee933638a7dbb6cd89",
+        "record": "_bmad-output/implementation-artifacts/spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md (SD-18)"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5643,6 +5687,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "a74d5d08-1895-4736-ae46-4d4084ca30f9"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.2:t3:done:cebdecc3",
+          "kind": "comment",
+          "publication": "published",
+          "id": "677347da-7c1d-432d-9689-715ee10ddee6"
         }
       ]
     },
@@ -5658,14 +5708,19 @@
       "parent_key": "story:1:1.2",
       "after": [],
       "done_when": "AC-5 via VAL-5 evidence accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "5ba92076-c262-48db-ac1e-32126756767d",
         "identifier": "INF-127",
         "url": "https://linear.app/infantry-cloud/issue/INF-127"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47231319214,
+        "commit": "cebdecc3f5eed551a9335fee933638a7dbb6cd89",
+        "record": "_bmad-output/implementation-artifacts/spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md (SD-18)"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5673,6 +5728,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "ff4b9d0f-cdf0-4b1f-a335-0822d7006de6"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.2:t4:done:cebdecc3",
+          "kind": "comment",
+          "publication": "published",
+          "id": "45b0f174-5202-4f51-8bbf-e4afcaf4bba6"
         }
       ]
     },
@@ -5688,14 +5749,19 @@
       "parent_key": "story:1:1.2",
       "after": [],
       "done_when": "AC-1, AC-4, AC-6, AC-10 via VAL-1, VAL-6, VAL-7, VAL-16 evidence accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "d3520474-1699-4c92-afd2-457d0b592f03",
         "identifier": "INF-128",
         "url": "https://linear.app/infantry-cloud/issue/INF-128"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47231319214,
+        "commit": "cebdecc3f5eed551a9335fee933638a7dbb6cd89",
+        "record": "_bmad-output/implementation-artifacts/spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md (SD-18)"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5703,6 +5769,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "5e68270c-b0c2-417c-ae51-e644d0cb5ce6"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.2:t5:done:cebdecc3",
+          "kind": "comment",
+          "publication": "published",
+          "id": "48c68f9c-450f-43f6-ae68-fd85312699d2"
         }
       ]
     },
@@ -5718,14 +5790,19 @@
       "parent_key": "story:1:1.2",
       "after": [],
       "done_when": "AC-3, AC-11 via VAL-6, VAL-8 evidence accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "cd246573-e014-41d6-b40e-a2df3febf84b",
         "identifier": "INF-129",
         "url": "https://linear.app/infantry-cloud/issue/INF-129"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47231319214,
+        "commit": "cebdecc3f5eed551a9335fee933638a7dbb6cd89",
+        "record": "_bmad-output/implementation-artifacts/spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md (SD-18)"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5733,6 +5810,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "8652476c-40dd-4a69-85d6-d82822221a6f"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.2:t6:done:cebdecc3",
+          "kind": "comment",
+          "publication": "published",
+          "id": "0eaa56dd-338a-4652-8351-25b2054c1a43"
         }
       ]
     },
@@ -5748,14 +5831,19 @@
       "parent_key": "story:1:1.2",
       "after": [],
       "done_when": "AC-1, AC-4, AC-6, AC-10, AC-11 via VAL-6, VAL-7, VAL-8, VAL-16, VAL-17 evidence accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "d36fe86c-9f8d-4393-bad9-1414dc50cba0",
         "identifier": "INF-130",
         "url": "https://linear.app/infantry-cloud/issue/INF-130"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47231319214,
+        "commit": "cebdecc3f5eed551a9335fee933638a7dbb6cd89",
+        "record": "_bmad-output/implementation-artifacts/spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md (SD-18)"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5763,6 +5851,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "e4055008-b0cf-4cd4-8c22-b2378e1a35d1"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.2:t7:done:cebdecc3",
+          "kind": "comment",
+          "publication": "published",
+          "id": "3de8e933-9bad-4eea-b194-867c5446685e"
         }
       ]
     },
@@ -5778,14 +5872,19 @@
       "parent_key": "story:1:1.2",
       "after": [],
       "done_when": "AC-1, AC-8, AC-9, AC-12 via VAL-1, VAL-10, VAL-11, VAL-14 evidence accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "6f44a064-0d4f-4dc0-b3ea-811079e7a50d",
         "identifier": "INF-131",
         "url": "https://linear.app/infantry-cloud/issue/INF-131"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47231319214,
+        "commit": "cebdecc3f5eed551a9335fee933638a7dbb6cd89",
+        "record": "_bmad-output/implementation-artifacts/spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md (SD-18)"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5793,6 +5892,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "268c52aa-6619-4d75-a5a8-b6e431bc84c8"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.2:t8:done:cebdecc3",
+          "kind": "comment",
+          "publication": "published",
+          "id": "d74b3825-446b-4e43-9718-be6d6eba78f0"
         }
       ]
     },
@@ -5808,14 +5913,19 @@
       "parent_key": "story:1:1.2",
       "after": [],
       "done_when": "AC-10, AC-12 via VAL-13, VAL-14 evidence accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "619b8475-6992-46b5-8cfc-38ff23ff873a",
         "identifier": "INF-132",
         "url": "https://linear.app/infantry-cloud/issue/INF-132"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47231319214,
+        "commit": "cebdecc3f5eed551a9335fee933638a7dbb6cd89",
+        "record": "_bmad-output/implementation-artifacts/spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md (SD-18)"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5823,6 +5933,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "c4615135-abbf-4bc4-863c-6a0e02bb204b"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.2:t9:done:cebdecc3",
+          "kind": "comment",
+          "publication": "published",
+          "id": "c068ceea-fb29-40ae-b18d-3b7d979acb70"
         }
       ]
     },
@@ -5838,14 +5954,19 @@
       "parent_key": "story:1:1.2",
       "after": [],
       "done_when": "AC-13 via VAL-15 evidence accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "6d4d8853-8afc-47f2-83f1-81c06211f89a",
         "identifier": "INF-133",
         "url": "https://linear.app/infantry-cloud/issue/INF-133"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47231319214,
+        "commit": "cebdecc3f5eed551a9335fee933638a7dbb6cd89",
+        "record": "_bmad-output/implementation-artifacts/spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md (SD-18)"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -5853,6 +5974,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "a838339d-9fba-4661-bd14-a4f5bf07afd1"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.2:t10:done:cebdecc3",
+          "kind": "comment",
+          "publication": "published",
+          "id": "4dbbda1d-385b-4ee3-b75c-9a8fccd7e016"
         }
       ]
     }
