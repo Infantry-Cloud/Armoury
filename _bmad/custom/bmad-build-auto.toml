@@ -10,6 +10,7 @@ persistent_facts = [
 ]
 
 activation_steps_append = [
+  "DEFERRED WORK (team policy; story-lifecycle.md 'Deferred work'). `deferred-work.md` is a ledger. This rule replaces the stock defer format and its 'do not look for duplicates' line. Before you append, search the ledger: when an entry already covers the finding, add the new source to its Detail instead of a new entry. A new entry is `## DW-<next number>: <short title>` with `- Status: open`, `- Owner:` (a story such as `Story 2.3`, a retro action item, or a path), `- Source: Story <id>, <stage> (<date>)`, `- Severity:` and `- Detail:` (the finding and the evidence, or what would settle a maybe-false finding). Never delete an entry.",
   "DEV ENVIRONMENT (team policy; story-lifecycle.md 'Dev environment'). Use the `mise run dev` deployment on `localhost:8080`: confirm that it serves the code under test, then exercise the changed flows there (API calls, the UI, `mise run e2e`) and record what you saw. If `/readyz` does not answer 200, stop and report it; never claim a check that did not run.",
   "Register Linear Activation and Publish development once the target is known. Use only an existing confirmed project binding and an approved plan; missing human choices stay pending/blocked, never invented.",
   "Register for steps 1 to 2: a story whose plan Daniel has not approved, and a high-risk story (story-lifecycle.md) without its ATDD tests, HALT with status `blocked` and name the missing step. Never approve a plan or a risk decision yourself.",

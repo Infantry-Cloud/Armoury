@@ -35,6 +35,19 @@ For a story that is not high risk, the Build review layers are the story's one c
 Daniel can ask for `bmad-code-review`, `bmad-testarch-test-review` or `bmad-testarch-trace` on any
 story.
 
+## Deferred work
+
+`_bmad-output/implementation-artifacts/deferred-work.md` is a ledger (retro AI-4). Each entry is
+`## DW-<n>: <title>` with `Status` (`open`, `resolved`, `superseded`, `duplicate`, `accepted`),
+`Owner` (a story, a retro action item or a path), `Source`, `Severity` and `Detail`.
+
+- **Plan:** list the open entries that the story owns or whose files it changes, under the tasks.
+- **Build and review:** before you add an entry, look for one that covers the finding and extend it.
+  A new entry gets the next `DW` number and an owner. Never delete an entry.
+- **Close:** for each open entry that the story owns, set `resolved` with a `Resolution` line, or
+  move it to another owner and say why. A high or medium entry never stays without an owner.
+- **Epic end:** the decision report lists the open entries from the epic's stories.
+
 ## Unattended loop
 
 When `.pi/extensions/bmad-flow/flow.json` has `"unattended": true`, the loop runs without Daniel

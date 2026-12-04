@@ -87,7 +87,7 @@ export function buildDecisionReport(cwd: string, epic: string, stories: StorySta
     lines.push("| ID | Severity | Owner | Summary |", "| --- | --- | --- | --- |");
     lines.push(...open.map((entry) => `| ${entry.id} | ${cell(entry.severity)} | ${cell(entry.owner)} | ${cell(entry.summary)} |`), "");
   }
-  lines.push(`Totals: ${decisions} unattended decisions in ${own.length} stories; ${open.length} open deferred entries.`, "");
+  lines.push(`Totals: ${decisions} unattended decisions; ${open.length} open deferred entries; ${own.length} stories in the epic.`, "");
   return lines.join("\n");
 }
 

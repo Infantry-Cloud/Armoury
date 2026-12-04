@@ -339,5 +339,5 @@ test('the decision report lists the unattended decisions and the open deferred e
 	assert.match(report, /^- 6 · Rotation · medium · defer · Real\. Unattended: deferred · x$/m, 'a triage row becomes one line');
 	assert.match(report, /^\| DW-01 \| medium \| AI-5 \| Open from 1\.3 \|$/m);
 	assert.doesNotMatch(report, /DW-02|DW-03/, 'only open entries from this epic');
-	assert.match(report, /Totals: 2 unattended decisions in 1 stories; 1 open deferred entries\./);
+	assert.match(report, /Totals: 2 unattended decisions; 1 open deferred entries; 1 stories in the epic\./);
 });
