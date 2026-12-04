@@ -10,7 +10,7 @@ import {
 } from './design';
 
 const NINE_SIZES = [12, 13, 14, 15, 17, 20, 24, 30, 40];
-const rem = (px: number) => `${px / 16}rem`.replace(/^0\./, '0.');
+const rem = (px: number) => `${px / 16}rem`;
 
 describe.each(['light', 'dark'] as const)('the %s theme', (theme) => {
 	test('has every non-print DESIGN.md colour role with its exact value, and nothing else', () => {
