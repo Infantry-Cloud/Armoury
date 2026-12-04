@@ -127,6 +127,7 @@ context:
 - 2026-12-04 -- Correction to a review patch: the e2e storage check first required empty storage; SvelteKit keeps its scroll and snapshot state in `sessionStorage`, so it now refuses only an entry that names a theme.
 - 2026-12-04 -- Verification after the review patches: `mise run check` exit 0 (`api`: generated code matches the spec); `mise run check:test-db` 26 of 26 passed (4 preferences tests); `mise run check:test-tasks` 40 passed; Vitest 119 passed; `mise run e2e` 10 passed plus `theme.spec.ts` passed on rerun after the storage correction, against the dev container with `web/build` copied in (`kubectl cp`, explicit context and namespace).
 - 2026-12-04 -- Linear: INF-149 to INF-156 and INF-27 moved to In Review, each with an activity note (cycle `olymvsvw`). Spec `done` and sprint status `review`; the loop close stage pushes `develop` and closes the story after a green `ci-gate`.
+- 2026-12-04 -- Closed (change `uxtunqws`): CI run 47284668481 green for `9364fac9`; sprint status and Linear INF-27 with INF-149 to INF-156 set to `done`. CodeQL run 47284668567 is red with 26 results: the 25 known Story 1.3/1.4 results and one new `js/identity-replacement` in `tokens.test.ts`, fixed in change `pnsnvzzn`. See "Closure".
 
 ## Review Triage Log
 
@@ -172,6 +173,16 @@ Build review, iteration 0 (layers: blind hunter BH, edge-case hunter EC, verific
 | 36 | Tautological `defaults()` assertion; font-import test restates the source; tokens tests read source text (AA) | low | reject | Harmless; the e2e proves the shipped font, and #18 closes the drift case. |
 | 37 | `-dark` rule flags any identifier ending in `-dark` (BH) | low | reject | Fails loudly; no such identifier exists. |
 | 38 | Spec `in-review` while `sprint-status.yaml` says `in-progress`; flash not in `deferred-work.md` (BH) | false | reject | Step 5 syncs the sprint status; the flash is a recorded Decision in the spec. |
+
+### Closure (2026-12-04)
+
+Closed under `_bmad/custom/story-lifecycle.md` step 5, in the unattended loop (change `uxtunqws`).
+
+- Review: Build review layers (38 findings: 19 patched, 3 deferred, 16 rejected). Risk `normal`, so no separate Code Review. No required finding is open; the 3 deferred items are in `deferred-work.md`.
+- Local gate: `mise run check` exit 0 on the final patch `9364fac9` (2026-12-04, close stage).
+- Push: `jj push --bookmark develop` moved `develop` forward from `528e5d45` to `9364fac9` (with the Story 1.4 closure record `db620843`); the pre-push fast checks passed.
+- CI: run 47284668481 on `develop` commit `9364fac957de`: `fast`, `cluster`, `e2e` and `ci-gate` succeeded (2026-12-04T07:12Z). https://github.com/Infantry-Cloud/Armoury/actions/runs/47284668481
+- CodeQL: run 47284668567 failed with 26 results. 25 are the known Story 1.3/1.4 results in `auth` and its tests (`deferred-work.md`). One is new: `js/identity-replacement` at `web/src/lib/theme/tokens.test.ts:13`, a no-op `.replace`. Change `pnsnvzzn` removes it (`mise run check:web` passed, Vitest 119 of 119); the next `develop` push confirms it. CodeQL is outside `ci-gate`, so the story does not wait; the red run blocks the epic end.
 
 ## Design Notes
 

@@ -132,3 +132,9 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
   summary: The AGENTS.md layout lists `control-plane/src/{postgres,blob,health,instance}/` and not the new `preferences/` capability (low).
   evidence: Story 1.5 adds `control-plane/src/preferences/mod.rs`; agent-context files change only with Daniel's agreement.
 
+## Deferred from: closure of spec-1-5-design-tokens-and-the-light-and-dark-themes.md (2026-12-04)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-5-design-tokens-and-the-light-and-dark-themes.md`
+  summary: CodeQL is still red on `develop` (26 results), so the Epic 1 end stays blocked. The 25 Story 1.3/1.4 results are open (see the Story 1.4 closure entry); the new Story 1.5 result is fixed locally in change `pnsnvzzn` and needs CodeQL confirmation at the next push (high).
+  evidence: Run 47284668567 (`9364fac9`) fails in `mise run ci:codeql`. New result: `js/identity-replacement` at `web/src/lib/theme/tokens.test.ts:13` (a `.replace` of `0.` with itself). The 25 Rust results moved by a few lines in `auth/api.rs` (172) and `auth/mod.rs` (356-391); the rules and files are unchanged.
+
