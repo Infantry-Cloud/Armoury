@@ -11,10 +11,13 @@ Cargo.toml                 Cargo workspace (resolver 3, edition 2024)
 proto/agent/v1/            agent <-> control-plane protocol (agent.proto)
 agent-proto/               prost types generated from proto/ (build.rs, protox; no protoc)
 control-plane/             `armoury` binary: web app + REST API on one origin, port 8080
-  src/{postgres,blob,health,instance,preferences}/  capabilities: database and migrate, S3,
-                           readyz, air-gap mode, user preferences
+  src/{postgres,blob,health,instance,preferences}/  capabilities: database, migrate and
+                           maintain, S3 and content-addressed objects, readyz and storage health,
+                           air-gap mode, user preferences
+  src/evidence/            hash-chained evidence ledger and its verification (Story 2.1)
   src/auth/                sign-in, OIDC, sessions, RBAC; generated/operations.json is gen:api output
-  migrations/              forward-only sqlx migrations (`armoury migrate`, Helm hook Job)
+  migrations/              forward-only sqlx migrations (`armoury migrate`, Helm hook Job); the
+                           `evidence` schema: ledger, `enable_history`, month partitions
   src/main.rs              wiring only
   src/httpapi/             router mount; server/generated/ is gen:api output (never edit)
 agent/                     `armoury-agent` binary: read-only cluster watcher
@@ -27,8 +30,9 @@ web/                       SvelteKit SPA (adapter-static, SSR off), Tailwind v4,
   src/routes/              each surface owns its components, loaders and tests
   e2e/                     Playwright specs (durability and airgap are destructive: ci:e2e only)
   README.md                frontend guide: banned patterns and the guards that enforce them
-charts/armoury/            umbrella chart (settings, migration Job, egress policy); subcharts
-                           control-plane, agent, postgres-age, seaweedfs; ci/ holds render-test values
+charts/armoury/            umbrella chart (settings, migration Job, maintenance CronJob, egress policy,
+                           object store ingress policy); subcharts control-plane, agent,
+                           postgres-age, seaweedfs; ci/ holds render-test values
 okteto.yaml                Okteto build, deploy, dev container and e2e test container
 .pi/extensions/           Pi extensions that .pi-recipe loads: readiness-enforce.ts (path rules)
                            and bmad-flow/ (`/bmad-loop`, the story stage loop)

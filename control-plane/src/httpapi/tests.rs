@@ -57,7 +57,9 @@ pub(super) fn api(address_attempts: usize) -> Api {
         readiness: Readiness::new(pool.clone(), store, "127.0.0.1:9".to_owned(), 1),
         air_gapped: false,
         auth: Auth::new(config, pool.clone()).unwrap(),
-        preferences: crate::preferences::Store::new(pool),
+        preferences: crate::preferences::Store::new(pool.clone()),
+        ledger: crate::evidence::Ledger::new(pool.clone()),
+        storage: crate::health::Storage::new(pool, crate::health::Capacity::Unknown, 80.0),
     }
 }
 

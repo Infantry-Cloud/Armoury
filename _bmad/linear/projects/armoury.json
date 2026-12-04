@@ -1651,6 +1651,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "90b72d27-3c71-41d5-98e7-677e87434a52"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.1:in-review:zslopqxm",
+          "kind": "comment",
+          "publication": "published",
+          "id": "d2e54b6a-3917-456f-be31-90811a932732"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -8805,7 +8811,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-186"
       },
       "evidence": null,
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t1:in-review:zslopqxm",
+          "kind": "comment",
+          "publication": "published",
+          "id": "b7b3e56a-07ab-4e60-b55a-c055fb0ce357"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.1:t2",
@@ -8827,7 +8841,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-187"
       },
       "evidence": null,
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t2:in-review:zslopqxm",
+          "kind": "comment",
+          "publication": "published",
+          "id": "ea24dfc0-bef4-4b35-b1ab-c679426c6de4"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.1:t3",
@@ -8849,7 +8871,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-188"
       },
       "evidence": null,
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t3:in-review:zslopqxm",
+          "kind": "comment",
+          "publication": "published",
+          "id": "818454cb-4d7d-4b66-8d6e-1a2996ca2e1b"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.1:t4",
@@ -8871,7 +8901,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-189"
       },
       "evidence": null,
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t4:in-review:zslopqxm",
+          "kind": "comment",
+          "publication": "published",
+          "id": "399f0c14-06d3-405f-bdc0-7f56c0348dc1"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.1:t5",
@@ -8893,7 +8931,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-190"
       },
       "evidence": null,
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t5:in-review:zslopqxm",
+          "kind": "comment",
+          "publication": "published",
+          "id": "3b937fe6-e81e-42fa-afa0-45cc6d03871d"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.1:t6",
@@ -8915,7 +8961,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-191"
       },
       "evidence": null,
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t6:in-review:zslopqxm",
+          "kind": "comment",
+          "publication": "published",
+          "id": "04ce6e83-47af-49a9-a0da-e376720d5206"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.1:t7",
@@ -8937,7 +8991,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-192"
       },
       "evidence": null,
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t7:in-review:zslopqxm",
+          "kind": "comment",
+          "publication": "published",
+          "id": "11d53603-46bf-4cf5-9560-e1bb9f549a6e"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.1:t8",
@@ -8959,7 +9021,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-193"
       },
       "evidence": null,
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t8:in-review:zslopqxm",
+          "kind": "comment",
+          "publication": "published",
+          "id": "8e254b64-50d2-46c5-97b6-90c97d72b35c"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.1:t9",
@@ -8981,7 +9051,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-194"
       },
       "evidence": null,
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t9:in-review:zslopqxm",
+          "kind": "comment",
+          "publication": "published",
+          "id": "ad2ea0d4-ded9-4202-875e-1ec9dd3d3cef"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.1:t10",
@@ -9003,7 +9081,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-195"
       },
       "evidence": null,
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t10:in-review:zslopqxm",
+          "kind": "comment",
+          "publication": "published",
+          "id": "06e00bb3-d816-4cfa-9f2b-560fa09611bb"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.1:t11",
@@ -9025,7 +9111,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-196"
       },
       "evidence": null,
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t11:in-review:zslopqxm",
+          "kind": "comment",
+          "publication": "published",
+          "id": "6d0a83cc-bfb9-409d-a147-2e648a9f923c"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.1:t12",
@@ -9047,7 +9141,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-197"
       },
       "evidence": null,
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t12:in-review:zslopqxm",
+          "kind": "comment",
+          "publication": "published",
+          "id": "89d912ee-bb7d-4a8f-8dd1-146ff6869f91"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.1:t13",
@@ -9069,7 +9171,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-198"
       },
       "evidence": null,
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t13:in-review:zslopqxm",
+          "kind": "comment",
+          "publication": "published",
+          "id": "ccf73a32-e4eb-4f3a-ae25-d829ad26db48"
+        }
+      ]
     }
   ],
   "workspace": {

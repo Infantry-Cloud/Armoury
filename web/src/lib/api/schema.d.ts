@@ -38,6 +38,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report the storage health of the evidence ledger, its history and the database volume */
+        get: operations["getHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evidence/verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recompute the ledger's hash chain and report it intact or its first broken entry */
+        get: operations["getEvidenceVerification"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/instance": {
         parameters: {
             query?: never;
@@ -216,6 +250,64 @@ export interface components {
              */
             schema_version: number;
         };
+        /** @description Storage health of the shared Postgres (R9); `healthz` stays the liveness probe. */
+        StorageHealth: {
+            /**
+             * @description `warning` when `warnings` is not empty.
+             * @enum {string}
+             */
+            status: "ok" | "warning";
+            warnings: components["schemas"]["HealthWarning"][];
+            storage: components["schemas"]["StorageSizes"];
+        };
+        HealthWarning: {
+            /** @description `headroom` (the database uses its warning share of the capacity) or `partitions` (less than one month of partitions remains). */
+            code: string;
+            message: string;
+        };
+        StorageSizes: {
+            /** Format: int64 */
+            ledger_bytes: number;
+            /**
+             * Format: int64
+             * @description All history tables together.
+             */
+            history_bytes: number;
+            /**
+             * Format: int64
+             * @description `pg_database_size` of the Armoury database.
+             */
+            database_bytes: number;
+            /**
+             * Format: int64
+             * @description The bundled database volume, or the external budget; absent when unknown.
+             */
+            capacity_bytes?: number;
+            /**
+             * Format: double
+             * @description `database_bytes` as a percentage of `capacity_bytes`; absent when the capacity is unknown.
+             */
+            used_percent?: number;
+            /** @description Why the headroom is unknown, for example `no budget set — headroom unknown`. */
+            note?: string;
+        };
+        EvidenceVerification: {
+            /** @enum {string} */
+            status: "intact" | "broken";
+            /**
+             * Format: int64
+             * @description The number of entries in the ledger.
+             */
+            entries: number;
+            first_broken?: components["schemas"]["BrokenEntry"];
+        };
+        /** @description The first entry whose sequence, previous hash or own hash does not verify. */
+        BrokenEntry: {
+            id: string;
+            /** Format: int64 */
+            seq: number;
+            reason: string;
+        };
         Instance: {
             /** @description True when the deployment allows no outbound connections (Helm value `airGapped`). */
             air_gapped: boolean;
@@ -332,6 +424,64 @@ export interface operations {
             };
             /** @description A dependency is not ready; the message names it (code `not_ready`). */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The storage sizes, the volume headroom when it is known, and any warnings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageHealth"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getEvidenceVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result of the recomputation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceVerification"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

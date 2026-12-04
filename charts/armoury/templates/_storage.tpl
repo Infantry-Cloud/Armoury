@@ -8,6 +8,11 @@
 {{- .Values.global.postgres.external.host | default (printf "%s-postgres-age" (.Release.Name | trunc 39 | trimSuffix "-")) -}}
 {{- end -}}
 
+{{/* The PersistentVolumeClaim of the bundled database Pod (StatefulSet claim template `data`, ordinal 0). */}}
+{{- define "armoury.postgres.volumeClaim" -}}
+{{- printf "data-%s-0" (include "armoury.postgres.host" .) -}}
+{{- end -}}
+
 {{- define "armoury.postgres.ownerSecret" -}}
 {{- if include "armoury.postgres.bundled" . -}}
 {{- printf "%s-postgres-owner" .Release.Name | trunc 63 | trimSuffix "-" -}}

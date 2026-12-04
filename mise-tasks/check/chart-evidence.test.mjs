@@ -54,7 +54,8 @@ test('object store admits only Armoury binaries on 8333', () => {
 		}
 		const admits = (workload) => rule.from.some((peer) => selects(peer.podSelector, podLabels(workload)));
 		for (const workload of [controlPlane(docs), migrationJob(docs)]) assert.ok(admits(workload), `${mode}: the ${workload.kind} Pods reach the object store`);
-		for (const workload of [agent(docs), ...ofKind(docs, 'StatefulSet')]) assert.ok(!admits(workload), `${mode}: the ${workload.metadata.name} Pods do not reach the object store`);
+		// The maintenance CronJob runs the binary too, but needs no object store (AC 9 names the other two only).
+		for (const workload of [agent(docs), maintenance(docs), ...ofKind(docs, 'StatefulSet')]) assert.ok(!admits(workload), `${mode}: the ${workload.metadata.name} Pods do not reach the object store`);
 	}
 
 	// An external object store has no SeaweedFS Pod, so there is no ingress policy.

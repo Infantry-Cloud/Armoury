@@ -1,0 +1,30 @@
+{{- /* Bundled database only: `get` on the one PersistentVolumeClaim of the Postgres Pod, for the volume headroom of
+`GET /api/v1/health`. An external database has no claim and the control plane no Kubernetes right. */ -}}
+{{- if include "armoury.postgres.bundled" . }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ printf "%s-db-volume" (include "control-plane.fullname" .) | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "control-plane.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [persistentvolumeclaims]
+    resourceNames: [{{ include "armoury.postgres.volumeClaim" . | quote }}]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ printf "%s-db-volume" (include "control-plane.fullname" .) | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "control-plane.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ printf "%s-db-volume" (include "control-plane.fullname" .) | trunc 63 | trimSuffix "-" }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "control-plane.fullname" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}

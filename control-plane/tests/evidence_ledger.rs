@@ -247,3 +247,50 @@ async fn correction_supersedes_and_the_original_stays_readable(superuser: PgPool
     assert_eq!(entries(&mut app).await?.len(), 2);
     Ok(())
 }
+
+#[sqlx::test(migrations = false)]
+async fn append_refuses_an_entry_that_records_nothing_or_a_malformed_digest(
+    superuser: PgPool,
+) -> TestResult {
+    let store = Store::create(&superuser, "refused").await?;
+    let mut app = store.database.application().await?;
+    let key_form = format!("sha256/{}", "ab".repeat(32));
+    let upper_case = format!("sha256:{}", "AB".repeat(32));
+    let by_digest = |digest| Entry {
+        payload: None,
+        payload_digest: digest,
+        ..Entry::fact("artifact:registry.example/app", json!({}))
+    };
+    let fact = || Entry::fact("connection:1", json!({"name": "registry"}));
+    let cases = [
+        ("neither payload nor digest", by_digest(None)),
+        (
+            "the object key form of a digest",
+            by_digest(Some(&key_form)),
+        ),
+        ("an upper-case digest", by_digest(Some(&upper_case))),
+        (
+            "an empty entry type",
+            Entry {
+                entry_type: "",
+                ..fact()
+            },
+        ),
+        ("an empty subject", Entry::fact("", json!({}))),
+        (
+            "an empty actor",
+            Entry {
+                actor: "",
+                ..fact()
+            },
+        ),
+    ];
+    for (what, entry) in &cases {
+        assert!(
+            append(&mut app, entry).await.is_err(),
+            "{what} must be refused"
+        );
+    }
+    assert_eq!(entries(&mut app).await?, [], "no refused entry is stored");
+    Ok(())
+}

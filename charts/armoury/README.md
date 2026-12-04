@@ -39,6 +39,14 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
   (`signInLimits`), so choose a username other than `admin` when the page is reachable widely.
   A proxy in front of the web app must not add an `Authorization: Bearer` header: the API reads
   such a request as a CI token and answers 403, also for the sign-in.
+- `<release>-maintain` (CronJob, daily at 03:17, one run at a time) runs `armoury maintain` as the
+  owner login with the database settings only. It creates the missing month partitions of the
+  evidence ledger and of every history table, so that they exist 3 months ahead; `armoury migrate`
+  does the same on every install and upgrade.
+- `GET /api/v1/evidence/verification` recomputes the evidence ledger's hash chain and reports
+  `intact` or the first broken entry. `GET /api/v1/health` reports the ledger, history and database
+  size and the headroom of the database volume (see "Storage health"). Both need a session; every
+  role may read them.
 - Generated passwords and S3 keys are kept across `helm upgrade`. Helm output and `NOTES.txt` never
   print them.
 - `helm uninstall` keeps the storage volumes (PVCs) and the Secrets with the generated passwords and
@@ -52,6 +60,7 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `airGapped` | `false` | No outbound connection except to the database and object store; turns on the egress NetworkPolicy. |
 | `networkPolicy.enabled` | `""` | Empty follows `airGapped`; `true` or `false` overrides it. |
 | `networkPolicy.extraEgress` | `[]` | Extra egress rules, appended unchanged (see below). |
+| `storage.headroomWarningPercent` | `80` | `GET /api/v1/health` warns when the database uses this share (%) of its volume or budget. |
 | `migration.timeout` | `10m` | How long `armoury migrate` retries the first database connection and an object store that does not answer. |
 | `global.postgres.external.host` | `""` | Set to use an external Postgres-AGE; the bundled one is then not rendered. |
 | `global.postgres.external.port` | `5432` | External database port. |
@@ -61,6 +70,7 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `global.postgres.external.appUser` | `armoury_app` | Application login (control plane). |
 | `global.postgres.external.ownerSecret` | `""` | Existing Secret with key `password` for the owner login. Required with an external database. |
 | `global.postgres.external.appSecret` | `""` | Existing Secret with key `password` for the application login. Required with an external database. |
+| `global.postgres.external.budget` | `""` | The storage that an external database may use, as bytes or a Kubernetes quantity (`200Gi`); the storage health measures against it. Empty: no budget, and `GET /api/v1/health` reports the sizes only, with the note `no budget set — headroom unknown`. |
 | `global.objectStore.external.endpoint` | `""` | Set to use an external S3 endpoint (for example `https://s3.eu-west-1.amazonaws.com`); the bundled SeaweedFS is then not rendered. An `https` endpoint must have a certificate from a public CA (the chart mounts no CA certificate). The control plane connects directly and ignores `HTTP_PROXY`/`HTTPS_PROXY`. |
 | `global.objectStore.external.bucket` | `armoury` | Bucket; `armoury migrate` creates it when it does not exist. Also used by the bundled store. |
 | `global.objectStore.external.region` | `us-east-1` | S3 region. |
@@ -98,8 +108,8 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `seaweedfs.persistence.storageClass` | `""` | Empty: the cluster default StorageClass. |
 
 The bundled Postgres runs `apache/age:release_PG18_1.8.0` and the bundled SeaweedFS runs
-`chrislusf/seaweedfs:4.56` (`weed mini`, S3 on port 8333, admin UI and telemetry off), both pinned
-by digest. The bundled database has three generated passwords in three Secrets: the superuser (only
+`chrislusf/seaweedfs:4.56` (`weed mini`, S3 on port 8333, admin UI and telemetry off; see "Object
+store ports"), both pinned by digest. The bundled database has three generated passwords in three Secrets: the superuser (only
 the Postgres Pod reads it), `armoury_owner` and `armoury_app`.
 
 ## Agent port
@@ -157,4 +167,53 @@ networkPolicy:
           port: 1053
         - protocol: TCP
           port: 1053
+```
+
+## Object store ports
+
+The bundled SeaweedFS (`weed mini` 4.56) turns off every port that it can: WebDAV (7333), the
+Iceberg (8181) and Lance (9101) catalogues, the admin UI and the legacy admin port. With
+`-admin.allowInsecureBind=false` the admin interface (12535 and its gRPC port 22535) listens on
+loopback only. These SeaweedFS ports stay open, because `weed mini` cannot turn them off and binds
+them to the same address as S3:
+- 8333: S3, the only port that Armoury uses (with the generated keys), and its gRPC port 18333;
+- 8888 (filer), 9333 (master) and 9340 (volume), and their gRPC ports 18888, 19333 and 19340: the
+  parts of `weed mini` that store the objects. They answer without authentication.
+
+An ingress NetworkPolicy, rendered whenever the bundled SeaweedFS is (air-gapped or not), admits
+only the control plane and the migration Job (label `armoury.infantry.cloud/object-store-client`),
+and only on port 8333. Every other Pod, the maintenance CronJob included, reaches no SeaweedFS port.
+
+The object store ingress policy needs a CNI that enforces NetworkPolicy (for example Cilium or
+Calico). Without one every Pod in the cluster can read the stored objects through the filer port.
+
+## Storage health
+
+`GET /api/v1/health` reports the size of the ledger, of all history tables and of the database
+(`pg_database_size`), and warns (`status: warning`) when the database uses
+`storage.headroomWarningPercent` (default 80 %) of its capacity, or when less than one month of
+partitions remains.
+
+- Bundled database: the capacity is the size of the Postgres PersistentVolumeClaim. The control
+  plane may `get` that one claim (a Role and RoleBinding, and the ServiceAccount token); it has no
+  other Kubernetes right. Volume size minus `pg_database_size` is an approximation: it ignores WAL
+  and file-system overhead.
+- External database: the capacity is `global.postgres.external.budget`. There is no default
+  budget: without one the endpoint reports the sizes only, with the note
+  `no budget set — headroom unknown`, and no headroom warning. The control plane gets no token.
+
+With the egress NetworkPolicy on (air-gapped mode), the control plane cannot reach the Kubernetes
+API server, so the endpoint reports the sizes only, with the note `volume size not readable`. To
+read the volume, admit the API server in `networkPolicy.extraEgress` (an `ipBlock` for the address
+of `kubernetes.default` and its port, usually 443 or 6443):
+
+```yaml
+networkPolicy:
+  extraEgress:
+    - to:
+        - ipBlock:
+            cidr: 10.96.0.1/32
+      ports:
+        - protocol: TCP
+          port: 443
 ```

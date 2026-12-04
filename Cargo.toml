@@ -30,6 +30,7 @@ protox = "=0.10.0"
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"] }
 riverqueue = "=0.5.0"
 riverqueue-migrate = "=0.5.0"
+rustls = { version = "=0.23.46", default-features = false, features = ["aws-lc-rs", "std"] }
 rusty-s3 = { version = "=0.12.0", default-features = false, features = ["rustcrypto"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"

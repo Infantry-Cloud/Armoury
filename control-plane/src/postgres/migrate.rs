@@ -1,5 +1,5 @@
 //! `armoury migrate`, database part: connect with retry, check preconditions, run River and sqlx
-//! migrations, then (re-)apply the application login's grants.
+//! migrations, month partitions, then (re-)apply the application login's grants.
 
 use std::time::{Duration, Instant};
 
@@ -12,6 +12,8 @@ use super::{Config, Error, migrator, quote_identifier};
 const RIVER_SCHEMA: &str = "river";
 /// The AGE graph; `create_graph` makes a schema of the same name.
 const GRAPH_SCHEMA: &str = "armoury";
+/// Month partitions that exist ahead of the current month after `migrate` and `maintain`.
+const MONTHS_AHEAD: i32 = 3;
 const RETRY_DELAY: Duration = Duration::from_secs(1);
 const ATTEMPT_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -39,15 +41,43 @@ pub async fn migrate(config: &Config, timeout: Duration) -> Result<i64, Error> {
     tracing::info!(applied = ?river, "River migrations done");
 
     migrator().run(&pool).await?;
-    let version = super::schema_version(&pool).await.map_err(|_| {
-        Error::Precondition("the owner login cannot read the schema version".to_owned())
+    let version = super::schema_version(&pool).await.map_err(|error| {
+        Error::Precondition(format!(
+            "the owner login cannot read the schema version: {error}"
+        ))
     })?;
     tracing::info!(version, "schema migrations done");
 
+    let created = ensure_partitions(&pool).await?;
+    tracing::info!(
+        created,
+        months_ahead = MONTHS_AHEAD,
+        "month partitions ready"
+    );
     grant(&pool, &config.database, &app_user).await?;
     tracing::info!(app_user, "grants applied");
     pool.close().await;
     Ok(version)
+}
+
+/// `armoury maintain` (the daily CronJob), as the owner login: the missing month partitions.
+pub async fn maintain(config: &Config) -> Result<i32, Error> {
+    let pool = PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(ATTEMPT_TIMEOUT)
+        .connect_with(config.connect_options())
+        .await?;
+    let created = ensure_partitions(&pool).await;
+    pool.close().await;
+    created
+}
+
+/// Creates the month partitions of the ledger and every history table up to `MONTHS_AHEAD`.
+async fn ensure_partitions(pool: &PgPool) -> Result<i32, Error> {
+    Ok(sqlx::query_scalar("SELECT evidence.ensure_partitions($1)")
+        .bind(MONTHS_AHEAD)
+        .fetch_one(pool)
+        .await?)
 }
 
 /// Parses `ARMOURY_MIGRATE_TIMEOUT`: a whole number with `s`, `m` or `h`, or plain seconds.
@@ -169,9 +199,30 @@ async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Erro
         format!("GRANT USAGE ON SCHEMA {graph} TO {app}"),
         format!("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {graph} TO {app}"),
         format!("GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA {graph} TO {app}"),
+        // Evidence: append through the one definer function, read the ledger and history; the
+        // database, not the application, keeps the entries and versions as they were written.
+        "REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA evidence FROM PUBLIC".to_owned(),
+        format!("GRANT USAGE ON SCHEMA evidence TO {app}"),
+        format!(
+            "GRANT EXECUTE ON FUNCTION evidence.append(text, text, jsonb, text, jsonb, text, uuid) TO {app}"
+        ),
+        format!("GRANT EXECUTE ON FUNCTION evidence.partition_runway() TO {app}"),
+        format!("GRANT EXECUTE ON FUNCTION evidence.month_partitioned_tables() TO {app}"),
+        format!(
+            "GRANT EXECUTE ON FUNCTION evidence.partition_covers(regclass, timestamptz) TO {app}"
+        ),
+        format!("GRANT EXECUTE ON FUNCTION evidence.month_start(timestamptz, integer) TO {app}"),
     ];
+    let month_tables: Vec<String> =
+        sqlx::query_scalar("SELECT t::text FROM evidence.month_partitioned_tables() AS t")
+            .fetch_all(pool)
+            .await?;
+    // NOTE: the parent's grant covers reads through it; partitions get no grant of their own.
+    let reads = month_tables
+        .iter()
+        .map(|table| format!("GRANT SELECT ON {table} TO {app}"));
     let mut transaction = pool.begin().await?;
-    for statement in statements {
+    for statement in statements.into_iter().chain(reads) {
         sqlx::query(AssertSqlSafe(statement))
             .execute(&mut *transaction)
             .await?;

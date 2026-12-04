@@ -28,6 +28,9 @@ global:
       # Existing Secrets with the key `password`; the control plane reads only appSecret.
       ownerSecret: ""
       appSecret: ""
+      # The storage that the database may use, as bytes or a quantity (200Gi); the storage health
+      # warns against it. Empty: no budget, so `GET /api/v1/health` reports sizes only.
+      budget: ""
   objectStore:
     # Set `endpoint` to use an external S3 store; the bundled SeaweedFS is then not rendered.
     external:
@@ -76,6 +79,10 @@ global:
         admin: []
         analyst: []
         auditor: []
+
+storage:
+  # `GET /api/v1/health` warns when the database uses this share (%) of its volume or budget.
+  headroomWarningPercent: 80
 
 # The `armoury migrate` hook Job (post-install, pre-upgrade).
 migration:

@@ -1,4 +1,4 @@
-//! Acceptance test STORY-1.2 VAL-5 (AC-5): River (`riverqueue =0.5.0`) runs a job that was enqueued
+//! Story 1.2 (AC-5): River (`riverqueue =0.5.0`) runs a job that was enqueued
 //! in a committed transaction, and never runs one whose transaction rolled back.
 //!
 //! It runs in the `test-db` gate step against the digest-pinned AGE Pod and uses no Armoury code.
@@ -7,7 +7,7 @@
 use std::{error::Error, time::Duration};
 
 use riverqueue::{
-    Client, EventKind, Job, JobArgs, QueueConfig, WorkContext, WorkOutcome, Workers,
+    Client, EventKind, EventReceiver, Job, JobArgs, QueueConfig, WorkContext, WorkOutcome, Workers,
     database::begin_postgres, migrate::PostgresMigrator,
 };
 use serde::{Deserialize, Serialize};
@@ -15,16 +15,14 @@ use sqlx::{PgPool, query_scalar};
 
 /// The longest wait for the committed job to complete.
 const RUNS_WITHIN: Duration = Duration::from_secs(60);
-/// The observation window after the committed job ran (VAL-5).
-const OBSERVE_AFTER: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Debug, Deserialize, JobArgs, Serialize)]
-#[river(kind = "val_5_marker")]
+#[river(kind = "queue_marker")]
 struct Marker {
     label: String,
 }
 
-/// Records the run in `val_5_runs`, so the test counts runs, not completion events.
+/// Records the run in `queue_runs`, so the test counts runs, not completion events.
 async fn record_run(
     context: WorkContext,
     job: Job<Marker>,
@@ -35,19 +33,29 @@ async fn record_run(
         .ok_or(riverqueue::Error::ClientStopped)?
         .pool()
         .clone();
-    sqlx::query("INSERT INTO val_5_runs (label) VALUES ($1)")
+    sqlx::query("INSERT INTO queue_runs (label) VALUES ($1)")
         .bind(&job.args.label)
         .execute(&pool)
         .await?;
     Ok(WorkOutcome::Complete)
 }
 
+/// Waits for the completion event of the job `id`.
+async fn completion(completed: &mut EventReceiver, id: i64) -> Result<(), Box<dyn Error>> {
+    loop {
+        let event = completed.recv().await?;
+        if event.as_job().map(|event| event.job.id) == Some(id) {
+            return Ok(());
+        }
+    }
+}
+
 #[sqlx::test(migrations = false)]
-async fn val_5_committed_jobs_run_and_rolled_back_jobs_never_run(
+async fn committed_jobs_run_and_rolled_back_jobs_never_run(
     pool: PgPool,
 ) -> Result<(), Box<dyn Error>> {
     PostgresMigrator::new(pool.clone()).migrate_up().await?;
-    sqlx::query("CREATE TABLE val_5_runs (label text NOT NULL)")
+    sqlx::query("CREATE TABLE queue_runs (label text NOT NULL)")
         .execute(&pool)
         .await?;
 
@@ -78,27 +86,30 @@ async fn val_5_committed_jobs_run_and_rolled_back_jobs_never_run(
         .await?;
     committed.commit().await?;
 
-    let committed_ran = async {
-        loop {
-            let event = completed.recv().await?;
-            if event.as_job().map(|event| event.job.id) == Some(inserted.id()) {
-                return Ok::<(), Box<dyn Error>>(());
-            }
-        }
-    };
-    tokio::time::timeout(RUNS_WITHIN, committed_ran).await??;
+    tokio::time::timeout(RUNS_WITHIN, completion(&mut completed, inserted.id())).await??;
     rolled_back.rollback().await?;
-    tokio::time::sleep(OBSERVE_AFTER).await;
+    // A job committed after the rollback: once it has run, the worker has fetched again, so the
+    // check waits for an event instead of a fixed time.
+    let after = client
+        .insert(Marker {
+            label: "after".to_owned(),
+        })
+        .await?;
+    tokio::time::timeout(RUNS_WITHIN, completion(&mut completed, after.id())).await??;
 
-    let runs: Vec<String> = query_scalar("SELECT label FROM val_5_runs ORDER BY label")
+    let runs: Vec<String> = query_scalar("SELECT label FROM queue_runs ORDER BY label")
         .fetch_all(&pool)
         .await?;
-    let stored: i64 = query_scalar("SELECT count(*) FROM river_job WHERE kind = 'val_5_marker'")
+    let stored: i64 = query_scalar("SELECT count(*) FROM river_job WHERE kind = 'queue_marker'")
         .fetch_one(&pool)
         .await?;
     run.stop().await?;
 
-    assert_eq!(runs, ["committed"], "only the committed job runs, and once");
-    assert_eq!(stored, 1, "the rolled-back job is not stored");
+    assert_eq!(
+        runs,
+        ["after", "committed"],
+        "only the committed jobs run, each once"
+    );
+    assert_eq!(stored, 2, "the rolled-back job is not stored");
     Ok(())
 }

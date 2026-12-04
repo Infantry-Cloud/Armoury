@@ -20,6 +20,7 @@ spec:
         {{- include "armoury.binaryPodLabels" . | nindent 8 }}
         app.kubernetes.io/name: armoury-migrate
         app.kubernetes.io/part-of: armoury
+        {{ include "armoury.objectStoreClientLabel" . }}
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false

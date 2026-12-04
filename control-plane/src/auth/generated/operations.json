@@ -19,6 +19,24 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/health",
+    "operation_id": "getHealth",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/evidence/verification",
+    "operation_id": "getEvidenceVerification",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/instance",
     "operation_id": "getInstance",
     "role": "auditor",

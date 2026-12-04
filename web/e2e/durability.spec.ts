@@ -13,7 +13,6 @@ import {
 	environment,
 	isReady,
 	kubectl,
-	namespace,
 	pods,
 	requireDisposableNamespace,
 	statefulSet,
@@ -33,12 +32,14 @@ const hmac = (key: string | Buffer, data: string): Buffer =>
 	createHmac('sha256', key).update(data).digest();
 
 // One path-style S3 request with an AWS Signature Version 4 header (checked against SeaweedFS 4.56).
-async function s3(
+// The object store admits only Armoury Pods (Story 2.1), so curl sends it inside the SeaweedFS Pod to
+// its loopback address, with the Host header that the signature covers.
+function s3(
 	store: ObjectStore,
 	method: 'GET' | 'PUT',
 	key: string,
 	body = ''
-): Promise<Response> {
+): { status: number; text: string } {
 	const url = new URL(`/${store.bucket}/${key}`, store.endpoint);
 	const amzDate = new Date().toISOString().replace(/[-:]|\.\d{3}/g, '');
 	const date = amzDate.slice(0, 8);
@@ -67,23 +68,33 @@ async function s3(
 	);
 	const signature = createHmac('sha256', signingKey).update(stringToSign).digest('hex');
 	const authorization = `AWS4-HMAC-SHA256 Credential=${store.accessKeyId}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
-	return fetch(url, {
+	const pod = pods(statefulSet(SEAWEEDFS_IMAGE, 'SeaweedFS'))[0].metadata.name;
+	const output = kubectl([
+		'exec',
+		pod,
+		'--',
+		'curl',
+		'-sS',
+		'-X',
 		method,
-		headers: { ...headers, authorization },
-		body: method === 'PUT' ? body : undefined
-	});
+		...Object.entries({ ...headers, authorization }).flatMap(([name, value]) => [
+			'-H',
+			`${name}: ${value}`
+		]),
+		...(method === 'PUT' ? ['--data-binary', body] : []),
+		'-w',
+		'\n%{http_code}',
+		`http://127.0.0.1:${url.port || '80'}${url.pathname}`
+	]);
+	const split = output.lastIndexOf('\n');
+	return { status: Number(output.slice(split + 1)), text: output.slice(0, split) };
 }
 
 // The object store that the control plane uses, from its own environment.
 function objectStore(): ObjectStore {
 	const env = environment(armouryContainer(controlPlane()));
-	const endpoint = new URL(env.ARMOURY_S3_ENDPOINT);
-	// The test container is not in this namespace, so a short Service name needs its full name.
-	if (!endpoint.hostname.includes('.')) {
-		endpoint.hostname = `${endpoint.hostname}.${namespace()}.svc.cluster.local`;
-	}
 	return {
-		endpoint: endpoint.toString(),
+		endpoint: env.ARMOURY_S3_ENDPOINT,
 		bucket: env.ARMOURY_S3_BUCKET,
 		region: env.ARMOURY_S3_REGION,
 		accessKeyId: env.ARMOURY_S3_ACCESS_KEY_ID,
@@ -116,7 +127,7 @@ test('stored data survives pod deletion @VAL-10', async ({ request }) => {
 
 	sql(postgres, 'CREATE TABLE IF NOT EXISTS armoury_e2e_marker (value text PRIMARY KEY)');
 	sql(postgres, `INSERT INTO armoury_e2e_marker (value) VALUES ('${marker}')`);
-	expect((await s3(store, 'PUT', key, marker)).status, 'store the marker object').toBe(200);
+	expect(s3(store, 'PUT', key, marker).status, 'store the marker object').toBe(200);
 	const signedIn = await request.post('/api/v1/sessions', { data: bootstrapAdmin() });
 	expect(signedIn.status(), 'sign in as the bootstrap admin').toBe(201);
 	const session = new RegExp(`(?:^|\\n)${SESSION_COOKIE}=([0-9a-f]{64});`).exec(
@@ -160,9 +171,9 @@ test('stored data survives pod deletion @VAL-10', async ({ request }) => {
 	expect(sql(postgres, `SELECT value FROM armoury_e2e_marker WHERE value = '${marker}'`)).toBe(
 		marker
 	);
-	const stored = await s3(store, 'GET', key);
+	const stored = s3(store, 'GET', key);
 	expect(stored.status, 'read the marker object').toBe(200);
-	expect(await stored.text()).toBe(marker);
+	expect(stored.text).toBe(marker);
 	const me = await request.get('/api/v1/me', {
 		headers: { cookie: `${SESSION_COOKIE}=${session}` }
 	});

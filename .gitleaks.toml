@@ -14,3 +14,10 @@ paths = [
   '''^_bmad/_config/files-manifest\.csv$''',
   '''^\.agents/skills/bmad-[a-z-]+/resources/knowledge/api-testing-patterns\.md$''',
 ]
+
+[[allowlists]]
+description = "BMAD story keys (<epic>-<story>-<slug>) in spec frontmatter and loop state: high-entropy names, not secrets"
+regexTarget = "line"
+regexes = [
+  '''^\s*(story_key|"storyKey"):\s*['"][0-9]+-[0-9]+-[a-z0-9-]+['"],?\s*$''',
+]

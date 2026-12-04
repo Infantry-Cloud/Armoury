@@ -16,13 +16,15 @@ spec:
         {{- include "control-plane.labels" . | nindent 8 }}
         # The umbrella's egress policy selects this label (with the instance), as on the migration Job.
         app.kubernetes.io/component: control-plane
+        {{ include "armoury.objectStoreClientLabel" . }}
       annotations:
         # ponytail: the settings ConfigMap is the umbrella's (airGapped is not visible here), so a hash
         # cannot follow it; the Pod restarts on every upgrade instead. Upgrade path: settings under global.
         armoury.infantry.cloud/release-revision: {{ .Release.Revision | quote }}
     spec:
       serviceAccountName: {{ include "control-plane.fullname" . }}
-      automountServiceAccountToken: false
+      # The token reads the one database claim (role.yaml); an external database needs no token.
+      automountServiceAccountToken: {{ include "armoury.postgres.bundled" . | eq "true" }}
       securityContext:
         runAsNonRoot: true
         seccompProfile:

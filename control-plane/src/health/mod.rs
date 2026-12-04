@@ -1,7 +1,9 @@
-//! Health capability: liveness (`healthz`) and readiness (`readyz`) of the control plane.
+//! Health capability: liveness (`healthz`), readiness (`readyz`) and storage health (`health`).
+
+mod storage;
 
 use armoury_httpapi::{
-    apis::health::{GetHealthzResponse, GetReadyzResponse, Health},
+    apis::health::{GetHealthResponse, GetHealthzResponse, GetReadyzResponse, Health},
     models,
 };
 use async_trait::async_trait;
@@ -10,11 +12,29 @@ use headers::Host;
 use http::Method;
 use sqlx::PgPool;
 
-use crate::{
-    blob,
-    httpapi::Api,
-    postgres::{self, SchemaVersionError},
-};
+use crate::{auth::Claims, blob, httpapi::Api, postgres};
+
+pub use storage::{Capacity, Storage, StorageConfig};
+
+/// Why the control plane is not ready, or the storage health cannot be read.
+/// NOTE: `readyz` is unauthenticated, so the readiness messages hold no host, port or endpoint.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("the database does not answer or refuses the login")]
+    DatabaseUnavailable,
+    #[error(
+        "the schema is at version {version}, this control plane needs {needed}; the migration Job has not finished"
+    )]
+    SchemaBehind { version: i64, needed: i64 },
+    #[error("the bucket {0} does not exist in the object store")]
+    BucketMissing(String),
+    #[error("the object store does not answer or refuses the check of the bucket {0}")]
+    StoreUnavailable(String),
+    #[error("{name} has an invalid value {value:?}")]
+    InvalidSetting { name: &'static str, value: String },
+    #[error("reading the storage sizes failed: {0}")]
+    Sql(#[from] sqlx::Error),
+}
 
 /// The dependencies that `readyz` checks on every request.
 #[derive(Clone, Debug)]
@@ -36,35 +56,29 @@ impl Readiness {
         }
     }
 
-    /// The applied schema version, or a message that names the first dependency that is not ready.
-    /// NOTE: `readyz` is unauthenticated, so messages hold no host, port or endpoint; the log does.
-    pub async fn check(&self) -> Result<i64, String> {
+    /// The applied schema version, or the first dependency that is not ready.
+    pub async fn check(&self) -> Result<i64, Error> {
         let version = match postgres::schema_version(&self.pool).await {
             Ok(version) => version,
-            Err(SchemaVersionError::Unavailable) => {
-                tracing::info!(database = %self.database, "database check failed");
-                return Err("the database does not answer or refuses the login".to_owned());
+            Err(postgres::Error::NotMigrated) => 0,
+            Err(error) => {
+                tracing::info!(database = %self.database, %error, "database check failed");
+                return Err(Error::DatabaseUnavailable);
             }
-            Err(SchemaVersionError::NotMigrated) => 0,
         };
         if version < self.needed_version {
-            return Err(format!(
-                "the schema is at version {version}, this control plane needs {}; the migration Job has not finished",
-                self.needed_version
-            ));
+            return Err(Error::SchemaBehind {
+                version,
+                needed: self.needed_version,
+            });
         }
+        let bucket = self.store.bucket_name().to_owned();
         match self.store.bucket_exists().await {
             Ok(true) => Ok(version),
-            Ok(false) => Err(format!(
-                "the bucket {} does not exist in the object store",
-                self.store.bucket_name()
-            )),
+            Ok(false) => Err(Error::BucketMissing(bucket)),
             Err(error) => {
                 tracing::info!(%error, endpoint = self.store.endpoint(), "bucket check failed");
-                Err(format!(
-                    "the object store does not answer or refuses the check of the bucket {}",
-                    self.store.bucket_name()
-                ))
+                Err(Error::StoreUnavailable(bucket))
             }
         }
     }
@@ -72,6 +86,24 @@ impl Readiness {
 
 #[async_trait]
 impl Health for Api {
+    type Claims = Claims;
+
+    async fn get_health(
+        &self,
+        _method: &Method,
+        _host: &Host,
+        _cookies: &CookieJar,
+        claims: &Claims,
+    ) -> Result<GetHealthResponse, ()> {
+        match self.storage.report().await {
+            Ok(report) => Ok(GetHealthResponse::Status200_TheStorageSizes(report)),
+            Err(error) => {
+                tracing::error!(%error, user_id = claims.user_id, "reading the storage health failed");
+                Err(())
+            }
+        }
+    }
+
     async fn get_healthz(
         &self,
         _method: &Method,
@@ -96,10 +128,10 @@ impl Health for Api {
                 "ready".to_owned(),
                 version,
             )),
-            Err(message) => {
-                tracing::info!(%message, "not ready");
+            Err(error) => {
+                tracing::info!(%error, "not ready");
                 GetReadyzResponse::Status503_ADependencyIsNotReady(models::Error::new(
-                    models::ErrorBody::new("not_ready".to_owned(), message),
+                    models::ErrorBody::new("not_ready".to_owned(), error.to_string()),
                 ))
             }
         })

@@ -32,12 +32,19 @@ spec:
           imagePullPolicy: IfNotPresent
           command: [/usr/bin/weed]
           # NOTE: `weed mini` reports telemetry unless the master flag turns it off (NFR4).
+          # Every port that `weed mini` 4.56 can turn off is off; the filer, master and volume ports
+          # cannot be, and only the ingress NetworkPolicy closes them (README "Object store ports").
           args:
             - -logtostderr=true
             - mini
             - -dir=/data
             - -master.telemetry=false
             - -admin.ui=false
+            - -admin.port.legacy=0
+            - -admin.allowInsecureBind=false
+            - -webdav=false
+            - -s3.port.iceberg=0
+            - -s3.port.lance=0
             - -s3.port=8333
             - -s3.config=/etc/armoury-s3/s3.json
           ports:

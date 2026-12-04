@@ -8,6 +8,11 @@ use blackbox::{
     database::Store,
     evidence::{Entry, LEDGER, append, drop_months, fixture_table},
 };
+use std::{
+    net::{Ipv4Addr, TcpListener},
+    time::{Duration, Instant},
+};
+
 use serde_json::{Value, json};
 use sqlx::{PgPool, query, query_scalar};
 
@@ -198,38 +203,51 @@ async fn external_budget_warns_at_the_threshold(superuser: PgPool) -> TestResult
 async fn unreadable_volume_reports_sizes_only(superuser: PgPool) -> TestResult {
     let mut store = store_with_evidence(&superuser, "novolume").await?;
     let auditor = store.session_for("auditor").await?;
+    // The kernel accepts connections to this listener, but nothing answers (a dropping egress policy).
+    let silent = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
     // Bundled mode names the claim, but the Kubernetes API does not answer (air-gapped egress
-    // policy): a kubeconfig whose server is a closed port, and no in-cluster settings.
-    let kubeconfig = std::env::temp_dir().join(format!(
-        "armoury-health-kubeconfig-{}-{}.yaml",
-        std::process::id(),
-        store.database.name
-    ));
-    std::fs::write(
-        &kubeconfig,
-        format!(
-            "apiVersion: v1\nkind: Config\ncurrent-context: closed\n\
-             clusters:\n- name: closed\n  cluster:\n    server: http://127.0.0.1:{}\n\
-             contexts:\n- name: closed\n  context:\n    cluster: closed\n    user: nobody\n    namespace: armoury\n\
-             users:\n- name: nobody\n  user: {{}}\n",
-            closed_port()?
-        ),
-    )?;
-    store.settings.serve_env = vec![
-        (
-            "ARMOURY_DB_VOLUME_CLAIM",
-            Some("data-armoury-postgres-age-0".to_owned()),
-        ),
-        (
-            "KUBECONFIG",
-            Some(kubeconfig.to_string_lossy().into_owned()),
-        ),
-    ];
-    let server = store.settings.serve()?;
+    // policy): a kubeconfig whose server refuses or never answers, and no in-cluster settings.
+    for (what, port) in [
+        ("a closed port", closed_port()?),
+        ("a server that never answers", silent.local_addr()?.port()),
+    ] {
+        let kubeconfig = std::env::temp_dir().join(format!(
+            "armoury-health-kubeconfig-{}-{}-{port}.yaml",
+            std::process::id(),
+            store.database.name
+        ));
+        std::fs::write(
+            &kubeconfig,
+            format!(
+                "apiVersion: v1\nkind: Config\ncurrent-context: closed\n\
+                 clusters:\n- name: closed\n  cluster:\n    server: http://127.0.0.1:{port}\n\
+                 contexts:\n- name: closed\n  context:\n    cluster: closed\n    user: nobody\n    namespace: armoury\n\
+                 users:\n- name: nobody\n  user: {{}}\n"
+            ),
+        )?;
+        store.settings.serve_env = vec![
+            (
+                "ARMOURY_DB_VOLUME_CLAIM",
+                Some("data-armoury-postgres-age-0".to_owned()),
+            ),
+            (
+                "KUBECONFIG",
+                Some(kubeconfig.to_string_lossy().into_owned()),
+            ),
+        ];
+        let server = store.settings.serve()?;
 
-    let report = health(&server, &auditor);
-    let _ = std::fs::remove_file(&kubeconfig);
-    assert_sizes_only(&store, &report?, NOT_READABLE).await
+        let started = Instant::now();
+        let report = health(&server, &auditor);
+        let elapsed = started.elapsed();
+        let _ = std::fs::remove_file(&kubeconfig);
+        assert!(
+            elapsed < Duration::from_secs(10),
+            "{what}: the report waits {elapsed:?}"
+        );
+        assert_sizes_only(&store, &report?, NOT_READABLE).await?;
+    }
+    Ok(())
 }
 
 #[sqlx::test(migrations = false)]

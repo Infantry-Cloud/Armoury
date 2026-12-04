@@ -13,6 +13,8 @@ use sqlx::{AssertSqlSafe, PgConnection, PgPool, query, query_scalar, raw_sql};
 
 const VERIFICATION: &str = "/api/v1/evidence/verification";
 const ENTRIES: i64 = 6;
+/// The ID of a forged entry.
+const FORGED: &str = "'0190aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee'::uuid";
 
 /// The verification report, read with a session cookie.
 fn verify(server: &Server, cookie: &str) -> TestResult<Value> {
@@ -165,6 +167,47 @@ async fn superuser_tamper_reports_the_first_broken_entry(superuser: PgPool) -> T
         let restored = verify(&server, &auditor)?;
         assert_eq!(restored["status"], "intact", "{what}, restored: {restored}");
         assert_eq!(restored["entries"], ENTRIES, "{what}, restored: {restored}");
+    }
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_ledger_longer_than_one_page_verifies_and_a_stray_seq_breaks_it(
+    superuser: PgPool,
+) -> TestResult {
+    let store = Store::create(&superuser, "pages").await?;
+    let server = store.settings.serve()?;
+    let auditor = store.session_for("auditor").await?;
+    let mut sql = store.sql().await?;
+    // The control plane reads 1,000 entries a page: this chain spans two pages.
+    raw_sql(
+        "DO $$ BEGIN FOR n IN 1..1005 LOOP PERFORM evidence.append('fixture.page', 'entry:' || n, \
+         jsonb_build_object('n', n), NULL, '{}'::jsonb, 'system:test'); END LOOP; END $$",
+    )
+    .execute(&mut sql)
+    .await?;
+    let report = verify(&server, &auditor)?;
+    assert_eq!(report["status"], "intact", "{report}");
+    assert_eq!(report["entries"], 1005, "{report}");
+
+    // A forged copy of the last entry of the first page (the key is `seq, recorded_at`), then an
+    // entry before the chain: a page that starts after `seq` 1000 or at `seq` 1 reads neither.
+    let copy = |seq: &str| {
+        format!(
+            "SET session_replication_role = replica; DELETE FROM evidence.ledger WHERE id = {FORGED}; \
+             INSERT INTO evidence.ledger SELECT {seq}, {FORGED}, recorded_at + interval '1 microsecond', \
+             entry_type, subject, payload, payload_digest, tool_versions, actor, supersedes, prev_hash, hash \
+             FROM evidence.ledger WHERE seq = 1000"
+        )
+    };
+    for (what, seq) in [("a second seq 1000", 1000), ("seq 0", 0)] {
+        raw_sql(AssertSqlSafe(copy(&seq.to_string())))
+            .execute(&mut sql)
+            .await?;
+        let report = verify(&server, &auditor)?;
+        assert_eq!(report["status"], "broken", "{what}: {report}");
+        assert_eq!(report["first_broken"]["seq"], seq, "{what}: {report}");
+        assert_eq!(report["entries"], 1006, "{what}: {report}");
     }
     Ok(())
 }

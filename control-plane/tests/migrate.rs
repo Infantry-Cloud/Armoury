@@ -1,4 +1,4 @@
-//! Acceptance tests STORY-1.2 VAL-2, VAL-3 (AC-2) and VAL-9 (AC-7): `armoury migrate` as a black box.
+//! Story 1.2 (AC-2, AC-7): `armoury migrate` as a black box.
 //!
 //! They run in the `test-db` gate step against the digest-pinned AGE Pod (`DATABASE_URL` is its
 //! superuser).
@@ -61,7 +61,7 @@ fn words(output: &str) -> Vec<String> {
 }
 
 #[sqlx::test(migrations = false)]
-async fn val_2_migrate_prepares_the_database_once(superuser: PgPool) -> TestResult {
+async fn migrate_prepares_the_database_once(superuser: PgPool) -> TestResult {
     let database = Database::create(&superuser, "val2", Missing::Nothing).await?;
     let store = S3Stub::start(false)?;
     let settings = database.owner_settings(&store.endpoint());
@@ -118,9 +118,9 @@ async fn val_2_migrate_prepares_the_database_once(superuser: PgPool) -> TestResu
         "the application login owns no schema"
     );
     for statement in [
-        "CREATE SCHEMA val_2_probe".to_owned(),
-        "CREATE TABLE val_2_probe (id integer)".to_owned(),
-        format!(r#"CREATE TABLE "{schema}".val_2_probe (id integer)"#),
+        "CREATE SCHEMA migrate_probe".to_owned(),
+        "CREATE TABLE migrate_probe (id integer)".to_owned(),
+        format!(r#"CREATE TABLE "{schema}".migrate_probe (id integer)"#),
     ] {
         assert_eq!(
             refused(&mut app, &statement).await.as_deref(),
@@ -159,7 +159,7 @@ async fn val_2_migrate_prepares_the_database_once(superuser: PgPool) -> TestResu
 }
 
 #[test]
-fn val_3_migrate_retries_then_names_the_host() -> TestResult {
+fn migrate_retries_then_names_the_host() -> TestResult {
     // A listener that closes every connection: the database never answers, and each attempt counts.
     let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))?;
     let port = listener.local_addr()?.port();
@@ -210,7 +210,7 @@ fn val_3_migrate_retries_then_names_the_host() -> TestResult {
 }
 
 #[sqlx::test(migrations = false)]
-async fn val_9_external_owner_needs_exactly_the_documented_rights(superuser: PgPool) -> TestResult {
+async fn external_owner_needs_exactly_the_documented_rights(superuser: PgPool) -> TestResult {
     let store = S3Stub::start(false)?;
 
     let documented = Database::create(&superuser, "val9_ok", Missing::Nothing).await?;
@@ -232,9 +232,13 @@ async fn val_9_external_owner_needs_exactly_the_documented_rights(superuser: PgP
             &["create", "schema"],
         ),
         (Missing::AgeExtension, &["age"], &["extension"]),
-        (Missing::ApplicationLogin, &[], &[]),
+        (Missing::ApplicationLogin, &["login"], &["applic"]),
     ];
     for (missing, whole_words, stems) in cases {
+        assert!(
+            !whole_words.is_empty() || !stems.is_empty(),
+            "{missing:?}: a case names what the message must say"
+        );
         let database = Database::create(&superuser, "val9", missing).await?;
         let run = database
             .owner_settings(&store.endpoint())

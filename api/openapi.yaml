@@ -48,6 +48,46 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/health:
+    get:
+      operationId: getHealth
+      x-armoury-role: auditor
+      tags:
+        - health
+      summary: Report the storage health of the evidence ledger, its history and the database volume
+      responses:
+        '200':
+          description: The storage sizes, the volume headroom when it is known, and any warnings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StorageHealth'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/evidence/verification:
+    get:
+      operationId: getEvidenceVerification
+      x-armoury-role: auditor
+      tags:
+        - evidence
+      summary: Recompute the ledger's hash chain and report it intact or its first broken entry
+      responses:
+        '200':
+          description: The result of the recomputation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceVerification'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/instance:
     get:
       operationId: getInstance
@@ -387,6 +427,98 @@ components:
           description: The highest applied database migration.
           type: integer
           format: int64
+    StorageHealth:
+      description: Storage health of the shared Postgres (R9); `healthz` stays the liveness probe.
+      type: object
+      required:
+        - status
+        - warnings
+        - storage
+      properties:
+        status:
+          description: '`warning` when `warnings` is not empty.'
+          type: string
+          enum:
+            - ok
+            - warning
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthWarning'
+        storage:
+          $ref: '#/components/schemas/StorageSizes'
+    HealthWarning:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          description: '`headroom` (the database uses its warning share of the capacity) or `partitions` (less than one month of partitions remains).'
+          type: string
+        message:
+          type: string
+    StorageSizes:
+      type: object
+      required:
+        - ledger_bytes
+        - history_bytes
+        - database_bytes
+      properties:
+        ledger_bytes:
+          type: integer
+          format: int64
+        history_bytes:
+          description: All history tables together.
+          type: integer
+          format: int64
+        database_bytes:
+          description: '`pg_database_size` of the Armoury database.'
+          type: integer
+          format: int64
+        capacity_bytes:
+          description: The bundled database volume, or the external budget; absent when unknown.
+          type: integer
+          format: int64
+        used_percent:
+          description: '`database_bytes` as a percentage of `capacity_bytes`; absent when the capacity is unknown.'
+          type: number
+          format: double
+        note:
+          description: Why the headroom is unknown, for example `no budget set — headroom unknown`.
+          type: string
+    EvidenceVerification:
+      type: object
+      required:
+        - status
+        - entries
+      properties:
+        status:
+          type: string
+          enum:
+            - intact
+            - broken
+        entries:
+          description: The number of entries in the ledger.
+          type: integer
+          format: int64
+        first_broken:
+          $ref: '#/components/schemas/BrokenEntry'
+    BrokenEntry:
+      description: The first entry whose sequence, previous hash or own hash does not verify.
+      type: object
+      required:
+        - id
+        - seq
+        - reason
+      properties:
+        id:
+          type: string
+        seq:
+          type: integer
+          format: int64
+        reason:
+          type: string
     Instance:
       type: object
       required:

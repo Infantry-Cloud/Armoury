@@ -10,7 +10,7 @@ use sqlx::{
     postgres::{PgConnectOptions, PgPoolOptions, PgSslMode},
 };
 
-pub use migrate::{migrate, parse_timeout};
+pub use migrate::{maintain, migrate, parse_timeout};
 
 /// How long `readyz` waits for a pooled connection before it reports the database.
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(3);
@@ -40,6 +40,12 @@ pub enum Error {
     Migrate(#[from] sqlx::migrate::MigrateError),
     #[error("database statement failed: {0}")]
     Sql(#[from] sqlx::Error),
+    /// The database answered, but the schema is not migrated or not readable.
+    #[error("the schema is not migrated or not readable")]
+    NotMigrated,
+    /// The database did not answer or refused the login.
+    #[error("the database does not answer or refuses the login: {0}")]
+    Unavailable(#[source] sqlx::Error),
 }
 
 /// Connection settings from `ARMOURY_DB_*`. The password never appears in `Debug` output.
@@ -126,17 +132,9 @@ pub fn compiled_schema_version() -> i64 {
         .unwrap_or(0)
 }
 
-/// Why the schema version could not be read.
-#[derive(Debug)]
-pub enum SchemaVersionError {
-    /// The database answered, but the schema is not migrated or not readable.
-    NotMigrated,
-    /// The database did not answer or refused the login.
-    Unavailable,
-}
-
-/// The highest applied migration, as the application login sees it.
-pub async fn schema_version(pool: &PgPool) -> Result<i64, SchemaVersionError> {
+/// The highest applied migration, as the application login sees it: `NotMigrated` or `Unavailable`
+/// when it cannot be read.
+pub async fn schema_version(pool: &PgPool) -> Result<i64, Error> {
     let query = format!("SELECT max(version) FROM {SCHEMA_VERSION_TABLE} WHERE success");
     match sqlx::query_scalar::<_, Option<i64>>(sqlx::AssertSqlSafe(query))
         .fetch_one(pool)
@@ -146,12 +144,9 @@ pub async fn schema_version(pool: &PgPool) -> Result<i64, SchemaVersionError> {
         Err(sqlx::Error::Database(error))
             if matches!(error.code().as_deref(), Some("42P01" | "42501")) =>
         {
-            Err(SchemaVersionError::NotMigrated)
+            Err(Error::NotMigrated)
         }
-        Err(error) => {
-            tracing::debug!(%error, "schema version query failed");
-            Err(SchemaVersionError::Unavailable)
-        }
+        Err(error) => Err(Error::Unavailable(error)),
     }
 }
 

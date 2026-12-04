@@ -162,6 +162,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 1.2, TEA ATDD (2026-12-03)
 - Severity: high
 - Detail: Bundled SeaweedFS (`weed mini` 4.56) serves its filer (8888), WebDAV (7333), master, volume and admin ports without authentication on every interface. A probe Pod read a stored S3 object through ports 8888 and 7333 without keys, while the S3 port returned 403. The S3 keys therefore do not protect stored SBOMs or evidence from other Pods in the cluster. Daniel deferred the hardening (security.toml JWT, loopback binds or an ingress NetworkPolicy) to a later story. Owner: product (Daniel); decide before Story 2.1 stores evidence.
+- Progress (Story 2.1 Build, 2026-12-04): `objectstore-networkpolicy.yaml` admits only the `armoury` binary Pods on 8333 in every mode; `weed mini` runs with WebDAV, Iceberg, Lance, the admin UI and the legacy admin port off; the chart README lists the ports that stay open and the CNI need. `web/e2e/object-store.spec.ts` (`ci:e2e`) is the proof. Close sets `resolved` after a green `ci:e2e`.
 
 ## DW-19: Default DNS egress rule proven by render only
 
@@ -236,6 +237,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 1.2, code review (2026-12-03)
 - Severity: medium
 - Detail: Unverified, medium if true: `ensure_bucket_until` retries only connection errors. If `weed mini` answers 5xx while it starts, the migration Job (`backoffLimit: 0`) fails and the install needs a second command. Settle by probing the S3 port during a SeaweedFS start; AWS also documents 500/503 as retryable.
+- Progress (Story 2.1 Build, 2026-12-04): `ensure_bucket_until` retries a 5xx answer until its deadline as it retries no answer; a 4xx still fails at once (`blob/tests.rs` `retries_the_bucket_step_while_the_store_answers_5xx`). Close sets `resolved`.
 
 ## DW-28: Four HIGH test-quality findings in the Story 1.2 tests
 
@@ -244,6 +246,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 1.2, code review (2026-12-03)
 - Severity: medium
 - Detail: TEA Test Review of STORY-1.2 (score 70, Request Changes): 4 HIGH findings in locked tests: the VAL-16 external loop runs zero times (`mise-tasks/check/chart.test.mjs:302`), VAL-9 checks messages in loops over empty lists (`control-plane/tests/migrate.rs:265`), VAL-8 selects the Ingress result with `if`/`continue` (`chart.test.mjs:245`), VAL-5 waits a blind 5 s (`control-plane/tests/queue.rs:92`). Daniel chose recorded test debt at Code Review (2026-12-03): all tests pass, and `chart-external.test.mjs` closes the VAL-16 external gap. Owner: TEA; fix at the next Correct Course that touches these files. Re-owned by retro AI-11 (2026-12-04): the test debt needs an owner story, and Story 2.1 is next; fix the four tests when it touches these files, or move the entry with a reason.
+- Progress (Story 2.1 Build, 2026-12-04): all four fixed. The external egress test asserts the DNS rule only for host names and the two `ipBlock` rules for IPv4 addresses; the agent-port test counts the Ingresses per mode and checks the one Ingress after the loop; every `migrate.rs` precondition case names at least one word; the queue test waits for the completion of a job committed after the rollback instead of 5 s. Close sets `resolved`.
 
 ## DW-29: No trusted-proxy support for the sign-in address limit
 
@@ -505,6 +508,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Epic 1 retrospective, finding C5 (2026-12-04)
 - Severity: medium
 - Detail: 11 chart test helpers (`chart-external.test.mjs:12-38`); Rust `plane`, `not_ready_message` and three hand-written HTTP request parsers (`tests/oidc.rs:25`, `tests/oidc_callback.rs:22`, `tests/blackbox/idp.rs:320`, `s3_stub.rs:70`, `blob/mod.rs:243`); mise-tasks `fixture`, `shimBin`, `escapeRegExp`. Each has passed its third use: give it a named home when a change next touches it.
+- Progress (Story 2.1 Build, 2026-12-04): the chart render helpers live in `mise-tasks/check/chart-render.mjs`, which `chart.test.mjs`, `chart-external.test.mjs` and `chart-evidence.test.mjs` import; `blob/tests.rs` shares its `listen` stub with `blob/content.rs`. Still open: the Rust HTTP request parsers (`tests/oidc.rs`, `tests/oidc_callback.rs`, `tests/blackbox/idp.rs`, `s3_stub.rs`) and the mise-tasks `fixture`, `shimBin` and `escapeRegExp` helpers.
 
 ## DW-60: Six hand-written files between 400 and 500 lines
 
@@ -513,6 +517,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Epic 1 retrospective, finding C6 (2026-12-04)
 - Severity: low
 - Detail: `chart.test.mjs` 491, `idp.rs` 472, `palette.spec.ts` 470, `rbac.rs` 450, `cluster-context.test.mjs` 417, `auth/mod.rs` 411 (lob R7 warnings); `api/openapi.yaml` (542) is outside the lob size check. Split each at a natural boundary when a change next touches it (`AGENTS.md`).
+- Progress (Story 2.1 Build, 2026-12-04): `chart.test.mjs` is 431 lines after the move of its helpers (was 491); `blob/mod.rs` moved its tests to `blob/tests.rs`. The other five files are unchanged.
 
 ## DW-61: Smaller divergences across the Epic 1 code
 
@@ -521,6 +526,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Epic 1 retrospective, finding C8 (2026-12-04)
 - Severity: low
 - Detail: three error-handling exceptions (`health/mod.rs:41` returns `String`, `auth/oidc/mod.rs:172` returns `&'static str`, a second plain enum in `postgres/mod.rs:131`); VAL-n test names in 18 files (`tests/val_3_age.rs`); two cookie naming conventions (`auth/session.rs:9`, `auth/oidc/mod.rs:21`); the two web guard scanners copy their file walker (`guards.ts:224-236`, `copy-guard.ts:199-211`).
+- Progress (Story 2.1 Build, 2026-12-04): `health` has its `thiserror` enum (`readyz` messages unchanged); `SchemaVersionError` is now `postgres::Error::{NotMigrated, Unavailable}`; the VAL names are gone from `tests/migrate.rs`, `tests/queue.rs` and `chart.test.mjs`. Still open: `auth/oidc/mod.rs:172` (`&'static str`), VAL names in the files that this story did not touch, the two cookie naming conventions and the copied web file walker; the spec moves the last two to another owner at close.
 
 ## DW-62: The palette and keymap are role-blind
 
@@ -601,3 +607,35 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Epic 1 retro AI-7 to AI-11 cleanup, Linear Reconcile (2026-12-04)
 - Severity: low
 - Detail: The full remote plan reports `restore-block` for `task:story:1:1.1:t1`, `t3`, `t4`, `t7`, `t9` and `t10` (INF-101 and five others). The remote blocks show Linear's `<issue>` mention form, so the cause is probably a rendering change since the 2026-11-08 baseline, not a person's edit. The helper has no BMAD text to restore for a task. Daniel parked them (2026-12-04): Linear is unchanged and the items keep their old baseline. The local `plan --check` exits 0; a `--remote` plan still lists them.
+
+## DW-72: Ledger verification after the archive of old partitions
+
+- Status: open
+- Owner: Story 9.7
+- Source: Story 2.1 Build (2026-12-04)
+- Severity: medium
+- Detail: `GET /api/v1/evidence/verification` expects the chain to start at `seq` 1 with 32 zero bytes. When Story 9.7 drops archived ledger partitions, the first remaining entry no longer verifies. Story 9.7 needs an anchor (the `seq` and hash of the last archived entry, kept outside the dropped partitions) from which the verification starts. Also (Story 2.1, Build review, 2026-12-04): the verification has no stored head, so removing the newest entries, or every entry, still reports `intact` with fewer `entries`. The same anchor store should also keep the head `seq` and hash, so that the verification can check the end of the chain.
+
+## DW-73: History tables have no index for point-in-time reads
+
+- Status: open
+- Owner: Story 9.1
+- Source: Story 2.1 Build (2026-12-04)
+- Severity: low
+- Detail: `evidence.enable_history` makes `<table>_history` without an index, because the key columns of each table differ. Point-in-time queries (Story 9.1) need an index on the table's key and `valid_from`/`valid_to`; a table that later gains a column also needs the same column in its history table (the trigger copies by column name; since migration 0007 a missing column fails the write loudly).
+
+## DW-74: The credential test of AC 6 uses only a fixture connection type
+
+- Status: open
+- Owner: Story 2.2
+- Source: Story 2.1, Build review (2026-12-04)
+- Severity: low
+- Detail: `control-plane/tests/evidence_coverage.rs::no_credential_reaches_ledger_or_history` builds its own fixture table, because no product connection type exists yet. It proves that `evidence.append` and the history trigger store only what they get, not that a real connection type keeps its secret out. Story 2.2 adds its first real connection type to this test and checks its ledger entries and history for the secret.
+
+## DW-75: AGENTS.md does not list object-store.spec.ts as a destructive e2e spec
+
+- Status: open
+- Owner: AGENTS.md (Story 2.1 close)
+- Source: Story 2.1, Build review (2026-12-04)
+- Severity: low
+- Detail: The `web/e2e/` line in `AGENTS.md` says that durability and airgap are destructive and run in `ci:e2e` only. `object-store.spec.ts` (Story 2.1) also creates a probe Pod and runs in `ci:e2e` only. Agent-context edits go through this ledger, so the line changes at the story close.

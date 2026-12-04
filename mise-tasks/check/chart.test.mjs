@@ -1,17 +1,18 @@
-// Chart render tests: STORY-1.2 VAL-6, VAL-7, VAL-8, VAL-16, VAL-17 (the Okteto deploy command), the Story 1.3 auth settings and the Story 1.4 OIDC settings.
+// Chart render tests: the Story 1.2 install (logins, external storage, agent port, egress policy, the Okteto deploy
+// command), the Story 1.3 auth settings and the Story 1.4 OIDC settings.
 // The tests find objects by what they do (image, hook, selector, reference), not by chart-internal names.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import {
+	AGE_IMAGE, CHART, EXTERNAL_VALUES, IMAGES, REPO, SEAWEEDFS_IMAGE,
+	armouryContainer, containers, controlPlane, environment, migrationJob, ofKind, only, podLabels, podSpec, ports, render, secretNames, selects, tool,
+} from './chart-render.mjs';
 
-const REPO = fileURLToPath(new URL('../..', import.meta.url));
-const CHART = 'charts/armoury';
 // Value files that Dev owns (T7). They set only the documented values, with the sentinel values below.
-const EXTERNAL_VALUES = `${CHART}/ci/external-values.yaml`;
 const NODEPORT_VALUES = `${CHART}/ci/agent-nodeport-values.yaml`;
 const INGRESS_VALUES = `${CHART}/ci/agent-ingress-values.yaml`;
 const EXTERNAL = {
@@ -22,81 +23,15 @@ const EXTERNAL = {
 	s3Secret: 'external-s3-secret',
 };
 const INGRESS = { className: 'passthrough-class', host: 'agents.external.example', annotation: 'example.test/tls-passthrough' };
-
-// The chart requires images by digest; a probe digest lets the render run without a build.
-const PROBE = `sha256:${'0'.repeat(64)}`;
-const CONTROL_PLANE_IMAGE = `registry.invalid/armoury-control-plane@${PROBE}`;
-const IMAGES = ['--set', `control-plane.image.ref=${CONTROL_PLANE_IMAGE}`, '--set', `agent.image.ref=registry.invalid/armoury-agent@${PROBE}`];
 const PINNED = /@sha256:[0-9a-f]{64}$/;
-const AGE_IMAGE = /(^|\/)apache\/age:release_PG18_1\.8\.0@sha256:[0-9a-f]{64}$/;
-const SEAWEEDFS_IMAGE = /(^|\/)chrislusf\/seaweedfs:4\.56@sha256:[0-9a-f]{64}$/;
 const DNS_PEER = {
 	namespaceSelector: { matchLabels: { 'kubernetes.io/metadata.name': 'kube-system' } },
 	podSelector: { matchLabels: { 'k8s-app': 'kube-dns' } },
 };
 
-function tool(command, args, input) {
-	const result = spawnSync(command, args, { cwd: REPO, encoding: 'utf8', input, maxBuffer: 64 << 20, timeout: 60_000 });
-	assert.equal(result.status, 0, `${command} ${args.join(' ')} failed: ${result.error?.message ?? result.stderr}`);
-	return result.stdout;
-}
-
-// `helm template` output: the YAML text (with its `# Source:` lines) and the parsed documents.
-function render(...args) {
-	const yaml = tool('helm', ['template', 'armoury', CHART, '--namespace', 'armoury', ...IMAGES, ...args]);
-	const docs = JSON.parse(tool('yq', ['ea', '-o=json', '[.]', '-'], yaml)).filter(Boolean);
-	return { yaml, docs };
-}
-
-const ofKind = (docs, kind) => docs.filter((doc) => doc.kind === kind);
-const podSpec = (workload) => workload.spec.template.spec;
-const podLabels = (workload) => workload.spec.template.metadata?.labels ?? {};
-const containers = (spec) => [...(spec.initContainers ?? []), ...spec.containers];
 // Every Pod spec of the render, also the one inside a CronJob.
 const podSpecs = (docs) => docs.map((doc) => ({ doc, spec: doc.spec?.jobTemplate?.spec?.template?.spec ?? doc.spec?.template?.spec })).filter(({ spec }) => spec?.containers);
-const selects = (selector, labels) => Object.entries(selector?.matchLabels ?? {}).every(([key, value]) => labels[key] === value);
-
-function only(items, what) {
-	assert.equal(items.length, 1, `expected exactly one ${what}, found ${items.length}`);
-	return items[0];
-}
-
-const controlPlane = (docs) => only(ofKind(docs, 'Deployment').filter((doc) => doc.metadata.labels?.['app.kubernetes.io/name'] === 'armoury-control-plane'), 'control-plane Deployment');
-const migrationJob = (docs) => only(ofKind(docs, 'Job').filter((doc) => doc.metadata.annotations?.['helm.sh/hook']), 'migration hook Job');
 const statefulSets = (docs, image) => ofKind(docs, 'StatefulSet').filter((doc) => containers(podSpec(doc)).some((container) => image.test(container.image)));
-// The container that runs the `armoury` binary, in the Deployment and in the Job (same image).
-const armouryContainer = (workload) => only(podSpec(workload).containers.filter((container) => container.image === CONTROL_PLANE_IMAGE), `armoury container in ${workload.kind}`);
-
-// Every Secret that a Pod spec reads, through an environment variable or a volume.
-function secretNames(spec) {
-	const names = new Set();
-	for (const container of containers(spec)) {
-		for (const variable of container.env ?? []) if (variable.valueFrom?.secretKeyRef) names.add(variable.valueFrom.secretKeyRef.name);
-		for (const source of container.envFrom ?? []) if (source.secretRef) names.add(source.secretRef.name);
-	}
-	for (const volume of spec.volumes ?? []) {
-		if (volume.secret) names.add(volume.secret.secretName);
-		for (const source of volume.projected?.sources ?? []) if (source.secret) names.add(source.secret.name);
-	}
-	return names;
-}
-
-// The environment of a container: a literal value, or `secret:<name>` for a value from a Secret.
-function environment(docs, container) {
-	const configMap = (name) => only(ofKind(docs, 'ConfigMap').filter((doc) => doc.metadata.name === name), `ConfigMap ${name}`).data ?? {};
-	const values = new Map();
-	for (const source of container.envFrom ?? []) {
-		if (source.secretRef) continue;
-		for (const [key, value] of Object.entries(configMap(source.configMapRef.name))) values.set(`${source.prefix ?? ''}${key}`, value);
-	}
-	for (const variable of container.env ?? []) {
-		const from = variable.valueFrom;
-		if (from?.secretKeyRef) values.set(variable.name, `secret:${from.secretKeyRef.name}`);
-		else if (from?.configMapKeyRef) values.set(variable.name, configMap(from.configMapKeyRef.name)[from.configMapKeyRef.key]);
-		else values.set(variable.name, variable.value);
-	}
-	return values;
-}
 
 // The four bundled Secrets, found by which Pods read them.
 function bundledSecrets(docs) {
@@ -121,7 +56,6 @@ const secretData = (docs, name) => {
 	return { ...secret.data, ...secret.stringData };
 };
 const egressPolicies = (docs) => ofKind(docs, 'NetworkPolicy').filter((doc) => (doc.spec.policyTypes ?? []).includes('Egress'));
-const ports = (rule) => (rule.ports ?? []).map((port) => `${port.protocol ?? 'TCP'}/${port.port}`).sort();
 
 // AC-10: no rule may be open to every destination or to every port.
 function assertNamedDestinations(rules) {
@@ -142,7 +76,7 @@ function assertDnsRule(rules) {
 	return dns;
 }
 
-test('VAL-6 bundled install separates the logins and pins every image', () => {
+test('bundled install separates the logins and pins every image', () => {
 	const { docs } = render();
 	const postgres = only(statefulSets(docs, AGE_IMAGE), 'Postgres-AGE StatefulSet with the pinned apache/age image');
 	const seaweedfs = only(statefulSets(docs, SEAWEEDFS_IMAGE), 'SeaweedFS StatefulSet with the pinned chrislusf/seaweedfs image');
@@ -187,7 +121,7 @@ test('VAL-6 bundled install separates the logins and pins every image', () => {
 	}
 });
 
-test('VAL-7 external values render no bundled storage', () => {
+test('external values render no bundled storage', () => {
 	const values = readFileSync(join(REPO, EXTERNAL_VALUES), 'utf8');
 	for (const sentinel of Object.values(EXTERNAL)) assert.ok(values.includes(sentinel), `${EXTERNAL_VALUES} must set ${sentinel}`);
 	const bundled = bundledSecrets(render().docs);
@@ -214,7 +148,7 @@ test('VAL-7 external values render no bundled storage', () => {
 	assert.ok(!secretNames(podSpec(controlPlane(docs))).has(EXTERNAL.ownerSecret), 'the control plane must not read the owner Secret');
 });
 
-test('VAL-8 agent port has its own Service in each exposure mode', () => {
+test('agent port has its own Service in each exposure mode', () => {
 	for (const file of [NODEPORT_VALUES, INGRESS_VALUES]) assert.ok(readFileSync(join(REPO, file), 'utf8').length > 0);
 	const ingressValues = readFileSync(join(REPO, INGRESS_VALUES), 'utf8');
 	for (const sentinel of Object.values(INGRESS)) assert.ok(ingressValues.includes(sentinel), `${INGRESS_VALUES} must set ${sentinel}`);
@@ -224,6 +158,7 @@ test('VAL-8 agent port has its own Service in each exposure mode', () => {
 		{ name: 'NodePort', args: ['--values', NODEPORT_VALUES], type: 'NodePort', ingress: false },
 		{ name: 'Ingress', args: ['--values', INGRESS_VALUES], type: 'ClusterIP', ingress: true },
 	];
+	const agentIngresses = [];
 	for (const mode of modes) {
 		const { docs } = render(...mode.args);
 		const services = ofKind(docs, 'Service');
@@ -241,20 +176,20 @@ test('VAL-8 agent port has its own Service in each exposure mode', () => {
 
 		const backends = (ingress) => (ingress.spec.rules ?? []).flatMap((rule) => (rule.http?.paths ?? []).map((path) => ({ host: rule.host, service: path.backend.service })));
 		const ingresses = ofKind(docs, 'Ingress').filter((ingress) => backends(ingress).some((backend) => backend.service.name === agent.metadata.name));
-		if (!mode.ingress) {
-			assert.deepEqual(ingresses, [], `${mode.name}: no Ingress for the agent port`);
-			continue;
-		}
-		const ingress = only(ingresses, 'Ingress for the agent Service');
-		assert.equal(ingress.spec.ingressClassName, INGRESS.className);
-		assert.equal(ingress.metadata.annotations[INGRESS.annotation], 'true');
-		const backend = only(backends(ingress), 'agent Ingress backend');
-		assert.equal(backend.host, INGRESS.host);
-		assert.ok(backend.service.port.number === 8443 || backend.service.port.name === agent.spec.ports[0].name, 'the Ingress sends to the agent port');
+		assert.equal(ingresses.length, mode.ingress ? 1 : 0, `${mode.name}: Ingresses for the agent port`);
+		agentIngresses.push(...ingresses.map((ingress) => ({ ingress, backends: backends(ingress), agent })));
 	}
+
+	// The one Ingress (Ingress mode) passes TLS through to the agent port.
+	const { ingress, backends, agent } = only(agentIngresses, 'Ingress for the agent Service');
+	assert.equal(ingress.spec.ingressClassName, INGRESS.className);
+	assert.equal(ingress.metadata.annotations[INGRESS.annotation], 'true');
+	const backend = only(backends, 'agent Ingress backend');
+	assert.equal(backend.host, INGRESS.host);
+	assert.ok(backend.service.port.number === 8443 || backend.service.port.name === agent.spec.ports[0].name, 'the Ingress sends to the agent port');
 });
 
-test('VAL-16 egress policy follows the air-gap mode', () => {
+test('egress policy follows the air-gap mode', () => {
 	const airGapped = (docs) => environment(docs, armouryContainer(controlPlane(docs))).get('ARMOURY_AIR_GAPPED');
 	const extra = [{ to: [{ ipBlock: { cidr: '192.0.2.10/32' } }], ports: [{ protocol: 'TCP', port: 6432 }] }];
 
@@ -294,13 +229,19 @@ test('VAL-16 egress policy follows the air-gap mode', () => {
 	assert.equal(withExtra.length, 4);
 	assert.ok(withExtra.some((rule) => isDeepStrictEqual(rule, extra[0])), `extraEgress rule not found in ${JSON.stringify(withExtra)}`);
 
-	// External storage: DNS stays, every rule names its destination, and no rule selects a bundled Pod.
+	// External storage by host name: the DNS rule only (no bundled Pod to select, no address known).
 	const external = only(egressPolicies(render('--values', EXTERNAL_VALUES, '--set', 'airGapped=true').docs), 'egress NetworkPolicy').spec.egress;
 	assertNamedDestinations(external);
-	const externalDns = assertDnsRule(external);
-	for (const peer of external.filter((rule) => rule !== externalDns).flatMap((rule) => rule.to)) {
-		assert.equal(peer.podSelector, undefined, `external storage has no bundled Pod to select: ${JSON.stringify(peer)}`);
-	}
+	assert.deepEqual(external, [assertDnsRule(external)], 'external storage by host name: DNS only');
+	// External storage by IPv4 address: one ipBlock rule each, and still no Pod selector.
+	const byAddress = only(egressPolicies(render('--values', EXTERNAL_VALUES, '--set', 'airGapped=true', '--set', 'global.postgres.external.host=192.0.2.20', '--set', 'global.objectStore.external.endpoint=https://192.0.2.30:9000').docs), 'egress NetworkPolicy').spec.egress;
+	assertNamedDestinations(byAddress);
+	const addressDns = assertDnsRule(byAddress);
+	const storageRules = byAddress.filter((rule) => rule !== addressDns).map((rule) => ({ to: rule.to, ports: ports(rule) }));
+	assert.deepEqual(storageRules, [
+		{ to: [{ ipBlock: { cidr: '192.0.2.20/32' } }], ports: ['TCP/5432'] },
+		{ to: [{ ipBlock: { cidr: '192.0.2.30/32' } }], ports: ['TCP/9000'] },
+	]);
 
 	// networkPolicy.enabled overrides the default in both modes.
 	assert.deepEqual(egressPolicies(render('--set', 'airGapped=true', '--set', 'networkPolicy.enabled=false').docs), []);
@@ -309,7 +250,7 @@ test('VAL-16 egress policy follows the air-gap mode', () => {
 	assert.equal(airGapped(forced), 'false');
 });
 
-test('VAL-17 okteto deploys the chart with one helm command and default values', () => {
+test('okteto deploys the chart with one helm command and default values', () => {
 	const manifest = JSON.parse(tool('yq', ['-o=json', '.', 'okteto.yaml']));
 	const commands = manifest.deploy.commands.map((entry) => (typeof entry === 'string' ? entry : entry.command));
 	const helm = only(commands.filter((command) => /(^|\s)helm4?\s/.test(command)), 'helm command in okteto.yaml deploy');

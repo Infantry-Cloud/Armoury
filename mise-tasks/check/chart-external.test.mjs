@@ -1,35 +1,10 @@
 // Chart render tests for the external storage settings and the IPv4 egress rules they produce.
 // Not acceptance tests: they extend the chart tests with the settings those leave out.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { CONTROL_PLANE_IMAGE, EXTERNAL_VALUES, ofKind, only, render as renderChart } from './chart-render.mjs';
 
-const REPO = fileURLToPath(new URL('../..', import.meta.url));
-const CHART = 'charts/armoury';
-const EXTERNAL_VALUES = `${CHART}/ci/external-values.yaml`;
-// The chart requires images by digest; a probe digest lets the render run without a build.
-const PROBE = `sha256:${'0'.repeat(64)}`;
-const CONTROL_PLANE_IMAGE = `registry.invalid/armoury-control-plane@${PROBE}`;
-const IMAGES = ['--set', `control-plane.image.ref=${CONTROL_PLANE_IMAGE}`, '--set', `agent.image.ref=registry.invalid/armoury-agent@${PROBE}`];
-
-function tool(command, args, input) {
-	const result = spawnSync(command, args, { cwd: REPO, encoding: 'utf8', input, maxBuffer: 64 << 20, timeout: 60_000 });
-	assert.equal(result.status, 0, `${command} ${args.join(' ')} failed: ${result.error?.message ?? result.stderr}`);
-	return result.stdout;
-}
-
-function render(...args) {
-	const yaml = tool('helm', ['template', 'armoury', CHART, '--namespace', 'armoury', ...IMAGES, ...args]);
-	return JSON.parse(tool('yq', ['ea', '-o=json', '[.]', '-'], yaml)).filter(Boolean);
-}
-
-function only(items, what) {
-	assert.equal(items.length, 1, `expected exactly one ${what}, found ${items.length}`);
-	return items[0];
-}
-
-const ofKind = (docs, kind) => docs.filter((doc) => doc.kind === kind);
+const render = (...args) => renderChart(...args).docs;
 const armoury = (workload) => only(workload.spec.template.spec.containers.filter((container) => container.image === CONTROL_PLANE_IMAGE), `armoury container in ${workload.kind}`);
 const controlPlane = (docs) => armoury(only(ofKind(docs, 'Deployment').filter((doc) => doc.metadata.labels?.['app.kubernetes.io/name'] === 'armoury-control-plane'), 'control-plane Deployment'));
 const migrationJob = (docs) => armoury(only(ofKind(docs, 'Job').filter((doc) => doc.metadata.annotations?.['helm.sh/hook']), 'migration hook Job'));

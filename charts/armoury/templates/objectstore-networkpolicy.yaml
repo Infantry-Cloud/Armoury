@@ -1,0 +1,25 @@
+{{- /* Ingress of the bundled SeaweedFS Pod: only the control plane and the migration Job, only on S3 (8333), in
+every mode (DW-18). The filer, master and volume ports cannot be turned off in `weed mini`; this closes them.
+The maintenance CronJob also runs the binary but needs no object store, so it is not admitted. */ -}}
+{{- if include "armoury.objectStore.bundled" . }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-object-store-ingress" .Release.Name | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "armoury.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "armoury.seaweedfs.selectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              {{ include "armoury.objectStoreClientLabel" . }}
+      ports:
+        - protocol: TCP
+          port: 8333
+{{- end }}

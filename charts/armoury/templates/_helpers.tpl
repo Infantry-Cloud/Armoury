@@ -7,10 +7,17 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{- end -}}
 
-{{/* The Pods that run the `armoury` binary (Deployment and migration Job); the egress policy selects them. */}}
+{{/* The Pods that run the `armoury` binary (Deployment, migration Job, maintenance CronJob); the egress policy
+selects them. */}}
 {{- define "armoury.binaryPodLabels" -}}
 app.kubernetes.io/instance: {{ .Release.Name }}
 app.kubernetes.io/component: control-plane
+{{- end -}}
+
+{{/* The Pods that use the object store (control plane, migration Job); the object store ingress policy admits
+only them, so the maintenance CronJob, which also runs the binary, does not get this label. */}}
+{{- define "armoury.objectStoreClientLabel" -}}
+armoury.infantry.cloud/object-store-client: "true"
 {{- end -}}
 
 {{/* The control-plane image by digest, also for the migration Job. */}}
@@ -37,6 +44,12 @@ ARMOURY_S3_BUCKET: {{ $s3.bucket | quote }}
 ARMOURY_S3_REGION: {{ $s3.region | quote }}
 ARMOURY_S3_PATH_STYLE: {{ ternary true $s3.pathStyle (empty $s3.endpoint) | toString | quote }}
 ARMOURY_AIR_GAPPED: {{ .Values.airGapped | toString | quote }}
+{{- if $bundledDb }}
+ARMOURY_DB_VOLUME_CLAIM: {{ include "armoury.postgres.volumeClaim" . | quote }}
+{{- else if $db.budget }}
+ARMOURY_DB_BUDGET: {{ $db.budget | toString | quote }}
+{{- end }}
+ARMOURY_DB_HEADROOM_WARN_PERCENT: {{ .Values.storage.headroomWarningPercent | toString | quote }}
 {{- with .Values.global.auth }}
 ARMOURY_BOOTSTRAP_ADMIN_USERNAME: {{ .bootstrapAdmin.username | quote }}
 ARMOURY_SESSION_IDLE_TIMEOUT: {{ .session.idleTimeout | quote }}

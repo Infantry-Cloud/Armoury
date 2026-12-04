@@ -11,6 +11,19 @@ use crate::{models, types::*};
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 #[must_use]
 #[allow(clippy::large_enum_variant)]
+pub enum GetHealthResponse {
+    /// The storage sizes, the volume headroom when it is known, and any warnings.
+    Status200_TheStorageSizes
+    (models::StorageHealth)
+    ,
+    /// No valid session (code `unauthenticated`).
+    Status401_NoValidSession
+    (models::Error)
+}
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[must_use]
+#[allow(clippy::large_enum_variant)]
 pub enum GetHealthzResponse {
     /// The control plane is serving requests.
     Status200_TheControlPlaneIsServingRequests
@@ -37,6 +50,20 @@ pub enum GetReadyzResponse {
 #[async_trait]
 #[allow(clippy::ptr_arg)]
 pub trait Health<E: std::fmt::Debug + Send + Sync + 'static = ()>: super::ErrorHandler<E> {
+    type Claims;
+
+    /// Report the storage health of the evidence ledger, its history and the database volume.
+    ///
+    /// GetHealth - GET /api/v1/health
+    async fn get_health(
+    &self,
+    
+    method: &Method,
+    host: &Host,
+    cookies: &CookieJar,
+        claims: &Self::Claims,
+    ) -> Result<GetHealthResponse, E>;
+
     /// Report that the control plane is serving requests.
     ///
     /// GetHealthz - GET /api/v1/healthz

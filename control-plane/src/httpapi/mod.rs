@@ -26,7 +26,8 @@ use crate::{
         self, Auth,
         rbac::{self, Policies, Rbac, RoleSettings},
     },
-    health::Readiness,
+    evidence,
+    health::{Readiness, Storage},
     preferences,
 };
 
@@ -47,6 +48,8 @@ pub struct Api {
     pub air_gapped: bool,
     pub auth: Auth,
     pub preferences: preferences::Store,
+    pub ledger: evidence::Ledger,
+    pub storage: Storage,
 }
 
 #[async_trait]

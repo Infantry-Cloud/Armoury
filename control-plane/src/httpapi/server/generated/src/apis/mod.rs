@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod evidence;
 pub mod health;
 pub mod instance;
 pub mod preferences;

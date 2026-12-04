@@ -1,0 +1,59 @@
+{{- /* `armoury maintain` as the owner login, daily: the month partitions of the ledger and every history table 3
+months ahead (Story 9.7 adds archive and drop). Database settings only: no object store, OIDC or admin value. */ -}}
+{{- if index .Values "control-plane" "enabled" }}
+{{- $settings := include "armoury.settings" . | fromYaml }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ printf "%s-maintain" .Release.Name | trunc 52 | trimSuffix "-" }}
+  labels:
+    {{- include "armoury.labels" . | nindent 4 }}
+    app.kubernetes.io/name: armoury-maintain
+spec:
+  schedule: "17 3 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      # A run that hangs would block every later run (concurrencyPolicy: Forbid).
+      activeDeadlineSeconds: 900
+      template:
+        metadata:
+          labels:
+            {{- include "armoury.binaryPodLabels" . | nindent 12 }}
+            app.kubernetes.io/name: armoury-maintain
+            app.kubernetes.io/part-of: armoury
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: maintain
+              image: {{ include "armoury.controlPlaneImage" . }}
+              imagePullPolicy: IfNotPresent
+              args: [maintain]
+              env:
+                {{- range $name := list "ARMOURY_DB_HOST" "ARMOURY_DB_PORT" "ARMOURY_DB_NAME" "ARMOURY_DB_SSLMODE" }}
+                - name: {{ $name }}
+                  value: {{ index $settings $name | quote }}
+                {{- end }}
+                - name: ARMOURY_DB_USER
+                  value: {{ include "armoury.postgres.ownerUser" . | quote }}
+                - name: ARMOURY_DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ include "armoury.postgres.ownerSecret" . }}
+                      key: password
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                {{- toYaml .Values.migration.resources | nindent 16 }}
+{{- end }}
