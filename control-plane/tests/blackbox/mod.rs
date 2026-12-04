@@ -6,6 +6,7 @@
 
 pub mod auth;
 pub mod database;
+pub mod form;
 pub mod idp;
 pub mod s3_stub;
 
@@ -88,6 +89,16 @@ impl Settings {
             .env("ARMOURY_S3_SECRET_ACCESS_KEY", &self.s3_secret_access_key)
             .env("ARMOURY_AIR_GAPPED", self.air_gapped.to_string());
         command
+    }
+
+    /// A running control plane without a database, with `env` on top of the Helm defaults.
+    pub fn serve_without_database(
+        s3_endpoint: &str,
+        env: Vec<(&'static str, Option<String>)>,
+    ) -> TestResult<Server> {
+        let mut settings = Self::without_database(s3_endpoint)?;
+        settings.serve_env.extend(env);
+        settings.serve()
     }
 
     /// Runs `armoury migrate` to its exit. `timeout` is `ARMOURY_MIGRATE_TIMEOUT` (for example
@@ -287,6 +298,27 @@ pub fn becomes_true(
             return Ok(false);
         }
         std::thread::sleep(Duration::from_millis(250));
+    }
+}
+
+/// True when one log line holds every part; a line can appear a moment after its response.
+pub fn logged_line(server: &Server, parts: &[&str]) -> TestResult<bool> {
+    becomes_true(Duration::from_secs(5), || {
+        Ok(server
+            .log()
+            .lines()
+            .any(|line| parts.iter().all(|part| line.contains(part))))
+    })
+}
+
+/// Asserts that the log holds none of the secret values of a flow.
+pub fn assert_log_holds_none(server: &Server, secrets: &[&str], what: &str) {
+    let log = server.log();
+    for secret in secrets.iter().filter(|secret| !secret.is_empty()) {
+        assert!(
+            !log.contains(secret),
+            "{what}: the log holds no {secret:?}:\n{log}"
+        );
     }
 }
 

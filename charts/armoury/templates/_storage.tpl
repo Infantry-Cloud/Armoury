@@ -63,8 +63,8 @@
 {{- .Values.global.auth.bootstrapAdmin.existingSecret | default (printf "%s-bootstrap-admin" .Release.Name | trunc 63 | trimSuffix "-") -}}
 {{- end -}}
 
-{{/* Secret values of the `armoury` binary: name, Secret and key. Owner login for the Job only;
-the bootstrap admin password for the control plane only (the pre-upgrade Job must not wait for it). */}}
+{{/* Secret values of the `armoury` binary: name, Secret and key. Owner login for the Job only; the bootstrap admin
+password and the OIDC client secret for the control plane only (the pre-upgrade Job must not wait for them). */}}
 {{- define "armoury.secretEnv" -}}
 - name: ARMOURY_DB_PASSWORD
   valueFrom:

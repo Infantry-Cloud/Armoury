@@ -7,10 +7,8 @@ info:
     name: Apache-2.0
     url: https://www.apache.org/licenses/LICENSE-2.0
 # Every operation needs the session cookie unless it sets `security: []` (public).
-# RBAC (Story 1.4): every operation declares `x-armoury-role` (admin > analyst > auditor; public
-# operations declare auditor). `x-armoury-role-setting: <setting>` also admits the next lower role
-# when that setting is true. `x-armoury-ci-token: true` marks the only operations that accept a CI
-# token (`Authorization: Bearer`); every other operation refuses one with 403.
+# RBAC: each operation declares `x-armoury-role`; `x-armoury-role-setting` and `x-armoury-ci-token`
+# are optional. The rules are in `control-plane/src/auth/rbac.rs`.
 security:
   - session: []
 paths:

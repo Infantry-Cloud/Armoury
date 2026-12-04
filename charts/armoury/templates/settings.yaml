@@ -1,4 +1,4 @@
-{{- /* Non-secret ARMOURY_* settings of the control plane; the migration Job gets the same values inline. */ -}}
+{{- /* Non-secret ARMOURY_* settings of the control plane; the migration Job gets them inline, without ARMOURY_OIDC_*. */ -}}
 apiVersion: v1
 kind: ConfigMap
 metadata:

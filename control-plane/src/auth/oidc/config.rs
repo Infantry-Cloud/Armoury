@@ -79,6 +79,17 @@ impl Config {
         let Some(issuer) = get("ARMOURY_OIDC_ISSUER") else {
             return Ok(None);
         };
+        // NOTE: a value from a file often ends in a line break, and the IdP then matches nothing.
+        for name in [
+            "ARMOURY_OIDC_ISSUER",
+            "ARMOURY_OIDC_CLIENT_ID",
+            "ARMOURY_OIDC_CLIENT_SECRET",
+            "ARMOURY_OIDC_REDIRECT_URL",
+        ] {
+            if get(name).is_some_and(|value| value.ends_with(['\n', '\r'])) {
+                return Err(invalid(name, "ends in a line break"));
+            }
+        }
         let issuer = check_issuer(&issuer)?;
         let client_id = get("ARMOURY_OIDC_CLIENT_ID")
             .ok_or_else(|| invalid("ARMOURY_OIDC_CLIENT_ID", "is required with an issuer"))?;
@@ -96,7 +107,7 @@ impl Config {
             .split_whitespace()
             .map(str::to_owned)
             .collect();
-        let roles = match get("ARMOURY_OIDC_ROLES") {
+        let roles: RoleMapping = match get("ARMOURY_OIDC_ROLES") {
             Some(json) => serde_json::from_str(&json).map_err(|error| {
                 invalid(
                     "ARMOURY_OIDC_ROLES",
@@ -105,6 +116,11 @@ impl Config {
             })?,
             None => RoleMapping::default(),
         };
+        // An empty value would give its role to every user whose role claim is an empty string.
+        let blank = |values: &Vec<String>| values.iter().any(|value| value.trim().is_empty());
+        if blank(&roles.admin) || blank(&roles.analyst) || blank(&roles.auditor) {
+            return Err(invalid("ARMOURY_OIDC_ROLES", "holds an empty claim value"));
+        }
         Ok(Some(Self {
             issuer,
             client_id,
@@ -236,6 +252,15 @@ mod tests {
             ),
             ("ARMOURY_OIDC_ROLES", Some("{not json")),
             ("ARMOURY_OIDC_ROLES", Some(r#"{"superuser":["x"]}"#)),
+            ("ARMOURY_OIDC_ROLES", Some(r#"{"admin":["ops",""]}"#)),
+            ("ARMOURY_OIDC_ROLES", Some(r#"{"auditor":[" "]}"#)),
+            ("ARMOURY_OIDC_ISSUER", Some("https://idp.example.com\n")),
+            ("ARMOURY_OIDC_CLIENT_ID", Some("armoury\r\n")),
+            ("ARMOURY_OIDC_CLIENT_SECRET", Some("s3cret-value\n")),
+            (
+                "ARMOURY_OIDC_REDIRECT_URL",
+                Some("https://armoury.example.com/api/v1/auth/oidc/callback\n"),
+            ),
         ] {
             assert!(
                 refused_variable(&[(name, value)]).contains(name),

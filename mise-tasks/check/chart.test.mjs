@@ -435,7 +435,7 @@ test('the default install has no OIDC settings, so only the bootstrap admin can 
 });
 
 test('OIDC values reach the control plane, and only it reads the client secret', () => {
-	const { docs, yaml } = render('--values', OIDC_VALUES);
+	const { docs } = render('--values', OIDC_VALUES);
 	const plane = environment(docs, armouryContainer(controlPlane(docs)));
 	assert.equal(plane.get('ARMOURY_OIDC_ISSUER'), 'https://idp.example.com/realms/armoury');
 	assert.equal(plane.get('ARMOURY_OIDC_CLIENT_ID'), 'armoury');
@@ -456,8 +456,9 @@ test('OIDC values reach the control plane, and only it reads the client secret',
 	assert.deepEqual(oidcSettings(environment(docs, armouryContainer(job))), [], 'the migration Job gets no OIDC setting');
 	assert.ok(!secretNames(podSpec(job)).has('armoury-oidc'), 'the migration Job does not read the OIDC Secret');
 	assert.ok(!ofKind(docs, 'Secret').some((doc) => doc.metadata.name === 'armoury-oidc'), 'the chart does not render the OIDC Secret');
-	assert.ok(!/client-?secret:\s*\S/i.test(ofKind(docs, 'ConfigMap').map((doc) => JSON.stringify(doc.data ?? {})).join('\n')), 'no ConfigMap holds a client secret');
-	assert.ok(yaml.includes('ARMOURY_OIDC_ISSUER'), 'the settings are rendered');
+	const configKeys = ofKind(docs, 'ConfigMap').flatMap((doc) => Object.keys(doc.data ?? {}));
+	assert.ok(configKeys.includes('ARMOURY_OIDC_ISSUER'), 'the settings ConfigMap holds the OIDC settings');
+	assert.deepEqual(configKeys.filter((key) => /client.?secret/i.test(key)), [], 'no ConfigMap holds a client secret');
 
 	// The defaults of the optional values equal the binary defaults.
 	const defaults = render('--set', 'global.auth.oidc.issuer=https://idp.example.com', '--set', 'global.auth.oidc.clientId=armoury', '--set', 'global.auth.oidc.redirectUrl=https://armoury.example.com/api/v1/auth/oidc/callback').docs;

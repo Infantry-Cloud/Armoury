@@ -114,7 +114,12 @@ impl Oidc {
         match CoreProviderMetadata::discover_async(self.config.issuer.clone(), &http).await {
             Ok(metadata) => Some(metadata),
             Err(error) => {
-                tracing::warn!(%error, issuer = self.config.issuer.as_str(), outcome = IDP_UNAVAILABLE, "OIDC discovery failed");
+                tracing::warn!(
+                    error = with_causes(&error),
+                    issuer = self.config.issuer.as_str(),
+                    outcome = IDP_UNAVAILABLE,
+                    "OIDC discovery failed"
+                );
                 None
             }
         }
@@ -212,9 +217,13 @@ impl Oidc {
                 let reason = format!("the IdP refused the code: {}", response.error());
                 return Err(refuse(&reason));
             }
-            // NOTE: a transport error holds the URL and the cause, never the code or a token.
+            // NOTE: a transport error and its causes hold the URL, never the code or a token.
             Err(RequestTokenError::Request(error)) => {
-                tracing::warn!(%error, outcome = IDP_UNAVAILABLE, "the token endpoint did not answer");
+                tracing::warn!(
+                    error = with_causes(&error),
+                    outcome = IDP_UNAVAILABLE,
+                    "the token endpoint did not answer"
+                );
                 return Err(IDP_UNAVAILABLE);
             }
             Err(error) => {
@@ -262,6 +271,18 @@ impl Oidc {
     }
 }
 
+/// An error with its sources: the first text of an IdP error ("Request failed") names no cause.
+fn with_causes(error: &dyn std::error::Error) -> String {
+    let mut text = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        text.push_str(": ");
+        text.push_str(&cause.to_string());
+        source = cause.source();
+    }
+    text
+}
+
 fn payload_claims(token: &str) -> Option<Map<String, Value>> {
     let payload = token.split('.').nth(1)?;
     serde_json::from_slice(&URL_SAFE_NO_PAD.decode(payload).ok()?).ok()
@@ -295,7 +316,10 @@ mod tests {
             "HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600"
         );
         let parsed = Flow::parse(pair.strip_prefix("__Host-armoury-oidc=").unwrap()).unwrap();
-        assert_eq!((parsed.state, parsed.verifier), (flow.state, flow.verifier));
+        assert_eq!(
+            (parsed.state, parsed.nonce, parsed.verifier),
+            (flow.state, flow.nonce, flow.verifier)
+        );
         for value in ["", "a.b", "a.b.c.d", "a..c", ".b.c"] {
             assert!(Flow::parse(value).is_none(), "{value:?}");
         }

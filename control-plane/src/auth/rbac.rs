@@ -18,7 +18,7 @@ use http::{
 };
 use serde::Deserialize;
 
-use super::{Auth, Error, session::COOKIE};
+use super::{Auth, Claims, Error, session::COOKIE};
 use crate::httpapi::envelope;
 
 /// One operation's access rule: an entry of `generated/operations.json`.
@@ -199,28 +199,38 @@ fn has_bearer(headers: &http::HeaderMap) -> bool {
     })
 }
 
+/// A Bearer request is a CI-token caller, also with a session; else the session gives the role.
+fn caller_of(bearer: bool, session: Option<&Claims>) -> Caller {
+    match (bearer, session) {
+        // TODO(Story 11.1): verify the token and give `Caller::CiToken`.
+        (true, _) => Caller::UnverifiedCiToken,
+        (false, Some(claims)) => Caller::User(claims.role),
+        (false, None) => Caller::Anonymous,
+    }
+}
+
 /// Route layer: puts the [`Caller`] of the request in its extensions for [`authorize`].
+// ponytail: the generated handler reads the session again (two reads per request). Upgrade path: a per-request cache.
 pub async fn resolve_caller(
     State(auth): State<Auth>,
     mut request: Request,
     next: Next,
 ) -> Response {
-    // TODO(Story 11.1): verify the token and give `Caller::CiToken`.
-    let caller = if has_bearer(request.headers()) {
-        Caller::UnverifiedCiToken
-    } else {
-        let cookie = CookieJar::from_headers(request.headers())
-            .get(COOKIE)
-            .map(|cookie| cookie.value().to_owned());
-        match cookie {
-            Some(value) => auth
-                .session(&value)
-                .await
-                .map_or(Caller::Anonymous, |claims| Caller::User(claims.role)),
-            None => Caller::Anonymous,
-        }
+    let bearer = has_bearer(request.headers());
+    let cookie = CookieJar::from_headers(request.headers())
+        .get(COOKIE)
+        .map(|cookie| cookie.value().to_owned());
+    let session = match cookie {
+        Some(value) if !bearer => auth.session(&value).await,
+        _ => None,
     };
-    request.extensions_mut().insert(caller);
+    request
+        .extensions_mut()
+        .insert(caller_of(bearer, session.as_ref()));
+    if let Some(claims) = session {
+        // For the "access refused" log line of `authorize`.
+        request.extensions_mut().insert(claims);
+    }
     next.run(request).await
 }
 
@@ -259,13 +269,25 @@ pub async fn authorize(State(rbac): State<Rbac>, request: Request, next: Next) -
             "Sign in to continue.",
         ),
         Decision::Forbidden => {
+            let username = request
+                .extensions()
+                .get::<Claims>()
+                .map(|claims| claims.username.as_str());
             tracing::info!(
                 operation = policy.operation_id,
                 ?caller,
+                username,
                 outcome = "forbidden",
                 "access refused"
             );
-            forbidden()
+            match caller {
+                Caller::CiToken | Caller::UnverifiedCiToken => envelope(
+                    StatusCode::FORBIDDEN,
+                    "forbidden",
+                    "This operation does not accept a CI token.",
+                ),
+                Caller::Anonymous | Caller::User(_) => forbidden(),
+            }
         }
     }
 }
@@ -387,6 +409,18 @@ mod tests {
         assert!(Policies::new(vec![valid]).is_ok());
         let unknown_role = r#"[{"method":"GET","path":"/x","operation_id":"x","role":"root","public":false,"role_setting":null,"ci_token":false}]"#;
         assert!(serde_json::from_str::<Vec<Policy>>(unknown_role).is_err());
+    }
+
+    #[test]
+    fn the_caller_takes_the_role_of_its_session_and_a_bearer_request_is_never_a_user() {
+        let id = super::super::session::SessionId::generate().unwrap().hash();
+        for role in [Role::Admin, Role::Analyst, Role::Auditor] {
+            let claims = Claims::new(id, "ana".to_owned(), &role.to_string()).unwrap();
+            assert_eq!(caller_of(false, Some(&claims)), Caller::User(role));
+            assert_eq!(caller_of(true, Some(&claims)), Caller::UnverifiedCiToken);
+        }
+        assert_eq!(caller_of(false, None), Caller::Anonymous);
+        assert_eq!(caller_of(true, None), Caller::UnverifiedCiToken);
     }
 
     #[test]

@@ -6,6 +6,7 @@ status: 'done'
 baseline_commit: '22299ae7865627a798a36a729ff318dd7cc3b77a'
 route: 'dispatch'
 risk: 'high'
+code_review: 'passed'
 review_loop_iteration: 0
 story_key: '1-4-declarative-oidc-sign-in-and-role-based-access'
 context:
@@ -136,6 +137,65 @@ context:
 **When** `GET /api/v1/auth/config` is called
 **Then** it returns the resolved auth configuration with secrets redacted; there is no API to change it (no UI wizard).
 
+### Review Findings
+
+Code review (fresh session, 2026-12-04). Range: `a0320148d654..9350ad2c73a5` (plan `oulvvllm`, ATDD `nyluxwun`, Build `mpxvxtwx`); fixes in change `nuwwnrlw`. Layers: blind hunter (BH), edge-case hunter (ECH), verification gap (VG), acceptance auditor (AA); each hunter ran on three file groups.
+
+- [x] [Review][Patch] An IdP outage log names no cause: `%error` prints only "Request failed", so a DNS, TLS or refused connection looks the same (BH, medium) [control-plane/src/auth/oidc/mod.rs:117]
+- [x] [Review][Patch] No test fails if the RBAC layer gives a session the wrong role, or a Bearer request a user (VG, AA, BH, medium) [control-plane/src/auth/rbac.rs:219]
+- [x] [Review][Patch] The "no ConfigMap holds a client secret" assertion cannot fail: the pattern never matches `ARMOURY_OIDC_CLIENT_SECRET` in JSON (BH, ECH, medium) [mise-tasks/check/chart.test.mjs:459]
+- [x] [Review][Patch] No test renders the "Sign in with SSO" link, so a wrong `href` or a deleted block passes every gate (BH, VG, AA, medium) [web/src/routes/sign-in/+page.svelte:83]
+- [x] [Review][Patch] A final line break in the client secret, client ID, issuer or redirect URL is used as it is, so every sign-in fails after a clean start (BH, ECH, low) [control-plane/src/auth/oidc/config.rs:111]
+- [x] [Review][Patch] An empty claim value in `ARMOURY_OIDC_ROLES` gives its role, possibly admin, to a user with an empty role claim (ECH, low) [control-plane/src/auth/oidc/config.rs:99]
+- [x] [Review][Patch] The authorize path uses the sign-in address budget also when OIDC is off and the answer is 404 (BH, ECH, low) [control-plane/src/httpapi/mod.rs:201]
+- [x] [Review][Patch] The "access refused" log line does not name the user (BH, low) [control-plane/src/auth/rbac.rs:262]
+- [x] [Review][Patch] A refused Bearer request gets the message "Your role does not allow this action." (BH, low) [control-plane/src/auth/rbac.rs:282]
+- [x] [Review][Patch] The double session read has no `ponytail:` comment with its ceiling and upgrade path (AA, low) [control-plane/src/auth/rbac.rs:203]
+- [x] [Review][Patch] No test sends an unresolved session cookie to a public operation (VG, low) [control-plane/src/httpapi/mod.rs:444]
+- [x] [Review][Patch] A token-endpoint outage (`idp_unavailable`, Build patch 9) has no test (BH, VG, AA, low) [control-plane/src/auth/oidc/mod.rs:216]
+- [x] [Review][Patch] A session-store failure after a verified callback has no test (VG, low) [control-plane/src/auth/mod.rs:308]
+- [x] [Review][Patch] No callback fault signs an HS256 ID token with the client secret (algorithm confusion) (BH, low) [control-plane/tests/oidc.rs:374]
+- [x] [Review][Patch] An empty username claim that falls back to `email` has no test (VG, low) [control-plane/src/auth/oidc/mod.rs:236]
+- [x] [Review][Patch] No test shows that the IdP client ignores `HTTP_PROXY` (VG, low) [control-plane/src/auth/oidc/mod.rs:105]
+- [x] [Review][Patch] `user_id` is not asserted for the bootstrap admin row or in the "signed in" log line (VG, low) [control-plane/tests/sessions.rs:140, control-plane/tests/oidc_sessions.rs:174]
+- [x] [Review][Patch] The flow-cookie unit test does not compare the nonce (BH, low) [control-plane/src/auth/oidc/mod.rs:298]
+- [x] [Review][Patch] The route test counts every `role_setting` as on, but the app enables only its own (BH, low) [control-plane/src/httpapi/route_test.rs:95]
+- [x] [Review][Patch] The session test keeps its red-phase import and guards (BH, VG, low) [web/src/lib/auth/session.test.ts:5]
+- [x] [Review][Patch] README gaps: token and JWKS hosts for the egress rule, RS256 and `client_secret_basic` only, the `groups` scope, a quoted numeric client ID, a mapping change at the next sign-in, no forwarded Bearer header (BH, ECH, low) [charts/armoury/README.md:76]
+- [x] [Review][Patch] Stale or long comments: `armoury.secretEnv`, `settings.yaml`, `blackbox/database.rs`, the RBAC comment in `api/openapi.yaml`, two test file headers (BH, low) [charts/armoury/templates/_storage.tpl:66]
+- [x] [Review][Patch] `callback_query` has three copies, and `tests/oidc.rs` and `blackbox/idp.rs` are at 494 and 496 lines (BH, low) [control-plane/tests/oidc.rs:64]
+- [x] [Review][Defer] An IdP with a private CA cannot be used: the chart has no CA bundle value (BH) [charts/armoury/README.md:76] — deferred: a CA value is new public surface; the object store has the same limit
+- [x] [Review][Defer] An OIDC session keeps its role after the mapping changes or OIDC is turned off, up to the maximum session lifetime (BH) [control-plane/src/auth/session.rs:99] — deferred: the frozen intent fixes the role at sign-in; same class as the Story 1.3 bootstrap-password deferral
+- [x] [Review][Defer] A real session below a route's role is not shown to get 403 through the served router (VG, AA) [control-plane/tests/roles.rs:147] — deferred: every operation declares `auditor`; `roles.rs` is table-driven, so the first operation above `auditor` asserts it
+- [x] [Review][Defer] The shared address budget can lock out the bootstrap admin during an IdP outage (AC 3), the callback has no limit, and a browser gets a raw JSON 429 (AA, BH, ECH) [control-plane/src/httpapi/mod.rs:199] — deferred: already in `deferred-work.md` from the Build review (rows 15 to 17); Daniel decides, because the frozen intent changes
+
+**Rejected:**
+
+- An explicit `head:` operation is not read, and `Allow` can list HEAD twice (BH, ECH) — low: the contract has no `head` operation, and a route without a policy stays refused.
+- The yq step accepts `x-armoury-ci-token: "true"` and a null role (BH) — low: `api.test.mjs` refuses both in the same gate, and `serve` refuses a null role at start.
+- `Policies::new` accepts a public CI-token operation, a role setting on an auditor operation and a lower-case method (BH) — low: no such entry exists, each one fails closed, and the fix adds guards.
+- A registered method with no policy on a known path gets 405, not 403 with an error log (ECH, VG) — low: still refused; the router and the table come from one spec and `check:api` compares them (Build row 27).
+- A public operation with a cookie reads the session, waits 3 s during a database outage and logs an error (ECH, VG) — low: recorded decision (double read, Build row 20); no probe or anonymous caller sends a cookie.
+- 403 and 405 answers refresh the idle timeout (ECH) — low: the caller holds a live session in both cases.
+- `httpapi/mod.rs` is 485 lines (BH) — resolved with the public-cookie test patch: its tests moved to `httpapi/tests.rs`.
+- `MIGRATE_LIMIT` has five copies and `grants.rs` repeats `Store::create` (BH) — low: Story 1.2 test code outside this change.
+- The issuer accepts userinfo, a query and a fragment (BH, ECH) — low: only a deliberate operator value; discovery then fails on every sign-in.
+- `accept-string-booleans` is off (BH) — low: speculative; Armoury reads no boolean claim and the usual company IdPs send booleans.
+- `payload_claims` decodes the verified token a second time (BH) — false: `IdToken::to_string` returns the signed input byte for byte (`openidconnect` 4.1.0, pinned), and the tampered-payload fault covers a difference.
+- An IdP answer has no size limit (ECH) — low: the operator sets the issuer and the 10 s timeout bounds the read (Build row 23).
+- A callback with `error=` is logged before the state check (ECH) — low: the flow cookie is not authenticated, so the order does not stop a forged line; the text is cut to 64 characters.
+- Two SSO starts share one flow cookie (ECH) — low: rare, and a retry works (Build row 22).
+- A callback with over-long or repeated parameters answers 400 JSON (ECH) — low: only a changed URL reaches it (Build row 21).
+- The username from the IdP has no length or character check, and `sub` can be empty (ECH) — low: the IdP is trusted and OIDC requires `sub` (Build row 12).
+- A confidential client that the IdP registers for `client_secret_post` only fails (BH, ECH) — low: `client_secret_basic` is the OIDC default; the README now states the limit.
+- The chart does not check the role lists, the URL schemes, a numeric `existingSecret`, an empty mapping, `scopes: []` or the egress rule at render (BH, ECH) — low: the binary refuses a bad value at start and names the variable (Build row 24); the README now covers the numeric client ID.
+- NOTES and the air-gap section do not mention OIDC (BH) — low: the issuer row holds the egress rule, and a test requires it.
+- The `?error=` code stays in the URL (BH, ECH) — low: cosmetic; the text is fixed and the fix adds code.
+- The sign-in loader hides a failed `GET /api/v1/instance` (BH) — low: deliberate, so that the bootstrap sign-in stays usable (Build row 26).
+- The OIDC error codes are not an enum in the contract (BH) — low: a contract change for three fixed strings that both sides test.
+- e2e details: a cookie pattern without the constant, no `try/finally` around sign-out, no guard for an OIDC-on target, no render case for `existingSecret` without an issuer (BH) — low: none changes a result on the default install that e2e targets.
+- The missing-policy error log is not asserted (AA) — low: the status and the code are asserted; a log capture in the unit test adds a subscriber for one line.
+
 ## Implementation Notes
 
 ## Spec Change Log
@@ -153,6 +213,10 @@ context:
 - 2026-12-04 -- Build (change `mpxvxtwx`): T1-T7 implemented. Deviations inside the plan: the `#[cfg(test)]` route test lives in `httpapi/route_test.rs` and OIDC in `auth/oidc/{mod,config}.rs`, because lob R7 fails a file over 500 lines. axum route layers also wrap the 405 fallback, so `authorize` answers another method of a known route with 405 and `Allow` from the policy table (a route with no policy at all stays 403 and an error log). A CI token on a marked route passes `decide` and then gets 401 in `authorize` until Story 11.1. `AuthConfig` adds `bootstrap_admin.password: "redacted"`, the durations in seconds (`*_seconds`), and an `oidc.client_secret` that is absent for a public client. `startOidcSignIn` also lists its 429. The IdP client ignores `HTTP(S)_PROXY`, like the object store client. The migration Job gets no `ARMOURY_OIDC_*` variable. The SSO link uses `rel="external"` (a full navigation, accepted by the `no-navigation-without-resolve` lint).
 - 2026-12-04 -- Build review (iteration 0): 28 findings, no loopback; 14 patched, 4 deferred, 10 rejected (see the Review Triage Log). The tool cannot re-engage the build worker, so Build applied the patches. A Bearer request is now `Caller::UnverifiedCiToken` (403 unmarked, 401 marked); a verified `CiToken` passes a marked route in the route test, as the matrix says. ATDD tests made stricter, none weaker: `tests/oidc.rs` (HEAD start, refusal warning per fault, callback outage) and `tests/roles.rs` (whole auth config, public client); the public-client DB test now uses custom claim names. A redirect URL must be `https` (`http` only on loopback), like the issuer.
 - 2026-12-04 -- Unattended: findings 15-17 (address budget shared with SSO, unlimited callback, JSON 429 page) touch the frozen address-limit constraint, so they are deferred to `deferred-work.md` for Daniel instead of a loopback.
+- 2026-12-04 -- Code review (fresh session, change `nuwwnrlw`, `fix(story-1.4)`): 23 patches applied, 4 deferred, 24 rejected, no decision needed; see Review Findings. Inside the plan: a Bearer refusal has its own 403 message; an OIDC start with OIDC off no longer uses the address budget; a final line break in an OIDC setting and an empty value in `ARMOURY_OIDC_ROLES` are refused at start; IdP outage warnings hold the cause chain; the "access refused" line names the user. Tests: `tests/oidc.rs` was split (`tests/oidc_callback.rs` holds the callback tests, listed in `.config/nextest.toml`), `httpapi/mod.rs` tests moved to `httpapi/tests.rs`, form coding moved to `blackbox/form.rs`. No test was removed or made weaker; 11 mutations of the patched code each fail a test.
+- 2026-12-04 -- Unattended: the diff has 8,673 lines (4,679 without generated code, `Cargo.lock` and planning files), above the 3,000-line limit, so the review used file groups (first option): the three hunters ran on each of three groups (RBAC and contract, OIDC, chart and web), and the acceptance auditor on the whole diff. All groups ran in this session.
+- 2026-12-04 -- Unattended: checkpoint of step 1 confirmed; "Apply every patch" taken for the 23 patch findings (first option); verdict `code_review: 'passed'`. The story stays `review` in `sprint-status.yaml` until closure.
+- 2026-12-04 -- Linear: no write in this stage (INF-26 stays In Review; Done belongs to closure). The local drift gate still exits 3 for stories 1.1, 1.2, 2.12, 3.2 and 10.1 (block refresh, no identity step), so Reconcile stays pending for them.
 
 ## Review Triage Log
 

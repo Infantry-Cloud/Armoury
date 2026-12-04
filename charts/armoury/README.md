@@ -37,6 +37,8 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
   so serve the web app over HTTPS, or through `kubectl port-forward` on `localhost`.
   Anyone who can reach the sign-in page can block a known username with wrong passwords
   (`signInLimits`), so choose a username other than `admin` when the page is reachable widely.
+  A proxy in front of the web app must not add an `Authorization: Bearer` header: the API reads
+  such a request as a CI token and answers 403, also for the sign-in.
 - Generated passwords and S3 keys are kept across `helm upgrade`. Helm output and `NOTES.txt` never
   print them.
 - `helm uninstall` keeps the storage volumes (PVCs) and the Secrets with the generated passwords and
@@ -73,14 +75,14 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `global.auth.signInLimits.usernameBlock` | `15m` | How long a blocked username is refused, even with the right password. |
 | `global.auth.signInLimits.addressAttempts` | `20` | Sign-in attempts from one TCP peer address within `addressWindow`. Behind a proxy or SNAT all clients share one address. Each OIDC sign-in start counts too. |
 | `global.auth.signInLimits.addressWindow` | `15m` | Window of the address attempts. The limits live in the control plane's memory: one replica, reset on restart. |
-| `global.auth.oidc.issuer` | `""` | OIDC issuer URL (`https`); empty turns OIDC sign-in off, so only the bootstrap admin signs in. The control plane contacts the issuer only during an OIDC sign-in. With the egress policy on, allow the issuer in `networkPolicy.extraEgress`. The issuer must have a certificate from a public CA (the chart mounts no CA certificate). The control plane connects directly and ignores `HTTP_PROXY`/`HTTPS_PROXY`. |
-| `global.auth.oidc.clientId` | `""` | Client ID at the IdP. Required with an issuer. |
-| `global.auth.oidc.existingSecret` | `""` | Existing Secret with key `client-secret` (confidential client); only the control plane reads it. Empty: a public client with PKCE only. |
+| `global.auth.oidc.issuer` | `""` | OIDC issuer URL (`https`); empty turns OIDC sign-in off, so only the bootstrap admin signs in. The control plane contacts the issuer only during an OIDC sign-in. With the egress policy on, allow the issuer in `networkPolicy.extraEgress`, and also the hosts of its `token_endpoint` and `jwks_uri` when they are different. The issuer must have a certificate from a public CA (the chart mounts no CA certificate). The control plane connects directly and ignores `HTTP_PROXY`/`HTTPS_PROXY`. The IdP must sign ID tokens with RS256. |
+| `global.auth.oidc.clientId` | `""` | Client ID at the IdP. Required with an issuer. Put a numeric ID in quotes. |
+| `global.auth.oidc.existingSecret` | `""` | Existing Secret with key `client-secret` (confidential client); only the control plane reads it. Empty: a public client with PKCE only. The secret is sent with `client_secret_basic` and must not end in a line break. |
 | `global.auth.oidc.redirectUrl` | `""` | `https://<host>/api/v1/auth/oidc/callback`; register this redirect URI at the IdP. Required with an issuer. |
 | `global.auth.oidc.scopes` | `[openid, profile, email]` | Scopes of the authorization request; `openid` is always sent. |
 | `global.auth.oidc.usernameClaim` | `preferred_username` | ID-token claim of the username; `email`, then `sub`, when it is absent. |
-| `global.auth.oidc.roleClaim` | `groups` | One top-level ID-token claim, a string or a list of strings, that maps to the role. |
-| `global.auth.oidc.roles` | `{admin: [], analyst: [], auditor: []}` | Claim values per role; the highest mapped role wins. A user with no mapped value is denied, never given a default role. A role change at the IdP applies at the next sign-in. |
+| `global.auth.oidc.roleClaim` | `groups` | One top-level ID-token claim, a string or a list of strings, that maps to the role. Add the scope to `scopes` if the IdP needs one for this claim (for example `groups`). |
+| `global.auth.oidc.roles` | `{admin: [], analyst: [], auditor: []}` | Claim values per role; the highest mapped role wins. A user with no mapped value is denied, never given a default role. A change of the role at the IdP or of this mapping applies at the next sign-in; a session keeps its role up to `session.maxLifetime`. |
 | `control-plane.image.ref` / `agent.image.ref` | `""` | Images by digest (`repository@sha256:<digest>`); a tag-only reference does not render. |
 | `control-plane.agentPort.port` | `8443` | The agent port (container port `agent`). |
 | `control-plane.agentPort.service.type` | `LoadBalancer` | `LoadBalancer` or `NodePort`; the Service is `ClusterIP` when the Ingress is enabled. |

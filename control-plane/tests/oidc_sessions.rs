@@ -3,18 +3,13 @@
 
 mod blackbox;
 
-use std::time::Duration;
-
 use blackbox::{
     ADMIN, TestResult,
     auth::ME,
-    becomes_true, closed_port,
+    closed_port,
     database::Store,
-    idp::{
-        ADMINS, ANALYSTS, AUDITORS, AUTHORIZE, FLOW_COOKIE, Idp, REDIRECT_URL, encode_query_value,
-        oidc_env,
-    },
-    secret,
+    idp::{ADMINS, ANALYSTS, AUDITORS, AUTHORIZE, FLOW_COOKIE, Idp, REDIRECT_URL, oidc_env},
+    logged_line, secret,
 };
 use serde_json::{Value, json};
 use sqlx::{PgPool, query_as, query_scalar};
@@ -66,11 +61,7 @@ async fn a_mapped_user_signs_in_with_the_highest_mapped_role(superuser: PgPool) 
         }
         let id_token = idp.sign(&claims)?;
         let code = idp.grant(id_token.clone(), started.param("code_challenge")?);
-        let query = format!(
-            "code={}&state={}",
-            encode_query_value(&code),
-            encode_query_value(state)
-        );
+        let query = started.callback_query(&code)?;
         let response = server.callback(&query, Some(&started.flow_cookie.value))?;
 
         assert_eq!(
@@ -171,13 +162,11 @@ async fn a_mapped_user_signs_in_with_the_highest_mapped_role(superuser: PgPool) 
         }
     }
 
-    let username = r#""username":"ana""#;
+    // The user ID tells an IdP user from a bootstrap admin of the same name.
+    let user_id = format!(r#""user_id":"{}#sub-ana""#, idp.issuer());
     assert!(
-        becomes_true(Duration::from_secs(5), || Ok(server
-            .log()
-            .lines()
-            .any(|line| line.contains("signed in") && line.contains(username))))?,
-        "the OIDC sign-in is logged with the username:\n{}",
+        logged_line(&server, &["signed in", &user_id, r#""username":"ana""#])?,
+        "the OIDC sign-in is logged with the user ID and the username:\n{}",
         server.log()
     );
     Ok(())
@@ -206,11 +195,7 @@ async fn a_public_client_with_custom_claims_signs_in_with_pkce_only(
     claims["email"] = json!("pat@example.com");
     claims["roles"] = json!([AUDITORS]);
     let code = idp.grant(idp.sign(&claims)?, started.param("code_challenge")?);
-    let query = format!(
-        "code={}&state={}",
-        encode_query_value(&code),
-        encode_query_value(started.param("state")?)
-    );
+    let query = started.callback_query(&code)?;
     let response = server.callback(&query, Some(&started.flow_cookie.value))?;
 
     assert_eq!(response.status, 303, "callback: {}", response.body);

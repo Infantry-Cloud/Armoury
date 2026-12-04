@@ -1,6 +1,5 @@
-//! The databases and logins of the STORY-1.2 acceptance tests, with the rights of AC-7.
-//!
-//! `Database::create` is the rights list that the chart documentation must match (VAL-15).
+//! Test databases and logins with the chart's rights, a migrated `Store` and stored session rows.
+//! `Database::create` is the rights list that the chart documentation must match.
 
 use sqlx::{
     AssertSqlSafe, ConnectOptions, PgConnection, PgPool, postgres::PgConnectOptions, query as sql,

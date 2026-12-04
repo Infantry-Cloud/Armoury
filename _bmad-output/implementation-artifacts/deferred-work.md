@@ -100,3 +100,16 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-4-declarative-oidc-sign-in-and-role-based-access.md`
   summary: The generated policy table `control-plane/src/auth/generated/operations.json` is not in the generated-code guards (readiness rule R20, `GENERATED` in `mise-tasks/check/lob`), and `AGENTS.md` "Layout" does not list it.
   evidence: `check:api` regenerates and compares the file, so CI catches a hand edit, but the write-time guard does not. The guards and `AGENTS.md` are agent-context and mechanism files that change only with Daniel's agreement.
+
+## Deferred from: code review of spec-1-4-declarative-oidc-sign-in-and-role-based-access.md (2026-12-04)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-4-declarative-oidc-sign-in-and-role-based-access.md`
+  summary: OIDC sign-in cannot use an IdP whose certificate comes from a private CA, which is the usual IdP of an air-gapped install (medium).
+  evidence: The IdP client trusts only the public CA roots, and the chart has no CA bundle value (`charts/armoury/README.md`, issuer row). The object store and `sslMode: verify-full` have the same limit. Recommended fix: one `global.tls.caBundle` value (an existing ConfigMap or Secret) that the control plane adds to its trust roots for the IdP, the object store and the database. New public surface, so Daniel decides; the air-gap journey (Epic 10) is the natural place.
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-4-declarative-oidc-sign-in-and-role-based-access.md`
+  summary: An OIDC session keeps its role after `global.auth.oidc.roles` changes, the issuer changes or OIDC is turned off, up to the maximum session lifetime (24 h) (medium).
+  evidence: `session::touch` checks only the ID hash and the times; the frozen intent fixes the role at sign-in. The README now states this. Same class as the Story 1.3 item about a new bootstrap password. Recommended fix for both: store a configuration fingerprint in each row and match it in `touch`, or document "delete the rows of `public.sessions` after the change".
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-4-declarative-oidc-sign-in-and-role-based-access.md`
+  summary: No test sends a real session below a route's role through the served router and expects 403, because every operation declares `auditor` (low).
+  evidence: The unit test of `caller_of` pins the role and the Bearer rule, and the `#[cfg(test)]` routes pin the 403 with an injected caller. `control-plane/tests/roles.rs` is table-driven and asserts 403 for `rank(role) < rank(operation.role)`, so the first operation above `auditor` closes the gap with no new test. Check this in the review of that story.
+

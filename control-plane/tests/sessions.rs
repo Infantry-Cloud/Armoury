@@ -3,14 +3,11 @@
 
 mod blackbox;
 
-use std::time::Duration;
-
 use blackbox::{
     ADMIN, Server, TestResult,
     auth::{CURRENT_SESSION, ME},
-    becomes_true,
     database::Store,
-    secret,
+    logged_line, secret,
 };
 use sqlx::{PgConnection, PgPool, query, query_as, query_scalar};
 
@@ -26,16 +23,6 @@ async fn count(db: &mut PgConnection, filter: &str, cookie: &str) -> TestResult<
         .bind(cookie)
         .fetch_one(db)
         .await?)
-}
-
-/// True when one log line holds every part; a line can appear a moment after its response.
-fn logged_line(server: &Server, parts: &[&str]) -> TestResult<bool> {
-    becomes_true(Duration::from_secs(5), || {
-        Ok(server
-            .log()
-            .lines()
-            .any(|line| parts.iter().all(|part| line.contains(part))))
-    })
 }
 
 /// The stored hash of the session `cookie`, in hex.
@@ -137,11 +124,14 @@ async fn sign_in_issues_a_secure_cookie_and_stores_only_its_hash(superuser: PgPo
         0,
         "no column holds the session ID"
     );
-    let (username, role): (String, String) =
-        query_as("SELECT username, role::text FROM public.sessions")
+    let (user_id, username, role): (String, String, String) =
+        query_as("SELECT user_id, username, role::text FROM public.sessions")
             .fetch_one(&mut db)
             .await?;
-    assert_eq!((username.as_str(), role.as_str()), (ADMIN, "admin"));
+    assert_eq!(
+        (user_id.as_str(), username.as_str(), role.as_str()),
+        ("bootstrap-admin", ADMIN, "admin")
+    );
 
     let me = server.with_session("GET", ME, &cookie.value)?;
     assert_eq!(me.status, 200, "GET /api/v1/me: {}", me.body);
@@ -153,8 +143,16 @@ async fn sign_in_issues_a_secure_cookie_and_stores_only_its_hash(superuser: PgPo
 
     // The log names the user, the source address and the outcome, never the session ID.
     assert!(
-        logged_line(&server, &["signed in", r#""username":"admin""#, PEER])?,
-        "the sign-in is logged with the username and the address:\n{}",
+        logged_line(
+            &server,
+            &[
+                "signed in",
+                r#""user_id":"bootstrap-admin""#,
+                r#""username":"admin""#,
+                PEER
+            ]
+        )?,
+        "the sign-in is logged with the user ID, the username and the address:\n{}",
         server.log()
     );
     let hash = id_hash(&mut db, &cookie.value).await?;

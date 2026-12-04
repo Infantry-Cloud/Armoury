@@ -92,7 +92,8 @@ fn admits(policy: &Policy, role: Role, setting_on: bool) -> bool {
         Role::Analyst => 1,
         Role::Admin => 2,
     };
-    let lowered = usize::from(setting_on && policy.role_setting.is_some());
+    // Only `SETTING` is switched; a setting that the app does not know counts as off.
+    let lowered = usize::from(setting_on && policy.role_setting.as_deref() == Some(SETTING));
     rank(role) + lowered >= rank(policy.role)
 }
 
@@ -177,6 +178,12 @@ async fn the_test_routes_answer_their_admitted_callers() {
         let request = HttpRequest::get(path).header(CALLER, caller);
         let (parts, body) = respond(app, request, "").await;
         assert_eq!(parts.status, expected, "{path} as {caller}: {body}");
+        if caller == "ci" && expected == StatusCode::FORBIDDEN {
+            assert!(
+                body.contains("CI token"),
+                "the refusal names the cause: {body}"
+            );
+        }
     }
 }
 

@@ -1,7 +1,5 @@
-//! Story 1.4 OIDC tests that need no database: configuration at start, OIDC off, the authorize
-//! redirect, an IdP outage, the address limit, and every callback that must not create a session.
-//! A wrongly accepted callback also ends at `oidc_failed` here, because the session store is
-//! missing; so each fault must also log its own refusal warning.
+//! Story 1.4 OIDC tests without a database: settings at start, OIDC off, the authorize redirect,
+//! an IdP outage at the start and the address limit. `oidc_callback.rs` holds the callback tests.
 
 mod blackbox;
 
@@ -11,46 +9,21 @@ use std::{
 };
 
 use blackbox::{
-    ADMIN, Server, Settings, TestResult, becomes_true, closed_port,
-    idp::{
-        ADMINS, AUTHORIZE, CALLBACK, CLIENT_ID, Discovery, FLOW_COOKIE, Idp, REDIRECT_URL, Started,
-        encode_json, encode_query_value, oidc_env,
-    },
+    ADMIN, Server, Settings, TestResult, assert_log_holds_none, closed_port,
+    idp::{AUTHORIZE, CALLBACK, CLIENT_ID, Discovery, FLOW_COOKIE, Idp, REDIRECT_URL, oidc_env},
+    logged_line,
     s3_stub::S3Stub,
     secret,
 };
 use serde_json::{Value, json};
 
 const INSTANCE: &str = "/api/v1/instance";
-const LOGGED_WITHIN: Duration = Duration::from_secs(5);
 /// A warning event in the JSON log.
 const WARN: &str = r#""level":"WARN""#;
 
 /// A control plane without a database, with `env` on top of the Helm defaults.
 fn plane(store: &S3Stub, env: Vec<(&'static str, Option<String>)>) -> TestResult<Server> {
-    let mut settings = Settings::without_database(&store.endpoint())?;
-    settings.serve_env.extend(env);
-    settings.serve()
-}
-
-/// True when one log line holds every part.
-fn logged_line(server: &Server, parts: &[&str]) -> TestResult<bool> {
-    becomes_true(LOGGED_WITHIN, || {
-        Ok(server
-            .log()
-            .lines()
-            .any(|line| parts.iter().all(|part| line.contains(part))))
-    })
-}
-
-fn assert_log_holds_none(server: &Server, secrets: &[&str], what: &str) {
-    let log = server.log();
-    for secret in secrets.iter().filter(|secret| !secret.is_empty()) {
-        assert!(
-            !log.contains(secret),
-            "{what}: the log holds no {secret:?}:\n{log}"
-        );
-    }
+    Settings::serve_without_database(&store.endpoint(), env)
 }
 
 /// `oidc_sign_in` of `GET /api/v1/instance`.
@@ -58,15 +31,6 @@ fn oidc_sign_in(server: &Server) -> TestResult<Value> {
     let instance = server.get(INSTANCE)?;
     assert_eq!(instance.status, 200, "instance: {}", instance.body);
     Ok(instance.json()?["oidc_sign_in"].clone())
-}
-
-/// A callback query with the code and the state of `started`.
-fn callback_query(code: &str, started: &Started) -> TestResult<String> {
-    Ok(format!(
-        "code={}&state={}",
-        encode_query_value(code),
-        encode_query_value(started.param("state")?)
-    ))
 }
 
 #[test]
@@ -134,7 +98,13 @@ fn a_sign_in_starts_with_pkce_state_and_nonce_and_serve_does_not_contact_the_idp
     let store = S3Stub::start(true)?;
     let idp = Idp::start()?;
     let client_secret = secret();
-    let server = plane(&store, oidc_env(&idp.issuer(), Some(&client_secret)))?;
+    // The IdP client ignores a proxy setting: `proxy` must get no request.
+    let proxy = Idp::start()?;
+    let mut env = oidc_env(&idp.issuer(), Some(&client_secret));
+    for name in ["HTTP_PROXY", "http_proxy", "ALL_PROXY"] {
+        env.push((name, Some(proxy.issuer())));
+    }
+    let server = plane(&store, env)?;
 
     assert_eq!(
         oidc_sign_in(&server)?,
@@ -227,6 +197,11 @@ fn a_sign_in_starts_with_pkce_state_and_nonce_and_serve_does_not_contact_the_idp
         ],
         "authorize",
     );
+    assert_eq!(
+        proxy.requests(),
+        Vec::<String>::new(),
+        "the IdP client connects directly"
+    );
     Ok(())
 }
 
@@ -278,6 +253,17 @@ fn an_unreachable_idp_sends_the_browser_back_with_idp_unavailable() -> TestResul
             response.cookies_named(blackbox::auth::COOKIE).is_empty(),
             "{case}: no session"
         );
+        // The warning names the cause, not only "Request failed".
+        let cause = if case == "refused" {
+            "Connection refused"
+        } else {
+            "OIDC discovery failed"
+        };
+        assert!(
+            logged_line(&server, &[WARN, r#""outcome":"idp_unavailable""#, cause])?,
+            "{case}: the outage is logged with its cause:\n{}",
+            server.log()
+        );
     }
     assert_eq!(
         elsewhere.requests(),
@@ -328,167 +314,4 @@ fn authorize_counts_against_the_sign_in_address_limit() -> TestResult {
         "a password sign-in after it",
     )?;
     Ok(())
-}
-
-#[test]
-fn a_user_whose_claims_map_to_no_role_is_denied_without_a_session() -> TestResult {
-    let store = S3Stub::start(true)?;
-    let idp = Idp::start()?;
-    let server = plane(&store, oidc_env(&idp.issuer(), None))?;
-
-    for (case, groups) in [
-        ("unmapped groups", Some(json!(["contractors", "visitors"]))),
-        ("unmapped string", Some(json!("contractors"))),
-        ("no role claim", None),
-    ] {
-        let started = server.start_oidc()?;
-        let username = format!("denied-{}", secret());
-        let mut claims = idp.claims(&format!("sub-{case}"), started.param("nonce")?);
-        claims["preferred_username"] = json!(username);
-        if let Some(groups) = groups {
-            claims["groups"] = groups;
-        }
-        let code = idp.grant(idp.sign(&claims)?, started.param("code_challenge")?);
-        let response = server.callback(
-            &callback_query(&code, &started)?,
-            Some(&started.flow_cookie.value),
-        )?;
-        response.assert_oidc_refused("no_role", case)?;
-
-        assert!(
-            logged_line(&server, &[WARN, &username])?,
-            "{case}: a warning names the user:\n{}",
-            server.log()
-        );
-    }
-    assert!(
-        logged_line(&server, &[WARN, "contractors"])?,
-        "the warning holds the claim values:\n{}",
-        server.log()
-    );
-    Ok(())
-}
-
-/// One way a callback can be wrong; each must end at `oidc_failed` without a session.
-#[derive(Clone, Copy, Debug)]
-enum Fault {
-    StateMismatch,
-    NoFlowCookie,
-    IdpError,
-    NoCode,
-    UnknownCode,
-    NonceMismatch,
-    TamperedPayload,
-    Unsigned,
-    WrongAudience,
-    WrongIssuer,
-    Expired,
-}
-
-#[test]
-fn a_tampered_or_failed_callback_is_refused_without_a_session() -> TestResult {
-    let store = S3Stub::start(true)?;
-    let idp = Idp::start()?;
-    let client_secret = secret();
-    let mut env = oidc_env(&idp.issuer(), Some(&client_secret));
-    env.push(("ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS", Some("100".to_owned())));
-    let server = plane(&store, env)?;
-
-    for fault in [
-        Fault::StateMismatch,
-        Fault::NoFlowCookie,
-        Fault::IdpError,
-        Fault::NoCode,
-        Fault::UnknownCode,
-        Fault::NonceMismatch,
-        Fault::TamperedPayload,
-        Fault::Unsigned,
-        Fault::WrongAudience,
-        Fault::WrongIssuer,
-        Fault::Expired,
-    ] {
-        let started = server.start_oidc()?;
-        let state = started.param("state")?;
-        // An admin in every case: only the fault may stop the sign-in.
-        let mut claims = idp.claims("sub-admin", started.param("nonce")?);
-        claims["preferred_username"] = json!("mallory");
-        claims["groups"] = json!([ADMINS]);
-        match fault {
-            Fault::NonceMismatch => claims["nonce"] = json!(format!("other-{}", secret())),
-            Fault::WrongAudience => claims["aud"] = json!("another-client"),
-            Fault::WrongIssuer => claims["iss"] = json!("https://evil.example.com"),
-            Fault::Expired => {
-                let past = claims["iat"].as_u64().unwrap_or_default() - 3600;
-                claims["iat"] = json!(past);
-                claims["exp"] = json!(past + 300);
-            }
-            _ => {}
-        }
-        let id_token = match fault {
-            Fault::TamperedPayload => {
-                let signed = idp.sign(&claims)?;
-                let parts: Vec<&str> = signed.split('.').collect();
-                claims["sub"] = json!("sub-someone-else");
-                format!("{}.{}.{}", parts[0], encode_json(&claims), parts[2])
-            }
-            Fault::Unsigned => format!(
-                "{}.{}.",
-                encode_json(&json!({ "alg": "none", "typ": "JWT" })),
-                encode_json(&claims)
-            ),
-            _ => idp.sign(&claims)?,
-        };
-        let code = idp.grant(id_token.clone(), started.param("code_challenge")?);
-        let cookie = Some(started.flow_cookie.value.as_str());
-        let (query, cookie) = match fault {
-            Fault::StateMismatch => (
-                format!("code={code}&state=x{}", encode_query_value(state)),
-                cookie,
-            ),
-            Fault::NoFlowCookie => (callback_query(&code, &started)?, None),
-            Fault::IdpError => (
-                format!("error=access_denied&state={}", encode_query_value(state)),
-                cookie,
-            ),
-            Fault::NoCode => (format!("state={}", encode_query_value(state)), cookie),
-            Fault::UnknownCode => (
-                callback_query(&format!("unknown-{}", secret()), &started)?,
-                cookie,
-            ),
-            _ => (callback_query(&code, &started)?, cookie),
-        };
-        let refusals_before = refusals(&server);
-        let response = server.callback(&query, cookie)?;
-        let what = format!("{fault:?}");
-        response.assert_oidc_refused("oidc_failed", &what)?;
-        assert!(
-            becomes_true(LOGGED_WITHIN, || Ok(
-                refusals(&server) == refusals_before + 1
-            ))?,
-            "{what}: the callback is refused by a check, not by the missing session store:\n{}",
-            server.log()
-        );
-        assert_log_holds_none(
-            &server,
-            &[
-                &code,
-                state,
-                started.param("nonce")?,
-                &started.flow_cookie.value,
-                &id_token,
-                &client_secret,
-            ],
-            &what,
-        );
-    }
-    Ok(())
-}
-
-/// The warnings of refused OIDC callbacks so far.
-fn refusals(server: &Server) -> usize {
-    server
-        .log()
-        .lines()
-        .filter(|line| line.contains(WARN) && line.contains(r#""outcome":"oidc_failed""#))
-        .count()
 }

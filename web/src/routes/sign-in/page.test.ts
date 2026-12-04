@@ -1,4 +1,4 @@
-// Story 1.4: the sign-in page offers SSO only when the instance has OIDC, and stays usable without it.
+// Story 1.4: the sign-in loader reports SSO only when the instance has OIDC, and stays usable without it; e2e covers the link.
 import { beforeEach, expect, test, vi } from 'vitest';
 
 const signInOptions = vi.hoisted(() => vi.fn());
@@ -15,7 +15,7 @@ beforeEach(() => {
 	signInOptions.mockReset();
 });
 
-test('the page offers SSO when the instance has OIDC', async () => {
+test('the loader reports SSO when the instance has OIDC', async () => {
 	signInOptions.mockResolvedValue({ oidc: true });
 
 	await expect(visit()).resolves.toEqual({ oidc: true });

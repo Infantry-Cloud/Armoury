@@ -1,9 +1,5 @@
-//! A fake OpenID Connect provider on a loopback port for the Story 1.4 OIDC tests.
-//!
-//! It serves discovery, JWKS and the token endpoint, and signs RS256 ID tokens with a key made at
-//! run time, so no private key is committed. The browser step is skipped: a test reads the
-//! authorize redirect of the control plane, then grants a code for an ID token that it builds.
-//! It is a test double, not an oracle: the assertions stay in the test files.
+//! A fake OpenID Connect provider on a loopback port: discovery, JWKS, a token endpoint and ID tokens
+//! signed with a key made at run time. A test double, not an oracle: the tests hold the assertions.
 
 use std::{
     collections::HashMap,
@@ -14,6 +10,7 @@ use std::{
 };
 
 use aws_lc_rs::{
+    hmac,
     rand::SystemRandom,
     rsa::{KeyPair, KeySize},
     signature::{KeyPair as _, RSA_PKCS1_SHA256},
@@ -28,6 +25,7 @@ use sha2::{Digest, Sha256};
 use super::{
     Response, Server, TestResult,
     auth::{SetCookie, parse_set_cookie},
+    form::{decode_form, encode_query_value, percent_decode},
 };
 
 pub const AUTHORIZE: &str = "/api/v1/auth/oidc/authorize";
@@ -64,6 +62,8 @@ pub enum Discovery {
     Serve,
     /// A 302 to another URL: a client that follows redirects would fetch it.
     RedirectTo(String),
+    /// Discovery and JWKS answer, but the token endpoint is this URL (an outage after the start).
+    TokenEndpoint(String),
 }
 
 /// One code exchange at the token endpoint.
@@ -168,6 +168,15 @@ impl Idp {
         Ok(format!("{input}.{}", URL_SAFE_NO_PAD.encode(signature)))
     }
 
+    /// An HS256 JWT keyed with `secret`: the forgery of an algorithm-confusion attack.
+    pub fn sign_hs256(claims: &Value, secret: &str) -> String {
+        let header = json!({ "alg": "HS256", "typ": "JWT" });
+        let input = format!("{}.{}", encode_json(&header), encode_json(claims));
+        let key = hmac::Key::new(hmac::HMAC_SHA256, secret.as_bytes());
+        let tag = hmac::sign(&key, input.as_bytes());
+        format!("{input}.{}", URL_SAFE_NO_PAD.encode(tag))
+    }
+
     /// Stores `id_token` for a new code; the token endpoint gives it only to the PKCE verifier
     /// of `code_challenge`, one time.
     pub fn grant(&self, id_token: String, code_challenge: &str) -> String {
@@ -210,6 +219,15 @@ impl Started {
         self.params.get(name).map(String::as_str).ok_or_else(|| {
             format!("the authorize redirect has no {name}: {}", self.location).into()
         })
+    }
+
+    /// The callback query with `code` and the state of this sign-in.
+    pub fn callback_query(&self, code: &str) -> TestResult<String> {
+        Ok(format!(
+            "code={}&state={}",
+            encode_query_value(code),
+            encode_query_value(self.param("state")?)
+        ))
     }
 }
 
@@ -289,54 +307,6 @@ impl Response {
     }
 }
 
-/// `application/x-www-form-urlencoded` pairs, also a URL query.
-pub fn decode_form(text: &str) -> Vec<(String, String)> {
-    text.split('&')
-        .filter(|pair| !pair.is_empty())
-        .map(|pair| {
-            let (name, value) = pair.split_once('=').unwrap_or((pair, ""));
-            (percent_decode(name), percent_decode(value))
-        })
-        .collect()
-}
-
-/// Encodes a query value: everything except unreserved characters.
-pub fn encode_query_value(value: &str) -> String {
-    value
-        .bytes()
-        .map(|byte| match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
-                (byte as char).to_string()
-            }
-            _ => format!("%{byte:02X}"),
-        })
-        .collect()
-}
-
-fn percent_decode(text: &str) -> String {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut index = 0;
-    while index < bytes.len() {
-        match bytes[index] {
-            b'+' => out.push(b' '),
-            b'%' if index + 2 < bytes.len() => {
-                let hex = |byte: u8| (byte as char).to_digit(16);
-                match (hex(bytes[index + 1]), hex(bytes[index + 2])) {
-                    (Some(high), Some(low)) => {
-                        out.push((high * 16 + low) as u8);
-                        index += 2;
-                    }
-                    _ => out.push(b'%'),
-                }
-            }
-            byte => out.push(byte),
-        }
-        index += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-
 fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -386,8 +356,14 @@ fn answer(
     let path = target.split('?').next().unwrap_or_default();
     let (status, extra, body) = match (method.as_str(), path) {
         ("GET", "/.well-known/openid-configuration") => match lock(state).discovery.clone() {
-            Discovery::Serve => (200, String::new(), discovery(&issuer).to_string()),
+            Discovery::Serve => {
+                let metadata = discovery(&issuer, &format!("{issuer}/token"));
+                (200, String::new(), metadata.to_string())
+            }
             Discovery::RedirectTo(url) => (302, format!("Location: {url}\r\n"), String::new()),
+            Discovery::TokenEndpoint(url) => {
+                (200, String::new(), discovery(&issuer, &url).to_string())
+            }
         },
         ("GET", "/jwks") => (200, String::new(), jwks(key).to_string()),
         ("POST", "/token") => {
@@ -416,11 +392,11 @@ fn answer(
     stream.flush()
 }
 
-fn discovery(issuer: &str) -> Value {
+fn discovery(issuer: &str, token_endpoint: &str) -> Value {
     json!({
         "issuer": issuer,
         "authorization_endpoint": format!("{issuer}/authorize"),
-        "token_endpoint": format!("{issuer}/token"),
+        "token_endpoint": token_endpoint,
         "jwks_uri": format!("{issuer}/jwks"),
         "response_types_supported": ["code"],
         "subject_types_supported": ["public"],

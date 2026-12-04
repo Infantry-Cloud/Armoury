@@ -8,7 +8,7 @@ use std::time::Duration;
 use blackbox::{
     ADMIN, Server, Settings, TestResult,
     auth::{CURRENT_SESSION, ME, SESSIONS},
-    becomes_true,
+    becomes_true, logged_line,
     s3_stub::S3Stub,
     secret,
 };
@@ -34,16 +34,6 @@ fn plane(store: &S3Stub, env: &[(&'static str, &str)]) -> TestResult<(Settings, 
 
 fn logged(server: &Server, text: &str) -> TestResult<bool> {
     becomes_true(LOGGED_WITHIN, || Ok(server.log().contains(text)))
-}
-
-/// True when one log line holds every part.
-fn logged_line(server: &Server, parts: &[&str]) -> TestResult<bool> {
-    becomes_true(LOGGED_WITHIN, || {
-        Ok(server
-            .log()
-            .lines()
-            .any(|line| parts.iter().all(|part| line.contains(part))))
-    })
 }
 
 /// Longer than the 2 s windows of the settings test, shorter than its 4 s block.

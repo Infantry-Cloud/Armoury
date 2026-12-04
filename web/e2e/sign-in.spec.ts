@@ -1,5 +1,5 @@
 // Stories 1.3 and 1.4: sign-in and sign-out of the bootstrap admin, the generic failure message, the 401
-// envelope, and the default install without OIDC.
+// envelope, the default install without OIDC, and the SSO link of an instance with OIDC.
 // NOTE: it signs in 4 times per run; the address limit allows 20 attempts in 15 minutes.
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { SESSION_COOKIE as COOKIE, bootstrapAdmin } from './cluster';
@@ -95,6 +95,19 @@ test('the default install offers only the bootstrap sign-in', async ({ page, req
 	await expect(page.getByLabel('Username')).toBeVisible();
 	await expect(page.getByLabel('Password')).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Sign in with SSO' })).toHaveCount(0);
+});
+
+test('an instance with OIDC offers the SSO link to the authorize operation', async ({ page }) => {
+	// No IdP runs in the dev cluster, so the instance answer is replaced; the link is a full navigation.
+	await page.route('**/api/v1/instance', (route) =>
+		route.fulfill({ json: { air_gapped: false, oidc_sign_in: true } })
+	);
+	await page.goto('/sign-in');
+	const link = page.getByRole('link', { name: 'Sign in with SSO' });
+	await expect(link).toBeVisible();
+	await expect(link).toHaveAttribute('href', '/api/v1/auth/oidc/authorize');
+	await expect(link).toHaveAttribute('rel', 'external');
+	await expect(page.getByLabel('Password')).toBeVisible();
 });
 
 test('an OIDC denial shows its message on the sign-in page', async ({ page }) => {
