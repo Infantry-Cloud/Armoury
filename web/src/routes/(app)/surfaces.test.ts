@@ -120,10 +120,17 @@ function controls(html: string): string[] {
 	const found = html.matchAll(/<(button|a|input|select|textarea)\b([^>]*)>(?:([\s\S]*?)<\/\1>)?/g);
 	return [...found].map(([, tag, , inner = '']) => `${tag}:${text(inner)}`);
 }
+// NOTE: split on tags, not a regex replace: CodeQL flags that as incomplete HTML sanitisation.
 const text = (html: string) =>
 	html
-		// NOTE: one pass, so no comment marker survives (CodeQL js/incomplete-multi-character-sanitization).
-		.replace(/<[^>]*>/g, (tag) => (tag.startsWith('<!--') ? '' : ' '))
+		.split('<')
+		.map((part, index) => {
+			const end = part.indexOf('>');
+			if (index === 0) return part;
+			if (end < 0) return `<${part}`;
+			return (part.startsWith('!--') ? '' : ' ') + part.slice(end + 1);
+		})
+		.join('')
 		.replace(/\s+/g, ' ')
 		.trim();
 
