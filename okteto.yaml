@@ -77,7 +77,7 @@ test:
         ARMOURY_E2E_DESTRUCTIVE=true
         PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e.xml
         ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080"
-        npx playwright test e2e/smoke.spec.ts e2e/install.spec.ts e2e/sign-in.spec.ts e2e/theme.spec.ts e2e/shell.spec.ts
+        npx playwright test e2e/smoke.spec.ts e2e/install.spec.ts e2e/sign-in.spec.ts e2e/theme.spec.ts e2e/shell.spec.ts e2e/a11y.spec.ts
       # Durability restarts the Pods, so it runs after the install spec has seen the fresh install.
       # Its own --output: Playwright empties its output directory, which holds the first report.
       - >-

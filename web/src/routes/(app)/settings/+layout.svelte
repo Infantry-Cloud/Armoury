@@ -1,14 +1,27 @@
 <!-- Settings (UX-DR28): the panel list in the list column, the open panel in the detail column. -->
 <script lang="ts">
+	import { afterNavigate } from '$app/navigation';
 	import Surface from '$lib/design/Surface.svelte';
+	import { settings, shell, surfaces } from '$lib/messages/catalogue';
 	import { PANELS } from './panels';
 
 	let { data, children } = $props();
+
+	const currentLabel = $derived(PANELS.find((panel) => panel.slug === data.panel)?.label);
+	// A link to the panel already open still shows it again in the stacked layout.
+	let navigation = $state(0);
+	afterNavigate(() => (navigation += 1));
 </script>
 
-<Surface title="Settings" summary="How Armoury is set up, and your own preferences.">
+<Surface
+	title={shell.settings}
+	summary={surfaces.settingsSummary}
+	open={data.open}
+	current={currentLabel}
+	{navigation}
+>
 	{#snippet list()}
-		<nav aria-label="Settings panels">
+		<nav aria-label={settings.panels}>
 			<ul>
 				{#each PANELS as panel (panel.slug)}
 					{@const current = panel.slug === data.panel}

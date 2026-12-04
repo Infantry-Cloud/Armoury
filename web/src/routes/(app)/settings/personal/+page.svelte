@@ -5,6 +5,7 @@
 	import InlineError from '$lib/design/InlineError.svelte';
 	import Loaded from '$lib/design/Loaded.svelte';
 	import { errorMessage } from '$lib/envelope';
+	import { failures, personal, settings } from '$lib/messages/catalogue';
 	import {
 		loadPreferences,
 		preferencesKey,
@@ -47,12 +48,12 @@
 	}
 
 	const THEMES = [
-		{ label: 'Light', value: { theme: 'light' } },
-		{ label: 'Dark', value: { theme: 'dark' } }
+		{ label: personal.light, value: { theme: 'light' } },
+		{ label: personal.dark, value: { theme: 'dark' } }
 	] as const;
 	const SHORTCUTS = [
-		{ label: 'On', value: { single_key_shortcuts: true } },
-		{ label: 'Off', value: { single_key_shortcuts: false } }
+		{ label: personal.on, value: { single_key_shortcuts: true } },
+		{ label: personal.off, value: { single_key_shortcuts: false } }
 	] as const;
 </script>
 
@@ -88,7 +89,7 @@
 	</div>
 {/snippet}
 
-<Panel title="Personal">
+<Panel title={settings.personal}>
 	<Loaded query={preferences}>
 		{#snippet skeleton()}
 			<Skeleton class="h-5 w-24" />
@@ -100,15 +101,13 @@
 			{#if stored}
 				<div class="flex flex-col gap-8">
 					<div class="flex flex-col gap-3">
-						<h3 class="text-17 font-semibold">Theme</h3>
-						{@render segmented('Theme', THEMES, stored)}
+						<h3 class="text-17 font-semibold">{personal.theme}</h3>
+						{@render segmented(personal.theme, THEMES, stored)}
 					</div>
 					<div class="flex flex-col gap-3">
-						<h3 class="text-17 font-semibold">Single-key shortcuts</h3>
-						<p class="text-14 text-text-2">
-							Keys that work on their own, outside text fields. ⌘K always works.
-						</p>
-						{@render segmented('Single-key shortcuts', SHORTCUTS, stored)}
+						<h3 class="text-17 font-semibold">{personal.shortcuts}</h3>
+						<p class="text-14 text-text-2">{personal.shortcutsHint}</p>
+						{@render segmented(personal.shortcuts, SHORTCUTS, stored)}
 					</div>
 					{#if save.isError && chosen}
 						{@const retry = chosen}
@@ -117,7 +116,7 @@
 				</div>
 			{:else}
 				<!-- loadPreferences answers null on a 401. -->
-				<InlineError message="Your session has ended. Sign in again." />
+				<InlineError message={failures.sessionEnded} />
 			{/if}
 		{/snippet}
 	</Loaded>

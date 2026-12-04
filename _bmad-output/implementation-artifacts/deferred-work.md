@@ -150,3 +150,15 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md`
   summary: CodeQL is still red on `develop` (26 results), so the Epic 1 end stays blocked. The 25 Story 1.3/1.4 results are open (see the Story 1.4 closure entry); the Story 1.5 result is confirmed fixed; the new Story 1.6 result is fixed locally in change `mrowspol` and needs CodeQL confirmation at the next push (high).
   evidence: Run 47295008515 (`ee35fec0`) fails in `mise run ci:codeql`. New result: `js/incomplete-multi-character-sanitization` at `web/src/routes/(app)/surfaces.test.ts:122` (a separate `<!--` replace in the test `text` helper). The 25 Rust results are at the same lines as in run 47284668567.
+
+## Deferred from: Build review of spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md (2026-12-04)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md`
+  summary: The shadcn `cn()` merge drops an Armoury type size beside a colour role (`text-13 text-text-2` becomes `text-text-2`), so the Story 1.6 dropdown label and content may render at the body size instead of 13px and 14px (medium).
+  evidence: The Story 1.7 tooltip skips `cn()` for this reason (`tooltip-content.svelte`); running `cn` on the `dropdown-menu-label.svelte` and `dropdown-menu-content.svelte` base strings shows the size class removed. The fix teaches the tailwind-merge configuration the nine size tokens and adds a unit test; it touches Story 1.6 primitives.
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md`
+  summary: Svelte `transition:`, `in:`, `out:` and `animate:` directives run through the Web Animations API, which the global reduced-motion rule in `theme.css` does not stop, and the motion guard does not ban them (low).
+  evidence: No component uses them today. `animation: none !important` affects CSS animations only. Story 1.9 (banned-pattern guards) is the natural home for a rule that bans the directives or routes them through one shared setting.
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md`
+  summary: The Rust test `armoury::sign_in the_address_limit_counts_the_peer_address_and_ignores_forwarded_headers` failed once with `Connection reset by peer` (os error 54) in `mise run check:test-rust`, then passed on the next run with no change (low).
+  evidence: Observed during the Story 1.7 Build verification on macOS; Story 1.7 changes no Rust code. A repeat run of `mise run check:test-rust` in a loop would show the flake rate; the likely cause is the test client reading after the server closes a refused connection.

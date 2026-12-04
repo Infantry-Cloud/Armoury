@@ -1,5 +1,5 @@
-// Story 1.6 (UX-DR5, UX-DR31, UX-DR32, UX-DR37): every surface renders for an auditor and an admin with the
-// same controls and none disabled; Loaded shows a skeleton or the message; the sidebar marks one item.
+// Stories 1.6 and 1.7 (UX-DR5, UX-DR31, UX-DR32, UX-DR35, UX-DR37): every surface renders for an auditor and an
+// admin with the same controls and none disabled; Loaded shows a skeleton or the message; the sidebar marks one item.
 import { QueryClient } from '@tanstack/svelte-query';
 import { createRawSnippet, type Component } from 'svelte';
 import { render } from 'svelte/server';
@@ -7,6 +7,7 @@ import { describe, expect, test } from 'vitest';
 import type { User } from '$lib/auth/session';
 import Loaded from '$lib/design/Loaded.svelte';
 import Sidebar from '$lib/design/Sidebar.svelte';
+import Surface from '$lib/design/Surface.svelte';
 import { ApiError, NO_ANSWER } from '$lib/envelope';
 import { preferencesKey } from '$lib/theme/preferences';
 import Harness from './query-harness.svelte';
@@ -62,7 +63,8 @@ const settings = (
 	page: asPage(page),
 	title: 'Settings',
 	summary: 'How Armoury is set up, and your own preferences.',
-	controls: [...PANEL_LINKS, ...controls],
+	// An open panel has the stacked layout's Back button (hidden from 1024px up).
+	controls: [...PANEL_LINKS, ...(panel ? ['button:Back'] : []), ...controls],
 	panel,
 	data
 });
@@ -106,7 +108,7 @@ function renderCase(item: Case, user: User, authConfig: AuthConfig = config) {
 			page: item.page,
 			data: item.data?.(user) ?? {},
 			layout: item.title === 'Settings' ? asLayout(SettingsLayout) : undefined,
-			layoutData: { panel: item.panel ?? null }
+			layoutData: { panel: item.panel ?? null, open: item.panel !== undefined }
 		}
 	});
 }
@@ -234,10 +236,10 @@ test('an unknown Settings panel is a 404 inside the panel list', () => {
 			client: new QueryClient(),
 			page: asPage(SettingsError),
 			layout: asLayout(SettingsLayout),
-			layoutData: { panel: null }
+			layoutData: { panel: null, open: true }
 		}
 	});
-	expect(controls(body)).toEqual(PANEL_LINKS);
+	expect(controls(body)).toEqual([...PANEL_LINKS, 'button:Back']);
 	expect(text(body)).toContain('Not found There is no such settings panel.');
 });
 
@@ -313,4 +315,33 @@ test('a failed sign-out shows an alert in the sidebar foot', () => {
 		signOutError: 'Sign-out did not work.'
 	};
 	expect(render(Sidebar, { props }).body).toMatch(/role="alert"[\s\S]*Sign-out did not work\./);
+});
+
+describe('the stacked Surface below 1024px', () => {
+	const list = createRawSnippet(() => ({
+		render: () => '<nav><a href="/settings/access" aria-current="page">Access</a></nav>'
+	}));
+	const children = createRawSnippet(() => ({ render: () => '<p>Access panel</p>' }));
+	const surface = (open: boolean) =>
+		render(Surface, { props: { title: 'Settings', summary: 'Summary.', open, list, children } })
+			.body;
+	const classOf = (html: string, pattern: RegExp) => html.match(pattern)?.[1] ?? '';
+	const listClass = (html: string) => classOf(html, /<section\b[^>]*class="([^"]*)"/);
+	const detailClass = (html: string) => classOf(html, /<div\b[^>]*class="([^"]*)"[^>]*data-detail/);
+
+	test('with an item open, only the detail and its Back button show', () => {
+		const body = surface(true);
+		expect(listClass(body)).toMatch(/\bmax-lg:hidden\b/);
+		expect(detailClass(body)).not.toMatch(/\bmax-lg:hidden\b/);
+		expect(controls(body)).toEqual(['a:Access', 'button:Back']);
+		expect(body).toMatch(/<div class="[^"]*\blg:hidden\b[^"]*">\s*<button\b/);
+		expect(body).toContain('aria-current="page"');
+	});
+
+	test('with nothing open, only the list shows and there is no Back button', () => {
+		const body = surface(false);
+		expect(listClass(body)).not.toMatch(/\bmax-lg:hidden\b/);
+		expect(detailClass(body)).toMatch(/\bmax-lg:hidden\b/);
+		expect(controls(body)).toEqual(['a:Access']);
+	});
 });

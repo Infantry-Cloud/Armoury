@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { signIn, signInErrorMessage } from '$lib/auth/session';
+	import { brand, pageTitle, signIn as words } from '$lib/messages/catalogue';
 
 	let { data } = $props();
 
@@ -32,20 +33,17 @@
 </script>
 
 <svelte:head>
-	<title>Sign in · Armoury</title>
+	<title>{pageTitle(words.title)}</title>
 </svelte:head>
 
 <main class="mx-auto flex w-full max-w-sm flex-col gap-6 p-6 pt-24">
-	<h1 class="text-30 font-semibold">Armoury</h1>
+	<h1 class="text-30 font-semibold">{brand.name}</h1>
 	{#if insecure}
-		<p role="alert" class="text-14 text-destructive">
-			This page is not served over HTTPS, so your browser will not keep the sign-in. Open Armoury
-			over HTTPS or through a port-forward on localhost.
-		</p>
+		<p role="alert" class="text-14 text-destructive">{words.insecure}</p>
 	{/if}
 	<form class="flex flex-col gap-4" onsubmit={submit}>
 		<div class="flex flex-col gap-1">
-			<label for="username" class="text-14 font-medium">Username</label>
+			<label for="username" class="text-14 font-medium">{words.username}</label>
 			<input
 				id="username"
 				name="username"
@@ -57,7 +55,7 @@
 			/>
 		</div>
 		<div class="flex flex-col gap-1">
-			<label for="password" class="text-14 font-medium">Password</label>
+			<label for="password" class="text-14 font-medium">{words.password}</label>
 			<input
 				id="password"
 				name="password"
@@ -77,7 +75,7 @@
 			disabled={busy}
 			class="rounded-sm bg-primary px-4 py-2 font-medium text-primary-foreground disabled:opacity-45"
 		>
-			Sign in
+			{words.submit}
 		</button>
 	</form>
 	{#if data.oidc}
@@ -87,7 +85,7 @@
 			rel="external"
 			class="rounded-sm border border-input px-4 py-2 text-center font-medium"
 		>
-			Sign in with SSO
+			{words.sso}
 		</a>
 	{/if}
 </main>

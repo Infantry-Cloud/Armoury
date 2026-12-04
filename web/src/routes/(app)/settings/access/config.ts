@@ -2,6 +2,15 @@
 import createClient from 'openapi-fetch';
 import type { components, paths } from '$lib/api/schema';
 import { apiError } from '$lib/envelope';
+import {
+	ROLE_LABELS,
+	access,
+	bootstrapAdminHolder,
+	durationPart,
+	durationWords,
+	oidcRoleHolders,
+	type DurationUnit
+} from '$lib/messages/catalogue';
 
 export type AuthConfig = components['schemas']['AuthConfig'];
 type Role = components['schemas']['Role'];
@@ -16,7 +25,7 @@ export async function loadAuthConfig(fetch: typeof globalThis.fetch): Promise<Au
 	return data;
 }
 
-const UNITS: [name: string, seconds: number][] = [
+const UNITS: [unit: DurationUnit, seconds: number][] = [
 	['day', 86_400],
 	['hour', 3_600],
 	['minute', 60],
@@ -27,31 +36,27 @@ const UNITS: [name: string, seconds: number][] = [
 export function duration(seconds: number): string {
 	const parts: string[] = [];
 	let rest = Math.max(0, Math.round(seconds));
-	for (const [name, size] of UNITS) {
+	for (const [unit, size] of UNITS) {
 		const count = Math.floor(rest / size);
 		rest -= count * size;
-		if (count > 0) parts.push(`${count} ${name}${count === 1 ? '' : 's'}`);
+		if (count > 0) parts.push(durationPart(count, unit));
 	}
-	return parts.join(' ') || '0 seconds';
+	return durationWords(parts);
 }
 
 export type RoleRow = { role: string; who: string[] };
 
-const ROLES: [role: Role, label: string][] = [
-	['admin', 'Admin'],
-	['analyst', 'Analyst'],
-	['auditor', 'Auditor']
-];
+const ROLES: Role[] = ['admin', 'analyst', 'auditor'];
 
 /** Who holds each role: the bootstrap admin is Admin; OIDC users by their role-claim values. */
 export function roleRows(config: AuthConfig): RoleRow[] {
-	return ROLES.map(([role, label]) => {
+	return ROLES.map((role) => {
 		const who: string[] = [];
-		if (role === 'admin') who.push(`${config.bootstrap_admin.username} (bootstrap admin)`);
+		if (role === 'admin') who.push(bootstrapAdminHolder(config.bootstrap_admin.username));
 		const values = config.oidc?.roles[role] ?? [];
-		if (values.length > 0) {
-			who.push(`OIDC users whose ${config.oidc?.role_claim} claim has ${values.join(', ')}`);
+		if (config.oidc && values.length > 0) {
+			who.push(oidcRoleHolders(config.oidc.role_claim, values));
 		}
-		return { role: label, who: who.length > 0 ? who : ['Nobody'] };
+		return { role: ROLE_LABELS[role], who: who.length > 0 ? who : [access.nobody] };
 	});
 }

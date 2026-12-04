@@ -1,13 +1,15 @@
 // The Settings panels (UX-DR28) in their list order; later stories fill the empty ones.
+import { settings } from '$lib/messages/catalogue';
+
 export type Panel = { slug: string; label: string };
 
 export const PANELS: Panel[] = [
-	{ slug: 'connections', label: 'Connections' },
-	{ slug: 'sources', label: 'Sources' },
-	{ slug: 'policy', label: 'Policy' },
-	{ slug: 'access', label: 'Access' },
-	{ slug: 'signals', label: 'Signals' },
-	{ slug: 'personal', label: 'Personal' }
+	{ slug: 'connections', label: settings.connections },
+	{ slug: 'sources', label: settings.sources },
+	{ slug: 'policy', label: settings.policy },
+	{ slug: 'access', label: settings.access },
+	{ slug: 'signals', label: settings.signals },
+	{ slug: 'personal', label: settings.personal }
 ];
 
 /** The panel of a `/settings/<panel>` path; null on `/settings` and for an unknown panel. */

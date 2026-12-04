@@ -1,5 +1,7 @@
 // The API error envelope as a thrown error: the server's plain-words message survives to the inline error.
-export const NO_ANSWER = 'The server did not answer. Try again.';
+import { failures } from '$lib/messages/catalogue';
+
+export const NO_ANSWER = failures.noAnswer;
 
 /** A failed API call; `message` is the envelope message, `request` names the call for the logs. */
 export class ApiError extends Error {

@@ -1,6 +1,7 @@
 <!-- One Settings panel in the detail column: its heading, then its content or the calm empty line. -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { surfaces } from '$lib/messages/catalogue';
 
 	let { title, children }: { title: string; children?: Snippet } = $props();
 </script>
@@ -13,6 +14,6 @@
 	{#if children}
 		{@render children()}
 	{:else}
-		<p class="text-text-2">Nothing here yet.</p>
+		<p class="text-text-2">{surfaces.nothingYet}</p>
 	{/if}
 </section>

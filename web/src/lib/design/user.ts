@@ -1,11 +1,6 @@
 // The signed-in user as the user menu shows them: avatar initials and the role in words.
 import type { User } from '$lib/auth/session';
-
-const ROLE_LABELS: Record<User['role'], string> = {
-	admin: 'Admin',
-	analyst: 'Analyst',
-	auditor: 'Auditor'
-};
+import { ROLE_LABELS } from '$lib/messages/catalogue';
 
 /** Up to two initials from the words of a username ("tom.reid" is "TR", "admin" is "A"). */
 export function initials(username: string): string {

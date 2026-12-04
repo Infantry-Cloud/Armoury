@@ -5,12 +5,17 @@
 	import { page } from '$app/state';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { signOut } from '$lib/auth/session';
+	import { shell } from '$lib/messages/catalogue';
+	import { setAnnouncer } from '$lib/design/announcer';
+	import LiveRegion from '$lib/design/LiveRegion.svelte';
 	import Sidebar from '$lib/design/Sidebar.svelte';
 
 	let { data, children } = $props();
 
 	const queryClient = useQueryClient();
 	let signOutError = $state('');
+	let announcement = $state('');
+	setAnnouncer({ announce: (message) => (announcement = message) });
 
 	async function leave() {
 		signOutError = '';
@@ -18,7 +23,7 @@
 			await signOut();
 		} catch (error) {
 			console.error('sign-out failed', error);
-			signOutError = 'Sign-out did not work. Try again.';
+			signOutError = shell.signOutFailed;
 			return;
 		}
 		// The next user of this browser must not see this user's cached answers.
@@ -34,4 +39,5 @@
 			{@render children()}
 		</main>
 	</div>
+	<LiveRegion message={announcement} />
 {/if}

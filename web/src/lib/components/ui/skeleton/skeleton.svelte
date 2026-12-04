@@ -1,4 +1,4 @@
-<!-- shadcn-svelte Skeleton in Armoury tokens: a chip block that pulses only when motion is allowed. -->
+<!-- shadcn-svelte Skeleton in Armoury tokens: a chip block that pulses; theme.css stops it under reduced motion. -->
 <script lang="ts">
 	import { cn, type WithElementRef, type WithoutChildren } from '$lib/components/ui/cn.js';
 	import type { HTMLAttributes } from 'svelte/elements';
@@ -14,6 +14,6 @@
 	bind:this={ref}
 	data-slot="skeleton"
 	aria-hidden="true"
-	class={cn('rounded-sm bg-chip motion-safe:animate-pulse', className)}
+	class={cn('animate-pulse rounded-sm bg-chip', className)}
 	{...restProps}
 ></div>

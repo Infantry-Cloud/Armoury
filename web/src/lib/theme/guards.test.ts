@@ -1,4 +1,4 @@
-// Story 1.5 (UX-DR1 to UX-DR4, DESIGN.md opacity rule): web/src holds no banned colour, size, family, weight, opacity or OS-scheme read.
+// Stories 1.5 and 1.7 (UX-DR1 to UX-DR4, UX-DR34, DESIGN.md opacity rule): web/src holds no banned colour, size, family, weight, opacity, OS-scheme read or per-component motion.
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 import { scan, scanSources, sourceFiles } from './guards';
@@ -29,6 +29,15 @@ test.each([
 	['colour or radius outside the tokens', j('<p class="text-red', '-500">')],
 	['colour or radius outside the tokens', j('<div class="rounded', '-xl">')],
 	['OS colour scheme read', j("matchMedia('(prefers-color", "-scheme: dark)')")],
+	['motion setting outside theme.css', j('<div class="motion', '-safe:animate-pulse">')],
+	['motion setting outside theme.css', j('<div class="motion', '-reduce:transition-none">')],
+	['motion setting outside theme.css', j('@media (prefers-reduced', '-motion: reduce) {}')],
+	['motion setting outside theme.css', j("matchMedia('(prefers-reduced", "-motion)')")],
+	['motion setting outside theme.css', j('<div class="not-motion', '-safe:hidden">')],
+	[
+		'motion setting outside theme.css',
+		j('import { prefersReduced', "Motion } from 'svelte/motion';")
+	],
 	['theme-suffixed token', j('background: var(--canvas', '-dark);')],
 	['theme-suffixed token', j('<p class="text-text-2', '-dark">')],
 	['type size outside the nine', j('<p class="text', '-sm">')],
@@ -69,7 +78,8 @@ test.each([
 	j('<p class="text-slate bg-lime text-amber not-ital', 'ic rounded-sm">'),
 	j('<p class="text', '-14/6">'),
 	'{#each items as item}{/each} &#123; <a href="#main">',
-	j('<span class="wordmark font-mono">')
+	j('<span class="wordmark font-mono">'),
+	j('<div class="animate-pulse transition-colors">')
 ])('the guard allows %s', (sample) => {
 	expect(scan('sample.svelte', sample)).toEqual([]);
 });

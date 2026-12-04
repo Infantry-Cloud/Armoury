@@ -321,3 +321,32 @@
 		outline-offset: 2px;
 	}
 }
+
+/* Motion (UX-DR34 i): the one shared setting. Quiet colour transitions on controls; none at all under reduced motion. */
+/* NOTE: the only file in web/src that may name reduced motion (guards.test.ts). */
+@layer base {
+	a,
+	button,
+	input,
+	select,
+	textarea,
+	summary,
+	[role='button'],
+	[role='menuitem'],
+	[role='tab'] {
+		transition-property: color, background-color, border-color;
+		transition-duration: 0.16s;
+		transition-timing-function: ease;
+	}
+}
+
+/* `!important` beats every utility's transition and animation: progress then moves in steps. */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation: none !important;
+		transition: none !important;
+		scroll-behavior: auto !important;
+	}
+}

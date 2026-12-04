@@ -1,4 +1,4 @@
-// Banned-pattern scanner for web/src (UX-DR1 to UX-DR4): raw colours, theme-suffixed tokens, stray sizes, families, weights, opacity and OS-scheme reads.
+// Banned-pattern scanner for web/src (UX-DR1 to UX-DR4, UX-DR34): raw colours, theme-suffixed tokens, stray sizes, families, weights, opacity, OS-scheme reads and per-component motion.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
@@ -42,6 +42,12 @@ const RULES: Rule[] = [
 	},
 	{ name: 'theme-suffixed token', pattern: /\b[a-z][a-z0-9]*(?:-[a-z0-9]+)*-dark\b/g },
 	{ name: 'OS colour scheme read', pattern: /prefers-colou?r-scheme/g },
+	// Reduced motion is one shared setting in theme.css, never a per-component check.
+	{
+		name: 'motion setting outside theme.css',
+		pattern:
+			/(?<![\w-])(?:not-)?motion-(?:safe|reduce):|prefers-reduced-motion|prefersReducedMotion/g
+	},
 	// Two digits at least: `text-2` and `text-3` are the colour role names (`text-text-2` as classes).
 	{
 		name: 'type size outside the nine',
