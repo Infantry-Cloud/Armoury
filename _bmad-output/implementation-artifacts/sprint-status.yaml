@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-06-2026 00:18
-last_updated: 12-04-2026 14:12
+last_updated: 12-04-2026 18:40
 project: Armoury
 project_key: NOKEY
 tracking_system: file-system
@@ -153,7 +153,7 @@ action_items:
       fix, test assert messages, location-scoped reasoned allowlist with shim test).
       Blocks the main move."
     owner: "dev loop"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-04.md"
   - id: "epic-1-retro-ai-2-lifecycle-correct-course"
     epic: 1
@@ -161,7 +161,7 @@ action_items:
       before push on high-risk stories, AC-to-test table, TEA test review on high-risk
       stories, trace at each epic end, epic-end decision list."
     owner: "Daniel approves, agent applies"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-04.md"
   - id: "epic-1-retro-ai-3-loop-extension"
     epic: 1
@@ -169,7 +169,7 @@ action_items:
       stages, close prompt reads codeql, testarch stages on anthropic/claude-fable-5-2,
       README and bmad-flow.test.mjs."
     owner: "agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-04.md"
   - id: "epic-1-retro-ai-4-deferred-work-ledger"
     epic: 1
@@ -177,7 +177,7 @@ action_items:
       close or re-own at close, dedupe; close the 15 resolved, superseded and duplicate
       entries."
     owner: "agent"
-    status: open
+    status: in-progress
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-04.md"
   - id: "epic-1-retro-ai-5-epics-correct-course"
     epic: 1
@@ -185,7 +185,7 @@ action_items:
       2.1, an auth-hardening story (S2-S8, S10), S9 to Story 10.3, P5 and P6 to an
       Epic 2 chart story; then Linear Reconcile."
     owner: "Daniel approves, agent applies"
-    status: open
+    status: in-progress
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-04.md"
   - id: "epic-1-retro-ai-6-web-fixes"
     epic: 1
