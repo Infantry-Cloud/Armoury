@@ -1451,7 +1451,7 @@
         "story:1:1.7"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "eb3e678e-566c-4819-a79f-3aa110b93733",
@@ -1483,7 +1483,8 @@
           "publication": "published",
           "id": "c70bc61e-c47c-4df4-a255-7f94b9de5d00"
         }
-      ]
+      ],
+      "remote_status": "in-progress"
     },
     {
       "key": "story:1:1.9",
@@ -7695,6 +7696,198 @@
         }
       ],
       "remote_status": "done"
+    },
+    {
+      "key": "task:story:1:1.8:t1",
+      "kind": "task",
+      "title": "Task T1: The shadcn command and dialog primitives",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:1:1.8",
+      "after": [],
+      "done_when": "Story 1.8 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "14967d83-3f4e-432b-8c7a-123ab5fb230d",
+        "identifier": "INF-173",
+        "url": "https://linear.app/infantry-cloud/issue/INF-173"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.8:t2",
+      "kind": "task",
+      "title": "Task T2: The keymap, the search and the action registry",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:1:1.8",
+      "after": [],
+      "done_when": "Story 1.8 AC-1, AC-2, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "d1a4a949-418d-4ddd-a501-495589eab6d0",
+        "identifier": "INF-174",
+        "url": "https://linear.app/infantry-cloud/issue/INF-174"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.8:t3",
+      "kind": "task",
+      "title": "Task T3: Palette and keymap copy in the catalogue",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:1:1.8",
+      "after": [],
+      "done_when": "Story 1.8 AC-1, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "da1a3a24-d522-4f91-8546-996644530bea",
+        "identifier": "INF-175",
+        "url": "https://linear.app/infantry-cloud/issue/INF-175"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.8:t4",
+      "kind": "task",
+      "title": "Task T4: The palette dialog and the global key handler",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:1:1.8",
+      "after": [],
+      "done_when": "Story 1.8 AC-1, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "6815bdd7-f087-4425-901b-14cefc305308",
+        "identifier": "INF-176",
+        "url": "https://linear.app/infantry-cloud/issue/INF-176"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.8:t5",
+      "kind": "task",
+      "title": "Task T5: The sidebar search opens the palette; g-letter caps",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:1:1.8",
+      "after": [],
+      "done_when": "Story 1.8 AC-1, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "7864b011-be1d-4d85-8521-794483110261",
+        "identifier": "INF-177",
+        "url": "https://linear.app/infantry-cloud/issue/INF-177"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.8:t6",
+      "kind": "task",
+      "title": "Task T6: Settings panel keys and the keyboard map on Personal",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:1:1.8",
+      "after": [],
+      "done_when": "Story 1.8 AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "d21bca89-fa59-4b58-bb14-7bb03ed944cd",
+        "identifier": "INF-178",
+        "url": "https://linear.app/infantry-cloud/issue/INF-178"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.8:t7",
+      "kind": "task",
+      "title": "Task T7: The palette end-to-end test",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:1:1.8",
+      "after": [],
+      "done_when": "Story 1.8 AC-1, AC-2, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "2e605d74-2544-4957-8195-5787ed9a817f",
+        "identifier": "INF-179",
+        "url": "https://linear.app/infantry-cloud/issue/INF-179"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.8:t8",
+      "kind": "task",
+      "title": "Task T8: How a later story registers an action",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:1:1.8",
+      "after": [],
+      "done_when": "Story 1.8 AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "b26082ec-0f38-458a-80c8-a4991b6fafec",
+        "identifier": "INF-180",
+        "url": "https://linear.app/infantry-cloud/issue/INF-180"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1",
+      "notes": [],
+      "remote_status": "todo"
     }
   ],
   "workspace": {
