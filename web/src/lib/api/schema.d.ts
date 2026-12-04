@@ -222,7 +222,7 @@ export interface components {
             /** @description True when OIDC sign-in is configured (Helm value `global.auth.oidc.issuer`). */
             oidc_sign_in: boolean;
         };
-        /** @description The resolved auth configuration from the Helm values; secrets show as `redacted`. */
+        /** @description The resolved auth configuration from the Helm values; it never holds a secret value. */
         AuthConfig: {
             bootstrap_admin: components["schemas"]["BootstrapAdminConfig"];
             session: components["schemas"]["SessionConfig"];
@@ -230,10 +230,9 @@ export interface components {
             /** @description The OIDC settings, or null when OIDC sign-in is off. */
             oidc: components["schemas"]["OidcConfig"] | null;
         };
+        /** @description The bootstrap admin; the password is never part of an answer. */
         BootstrapAdminConfig: {
             username: string;
-            /** @description Always `redacted`. */
-            password: string;
         };
         SessionConfig: {
             /** Format: int64 */
@@ -553,7 +552,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The auth configuration; every secret shows as `redacted`. */
+            /** @description The auth configuration; it never holds a secret value. */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -314,10 +314,15 @@ pub fn logged_line(server: &Server, parts: &[&str]) -> TestResult<bool> {
 /// Asserts that the log holds none of the secret values of a flow.
 pub fn assert_log_holds_none(server: &Server, secrets: &[&str], what: &str) {
     let log = server.log();
-    for secret in secrets.iter().filter(|secret| !secret.is_empty()) {
+    for (position, secret) in secrets.iter().enumerate() {
+        if secret.is_empty() {
+            continue;
+        }
+        // The message names the position and masks the value, so a failure prints no secret.
         assert!(
             !log.contains(secret),
-            "{what}: the log holds no {secret:?}:\n{log}"
+            "{what}: the log holds value {position} of the list:\n{}",
+            log.replace(secret, "[masked]")
         );
     }
 }

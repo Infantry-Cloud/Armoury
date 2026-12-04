@@ -168,7 +168,7 @@ impl Auth for Api {
     }
 }
 
-/// Each secret of the auth configuration shows as this value.
+/// The OIDC client secret shows as this value when it is set.
 const REDACTED: &str = "redacted";
 
 fn oidc_off() -> models::Error {
@@ -199,7 +199,7 @@ fn auth_config(config: &Config) -> models::AuthConfig {
         view
     });
     models::AuthConfig::new(
-        models::BootstrapAdminConfig::new(config.username.clone(), REDACTED.to_owned()),
+        models::BootstrapAdminConfig::new(config.credential.username.clone()),
         models::SessionConfig::new(
             seconds(lifetimes.idle_timeout),
             seconds(lifetimes.max_lifetime),

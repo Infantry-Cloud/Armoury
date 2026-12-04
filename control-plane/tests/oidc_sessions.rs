@@ -14,7 +14,7 @@ use blackbox::{
 use serde_json::{Value, json};
 use sqlx::{PgPool, query_as, query_scalar};
 
-/// One OIDC user: the extra ID-token claims and the session it must get.
+/// One OIDC user: the extra ID-token claims and the session it must get. Messages name it by `sub`.
 struct Case {
     sub: &'static str,
     claims: Value,
@@ -67,9 +67,9 @@ async fn a_mapped_user_signs_in_with_the_highest_mapped_role(superuser: PgPool) 
         assert_eq!(
             response.status, 303,
             "{}: callback: {}",
-            case.username, response.body
+            case.sub, response.body
         );
-        assert_eq!(response.location()?, "/", "{}", case.username);
+        assert_eq!(response.location()?, "/", "{}", case.sub);
         let session = response.session_cookie()?;
         for attribute in [
             "httponly",
@@ -81,7 +81,7 @@ async fn a_mapped_user_signs_in_with_the_highest_mapped_role(superuser: PgPool) 
             assert!(
                 session.has(attribute),
                 "{}: Set-Cookie has {attribute}: {:?}",
-                case.username,
+                case.sub,
                 session.attributes
             );
         }
@@ -89,15 +89,11 @@ async fn a_mapped_user_signs_in_with_the_highest_mapped_role(superuser: PgPool) 
         assert!(
             flow.value.is_empty() && flow.has("max-age=0"),
             "{}: the flow cookie is cleared",
-            case.username
+            case.sub
         );
 
         let me = server.with_session("GET", ME, &session.value)?;
-        assert_eq!(
-            me.status, 200,
-            "{}: GET /api/v1/me: {}",
-            case.username, me.body
-        );
+        assert_eq!(me.status, 200, "{}: GET /api/v1/me: {}", case.sub, me.body);
         let user = me.json()?;
         assert_eq!(
             (user["username"].as_str(), user["role"].as_str()),
@@ -125,8 +121,9 @@ async fn a_mapped_user_signs_in_with_the_highest_mapped_role(superuser: PgPool) 
             .ok_or("the IdP got no token request")?;
         assert!(
             exchange.granted,
-            "{}: the IdP granted the code: {:?}",
-            case.username, exchange.form
+            "{}: the IdP granted the code; the form has the fields {:?}",
+            case.sub,
+            exchange.form.keys()
         );
         assert_eq!(
             exchange.client_secret.as_deref(),
@@ -157,7 +154,7 @@ async fn a_mapped_user_signs_in_with_the_highest_mapped_role(superuser: PgPool) 
             assert!(
                 !value.is_empty() && !log.contains(value),
                 "{}: the log holds no {what}",
-                case.username
+                case.sub
             );
         }
     }

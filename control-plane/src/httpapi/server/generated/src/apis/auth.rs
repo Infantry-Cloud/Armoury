@@ -80,7 +80,7 @@ pub enum FinishOidcSignInResponse {
 #[must_use]
 #[allow(clippy::large_enum_variant)]
 pub enum GetAuthConfigResponse {
-    /// The auth configuration; every secret shows as `redacted`.
+    /// The auth configuration; it never holds a secret value.
     Status200_TheAuthConfiguration
     (models::AuthConfig)
     ,

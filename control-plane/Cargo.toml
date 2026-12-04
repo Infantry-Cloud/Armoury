@@ -13,6 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow.workspace = true
+argon2.workspace = true
 armoury-httpapi.workspace = true
 async-trait.workspace = true
 axum.workspace = true
@@ -31,7 +32,7 @@ serde_json.workspace = true
 sha2.workspace = true
 sqlx = { workspace = true, features = ["macros"] }
 thiserror.workspace = true
-tokio = { workspace = true, features = ["time"] }
+tokio = { workspace = true, features = ["sync", "time"] }
 tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

@@ -207,7 +207,7 @@ async fn every_role_reads_the_auth_config_with_secrets_redacted(superuser: PgPoo
 
     let admin = server.session(ADMIN, &password)?;
     let expected = json!({
-        "bootstrap_admin": { "username": ADMIN, "password": "redacted" },
+        "bootstrap_admin": { "username": ADMIN },
         "session": { "idle_timeout_seconds": 7200, "max_lifetime_seconds": 36000 },
         "sign_in_limits": {
             "username_failures": 6, "username_window_seconds": 420,

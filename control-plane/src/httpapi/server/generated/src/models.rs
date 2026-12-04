@@ -119,7 +119,7 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
 
 
 
-/// The resolved auth configuration from the Helm values; secrets show as `redacted`.
+/// The resolved auth configuration from the Helm values; it never holds a secret value.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct AuthConfig {
@@ -266,6 +266,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<AuthConfig> 
 
 
 
+/// The bootstrap admin; the password is never part of an answer.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct BootstrapAdminConfig {
@@ -273,21 +274,15 @@ pub struct BootstrapAdminConfig {
           #[validate(custom(function = "check_xss_string"))]
     pub username: String,
 
-    /// Always `redacted`.
-    #[serde(rename = "password")]
-          #[validate(custom(function = "check_xss_string"))]
-    pub password: String,
-
 }
 
 
 
 impl BootstrapAdminConfig {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(username: String, password: String, ) -> BootstrapAdminConfig {
+    pub fn new(username: String, ) -> BootstrapAdminConfig {
         BootstrapAdminConfig {
  username,
- password,
         }
     }
 }
@@ -301,10 +296,6 @@ impl std::fmt::Display for BootstrapAdminConfig {
 
             Some("username".to_string()),
             Some(self.username.to_string()),
-
-
-            Some("password".to_string()),
-            Some(self.password.to_string()),
 
         ];
 
@@ -324,7 +315,6 @@ impl std::str::FromStr for BootstrapAdminConfig {
         #[allow(dead_code)]
         struct IntermediateRep {
             pub username: Vec<String>,
-            pub password: Vec<String>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -344,8 +334,6 @@ impl std::str::FromStr for BootstrapAdminConfig {
                 match key {
                     #[allow(clippy::redundant_clone)]
                     "username" => intermediate_rep.username.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
-                    #[allow(clippy::redundant_clone)]
-                    "password" => intermediate_rep.password.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing BootstrapAdminConfig".to_string())
                 }
             }
@@ -357,7 +345,6 @@ impl std::str::FromStr for BootstrapAdminConfig {
         // Use the intermediate representation to return the struct
         std::result::Result::Ok(BootstrapAdminConfig {
             username: intermediate_rep.username.into_iter().next().ok_or_else(|| "username missing in BootstrapAdminConfig".to_string())?,
-            password: intermediate_rep.password.into_iter().next().ok_or_else(|| "password missing in BootstrapAdminConfig".to_string())?,
         })
     }
 }

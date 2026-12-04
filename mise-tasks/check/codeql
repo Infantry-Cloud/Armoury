@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
-#MISE description="Gate step codeql: CodeQL databases for Rust, JS/TS and Actions, analysed locally with the pinned code-scanning packs; any result fails"
+#MISE description="Gate step codeql: CodeQL databases for Rust, JS/TS and Actions, analysed locally with the pinned code-scanning packs; a result without a dismissal fails"
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 config="$root/.github/codeql/codeql-config.yml"
+dismissals="$root/.github/codeql/dismissals.json"
 languages=(rust javascript-typescript actions)
+
+# NOTE: an `exclude` hides a rule in every file, also in later code; dismissals.json names one place.
+if ! grep -qx 'query-filters: \[\]' "$config"; then
+  echo "codeql: $config must keep 'query-filters: []'; dismiss one location in $dismissals instead" >&2
+  exit 1
+fi
 
 # Databases and SARIF stay outside the workspace; nothing is uploaded to GitHub.
 work="$(mktemp -d "${TMPDIR:-/tmp}/armoury-codeql.XXXXXX")"
@@ -30,29 +37,74 @@ codeql database create "$work/db" "$ram" --db-cluster --overwrite --build-mode=n
   --extractor-option="rust.cargo_target_dir=$cargo_cache"
 
 # The cluster holds one database per language (javascript-typescript is stored as `javascript`).
+analysed=0
 for database in "$work"/db/*/; do
   [ -f "$database/codeql-database.yml" ] || continue
   language="$(basename "$database")"
   echo "codeql: analysing the $language database"
-  # No queries given: the packs, suites and query-filters come from the configuration.
+  # No queries given: the packs and suites come from the configuration.
   codeql database analyze "$database" "$ram" --format=sarif-latest --output="$work/$language.sarif" --threads=0
+  analysed=$((analysed + 1))
 done
+# A language without a database would pass with no results.
+if [ "$analysed" -ne "${#languages[@]}" ]; then
+  echo "codeql: analysed $analysed of ${#languages[@]} language databases (${languages[*]})" >&2
+  exit 1
+fi
 
-node - "$work"/*.sarif <<'EOF'
+node - "$root" "$dismissals" "$work"/*.sarif <<'EOF'
 const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const [root, dismissalsFile, ...sarifFiles] = process.argv.slice(2);
+
+// One dismissal covers the results of `rule` in `path` whose reported line holds `snippet`.
+const dismissals = JSON.parse(readFileSync(dismissalsFile, 'utf8')).map((entry) => ({ ...entry, used: 0 }));
+const text = (value) => typeof value === 'string' && value.trim() !== '';
+for (const entry of dismissals) {
+	if (!['rule', 'path', 'snippet', 'reason'].every((key) => text(entry[key]))) {
+		console.error(`codeql: a dismissal needs rule, path, snippet and reason: ${JSON.stringify(entry)}`);
+		process.exit(1);
+	}
+}
+const lineOf = (uri, line) => {
+	try {
+		return readFileSync(join(root, uri), 'utf8').split('\n')[line - 1] ?? '';
+	} catch {
+		return '';
+	}
+};
+
 let count = 0;
-for (const file of process.argv.slice(2)) {
+for (const file of sarifFiles) {
 	for (const run of JSON.parse(readFileSync(file, 'utf8')).runs ?? []) {
 		for (const result of run.results ?? []) {
 			const location = result.locations?.[0]?.physicalLocation;
-			const where = `${location?.artifactLocation?.uri ?? '?'}:${location?.region?.startLine ?? '?'}`;
+			const uri = location?.artifactLocation?.uri;
+			const line = location?.region?.startLine;
+			const where = `${uri ?? '?'}:${line ?? '?'}`;
+			const source = uri && line ? lineOf(uri, line) : '';
+			const dismissal = dismissals.find(
+				(entry) => entry.rule === result.ruleId && entry.path === uri && source.includes(entry.snippet),
+			);
+			if (dismissal) {
+				dismissal.used += 1;
+				console.log(`codeql: dismissed ${where} ${result.ruleId}: ${dismissal.reason}`);
+				continue;
+			}
 			console.error(`codeql: ${where} ${result.ruleId}: ${result.message?.text ?? ''}`);
 			count += 1;
 		}
 	}
 }
+// A dismissal that matches nothing is stale: its code changed or the result is gone.
+for (const entry of dismissals.filter((entry) => entry.used === 0)) {
+	console.error(`codeql: the dismissal of ${entry.rule} in ${entry.path} (${entry.snippet}) matches no result; delete it`);
+	count += 1;
+}
 if (count > 0) {
-	console.error(`codeql: ${count} result(s); fix them or dismiss with a reasoned query-filters entry in .github/codeql/codeql-config.yml`);
+	console.error(
+		`codeql: ${count} problem(s); fix each result, or dismiss one location with a reason in .github/codeql/dismissals.json`,
+	);
 	process.exit(1);
 }
 console.log('codeql: no results');

@@ -28,7 +28,7 @@ import { PANELS, panelOf } from './settings/panels';
 import type { AuthConfig } from './settings/access/config';
 
 const config: AuthConfig = {
-	bootstrap_admin: { username: 'admin', password: 'redacted' },
+	bootstrap_admin: { username: 'admin' },
 	session: { idle_timeout_seconds: 3_600, max_lifetime_seconds: 43_200 },
 	sign_in_limits: {
 		username_failures: 5,

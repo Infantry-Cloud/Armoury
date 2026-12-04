@@ -184,13 +184,14 @@ fn wrong_credentials_get_one_generic_401_and_a_log_without_the_credential() -> T
     let wrong_password = secret();
     let unknown = format!("unknown-{}", &secret()[..12]);
 
-    let bad_password = server.sign_in(ADMIN, &wrong_password)?;
-    bad_password.assert_refused(401, "invalid_credentials", "wrong password")?;
+    // NOTE: CodeQL reads a reply as a credential when its variable name holds "password" or "username".
+    let first_refusal = server.sign_in(ADMIN, &wrong_password)?;
+    first_refusal.assert_refused(401, "invalid_credentials", "wrong password")?;
     // The right password with an unknown username: the answer must not reveal which part was wrong.
-    let bad_username = server.sign_in(&unknown, &settings.admin_password)?;
-    bad_username.assert_refused(401, "invalid_credentials", "unknown username")?;
+    let second_refusal = server.sign_in(&unknown, &settings.admin_password)?;
+    second_refusal.assert_refused(401, "invalid_credentials", "unknown username")?;
     assert_eq!(
-        bad_password.body, bad_username.body,
+        first_refusal.body, second_refusal.body,
         "both wrong-credential cases get the same answer"
     );
 

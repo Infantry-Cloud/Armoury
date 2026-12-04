@@ -208,7 +208,7 @@ paths:
       summary: Report the resolved auth configuration (read-only; Helm values change it)
       responses:
         '200':
-          description: The auth configuration; every secret shows as `redacted`.
+          description: The auth configuration; it never holds a secret value.
           content:
             application/json:
               schema:
@@ -400,7 +400,7 @@ components:
           description: True when OIDC sign-in is configured (Helm value `global.auth.oidc.issuer`).
           type: boolean
     AuthConfig:
-      description: The resolved auth configuration from the Helm values; secrets show as `redacted`.
+      description: The resolved auth configuration from the Helm values; it never holds a secret value.
       type: object
       required:
         - bootstrap_admin
@@ -420,15 +420,12 @@ components:
           allOf:
             - $ref: '#/components/schemas/OidcConfig'
     BootstrapAdminConfig:
+      description: The bootstrap admin; the password is never part of an answer.
       type: object
       required:
         - username
-        - password
       properties:
         username:
-          type: string
-        password:
-          description: Always `redacted`.
           type: string
     SessionConfig:
       type: object

@@ -1,6 +1,7 @@
 //! Auth capability: the bootstrap admin, OIDC sign-in, rate limits, server-side sessions and RBAC.
 
 mod api;
+mod credential;
 mod oidc;
 mod rate_limit;
 pub mod rbac;
@@ -12,12 +13,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-use armoury_httpapi::models::{FinishOidcSignInQueryParams, Role, SignIn as SignInBody};
+use armoury_httpapi::models::{FinishOidcSignInQueryParams, Role};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
-use validator::Validate;
 
 pub use api::Claims;
+use credential::{Credential, check_usable};
 pub use oidc::{Redirect, clear_flow_cookie};
 use rate_limit::Limiter;
 pub use rate_limit::Limits;
@@ -54,30 +55,21 @@ pub enum Error {
     InvalidPolicy(String),
     #[error("no randomness from the operating system: {0}")]
     Random(getrandom::Error),
+    #[error("the password hash: {0}")]
+    PasswordHash(argon2::Error),
+    #[error("the password check did not finish: {0}")]
+    PasswordCheck(tokio::task::JoinError),
     #[error("session store: {0}")]
     Sql(#[from] sqlx::Error),
 }
 
-/// The settings of `armoury serve`; the credential is kept only as SHA-256 digests.
+/// The settings of `armoury serve`.
+#[derive(Debug)]
 pub struct Config {
-    username: String,
-    username_digest: [u8; 32],
-    password_digest: [u8; 32],
+    credential: Credential,
     pub lifetimes: Lifetimes,
     pub limits: Limits,
     pub oidc: Option<oidc::Config>,
-}
-
-impl std::fmt::Debug for Config {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("Config")
-            .field("username", &self.username)
-            .field("lifetimes", &self.lifetimes)
-            .field("limits", &self.limits)
-            .field("oidc", &self.oidc)
-            .finish_non_exhaustive()
-    }
 }
 
 impl Config {
@@ -104,41 +96,27 @@ impl Config {
                 address_attempts: count("ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS", 20)?,
                 address_window: duration("ARMOURY_SIGN_IN_ADDRESS_WINDOW", "15m")?,
             },
-        )
+        )?
         .with_oidc(oidc))
     }
 
-    pub fn new(username: String, password: &str, lifetimes: Lifetimes, limits: Limits) -> Self {
-        Self {
-            username_digest: digest(&username),
-            password_digest: digest(password),
-            username,
+    pub fn new(
+        username: String,
+        password: &str,
+        lifetimes: Lifetimes,
+        limits: Limits,
+    ) -> Result<Self, Error> {
+        Ok(Self {
+            credential: Credential::new(username, password)?,
             lifetimes,
             limits,
             oidc: None,
-        }
+        })
     }
 
     pub fn with_oidc(self, oidc: Option<oidc::Config>) -> Self {
         Self { oidc, ..self }
     }
-
-    /// Both parts are always checked, each in constant time, so the timing reveals neither.
-    fn credentials_match(&self, username: &str, password: &str) -> bool {
-        let username_matches = same_digest(&digest(username), &self.username_digest);
-        let password_matches = same_digest(&digest(password), &self.password_digest);
-        username_matches & password_matches
-    }
-}
-
-/// A credential that the `SignIn` validation refuses, or that ends in a line break, can never sign in.
-fn check_usable(username: &str, password: &str) -> Result<(), Error> {
-    let sign_in = SignInBody::new(username.to_owned(), password.to_owned());
-    let line_break = |text: &str| text.ends_with(['\n', '\r']);
-    if sign_in.validate().is_err() || line_break(username) || line_break(password) {
-        return Err(Error::UnusableCredential);
-    }
-    Ok(())
 }
 
 fn setting(name: &str) -> Option<String> {
@@ -195,6 +173,7 @@ pub struct Auth {
     config: Arc<Config>,
     pool: PgPool,
     limiter: Arc<Mutex<Limiter>>,
+    sign_in_turn: Arc<tokio::sync::Mutex<()>>,
     oidc: Option<Arc<oidc::Oidc>>,
 }
 
@@ -206,6 +185,7 @@ impl Auth {
             config: Arc::new(config),
             pool,
             limiter: Arc::new(Mutex::new(limiter)),
+            sign_in_turn: Arc::default(),
             oidc: oidc.map(Arc::new),
         })
     }
@@ -227,11 +207,10 @@ impl Auth {
     /// Checks the bootstrap admin credential under the username limit and creates a session.
     /// The caller's span carries the source address; logs never hold a credential.
     pub async fn sign_in(&self, username: &str, password: &str) -> Result<SignIn, Error> {
-        let now = Instant::now();
         {
-            // One guard for check, compare and record, so parallel attempts cannot pass the block.
-            let mut limiter = self.limiter();
-            if limiter.username_blocked(username, now) {
+            // One attempt at a time through check, compare and record, so parallel attempts cannot pass the block.
+            let _turn = self.sign_in_turn.lock().await;
+            if self.limiter().username_blocked(username, Instant::now()) {
                 tracing::warn!(
                     username,
                     outcome = "too_many_attempts",
@@ -239,12 +218,12 @@ impl Auth {
                 );
                 return Ok(SignIn::TooManyAttempts);
             }
-            if !self.config.credentials_match(username, password) {
-                limiter.record_failure(username, now);
+            if !self.credentials_match(username, password).await? {
+                self.limiter().record_failure(username, Instant::now());
                 tracing::warn!(username, outcome = "invalid_credentials", "sign-in refused");
                 return Ok(SignIn::InvalidCredentials);
             }
-            limiter.record_success(username);
+            self.limiter().record_success(username);
         }
 
         let (id, set_cookie) = self
@@ -259,6 +238,15 @@ impl Auth {
                 role: Role::Admin,
             },
         })
+    }
+
+    /// Argon2id is CPU work, so it runs off the async workers.
+    async fn credentials_match(&self, username: &str, password: &str) -> Result<bool, Error> {
+        let config = Arc::clone(&self.config);
+        let (username, password) = (username.to_owned(), password.to_owned());
+        tokio::task::spawn_blocking(move || config.credential.matches(&username, &password))
+            .await
+            .map_err(Error::PasswordCheck)?
     }
 
     /// Stores a new session and gives its row key and `Set-Cookie`.
@@ -350,48 +338,6 @@ impl Auth {
 mod tests {
     use super::*;
 
-    fn config() -> Config {
-        Config::new(
-            "admin".to_owned(),
-            "correct horse",
-            Lifetimes {
-                idle_timeout: Duration::from_secs(1),
-                max_lifetime: Duration::from_secs(2),
-            },
-            Limits {
-                username_failures: 5,
-                username_window: Duration::from_secs(1),
-                username_block: Duration::from_secs(1),
-                address_attempts: 20,
-                address_window: Duration::from_secs(1),
-            },
-        )
-    }
-
-    #[test]
-    fn only_the_right_username_and_password_together_match() {
-        let config = config();
-        assert!(config.credentials_match("admin", "correct horse"));
-        assert!(!config.credentials_match("admin", "correct horsf"));
-        assert!(!config.credentials_match("admim", "correct horse"));
-        assert!(!config.credentials_match("Admin", "correct horse"));
-        assert!(!config.credentials_match("", ""));
-    }
-
-    #[test]
-    fn a_credential_that_can_never_sign_in_is_refused_at_start() {
-        assert!(check_usable("admin", "Abc123xyz").is_ok());
-        for (username, password) in [
-            ("admin", "has<b>tag"),
-            ("admin", "secret\n"),
-            ("admin\r", "secret"),
-            (&*"u".repeat(257), "secret"),
-            ("admin", &*"p".repeat(1025)),
-        ] {
-            assert!(check_usable(username, password).is_err(), "{username:?}");
-        }
-    }
-
     #[test]
     fn digests_compare_every_byte() {
         let base = digest("x");
@@ -401,11 +347,5 @@ mod tests {
             other[index] ^= 1;
             assert!(!same_digest(&base, &other), "byte {index}");
         }
-    }
-
-    #[test]
-    fn debug_output_holds_no_credential() {
-        let shown = format!("{:?}", config());
-        assert!(!shown.contains("correct horse") && !shown.contains("digest"));
     }
 }

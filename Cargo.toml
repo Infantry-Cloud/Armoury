@@ -12,6 +12,7 @@ publish = false
 [workspace.dependencies]
 armoury-httpapi = { path = "control-plane/src/httpapi/server" }
 anyhow = "=1.0.104"
+argon2 = { version = "=0.6.0", default-features = false, features = ["alloc"] }
 async-trait = "=0.1.92"
 aws-lc-rs = "=1.19.0"
 axum = { version = "=0.8.9", features = ["multipart"] }
@@ -42,6 +43,13 @@ tower-http = { version = "=0.7.1", features = ["fs"] }
 tracing = "=0.1.44"
 tracing-subscriber = { version = "=0.3.23", features = ["env-filter", "json"] }
 validator = "=0.20.0"
+
+# NOTE: unoptimised Argon2 takes about 0.7 s for each hash, in every test that signs in.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

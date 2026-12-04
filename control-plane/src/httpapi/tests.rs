@@ -34,9 +34,12 @@ pub(super) fn api(address_attempts: usize) -> Api {
     })
     .unwrap();
     let minutes = Duration::from_secs(15 * 60);
+    // No test here signs in, so the password is a random value that nothing else knows.
+    let mut password = [0; 16];
+    getrandom::fill(&mut password).unwrap();
     let config = auth::Config::new(
         "admin".to_owned(),
-        "the-password",
+        &hex::encode(password),
         auth::Lifetimes {
             idle_timeout: minutes,
             max_lifetime: minutes,
@@ -48,7 +51,8 @@ pub(super) fn api(address_attempts: usize) -> Api {
             address_attempts,
             address_window: minutes,
         },
-    );
+    )
+    .unwrap();
     Api {
         readiness: Readiness::new(pool.clone(), store, "127.0.0.1:9".to_owned(), 1),
         air_gapped: false,

@@ -20,8 +20,6 @@ paths-ignore:
   - .agents
   - .pi
   - .mise
-# Dismissals: one `exclude` entry per rule, each with a `# Reason:` comment above it, for example
-#   # Reason: <why this result is not a vulnerability here>
-#   - exclude:
-#       id: js/example-rule
+# NOTE: no `exclude` here: it hides a rule in every file. Dismiss one location, with a reason, in
+# dismissals.json (rule, path, a snippet of the reported line); check/codeql refuses any other value.
 query-filters: []

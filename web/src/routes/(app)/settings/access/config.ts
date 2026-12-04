@@ -17,7 +17,7 @@ type Role = components['schemas']['Role'];
 
 const PATH = '/api/v1/auth/config';
 
-/** The resolved auth configuration; secrets come back as `redacted`. */
+/** The resolved auth configuration; it never holds a secret value. */
 export async function loadAuthConfig(fetch: typeof globalThis.fetch): Promise<AuthConfig> {
 	const client = createClient<paths>({ fetch: (request) => fetch(request) });
 	const { data, error, response } = await client.GET(PATH);
