@@ -9,22 +9,26 @@ import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 import Target from '@lucide/svelte/icons/target';
 import { shell } from '$lib/messages/catalogue';
 
-export type NavItem = { label: string; href: string; icon: Component };
+/** `key` is the letter after `g` that opens the surface (EXPERIENCE Interaction Primitives). */
+export type NavItem = { label: string; href: string; icon: Component; key: string };
 
 /** The surfaces above the divider. */
 export const MAIN_NAV: NavItem[] = [
-	{ label: shell.home, href: '/', icon: House },
-	{ label: shell.software, href: '/software', icon: Box },
-	{ label: shell.issues, href: '/issues', icon: Eye },
-	{ label: shell.exposure, href: '/exposure', icon: Target },
-	{ label: shell.reports, href: '/reports', icon: FileText }
+	{ label: shell.home, href: '/', icon: House, key: 'h' },
+	{ label: shell.software, href: '/software', icon: Box, key: 's' },
+	{ label: shell.issues, href: '/issues', icon: Eye, key: 'i' },
+	{ label: shell.exposure, href: '/exposure', icon: Target, key: 'e' },
+	{ label: shell.reports, href: '/reports', icon: FileText, key: 'r' }
 ];
 
 /** The items below the divider. */
 export const SECONDARY_NAV: NavItem[] = [
-	{ label: shell.settings, href: '/settings', icon: SlidersHorizontal },
-	{ label: shell.help, href: '/help', icon: CircleHelp }
+	{ label: shell.settings, href: '/settings', icon: SlidersHorizontal, key: 't' },
+	{ label: shell.help, href: '/help', icon: CircleHelp, key: 'p' }
 ];
+
+/** The id of a surface's "Go to" palette action: `go.home` for `/`, else `go.<path>`. */
+export const goActionId = (href: string): string => `go.${href === '/' ? 'home' : href.slice(1)}`;
 
 /** Home is active only on `/`; any other item on its path and below it, never on a mere prefix. */
 export function isActive(href: string, pathname: string): boolean {

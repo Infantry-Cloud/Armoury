@@ -127,9 +127,56 @@ export const personal = {
 	light: 'Light',
 	dark: 'Dark',
 	shortcuts: 'Single-key shortcuts',
-	shortcutsHint: 'Keys that work on their own, outside text fields. ⌘K always works.',
+	shortcutsHint: 'Keys that work on their own, outside text fields. ⌘K and ⌘↵ always work.',
 	on: 'On',
 	off: 'Off'
+} as const;
+
+/** The ⌘K palette (UX-DR6). */
+export const palette = {
+	title: 'Search or jump to',
+	actions: 'Actions',
+	goTo: (label: string): string => `Go to ${label}`,
+	switchTheme: 'Switch theme…',
+	shortcuts: 'Keyboard shortcuts',
+	current: 'Current',
+	escape: 'esc',
+	footerKeys: '↑ ↓ move · ↵ open · esc close',
+	footerClose: 'esc close',
+	footerFinds: 'Also finds CVE IDs, package@version and fingerprints',
+	footerTurnOff: 'Single-key shortcuts can be turned off in Settings → Personal.',
+	noMatch: 'No matches. Try a CVE ID, package@version or fingerprint.',
+	commonActions: 'Common actions',
+	results: (count: number): string => (count === 1 ? '1 result' : `${count} results`)
+} as const;
+
+/** The keyboard map (UX-DR7): its sections, the bindings without a surface label, and the key caps. */
+export const keys = {
+	go: 'Go to',
+	lists: 'Lists',
+	actions: 'Actions',
+	next: 'Next item',
+	previous: 'Previous item',
+	search: 'Search the list',
+	palette: 'Search or jump to',
+	saveNext: 'Save and next',
+	export: 'Export this view',
+	shortcuts: 'Keyboard shortcuts',
+	close: 'Close the palette',
+	nextPanel: 'Next panel',
+	previousPanel: 'Previous panel',
+	caps: {
+		go: 'g',
+		next: 'J',
+		previous: 'K',
+		search: '/',
+		command: '⌘',
+		k: 'K',
+		enter: '↵',
+		export: 'x',
+		help: '?',
+		escape: 'Esc'
+	}
 } as const;
 
 /** Settings → Access. */

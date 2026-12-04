@@ -2,7 +2,8 @@
 title: 'Story 1.8: Command palette and keyboard map'
 type: 'feature'
 created: '2026-12-04'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: 'fa0f4b1995749a57c74869021c92ecc07ffc98f1'
 route: 'dispatch'
 risk: 'normal'
 review_loop_iteration: 0
@@ -80,14 +81,14 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `web/src/lib/components/ui/command/`, `ui/dialog/` -- `npx shadcn-svelte@1.8.1 add command dialog`; keep the parts used; restyle to the palette tokens -- primitives
-- [ ] T2 new `web/src/lib/command/keymap.ts`, `search.ts`, `registry.ts` and their `*.test.ts` -- the keymap, the key guard and `g` window (fake timers), search ranking and match ranges, registration and unregistration; a test that every keymap binding resolves only to a registered action that the palette lists -- logic
-- [ ] T3 `web/src/lib/messages/catalogue.ts` -- palette, keymap and Personal copy -- one catalogue
-- [ ] T4 new `web/src/lib/command/Palette.svelte`, `KeyboardMap.svelte`; `(app)/+layout.svelte` -- the dialog, its pages (search, theme, shortcuts), the live region and the key handler -- the palette
-- [ ] T5 `Sidebar.svelte`, `nav.ts`, `nav.test.ts` -- search buttons open the palette; letter caps -- sidebar
-- [ ] T6 `settings/+layout.svelte`, `personal/+page.svelte`, `surfaces.test.ts` -- panel actions; the map on Personal; component tests for the letter caps and the Personal map -- surfaces
-- [ ] T7 new `web/e2e/palette.spec.ts`; `okteto.yaml` -- open from `⌘K` in a field, the button and `?`; focus return; search, underline and announcement; no match; theme switch (restored in `finally`); `g` navigation, timeout and the switch off; `J`/`K` in Settings; axe on the open palette in both themes -- e2e
-- [ ] T8 `web/src/lib/command/README.md` -- one paragraph: how a later story registers an action -- docs
+- [x] T1 `web/src/lib/components/ui/command/`, `ui/dialog/` -- `npx shadcn-svelte@1.8.1 add command dialog`; keep the parts used; restyle to the palette tokens -- primitives
+- [x] T2 new `web/src/lib/command/keymap.ts`, `search.ts`, `registry.ts` and their `*.test.ts` -- the keymap, the key guard and `g` window (fake timers), search ranking and match ranges, registration and unregistration; a test that every keymap binding resolves only to a registered action that the palette lists -- logic
+- [x] T3 `web/src/lib/messages/catalogue.ts` -- palette, keymap and Personal copy -- one catalogue
+- [x] T4 new `web/src/lib/command/Palette.svelte`, `KeyboardMap.svelte`; `(app)/+layout.svelte` -- the dialog, its pages (search, theme, shortcuts), the live region and the key handler -- the palette
+- [x] T5 `Sidebar.svelte`, `nav.ts`, `nav.test.ts` -- search buttons open the palette; letter caps -- sidebar
+- [x] T6 `settings/+layout.svelte`, `personal/+page.svelte`, `surfaces.test.ts` -- panel actions; the map on Personal; component tests for the letter caps and the Personal map -- surfaces
+- [x] T7 new `web/e2e/palette.spec.ts`; `okteto.yaml` -- open from `⌘K` in a field, the button and `?`; focus return; search, underline and announcement; no match; theme switch (restored in `finally`); `g` navigation, timeout and the switch off; `J`/`K` in Settings; axe on the open palette in both themes -- e2e
+- [x] T8 `web/src/lib/command/README.md` -- one paragraph: how a later story registers an action -- docs
 
 **Acceptance Criteria:**
 
@@ -122,8 +123,46 @@ context:
 - 2026-12-04 -- Unattended: kept the full spec above the 1,600-token target (about 3,400 tokens; recommended, as in Story 1.7). Reason: the ACs come from `epics.md` as one story, and a split changes story scope, which needs Correct Course. Risk: a long spec for the implementation context.
 - 2026-12-04 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue", the first option). Status `ready-for-dev`.
 - 2026-12-04 -- Linear: tasks T1-T8 published under INF-30 (INF-173 to INF-180, Todo); INF-30 moved to In Progress. The local drift gate (`plan --check`) exits 3 for stories 1.1, 1.2, 2.12, 3.2 and 10.1 (block refresh only, no identity step), as in Story 1.7.
+- 2026-12-04 -- Build: `shadcn-svelte@1.8.1 add command dialog` also changed `@lucide/svelte` (1.76.0 → 1.87.0) and `tailwind-variants` (4.0.2 → 3.3.1) and added `button`, `input`, `input-group` and `textarea`; the version changes and the unused primitives were reverted, and the kept Command and Dialog parts restyled to the palette tokens (no motion, the one product shadow). The Command list wraps its items in `Command.Viewport`, which the input's `aria-controls` names (axe `aria-required-attr` otherwise).
+- 2026-12-04 -- Unattended: `J` with no Settings panel open (`/settings`) opens the first panel; `K` there does nothing. Letters match in either case (`J` or `j`).
+- 2026-12-04 -- Unattended: the no-match common actions sit under a "Common actions" heading with its count; "Switch theme…" has the keywords Light and Dark; the theme page marks the current theme with a check and "Current". The Keyboard shortcuts view keeps an empty, hidden list for the input's `aria-controls`, and its map is a focusable named region so the keyboard can scroll it (axe `scrollable-region-focusable`).
+- 2026-12-04 -- Verification: `mise run check` exit 0 (`check: all steps passed`; Vitest 301 passed). `mise run e2e` 31 passed (palette 10, a11y 9, install, shell, sign-in, smoke, theme) against the dev container with the new `web/build` copied in (`kubectl cp`, explicit context and namespace). The Build review layers have not run yet.
+- 2026-12-04 -- Build review (iteration 0): 25 findings; 18 patched (one in part), 7 rejected, none deferred (see the Review Triage Log). No intent gap or bad spec, so no loopback. The tool cannot re-engage the build worker, so a fresh worker applied the patches from the triage list.
+- 2026-12-04 -- Review patch: the theme save closes the palette through the `mutate` call's `onSuccess` with a close counter, and `closed()` reads `queryClient.isMutating` rather than `save.isPending`, which lags a timer tick behind `mutate` (an Esc right after a choice read `idle` and cut the palette off from the save). A new `lib/design/Kbd.svelte` holds the DESIGN.md `kbd` style for the three cap sites (third use).
+- 2026-12-04 -- Verification after the review patches: `mise run check` exit 0 (`check: all steps passed`; Vitest 308 passed). `mise run e2e` 40 passed (palette 19, a11y 9, install, shell, sign-in, smoke, theme) against the dev container with the new `web/build` copied in (`kubectl cp --no-preserve=true`, explicit context and namespace).
+- 2026-12-04 -- Linear: INF-173 to INF-180 and INF-30 moved to In Review, each with an activity note (cycle `koplmknw`). Spec `done` and sprint status `review`; the loop close stage pushes `develop` and closes the story after a green `ci-gate`.
 
 ## Review Triage Log
+
+Build review, iteration 0 (layers: blind hunter BH, edge-case hunter EC, verification gap VG, acceptance auditor AA; model `anthropic/claude-fable-5-2`).
+
+| # | Finding | Verdict | Route | Evidence |
+| --- | --- | --- | --- | --- |
+| 1 | After "Switch theme…" or "Keyboard shortcuts" is run from the palette, a close drops focus to `body` (BH, EC, VG, AA) | high | patch | `select()` closes, then `showPalette` sees `paletteOpen` false and stores the palette input as `returnTo`; three reviewers reproduced it on `localhost:8080`. |
+| 2 | A mouse click on a page action leaves the input unfocused, so typing does not return to search (BH) | medium | patch | Probed: no active row and typing leaves the input empty; the dialog does not remount, so nothing autofocuses. |
+| 3 | A held `⌘K` toggles on every auto-repeat (BH, EC) | low | patch | `KeyEvent` has no `repeat`; reproduced. The fix is a direct guard. |
+| 4 | `Ctrl+Shift+K` (Firefox Web Console) is captured (BH) | low | patch | Only Alt is excluded; one condition fixes it. |
+| 5 | `⌘↵` in the open palette would also run Save and next behind it once registered (BH, EC) | medium | patch | bits-ui Enter ignores modifiers; the handler does not check `paletteOpen()`. |
+| 6 | A failed save error shows again on the next visit to the theme page (BH, AA) | low | patch | `save.reset()` runs only on close; probed. Direct reset on leaving the page. |
+| 7 | A shadowed action id is lost when the newer owner unmounts (BH, EC) | low | reject | No two components register the same id today; the fix adds a per-id stack. |
+| 8 | Key behaviour is derived from the display caps in the catalogue (BH) | low | reject | A caps edit fails the keymap tests, which pin the keys; separating them adds a field to every binding. |
+| 9 | The shortcuts view footer says "↑ ↓ move · ↵ open", and the input reports an expanded hidden list (BH) | low | patch + reject | Footer: show only "esc close" on that page (direct). The hidden list is the recorded axe workaround; axe is clean. |
+| 10 | The Personal hint says "⌘K and ⌘↵ always work" before ⌘↵ has an action; ⌘ shown on Windows (BH) | low | reject | The hint states the AC rule (they stay on with the switch off); DESIGN.md writes the keys as ⌘. |
+| 11 | Group counts are part of the group's accessible name ("Actions 9") (BH) | low | reject | The count is useful to a screen-reader user; no rule broken. |
+| 12 | Match ranges misalign when lower-casing changes the label length (BH, EC) | low | patch | Real for data labels in later stories; a one-line check gives no range then. |
+| 13 | e2e misses focus return after page actions, the rail button, ⌘K and scrim close, the shortcut default during load, group headings, the plural announcement and the focus trap (BH, VG, AA) | medium | patch | VG gaps pre-verified; AA confirmed the trap comment has no assertion. |
+| 14 | The key-cap style is repeated in three places and adds `border-b-2`; map rows lack the row-title weight (BH, AA) | low | patch | Third use (ARCH25): one `Kbd` in `lib/design` with the DESIGN.md `kbd` token; `font-semibold` on the row label. |
+| 15 | Sprint status `in-progress` while the spec is `in-review` (BH) | false | reject | Step 5 sets the sprint status to `review`; the review was still running. |
+| 16 | A keydown without a string `key` (Chrome autofill) throws (EC) | low | patch | Reproduced with a keyless event; a one-line type guard. |
+| 17 | On a non-Latin layout `⌘K` gives another `key` and never opens the palette (EC) | medium | patch | `event.code === 'KeyK'` as a fallback for the one modified letter. |
+| 18 | `g s` navigates while the user menu is open (EC) | low | patch | Reproduced; add `[role=menu]` and `[role=listbox]` to the guard selector. |
+| 19 | Esc during a theme save, reopen, then success closes the reopened palette (EC) | low | patch | Reproduced with a delayed PUT; close through the `mutate` call's own `onSuccess`. |
+| 20 | Esc during a theme save that then fails shows no error anywhere (EC) | medium | patch | Reproduced; keep the mutation state while pending so the reopened theme page shows it. |
+| 21 | A disconnected opener (rail swap) gets no focus fallback (EC) | low | reject | Needs a resize across 80rem with the palette open; the fix adds a fallback branch. |
+| 22 | The `g` hints stay behind the scrim when the palette opens by mouse (EC) | low | patch | Reproduced; close the window in `showPalette`. |
+| 23 | The e2e `read()` does not check the status (EC) | low | patch | A failed GET would PUT the error envelope in `afterAll`. |
+| 24 | The text-field guard is tested with a stub that ignores the selector (AA) | medium | patch | Removing `textarea` from the selector fails nothing; e2e keys in real fields. |
+| 25 | The "palette lists it" test half is tautological; Settings action lifecycle untested (AA, VG) | low | patch | e2e: "Next panel" listed on Settings, gone after leaving, `J` inert. |
 
 ## Design Notes
 

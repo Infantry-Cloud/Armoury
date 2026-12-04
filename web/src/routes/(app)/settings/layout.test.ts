@@ -3,7 +3,7 @@ import { readdirSync } from 'node:fs';
 import { expect, test } from 'vitest';
 import { SAMPLES } from '../../../../e2e/routes';
 import { load } from './+layout';
-import { PANELS } from './panels';
+import { PANELS, stepPanel } from './panels';
 
 const loaded = (path: string) =>
 	(load as unknown as (event: { url: URL }) => { panel: string | null; open: boolean })({
@@ -25,4 +25,13 @@ test('the a11y spec samples every panel that has no folder of its own', () => {
 		.map((entry) => entry.name);
 	const checked = [...SAMPLES.panel, ...folders];
 	expect(new Set(checked)).toEqual(new Set(PANELS.map((panel) => panel.slug)));
+});
+
+test('J and K step through the panels in list order and stop at either end', () => {
+	expect(stepPanel('access', 1)?.slug).toBe('signals');
+	expect(stepPanel('access', -1)?.slug).toBe('policy');
+	expect(stepPanel('connections', -1)).toBeNull();
+	expect(stepPanel('personal', 1)).toBeNull();
+	expect(stepPanel(null, 1)?.slug).toBe('connections');
+	expect(stepPanel(null, -1)).toBeNull();
 });

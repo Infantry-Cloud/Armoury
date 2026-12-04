@@ -1,9 +1,12 @@
-<!-- Settings (UX-DR28): the panel list in the list column, the open panel in the detail column. -->
+<!-- Settings (UX-DR28): the panel list in the list column, the open panel in the detail column; J and K move through the panels. -->
 <script lang="ts">
-	import { afterNavigate } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { onDestroy } from 'svelte';
+	import { registerActions } from '$lib/command/registry';
 	import Surface from '$lib/design/Surface.svelte';
-	import { settings, shell, surfaces } from '$lib/messages/catalogue';
-	import { PANELS } from './panels';
+	import { keys, settings, shell, surfaces } from '$lib/messages/catalogue';
+	import { PANELS, stepPanel } from './panels';
 
 	let { data, children } = $props();
 
@@ -11,6 +14,18 @@
 	// A link to the panel already open still shows it again in the stacked layout.
 	let navigation = $state(0);
 	afterNavigate(() => (navigation += 1));
+
+	/** Opens the panel `by` places on from the open one; nothing at either end. */
+	function step(by: 1 | -1) {
+		const next = stepPanel(data.panel, by);
+		if (next) void goto(resolve(`/settings/${next.slug}`));
+	}
+	onDestroy(
+		registerActions([
+			{ id: 'list.next', label: keys.nextPanel, group: 'actions', run: () => step(1) },
+			{ id: 'list.previous', label: keys.previousPanel, group: 'actions', run: () => step(-1) }
+		])
+	);
 </script>
 
 <Surface

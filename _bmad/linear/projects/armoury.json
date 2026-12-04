@@ -1451,7 +1451,7 @@
         "story:1:1.7"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "published",
       "remote": {
         "id": "eb3e678e-566c-4819-a79f-3aa110b93733",
@@ -1482,9 +1482,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "c70bc61e-c47c-4df4-a255-7f94b9de5d00"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:1:1.8:in-review:koplmknw",
+          "kind": "comment",
+          "publication": "published",
+          "id": "5beb2d77-3937-407b-9323-380f0d035fcf"
         }
       ],
-      "remote_status": "in-progress"
+      "remote_status": "in-review"
     },
     {
       "key": "story:1:1.9",
@@ -7709,7 +7715,7 @@
       "parent_key": "story:1:1.8",
       "after": [],
       "done_when": "Story 1.8 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "14967d83-3f4e-432b-8c7a-123ab5fb230d",
@@ -7718,8 +7724,15 @@
       },
       "evidence": null,
       "milestone_key": "epic:1",
-      "notes": [],
-      "remote_status": "todo"
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.8:t1:in-review:koplmknw",
+          "kind": "comment",
+          "publication": "published",
+          "id": "c2040905-08c1-4de8-95c1-9de38d26ebfb"
+        }
+      ],
+      "remote_status": "in-review"
     },
     {
       "key": "task:story:1:1.8:t2",
@@ -7733,7 +7746,7 @@
       "parent_key": "story:1:1.8",
       "after": [],
       "done_when": "Story 1.8 AC-1, AC-2, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "d1a4a949-418d-4ddd-a501-495589eab6d0",
@@ -7742,8 +7755,15 @@
       },
       "evidence": null,
       "milestone_key": "epic:1",
-      "notes": [],
-      "remote_status": "todo"
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.8:t2:in-review:koplmknw",
+          "kind": "comment",
+          "publication": "published",
+          "id": "5070c5b9-96bd-4cf0-8787-8c167761349e"
+        }
+      ],
+      "remote_status": "in-review"
     },
     {
       "key": "task:story:1:1.8:t3",
@@ -7757,7 +7777,7 @@
       "parent_key": "story:1:1.8",
       "after": [],
       "done_when": "Story 1.8 AC-1, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "da1a3a24-d522-4f91-8546-996644530bea",
@@ -7766,8 +7786,15 @@
       },
       "evidence": null,
       "milestone_key": "epic:1",
-      "notes": [],
-      "remote_status": "todo"
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.8:t3:in-review:koplmknw",
+          "kind": "comment",
+          "publication": "published",
+          "id": "cb8dc78b-68d1-4f3f-8635-15df20681aef"
+        }
+      ],
+      "remote_status": "in-review"
     },
     {
       "key": "task:story:1:1.8:t4",
@@ -7781,7 +7808,7 @@
       "parent_key": "story:1:1.8",
       "after": [],
       "done_when": "Story 1.8 AC-1, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "6815bdd7-f087-4425-901b-14cefc305308",
@@ -7790,8 +7817,15 @@
       },
       "evidence": null,
       "milestone_key": "epic:1",
-      "notes": [],
-      "remote_status": "todo"
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.8:t4:in-review:koplmknw",
+          "kind": "comment",
+          "publication": "published",
+          "id": "da92cc2d-3843-4b47-bc6d-0b99dbfffeee"
+        }
+      ],
+      "remote_status": "in-review"
     },
     {
       "key": "task:story:1:1.8:t5",
@@ -7805,7 +7839,7 @@
       "parent_key": "story:1:1.8",
       "after": [],
       "done_when": "Story 1.8 AC-1, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "7864b011-be1d-4d85-8521-794483110261",
@@ -7814,8 +7848,15 @@
       },
       "evidence": null,
       "milestone_key": "epic:1",
-      "notes": [],
-      "remote_status": "todo"
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.8:t5:in-review:koplmknw",
+          "kind": "comment",
+          "publication": "published",
+          "id": "b6d63fc0-09c5-4f56-a166-d37761024cbe"
+        }
+      ],
+      "remote_status": "in-review"
     },
     {
       "key": "task:story:1:1.8:t6",
@@ -7829,7 +7870,7 @@
       "parent_key": "story:1:1.8",
       "after": [],
       "done_when": "Story 1.8 AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "d21bca89-fa59-4b58-bb14-7bb03ed944cd",
@@ -7838,8 +7879,15 @@
       },
       "evidence": null,
       "milestone_key": "epic:1",
-      "notes": [],
-      "remote_status": "todo"
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.8:t6:in-review:koplmknw",
+          "kind": "comment",
+          "publication": "published",
+          "id": "c67f08f1-2549-4cc7-93cf-30258281c858"
+        }
+      ],
+      "remote_status": "in-review"
     },
     {
       "key": "task:story:1:1.8:t7",
@@ -7853,7 +7901,7 @@
       "parent_key": "story:1:1.8",
       "after": [],
       "done_when": "Story 1.8 AC-1, AC-2, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "2e605d74-2544-4957-8195-5787ed9a817f",
@@ -7862,8 +7910,15 @@
       },
       "evidence": null,
       "milestone_key": "epic:1",
-      "notes": [],
-      "remote_status": "todo"
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.8:t7:in-review:koplmknw",
+          "kind": "comment",
+          "publication": "published",
+          "id": "28b0ff9e-b4cc-4b3f-9066-c79bc68f4a69"
+        }
+      ],
+      "remote_status": "in-review"
     },
     {
       "key": "task:story:1:1.8:t8",
@@ -7877,7 +7932,7 @@
       "parent_key": "story:1:1.8",
       "after": [],
       "done_when": "Story 1.8 AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "b26082ec-0f38-458a-80c8-a4991b6fafec",
@@ -7886,8 +7941,15 @@
       },
       "evidence": null,
       "milestone_key": "epic:1",
-      "notes": [],
-      "remote_status": "todo"
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.8:t8:in-review:koplmknw",
+          "kind": "comment",
+          "publication": "published",
+          "id": "8773bd14-7da8-40e2-8cde-17b7850a1a30"
+        }
+      ],
+      "remote_status": "in-review"
     }
   ],
   "workspace": {

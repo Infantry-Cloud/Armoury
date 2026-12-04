@@ -6,6 +6,7 @@
 	import type { User } from '$lib/auth/session';
 	import { brand, shell } from '$lib/messages/catalogue';
 	import InlineError from './InlineError.svelte';
+	import Kbd from './Kbd.svelte';
 	import UserMenu from './UserMenu.svelte';
 	import { MAIN_NAV, SECONDARY_NAV, isActive, type NavItem } from './nav';
 
@@ -13,8 +14,18 @@
 		pathname,
 		user,
 		signOutError = '',
-		onSignOut
-	}: { pathname: string; user: User; signOutError?: string; onSignOut: () => void } = $props();
+		keyHints = false,
+		onSignOut,
+		onSearch
+	}: {
+		pathname: string;
+		user: User;
+		signOutError?: string;
+		/** The `g` window is open: each item shows its letter. */
+		keyHints?: boolean;
+		onSignOut: () => void;
+		onSearch?: () => void;
+	} = $props();
 
 	// 80rem is 1280px at the default text size; in rem, 200% text reaches the rail as well. Server-rendered tests get the full sidebar.
 	const rail = new MediaQuery('(width < 80rem)', false);
@@ -24,7 +35,14 @@
 
 <!-- ponytail: lib/design never imports $app/*, so app-root paths are used as is; resolve them here if a base path is ever set. -->
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
-{#snippet item({ label, href, icon: Icon }: NavItem)}
+<!-- The letter is hidden from screen readers: aria-keyshortcuts cannot express a key sequence (spec Decisions). -->
+{#snippet letter(key: string, extra = '')}
+	{#if keyHints}
+		<Kbd tone="ink" aria-hidden="true" data-key-hint class={extra}>{key}</Kbd>
+	{/if}
+{/snippet}
+
+{#snippet item({ label, href, icon: Icon, key }: NavItem)}
 	{@const active = isActive(href, pathname)}
 	<a
 		{href}
@@ -32,11 +50,12 @@
 		class={['flex h-nav-item-height items-center gap-3.5 pr-6 pl-7 text-15', linkClass(active)]}
 	>
 		<Icon class="size-5 shrink-0" />
-		{label}
+		<span class="flex-1">{label}</span>
+		{@render letter(key)}
 	</a>
 {/snippet}
 
-{#snippet railItem({ label, href, icon: Icon }: NavItem)}
+{#snippet railItem({ label, href, icon: Icon, key }: NavItem)}
 	{@const active = isActive(href, pathname)}
 	<Tooltip.Root>
 		<Tooltip.Trigger>
@@ -48,10 +67,11 @@
 					aria-describedby={undefined}
 					{href}
 					aria-current={active ? 'page' : undefined}
-					class={['flex h-nav-item-height items-center justify-center', linkClass(active)]}
+					class={['relative flex h-nav-item-height items-center justify-center', linkClass(active)]}
 				>
 					<Icon class="size-5 shrink-0" />
 					<span class="sr-only">{label}</span>
+					{@render letter(key, 'absolute top-1 right-1.5')}
 				</a>
 			{/snippet}
 		</Tooltip.Trigger>
@@ -79,9 +99,10 @@
 			class="sticky top-0 flex h-screen w-18 shrink-0 flex-col overflow-y-auto bg-ink text-side-text [&_*:focus-visible]:outline-lime"
 		>
 			<div class="flex justify-center pt-7.5 pb-6">{@render logo()}</div>
-			<!-- ponytail: inert until Story 1.8 wires the ⌘K palette to it. -->
 			<Tooltip.Root>
 				<Tooltip.Trigger
+					aria-haspopup="dialog"
+					onclick={onSearch}
 					class="mx-auto mb-4 grid size-10 place-items-center rounded-sm border border-ink-line bg-ink-2 text-side-muted hover:text-side-text"
 				>
 					<Search class="size-4" />
@@ -122,9 +143,10 @@
 				{brand.wordmark}<span class="font-medium text-side-muted">.</span>
 			</span>
 		</div>
-		<!-- ponytail: inert until Story 1.8 wires the ⌘K palette to it. -->
 		<button
 			type="button"
+			aria-haspopup="dialog"
+			onclick={onSearch}
 			class="mx-5 mb-4 flex items-center gap-2.5 rounded-sm border border-ink-line bg-ink-2 py-2 pr-2 pl-3 text-left text-14 text-side-muted hover:text-side-text"
 		>
 			<Search class="size-4 shrink-0" />

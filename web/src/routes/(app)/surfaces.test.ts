@@ -314,6 +314,29 @@ test.each([
 	expect(text(body)).toContain('Search or jump to… ⌘K');
 });
 
+// The server render has the full sidebar; the rail renders the same letter snippet (e2e checks it).
+test('after g each nav item shows its letter, hidden from screen readers', () => {
+	const props = { pathname: '/', user: admin, onSignOut: () => {}, keyHints: true };
+	const body = render(Sidebar, { props }).body;
+	const hints = [...body.matchAll(/<kbd\b([^>]*)data-key-hint([^>]*)>([\s\S]*?)<\/kbd>/g)];
+	expect(hints.map((match) => text(match[3]))).toEqual(['h', 's', 'i', 'e', 'r', 't', 'p']);
+	for (const match of hints) expect(match[1] + match[2]).toContain('aria-hidden="true"');
+	// Each link keeps its name: the letter is in a hidden cap after the label.
+	expect(controls(body)).toContain('a:Issues i');
+	const quiet = render(Sidebar, { props: { ...props, keyHints: false } }).body;
+	expect(quiet).not.toContain('data-key-hint');
+});
+
+test('Personal lists the keyboard map under the shortcut switch', () => {
+	const body = renderCase(CASES.find((item) => item.panel === 'personal') as Case, admin).body;
+	const after = text(body.slice(body.indexOf('aria-label="Single-key shortcuts"')));
+	expect(after).toContain('Go to Home g h Software g s Issues g i');
+	expect(after).toContain('Lists Next item J Previous item K Search the list /');
+	expect(after).toContain(
+		'Actions Search or jump to ⌘ K Save and next ⌘ ↵ Export this view x Keyboard shortcuts ? Close the palette Esc'
+	);
+});
+
 test('a failed sign-out shows an alert in the sidebar foot', () => {
 	const props = {
 		pathname: '/',

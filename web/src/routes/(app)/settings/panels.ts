@@ -18,3 +18,10 @@ export function panelOf(pathname: string): Panel | null {
 	if (root !== 'settings') return null;
 	return PANELS.find((panel) => panel.slug === slug) ?? null;
 }
+
+/** The panel `by` places from `current` in list order: with none open, the first going forward; null past either end. */
+export function stepPanel(current: string | null, by: 1 | -1): Panel | null {
+	const index = PANELS.findIndex((panel) => panel.slug === current);
+	if (index < 0) return by > 0 ? PANELS[0] : null;
+	return PANELS[index + by] ?? null;
+}

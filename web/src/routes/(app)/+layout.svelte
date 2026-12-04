@@ -1,14 +1,25 @@
-<!-- The signed-in shell: the sidebar beside every surface; the only component that reads the route and navigates. -->
+<!-- The signed-in shell: the sidebar beside every surface, the ⌘K palette and the one key handler; it reads the route and makes the base actions. -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { useQueryClient } from '@tanstack/svelte-query';
+	import type { Pathname } from '$app/types';
+	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+	import { onDestroy } from 'svelte';
 	import { signOut } from '$lib/auth/session';
+	import { createKeyHandler } from '$lib/command/keymap';
+	import Palette from '$lib/command/Palette.svelte';
+	import {
+		baseActions,
+		createRegistry,
+		setRegistry,
+		type PalettePage
+	} from '$lib/command/registry';
 	import { shell } from '$lib/messages/catalogue';
 	import { setAnnouncer } from '$lib/design/announcer';
 	import LiveRegion from '$lib/design/LiveRegion.svelte';
 	import Sidebar from '$lib/design/Sidebar.svelte';
+	import { loadPreferences, preferencesKey } from '$lib/theme/preferences';
 
 	let { data, children } = $props();
 
@@ -16,6 +27,46 @@
 	let signOutError = $state('');
 	let announcement = $state('');
 	setAnnouncer({ announce: (message) => (announcement = message) });
+
+	// The same cache entry as the root layout's theme query.
+	const preferences = createQuery(() => ({
+		queryKey: preferencesKey(data.user?.username ?? ''),
+		queryFn: () => loadPreferences(globalThis.fetch),
+		enabled: Boolean(data.user)
+	}));
+
+	let paletteOpen = $state(false);
+	let palettePage = $state<PalettePage>('search');
+	let returnTo = $state<HTMLElement | null>(null);
+	let keyHints = $state(false);
+
+	/** Opens the palette on `next`, remembering where focus was so that a close can return it. */
+	function showPalette(next: PalettePage) {
+		const focused = document.activeElement;
+		// A page action runs after the palette closes, while focus is still in it: keep the first opener.
+		const inPalette = focused?.closest('[data-slot="dialog-content"]');
+		if (!paletteOpen && !inPalette) returnTo = focused instanceof HTMLElement ? focused : null;
+		// Ends the `g` window, so its letters do not stay up behind the palette.
+		keys.dispose();
+		palettePage = next;
+		paletteOpen = true;
+	}
+
+	const registry = setRegistry(createRegistry());
+	onDestroy(
+		registry.register(baseActions((href) => void goto(resolve(href as Pathname)), showPalette))
+	);
+
+	const keys = createKeyHandler({
+		has: (id) => registry.get(id) !== undefined,
+		run: (id) => registry.get(id)?.run(),
+		togglePalette: () => (paletteOpen ? (paletteOpen = false) : showPalette('search')),
+		paletteOpen: () => paletteOpen,
+		// Off until the preferences load, so a user who turned them off never gets one.
+		singleKeys: () => preferences.data?.single_key_shortcuts === true,
+		onWindow: (open) => (keyHints = open)
+	});
+	onDestroy(keys.dispose);
 
 	async function leave() {
 		signOutError = '';
@@ -32,12 +83,29 @@
 	}
 </script>
 
+<svelte:window onkeydown={keys.keydown} />
+
 {#if data.user}
 	<div class="flex min-h-screen">
-		<Sidebar pathname={page.url.pathname} user={data.user} {signOutError} onSignOut={leave} />
+		<Sidebar
+			pathname={page.url.pathname}
+			user={data.user}
+			{signOutError}
+			{keyHints}
+			onSignOut={leave}
+			onSearch={() => showPalette('search')}
+		/>
 		<main class="flex min-w-0 flex-1">
 			{@render children()}
 		</main>
 	</div>
 	<LiveRegion message={announcement} />
+	<Palette
+		bind:open={paletteOpen}
+		bind:page={palettePage}
+		actions={registry.actions()}
+		username={data.user.username}
+		theme={preferences.data?.theme}
+		{returnTo}
+	/>
 {/if}

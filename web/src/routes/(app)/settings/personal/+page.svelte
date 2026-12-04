@@ -1,6 +1,7 @@
-<!-- Settings → Personal: the Light / Dark theme and the single-key shortcut switch, saved to the server at once. -->
+<!-- Settings → Personal: the Light / Dark theme and the single-key shortcut switch, saved to the server at once, and the keyboard map. -->
 <script lang="ts">
 	import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
+	import KeyboardMap from '$lib/command/KeyboardMap.svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import InlineError from '$lib/design/InlineError.svelte';
 	import Loaded from '$lib/design/Loaded.svelte';
@@ -108,6 +109,9 @@
 						<h3 class="text-17 font-semibold">{personal.shortcuts}</h3>
 						<p class="text-14 text-text-2">{personal.shortcutsHint}</p>
 						{@render segmented(personal.shortcuts, SHORTCUTS, stored)}
+						<div class="mt-3 max-w-xl">
+							<KeyboardMap heading="h4" />
+						</div>
 					</div>
 					{#if save.isError && chosen}
 						{@const retry = chosen}
