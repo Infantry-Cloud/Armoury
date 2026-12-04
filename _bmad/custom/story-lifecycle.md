@@ -30,8 +30,24 @@ story.
 
 A story is high risk when it implements authentication, authorisation, cryptographic identity or
 signing, or tamper evidence. Known now: 1.3 (bootstrap-admin sign-in), 1.4 (OIDC and roles), 2.1
-(evidence ledger), 3.1 (agent mTLS). For any other story that the rule can cover, ask Daniel at
-CHECKPOINT 1 and record the answer in the spec.
+(evidence ledger), 3.1 (agent mTLS); `.pi/extensions/bmad-flow/flow.json` lists them for the loop.
+For any other story that the rule can cover, ask Daniel at CHECKPOINT 1 and record the answer in
+the spec frontmatter (`risk: 'high'`).
+
+## The BMAD loop (Pi)
+
+`/bmad-loop` runs these steps one after the other, each in a new Pi session
+(`.pi/extensions/bmad-flow/README.md`). It reads the sprint status and the spec frontmatter:
+
+| Frontmatter field | Written by | Values |
+| --- | --- | --- |
+| `status` | Build | `draft`, `ready-for-dev`, `in-progress`, `in-review`, `done` |
+| `risk` | Build, at the plan | `high`, `normal` |
+| `code_review` | Code Review | `passed`, `changes-requested` |
+
+Code Review and the Build review layers run on `anthropic/claude-fable-5-2`. All other work runs
+on `anthropic/claude-opus-5-5`. The loop waits when the agent asks a question, for example the plan
+approval. `/bmad-stop` stops it. Each step also works without the loop.
 
 ## Tests
 

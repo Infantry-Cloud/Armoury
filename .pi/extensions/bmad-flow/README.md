@@ -1,207 +1,90 @@
-# pi-bmad-flow
+# armoury-bmad-flow
 
-Pi-native orchestration overlay for BMAD.
+A Pi extension that runs the stages of the Armoury story lifecycle
+(`_bmad/custom/story-lifecycle.md`) one after the other. Each stage runs in a new Pi session with
+the model for that stage.
 
-This package is designed to run on top of:
+It is a fork of [`pi-bmad-flow`](https://www.npmjs.com/package/pi-bmad-flow) 0.1.6 (MIT,
+weblinkdrew). The change before the fork holds the unchanged copy, so `jj diff` shows the fork.
 
-1. upstream `pi`
-2. official BMAD install targeting `pi`
+## Install
 
-It adds a thin control plane for phase routing and story-loop automation.
-
-## Install in a BMAD project
-
-Install Pi and BMAD first, then install this package into the project:
-
-```bash
-npm install -g @mariozechner/pi-coding-agent
-cd /path/to/project
-npx bmad-method install
-pi install -l npm:pi-bmad-flow```
-
-For early access builds before npm publish, install from git or a local path:
-
-```bash
-pi install -l git:github.com/<your-org>/pi-bmad-flow
-pi install -l /absolute/path/to/pi-bmad-flow
-```
-
-After install, open `pi` in the project and run:
-
-```text
-/bmad-status
-```
-
-Recommended BMAD modules for this overlay:
-
-- core
-- bmm
-- cis
-- wds
-- tea
-- bmb
-
-Package docs:
-
-- [`docs/install-model.md`](./docs/install-model.md)
-- [`docs/workflow-wireframe.md`](./docs/workflow-wireframe.md)
-
-## Publish
-
-From `pi-bmad-flow/`:
-
-```bash
-npm run check
-npm run smoke:fixture
-npm publish --access public
-```
-
-`prepublishOnly` also runs package validation automatically before publish.
-
-If `pi-bmad-flow` is already taken on npm, choose another unscoped name in `package.json`, run `npm view <name>` to confirm availability, and publish that name instead.
-
-## Validate against a project
-
-```bash
-npm run audit:project -- --project-dir /absolute/path/to/project
-```
-
-## Expected project layout
-
-The extension expects standard BMAD folders:
-
-- `_bmad/`
-- `_bmad-output/planning-artifacts/`
-- `_bmad-output/implementation-artifacts/`
-
-Optional:
-
-- `design-artifacts/`
-- `docs/`
+The `bmad` recipe in `.pi-recipe` loads `extensions/bmad-orchestrator/index.ts`. Start `pi` in the
+repository root. Do not run `pi install` for this extension: the recipe launch reads only
+`.pi-recipe`, and a second registration loads the commands twice.
 
 ## Commands
 
-- `/bmad-next`
-- `/bmad-start`
-- `/bmad-review`
-- `/bmad-gate`
-- `/bmad-status`
-- `/bmad-phase`
+| Command | What it does |
+| --- | --- |
+| `/bmad-loop` | Starts the next stage in a new session. When that stage is complete, it starts the next one. |
+| `/bmad-next` | Shows the next stage, its model and its kickoff message. It starts nothing. |
+| `/bmad-status` | Shows the BMAD modules, the loop state and the next stage. |
+| `/bmad-stop` | Stops the loop. The current session continues. |
 
-## Included overlay skills
+## Stages
 
-- `bmad-epic-pipeline-worktree` — autonomous epic runner that uses `epics.md`, `sprint-status.yaml`, `story_location`, and the Pi-native story loop
-- `bmad-phase-handoff`
-- `bmad-story-full`
-- `bmad-story-lean`
+The loop reads `sprint-status.yaml` and the frontmatter of `spec-<story_key>.md`. It takes the first
+story that is not `done`.
 
-## Current scope
+| Spec status | Normal story | High-risk story |
+| --- | --- | --- |
+| no spec, or `draft` | `build` (`bmad-build` plans, then implements) | `plan` (`bmad-build`, stops after the plan) |
+| `ready-for-dev` | `build` | `atdd` (`bmad-testarch-atdd`), then `build` |
+| `in-progress`, `in-review` | `build` | `build` |
+| `done` | `close` | `review` (`bmad-code-review`) until `code_review: 'passed'`, then `close` |
 
-This overlay keeps BMAD adaptation inside Pi-native runtime features instead of prompt wrappers.
+The `close` stage pushes the story, reads the `ci-gate` result, and sets the story to `done` in
+sprint status and in Linear. The push rules are in `_bmad/custom/jj-vcs.md` ("Pushing"), not in
+this extension.
 
-Current behavior:
+A story is high risk when `flow.json` lists its ID or its spec frontmatter has `risk: 'high'`.
 
-- BMAD detection
-- module detection
-- artifact-aware phase detection
-- sprint status parsing
-- next-step routing
-- plain-English BMAD intent routing through Pi input interception
-- dedicated story sessions created by `/bmad-start`
-- lean versus full packet selection
-- WDS-aware packet assembly for UI stories
-- TEA-aware review and gate routing
-- BMAD-specific compaction summaries
-- lightweight BMAD status widget and footer state
-- optional LLM access to deterministic BMAD state through the `bmad_orchestrator` tool
-- deterministic story worktree lifecycle through the `bmad_worktree` tool
-- workflow-aware model and thinking presets for routing, story prep, story start, review, and gates
+## When the loop continues and when it waits
 
-This package does not replace official BMAD workflows. It reduces routing overhead around them.
+When a run is complete, the extension reads the story state again.
 
-## Optional model policy override
+- A different story or stage: the loop starts it in a new session.
+- The same story and stage: the stage is not complete, so the loop waits. This happens when the
+  agent asks you a question, for example the plan approval at CHECKPOINT 1.
+- An aborted run (Escape): the loop stops. Run `/bmad-loop` to continue.
 
-By default, the overlay uses a GPT-only policy aimed at:
+Only the session that runs the stage can continue the loop. Subagents and other sessions cannot.
+The loop stops after `maxLaunchesPerStory` stage sessions for one story.
 
-- `openai-codex/gpt-5.4-mini` for routing and status
-- `openai-codex/gpt-5.4` for story prep, story start, review, and gates
-- thinking level as the main optimization knob
+## Models
 
-The policy is applied both for overlay commands and for common BMAD workflow inputs such as:
+| Stage | Model |
+| --- | --- |
+| `review` | `anthropic/claude-fable-5-2` |
+| `plan`, `atdd`, `build`, `close` | `anthropic/claude-opus-5-5` |
 
-- `bmad-create-story`
-- `bmad-dev-story`
-- `bmad-create-prd`
-- `bmad-create-architecture`
-- `bmad-create-epics-and-stories`
-- `bmad-code-review`
-- `bmad-testarch-test-review`
-- `bmad-testarch-trace`
-- `bmad-testarch-nfr`
-
-You can override the default preset behavior with:
-
-```text
-.pi/bmad/model-policy.json
-```
-
-Shape:
+The defaults are in `extensions/bmad-orchestrator/policy.ts`. Both models must be in the `models`
+list of the `bmad` recipe. A Code Review that you start by hand with `/skill:bmad-code-review`
+gets the review model too. For a personal override, write `.pi/bmad/model-policy.json` (not tracked):
 
 ```json
-{
-  "presets": {
-    "routing": {
-      "model": "openai-codex/gpt-5.4-mini",
-      "thinking": "minimal"
-    },
-    "story-prep": {
-      "model": "openai-codex/gpt-5.4",
-      "thinking": "low"
-    },
-    "story-dev": {
-      "model": "openai-codex/gpt-5.4",
-      "thinking": "high"
-    },
-    "story-start-lean": {
-      "model": "openai-codex/gpt-5.4",
-      "thinking": "medium"
-    },
-    "story-start-full": {
-      "model": "openai-codex/gpt-5.4",
-      "thinking": "high"
-    },
-    "review": {
-      "model": "openai-codex/gpt-5.4",
-      "thinking": "low"
-    },
-    "gate-light": {
-      "model": "openai-codex/gpt-5.4",
-      "thinking": "low"
-    },
-    "gate-strong": {
-      "model": "openai-codex/gpt-5.4",
-      "thinking": "medium"
-    }
-  }
-}
+{ "presets": { "review": { "model": "anthropic/claude-fable-5-2", "thinking": "high" } } }
 ```
 
-If you omit `model`, the overlay falls back to tier-based matching.
+## Configuration (`flow.json`)
 
-## Optional worktree policy override
+| Key | Meaning |
+| --- | --- |
+| `highRiskStories` | Story IDs that take the high-risk path. |
+| `maxLaunchesPerStory` | The maximum number of stage sessions for one story. |
 
-By default, `bmad_worktree` finalizes story branches into `master`.
+The loop state is in `.pi/bmad/loop-state.json` (not tracked).
 
-Override that with:
+## Removed from `pi-bmad-flow`
 
-```text
-.pi/bmad/worktree-policy.json
-```
+- `bmad_worktree` and the `bmad-epic-pipeline-worktree` skill: they run `git`, and this repository
+  uses jj only.
+- `/bmad-start`, `/bmad-review`, `/bmad-gate`, `/bmad-phase`, the story packets and the TEA gate
+  router: they start `bmad-create-story` and `bmad-dev-story`, which this project does not use.
+- The compaction hook: it replaced the conversation summary with one BMAD status line.
+- The `bmad_orchestrator` tool, the plain-English routing, the fixtures and the publish scripts.
 
-Example:
+## Test
 
-```json
-{
-  "defaultTargetBranch": "master"
-}
-```
+`mise run check:test-tasks` runs `mise-tasks/check/bmad-flow.test.mjs`.

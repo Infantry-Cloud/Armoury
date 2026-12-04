@@ -1,51 +1,28 @@
+// Model and thinking presets for each loop stage: Code Review uses a different model from the other stages.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ExtensionAPI, ExtensionContext, ThinkingLevel } from "@mariozechner/pi-coding-agent";
+import type { Ctx, ModelRef, Pi, ThinkingLevel } from "./host.ts";
+import type { Stage } from "./types.ts";
 
-export type BmadPresetName =
-  | "routing"
-  | "story-prep"
-  | "story-dev"
-  | "story-start-lean"
-  | "story-start-full"
-  | "review"
-  | "gate-light"
-  | "gate-strong";
-
-type ModelTier = "fast" | "balanced" | "strong";
-
-interface AvailableModel {
-  provider: string;
-  id: string;
-  name?: string;
-}
-
-interface PresetConfig {
-  model?: string;
-  tier?: ModelTier;
+export interface PresetConfig {
+  model: string;
   thinking: ThinkingLevel;
 }
 
 interface ModelPolicyConfig {
-  tiers?: Partial<Record<ModelTier, string[]>>;
-  presets?: Partial<Record<BmadPresetName, Partial<PresetConfig>>>;
+  presets?: Partial<Record<Stage, Partial<PresetConfig>>>;
 }
 
-const DEFAULT_TIERS: Record<ModelTier, string[]> = {
-  fast: ["openai-codex/gpt-5.4-mini", "openai-codex/*mini*"],
-  balanced: ["openai-codex/gpt-5.4", "openai-codex/*gpt-5.4*", "openai-codex/*codex*"],
-  strong: ["openai-codex/gpt-5.4", "openai-codex/*gpt-5.4*", "openai-codex/*codex*"],
-};
+// NOTE: both models must be in the `models` scope of the `bmad` recipe (.pi-recipe).
+const WORK: PresetConfig = { model: "anthropic/claude-opus-5-5", thinking: "high" };
+const REVIEW: PresetConfig = { model: "anthropic/claude-fable-5-2", thinking: "high" };
 
-const DEFAULT_PRESETS: Record<BmadPresetName, PresetConfig> = {
-  routing: { model: "openai-codex/gpt-5.4-mini", thinking: "minimal" },
-  "story-prep": { model: "openai-codex/gpt-5.4", thinking: "low" },
-  "story-dev": { model: "openai-codex/gpt-5.4", thinking: "high" },
-  "story-start-lean": { model: "openai-codex/gpt-5.4", thinking: "medium" },
-  "story-start-full": { model: "openai-codex/gpt-5.4", thinking: "high" },
-  review: { model: "openai-codex/gpt-5.4", thinking: "low" },
-  "gate-light": { model: "openai-codex/gpt-5.4", thinking: "low" },
-  "gate-strong": { model: "openai-codex/gpt-5.4", thinking: "medium" },
+export const DEFAULT_PRESETS: Record<Stage, PresetConfig> = {
+  plan: WORK,
+  atdd: WORK,
+  build: WORK,
+  review: REVIEW,
+  close: WORK,
 };
 
 function loadPolicyConfig(cwd: string): ModelPolicyConfig | undefined {
@@ -59,108 +36,32 @@ function loadPolicyConfig(cwd: string): ModelPolicyConfig | undefined {
   }
 }
 
-function escapeRegex(value: string): string {
-  return value.replace(/[|\\{}()[\]^$+?.]/g, "\\$&");
+/** The preset of a stage, with the optional personal override from .pi/bmad/model-policy.json. */
+export function resolvePreset(cwd: string, stage: Stage): PresetConfig {
+  const override = loadPolicyConfig(cwd)?.presets?.[stage];
+  const base = DEFAULT_PRESETS[stage];
+  return { model: override?.model ?? base.model, thinking: override?.thinking ?? base.thinking };
 }
 
-function matchesPattern(value: string, pattern: string): boolean {
-  const regex = new RegExp(`^${escapeRegex(pattern.toLowerCase()).replace(/\*/g, ".*")}$`);
-  return regex.test(value.toLowerCase());
-}
-
-function modelKey(model: AvailableModel): string {
+function modelKey(model: ModelRef): string {
   return `${model.provider}/${model.id}`.toLowerCase();
 }
 
-function resolvePresetConfig(cwd: string, preset: BmadPresetName): { config: PresetConfig; tierPatterns?: string[] } {
-  const loaded = loadPolicyConfig(cwd);
-  const base = DEFAULT_PRESETS[preset];
-  const override = loaded?.presets?.[preset];
-  const config: PresetConfig = {
-    model: override?.model ?? base.model,
-    tier: override?.tier ?? base.tier,
-    thinking: override?.thinking ?? base.thinking,
-  };
+/** Sets the stage's model and thinking level. A model that is not available stays a visible warning. */
+export async function applyPreset(pi: Pi, ctx: Ctx, cwd: string, stage: Stage): Promise<void> {
+  const preset = resolvePreset(cwd, stage);
+  const available = await ctx.modelRegistry.getAvailable();
+  const wanted = available.find((candidate) => modelKey(candidate) === preset.model.toLowerCase());
 
-  const tierPatterns = config.tier ? loaded?.tiers?.[config.tier] ?? DEFAULT_TIERS[config.tier] : undefined;
-  return { config, tierPatterns };
-}
-
-async function selectModel(
-  ctx: ExtensionContext,
-  explicitModel: string | undefined,
-  tierPatterns: string[] | undefined,
-): Promise<AvailableModel | undefined> {
-  const available = (await ctx.modelRegistry.getAvailable()) as AvailableModel[];
-  const current = ctx.model as AvailableModel | undefined;
-
-  if (explicitModel) {
-    const found = available.find((candidate) => modelKey(candidate) === explicitModel.toLowerCase());
-    if (found) return found;
+  if (!wanted) {
+    ctx.ui.notify(`BMAD ${stage}: model ${preset.model} is not available; the stage keeps the current model.`, "warning");
+  } else if (!ctx.model || modelKey(ctx.model) !== modelKey(wanted)) {
+    const changed = await pi.setModel(wanted);
+    ctx.ui.notify(
+      changed ? `BMAD ${stage}: model ${preset.model}` : `BMAD ${stage}: no credentials for ${preset.model}; the stage keeps the current model.`,
+      changed ? "info" : "warning",
+    );
   }
 
-  if (tierPatterns) {
-    if (current) {
-      const currentKey = modelKey(current);
-      if (tierPatterns.some((pattern) => matchesPattern(currentKey, pattern))) return current;
-    }
-
-    for (const pattern of tierPatterns) {
-      const found = available.find((candidate) => matchesPattern(modelKey(candidate), pattern));
-      if (found) return found;
-    }
-  }
-
-  return current ?? available[0];
-}
-
-export async function applyPreset(pi: ExtensionAPI, ctx: ExtensionContext, cwd: string, preset: BmadPresetName): Promise<void> {
-  const { config, tierPatterns } = resolvePresetConfig(cwd, preset);
-  const selectedModel = await selectModel(ctx, config.model, tierPatterns);
-
-  if (selectedModel) {
-    const current = ctx.model as AvailableModel | undefined;
-    const currentKey = current ? modelKey(current) : undefined;
-    const selectedKey = modelKey(selectedModel);
-    if (currentKey !== selectedKey) {
-      const changed = await pi.setModel(selectedModel);
-      if (changed) {
-        ctx.ui.notify(`BMAD preset ${preset}: model ${selectedModel.provider}/${selectedModel.id}`, "info");
-      }
-    }
-  }
-
-  if (pi.getThinkingLevel() !== config.thinking) {
-    pi.setThinkingLevel(config.thinking);
-    ctx.ui.notify(`BMAD preset ${preset}: thinking ${config.thinking}`, "info");
-  }
-}
-
-export function presetForNextCommand(command: string): BmadPresetName {
-  if (command === "/bmad-start") return "story-start-lean";
-  if (command === "bmad-create-story") return "story-prep";
-  if (command === "bmad-dev-story") return "story-dev";
-  if (command === "bmad-create-prd" || command === "bmad-create-architecture") return "story-start-full";
-  return "routing";
-}
-
-export function presetForWorkflowInput(text: string): BmadPresetName | undefined {
-  const normalized = text.trim().toLowerCase();
-  if (!normalized) return undefined;
-
-  if (normalized === "/bmad-status" || normalized === "/bmad-next" || normalized === "/bmad-phase") return "routing";
-  if (normalized === "/bmad-review") return "review";
-  if (normalized === "/bmad-gate") return "gate-light";
-  if (normalized === "/bmad-start") return "story-start-lean";
-  if (/^bmad-create-story\b/.test(normalized)) return "story-prep";
-  if (/^bmad-dev-story\b/.test(normalized)) return "story-dev";
-  if (/^bmad-create-prd\b/.test(normalized)) return "story-start-full";
-  if (/^bmad-create-architecture\b/.test(normalized)) return "story-start-full";
-  if (/^bmad-create-epics-and-stories\b/.test(normalized)) return "story-prep";
-  if (/^bmad-create-ux-design\b/.test(normalized)) return "story-prep";
-  if (/^bmad-code-review\b/.test(normalized)) return "review";
-  if (/^bmad-testarch-(test-review|trace)\b/.test(normalized)) return "gate-light";
-  if (/^bmad-testarch-nfr\b/.test(normalized)) return "gate-strong";
-
-  return undefined;
+  if (pi.getThinkingLevel() !== preset.thinking) pi.setThinkingLevel(preset.thinking);
 }

@@ -1,6 +1,7 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+// Parses sprint-status.yaml: the story order, each story's status and the story location.
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import type { SprintStatus } from "./types.js";
+import type { SprintStatus } from "./types.ts";
 
 const STATUS_FILE_CANDIDATES = ["sprint-status.yaml", "story-status.yaml"];
 const STORY_KEY_PATTERN = /^(?:\d+-\d+-|rb\d+-\d+-)/;
@@ -56,47 +57,7 @@ export function loadSprintStatus(statusPath: string): SprintStatus | undefined {
     if (STORY_KEY_PATTERN.test(parsed.key)) storyOrder.push(parsed.key);
   }
 
-  if (storyOrder.length === 0) {
-    for (const key of Object.keys(developmentStatus)) {
-      if (STORY_KEY_PATTERN.test(key)) storyOrder.push(key);
-    }
-  }
-
-  if (storyOrder.length === 0) {
-    for (const key of Object.keys(developmentStatus)) {
-      if (!key.startsWith("epic-") && !key.endsWith("-retrospective")) storyOrder.push(key);
-    }
-  }
-
   return { developmentStatus, storyOrder, storyLocation };
-}
-
-export function updateStoryStatus(statusPath: string, storyKey: string, nextStatus: string): boolean {
-  const resolvedStatusPath = resolveSprintStatusPath(statusPath);
-  if (!existsSync(resolvedStatusPath)) return false;
-  const content = readFileSync(resolvedStatusPath, "utf8");
-  const lines = content.split(/\r?\n/);
-
-  let changed = false;
-  let inDevelopmentStatus = false;
-
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-    if (!inDevelopmentStatus) {
-      if (line.trim() === "development_status:") inDevelopmentStatus = true;
-      continue;
-    }
-
-    if (!line.startsWith("  ") && line.trim() !== "") break;
-    const parsed = parseStatusLine(line);
-    if (!parsed || parsed.key !== storyKey) continue;
-    lines[i] = `  ${storyKey}: ${nextStatus}`;
-    changed = true;
-  }
-
-  if (!changed) return false;
-  writeFileSync(resolvedStatusPath, `${lines.join("\n")}\n`, "utf8");
-  return true;
 }
 
 export function resolveStoryLocation(statusPath: string, sprint?: SprintStatus): string {

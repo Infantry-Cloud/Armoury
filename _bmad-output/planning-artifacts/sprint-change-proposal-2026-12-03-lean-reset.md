@@ -216,3 +216,7 @@ The working copy holds the open code-review fixes (spec, chart, `blob`, `migrate
 - **CodeQL (2026-12-04, Daniel).** CodeQL took 16.5 of the 18 CI minutes. It now runs on pushes to
   `develop` and `main` only, in `codeql.yml`, outside `ci-gate`. `ci:cluster` no longer repeats the
   fast tier. `ci:publish` waits for CodeQL. See SD-19 in `docs/agent-readiness.md`.
+- **BMAD loop (2026-12-04, Daniel).** `.pi/extensions/bmad-flow/` is a fork of `pi-bmad-flow` 0.1.6.
+  `/bmad-loop` runs each stage of the story lifecycle in a new Pi session: Code Review and the Build
+  review layers on `anthropic/claude-fable-5-2`, all other stages on `anthropic/claude-opus-5-5`.
+  `.pi-recipe` loads it and no longer lists the removed `contract-guard.ts`.

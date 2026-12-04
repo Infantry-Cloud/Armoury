@@ -179,7 +179,7 @@ Budgets are initial targets; phase 3 records the first measurements without clai
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | L1 | Type or lint error while editing | pi-lens LSP (rust-analyzer, TS/Svelte) on each write | Tool result after write | Fix the reported line | < 5 s | E | active: pi-lens diagnostics after each write (seen in this session). Gap (2026-11-30): clippy lints such as `unwrap_used` are not reported at edit time; they reach the agent at `check:rust` (L5) |
 | L2 | File in `utils/`/`helpers/`/`common/`, edit of generated code, `CLAUDE.md` | `.pi/readiness.rules.json` + `readiness-enforce.ts` on write/edit | Tool call refused with reason | Put code in a capability module; run `gen:api` | immediate | E | active: proven 2026-11-30 in the agent channel: Write, Edit and apply_patch on forbidden paths refused with rule and fix; a capability path allowed (`docs/agent-readiness-evidence/l2-agent-channel.md`); test `mise-tasks/check/readiness-rules.test.mjs` |
-| L3 | Edit of approved contract or locked test | `.pi/extensions/contract-guard.ts` | Tool call refused with validator reason | Stop; Correct Course | immediate | E | active: loaded through `.pi-recipe` since 2026-11-30 (the pi-aio recipe starts Pi with `-ne`); agent-channel proof 2026-11-30: `edit` and `apply_patch` on a copy of an approved spec refused, a notes edit allowed |
+| L3 | Edit of approved contract or locked test | removed 2026-12-03 (SD-18): `contract-guard.ts` is deleted | - | - | - | - | removed |
 | L4 | LoB violation (globals, `anyhow` outside main, file > 500 lines, no purpose line, agent depends on control-plane) | `check/lob` | Gate output names file and rule | Restructure | < 10 s | L, H | active: proven 2026-11-30: 0.7 s, R6 and R7 named with file:line; repair; 0.3 s pass (`docs/agent-readiness-evidence/loops-rehearsal.log`); test `check/lob.test.mjs` |
 | L5 | `unwrap`/`expect`/`unsafe`, clippy warning, bad format | `check/rust` with workspace lints | Clippy file:line | Use `?`, fix lint | < 2 min warm | L, H | active: proven 2026-11-30: 1.5 s (warm), `unwrap_used` at `main.rs:25`; repair; 2.4 s pass (`docs/agent-readiness-evidence/loops-rehearsal.log`) |
 | L6 | Broken Rust behaviour | `check/test-rust`, `check/test-db` | nextest failure output | Fix code, rerun focused test | < 3 min | L, H, A | active: VAL-2 and VAL-3 red/green (STORY-1.1 evidence); runs in `check` and `ci:cluster` |
@@ -313,7 +313,7 @@ No workflow holds check, scan or build logic: each job installs mise and calls o
 | --- | --- | --- | --- |
 | Context file | `AGENTS.md` | active | Pi loads it at session start |
 | Project context | `project-context.md` | active | Loaded by BMAD agents |
-| Pi extensions | `.pi/extensions/contract-guard.ts`, `.pi/extensions/readiness-enforce.ts` | active (both) | Blocked write shows the reason |
+| Pi extensions | `.pi/extensions/readiness-enforce.ts`; `.pi/extensions/bmad-flow/` (`/bmad-loop`, the story stage loop) | active (both, loaded by `.pi-recipe`) | Blocked write shows the reason; the loop shows each stage and model |
 | Readiness rules | `.pi/readiness.rules.json` (R1, R20, CLAUDE.md) | active: L2 proven 2026-11-30 | L2 rehearsal |
 | Pi packages | `npm:pi-lens`, `npm:@upstash/context7-pi`, `npm:@gotgenes/pi-anthropic-auth` (in `.pi-recipe`) | active on this host; project declaration to verify | Fresh clone starts Pi with pi-lens |
 | MCP | `.mcp.json`, `.pi/mcp.json`: `linear` | active | Linear tools listed |

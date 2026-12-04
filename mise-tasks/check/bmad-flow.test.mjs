@@ -1,0 +1,167 @@
+// BMAD loop extension: the router picks the stage of story-lifecycle.md, and the loop starts each stage with its model.
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { test } from 'node:test';
+
+const EXT = '../../.pi/extensions/bmad-flow/extensions/bmad-orchestrator';
+const { detectStoryStates, loadFlowConfig } = await import(`${EXT}/detector.ts`);
+const { decideNextStep } = await import(`${EXT}/router.ts`);
+const { default: extension } = await import(`${EXT}/index.ts`);
+
+const NORMAL = '1-5-design-tokens';
+const RISKY = '1-3-sign-in';
+const OPUS = { provider: 'anthropic', id: 'claude-opus-5-5' };
+const FABLE = { provider: 'anthropic', id: 'claude-fable-5-2' };
+const SPEC_DIR = '_bmad-output/implementation-artifacts';
+
+function write(root, path, text) {
+	mkdirSync(dirname(join(root, path)), { recursive: true });
+	writeFileSync(join(root, path), text);
+}
+
+// A project with the given sprint statuses, spec frontmatter per story, and ATDD checklists.
+function project(t, { stories, specs = {}, atdd = [] }) {
+	const root = mkdtempSync(join(tmpdir(), 'bmad-flow-'));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	write(root, '_bmad/_config/manifest.yaml', 'modules: []\n');
+	write(root, '.pi/extensions/bmad-flow/flow.json', JSON.stringify({ highRiskStories: ['1.3'] }));
+	const lines = Object.entries(stories).map(([key, status]) => `  ${key}: ${status}`);
+	write(root, `${SPEC_DIR}/sprint-status.yaml`, `story_location: ${SPEC_DIR}\ndevelopment_status:\n  epic-1: in-progress\n${lines.join('\n')}\n`);
+	for (const [key, fields] of Object.entries(specs)) spec(root, key, fields);
+	for (const key of atdd) write(root, `_bmad-output/test-artifacts/atdd-checklist-${key}.md`, '# ATDD\n');
+	return root;
+}
+
+function spec(root, key, fields) {
+	const frontmatter = Object.entries(fields).map(([name, value]) => `${name}: '${value}'`);
+	write(root, `${SPEC_DIR}/spec-${key}.md`, `---\n${frontmatter.join('\n')}\n---\n\n# Spec\n`);
+}
+
+function next(root) {
+	const config = loadFlowConfig(root);
+	return decideNextStep(detectStoryStates(root, config));
+}
+
+test('the router picks the lifecycle stage and its skill from the sprint status and the spec', (t) => {
+	// [stories, specs, ATDD checklists, expected stage, expected start of the kickoff message]
+	const cases = [
+		[{ [NORMAL]: 'backlog' }, {}, [], 'build', `/skill:bmad-build Story 1.5 (${NORMAL})`],
+		[{ [RISKY]: 'backlog' }, {}, [], 'plan', `/skill:bmad-build Story 1.3 (${RISKY})`],
+		[{ [RISKY]: 'backlog' }, { [RISKY]: { status: 'draft' } }, [], 'plan', '/skill:bmad-build Story 1.3'],
+		[{ [RISKY]: 'ready-for-dev' }, { [RISKY]: { status: 'ready-for-dev' } }, [], 'atdd', `/skill:bmad-testarch-atdd ${SPEC_DIR}/spec-${RISKY}.md`],
+		[{ [RISKY]: 'ready-for-dev' }, { [RISKY]: { status: 'ready-for-dev' } }, [RISKY], 'build', `/skill:bmad-build ${SPEC_DIR}/spec-${RISKY}.md`],
+		[{ [NORMAL]: 'ready-for-dev' }, { [NORMAL]: { status: 'ready-for-dev' } }, [], 'build', `/skill:bmad-build ${SPEC_DIR}/spec-${NORMAL}.md`],
+		[{ [NORMAL]: 'in-progress' }, { [NORMAL]: { status: 'in-progress' } }, [], 'build', '/skill:bmad-build'],
+		[{ [NORMAL]: 'review' }, { [NORMAL]: { status: 'done' } }, [], 'close', 'BMAD loop, story 1.5'],
+		[{ [RISKY]: 'review' }, { [RISKY]: { status: 'done' } }, [RISKY], 'review', `/skill:bmad-code-review ${SPEC_DIR}/spec-${RISKY}.md`],
+		[{ [RISKY]: 'review' }, { [RISKY]: { status: 'done', code_review: 'changes-requested' } }, [RISKY], 'review', '/skill:bmad-code-review'],
+		[{ [RISKY]: 'review' }, { [RISKY]: { status: 'done', code_review: 'passed' } }, [RISKY], 'close', 'BMAD loop, story 1.3'],
+		// The spec can mark a story high risk that flow.json does not list.
+		[{ [NORMAL]: 'review' }, { [NORMAL]: { status: 'done', risk: 'high' } }, [], 'review', '/skill:bmad-code-review'],
+		// A done story is skipped: the next story in sprint order is the target.
+		[{ [RISKY]: 'done', [NORMAL]: 'backlog' }, { [RISKY]: { status: 'done' } }, [], 'build', '/skill:bmad-build Story 1.5'],
+	];
+	for (const [stories, specs, atdd, stage, prompt] of cases) {
+		const step = next(project(t, { stories, specs, atdd }));
+		assert.equal(step.kind, 'run', JSON.stringify(stories));
+		assert.equal(step.stage, stage, JSON.stringify({ stories, specs, atdd }));
+		assert.ok(step.prompt.startsWith(prompt), `${stage}: ${step.prompt}`);
+	}
+	assert.equal(next(project(t, { stories: { [NORMAL]: 'done' } })).kind, 'stop');
+	assert.match(next(project(t, { stories: { [NORMAL]: 'review' }, specs: { [NORMAL]: { status: 'odd' } } })).reason, /unknown spec status 'odd'/);
+});
+
+// A stub Pi: records what the extension registers, sends and sets.
+function stubPi() {
+	const pi = { handlers: {}, commands: {}, sent: [], models: [], names: [], thinking: 'low' };
+	pi.on = (name, handler) => (pi.handlers[name] = handler);
+	pi.registerCommand = (name, options) => (pi.commands[name] = options.handler);
+	pi.sendUserMessage = (text, options) => pi.sent.push([text, options]);
+	pi.setModel = async (model) => (pi.models.push(`${model.provider}/${model.id}`), true);
+	pi.getThinkingLevel = () => pi.thinking;
+	pi.setThinkingLevel = (level) => (pi.thinking = level);
+	pi.setSessionName = (name) => pi.names.push(name);
+	return pi;
+}
+
+// A stub context for the session `file`. `newSession` hands a context for `nextFile` to `withSession`.
+function stubCtx(file, { model = OPUS, available = [OPUS, FABLE], nextFile, kickoffs = [], notes = [] } = {}) {
+	const ctx = {
+		hasUI: true,
+		model,
+		ui: { notify: (message, level) => notes.push([level, message]), setStatus: () => {} },
+		modelRegistry: { getAvailable: () => available },
+		sessionManager: { getSessionFile: () => file },
+		waitForIdle: async () => {},
+		newSession: async ({ withSession }) => {
+			const replaced = stubCtx(nextFile, { notes });
+			replaced.sendUserMessage = async (text, options) => kickoffs.push([text, options]);
+			await withSession(replaced);
+			return { cancelled: false };
+		},
+	};
+	return ctx;
+}
+
+test('the loop starts Code Review with the review model, waits while the stage is open, then closes with the work model', async (t) => {
+	const root = project(t, { stories: { [RISKY]: 'review' }, specs: { [RISKY]: { status: 'done' } }, atdd: [RISKY] });
+	const state = () => JSON.parse(readFileSync(join(root, '.pi/bmad/loop-state.json'), 'utf8'));
+	const origin = process.cwd();
+	process.chdir(root);
+	t.after(() => process.chdir(origin));
+	const pi = stubPi();
+	extension(pi);
+	const kickoffs = [];
+
+	await pi.commands['bmad-loop']('', stubCtx('main', { nextFile: 'stage-1', kickoffs }));
+	assert.ok(kickoffs[0][0].startsWith('/skill:bmad-code-review'), kickoffs[0][0]);
+	assert.deepEqual(kickoffs[0][1], { expandPromptTemplates: true }, 'the skill command is expanded');
+	assert.deepEqual({ ...state(), updatedAt: '' }, { active: true, storyKey: RISKY, stage: 'review', kickoffPending: true, launches: 1, sessionFile: 'stage-1', updatedAt: '' });
+
+	// The kickoff message in the stage session sets the review model; a subagent's message does not.
+	await pi.handlers.input({ source: 'extension', text: kickoffs[0][0] }, stubCtx('child'));
+	assert.deepEqual(pi.models, []);
+	await pi.handlers.input({ source: 'extension', text: kickoffs[0][0] }, stubCtx('stage-1'));
+	assert.deepEqual([pi.models, pi.thinking, pi.names, state().kickoffPending], [['anthropic/claude-fable-5-2'], 'high', ['BMAD 1.3 review'], false]);
+
+	// The review is not complete (the agent asked a question), or another session settled: the loop waits.
+	await pi.handlers.agent_settled({}, stubCtx('stage-1', { model: FABLE }));
+	spec(root, RISKY, { status: 'done', code_review: 'passed' });
+	await pi.handlers.agent_settled({}, stubCtx('other', { model: FABLE }));
+	assert.deepEqual(pi.sent, []);
+
+	// The verdict is recorded: the stage session starts the next stage through the command.
+	await pi.handlers.agent_settled({}, stubCtx('stage-1', { model: FABLE }));
+	assert.deepEqual(pi.sent, [['/bmad-loop', { expandPromptTemplates: true }]]);
+	await pi.commands['bmad-loop']('', stubCtx('stage-1', { model: FABLE, nextFile: 'stage-2', kickoffs }));
+	assert.ok(kickoffs[1][0].startsWith('BMAD loop, story 1.3'), kickoffs[1][0]);
+	assert.match(kickoffs[1][0], /jj-vcs\.md \("Pushing"\)/);
+	await pi.handlers.input({ source: 'extension', text: kickoffs[1][0] }, stubCtx('stage-2', { model: FABLE }));
+	assert.deepEqual([pi.models.at(-1), state().stage, state().launches], ['anthropic/claude-opus-5-5', 'close', 2]);
+
+	// An aborted run stops the loop and starts nothing.
+	await pi.handlers.agent_settled({ aborted: true }, stubCtx('stage-2'));
+	assert.deepEqual([state().active, pi.sent.length], [false, 1]);
+});
+
+test('a Code Review that the user starts by hand gets the review model, and a missing model is a warning', async (t) => {
+	const root = project(t, { stories: { [NORMAL]: 'backlog' } });
+	const origin = process.cwd();
+	process.chdir(root);
+	t.after(() => process.chdir(origin));
+	const pi = stubPi();
+	extension(pi);
+
+	await pi.handlers.input({ source: 'interactive', text: 'please review this' }, stubCtx('main'));
+	assert.deepEqual(pi.models, []);
+	await pi.handlers.input({ source: 'interactive', text: '/skill:bmad-code-review spec.md' }, stubCtx('main'));
+	assert.deepEqual(pi.models, ['anthropic/claude-fable-5-2']);
+
+	const notes = [];
+	await pi.handlers.input({ source: 'interactive', text: '/skill:bmad-code-review spec.md' }, stubCtx('main', { available: [OPUS], notes }));
+	assert.deepEqual(pi.models, ['anthropic/claude-fable-5-2'], 'no second model change');
+	assert.deepEqual(notes.map(([level]) => level), ['warning']);
+	assert.match(notes[0][1], /claude-fable-5-2 is not available/);
+});

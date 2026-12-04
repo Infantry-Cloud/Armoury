@@ -1,23 +1,16 @@
-export type BmadPhase =
-  | "discovery"
-  | "planning"
-  | "solutioning"
-  | "implementation-setup"
-  | "delivery"
-  | "gates";
+// Shared types for the BMAD stage loop.
+
+export type Stage = "plan" | "atdd" | "build" | "review" | "close";
 
 export interface BmadPaths {
   root: string;
   bmadDir: string;
   manifestPath: string;
-  planningArtifactsDir: string;
   implementationArtifactsDir: string;
   teaArtifactsDir: string;
-  designArtifactsDir: string;
-  docsDir: string;
   sprintStatusPath: string;
-  extensionStateDir: string;
-  extensionStatePath: string;
+  flowConfigPath: string;
+  loopStatePath: string;
 }
 
 export interface BmadInstallState {
@@ -32,67 +25,35 @@ export interface SprintStatus {
   storyLocation?: string;
 }
 
-export interface ArtifactInventory {
-  planningFiles: string[];
-  implementationFiles: string[];
-  designFiles: string[];
-  docsFiles: string[];
-  teaFiles: string[];
-  prdFiles: string[];
-  uxFiles: string[];
-  architectureFiles: string[];
-  epicFiles: string[];
-  storyFiles: string[];
-  reviewFiles: string[];
-  projectContextFiles: string[];
-  wdsScenarioFiles: string[];
-  wdsPageSpecFiles: string[];
-  wdsStoryboardFiles: string[];
-  wdsDeliveryFiles: string[];
-  wdsDesignSystemFiles: string[];
-  wdsProgressFiles: string[];
-  teaTraceFiles: string[];
-  teaReviewFiles: string[];
-  teaNfrFiles: string[];
-  teaAutomationFiles: string[];
+export interface FlowConfig {
+  /** Story IDs such as "1.3" that take the high-risk path of story-lifecycle.md. */
+  highRiskStories: string[];
+  maxLaunchesPerStory: number;
 }
 
-export interface BmadProjectState {
-  phase: BmadPhase;
-  hasPlanningArtifacts: boolean;
-  hasImplementationArtifacts: boolean;
-  hasSprintStatus: boolean;
-  hasWdsArtifacts: boolean;
-  hasTeaArtifacts: boolean;
-  inventory: ArtifactInventory;
-  activeSprintStatusPath?: string;
-  activeStoryLocation?: string;
-  nextBacklogStory?: string;
-  nextReadyStory?: string;
-  activeStory?: string;
+export interface StoryState {
+  key: string;
+  id: string;
+  sprintStatus: string;
+  /** Project-relative path of the Build spec, whether or not the file exists. */
+  specPath: string;
+  specStatus?: string;
+  highRisk: boolean;
+  atddDone: boolean;
+  codeReview?: string;
 }
 
-export interface StoryPacket {
-  storyKey: string;
-  mode: "lean" | "full";
-  files: string[];
-  notes: string[];
-  uiRelevant: boolean;
-  generatedAt: string;
-}
+export type NextStep =
+  | { kind: "run"; story: StoryState; stage: Stage; prompt: string; reason: string }
+  | { kind: "stop"; reason: string };
 
-export interface GatePlan {
+export interface LoopState {
+  active: boolean;
   storyKey?: string;
-  level: "lightweight" | "strong";
-  reason: string;
-  commands: string[];
-  evidenceFiles: string[];
-  generatedAt: string;
-}
-
-export interface ExtensionState {
-  lastCommand?: string;
-  activeStory?: string;
-  packetMode?: "lean" | "full";
+  stage?: Stage;
+  /** Session that runs the stage; only that session may advance the loop. */
+  sessionFile?: string;
+  kickoffPending?: boolean;
+  launches: number;
   updatedAt: string;
 }

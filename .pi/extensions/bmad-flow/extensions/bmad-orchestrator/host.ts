@@ -1,0 +1,52 @@
+// The part of the Pi extension API that this extension uses (Pi 1.7.0, docs/extensions.md).
+
+export type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
+
+export interface ModelRef {
+  provider: string;
+  id: string;
+}
+
+export interface Ctx {
+  hasUI: boolean;
+  ui: {
+    notify(message: string, level?: "info" | "warning" | "error"): void;
+    setStatus(key: string, text: string | undefined): void;
+  };
+  model?: ModelRef;
+  modelRegistry: { getAvailable(): ModelRef[] | Promise<ModelRef[]> };
+  sessionManager: { getSessionFile(): string | undefined };
+}
+
+export interface CommandCtx extends Ctx {
+  waitForIdle(): Promise<void>;
+  newSession(options: {
+    parentSession?: string;
+    withSession?: (next: ReplacedCtx) => Promise<void>;
+  }): Promise<{ cancelled: boolean }>;
+}
+
+/** The context of the replacement session; the only valid context inside `withSession`. */
+export interface ReplacedCtx extends CommandCtx {
+  sendUserMessage(text: string, options?: { expandPromptTemplates?: boolean }): Promise<void>;
+}
+
+export interface InputEvent {
+  text: string;
+  source: "interactive" | "rpc" | "extension";
+}
+
+export interface Pi {
+  on(event: "input", handler: (event: InputEvent, ctx: Ctx) => Promise<{ action: "continue" }>): void;
+  on(event: "session_start", handler: (event: unknown, ctx: Ctx) => Promise<void>): void;
+  on(event: "agent_settled", handler: (event: { aborted?: boolean }, ctx: Ctx) => Promise<void>): void;
+  registerCommand(
+    name: string,
+    options: { description: string; handler: (args: string, ctx: CommandCtx) => Promise<void> },
+  ): void;
+  sendUserMessage(text: string, options?: { expandPromptTemplates?: boolean }): void;
+  setModel(model: ModelRef): Promise<boolean>;
+  getThinkingLevel(): ThinkingLevel;
+  setThinkingLevel(level: ThinkingLevel): void;
+  setSessionName(name: string): void;
+}

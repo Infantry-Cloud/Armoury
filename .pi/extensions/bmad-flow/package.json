@@ -1,45 +1,13 @@
 {
-  "name": "pi-bmad-flow",
-  "version": "0.1.6",
+  "name": "armoury-bmad-flow",
+  "version": "0.1.6-armoury.1",
+  "private": true,
   "type": "module",
-  "description": "Pi-native orchestration overlay for BMAD workflows",
-  "keywords": [
-    "pi-package",
-    "bmad",
-    "workflow",
-    "orchestration"
-  ],
+  "description": "BMAD stage loop for Pi. Fork of pi-bmad-flow 0.1.6 for the Armoury story lifecycle.",
   "license": "MIT",
-  "publishConfig": {
-    "access": "public"
-  },
-  "files": [
-    "README.md",
-    "docs",
-    "extensions",
-    "fixtures",
-    "scripts",
-    "skills",
-    "package.json"
-  ],
-  "scripts": {
-    "check": "node ./scripts/check.mjs",
-    "audit:project": "node ./scripts/audit-project.mjs",
-    "bootstrap:dry-run": "node ./scripts/bootstrap.mjs --dry-run",
-    "smoke:fixture": "node ./scripts/fixture-smoke.mjs",
-    "prepublishOnly": "npm run check && npm run smoke:fixture"
-  },
-  "peerDependencies": {
-    "@mariozechner/pi-ai": "*",
-    "@mariozechner/pi-coding-agent": "*",
-    "@sinclair/typebox": "*"
-  },
   "pi": {
     "extensions": [
-      "./extensions"
-    ],
-    "skills": [
-      "./skills"
+      "./extensions/bmad-orchestrator/index.ts"
     ]
   }
 }

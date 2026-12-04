@@ -1,30 +1,16 @@
-import type { ExtensionContext, ThinkingLevel } from "@mariozechner/pi-coding-agent";
-import type { BmadProjectState } from "./types.js";
-import type { NextAction } from "./router.js";
+// Shows the loop state and the next stage in the Pi status line.
+import type { Ctx } from "./host.ts";
+import type { LoopState, NextStep } from "./types.ts";
 
-interface BmadUiMeta {
-  preset?: string;
-  model?: string;
-  thinking?: ThinkingLevel;
+export function describeStep(step: NextStep): string {
+  return step.kind === "run" ? `story ${step.story.id} ${step.stage}` : "none";
 }
 
-export function refreshBmadUi(ctx: ExtensionContext, state: BmadProjectState, next: NextAction, meta?: BmadUiMeta): void {
-  const activeStory = state.activeStory ?? state.nextReadyStory ?? "none";
-  const modelLine = meta?.model ? ` | ${meta.model}` : "";
-  const presetLine = meta?.preset ? ` | ${meta.preset}` : "";
-  const thinkingLine = meta?.thinking ? ` | ${meta.thinking}` : "";
-
-  ctx.ui.setStatus("bmad", `BMAD ${state.phase} | story ${activeStory}${presetLine}${thinkingLine}`);
-  ctx.ui.setWidget("bmad", [
-    `Phase: ${state.phase}`,
-    `Active: ${state.activeStory ?? "none"}`,
-    `Ready: ${state.nextReadyStory ?? "none"}`,
-    `Next: ${next.command} — ${next.summary}`,
-    `Preset: ${meta?.preset ?? "default"}${thinkingLine}${modelLine}`,
-  ]);
+export function refreshBmadUi(ctx: Ctx, step: NextStep, loop: LoopState): void {
+  if (!ctx.hasUI) return;
+  ctx.ui.setStatus("bmad", `BMAD loop ${loop.active ? "on" : "off"} | next: ${describeStep(step)}`);
 }
 
-export function clearBmadUi(ctx: ExtensionContext): void {
-  ctx.ui.setStatus("bmad", undefined);
-  ctx.ui.setWidget("bmad", undefined);
+export function clearBmadUi(ctx: Ctx): void {
+  if (ctx.hasUI) ctx.ui.setStatus("bmad", undefined);
 }
