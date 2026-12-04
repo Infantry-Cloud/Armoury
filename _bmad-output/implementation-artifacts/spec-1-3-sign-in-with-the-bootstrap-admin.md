@@ -161,6 +161,7 @@ context:
 - 2026-12-04 -- Unattended: "Apply every patch" (the first option). The sign-out finding had two possible fixes; the recommended one is applied: only a 401 answer to `DELETE /api/v1/sessions/current` clears the cookie, so a short database failure does not end every browser session.
 - 2026-12-04 -- Code Review: the sign-in 400 has the `Error` body in `api/openapi.yaml` (`mise run gen:api`). `httpapi` gives 404, 405, 413 and 415 the envelope (codes `not_found`, `method_not_allowed`, `payload_too_large`, `unsupported_media_type`), sends `Cache-Control: no-store` on every API answer, and puts the peer address in the span of every API request. The web `signIn` asks for the current user after a 201 and reports a dropped cookie.
 - 2026-12-04 -- Code Review: `sign_in.rs` `the_sign_in_limits_follow_their_settings` uses a 2 s window and a 4 s block (tests corrected: the old 1 s values were equal and timing-sensitive). `serve_refuses_to_start_with_unusable_settings` requires the variable name or the credential message. `sessions.rs` reads the log of a sign-in and a sign-out and keeps a second session through a sign-out.
+- 2026-12-04 -- Closed (change `xozvywou`): CI run 47256716740 green for `1d20f5b8`; sprint status and Linear INF-25 set to `done`. See "Closure".
 
 ## Review Triage Log
 
@@ -242,6 +243,16 @@ Review range: `d08f7260..d51adc91` (planning `olxxmnml`, ATDD `vpnlvnwl`, implem
 - A blocked username returns before the credential compare (AA) — false: the 429 already reveals the block, so the timing reveals nothing more.
 
 **Checks after the last patch (2026-12-04, change `wvxuoslu`):** `mise run check` exit 0 (nextest 39/39, Vitest 14/14, `api`: generated code matches). `mise run check:test-db` 17/17. `mise run check:test-tasks` 33/33. `mise run e2e` against `mise run dev` 6/6, after the new web build was copied into the dev Pod (the dev image holds the web build). No CI run exists yet: the close stage pushes `develop`.
+
+### Closure (2026-12-04)
+
+Closed under `_bmad/custom/story-lifecycle.md` step 5, in the unattended loop (change `xozvywou`).
+
+- Review: Build review layers (31 findings) and the fresh-session Code Review (`code_review: 'passed'`). No required finding is open; 7 items are in `deferred-work.md`.
+- Local gate: `mise run check` exit 0 on the final patch `1d20f5b8` (2026-12-04, close stage).
+- Push: `jj push --bookmark develop` moved `develop` forward from `85f45c47` to `1d20f5b8`; the pre-push fast checks passed.
+- CI: run 47256716740 on `develop` commit `1d20f5b803bf`: `fast`, `cluster`, `e2e` and `ci-gate` succeeded (2026-12-04T03:17Z). https://github.com/Infantry-Cloud/Armoury/actions/runs/47256716740
+- CodeQL: run 47256716795 was in progress at closure; a story does not wait for it.
 
 ## Verification
 

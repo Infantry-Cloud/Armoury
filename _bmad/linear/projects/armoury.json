@@ -1124,14 +1124,19 @@
         "story:1:1.2"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "b215c36a-113a-48f4-b388-42c060a51b0a",
         "identifier": "INF-25",
         "url": "https://linear.app/infantry-cloud/issue/INF-25"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47256716740,
+        "commit": "1d20f5b803bf13a1e15b66ae95e8438e5b15054f",
+        "record": "_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -1145,6 +1150,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "91a62c45-f740-4db6-8ff5-14db0dc58a7e"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:1:1.3:done:1d20f5b8",
+          "kind": "comment",
+          "publication": "published",
+          "id": "4566c7e5-25cf-404c-89c6-ad5a0ad8571d"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -1158,7 +1169,7 @@
         "source_title": "Sign in with the bootstrap admin",
         "source_digest": "sha256:d16fdd3aab7f7576"
       },
-      "remote_status": "in-progress"
+      "remote_status": "done"
     },
     {
       "key": "story:1:1.4",
@@ -6002,14 +6013,19 @@
       "parent_key": "story:1:1.3",
       "after": [],
       "done_when": "Story 1.3 AC-1, AC-2, AC-3, AC-4 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "cb630675-68d8-4ee5-b7b6-d6d073df46c3",
         "identifier": "INF-134",
         "url": "https://linear.app/infantry-cloud/issue/INF-134"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47256716740,
+        "commit": "1d20f5b803bf13a1e15b66ae95e8438e5b15054f",
+        "record": "_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -6017,6 +6033,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "85136d45-0ce1-4c44-b926-60d774e9f352"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.3:t1:done:1d20f5b8",
+          "kind": "comment",
+          "publication": "published",
+          "id": "2559666b-a6be-4beb-bbfb-25675c92869b"
         }
       ]
     },
@@ -6032,14 +6054,19 @@
       "parent_key": "story:1:1.3",
       "after": [],
       "done_when": "Story 1.3 AC-5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "ed7501fa-d280-4f8b-910f-3ace61b5daf8",
         "identifier": "INF-135",
         "url": "https://linear.app/infantry-cloud/issue/INF-135"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47256716740,
+        "commit": "1d20f5b803bf13a1e15b66ae95e8438e5b15054f",
+        "record": "_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -6047,6 +6074,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "1eeccb35-fca9-4fb1-b8a8-53deb4a4847a"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.3:t2:done:1d20f5b8",
+          "kind": "comment",
+          "publication": "published",
+          "id": "22b1a449-099c-47f8-958b-ee65fe9444e9"
         }
       ]
     },
@@ -6062,14 +6095,19 @@
       "parent_key": "story:1:1.3",
       "after": [],
       "done_when": "Story 1.3 AC-1, AC-2, AC-5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "33f948e6-2d1f-41e8-a88f-64ad44035010",
         "identifier": "INF-136",
         "url": "https://linear.app/infantry-cloud/issue/INF-136"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47256716740,
+        "commit": "1d20f5b803bf13a1e15b66ae95e8438e5b15054f",
+        "record": "_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -6077,6 +6115,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "9849c624-8a05-4b8b-9ca7-a1247127096d"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.3:t3:done:1d20f5b8",
+          "kind": "comment",
+          "publication": "published",
+          "id": "99d089ed-f7a3-4ae5-bc21-fe71cfe93b1d"
         }
       ]
     },
@@ -6092,14 +6136,19 @@
       "parent_key": "story:1:1.3",
       "after": [],
       "done_when": "Story 1.3 AC-1, AC-2, AC-3, AC-4 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "a82f24a6-1b2d-4d4b-81ec-031057a93378",
         "identifier": "INF-137",
         "url": "https://linear.app/infantry-cloud/issue/INF-137"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47256716740,
+        "commit": "1d20f5b803bf13a1e15b66ae95e8438e5b15054f",
+        "record": "_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -6107,6 +6156,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "28f2babb-8840-43d0-8700-3bc3a2d2d551"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.3:t4:done:1d20f5b8",
+          "kind": "comment",
+          "publication": "published",
+          "id": "5a35ca1a-815b-4404-9f46-2997a41b380d"
         }
       ]
     },
@@ -6122,14 +6177,19 @@
       "parent_key": "story:1:1.3",
       "after": [],
       "done_when": "Story 1.3 AC-4, AC-5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "d728ca5f-b9f0-45a4-a907-766c4285c6ac",
         "identifier": "INF-138",
         "url": "https://linear.app/infantry-cloud/issue/INF-138"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47256716740,
+        "commit": "1d20f5b803bf13a1e15b66ae95e8438e5b15054f",
+        "record": "_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -6137,6 +6197,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "6cff389c-f6d1-415e-afb9-8c4264fc804d"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.3:t5:done:1d20f5b8",
+          "kind": "comment",
+          "publication": "published",
+          "id": "7de791b1-3223-4886-b318-e35a12231023"
         }
       ]
     },
@@ -6152,14 +6218,19 @@
       "parent_key": "story:1:1.3",
       "after": [],
       "done_when": "Story 1.3 AC-1, AC-2, AC-5, AC-6 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "a2d2b781-8e89-4ca7-8baa-8628f61ea62b",
         "identifier": "INF-139",
         "url": "https://linear.app/infantry-cloud/issue/INF-139"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47256716740,
+        "commit": "1d20f5b803bf13a1e15b66ae95e8438e5b15054f",
+        "record": "_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -6167,6 +6238,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "c26f2153-cc85-4842-89b0-4808160d6ff0"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.3:t6:done:1d20f5b8",
+          "kind": "comment",
+          "publication": "published",
+          "id": "04a438ba-4424-4bba-a193-a81a4e29ffb7"
         }
       ]
     },
@@ -6182,14 +6259,19 @@
       "parent_key": "story:1:1.3",
       "after": [],
       "done_when": "Story 1.3 AC-1, AC-2, AC-4 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "14148bb9-a0f0-487f-8afd-d1bc67da3c14",
         "identifier": "INF-140",
         "url": "https://linear.app/infantry-cloud/issue/INF-140"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47256716740,
+        "commit": "1d20f5b803bf13a1e15b66ae95e8438e5b15054f",
+        "record": "_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -6197,6 +6279,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "de34c733-f691-4531-9445-aa37edcbe1bf"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.3:t7:done:1d20f5b8",
+          "kind": "comment",
+          "publication": "published",
+          "id": "b5fa0c06-6cda-4ed6-83f7-37c1f3270f16"
         }
       ]
     },
@@ -6212,14 +6300,19 @@
       "parent_key": "story:1:1.3",
       "after": [],
       "done_when": "Story 1.3 AC-1, AC-2, AC-3, AC-4, AC-5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "123f71a1-5862-42bf-acd0-7c353077a2ce",
         "identifier": "INF-141",
         "url": "https://linear.app/infantry-cloud/issue/INF-141"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47256716740,
+        "commit": "1d20f5b803bf13a1e15b66ae95e8438e5b15054f",
+        "record": "_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -6227,6 +6320,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "d95af7bd-8b8d-4443-9816-22e60cf42c87"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.3:t8:done:1d20f5b8",
+          "kind": "comment",
+          "publication": "published",
+          "id": "dc4a909d-9b86-4881-bbe5-ff80433dc806"
         }
       ]
     }
