@@ -1630,7 +1630,7 @@
       "parent_key": "epic:2",
       "after": [],
       "done_when": "Closed under story-lifecycle.md: review complete and CI ci-gate green",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "74590331-d17e-4690-bdf7-ec9f35ac2363",
@@ -8784,6 +8784,292 @@
         "block_digest": "sha256:f8ec9d8388228175",
         "at": "2026-12-04T20:27:26+00:00"
       }
+    },
+    {
+      "key": "task:story:2:2.1:t1",
+      "kind": "task",
+      "title": "Task T1: The evidence ledger, its clock and the append function",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:2:2.1",
+      "after": [],
+      "done_when": "Story 2.1 AC-1, AC-8 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "d093ff5d-b84a-4291-adc8-f8c8d71c8bde",
+        "identifier": "INF-186",
+        "url": "https://linear.app/infantry-cloud/issue/INF-186"
+      },
+      "evidence": null,
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.1:t2",
+      "kind": "task",
+      "title": "Task T2: The history pattern and monthly partition upkeep",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:2:2.1",
+      "after": [],
+      "done_when": "Story 2.1 AC-2, AC-3 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "894d2fd1-2309-4f22-a9d8-936339679e7b",
+        "identifier": "INF-187",
+        "url": "https://linear.app/infantry-cloud/issue/INF-187"
+      },
+      "evidence": null,
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.1:t3",
+      "kind": "task",
+      "title": "Task T3: \"Not evidence\" markers on the operational tables",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:2:2.1",
+      "after": [],
+      "done_when": "Story 2.1 AC-4 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "039f0e0a-9f75-4df5-b0ef-600f7193ed18",
+        "identifier": "INF-188",
+        "url": "https://linear.app/infantry-cloud/issue/INF-188"
+      },
+      "evidence": null,
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.1:t4",
+      "kind": "task",
+      "title": "Task T4: Evidence grants and partitions in the migration",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:2:2.1",
+      "after": [],
+      "done_when": "Story 2.1 AC-1, AC-2, AC-3 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "e4b59594-2580-49ff-816a-158cd12990d4",
+        "identifier": "INF-189",
+        "url": "https://linear.app/infantry-cloud/issue/INF-189"
+      },
+      "evidence": null,
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.1:t5",
+      "kind": "task",
+      "title": "Task T5: The maintain and store-check commands and chain verification",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:2:2.1",
+      "after": [],
+      "done_when": "Story 2.1 AC-3, AC-7, AC-9 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "458d8609-9a6a-4bce-9d60-4dd753dd9498",
+        "identifier": "INF-190",
+        "url": "https://linear.app/infantry-cloud/issue/INF-190"
+      },
+      "evidence": null,
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.1:t6",
+      "kind": "task",
+      "title": "Task T6: Verification and health operations in the API contract",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:2:2.1",
+      "after": [],
+      "done_when": "Story 2.1 AC-3, AC-7, AC-10 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "3e777ddd-b8c6-4f00-84d4-08505a536b2b",
+        "identifier": "INF-191",
+        "url": "https://linear.app/infantry-cloud/issue/INF-191"
+      },
+      "evidence": null,
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.1:t7",
+      "kind": "task",
+      "title": "Task T7: Storage health: ledger and history size, volume headroom, partition warning",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:2:2.1",
+      "after": [],
+      "done_when": "Story 2.1 AC-3, AC-10 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "fb601e28-4a81-4708-8d00-890c85d8c2cf",
+        "identifier": "INF-192",
+        "url": "https://linear.app/infantry-cloud/issue/INF-192"
+      },
+      "evidence": null,
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.1:t8",
+      "kind": "task",
+      "title": "Task T8: Content-addressed object storage and the bucket 5xx retry",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:2:2.1",
+      "after": [],
+      "done_when": "Story 2.1 AC-1, AC-9 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "e7a36cf4-ce09-4934-8edf-3305a3ecc4cd",
+        "identifier": "INF-193",
+        "url": "https://linear.app/infantry-cloud/issue/INF-193"
+      },
+      "evidence": null,
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.1:t9",
+      "kind": "task",
+      "title": "Task T9: Chart: SeaweedFS ingress policy, maintenance CronJob, PVC read access",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md",
+        "id": "task-t9"
+      },
+      "parent_key": "story:2:2.1",
+      "after": [],
+      "done_when": "Story 2.1 AC-3, AC-9, AC-10 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "6d8d653f-e491-4d37-b583-8df06cd8ec78",
+        "identifier": "INF-194",
+        "url": "https://linear.app/infantry-cloud/issue/INF-194"
+      },
+      "evidence": null,
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.1:t10",
+      "kind": "task",
+      "title": "Task T10: Chart render tests and shared render helpers",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md",
+        "id": "task-t10"
+      },
+      "parent_key": "story:2:2.1",
+      "after": [],
+      "done_when": "Story 2.1 AC-3, AC-9, AC-10 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "71f1e5a9-0691-4ad8-bee6-095b8a5d4e8f",
+        "identifier": "INF-195",
+        "url": "https://linear.app/infantry-cloud/issue/INF-195"
+      },
+      "evidence": null,
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.1:t11",
+      "kind": "task",
+      "title": "Task T11: Database and served-binary tests for the ledger, history and health",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md",
+        "id": "task-t11"
+      },
+      "parent_key": "story:2:2.1",
+      "after": [],
+      "done_when": "Story 2.1 AC-1 to AC-8, AC-10 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "96713c3b-dc28-4f47-90de-37d89341a6d8",
+        "identifier": "INF-196",
+        "url": "https://linear.app/infantry-cloud/issue/INF-196"
+      },
+      "evidence": null,
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.1:t12",
+      "kind": "task",
+      "title": "Task T12: e2e: object-store probe and evidence endpoints",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md",
+        "id": "task-t12"
+      },
+      "parent_key": "story:2:2.1",
+      "after": [],
+      "done_when": "Story 2.1 AC-7, AC-9, AC-10 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "23f0412f-0b4a-448f-9945-ef995e921633",
+        "identifier": "INF-197",
+        "url": "https://linear.app/infantry-cloud/issue/INF-197"
+      },
+      "evidence": null,
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.1:t13",
+      "kind": "task",
+      "title": "Task T13: Layout docs and deferred-work ledger",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md",
+        "id": "task-t13"
+      },
+      "parent_key": "story:2:2.1",
+      "after": [],
+      "done_when": "Story 2.1 housekeeping delivered under story-lifecycle.md (Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "870524f9-fcc9-4d7b-b984-1f136fa0bd26",
+        "identifier": "INF-198",
+        "url": "https://linear.app/infantry-cloud/issue/INF-198"
+      },
+      "evidence": null,
+      "milestone_key": "epic:2"
     }
   ],
   "workspace": {

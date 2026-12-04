@@ -48,7 +48,7 @@ development_status:
   epic-1-retrospective: done
 
   epic-2: backlog
-  2-1-tamper-evident-evidence-ledger: backlog
+  2-1-tamper-evident-evidence-ledger: ready-for-dev
   2-2-connect-a-container-registry-and-enumerate-its-images: backlog
   2-3-central-sbom-generation-with-syft: backlog
   2-4-uniform-vulnerability-scanning-of-stored-sboms: backlog
