@@ -1,4 +1,5 @@
-// Acceptance tests STORY-1.2 VAL-6, VAL-7, VAL-8, VAL-16 (chart render) and VAL-17 (the Okteto deploy command).
+// Acceptance tests STORY-1.2 VAL-6, VAL-7, VAL-8, VAL-16 (chart render) and VAL-17 (the Okteto deploy command),
+// and the Story 1.3 bootstrap admin, session and sign-in settings.
 // The tests find objects by what they do (image, hook, selector, reference), not by chart-internal names.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -335,4 +336,84 @@ test('VAL-17 okteto deploys the chart with one helm command and default values',
 		// `--set a=1,b=2` would hide a second key.
 		assert.ok(!/,[\w.-]+=/.test(assignment) || key === 'networkPolicy.extraEgress', `the deploy command sets several values in ${assignment}`);
 	}
+});
+
+// Story 1.3: the Helm defaults of `global.auth`, as the control plane reads them.
+const AUTH_DEFAULTS = {
+	ARMOURY_BOOTSTRAP_ADMIN_USERNAME: 'admin',
+	ARMOURY_SESSION_IDLE_TIMEOUT: '8h',
+	ARMOURY_SESSION_MAX_LIFETIME: '24h',
+	ARMOURY_SIGN_IN_USERNAME_FAILURES: '5',
+	ARMOURY_SIGN_IN_USERNAME_WINDOW: '15m',
+	ARMOURY_SIGN_IN_USERNAME_BLOCK: '15m',
+	ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS: '20',
+	ARMOURY_SIGN_IN_ADDRESS_WINDOW: '15m',
+};
+const ADMIN_PASSWORD = 'ARMOURY_BOOTSTRAP_ADMIN_PASSWORD';
+// A `kubectl` command that decodes the `password` key of a Secret whose name the template fills in.
+const RETRIEVAL = /kubectl[^\n]*get secret \{\{[^\n]*\{\.data\.password\}[^\n]*base64 (-d|--decode)/;
+
+// The Secret that the control plane reads the bootstrap admin password from, and its key.
+function adminPasswordSource(docs) {
+	const variable = only((armouryContainer(controlPlane(docs)).env ?? []).filter((entry) => entry.name === ADMIN_PASSWORD), `${ADMIN_PASSWORD} in the control plane`);
+	assert.ok(variable.valueFrom?.secretKeyRef, `${ADMIN_PASSWORD} comes from a Secret`);
+	return variable.valueFrom.secretKeyRef;
+}
+
+test('bootstrap admin password is a generated, kept Secret that only the control plane reads', () => {
+	const { docs } = render();
+	const plane = environment(docs, armouryContainer(controlPlane(docs)));
+	for (const [name, value] of Object.entries(AUTH_DEFAULTS)) assert.equal(plane.get(name), value, name);
+
+	const source = adminPasswordSource(docs);
+	assert.equal(source.key, 'password');
+	const secret = only(ofKind(docs, 'Secret').filter((doc) => doc.metadata.name === source.name), `rendered Secret ${source.name}`);
+	assert.equal(secret.metadata.annotations?.['helm.sh/resource-policy'], 'keep', 'helm uninstall keeps the credential');
+	const password = secretData(docs, source.name).password;
+	assert.ok(password, `Secret ${source.name} has the key password`);
+	assert.notEqual(secretData(render().docs, source.name).password, password, 'the password is generated: two renders differ');
+
+	// The migration Job must not wait for this Secret (pre-upgrade hook, deferred-work.md).
+	const job = migrationJob(docs);
+	assert.ok(!environment(docs, armouryContainer(job)).has(ADMIN_PASSWORD), `the migration Job gets no ${ADMIN_PASSWORD}`);
+	assert.ok(!secretNames(podSpec(job)).has(source.name), 'the migration Job does not read the bootstrap admin Secret');
+	// The cookie is Secure in every environment, so no setting may reach the control plane to change it.
+	assert.deepEqual([...plane.keys()].filter((key) => /SECURE|COOKIE/.test(key)), []);
+});
+
+test('bootstrap admin, session and sign-in settings follow their Helm values', () => {
+	const values = {
+		'bootstrapAdmin.username': ['root', 'ARMOURY_BOOTSTRAP_ADMIN_USERNAME'],
+		'session.idleTimeout': ['2h', 'ARMOURY_SESSION_IDLE_TIMEOUT'],
+		'session.maxLifetime': ['12h', 'ARMOURY_SESSION_MAX_LIFETIME'],
+		'signInLimits.usernameFailures': ['3', 'ARMOURY_SIGN_IN_USERNAME_FAILURES'],
+		'signInLimits.usernameWindow': ['10m', 'ARMOURY_SIGN_IN_USERNAME_WINDOW'],
+		'signInLimits.usernameBlock': ['30m', 'ARMOURY_SIGN_IN_USERNAME_BLOCK'],
+		'signInLimits.addressAttempts': ['50', 'ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS'],
+		'signInLimits.addressWindow': ['5m', 'ARMOURY_SIGN_IN_ADDRESS_WINDOW'],
+	};
+	const { docs } = render(...Object.entries(values).flatMap(([key, [value]]) => ['--set', `global.auth.${key}=${value}`]));
+	const plane = environment(docs, armouryContainer(controlPlane(docs)));
+	for (const [key, [value, name]] of Object.entries(values)) assert.equal(plane.get(name), value, `global.auth.${key} -> ${name}`);
+});
+
+test('an existing bootstrap admin Secret replaces the generated one', () => {
+	const generated = adminPasswordSource(render().docs).name;
+	for (const args of [[], ['--values', EXTERNAL_VALUES]]) {
+		const { docs } = render(...args, '--set', 'global.auth.bootstrapAdmin.existingSecret=site-admin');
+		assert.deepEqual(adminPasswordSource(docs), { name: 'site-admin', key: 'password' }, `values ${args.join(' ') || 'default'}`);
+		assert.ok(!ofKind(docs, 'Secret').some((doc) => doc.metadata.name === generated), `the generated Secret ${generated} is not rendered`);
+	}
+});
+
+test('NOTES and README tell how to read the bootstrap credential without printing it', () => {
+	// NOTE: `helm template` does not render NOTES.txt, so this reads the template text.
+	const notes = readFileSync(join(REPO, CHART, 'templates/NOTES.txt'), 'utf8');
+	assert.match(notes, RETRIEVAL, 'NOTES has a kubectl command that decodes the password');
+	assert.ok(!/\blookup\b|b64dec|randAlphaNum/.test(notes), 'NOTES must not read or make the Secret value: it would print the password');
+
+	const readme = readFileSync(join(REPO, CHART, 'README.md'), 'utf8');
+	assert.match(readme, /kubectl[^\n]*get secret[^\n]*\{\.data\.password\}[^\n]*base64 (-d|--decode)/, 'README has the retrieval command');
+	const documented = ['bootstrapAdmin.username', 'bootstrapAdmin.existingSecret', 'session.idleTimeout', 'session.maxLifetime', 'signInLimits.usernameFailures', 'signInLimits.usernameWindow', 'signInLimits.usernameBlock', 'signInLimits.addressAttempts', 'signInLimits.addressWindow'];
+	for (const key of documented) assert.ok(readme.includes(`| \`global.auth.${key}\` |`), `README documents global.auth.${key}`);
 });

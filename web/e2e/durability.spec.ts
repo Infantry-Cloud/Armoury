@@ -1,12 +1,14 @@
-// Acceptance test STORY-1.2 VAL-10 (AC-8, NFR10): a row in Postgres and an object in the bucket survive
-// the deletion of the control-plane, Postgres and SeaweedFS Pods.
+// Acceptance test STORY-1.2 VAL-10 (AC-8, NFR10): a row in Postgres, an object in the bucket and
+// (Story 1.3) a sign-in session survive the deletion of the control-plane, Postgres and SeaweedFS Pods.
 // Destructive: it deletes Pods, so it refuses every namespace except armoury-ci-* and pr-<n>.
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import {
 	AGE_IMAGE,
 	SEAWEEDFS_IMAGE,
+	SESSION_COOKIE,
 	armouryContainer,
+	bootstrapAdmin,
 	controlPlane,
 	environment,
 	isReady,
@@ -115,6 +117,12 @@ test('stored data survives pod deletion @VAL-10', async ({ request }) => {
 	sql(postgres, 'CREATE TABLE IF NOT EXISTS armoury_e2e_marker (value text PRIMARY KEY)');
 	sql(postgres, `INSERT INTO armoury_e2e_marker (value) VALUES ('${marker}')`);
 	expect((await s3(store, 'PUT', key, marker)).status, 'store the marker object').toBe(200);
+	const signedIn = await request.post('/api/v1/sessions', { data: bootstrapAdmin() });
+	expect(signedIn.status(), 'sign in as the bootstrap admin').toBe(201);
+	const session = new RegExp(`(?:^|\\n)${SESSION_COOKIE}=([0-9a-f]{64});`).exec(
+		signedIn.headers()['set-cookie'] ?? ''
+	)?.[1];
+	expect(session, 'the session cookie').toBeDefined();
 
 	// Delete the one Pod of each workload by name, then wait for a new Pod (another UID) to be ready.
 	const doomed = workloads.map((workload) => pods(workload));
@@ -155,4 +163,8 @@ test('stored data survives pod deletion @VAL-10', async ({ request }) => {
 	const stored = await s3(store, 'GET', key);
 	expect(stored.status, 'read the marker object').toBe(200);
 	expect(await stored.text()).toBe(marker);
+	const me = await request.get('/api/v1/me', {
+		headers: { cookie: `${SESSION_COOKIE}=${session}` }
+	});
+	expect(me.status(), 'the session survives the restart').toBe(200);
 });

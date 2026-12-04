@@ -1,9 +1,10 @@
-//! Runs the built `armoury` binary as a black box for the STORY-1.2 acceptance tests.
+//! Runs the built `armoury` binary as a black box for the acceptance tests of Stories 1.2 and 1.3.
 //!
 //! The tests set only the `ARMOURY_*` variables below, so these names are the binary's configuration.
 // NOTE: each test binary uses a different part of this module.
 #![allow(dead_code)]
 
+pub mod auth;
 pub mod database;
 pub mod s3_stub;
 
@@ -22,6 +23,18 @@ pub type TestResult<T = ()> = Result<T, Box<dyn Error + Send + Sync>>;
 
 pub const S3_ACCESS_KEY_ID: &str = "armourytestkey";
 pub const BUCKET: &str = "armoury";
+/// The bootstrap admin username (Helm default `global.auth.bootstrapAdmin.username`).
+pub const ADMIN: &str = "admin";
+/// The Helm defaults of `global.auth.session` and `global.auth.signInLimits` (charts/armoury/values.yaml).
+const AUTH_DEFAULTS: [(&str, &str); 7] = [
+    ("ARMOURY_SESSION_IDLE_TIMEOUT", "8h"),
+    ("ARMOURY_SESSION_MAX_LIFETIME", "24h"),
+    ("ARMOURY_SIGN_IN_USERNAME_FAILURES", "5"),
+    ("ARMOURY_SIGN_IN_USERNAME_WINDOW", "15m"),
+    ("ARMOURY_SIGN_IN_USERNAME_BLOCK", "15m"),
+    ("ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS", "20"),
+    ("ARMOURY_SIGN_IN_ADDRESS_WINDOW", "15m"),
+];
 
 /// A credential made at run time, so no password is a literal in the source (CodeQL).
 pub fn secret() -> String {
@@ -41,6 +54,10 @@ pub struct Settings {
     pub s3_endpoint: String,
     pub s3_secret_access_key: String,
     pub air_gapped: bool,
+    pub admin_username: String,
+    pub admin_password: String,
+    /// Changes to the `serve` environment, applied last: `None` removes the variable.
+    pub serve_env: Vec<(&'static str, Option<String>)>,
 }
 
 impl Settings {
@@ -56,6 +73,9 @@ impl Settings {
             s3_endpoint: s3_endpoint.to_owned(),
             s3_secret_access_key: secret(),
             air_gapped: false,
+            admin_username: ADMIN.to_owned(),
+            admin_password: secret(),
+            serve_env: Vec::new(),
         })
     }
 
@@ -83,37 +103,39 @@ impl Settings {
     /// Runs `armoury migrate` to its exit. `timeout` is `ARMOURY_MIGRATE_TIMEOUT` (for example
     /// `3s`); a run that is still alive after `limit` is killed and reported as an error.
     pub fn migrate(&self, timeout: &str, limit: Duration) -> TestResult<Finished> {
-        let log = log_path("migrate");
-        let output = File::create(&log)?;
-        let started = Instant::now();
-        let mut child = self
-            .command()
+        let mut command = self.command();
+        command
             .arg("migrate")
             .env("ARMOURY_DB_APP_USER", &self.db_app_user)
-            .env("ARMOURY_MIGRATE_TIMEOUT", timeout)
-            .stdin(Stdio::null())
-            .stdout(output.try_clone()?)
-            .stderr(output)
-            .spawn()?;
-        let status = loop {
-            if let Some(status) = child.try_wait()? {
-                break status;
-            }
-            if started.elapsed() > limit {
-                child.kill()?;
-                child.wait()?;
-                let output = read_and_remove(&log);
-                return Err(
-                    format!("`armoury migrate` did not exit within {limit:?}:\n{output}").into(),
-                );
-            }
-            std::thread::sleep(Duration::from_millis(50));
-        };
-        Ok(Finished {
-            code: status.code(),
-            elapsed: started.elapsed(),
-            output: read_and_remove(&log),
-        })
+            .env("ARMOURY_MIGRATE_TIMEOUT", timeout);
+        run_to_exit(command, "migrate", limit)
+    }
+
+    /// Runs `armoury serve` and expects it to exit by itself within `limit`, for a start-up refusal.
+    pub fn serve_to_exit(&self, limit: Duration) -> TestResult<Finished> {
+        let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, closed_port()?));
+        run_to_exit(self.serve_command(addr), "serve", limit)
+    }
+
+    /// `armoury serve` on `addr`, with the bootstrap admin, the auth defaults and `serve_env`.
+    fn serve_command(&self, addr: SocketAddr) -> Command {
+        let mut command = self.command();
+        command
+            .arg("serve")
+            .env("ARMOURY_LISTEN_ADDR", addr.to_string())
+            .env("ARMOURY_WEB_ROOT", std::env::temp_dir())
+            .env("ARMOURY_BOOTSTRAP_ADMIN_USERNAME", &self.admin_username)
+            .env("ARMOURY_BOOTSTRAP_ADMIN_PASSWORD", &self.admin_password);
+        for (name, value) in AUTH_DEFAULTS {
+            command.env(name, value);
+        }
+        for (name, value) in &self.serve_env {
+            match value {
+                Some(value) => command.env(name, value),
+                None => command.env_remove(name),
+            };
+        }
+        command
     }
 
     /// Starts the control plane on a free loopback port (`ARMOURY_LISTEN_ADDR`) and waits until
@@ -123,9 +145,7 @@ impl Settings {
         let log = log_path("serve");
         let output = File::create(&log)?;
         let child = self
-            .command()
-            .env("ARMOURY_LISTEN_ADDR", addr.to_string())
-            .env("ARMOURY_WEB_ROOT", std::env::temp_dir())
+            .serve_command(addr)
             .stdin(Stdio::null())
             .stdout(output.try_clone()?)
             .stderr(output)
@@ -169,27 +189,48 @@ impl Server {
 
     /// One HTTP/1.1 request on a new connection.
     pub fn request(&self, method: &str, path: &str) -> TestResult<Response> {
+        self.send(method, path, &[], "")
+    }
+
+    /// One HTTP/1.1 request with extra headers and a body, on a new connection.
+    pub fn send(
+        &self,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: &str,
+    ) -> TestResult<Response> {
         let mut stream = TcpStream::connect_timeout(&self.addr, Duration::from_secs(5))?;
         stream.set_read_timeout(Some(Duration::from_secs(30)))?;
-        write!(
-            stream,
-            "{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
-        )?;
+        let mut head = format!(
+            "{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Length: {}\r\n",
+            body.len()
+        );
+        for (name, value) in headers {
+            head.push_str(&format!("{name}: {value}\r\n"));
+        }
+        write!(stream, "{head}\r\n{body}")?;
         let mut raw = String::new();
         stream.read_to_string(&mut raw)?;
         let (head, body) = raw
             .split_once("\r\n\r\n")
             .ok_or_else(|| format!("no HTTP response to {method} {path}: {raw:?}"))?;
-        let status = head
-            .split(' ')
-            .nth(1)
+        let mut lines = head.split("\r\n");
+        let status = lines
+            .next()
+            .and_then(|line| line.split(' ').nth(1))
             .and_then(|code| code.parse().ok())
             .ok_or_else(|| format!("no HTTP status in {head:?}"))?;
-        let chunked = head
-            .to_ascii_lowercase()
-            .contains("transfer-encoding: chunked");
+        let headers: Vec<(String, String)> = lines
+            .filter_map(|line| line.split_once(':'))
+            .map(|(name, value)| (name.trim().to_ascii_lowercase(), value.trim().to_owned()))
+            .collect();
+        let chunked = headers.iter().any(|(name, value)| {
+            name == "transfer-encoding" && value.eq_ignore_ascii_case("chunked")
+        });
         Ok(Response {
             status,
+            headers,
             body: if chunked {
                 dechunk(body)
             } else {
@@ -215,10 +256,21 @@ impl Drop for Server {
 #[derive(Debug)]
 pub struct Response {
     pub status: u16,
+    /// Header names in lower case, in the order received.
+    pub headers: Vec<(String, String)>,
     pub body: String,
 }
 
 impl Response {
+    /// Every value of the header `name` (lower case).
+    pub fn header_values(&self, name: &str) -> Vec<&str> {
+        self.headers
+            .iter()
+            .filter(|(key, _)| key == name)
+            .map(|(_, value)| value.as_str())
+            .collect()
+    }
+
     pub fn json(&self) -> TestResult<serde_json::Value> {
         Ok(serde_json::from_str(&self.body)?)
     }
@@ -248,6 +300,37 @@ pub fn becomes_true(
         }
         std::thread::sleep(Duration::from_millis(250));
     }
+}
+
+/// Runs `command` to its exit with stdout and stderr in one log; kills it after `limit`.
+fn run_to_exit(mut command: Command, label: &str, limit: Duration) -> TestResult<Finished> {
+    let log = log_path(label);
+    let output = File::create(&log)?;
+    let started = Instant::now();
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(output.try_clone()?)
+        .stderr(output)
+        .spawn()?;
+    let status = loop {
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
+        if started.elapsed() > limit {
+            child.kill()?;
+            child.wait()?;
+            let output = read_and_remove(&log);
+            return Err(
+                format!("`armoury {label}` did not exit within {limit:?}:\n{output}").into(),
+            );
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    Ok(Finished {
+        code: status.code(),
+        elapsed: started.elapsed(),
+        output: read_and_remove(&log),
+    })
 }
 
 /// A loopback port that accepts no connection: bound once, then released.

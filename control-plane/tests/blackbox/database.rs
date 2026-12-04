@@ -120,6 +120,9 @@ impl Database {
             s3_endpoint: s3_endpoint.to_owned(),
             s3_secret_access_key: secret(),
             air_gapped: false,
+            admin_username: super::ADMIN.to_owned(),
+            admin_password: secret(),
+            serve_env: Vec::new(),
         }
     }
 }

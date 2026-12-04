@@ -92,6 +92,18 @@ context:
 - [ ] T7 `web/src/lib/auth/`, `web/src/routes/` + vitest -- sign-in page, guard, sign-out -- UI
 - [ ] T8 `web/e2e/`, `web/playwright.config.ts`, `okteto.yaml` -- sign-in, cookie flags, no web storage, generic failure, sign-out, 401 envelope; session survives a Pod restart in `durability.spec.ts`. Read the credential through `kubectl`. Sign in at most a few times per run (address limit 20 per 15 min) and test lockout only with an unknown username -- e2e
 
+**Acceptance tests (ATDD, change `vpnlvnwl`; red until Build):**
+- AC1 sign-in, cookie, admin, no web storage -- `control-plane/tests/sessions.rs` `sign_in_issues_a_secure_cookie_and_stores_only_its_hash`; `web/e2e/sign-in.spec.ts` `the bootstrap admin signs in and signs out`; `web/src/routes/layout.test.ts` (guard: user, redirect to `/sign-in`, no redirect on `/sign-in`)
+- AC1 password from the Secret -- `control-plane/tests/sign_in.rs` `serve_refuses_to_start_without_the_bootstrap_admin_password`; `mise-tasks/check/chart.test.mjs` `bootstrap admin password is a generated, kept Secret…`, `an existing bootstrap admin Secret replaces the generated one`
+- AC2 generic failure, log without credential -- `sign_in.rs` `wrong_credentials_get_one_generic_401_and_a_log_without_the_credential`; `sign-in.spec.ts` `a wrong credential gets one generic message`
+- AC2 rate limits -- `sign_in.rs` `five_failures_block_the_username_even_with_the_right_password`, `the_address_limit_counts_the_peer_address_and_ignores_forwarded_headers`, `the_sign_in_limits_follow_their_settings`; `sessions.rs` `a_successful_sign_in_resets_the_username_failures`; `chart.test.mjs` `bootstrap admin, session and sign-in settings follow their Helm values`. Window expiry and "refused attempts do not count" stay with the T3 limiter unit tests (injected clock).
+- AC3 401 envelope -- `sign_in.rs` `secured_operations_without_a_session_get_401_and_public_ones_stay_open`, `a_session_lookup_without_the_database_fails_closed_with_an_error_log`; `mise-tasks/check/api.test.mjs` (only the 4 public operations override `security`); `sign-in.spec.ts` `the API answers 401…`
+- AC4 sign-out -- `sessions.rs` `sign_out_deletes_the_row_and_clears_the_cookie`; `sign-in.spec.ts` (sign-out half)
+- AC5 session store -- `sessions.rs` (hash-only row, `idle_and_old_sessions_get_401_at_the_default_limits`, `the_session_limits_follow_their_settings`, `a_session_survives_a_control_plane_restart`); `control-plane/tests/grants.rs` `migrate_grants_the_application_login_the_sessions_table`; `web/e2e/durability.spec.ts` (session survives the Pod deletion)
+- AC6 NOTES -- `chart.test.mjs` `NOTES and README tell how to read the bootstrap credential without printing it`
+- Bad body -- `sign_in.rs` `malformed_sign_in_bodies_are_rejected_before_the_credential_check`
+- Support: `control-plane/tests/blackbox/{mod,auth,database}.rs` (bootstrap env, `serve_to_exit`, headers and bodies), `web/e2e/cluster.ts` (`servingControlPlane`, `bootstrapAdmin`), `.config/nextest.toml` (`sign_in` runs with the unit tests), `okteto.yaml` (`sign-in.spec.ts` in the e2e list). T8 still owns the Chromium flag in `playwright.config.ts`.
+
 **Acceptance Criteria:**
 
 **Given** a bootstrap admin credential supplied through Helm values / a referenced k8s Secret
@@ -128,6 +140,12 @@ context:
 - 2026-12-04 -- Unattended: kept the full spec (about 3,100 tokens, above the 1,600 target). Reason: the ACs come from `epics.md`, and a split changes story scope, which needs Correct Course. Risk: a long spec for the implementation agent; the Code Map keeps it navigable.
 - 2026-12-04 -- Unattended: no Open Questions. The rate-limit store, the source-address key and the default username are recorded under Decisions.
 - 2026-12-04 -- Unattended: plan approved (CHECKPOINT 1, "Approve and stop"). Status `ready-for-dev`. High risk: the next step is `bmad-testarch-atdd` with this spec path; Build resumes after it.
+- 2026-12-04 -- ATDD (change `vpnlvnwl`, `test(story-1.3)`): failing acceptance tests listed under Tasks. Contract details that the tests fix:
+  - Env names: `ARMOURY_BOOTSTRAP_ADMIN_{USERNAME,PASSWORD}`, `ARMOURY_SESSION_{IDLE_TIMEOUT,MAX_LIFETIME}` and `ARMOURY_SIGN_IN_{USERNAME_FAILURES,USERNAME_WINDOW,USERNAME_BLOCK,ADDRESS_ATTEMPTS,ADDRESS_WINDOW}`.
+  - `id_hash = sha256(<32 raw bytes>)`, which is the hex cookie decoded. `expires_at` = creation plus the maximum lifetime. The idle check uses `last_seen_at`.
+  - Error codes are `unauthenticated`, `invalid_credentials` and `too_many_attempts`. The web module `$lib/auth/session` exports `currentUser(fetch)`, which returns `User | null`. The layout `load` returns `{ user }`.
+- 2026-12-04 -- Unattended: a missing body field expects 422, not the 400 in the matrix. Reason: the generated rust-axum `Json` extractor (v7.27.0 template, checked) answers 422, and generated code must not change. An over-length field expects 400.
+- 2026-12-04 -- Unattended: the tests are real failing tests, not the stock `test.skip()` scaffolds. Reason: the team ATDD override requires that every test can fail and shows a failing result.
 
 ## Review Triage Log
 

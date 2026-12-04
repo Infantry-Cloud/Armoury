@@ -100,6 +100,15 @@ export function requireDisposableNamespace(): void {
 export const controlPlane = (): Workload =>
 	only(list<Workload>('deployments', CONTROL_PLANE), 'control-plane Deployment');
 
+// `okteto up` serves from a copy of the Deployment and scales the original to 0 replicas.
+export const servingControlPlane = (): Workload =>
+	only(
+		list<Workload>('deployments', CONTROL_PLANE).filter(
+			(workload) => (workload.spec.replicas ?? 1) > 0
+		),
+		'serving control-plane Deployment'
+	);
+
 export const statefulSet = (image: RegExp, what: string): Workload =>
 	only(
 		list<Workload>('statefulsets').filter((workload) =>
@@ -167,4 +176,16 @@ export function environment(container: Container): Record<string, string> {
 		else values[variable.name] = variable.value ?? '';
 	}
 	return values;
+}
+
+export const SESSION_COOKIE = 'armoury_session';
+
+// The bootstrap admin credential from the serving control plane, read as an operator would read it.
+export function bootstrapAdmin(): { username: string; password: string } {
+	const env = environment(armouryContainer(servingControlPlane()));
+	const username = env.ARMOURY_BOOTSTRAP_ADMIN_USERNAME;
+	const password = env.ARMOURY_BOOTSTRAP_ADMIN_PASSWORD;
+	if (!username || !password)
+		throw new Error('the control plane has no bootstrap admin credential');
+	return { username, password };
 }
