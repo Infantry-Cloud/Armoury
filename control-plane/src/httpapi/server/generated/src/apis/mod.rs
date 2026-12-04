@@ -1,6 +1,7 @@
 pub mod auth;
 pub mod health;
 pub mod instance;
+pub mod preferences;
 
 
 

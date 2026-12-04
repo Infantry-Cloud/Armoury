@@ -25,18 +25,18 @@
 </svelte:head>
 
 <main class="flex flex-col gap-4 p-6">
-	<h1 class="text-2xl font-semibold">Armoury</h1>
+	<h1 class="text-30 font-semibold">Armoury</h1>
 	{#if data.user}
 		<p>Signed in as <span class="font-medium">{data.user.username}</span> ({data.user.role})</p>
 		<button
 			type="button"
-			class="w-fit rounded-md border border-input px-4 py-2 font-medium"
+			class="w-fit rounded-sm border border-input px-4 py-2 font-medium"
 			onclick={leave}
 		>
 			Sign out
 		</button>
 		{#if error}
-			<p role="alert" class="text-sm text-destructive">{error}</p>
+			<p role="alert" class="text-14 text-destructive">{error}</p>
 		{/if}
 	{/if}
 </main>

@@ -6,6 +6,7 @@ mod health;
 mod httpapi;
 mod instance;
 mod postgres;
+mod preferences;
 
 use std::{
     net::SocketAddr,
@@ -80,7 +81,8 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
             postgres::compiled_schema_version(),
         ),
         air_gapped: instance::air_gapped_from_env()?,
-        auth: auth::Auth::new(auth_config, pool).context("OIDC client")?,
+        auth: auth::Auth::new(auth_config, pool.clone()).context("OIDC client")?,
+        preferences: preferences::Store::new(pool),
     };
     let policies = auth::rbac::Policies::generated().context("RBAC policy table")?;
     // TODO(Story 9.5): read the first `x-armoury-role-setting` from the settings.

@@ -6,6 +6,7 @@ src/apis/auth.rs
 src/apis/health.rs
 src/apis/instance.rs
 src/apis/mod.rs
+src/apis/preferences.rs
 src/header.rs
 src/lib.rs
 src/models.rs

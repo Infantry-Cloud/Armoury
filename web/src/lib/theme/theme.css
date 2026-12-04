@@ -1,0 +1,323 @@
+/* Armoury theme (DESIGN.md): every colour role for Light and Dark, the shadcn mapping, the type scale, radii, layout tokens and fonts. */
+/* NOTE: the only file in web/src that may hold hex values, font sizes, families or weights (guards.test.ts). */
+@import '@fontsource-variable/ibm-plex-sans/wght.css';
+@import '@fontsource-variable/ibm-plex-sans/wght-italic.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* Light (default): the unsuffixed DESIGN.md keys. */
+:root {
+	color-scheme: light;
+	--ink: #0b0f0c;
+	--ink-2: #171d19;
+	--ink-line: #252c27;
+	--side-text: #c9d0cb;
+	--side-muted: #8c968f;
+	--on-ink: #ffffff;
+	--lime: #c8f169;
+	--lime-hover: #b8e35a;
+	--lime-wash: #f1fadf;
+	--lime-ring: #dcefb4;
+	--forest: #1f3b33;
+	--forest-2: #2c5246;
+	--forest-3: #3b5c50;
+	--forest-wash: #e8efec;
+	--forest-ink: #1f3b33;
+	--sage: #a9bdb5;
+	--sage-hi: #dce7e2;
+	--on-forest: #ffffff;
+	--canvas: #ffffff;
+	--paper: #f5f6f3;
+	--chip: #eceeea;
+	--chip-hover: #e3e6e1;
+	--row-hover: #eef0eb;
+	--rule: #e6e8e3;
+	--text: #121814;
+	--text-2: #56615b;
+	--text-3: #5f6963;
+	--clay: #9a4a2e;
+	--clay-wash: #f8ede7;
+	--clay-dot: #c9765a;
+	--amber: #855a14;
+	--amber-dot: #d2a24c;
+	--slate: #4a5e6b;
+	--slate-dot: #8fa39a;
+	--field-border: #737d77;
+	--focus: #1f3b33;
+	--scroll-thumb: #848e88;
+	--scrim: #0b0f0c6b;
+	--sel-chip: #ffffff17;
+	--sprout-ring: #f1fadf99;
+	--shadow-far: #1218142e;
+	--shadow-near: #12181414;
+	--dq: #4e4a9c;
+	--dq-muted: #66637f;
+	--dq-wash: #ecebf5;
+}
+
+/* Dark: the -dark DESIGN.md keys under the same names; the app sets the class on <html>. */
+.dark {
+	color-scheme: dark;
+	--ink: #070a08;
+	--ink-2: #151c18;
+	--ink-line: #242d28;
+	--side-text: #c9d0cb;
+	--side-muted: #8c968f;
+	--on-ink: #eef3ef;
+	--lime: #c8f169;
+	--lime-hover: #b8e35a;
+	--lime-wash: #1c2618;
+	--lime-ring: #2c3b21;
+	--forest: #285443;
+	--forest-2: #5e9c82;
+	--forest-3: #33604f;
+	--forest-wash: #1b2b24;
+	--forest-ink: #8ccbab;
+	--sage: #b4d2c5;
+	--sage-hi: #dce9e3;
+	--on-forest: #eef3ef;
+	--canvas: #131a16;
+	--paper: #0f1512;
+	--chip: #1f2823;
+	--chip-hover: #29332d;
+	--row-hover: #151d19;
+	--rule: #27312b;
+	--text: #e2e8e4;
+	--text-2: #a8b3ac;
+	--text-3: #8e9a93;
+	--clay: #eba387;
+	--clay-wash: #2c1e18;
+	--clay-dot: #d9876a;
+	--amber: #e2bc72;
+	--amber-dot: #d8ae5e;
+	--slate: #a9bcc8;
+	--slate-dot: #7f948b;
+	--field-border: #748079;
+	--focus: #c8f169;
+	--scroll-thumb: #66736b;
+	--scrim: #0000009e;
+	--sel-chip: #ffffff14;
+	--sprout-ring: #1c261899;
+	--shadow-far: #0000008c;
+	--shadow-near: #00000059;
+	--dq: #a9a6e8;
+	--dq-muted: #9c9ab8;
+	--dq-wash: #23233a;
+}
+
+/* The DESIGN.md "shadcn mapping"; repeated on .dark so that it resolves against the dark roles. */
+:root,
+.dark {
+	--background: var(--canvas);
+	--card: var(--canvas);
+	--popover: var(--canvas);
+	--foreground: var(--text);
+	--card-foreground: var(--text);
+	--popover-foreground: var(--text);
+	--primary: var(--lime);
+	--primary-foreground: var(--ink);
+	--secondary: var(--chip);
+	--secondary-foreground: var(--text);
+	--muted: var(--chip);
+	--muted-foreground: var(--text-2);
+	--accent: var(--row-hover);
+	--accent-foreground: var(--text);
+	--destructive: var(--clay);
+	--border: var(--rule);
+	--input: var(--field-border);
+	--ring: var(--focus);
+	--chart-1: var(--forest-ink);
+	--chart-2: var(--forest-2);
+	--chart-3: var(--slate-dot);
+	--sidebar: var(--ink);
+	--sidebar-foreground: var(--side-text);
+	--sidebar-primary: var(--lime);
+	--sidebar-primary-foreground: var(--ink);
+	--sidebar-accent: var(--ink-2);
+	--sidebar-border: var(--ink-line);
+	--sidebar-ring: var(--lime);
+}
+
+@theme inline {
+	--color-*: initial;
+	--color-ink: var(--ink);
+	--color-ink-2: var(--ink-2);
+	--color-ink-line: var(--ink-line);
+	--color-side-text: var(--side-text);
+	--color-side-muted: var(--side-muted);
+	--color-on-ink: var(--on-ink);
+	--color-lime: var(--lime);
+	--color-lime-hover: var(--lime-hover);
+	--color-lime-wash: var(--lime-wash);
+	--color-lime-ring: var(--lime-ring);
+	--color-forest: var(--forest);
+	--color-forest-2: var(--forest-2);
+	--color-forest-3: var(--forest-3);
+	--color-forest-wash: var(--forest-wash);
+	--color-forest-ink: var(--forest-ink);
+	--color-sage: var(--sage);
+	--color-sage-hi: var(--sage-hi);
+	--color-on-forest: var(--on-forest);
+	--color-canvas: var(--canvas);
+	--color-paper: var(--paper);
+	--color-chip: var(--chip);
+	--color-chip-hover: var(--chip-hover);
+	--color-row-hover: var(--row-hover);
+	--color-rule: var(--rule);
+	--color-text: var(--text);
+	--color-text-2: var(--text-2);
+	--color-text-3: var(--text-3);
+	--color-clay: var(--clay);
+	--color-clay-wash: var(--clay-wash);
+	--color-clay-dot: var(--clay-dot);
+	--color-amber: var(--amber);
+	--color-amber-dot: var(--amber-dot);
+	--color-slate: var(--slate);
+	--color-slate-dot: var(--slate-dot);
+	--color-field-border: var(--field-border);
+	--color-focus: var(--focus);
+	--color-scroll-thumb: var(--scroll-thumb);
+	--color-scrim: var(--scrim);
+	--color-sel-chip: var(--sel-chip);
+	--color-sprout-ring: var(--sprout-ring);
+	--color-shadow-far: var(--shadow-far);
+	--color-shadow-near: var(--shadow-near);
+	--color-dq: var(--dq);
+	--color-dq-muted: var(--dq-muted);
+	--color-dq-wash: var(--dq-wash);
+	--color-background: var(--background);
+	--color-card: var(--card);
+	--color-popover: var(--popover);
+	--color-foreground: var(--foreground);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-chart-1: var(--chart-1);
+	--color-chart-2: var(--chart-2);
+	--color-chart-3: var(--chart-3);
+	--color-sidebar: var(--sidebar);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar-primary: var(--sidebar-primary);
+	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-border: var(--sidebar-border);
+	--color-sidebar-ring: var(--sidebar-ring);
+}
+
+@theme {
+	--font-*: initial;
+	--font-sans: 'IBM Plex Sans Variable', system-ui, sans-serif;
+	--font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+	--font-weight-*: initial;
+	--font-weight-normal: 400;
+	--font-weight-medium: 500;
+	--font-weight-semibold: 600;
+
+	/* The nine sizes only, in rem so that they follow the user's text size; line heights from the DESIGN.md roles. */
+	--text-*: initial;
+	--text-12: 0.75rem;
+	--text-12--line-height: 1.75;
+	--text-13: 0.8125rem;
+	--text-13--line-height: 1.45;
+	--text-14: 0.875rem;
+	--text-14--line-height: 1.4;
+	--text-15: 0.9375rem;
+	--text-15--line-height: 1.55;
+	--text-17: 1.0625rem;
+	--text-17--line-height: 1.3;
+	--text-20: 1.25rem;
+	--text-20--line-height: 1.25;
+	--text-24: 1.5rem;
+	--text-24--line-height: 1.2;
+	--text-30: 1.875rem;
+	--text-30--line-height: 1.12;
+	--text-40: 2.5rem;
+	--text-40--line-height: 1;
+
+	/* `--radius` is DESIGN.md `rounded.DEFAULT`: the bare `rounded` class and shadcn's radius. */
+	--radius-*: initial;
+	--radius: 4px;
+	--radius-xs: 3px;
+	--radius-sm: 4px;
+	--radius-md: 6px;
+	--radius-lg: 10px;
+	--radius-pill: 999px;
+	--radius-full: 9999px;
+
+	/* DESIGN.md layout tokens; Tailwind's 4-based scale stays for spacing inside components. */
+	--spacing-sidebar-width: 252px;
+	--spacing-list-width: 376px;
+	--spacing-list-width-issues: 500px;
+	--spacing-list-width-reports: 420px;
+	--spacing-list-gutter: 32px;
+	--spacing-detail-cell-x: 34px;
+	--spacing-detail-cell-y: 30px;
+	--spacing-row-y: 17px;
+	--spacing-row-y-issues: 14px;
+	--spacing-row-y-summary: 12px;
+	--spacing-nav-item-height: 54px;
+	--spacing-tab-height: 64px;
+	--spacing-button-height: 42px;
+	--spacing-button-height-sm: 32px;
+	--spacing-button-height-wide: 54px;
+	--spacing-field-height: 42px;
+	--spacing-query-height: 44px;
+	--spacing-pager-button: 32px;
+	--spacing-table-cell-y: 12px;
+}
+
+/* The 22px Bold Italic wordmark: the one size outside the nine, used only in the sidebar head. */
+@utility wordmark {
+	font-family: var(--font-sans);
+	font-size: 1.375rem;
+	font-style: italic;
+	font-weight: 700;
+	line-height: 1;
+	letter-spacing: -0.03em;
+}
+
+@layer base {
+	* {
+		border-color: var(--border);
+		outline-color: var(--ring);
+	}
+	/* tabular-nums once on html covers every data role. */
+	html {
+		font-family: var(--font-sans);
+		font-variant-numeric: tabular-nums;
+		/* Plex Mono ships 400 only: never a synthesised bold or slant. */
+		font-synthesis: none;
+	}
+	/* The body role: 15px, so text without a size class is one of the nine. */
+	body {
+		background-color: var(--canvas);
+		color: var(--text);
+		font-size: var(--text-15);
+		line-height: var(--text-15--line-height);
+	}
+	/* Preflight dims placeholders to half the text colour, below AA; text-3 holds 4.9:1 or more. */
+	::placeholder {
+		color: var(--text-3);
+	}
+	::selection {
+		background-color: var(--lime);
+		color: var(--ink);
+	}
+	:focus-visible {
+		outline: 2px solid var(--focus);
+		outline-offset: 2px;
+	}
+}

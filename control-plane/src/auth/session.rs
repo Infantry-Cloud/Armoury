@@ -94,18 +94,18 @@ pub async fn create(
     transaction.commit().await
 }
 
-/// The username and role of a live session, which now counts as used; `None` when it is
-/// unknown, idle for longer than the idle timeout, or past its maximum lifetime.
+/// The user ID, username and role of a live session, which now counts as used; `None` when it
+/// is unknown, idle for longer than the idle timeout, or past its maximum lifetime.
 pub async fn touch(
     pool: &PgPool,
     id: IdHash,
     lifetimes: Lifetimes,
-) -> sqlx::Result<Option<(String, String)>> {
+) -> sqlx::Result<Option<(String, String, String)>> {
     sqlx::query_as(
         "UPDATE public.sessions SET last_seen_at = now() \
          WHERE id_hash = $1 AND expires_at > now() \
          AND last_seen_at > now() - make_interval(secs => $2) \
-         RETURNING username, role",
+         RETURNING user_id, username, role",
     )
     .bind(id.0.as_slice())
     .bind(lifetimes.idle_timeout.as_secs_f64())

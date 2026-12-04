@@ -254,6 +254,7 @@ impl Auth {
             set_cookie,
             claims: Claims {
                 id,
+                user_id: BOOTSTRAP_ADMIN_ID.to_owned(),
                 username: username.to_owned(),
                 role: Role::Admin,
             },
@@ -316,8 +317,8 @@ impl Auth {
     pub async fn session(&self, cookie: &str) -> Option<Claims> {
         let id = SessionId::parse(cookie)?.hash();
         match session::touch(&self.pool, id, self.config.lifetimes).await {
-            Ok(Some((username, role))) => {
-                let claims = Claims::new(id, username, &role);
+            Ok(Some((user_id, username, role))) => {
+                let claims = Claims::new(id, user_id, username, &role);
                 if claims.is_none() {
                     tracing::error!(
                         role,

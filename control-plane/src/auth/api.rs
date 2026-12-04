@@ -23,15 +23,27 @@ use crate::httpapi::{Api, error_body};
 #[derive(Clone, Debug)]
 pub struct Claims {
     pub(super) id: session::IdHash,
+    /// `<issuer>#<sub>`, or the fixed bootstrap admin ID; keys the user's own rows.
+    pub user_id: String,
     pub username: String,
     pub role: models::Role,
 }
 
 impl Claims {
     /// `None` for a role that the contract does not know.
-    pub(super) fn new(id: session::IdHash, username: String, role: &str) -> Option<Self> {
+    pub(super) fn new(
+        id: session::IdHash,
+        user_id: String,
+        username: String,
+        role: &str,
+    ) -> Option<Self> {
         let role = role.parse().ok()?;
-        Some(Self { id, username, role })
+        Some(Self {
+            id,
+            user_id,
+            username,
+            role,
+        })
     }
 }
 

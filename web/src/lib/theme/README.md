@@ -1,3 +1,6 @@
 # Theme
 
-Light (default) and Dark token maps onto the shadcn CSS variables, and the self-hosted fonts (Story 1.5).
+`theme.css` holds every DESIGN.md token: Light in `:root`, Dark in `.dark`, the shadcn mapping, the
+nine type sizes, radii, layout tokens and the bundled IBM Plex fonts. `preferences.ts` loads, saves
+and applies the per-user theme. The tests here check the tokens against DESIGN.md, the WCAG
+contrast pairs and the banned patterns in `web/src`.

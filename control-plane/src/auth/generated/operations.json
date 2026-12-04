@@ -55,6 +55,24 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/me/preferences",
+    "operation_id": "getMyPreferences",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/me/preferences",
+    "operation_id": "updateMyPreferences",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/auth/config",
     "operation_id": "getAuthConfig",
     "role": "auditor",

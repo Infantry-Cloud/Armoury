@@ -148,6 +148,57 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/me/preferences:
+    get:
+      operationId: getMyPreferences
+      x-armoury-role: auditor
+      tags:
+        - preferences
+      summary: Report the preferences of the signed-in user (defaults when none are saved)
+      responses:
+        '200':
+          description: The preferences; a user who never saved any gets Light and shortcuts on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: updateMyPreferences
+      x-armoury-role: auditor
+      tags:
+        - preferences
+      summary: Replace the preferences of the signed-in user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Preferences'
+      responses:
+        '200':
+          description: The stored preferences.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+        '400':
+          description: The body is not a valid preferences object (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/auth/config:
     get:
       operationId: getAuthConfig
@@ -296,6 +347,23 @@ components:
         - admin
         - analyst
         - auditor
+    Theme:
+      type: string
+      enum:
+        - light
+        - dark
+    Preferences:
+      description: The per-user preferences; each user reads and writes only their own.
+      type: object
+      required:
+        - theme
+        - single_key_shortcuts
+      properties:
+        theme:
+          $ref: '#/components/schemas/Theme'
+        single_key_shortcuts:
+          description: True when single-key shortcuts work outside text fields.
+          type: boolean
     Health:
       type: object
       required:

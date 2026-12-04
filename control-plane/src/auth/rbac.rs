@@ -415,7 +415,13 @@ mod tests {
     fn the_caller_takes_the_role_of_its_session_and_a_bearer_request_is_never_a_user() {
         let id = super::super::session::SessionId::generate().unwrap().hash();
         for role in [Role::Admin, Role::Analyst, Role::Auditor] {
-            let claims = Claims::new(id, "ana".to_owned(), &role.to_string()).unwrap();
+            let claims = Claims::new(
+                id,
+                "test#ana".to_owned(),
+                "ana".to_owned(),
+                &role.to_string(),
+            )
+            .unwrap();
             assert_eq!(caller_of(false, Some(&claims)), Caller::User(role));
             assert_eq!(caller_of(true, Some(&claims)), Caller::UnverifiedCiToken);
         }

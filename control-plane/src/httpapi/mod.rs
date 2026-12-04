@@ -27,6 +27,7 @@ use crate::{
         rbac::{self, Policies, Rbac, RoleSettings},
     },
     health::Readiness,
+    preferences,
 };
 
 /// The password sign-in (`createSession`); it and the OIDC start count against the address limit.
@@ -45,6 +46,7 @@ pub struct Api {
     pub readiness: Readiness,
     pub air_gapped: bool,
     pub auth: Auth,
+    pub preferences: preferences::Store,
 }
 
 #[async_trait]

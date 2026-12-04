@@ -78,9 +78,12 @@ async fn migrate_grants_the_application_login_the_queue_and_graph(superuser: PgP
     Ok(())
 }
 
-/// Story 1.3: the control plane creates, reads, touches and deletes sessions as the application login.
+/// Stories 1.3 and 1.5: the control plane reads and writes sessions and user preferences as the
+/// application login; both tables are marked as operational data, not evidence.
 #[sqlx::test(migrations = false)]
-async fn migrate_grants_the_application_login_the_sessions_table(superuser: PgPool) -> TestResult {
+async fn migrate_grants_the_application_login_the_operational_tables(
+    superuser: PgPool,
+) -> TestResult {
     let database = Database::create(&superuser, "sessions", Missing::Nothing).await?;
     let store = S3Stub::start(true)?;
     let run = database
@@ -89,24 +92,25 @@ async fn migrate_grants_the_application_login_the_sessions_table(superuser: PgPo
     assert_eq!(run.code, Some(0), "migrate:\n{}", run.output);
 
     let mut app = database.application().await?;
-    for privilege in ["SELECT", "INSERT", "UPDATE", "DELETE"] {
-        let held: bool = query_scalar("SELECT has_table_privilege('public.sessions', $1)")
-            .bind(privilege)
-            .fetch_one(&mut app)
-            .await?;
+    for table in ["public.sessions", "public.user_preferences"] {
+        for privilege in ["SELECT", "INSERT", "UPDATE", "DELETE"] {
+            let held: bool = query_scalar("SELECT has_table_privilege($1, $2)")
+                .bind(table)
+                .bind(privilege)
+                .fetch_one(&mut app)
+                .await?;
+            assert!(held, "the application login has {privilege} on {table}");
+        }
+        let comment: Option<String> =
+            query_scalar("SELECT obj_description($1::regclass, 'pg_class')")
+                .bind(table)
+                .fetch_one(&mut app)
+                .await?;
         assert!(
-            held,
-            "the application login has {privilege} on public.sessions"
+            comment.is_some_and(|text| text.contains("operational, not evidence")),
+            "{table} is marked as operational data"
         );
     }
-    let comment: Option<String> =
-        query_scalar("SELECT obj_description('public.sessions'::regclass, 'pg_class')")
-            .fetch_one(&mut app)
-            .await?;
-    assert!(
-        comment.is_some_and(|text| text.contains("operational, not evidence")),
-        "public.sessions is marked as operational data"
-    );
     Ok(())
 }
 

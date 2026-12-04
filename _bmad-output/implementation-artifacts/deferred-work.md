@@ -119,3 +119,16 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-4-declarative-oidc-sign-in-and-role-based-access.md`
   summary: CodeQL is red on `develop` with 25 results, so the Epic 1 end (green `codeql`) is blocked. Fix them in the next change (story-lifecycle.md "Gate and CI") (high).
   evidence: Run 47274170333 (`528e5d45`) and run 47256716795 (`1d20f5b8`, Story 1.3) fail in `mise run ci:codeql`. Results: `rust/hard-coded-cryptographic-value` at `control-plane/src/auth/api.rs:160`, `auth/mod.rs:355,373-377,382,384-387` and `httpapi/tests.rs:39`; `rust/cleartext-logging` at `auth/mod.rs:390`, `tests/blackbox/mod.rs:320`, `tests/blackbox/auth.rs:98,99` and `tests/oidc_sessions.rs:69,72,83,91,98,128,159`; `rust/weak-sensitive-data-hashing` at `auth/mod.rs:167`. Fix each real result, or dismiss a false result with a reasoned `query-filters` entry in `.github/codeql/codeql-config.yml`.
+
+## Deferred from: code review of spec-1-5-design-tokens-and-the-light-and-dark-themes.md (2026-12-04)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-5-design-tokens-and-the-light-and-dark-themes.md`
+  summary: The shadcn variables outside the DESIGN.md mapping table (`--sidebar-accent-foreground`, `--destructive-foreground`, `--chart-4`, `--chart-5`) are undefined, so stock shadcn-svelte primitives that use them get no colour; decide their roles when Story 1.6 installs the sidebar (low).
+  evidence: `web/src/lib/theme/theme.css` resets `--color-*` and maps only the table rows; DESIGN.md says unlisted shadcn tokens "inherit", which no longer has a value to inherit.
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-5-design-tokens-and-the-light-and-dark-themes.md`
+  summary: The `mise run dev` container runs `cargo watch` without `armoury migrate` and serves the web build baked into the image, so a new migration or a web change needs a manual step until the next `okteto up --deploy` (medium).
+  evidence: Story 1.5 verification needed `armoury migrate` and a copy of `web/build` into the dev container (spec Change Log); `okteto.yaml` `dev.control-plane.command` runs only `cargo run`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-5-design-tokens-and-the-light-and-dark-themes.md`
+  summary: The AGENTS.md layout lists `control-plane/src/{postgres,blob,health,instance}/` and not the new `preferences/` capability (low).
+  evidence: Story 1.5 adds `control-plane/src/preferences/mod.rs`; agent-context files change only with Daniel's agreement.
+

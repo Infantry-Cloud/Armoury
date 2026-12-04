@@ -39,12 +39,17 @@ impl Store {
 
     /// A live session row for `role`, as a sign-in would store it; returns the cookie value.
     pub async fn session_for(&self, role: &str) -> TestResult<String> {
+        self.session_as(role, &format!("test#{role}")).await
+    }
+
+    /// A live session row of the user `user_id` with `role`; returns the cookie value.
+    pub async fn session_as(&self, role: &str, user_id: &str) -> TestResult<String> {
         let cookie = format!("{}{}", secret(), secret());
         let statement = "INSERT INTO public.sessions (id_hash, user_id, username, role, expires_at) \
              VALUES (sha256(decode($1, 'hex')), $2, $3, $4, now() + interval '1 hour')";
         sql(statement)
             .bind(&cookie)
-            .bind(format!("test#{role}"))
+            .bind(user_id)
             .bind(format!("{role}-user"))
             .bind(role)
             .execute(&mut self.sql().await?)
