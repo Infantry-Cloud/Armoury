@@ -1185,7 +1185,7 @@
         "story:1:1.3"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "ad74d467-d4a2-4f35-b12f-11a1d7463bf4",
@@ -6328,6 +6328,160 @@
           "id": "dc4a909d-9b86-4881-bbe5-ff80433dc806"
         }
       ]
+    },
+    {
+      "key": "task:story:1:1.4:t1",
+      "kind": "task",
+      "title": "Task T1: Role extensions, OIDC and auth-config operations in the API contract",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-4-declarative-oidc-sign-in-and-role-based-access.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:1:1.4",
+      "after": [],
+      "done_when": "Story 1.4 AC-1, AC-2, AC-4, AC-5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "9f286da0-ff85-471c-97d1-49f5eb2cb188",
+        "identifier": "INF-142",
+        "url": "https://linear.app/infantry-cloud/issue/INF-142"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1"
+    },
+    {
+      "key": "task:story:1:1.4:t2",
+      "kind": "task",
+      "title": "Task T2: RBAC policies, caller resolution and the route test",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-4-declarative-oidc-sign-in-and-role-based-access.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:1:1.4",
+      "after": [],
+      "done_when": "Story 1.4 AC-4 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "0981b435-8dbc-4815-bd21-8b44b25168e2",
+        "identifier": "INF-143",
+        "url": "https://linear.app/infantry-cloud/issue/INF-143"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1"
+    },
+    {
+      "key": "task:story:1:1.4:t3",
+      "kind": "task",
+      "title": "Task T3: OIDC code flow, role mapping, auth config and wiring",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-4-declarative-oidc-sign-in-and-role-based-access.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:1:1.4",
+      "after": [],
+      "done_when": "Story 1.4 AC-1, AC-3, AC-5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "e72206cb-704f-4206-a035-325b05873b03",
+        "identifier": "INF-144",
+        "url": "https://linear.app/infantry-cloud/issue/INF-144"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1"
+    },
+    {
+      "key": "task:story:1:1.4:t4",
+      "kind": "task",
+      "title": "Task T4: Database tests with a fake IdP",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-4-declarative-oidc-sign-in-and-role-based-access.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:1:1.4",
+      "after": [],
+      "done_when": "Story 1.4 AC-1, AC-3, AC-4, AC-5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "ceb5c1b2-e150-4264-b702-b3a3899a89e0",
+        "identifier": "INF-145",
+        "url": "https://linear.app/infantry-cloud/issue/INF-145"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1"
+    },
+    {
+      "key": "task:story:1:1.4:t5",
+      "kind": "task",
+      "title": "Task T5: Chart values and Secret for OIDC",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-4-declarative-oidc-sign-in-and-role-based-access.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:1:1.4",
+      "after": [],
+      "done_when": "Story 1.4 AC-1, AC-2 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "74de27df-d412-4fdb-a80d-1e5180251998",
+        "identifier": "INF-146",
+        "url": "https://linear.app/infantry-cloud/issue/INF-146"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1"
+    },
+    {
+      "key": "task:story:1:1.4:t6",
+      "kind": "task",
+      "title": "Task T6: SSO link and OIDC error messages on the sign-in page",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-4-declarative-oidc-sign-in-and-role-based-access.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:1:1.4",
+      "after": [],
+      "done_when": "Story 1.4 AC-1, AC-2 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "f1c90817-daa0-4102-a0fe-55383fa89a6c",
+        "identifier": "INF-147",
+        "url": "https://linear.app/infantry-cloud/issue/INF-147"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1"
+    },
+    {
+      "key": "task:story:1:1.4:t7",
+      "kind": "task",
+      "title": "Task T7: Sign-in end-to-end tests for the default install",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-4-declarative-oidc-sign-in-and-role-based-access.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:1:1.4",
+      "after": [],
+      "done_when": "Story 1.4 AC-2, AC-5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "b79dea8d-c52c-4e64-ac16-fe9baa2911c0",
+        "identifier": "INF-148",
+        "url": "https://linear.app/infantry-cloud/issue/INF-148"
+      },
+      "evidence": null,
+      "milestone_key": "epic:1"
     }
   ],
   "workspace": {
