@@ -1619,7 +1619,7 @@
       },
       "parent_key": "epic:2",
       "after": [],
-      "done_when": "Approved contract delivered; accepted by independent Code Review",
+      "done_when": "Closed under story-lifecycle.md: review complete and CI ci-gate green",
       "local_status": "backlog",
       "publication": "published",
       "remote": {
@@ -1635,6 +1635,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "38d7ddaa-b098-47bf-92ed-1ea57d678bcf"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.1:changed:scp-2026-12-04-epic-1-retro",
+          "kind": "comment",
+          "publication": "published",
+          "id": "90b72d27-3c71-41d5-98e7-677e87434a52"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -1642,11 +1648,11 @@
         "title": "Story 2.1: Tamper-evident evidence ledger",
         "parent_id": "5e076a6d-98de-49e1-86a9-5365b2b256a9",
         "milestone_id": "d9ad13aa-3a1b-4faa-9478-2e431ae2666c",
-        "block_digest": "sha256:7dec54657da9b54a",
-        "at": "2026-11-08T13:30:04+00:00",
+        "block_digest": "sha256:1d83bcb9fcae4342",
+        "at": "2026-12-04T18:11:52+00:00",
         "source_id": "2.1",
         "source_title": "Tamper-evident evidence ledger",
-        "source_digest": "sha256:2b0666730e6c94a6"
+        "source_digest": "sha256:2262f99d0f4be77d"
       }
     },
     {

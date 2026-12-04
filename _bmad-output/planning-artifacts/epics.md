@@ -699,6 +699,13 @@ So that nothing Armoury later claims about scans, feeds or decisions can be sile
 **When** a capability records it
 **Then** it is a new superseding entry referencing the original; the original stays readable.
 
+**Given** the bundled object store (SeaweedFS `weed mini`) that holds the evidence content
+**When** the chart installs or upgrades it, in every mode (air-gapped or not)
+**Then** an ingress NetworkPolicy on the SeaweedFS Pod admits only the control-plane Pods and the migration Job, and only on the S3 port (8333) (retro S1)
+**And** the SeaweedFS ports that Armoury does not use (filer 8888, WebDAV 7333, master, volume, admin) are turned off or bound to loopback where `weed mini` allows it; the chart README lists each port that stays open and the reason
+**And** an e2e test runs a probe Pod without the control-plane labels and proves that it cannot read a stored object through ports 8333, 8888 or 7333, while the control plane still reads and writes through S3
+**And** the chart README states that this policy needs a CNI that enforces NetworkPolicy.
+
 **Given** ledger, history and operational data share Postgres
 **When** the health endpoint is called
 **Then** it reports ledger and history size and database volume headroom — for bundled Postgres, the size of its PersistentVolumeClaim (the control plane gets read access to that one PVC only) minus `pg_database_size`, an approximation that ignores WAL and file-system overhead (`ponytail:` note; upgrade path a sidecar in the database pod); for external Postgres, size against a configurable budget — with a warning threshold (default 80 % used) (R9)
