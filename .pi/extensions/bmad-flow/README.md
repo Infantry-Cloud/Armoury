@@ -19,8 +19,18 @@ repository root. Do not run `pi install` for this extension: the recipe launch r
 | --- | --- |
 | `/bmad-loop` | Starts the next stage in a new session. When that stage is complete, it starts the next one. |
 | `/bmad-next` | Shows the next stage, its model and its kickoff message. It starts nothing. |
-| `/bmad-status` | Shows the BMAD modules, the loop state and the next stage. |
+| `/bmad-status` | Shows or hides the loop panel while the loop is off. One line names the loop state, the next stage and the modules. |
 | `/bmad-stop` | Stops the loop. The current session continues. |
+
+## What the UI shows
+
+- The footer status is always visible: `◆ BMAD 1.9 close · 2/12` while the loop runs (story,
+  stage, launches), `◇ BMAD off · next 1.9 close` when it is off.
+- While the loop runs, a panel above the editor shows the loop state, the epic progress, the story
+  title and risk, the stages (`✓` done, `●` current, `▷` next, `○` later), the model, the launch and
+  continue-message counts, the stage start time, and whether this session runs the stage.
+- The terminal title is `π - ▶ BMAD 1.9 close - <project>` while the loop runs, and the stage
+  session shows `BMAD 1.9 close: working` while the agent works.
 
 ## Stages
 

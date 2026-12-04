@@ -45,6 +45,8 @@ export interface StoryState {
   /** Project-relative path of the Build spec, whether or not the file exists. */
   specPath: string;
   specStatus?: string;
+  /** The spec `title`, for example "Story 1.9: Banned-pattern guards". */
+  title?: string;
   highRisk: boolean;
   atddDone: boolean;
   codeReview?: string;
@@ -63,5 +65,7 @@ export interface LoopState {
   kickoffPending?: boolean;
   launches: number;
   nudges?: number;
+  /** When the current stage session was started (ISO time). */
+  startedAt?: string;
   updatedAt: string;
 }

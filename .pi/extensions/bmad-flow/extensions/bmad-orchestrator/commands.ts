@@ -5,7 +5,7 @@ import { launchStage, readLoopState, stopLoop } from "./loop.ts";
 import { resolvePreset } from "./policy.ts";
 import { decideNextStep } from "./router.ts";
 import type { FlowConfig, NextStep } from "./types.ts";
-import { describeStep, refreshBmadUi } from "./ui.ts";
+import { type LoopView, type PanelState, applyLoopUi, describeStep, projectName, shownStage } from "./ui.ts";
 
 /** The next step from the project files, or undefined (with a message) when the project cannot be read. */
 export function readNextStep(cwd: string, ctx: Ctx): { step: NextStep; config: FlowConfig } | undefined {
@@ -22,6 +22,23 @@ export function readNextStep(cwd: string, ctx: Ctx): { step: NextStep; config: F
   }
 }
 
+/** Reads the loop state and the next step, then shows them in the Pi UI. */
+export function showLoop(ctx: Ctx, cwd: string, panel: PanelState, next = readNextStep(cwd, ctx)): void {
+  if (!next) return;
+  const loop = readLoopState(cwd);
+  const stage = shownStage(loop, next.step);
+  const view: LoopView = {
+    loop,
+    step: next.step,
+    stories: detectStoryStates(cwd, next.config),
+    config: next.config,
+    model: stage ? resolvePreset(cwd, stage).model : "none",
+    thisSession: loop.active && loop.sessionFile === ctx.sessionManager.getSessionFile(),
+    project: projectName(cwd),
+  };
+  applyLoopUi(ctx, view, panel);
+}
+
 function describePlan(cwd: string, step: NextStep): string[] {
   if (step.kind === "stop") return [`Next: none. ${step.reason}`];
   const preset = resolvePreset(cwd, step.stage);
@@ -33,21 +50,19 @@ function describePlan(cwd: string, step: NextStep): string[] {
   ];
 }
 
-export function registerBmadCommands(pi: Pi, cwd: string): void {
+export function registerBmadCommands(pi: Pi, cwd: string, panel: PanelState): void {
   pi.registerCommand("bmad-status", {
-    description: "Show the BMAD modules, the loop state and the next stage",
+    description: "Show or hide the BMAD loop panel: the loop state, the story, its stages and the next stage",
     handler: async (_args, ctx) => {
-      const install = detectBmadInstall(cwd);
-      const loop = readLoopState(cwd);
-      ctx.ui.notify(`BMAD installed: ${install.installed ? "yes" : "no"}. Modules: ${install.modules.join(", ") || "none"}.`, "info");
-      ctx.ui.notify(
-        loop.active ? `Loop: on (story ${loop.storyKey}, stage ${loop.stage}, launch ${loop.launches}).` : "Loop: off.",
-        "info",
-      );
       const next = readNextStep(cwd, ctx);
       if (!next) return;
-      for (const line of describePlan(cwd, next.step)) ctx.ui.notify(line, "info");
-      refreshBmadUi(ctx, next.step, loop);
+      const loop = readLoopState(cwd);
+      // While the loop runs, the panel always shows; the command pins it for the time the loop is off.
+      panel.pinned = loop.active || !panel.pinned;
+      showLoop(ctx, cwd, panel, next);
+      const modules = detectBmadInstall(cwd).modules.join(", ") || "none";
+      const state = loop.active ? `on (story ${loop.storyKey}, stage ${loop.stage})` : "off";
+      ctx.ui.notify(`BMAD loop ${state}. Next: ${describeStep(next.step)}. Modules: ${modules}.`, "info");
     },
   });
 
@@ -57,7 +72,7 @@ export function registerBmadCommands(pi: Pi, cwd: string): void {
       const next = readNextStep(cwd, ctx);
       if (!next) return;
       for (const line of describePlan(cwd, next.step)) ctx.ui.notify(line, "info");
-      refreshBmadUi(ctx, next.step, readLoopState(cwd));
+      showLoop(ctx, cwd, panel, next);
     },
   });
 
@@ -68,7 +83,8 @@ export function registerBmadCommands(pi: Pi, cwd: string): void {
       if (!next) return;
       const { step, config } = next;
       if (step.kind === "stop") {
-        refreshBmadUi(ctx, step, stopLoop(cwd));
+        stopLoop(cwd);
+        showLoop(ctx, cwd, panel, next);
         ctx.ui.notify(`BMAD loop stopped. ${step.reason}`, "info");
         return;
       }
@@ -76,13 +92,15 @@ export function registerBmadCommands(pi: Pi, cwd: string): void {
       const prior = readLoopState(cwd);
       const priorEpic = prior.storyKey?.match(/^(\d+)-/)?.[1];
       if (config.stopAtEpicEnd && prior.active && priorEpic && priorEpic !== step.story.epic) {
-        refreshBmadUi(ctx, step, stopLoop(cwd));
+        stopLoop(cwd);
+        showLoop(ctx, cwd, panel, next);
         ctx.ui.notify(`BMAD loop stopped: epic ${priorEpic} is complete. Move main (jj-vcs.md "Epic end"), then run /bmad-loop for epic ${step.story.epic}.`, "info");
         return;
       }
       const launches = prior.storyKey === step.story.key ? prior.launches + 1 : 1;
       if (launches > config.maxLaunchesPerStory) {
-        refreshBmadUi(ctx, step, stopLoop(cwd));
+        stopLoop(cwd);
+        showLoop(ctx, cwd, panel, next);
         ctx.ui.notify(
           `BMAD loop stopped: story ${step.story.id} had ${config.maxLaunchesPerStory} stage sessions. Examine ${step.story.specPath}, then run /bmad-loop.`,
           "warning",
@@ -96,9 +114,9 @@ export function registerBmadCommands(pi: Pi, cwd: string): void {
   pi.registerCommand("bmad-stop", {
     description: "Stop the BMAD loop after the current stage; the current session continues",
     handler: async (_args, ctx) => {
-      const loop = stopLoop(cwd);
+      stopLoop(cwd);
       const next = readNextStep(cwd, ctx);
-      if (next) refreshBmadUi(ctx, next.step, loop);
+      if (next) showLoop(ctx, cwd, panel, next);
       ctx.ui.notify(`BMAD loop stopped. Next would be: ${next ? describeStep(next.step) : "unknown"}.`, "info");
     },
   });

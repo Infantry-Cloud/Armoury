@@ -87,6 +87,7 @@ export function detectStoryStates(cwd: string, config: FlowConfig): StoryState[]
       sprintStatus: sprint.developmentStatus[key],
       specPath: relative(cwd, specFile),
       specStatus: existsSync(specFile) ? (fields.status ?? "draft") : undefined,
+      title: fields.title,
       highRisk: config.highRiskStories.includes(id) || fields.risk === "high",
       atddDone: existsSync(join(paths.teaArtifactsDir, `atdd-checklist-${key}.md`)),
       codeReview: fields.code_review,

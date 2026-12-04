@@ -7,11 +7,23 @@ export interface ModelRef {
   id: string;
 }
 
+/** The theme colours that this extension uses (docs/extensions.md, "Theme Colors"). */
+export type Colour = "accent" | "success" | "error" | "warning" | "muted" | "dim";
+
+export interface Theme {
+  fg(colour: Colour, text: string): string;
+  bold(text: string): string;
+}
+
 export interface Ctx {
   hasUI: boolean;
   ui: {
     notify(message: string, level?: "info" | "warning" | "error"): void;
     setStatus(key: string, text: string | undefined): void;
+    setWidget(key: string, lines: string[] | undefined): void;
+    setTitle(title: string): void;
+    setWorkingMessage(message?: string): void;
+    theme?: Theme;
   };
   model?: ModelRef;
   modelRegistry: { getAvailable(): ModelRef[] | Promise<ModelRef[]> };

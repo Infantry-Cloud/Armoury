@@ -1,7 +1,7 @@
 // BMAD stage loop for Pi: runs each stage of _bmad/custom/story-lifecycle.md in its own session and model.
 // Fork of pi-bmad-flow 0.1.6 (MIT); see ../../README.md for what changed.
 import process from "node:process";
-import { registerBmadCommands, readNextStep } from "./commands.ts";
+import { readNextStep, registerBmadCommands, showLoop } from "./commands.ts";
 import { loadFlowConfig } from "./detector.ts";
 import { detectBmadInstall } from "./detector.ts";
 import type { Ctx } from "./host.ts";
@@ -9,7 +9,7 @@ import type { Pi } from "./host.ts";
 import { readLoopState, stopLoop, writeLoopState } from "./loop.ts";
 import { applyPreset } from "./policy.ts";
 import { UNATTENDED } from "./router.ts";
-import { clearBmadUi, refreshBmadUi } from "./ui.ts";
+import { type PanelState, clearBmadUi } from "./ui.ts";
 
 // A review or TestArch skill that the user starts by hand gets the review model, as in the loop.
 const MANUAL_REVIEW = /^\/skill:bmad-(?:code-review|review|testarch-[a-z-]+)\b/;
@@ -29,7 +29,8 @@ function unattendedStage(cwd: string, ctx: Ctx): boolean {
 
 export default function bmadOrchestrator(pi: Pi): void {
   const cwd = process.cwd();
-  registerBmadCommands(pi, cwd);
+  const panel: PanelState = { pinned: false, titleSet: false };
+  registerBmadCommands(pi, cwd, panel);
 
   pi.on("input", async (event, ctx) => {
     const loop = readLoopState(cwd);
@@ -40,6 +41,7 @@ export default function bmadOrchestrator(pi: Pi): void {
     if (kickoff && loop.stage) {
       writeLoopState(cwd, { ...loop, kickoffPending: false });
       await applyPreset(pi, ctx, cwd, loop.stage);
+      showLoop(ctx, cwd, panel);
       pi.setSessionName(`BMAD ${loop.storyKey?.match(/^\d+-\d+/)?.[0].replace("-", ".") ?? ""} ${loop.stage}`);
     } else if (event.source === "interactive" && MANUAL_REVIEW.test(event.text.trim())) {
       await applyPreset(pi, ctx, cwd, "review");
@@ -59,7 +61,7 @@ export default function bmadOrchestrator(pi: Pi): void {
       return;
     }
     const next = readNextStep(cwd, ctx);
-    if (next) refreshBmadUi(ctx, next.step, readLoopState(cwd));
+    if (next) showLoop(ctx, cwd, panel, next);
   });
 
   pi.on("agent_settled", async (event, ctx) => {
@@ -70,22 +72,25 @@ export default function bmadOrchestrator(pi: Pi): void {
     if (!next) return;
 
     if (event.aborted) {
-      refreshBmadUi(ctx, next.step, stopLoop(cwd));
+      stopLoop(cwd);
+      showLoop(ctx, cwd, panel, next);
       ctx.ui.notify("BMAD loop stopped: the run was aborted. Run /bmad-loop to continue.", "info");
       return;
     }
-    refreshBmadUi(ctx, next.step, loop);
+    showLoop(ctx, cwd, panel, next);
     const { step } = next;
     // The same story and stage means that the stage is not complete: the agent waits for an answer.
     if (step.kind === "run" && step.story.key === loop.storyKey && step.stage === loop.stage) {
       if (!next.config.unattended) return;
       const nudges = (loop.nudges ?? 0) + 1;
       if (nudges > next.config.maxNudgesPerStage) {
-        refreshBmadUi(ctx, step, stopLoop(cwd));
+        stopLoop(cwd);
+        showLoop(ctx, cwd, panel, next);
         ctx.ui.notify(`BMAD loop stopped: stage ${loop.stage} of story ${step.story.id} did not complete after ${next.config.maxNudgesPerStage} continue messages.`, "warning");
         return;
       }
       writeLoopState(cwd, { ...loop, nudges });
+      showLoop(ctx, cwd, panel, next);
       pi.sendUserMessage(NUDGE);
       return;
     }

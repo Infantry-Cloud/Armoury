@@ -94,7 +94,13 @@ function stubCtx(file, { model = OPUS, available = [OPUS, FABLE], nextFile, kick
 	const ctx = {
 		hasUI: true,
 		model,
-		ui: { notify: (message, level) => notes.push([level, message]), setStatus: () => {} },
+		ui: {
+			notify: (message, level) => notes.push([level, message]),
+			setStatus: () => {},
+			setWidget: () => {},
+			setTitle: () => {},
+			setWorkingMessage: () => {},
+		},
 		modelRegistry: { getAvailable: () => available },
 		sessionManager: { getSessionFile: () => file },
 		waitForIdle: async () => {},
@@ -121,7 +127,11 @@ test('the loop starts Code Review with the review model, waits while the stage i
 	await pi.commands['bmad-loop']('', stubCtx('main', { nextFile: 'stage-1', kickoffs }));
 	assert.ok(kickoffs[0][0].startsWith('/skill:bmad-code-review'), kickoffs[0][0]);
 	assert.deepEqual(kickoffs[0][1], { expandPromptTemplates: true }, 'the skill command is expanded');
-	assert.deepEqual({ ...state(), updatedAt: '' }, { active: true, storyKey: RISKY, stage: 'review', kickoffPending: true, launches: 1, nudges: 0, sessionFile: 'stage-1', updatedAt: '' });
+	assert.ok(Date.parse(state().startedAt) > 0, 'the stage start time is recorded');
+	assert.deepEqual(
+		{ ...state(), updatedAt: '', startedAt: '' },
+		{ active: true, storyKey: RISKY, stage: 'review', kickoffPending: true, launches: 1, nudges: 0, sessionFile: 'stage-1', updatedAt: '', startedAt: '' },
+	);
 
 	// The kickoff message in the stage session sets the review model; a subagent's message does not.
 	await pi.handlers.input({ source: 'extension', text: kickoffs[0][0] }, stubCtx('child'));
