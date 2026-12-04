@@ -168,3 +168,9 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-7-accessibility-message-catalogue-and-responsive-baseline.md`
   summary: CodeQL is still red on `develop` (26 results), so the Epic 1 end stays blocked. The 25 Story 1.3/1.4 results are open (see the Story 1.4 closure entry). The Story 1.6 test-helper result survived its fix `mrowspol`; change `ttzomkrw` fixes it locally and needs CodeQL confirmation at the next push (high).
   evidence: Run 47310444816 (`f4e2ccd4`) fails in `mise run ci:codeql`. `js/incomplete-multi-character-sanitization` at `web/src/routes/(app)/surfaces.test.ts:124` (the one-pass `<[^>]*>` replace). A local JavaScript CodeQL analysis of `ttzomkrw` gives no result. The 25 Rust results are at the same lines as in run 47295008515.
+
+## Deferred from: closure of spec-1-8-command-palette-and-keyboard-map.md (2026-12-04)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md`
+  summary: CodeQL is still red on `develop` (25 results), so the Epic 1 end stays blocked. All 25 are the known Story 1.3/1.4 Rust results (see the Story 1.4 closure entry). The Story 1.6 test-helper result is gone, so the Story 1.7 closure item for `ttzomkrw` is resolved. Story 1.8 adds no result (high).
+  evidence: Run 47325460005 (`bdb632e4`) fails in `mise run ci:codeql` with `codeql: 25 result(s)`: `rust/hard-coded-cryptographic-value`, `rust/cleartext-logging` and `rust/weak-sensitive-data-hashing` in `control-plane/src/auth`, `control-plane/src/httpapi/tests.rs` and `control-plane/tests`. No JavaScript result.

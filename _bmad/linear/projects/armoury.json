@@ -1451,14 +1451,19 @@
         "story:1:1.7"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "eb3e678e-566c-4819-a79f-3aa110b93733",
         "identifier": "INF-30",
         "url": "https://linear.app/infantry-cloud/issue/INF-30"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47325459934,
+        "commit": "bdb632e4d1f51f2612814f722eac3d81c4fa93c4",
+        "record": "_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "synced": {
         "title": "Story 1.8: Command palette and keyboard map",
@@ -1488,9 +1493,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "5beb2d77-3937-407b-9323-380f0d035fcf"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:1:1.8:done:bdb632e4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "f66fdedf-5096-4304-978f-ab97866003cd"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "story:1:1.9",
@@ -7715,14 +7726,19 @@
       "parent_key": "story:1:1.8",
       "after": [],
       "done_when": "Story 1.8 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "14967d83-3f4e-432b-8c7a-123ab5fb230d",
         "identifier": "INF-173",
         "url": "https://linear.app/infantry-cloud/issue/INF-173"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47325459934,
+        "commit": "bdb632e4d1f51f2612814f722eac3d81c4fa93c4",
+        "record": "_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7730,9 +7746,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "c2040905-08c1-4de8-95c1-9de38d26ebfb"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.8:t1:done:bdb632e4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "458bd71d-63e8-4a62-b68e-c8a0d2db7e13"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.8:t2",
@@ -7746,14 +7768,19 @@
       "parent_key": "story:1:1.8",
       "after": [],
       "done_when": "Story 1.8 AC-1, AC-2, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "d1a4a949-418d-4ddd-a501-495589eab6d0",
         "identifier": "INF-174",
         "url": "https://linear.app/infantry-cloud/issue/INF-174"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47325459934,
+        "commit": "bdb632e4d1f51f2612814f722eac3d81c4fa93c4",
+        "record": "_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7761,9 +7788,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "5070c5b9-96bd-4cf0-8787-8c167761349e"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.8:t2:done:bdb632e4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "e2cc1a2d-6ecb-4f9c-a1cd-14880b3c6c05"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.8:t3",
@@ -7777,14 +7810,19 @@
       "parent_key": "story:1:1.8",
       "after": [],
       "done_when": "Story 1.8 AC-1, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "da1a3a24-d522-4f91-8546-996644530bea",
         "identifier": "INF-175",
         "url": "https://linear.app/infantry-cloud/issue/INF-175"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47325459934,
+        "commit": "bdb632e4d1f51f2612814f722eac3d81c4fa93c4",
+        "record": "_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7792,9 +7830,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "cb8dc78b-68d1-4f3f-8635-15df20681aef"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.8:t3:done:bdb632e4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "f65ea2b8-af55-4b9b-a5f7-406668742ec7"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.8:t4",
@@ -7808,14 +7852,19 @@
       "parent_key": "story:1:1.8",
       "after": [],
       "done_when": "Story 1.8 AC-1, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "6815bdd7-f087-4425-901b-14cefc305308",
         "identifier": "INF-176",
         "url": "https://linear.app/infantry-cloud/issue/INF-176"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47325459934,
+        "commit": "bdb632e4d1f51f2612814f722eac3d81c4fa93c4",
+        "record": "_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7823,9 +7872,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "da92cc2d-3843-4b47-bc6d-0b99dbfffeee"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.8:t4:done:bdb632e4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "406342eb-8d23-47fe-bf6e-b25aa20a6c21"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.8:t5",
@@ -7839,14 +7894,19 @@
       "parent_key": "story:1:1.8",
       "after": [],
       "done_when": "Story 1.8 AC-1, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "7864b011-be1d-4d85-8521-794483110261",
         "identifier": "INF-177",
         "url": "https://linear.app/infantry-cloud/issue/INF-177"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47325459934,
+        "commit": "bdb632e4d1f51f2612814f722eac3d81c4fa93c4",
+        "record": "_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7854,9 +7914,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "b6d63fc0-09c5-4f56-a166-d37761024cbe"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.8:t5:done:bdb632e4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "f15f19a2-fbb9-4461-8f2c-488687d2f18e"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.8:t6",
@@ -7870,14 +7936,19 @@
       "parent_key": "story:1:1.8",
       "after": [],
       "done_when": "Story 1.8 AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "d21bca89-fa59-4b58-bb14-7bb03ed944cd",
         "identifier": "INF-178",
         "url": "https://linear.app/infantry-cloud/issue/INF-178"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47325459934,
+        "commit": "bdb632e4d1f51f2612814f722eac3d81c4fa93c4",
+        "record": "_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7885,9 +7956,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "c67f08f1-2549-4cc7-93cf-30258281c858"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.8:t6:done:bdb632e4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "a53b99e6-f1d1-43b2-8fa7-7477c582c4bd"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.8:t7",
@@ -7901,14 +7978,19 @@
       "parent_key": "story:1:1.8",
       "after": [],
       "done_when": "Story 1.8 AC-1, AC-2, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "2e605d74-2544-4957-8195-5787ed9a817f",
         "identifier": "INF-179",
         "url": "https://linear.app/infantry-cloud/issue/INF-179"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47325459934,
+        "commit": "bdb632e4d1f51f2612814f722eac3d81c4fa93c4",
+        "record": "_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7916,9 +7998,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "28b0ff9e-b4cc-4b3f-9066-c79bc68f4a69"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.8:t7:done:bdb632e4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "42371011-e7d5-48cb-90b3-85e8a38dc2cb"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.8:t8",
@@ -7932,14 +8020,19 @@
       "parent_key": "story:1:1.8",
       "after": [],
       "done_when": "Story 1.8 AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "b26082ec-0f38-458a-80c8-a4991b6fafec",
         "identifier": "INF-180",
         "url": "https://linear.app/infantry-cloud/issue/INF-180"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47325459934,
+        "commit": "bdb632e4d1f51f2612814f722eac3d81c4fa93c4",
+        "record": "_bmad-output/implementation-artifacts/spec-1-8-command-palette-and-keyboard-map.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7947,9 +8040,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "8773bd14-7da8-40e2-8cde-17b7850a1a30"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.8:t8:done:bdb632e4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "f95b2edd-d948-436d-91f6-4893866736c3"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     }
   ],
   "workspace": {

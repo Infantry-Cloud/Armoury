@@ -131,6 +131,7 @@ context:
 - 2026-12-04 -- Review patch: the theme save closes the palette through the `mutate` call's `onSuccess` with a close counter, and `closed()` reads `queryClient.isMutating` rather than `save.isPending`, which lags a timer tick behind `mutate` (an Esc right after a choice read `idle` and cut the palette off from the save). A new `lib/design/Kbd.svelte` holds the DESIGN.md `kbd` style for the three cap sites (third use).
 - 2026-12-04 -- Verification after the review patches: `mise run check` exit 0 (`check: all steps passed`; Vitest 308 passed). `mise run e2e` 40 passed (palette 19, a11y 9, install, shell, sign-in, smoke, theme) against the dev container with the new `web/build` copied in (`kubectl cp --no-preserve=true`, explicit context and namespace).
 - 2026-12-04 -- Linear: INF-173 to INF-180 and INF-30 moved to In Review, each with an activity note (cycle `koplmknw`). Spec `done` and sprint status `review`; the loop close stage pushes `develop` and closes the story after a green `ci-gate`.
+- 2026-12-04 -- Closed (change `nnnqxnww`): CI run 47325459934 green for `bdb632e4`; sprint status and Linear INF-30 with INF-173 to INF-180 set to `done`. CodeQL run 47325460005 is red with the 25 known Story 1.3/1.4 results only. See "Closure".
 
 ## Review Triage Log
 
@@ -163,6 +164,17 @@ Build review, iteration 0 (layers: blind hunter BH, edge-case hunter EC, verific
 | 23 | The e2e `read()` does not check the status (EC) | low | patch | A failed GET would PUT the error envelope in `afterAll`. |
 | 24 | The text-field guard is tested with a stub that ignores the selector (AA) | medium | patch | Removing `textarea` from the selector fails nothing; e2e keys in real fields. |
 | 25 | The "palette lists it" test half is tautological; Settings action lifecycle untested (AA, VG) | low | patch | e2e: "Next panel" listed on Settings, gone after leaving, `J` inert. |
+
+### Closure (2026-12-04)
+
+Closed under `_bmad/custom/story-lifecycle.md` step 5, in the unattended loop (change `nnnqxnww`).
+
+- Review: Build review layers (25 findings: 18 patched, 7 rejected, none deferred). Risk `normal`, so no separate Code Review. No required finding is open.
+- Local gate: `mise run check` exit 0 on the final patch `bdb632e4` (2026-12-04, close stage; Vitest 308 passed).
+- Push: `jj push --bookmark develop` moved `develop` forward from `f4e2ccd4` to `bdb632e4` (with the Story 1.7 CodeQL fix `ttzomkrw` and closure record `ooppzyqq`); the pre-push fast checks passed (40 of 40).
+- CI: run 47325459934 on `develop` commit `bdb632e4d1f5`: `fast`, `cluster`, `e2e` and `ci-gate` succeeded (2026-12-04T11:41Z). https://github.com/Infantry-Cloud/Armoury/actions/runs/47325459934
+- CodeQL: run 47325460005 failed with 25 results, all the known Story 1.3/1.4 Rust results in `auth` and its tests (`deferred-work.md`). The Story 1.6 JavaScript result is gone, so `ttzomkrw` is confirmed. Story 1.8 adds no result. CodeQL is outside `ci-gate`, so the story does not wait; the red run blocks the epic end.
+- Linear: INF-30 and INF-173 to INF-180 moved to Done, each with an activity note (cycle `bdb632e4`).
 
 ## Design Notes
 
