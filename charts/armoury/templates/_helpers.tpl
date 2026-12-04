@@ -46,6 +46,17 @@ ARMOURY_SIGN_IN_USERNAME_WINDOW: {{ .signInLimits.usernameWindow | quote }}
 ARMOURY_SIGN_IN_USERNAME_BLOCK: {{ .signInLimits.usernameBlock | quote }}
 ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS: {{ .signInLimits.addressAttempts | int64 | toString | quote }}
 ARMOURY_SIGN_IN_ADDRESS_WINDOW: {{ .signInLimits.addressWindow | quote }}
+{{- with .oidc }}
+{{- if .issuer }}
+ARMOURY_OIDC_ISSUER: {{ .issuer | quote }}
+ARMOURY_OIDC_CLIENT_ID: {{ required "global.auth.oidc.clientId is required with global.auth.oidc.issuer" .clientId | quote }}
+ARMOURY_OIDC_REDIRECT_URL: {{ required "global.auth.oidc.redirectUrl is required with global.auth.oidc.issuer" .redirectUrl | quote }}
+ARMOURY_OIDC_SCOPES: {{ join " " .scopes | quote }}
+ARMOURY_OIDC_USERNAME_CLAIM: {{ .usernameClaim | quote }}
+ARMOURY_OIDC_ROLE_CLAIM: {{ .roleClaim | quote }}
+ARMOURY_OIDC_ROLES: {{ .roles | toJson | quote }}
+{{- end }}
+{{- end }}
 {{- end }}
 {{- end -}}
 

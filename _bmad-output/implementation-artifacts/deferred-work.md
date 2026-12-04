@@ -85,3 +85,18 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md`
   summary: The chart test reads the NOTES template text, not the rendered NOTES.
   evidence: Helm 4.3.1 `helm template` prints no NOTES. `KUBECONFIG=/dev/null helm install … --dry-run=client` prints them without a cluster, but `AGENTS.md` allows only `lint`, `template` and `package`. The test now requires the `armoury.bootstrapAdmin.secret` helper in the command, and the rendered value of that helper is tested through the control-plane env. Daniel decides on the helm rule.
+
+## Deferred from: Build review of spec-1-4-declarative-oidc-sign-in-and-role-based-access.md (2026-12-04)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-4-declarative-oidc-sign-in-and-role-based-access.md`
+  summary: With OIDC on behind an ingress, SSO starts share the 20-per-15-minute address budget with the bootstrap admin, so an IdP outage with many retries can lock the bootstrap admin out (medium).
+  evidence: The frozen constraint says `authorize` "counts against the sign-in address limit", and `track_peer_address` keys on the TCP peer (one address behind a proxy). This conflicts with AC 3 (bootstrap sign-in during an outage). Recommended fix: give OIDC starts their own bucket, or add trusted-proxy support (the Story 1.3 deferral). Daniel decides, because the frozen intent changes.
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-4-declarative-oidc-sign-in-and-role-based-access.md`
+  summary: The OIDC callback has no rate limit, and its flow cookie is not authenticated, so an anonymous client can make the control plane call discovery, JWKS and the token endpoint for each request (medium).
+  evidence: A forged `__Host-armoury-oidc=s.n.v` with `state=s` and any `code` passes the pre-checks in `Oidc::finish`; two review layers confirmed IdP requests after `authorize` answered 429. Options: count the callback against the address limit (makes the deferral above worse), or MAC the flow cookie with a key (needs a shared key for several replicas). The spec limits only `authorize`, so Daniel decides.
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-4-declarative-oidc-sign-in-and-role-based-access.md`
+  summary: A browser that starts SSO over the address limit gets the raw JSON 429 page, not the sign-in page with a message (low to medium).
+  evidence: `track_peer_address` answers 429 with the envelope before the handler; `startOidcSignIn` documents the 429. Recommended fix: a 303 to `/sign-in?error=too_many_attempts` and a message in `OIDC_ERRORS`. This changes the contract of `startOidcSignIn`, so it goes with the address-limit decision above.
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-4-declarative-oidc-sign-in-and-role-based-access.md`
+  summary: The generated policy table `control-plane/src/auth/generated/operations.json` is not in the generated-code guards (readiness rule R20, `GENERATED` in `mise-tasks/check/lob`), and `AGENTS.md` "Layout" does not list it.
+  evidence: `check:api` regenerates and compares the file, so CI catches a hand edit, but the write-time guard does not. The guards and `AGENTS.md` are agent-context and mechanism files that change only with Daniel's agreement.

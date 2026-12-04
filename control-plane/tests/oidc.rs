@@ -1,6 +1,7 @@
 //! Story 1.4 OIDC tests that need no database: configuration at start, OIDC off, the authorize
 //! redirect, an IdP outage, the address limit, and every callback that must not create a session.
-//! A refused callback never reaches the session store, so a wrong acceptance fails here too.
+//! A wrongly accepted callback also ends at `oidc_failed` here, because the session store is
+//! missing; so each fault must also log its own refusal warning.
 
 mod blackbox;
 
@@ -283,6 +284,17 @@ fn an_unreachable_idp_sends_the_browser_back_with_idp_unavailable() -> TestResul
         Vec::<String>::new(),
         "the redirect target is never fetched"
     );
+
+    // An outage after the start: the callback passes its own checks, then discovery fails.
+    let server = plane(
+        &store,
+        oidc_env(&format!("http://127.0.0.1:{}", closed_port()?), None),
+    )?;
+    let flow = format!("{0}.{0}.{0}", "s".repeat(43));
+    let query = format!("code=c&state={}", "s".repeat(43));
+    server
+        .callback(&query, Some(&flow))?
+        .assert_oidc_refused("idp_unavailable", "callback during an outage")?;
     Ok(())
 }
 
@@ -293,11 +305,12 @@ fn authorize_counts_against_the_sign_in_address_limit() -> TestResult {
     env.push(("ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS", Some("3".to_owned())));
     let server = plane(&store, env)?;
 
-    for attempt in 1..=2 {
-        let response = server.get(AUTHORIZE)?;
+    // axum serves HEAD with the GET handler, so a HEAD start also reaches the IdP and counts.
+    for method in ["GET", "HEAD"] {
+        let response = server.request(method, AUTHORIZE)?;
         assert_eq!(
             response.status, 303,
-            "authorize {attempt}: {}",
+            "{method} authorize: {}",
             response.body
         );
     }
@@ -444,9 +457,17 @@ fn a_tampered_or_failed_callback_is_refused_without_a_session() -> TestResult {
             ),
             _ => (callback_query(&code, &started)?, cookie),
         };
+        let refusals_before = refusals(&server);
         let response = server.callback(&query, cookie)?;
         let what = format!("{fault:?}");
         response.assert_oidc_refused("oidc_failed", &what)?;
+        assert!(
+            becomes_true(LOGGED_WITHIN, || Ok(
+                refusals(&server) == refusals_before + 1
+            ))?,
+            "{what}: the callback is refused by a check, not by the missing session store:\n{}",
+            server.log()
+        );
         assert_log_holds_none(
             &server,
             &[
@@ -460,10 +481,14 @@ fn a_tampered_or_failed_callback_is_refused_without_a_session() -> TestResult {
             &what,
         );
     }
-    assert!(
-        logged_line(&server, &[WARN])?,
-        "a refused callback is logged as a warning:\n{}",
-        server.log()
-    );
     Ok(())
+}
+
+/// The warnings of refused OIDC callbacks so far.
+fn refusals(server: &Server) -> usize {
+    server
+        .log()
+        .lines()
+        .filter(|line| line.contains(WARN) && line.contains(r#""outcome":"oidc_failed""#))
+        .count()
 }

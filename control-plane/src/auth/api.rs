@@ -1,18 +1,22 @@
-//! Auth operations of the generated API: sign-in, sign-out, the current user and the cookie check.
+//! Auth operations of the generated API: sign-in (password and OIDC), sign-out, the user and the auth config.
 
 use armoury_httpapi::{
     apis::{
         CookieAuthentication,
-        auth::{Auth, CreateSessionResponse, DeleteCurrentSessionResponse, GetMeResponse},
+        auth::{
+            Auth, CreateSessionResponse, DeleteCurrentSessionResponse, FinishOidcSignInResponse,
+            GetAuthConfigResponse, GetMeResponse, StartOidcSignInResponse,
+        },
     },
     models,
+    types::Nullable,
 };
 use async_trait::async_trait;
 use axum_extra::extract::CookieJar;
 use headers::Host;
 use http::Method;
 
-use super::{SignIn, session};
+use super::{Config, SignIn, oidc, session};
 use crate::httpapi::{Api, error_body};
 
 /// The signed-in user of a request, from its session row.
@@ -93,6 +97,51 @@ impl Auth for Api {
         }
     }
 
+    async fn get_auth_config(
+        &self,
+        _method: &Method,
+        _host: &Host,
+        _cookies: &CookieJar,
+        _claims: &Claims,
+    ) -> Result<GetAuthConfigResponse, ()> {
+        Ok(GetAuthConfigResponse::Status200_TheAuthConfiguration(
+            auth_config(&self.auth.config),
+        ))
+    }
+
+    async fn start_oidc_sign_in(
+        &self,
+        _method: &Method,
+        _host: &Host,
+        _cookies: &CookieJar,
+    ) -> Result<StartOidcSignInResponse, ()> {
+        Ok(match self.auth.start_oidc().await {
+            Some(redirect) => StartOidcSignInResponse::Status303_ToTheIdPWithPKCE {
+                location: Some(redirect.location),
+                set_cookie: redirect.set_cookie,
+            },
+            None => StartOidcSignInResponse::Status404_OIDCSign(oidc_off()),
+        })
+    }
+
+    /// `httpapi` clears the flow cookie on each answer.
+    async fn finish_oidc_sign_in(
+        &self,
+        _method: &Method,
+        _host: &Host,
+        cookies: &CookieJar,
+        query: &models::FinishOidcSignInQueryParams,
+    ) -> Result<FinishOidcSignInResponse, ()> {
+        let flow = cookies.get(oidc::FLOW_COOKIE).map(|cookie| cookie.value());
+        Ok(match self.auth.finish_oidc(query, flow).await {
+            Some(redirect) => FinishOidcSignInResponse::Status303_SignedIn {
+                location: Some(redirect.location),
+                set_cookie: redirect.set_cookie,
+            },
+            None => FinishOidcSignInResponse::Status404_OIDCSign(oidc_off()),
+        })
+    }
+
     async fn get_me(
         &self,
         _method: &Method,
@@ -105,4 +154,51 @@ impl Auth for Api {
             claims.role,
         )))
     }
+}
+
+/// Each secret of the auth configuration shows as this value.
+const REDACTED: &str = "redacted";
+
+fn oidc_off() -> models::Error {
+    error_body("not_found", "OIDC sign-in is not configured.")
+}
+
+/// The resolved settings without any secret value.
+fn auth_config(config: &Config) -> models::AuthConfig {
+    let seconds =
+        |duration: std::time::Duration| i64::try_from(duration.as_secs()).unwrap_or(i64::MAX);
+    let count = |count: usize| i64::try_from(count).unwrap_or(i64::MAX);
+    let (lifetimes, limits) = (config.lifetimes, config.limits);
+    let oidc = config.oidc.as_ref().map(|oidc: &oidc::Config| {
+        let mut view = models::OidcConfig::new(
+            oidc.issuer.as_str().to_owned(),
+            oidc.client_id.clone(),
+            oidc.redirect_url.as_str().to_owned(),
+            oidc.scopes.clone(),
+            oidc.username_claim.clone(),
+            oidc.role_claim.clone(),
+            models::OidcRoleMapping::new(
+                oidc.roles.admin.clone(),
+                oidc.roles.analyst.clone(),
+                oidc.roles.auditor.clone(),
+            ),
+        );
+        view.client_secret = oidc.has_client_secret().then(|| REDACTED.to_owned());
+        view
+    });
+    models::AuthConfig::new(
+        models::BootstrapAdminConfig::new(config.username.clone(), REDACTED.to_owned()),
+        models::SessionConfig::new(
+            seconds(lifetimes.idle_timeout),
+            seconds(lifetimes.max_lifetime),
+        ),
+        models::SignInLimitsConfig::new(
+            count(limits.username_failures),
+            seconds(limits.username_window),
+            seconds(limits.username_block),
+            count(limits.address_attempts),
+            seconds(limits.address_window),
+        ),
+        oidc.map_or(Nullable::Null, Nullable::Present),
+    )
 }

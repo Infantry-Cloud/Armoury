@@ -86,8 +86,311 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
 
 
 
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct FinishOidcSignInQueryParams {
+                #[serde(rename = "code")]
+                #[validate(
+                        length(max = 4096),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub code: Option<String>,
+                #[serde(rename = "state")]
+                #[validate(
+                        length(max = 1024),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub state: Option<String>,
+                #[serde(rename = "error")]
+                #[validate(
+                        length(max = 1024),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub error: Option<String>,
+    }
 
 
+
+
+
+
+
+
+
+/// The resolved auth configuration from the Helm values; secrets show as `redacted`.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct AuthConfig {
+    #[serde(rename = "bootstrap_admin")]
+          #[validate(nested)]
+    pub bootstrap_admin: models::BootstrapAdminConfig,
+
+    #[serde(rename = "session")]
+          #[validate(nested)]
+    pub session: models::SessionConfig,
+
+    #[serde(rename = "sign_in_limits")]
+          #[validate(nested)]
+    pub sign_in_limits: models::SignInLimitsConfig,
+
+    /// The OIDC settings, or null when OIDC sign-in is off.
+    #[serde(rename = "oidc")]
+    pub oidc: Nullable<models::OidcConfig>,
+
+}
+
+
+
+impl AuthConfig {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(bootstrap_admin: models::BootstrapAdminConfig, session: models::SessionConfig, sign_in_limits: models::SignInLimitsConfig, oidc: Nullable<models::OidcConfig>, ) -> AuthConfig {
+        AuthConfig {
+ bootstrap_admin,
+ session,
+ sign_in_limits,
+ oidc,
+        }
+    }
+}
+
+/// Converts the AuthConfig value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for AuthConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping bootstrap_admin in query parameter serialization
+
+            // Skipping session in query parameter serialization
+
+            // Skipping sign_in_limits in query parameter serialization
+
+            // Skipping oidc in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a AuthConfig value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for AuthConfig {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub bootstrap_admin: Vec<models::BootstrapAdminConfig>,
+            pub session: Vec<models::SessionConfig>,
+            pub sign_in_limits: Vec<models::SignInLimitsConfig>,
+            pub oidc: Vec<models::OidcConfig>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing AuthConfig".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "bootstrap_admin" => intermediate_rep.bootstrap_admin.push(<models::BootstrapAdminConfig as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "session" => intermediate_rep.session.push(<models::SessionConfig as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "sign_in_limits" => intermediate_rep.sign_in_limits.push(<models::SignInLimitsConfig as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "oidc" => return std::result::Result::Err("Parsing a nullable type in this style is not supported in AuthConfig".to_string()),
+                    _ => return std::result::Result::Err("Unexpected key while parsing AuthConfig".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(AuthConfig {
+            bootstrap_admin: intermediate_rep.bootstrap_admin.into_iter().next().ok_or_else(|| "bootstrap_admin missing in AuthConfig".to_string())?,
+            session: intermediate_rep.session.into_iter().next().ok_or_else(|| "session missing in AuthConfig".to_string())?,
+            sign_in_limits: intermediate_rep.sign_in_limits.into_iter().next().ok_or_else(|| "sign_in_limits missing in AuthConfig".to_string())?,
+            oidc: std::result::Result::Err("Nullable types not supported in AuthConfig".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<AuthConfig> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<AuthConfig>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<AuthConfig>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for AuthConfig - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<AuthConfig> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <AuthConfig as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into AuthConfig - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct BootstrapAdminConfig {
+    #[serde(rename = "username")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub username: String,
+
+    /// Always `redacted`.
+    #[serde(rename = "password")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub password: String,
+
+}
+
+
+
+impl BootstrapAdminConfig {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(username: String, password: String, ) -> BootstrapAdminConfig {
+        BootstrapAdminConfig {
+ username,
+ password,
+        }
+    }
+}
+
+/// Converts the BootstrapAdminConfig value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for BootstrapAdminConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("username".to_string()),
+            Some(self.username.to_string()),
+
+
+            Some("password".to_string()),
+            Some(self.password.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a BootstrapAdminConfig value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for BootstrapAdminConfig {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub username: Vec<String>,
+            pub password: Vec<String>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing BootstrapAdminConfig".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "username" => intermediate_rep.username.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "password" => intermediate_rep.password.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing BootstrapAdminConfig".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(BootstrapAdminConfig {
+            username: intermediate_rep.username.into_iter().next().ok_or_else(|| "username missing in BootstrapAdminConfig".to_string())?,
+            password: intermediate_rep.password.into_iter().next().ok_or_else(|| "password missing in BootstrapAdminConfig".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<BootstrapAdminConfig> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<BootstrapAdminConfig>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<BootstrapAdminConfig>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for BootstrapAdminConfig - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<BootstrapAdminConfig> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <BootstrapAdminConfig as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into BootstrapAdminConfig - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
 
 
 
@@ -474,15 +777,20 @@ pub struct Instance {
     #[serde(rename = "air_gapped")]
     pub air_gapped: bool,
 
+    /// True when OIDC sign-in is configured (Helm value `global.auth.oidc.issuer`).
+    #[serde(rename = "oidc_sign_in")]
+    pub oidc_sign_in: bool,
+
 }
 
 
 
 impl Instance {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(air_gapped: bool, ) -> Instance {
+    pub fn new(air_gapped: bool, oidc_sign_in: bool, ) -> Instance {
         Instance {
  air_gapped,
+ oidc_sign_in,
         }
     }
 }
@@ -496,6 +804,10 @@ impl std::fmt::Display for Instance {
 
             Some("air_gapped".to_string()),
             Some(self.air_gapped.to_string()),
+
+
+            Some("oidc_sign_in".to_string()),
+            Some(self.oidc_sign_in.to_string()),
 
         ];
 
@@ -515,6 +827,7 @@ impl std::str::FromStr for Instance {
         #[allow(dead_code)]
         struct IntermediateRep {
             pub air_gapped: Vec<bool>,
+            pub oidc_sign_in: Vec<bool>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -534,6 +847,8 @@ impl std::str::FromStr for Instance {
                 match key {
                     #[allow(clippy::redundant_clone)]
                     "air_gapped" => intermediate_rep.air_gapped.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "oidc_sign_in" => intermediate_rep.oidc_sign_in.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing Instance".to_string())
                 }
             }
@@ -545,6 +860,7 @@ impl std::str::FromStr for Instance {
         // Use the intermediate representation to return the struct
         std::result::Result::Ok(Instance {
             air_gapped: intermediate_rep.air_gapped.into_iter().next().ok_or_else(|| "air_gapped missing in Instance".to_string())?,
+            oidc_sign_in: intermediate_rep.oidc_sign_in.into_iter().next().ok_or_else(|| "oidc_sign_in missing in Instance".to_string())?,
         })
     }
 }
@@ -574,6 +890,356 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Instance> {
                     match <Instance as std::str::FromStr>::from_str(value) {
                         std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
                         std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into Instance - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct OidcConfig {
+    #[serde(rename = "issuer")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub issuer: String,
+
+    #[serde(rename = "client_id")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub client_id: String,
+
+    /// `redacted` for a confidential client; absent for a public client (PKCE only).
+    #[serde(rename = "client_secret")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub client_secret: Option<String>,
+
+    #[serde(rename = "redirect_url")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub redirect_url: String,
+
+    #[serde(rename = "scopes")]
+          #[validate(custom(function = "check_xss_vec_string"))]
+    pub scopes: Vec<String>,
+
+    #[serde(rename = "username_claim")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub username_claim: String,
+
+    #[serde(rename = "role_claim")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub role_claim: String,
+
+    #[serde(rename = "roles")]
+          #[validate(nested)]
+    pub roles: models::OidcRoleMapping,
+
+}
+
+
+
+impl OidcConfig {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(issuer: String, client_id: String, redirect_url: String, scopes: Vec<String>, username_claim: String, role_claim: String, roles: models::OidcRoleMapping, ) -> OidcConfig {
+        OidcConfig {
+ issuer,
+ client_id,
+ client_secret: None,
+ redirect_url,
+ scopes,
+ username_claim,
+ role_claim,
+ roles,
+        }
+    }
+}
+
+/// Converts the OidcConfig value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for OidcConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("issuer".to_string()),
+            Some(self.issuer.to_string()),
+
+
+            Some("client_id".to_string()),
+            Some(self.client_id.to_string()),
+
+
+            self.client_secret.as_ref().map(|client_secret| {
+                [
+                    "client_secret".to_string(),
+                    client_secret.to_string(),
+                ].join(",")
+            }),
+
+
+            Some("redirect_url".to_string()),
+            Some(self.redirect_url.to_string()),
+
+
+            Some("scopes".to_string()),
+            Some(self.scopes.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")),
+
+
+            Some("username_claim".to_string()),
+            Some(self.username_claim.to_string()),
+
+
+            Some("role_claim".to_string()),
+            Some(self.role_claim.to_string()),
+
+            // Skipping roles in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a OidcConfig value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for OidcConfig {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub issuer: Vec<String>,
+            pub client_id: Vec<String>,
+            pub client_secret: Vec<String>,
+            pub redirect_url: Vec<String>,
+            pub scopes: Vec<Vec<String>>,
+            pub username_claim: Vec<String>,
+            pub role_claim: Vec<String>,
+            pub roles: Vec<models::OidcRoleMapping>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing OidcConfig".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "issuer" => intermediate_rep.issuer.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "client_id" => intermediate_rep.client_id.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "client_secret" => intermediate_rep.client_secret.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "redirect_url" => intermediate_rep.redirect_url.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "scopes" => return std::result::Result::Err("Parsing a container in this style is not supported in OidcConfig".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "username_claim" => intermediate_rep.username_claim.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "role_claim" => intermediate_rep.role_claim.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "roles" => intermediate_rep.roles.push(<models::OidcRoleMapping as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing OidcConfig".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(OidcConfig {
+            issuer: intermediate_rep.issuer.into_iter().next().ok_or_else(|| "issuer missing in OidcConfig".to_string())?,
+            client_id: intermediate_rep.client_id.into_iter().next().ok_or_else(|| "client_id missing in OidcConfig".to_string())?,
+            client_secret: intermediate_rep.client_secret.into_iter().next(),
+            redirect_url: intermediate_rep.redirect_url.into_iter().next().ok_or_else(|| "redirect_url missing in OidcConfig".to_string())?,
+            scopes: intermediate_rep.scopes.into_iter().next().ok_or_else(|| "scopes missing in OidcConfig".to_string())?,
+            username_claim: intermediate_rep.username_claim.into_iter().next().ok_or_else(|| "username_claim missing in OidcConfig".to_string())?,
+            role_claim: intermediate_rep.role_claim.into_iter().next().ok_or_else(|| "role_claim missing in OidcConfig".to_string())?,
+            roles: intermediate_rep.roles.into_iter().next().ok_or_else(|| "roles missing in OidcConfig".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<OidcConfig> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<OidcConfig>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<OidcConfig>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for OidcConfig - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<OidcConfig> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <OidcConfig as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into OidcConfig - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// The claim values that map to each role; the highest mapped role wins.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct OidcRoleMapping {
+    #[serde(rename = "admin")]
+          #[validate(custom(function = "check_xss_vec_string"))]
+    pub admin: Vec<String>,
+
+    #[serde(rename = "analyst")]
+          #[validate(custom(function = "check_xss_vec_string"))]
+    pub analyst: Vec<String>,
+
+    #[serde(rename = "auditor")]
+          #[validate(custom(function = "check_xss_vec_string"))]
+    pub auditor: Vec<String>,
+
+}
+
+
+
+impl OidcRoleMapping {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(admin: Vec<String>, analyst: Vec<String>, auditor: Vec<String>, ) -> OidcRoleMapping {
+        OidcRoleMapping {
+ admin,
+ analyst,
+ auditor,
+        }
+    }
+}
+
+/// Converts the OidcRoleMapping value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for OidcRoleMapping {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("admin".to_string()),
+            Some(self.admin.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")),
+
+
+            Some("analyst".to_string()),
+            Some(self.analyst.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")),
+
+
+            Some("auditor".to_string()),
+            Some(self.auditor.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a OidcRoleMapping value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for OidcRoleMapping {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub admin: Vec<Vec<String>>,
+            pub analyst: Vec<Vec<String>>,
+            pub auditor: Vec<Vec<String>>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing OidcRoleMapping".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    "admin" => return std::result::Result::Err("Parsing a container in this style is not supported in OidcRoleMapping".to_string()),
+                    "analyst" => return std::result::Result::Err("Parsing a container in this style is not supported in OidcRoleMapping".to_string()),
+                    "auditor" => return std::result::Result::Err("Parsing a container in this style is not supported in OidcRoleMapping".to_string()),
+                    _ => return std::result::Result::Err("Unexpected key while parsing OidcRoleMapping".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(OidcRoleMapping {
+            admin: intermediate_rep.admin.into_iter().next().ok_or_else(|| "admin missing in OidcRoleMapping".to_string())?,
+            analyst: intermediate_rep.analyst.into_iter().next().ok_or_else(|| "analyst missing in OidcRoleMapping".to_string())?,
+            auditor: intermediate_rep.auditor.into_iter().next().ok_or_else(|| "auditor missing in OidcRoleMapping".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<OidcRoleMapping> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<OidcRoleMapping>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<OidcRoleMapping>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for OidcRoleMapping - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<OidcRoleMapping> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <OidcRoleMapping as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into OidcRoleMapping - {err}"#))
                     }
              },
              std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
@@ -890,6 +1556,133 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Session> {
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct SessionConfig {
+    #[serde(rename = "idle_timeout_seconds")]
+    pub idle_timeout_seconds: i64,
+
+    #[serde(rename = "max_lifetime_seconds")]
+    pub max_lifetime_seconds: i64,
+
+}
+
+
+
+impl SessionConfig {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(idle_timeout_seconds: i64, max_lifetime_seconds: i64, ) -> SessionConfig {
+        SessionConfig {
+ idle_timeout_seconds,
+ max_lifetime_seconds,
+        }
+    }
+}
+
+/// Converts the SessionConfig value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for SessionConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("idle_timeout_seconds".to_string()),
+            Some(self.idle_timeout_seconds.to_string()),
+
+
+            Some("max_lifetime_seconds".to_string()),
+            Some(self.max_lifetime_seconds.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a SessionConfig value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for SessionConfig {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub idle_timeout_seconds: Vec<i64>,
+            pub max_lifetime_seconds: Vec<i64>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing SessionConfig".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "idle_timeout_seconds" => intermediate_rep.idle_timeout_seconds.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "max_lifetime_seconds" => intermediate_rep.max_lifetime_seconds.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing SessionConfig".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(SessionConfig {
+            idle_timeout_seconds: intermediate_rep.idle_timeout_seconds.into_iter().next().ok_or_else(|| "idle_timeout_seconds missing in SessionConfig".to_string())?,
+            max_lifetime_seconds: intermediate_rep.max_lifetime_seconds.into_iter().next().ok_or_else(|| "max_lifetime_seconds missing in SessionConfig".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<SessionConfig> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<SessionConfig>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<SessionConfig>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for SessionConfig - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<SessionConfig> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <SessionConfig as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into SessionConfig - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct SignIn {
     #[serde(rename = "username")]
     #[validate(
@@ -1014,6 +1807,169 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<SignIn> {
                     match <SignIn as std::str::FromStr>::from_str(value) {
                         std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
                         std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into SignIn - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct SignInLimitsConfig {
+    #[serde(rename = "username_failures")]
+    pub username_failures: i64,
+
+    #[serde(rename = "username_window_seconds")]
+    pub username_window_seconds: i64,
+
+    #[serde(rename = "username_block_seconds")]
+    pub username_block_seconds: i64,
+
+    #[serde(rename = "address_attempts")]
+    pub address_attempts: i64,
+
+    #[serde(rename = "address_window_seconds")]
+    pub address_window_seconds: i64,
+
+}
+
+
+
+impl SignInLimitsConfig {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(username_failures: i64, username_window_seconds: i64, username_block_seconds: i64, address_attempts: i64, address_window_seconds: i64, ) -> SignInLimitsConfig {
+        SignInLimitsConfig {
+ username_failures,
+ username_window_seconds,
+ username_block_seconds,
+ address_attempts,
+ address_window_seconds,
+        }
+    }
+}
+
+/// Converts the SignInLimitsConfig value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for SignInLimitsConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("username_failures".to_string()),
+            Some(self.username_failures.to_string()),
+
+
+            Some("username_window_seconds".to_string()),
+            Some(self.username_window_seconds.to_string()),
+
+
+            Some("username_block_seconds".to_string()),
+            Some(self.username_block_seconds.to_string()),
+
+
+            Some("address_attempts".to_string()),
+            Some(self.address_attempts.to_string()),
+
+
+            Some("address_window_seconds".to_string()),
+            Some(self.address_window_seconds.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a SignInLimitsConfig value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for SignInLimitsConfig {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub username_failures: Vec<i64>,
+            pub username_window_seconds: Vec<i64>,
+            pub username_block_seconds: Vec<i64>,
+            pub address_attempts: Vec<i64>,
+            pub address_window_seconds: Vec<i64>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing SignInLimitsConfig".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "username_failures" => intermediate_rep.username_failures.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "username_window_seconds" => intermediate_rep.username_window_seconds.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "username_block_seconds" => intermediate_rep.username_block_seconds.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "address_attempts" => intermediate_rep.address_attempts.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "address_window_seconds" => intermediate_rep.address_window_seconds.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing SignInLimitsConfig".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(SignInLimitsConfig {
+            username_failures: intermediate_rep.username_failures.into_iter().next().ok_or_else(|| "username_failures missing in SignInLimitsConfig".to_string())?,
+            username_window_seconds: intermediate_rep.username_window_seconds.into_iter().next().ok_or_else(|| "username_window_seconds missing in SignInLimitsConfig".to_string())?,
+            username_block_seconds: intermediate_rep.username_block_seconds.into_iter().next().ok_or_else(|| "username_block_seconds missing in SignInLimitsConfig".to_string())?,
+            address_attempts: intermediate_rep.address_attempts.into_iter().next().ok_or_else(|| "address_attempts missing in SignInLimitsConfig".to_string())?,
+            address_window_seconds: intermediate_rep.address_window_seconds.into_iter().next().ok_or_else(|| "address_window_seconds missing in SignInLimitsConfig".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<SignInLimitsConfig> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<SignInLimitsConfig>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<SignInLimitsConfig>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for SignInLimitsConfig - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<SignInLimitsConfig> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <SignInLimitsConfig as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into SignInLimitsConfig - {err}"#))
                     }
              },
              std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))

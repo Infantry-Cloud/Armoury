@@ -1,4 +1,4 @@
-// Session client: sign in, sign out and the current user. The session cookie is httpOnly, so no token passes through here.
+// Session client: sign in, sign out, the current user and the sign-in options. The session cookie is httpOnly, so no token passes through here.
 import createClient from 'openapi-fetch';
 import type { components, paths } from '$lib/api/schema';
 
@@ -51,4 +51,24 @@ export async function signOut(): Promise<void> {
 	if (!response.ok && response.status !== 401) {
 		throw new Error(`DELETE /api/v1/sessions/current answered ${response.status}`);
 	}
+}
+
+/** The sign-in methods of this instance: the bootstrap admin always, OIDC when configured. */
+export async function signInOptions(fetch: Fetch): Promise<{ oidc: boolean }> {
+	const { data, response } = await api(fetch).GET('/api/v1/instance');
+	if (!data) throw new Error(`GET /api/v1/instance answered ${response.status}`);
+	return { oidc: data.oidc_sign_in };
+}
+
+// The `?error=` codes of an OIDC callback; the query is attacker-controlled, so only these are shown.
+const OIDC_ERRORS: Record<string, string> = {
+	no_role:
+		'Your account has no Armoury role. Ask an administrator to add you to a group that maps to a role.',
+	idp_unavailable: 'The identity provider did not answer. Try again, or sign in with a password.',
+	oidc_failed: 'The single sign-on could not be completed. Try again.'
+};
+
+/** The message for an OIDC sign-in error code; null for no code or an unknown one. */
+export function signInErrorMessage(code: string | null): string | null {
+	return code !== null && Object.hasOwn(OIDC_ERRORS, code) ? OIDC_ERRORS[code] : null;
 }

@@ -7,12 +7,17 @@ info:
     name: Apache-2.0
     url: https://www.apache.org/licenses/LICENSE-2.0
 # Every operation needs the session cookie unless it sets `security: []` (public).
+# RBAC (Story 1.4): every operation declares `x-armoury-role` (admin > analyst > auditor; public
+# operations declare auditor). `x-armoury-role-setting: <setting>` also admits the next lower role
+# when that setting is true. `x-armoury-ci-token: true` marks the only operations that accept a CI
+# token (`Authorization: Bearer`); every other operation refuses one with 403.
 security:
   - session: []
 paths:
   /api/v1/healthz:
     get:
       operationId: getHealthz
+      x-armoury-role: auditor
       security: []
       tags:
         - health
@@ -27,6 +32,7 @@ paths:
   /api/v1/readyz:
     get:
       operationId: getReadyz
+      x-armoury-role: auditor
       security: []
       tags:
         - health
@@ -47,6 +53,7 @@ paths:
   /api/v1/instance:
     get:
       operationId: getInstance
+      x-armoury-role: auditor
       security: []
       tags:
         - instance
@@ -61,6 +68,7 @@ paths:
   /api/v1/sessions:
     post:
       operationId: createSession
+      x-armoury-role: auditor
       security: []
       tags:
         - auth
@@ -104,6 +112,7 @@ paths:
   /api/v1/sessions/current:
     delete:
       operationId: deleteCurrentSession
+      x-armoury-role: auditor
       tags:
         - auth
       summary: Sign out; the session ends and the cookie is cleared
@@ -124,6 +133,7 @@ paths:
   /api/v1/me:
     get:
       operationId: getMe
+      x-armoury-role: auditor
       tags:
         - auth
       summary: Report the signed-in user
@@ -136,6 +146,107 @@ paths:
                 $ref: '#/components/schemas/User'
         '401':
           description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/auth/config:
+    get:
+      operationId: getAuthConfig
+      x-armoury-role: auditor
+      tags:
+        - auth
+      summary: Report the resolved auth configuration (read-only; Helm values change it)
+      responses:
+        '200':
+          description: The auth configuration; every secret shows as `redacted`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthConfig'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/auth/oidc/authorize:
+    get:
+      operationId: startOidcSignIn
+      security: []
+      x-armoury-role: auditor
+      tags:
+        - auth
+      summary: Start an OIDC sign-in; redirects the browser to the IdP
+      responses:
+        '303':
+          description: >-
+            To the IdP with PKCE, `state` and `nonce`, and the flow cookie set; or to
+            `/sign-in?error=idp_unavailable` when the IdP does not answer.
+          headers:
+            Location:
+              description: The IdP authorization URL, or the sign-in page with the error.
+              schema:
+                type: string
+            Set-Cookie:
+              description: The `__Host-armoury-oidc` flow cookie (HttpOnly, Secure, SameSite=Lax, 10 minutes).
+              schema:
+                type: string
+        '404':
+          description: OIDC sign-in is off (code `not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many sign-in attempts from the address (code `too_many_attempts`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/auth/oidc/callback:
+    get:
+      operationId: finishOidcSignIn
+      security: []
+      x-armoury-role: auditor
+      tags:
+        - auth
+      summary: Finish an OIDC sign-in; the IdP redirects the browser here
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 4096
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 1024
+        - name: error
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 1024
+      responses:
+        '303':
+          description: >-
+            Signed in: to `/` with the session cookie. Refused: to `/sign-in?error=<code>` with
+            `no_role`, `idp_unavailable` or `oidc_failed`. Each answer clears the flow cookie.
+          headers:
+            Location:
+              description: '`/` or `/sign-in?error=<code>`.'
+              schema:
+                type: string
+            Set-Cookie:
+              description: The `armoury_session` cookie after a sign-in, and the cleared flow cookie.
+              schema:
+                type: string
+        '404':
+          description: OIDC sign-in is off (code `not_found`).
           content:
             application/json:
               schema:
@@ -214,10 +325,131 @@ components:
       type: object
       required:
         - air_gapped
+        - oidc_sign_in
       properties:
         air_gapped:
           description: True when the deployment allows no outbound connections (Helm value `airGapped`).
           type: boolean
+        oidc_sign_in:
+          description: True when OIDC sign-in is configured (Helm value `global.auth.oidc.issuer`).
+          type: boolean
+    AuthConfig:
+      description: The resolved auth configuration from the Helm values; secrets show as `redacted`.
+      type: object
+      required:
+        - bootstrap_admin
+        - session
+        - sign_in_limits
+        - oidc
+      properties:
+        bootstrap_admin:
+          $ref: '#/components/schemas/BootstrapAdminConfig'
+        session:
+          $ref: '#/components/schemas/SessionConfig'
+        sign_in_limits:
+          $ref: '#/components/schemas/SignInLimitsConfig'
+        oidc:
+          description: The OIDC settings, or null when OIDC sign-in is off.
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/OidcConfig'
+    BootstrapAdminConfig:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+        password:
+          description: Always `redacted`.
+          type: string
+    SessionConfig:
+      type: object
+      required:
+        - idle_timeout_seconds
+        - max_lifetime_seconds
+      properties:
+        idle_timeout_seconds:
+          type: integer
+          format: int64
+        max_lifetime_seconds:
+          type: integer
+          format: int64
+    SignInLimitsConfig:
+      type: object
+      required:
+        - username_failures
+        - username_window_seconds
+        - username_block_seconds
+        - address_attempts
+        - address_window_seconds
+      properties:
+        username_failures:
+          type: integer
+          format: int64
+        username_window_seconds:
+          type: integer
+          format: int64
+        username_block_seconds:
+          type: integer
+          format: int64
+        address_attempts:
+          type: integer
+          format: int64
+        address_window_seconds:
+          type: integer
+          format: int64
+    OidcConfig:
+      type: object
+      required:
+        - issuer
+        - client_id
+        - redirect_url
+        - scopes
+        - username_claim
+        - role_claim
+        - roles
+      properties:
+        issuer:
+          type: string
+        client_id:
+          type: string
+        client_secret:
+          description: '`redacted` for a confidential client; absent for a public client (PKCE only).'
+          type: string
+        redirect_url:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+        username_claim:
+          type: string
+        role_claim:
+          type: string
+        roles:
+          $ref: '#/components/schemas/OidcRoleMapping'
+    OidcRoleMapping:
+      description: The claim values that map to each role; the highest mapped role wins.
+      type: object
+      required:
+        - admin
+        - analyst
+        - auditor
+      properties:
+        admin:
+          type: array
+          items:
+            type: string
+        analyst:
+          type: array
+          items:
+            type: string
+        auditor:
+          type: array
+          items:
+            type: string
     Error:
       description: The error envelope of every failed request.
       type: object

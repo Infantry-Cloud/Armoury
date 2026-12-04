@@ -1200,6 +1200,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "b699d8c1-dc36-4e49-94b7-618d3962f3b2"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:1:1.4:in-review:mpxvxtwx",
+          "kind": "comment",
+          "publication": "published",
+          "id": "2e0caa1c-f8ca-4483-a4f2-2e9f4ffe7599"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -6349,7 +6355,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-142"
       },
       "evidence": null,
-      "milestone_key": "epic:1"
+      "milestone_key": "epic:1",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.4:t1:in-review:mpxvxtwx",
+          "kind": "comment",
+          "publication": "published",
+          "id": "5b1256dd-1580-4b8f-8cbb-d0271a3c1aea"
+        }
+      ]
     },
     {
       "key": "task:story:1:1.4:t2",
@@ -6371,7 +6385,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-143"
       },
       "evidence": null,
-      "milestone_key": "epic:1"
+      "milestone_key": "epic:1",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.4:t2:in-review:mpxvxtwx",
+          "kind": "comment",
+          "publication": "published",
+          "id": "5a66ec4b-b4a6-4d18-8379-9a3471dbdd9a"
+        }
+      ]
     },
     {
       "key": "task:story:1:1.4:t3",
@@ -6393,7 +6415,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-144"
       },
       "evidence": null,
-      "milestone_key": "epic:1"
+      "milestone_key": "epic:1",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.4:t3:in-review:mpxvxtwx",
+          "kind": "comment",
+          "publication": "published",
+          "id": "04f33a60-cc77-46e1-9d68-aca859b4d607"
+        }
+      ]
     },
     {
       "key": "task:story:1:1.4:t4",
@@ -6415,7 +6445,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-145"
       },
       "evidence": null,
-      "milestone_key": "epic:1"
+      "milestone_key": "epic:1",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.4:t4:in-review:mpxvxtwx",
+          "kind": "comment",
+          "publication": "published",
+          "id": "b90e4268-45f2-427e-be7e-71133d00e9e9"
+        }
+      ]
     },
     {
       "key": "task:story:1:1.4:t5",
@@ -6437,7 +6475,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-146"
       },
       "evidence": null,
-      "milestone_key": "epic:1"
+      "milestone_key": "epic:1",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.4:t5:in-review:mpxvxtwx",
+          "kind": "comment",
+          "publication": "published",
+          "id": "9263a1e1-9394-4a9f-a021-135b64e56450"
+        }
+      ]
     },
     {
       "key": "task:story:1:1.4:t6",
@@ -6459,7 +6505,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-147"
       },
       "evidence": null,
-      "milestone_key": "epic:1"
+      "milestone_key": "epic:1",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.4:t6:in-review:mpxvxtwx",
+          "kind": "comment",
+          "publication": "published",
+          "id": "7bde0bf8-9c9c-4c80-bace-0fe1fdf96f51"
+        }
+      ]
     },
     {
       "key": "task:story:1:1.4:t7",
@@ -6481,7 +6535,15 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-148"
       },
       "evidence": null,
-      "milestone_key": "epic:1"
+      "milestone_key": "epic:1",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.4:t7:in-review:mpxvxtwx",
+          "kind": "comment",
+          "publication": "published",
+          "id": "138486d7-c068-4675-920f-04e57c8d2d7e"
+        }
+      ]
     }
   ],
   "workspace": {

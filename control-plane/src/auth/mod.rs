@@ -1,7 +1,9 @@
-//! Auth capability: the bootstrap admin, sign-in with its rate limits, and server-side sessions.
+//! Auth capability: the bootstrap admin, OIDC sign-in, rate limits, server-side sessions and RBAC.
 
 mod api;
+mod oidc;
 mod rate_limit;
+pub mod rbac;
 mod session;
 
 use std::{
@@ -10,20 +12,21 @@ use std::{
     time::{Duration, Instant},
 };
 
-use armoury_httpapi::models::{Role, SignIn as SignInBody};
+use armoury_httpapi::models::{FinishOidcSignInQueryParams, Role, SignIn as SignInBody};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use validator::Validate;
 
 pub use api::Claims;
+pub use oidc::{Redirect, clear_flow_cookie};
 use rate_limit::Limiter;
 pub use rate_limit::Limits;
-use session::SessionId;
+use session::{IdHash, SessionId};
 pub use session::{Lifetimes, clear_cookie};
 
 use crate::postgres::parse_timeout;
 
-/// The bootstrap admin has a fixed user ID; OIDC users (Story 1.4) get issuer and subject.
+/// The bootstrap admin has a fixed user ID; OIDC users get `<issuer>#<sub>`.
 const BOOTSTRAP_ADMIN_ID: &str = "bootstrap-admin";
 
 /// The message of every refused sign-in over a limit, by username or by address.
@@ -41,6 +44,14 @@ pub enum Error {
         "the bootstrap admin username or password cannot sign in: too long, an HTML tag or a final line break"
     )]
     UnusableCredential,
+    #[error("{name} {reason}")]
+    InvalidOidcSetting { name: &'static str, reason: String },
+    #[error("the OIDC HTTP client: {0}")]
+    IdpClient(reqwest::Error),
+    #[error("the RBAC policy table is not valid: {0}")]
+    PolicyTable(serde_json::Error),
+    #[error("RBAC policy {0}")]
+    InvalidPolicy(String),
     #[error("no randomness from the operating system: {0}")]
     Random(getrandom::Error),
     #[error("session store: {0}")]
@@ -54,6 +65,7 @@ pub struct Config {
     password_digest: [u8; 32],
     pub lifetimes: Lifetimes,
     pub limits: Limits,
+    pub oidc: Option<oidc::Config>,
 }
 
 impl std::fmt::Debug for Config {
@@ -63,19 +75,21 @@ impl std::fmt::Debug for Config {
             .field("username", &self.username)
             .field("lifetimes", &self.lifetimes)
             .field("limits", &self.limits)
+            .field("oidc", &self.oidc)
             .finish_non_exhaustive()
     }
 }
 
 impl Config {
-    /// `ARMOURY_BOOTSTRAP_ADMIN_*`, `ARMOURY_SESSION_*` and `ARMOURY_SIGN_IN_*`; unset values
-    /// take the Helm defaults, except the password, which is required.
+    /// `ARMOURY_BOOTSTRAP_ADMIN_*`, `ARMOURY_SESSION_*`, `ARMOURY_SIGN_IN_*` and `ARMOURY_OIDC_*`;
+    /// unset values take the Helm defaults, except the password, which is required.
     pub fn from_env() -> Result<Self, Error> {
         let password = setting("ARMOURY_BOOTSTRAP_ADMIN_PASSWORD")
             .ok_or(Error::MissingPassword("ARMOURY_BOOTSTRAP_ADMIN_PASSWORD"))?;
         let username =
             setting("ARMOURY_BOOTSTRAP_ADMIN_USERNAME").unwrap_or_else(|| "admin".to_owned());
         check_usable(&username, &password)?;
+        let oidc = oidc::Config::from_env()?;
         Ok(Self::new(
             username,
             &password,
@@ -90,7 +104,8 @@ impl Config {
                 address_attempts: count("ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS", 20)?,
                 address_window: duration("ARMOURY_SIGN_IN_ADDRESS_WINDOW", "15m")?,
             },
-        ))
+        )
+        .with_oidc(oidc))
     }
 
     pub fn new(username: String, password: &str, lifetimes: Lifetimes, limits: Limits) -> Self {
@@ -100,7 +115,12 @@ impl Config {
             username,
             lifetimes,
             limits,
+            oidc: None,
         }
+    }
+
+    pub fn with_oidc(self, oidc: Option<oidc::Config>) -> Self {
+        Self { oidc, ..self }
     }
 
     /// Both parts are always checked, each in constant time, so the timing reveals neither.
@@ -175,16 +195,23 @@ pub struct Auth {
     config: Arc<Config>,
     pool: PgPool,
     limiter: Arc<Mutex<Limiter>>,
+    oidc: Option<Arc<oidc::Oidc>>,
 }
 
 impl Auth {
-    pub fn new(config: Config, pool: PgPool) -> Self {
+    pub fn new(config: Config, pool: PgPool) -> Result<Self, Error> {
         let limiter = Limiter::new(config.limits);
-        Self {
+        let oidc = config.oidc.clone().map(oidc::Oidc::new).transpose()?;
+        Ok(Self {
             config: Arc::new(config),
             pool,
             limiter: Arc::new(Mutex::new(limiter)),
-        }
+            oidc: oidc.map(Arc::new),
+        })
+    }
+
+    pub fn oidc_enabled(&self) -> bool {
+        self.oidc.is_some()
     }
 
     fn limiter(&self) -> std::sync::MutexGuard<'_, Limiter> {
@@ -220,25 +247,68 @@ impl Auth {
             limiter.record_success(username);
         }
 
+        let (id, set_cookie) = self
+            .create_session(BOOTSTRAP_ADMIN_ID, username, Role::Admin)
+            .await?;
+        Ok(SignIn::Created {
+            set_cookie,
+            claims: Claims {
+                id,
+                username: username.to_owned(),
+                role: Role::Admin,
+            },
+        })
+    }
+
+    /// Stores a new session and gives its row key and `Set-Cookie`.
+    async fn create_session(
+        &self,
+        user_id: &str,
+        username: &str,
+        role: Role,
+    ) -> Result<(IdHash, String), Error> {
         let id = SessionId::generate().map_err(Error::Random)?;
         let lifetimes = self.config.lifetimes;
         session::create(
             &self.pool,
             id.hash(),
-            BOOTSTRAP_ADMIN_ID,
+            user_id,
             username,
-            &Role::Admin.to_string(),
+            &role.to_string(),
             lifetimes,
         )
         .await?;
-        tracing::info!(username, outcome = "signed_in", "signed in");
-        Ok(SignIn::Created {
-            set_cookie: id.set_cookie(lifetimes),
-            claims: Claims {
-                id: id.hash(),
-                username: username.to_owned(),
-                role: Role::Admin,
+        tracing::info!(user_id, username, %role, outcome = "signed_in", "signed in");
+        Ok((id.hash(), id.set_cookie(lifetimes)))
+    }
+
+    /// The redirect to the IdP; `None` when OIDC is off.
+    pub async fn start_oidc(&self) -> Option<Redirect> {
+        Some(self.oidc.as_ref()?.start().await)
+    }
+
+    /// Finishes an OIDC sign-in with a session, or refuses it; `None` when OIDC is off.
+    pub async fn finish_oidc(
+        &self,
+        query: &FinishOidcSignInQueryParams,
+        flow_cookie: Option<&str>,
+    ) -> Option<Redirect> {
+        let identity = match self.oidc.as_ref()?.finish(query, flow_cookie).await {
+            Ok(identity) => identity,
+            Err(code) => return Some(Redirect::refused(code)),
+        };
+        let created = self
+            .create_session(&identity.user_id, &identity.username, identity.role)
+            .await;
+        Some(match created {
+            Ok((_, set_cookie)) => Redirect {
+                location: "/".to_owned(),
+                set_cookie: Some(set_cookie),
             },
+            Err(error) => {
+                tracing::error!(%error, username = identity.username, "OIDC sign-in failed");
+                Redirect::refused(oidc::OIDC_FAILED)
+            }
         })
     }
 

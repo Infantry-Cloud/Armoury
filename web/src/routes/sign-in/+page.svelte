@@ -1,12 +1,16 @@
-<!-- Sign-in page: the bootstrap admin signs in with a username and password. -->
+<!-- Sign-in page: the bootstrap admin signs in with a username and password; SSO when OIDC is on. -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { signIn } from '$lib/auth/session';
+	import { page } from '$app/state';
+	import { signIn, signInErrorMessage } from '$lib/auth/session';
+
+	let { data } = $props();
 
 	let username = $state('');
 	let password = $state('');
-	let error = $state('');
+	// An OIDC callback sends the browser back with `?error=<code>`; only known codes have a message.
+	let error = $state(signInErrorMessage(page.url.searchParams.get('error')) ?? '');
 	let busy = $state(false);
 	// NOTE: the session cookie is Secure, so a browser drops it on a plain-http origin other than localhost.
 	const insecure = !window.isSecureContext;
@@ -76,4 +80,14 @@
 			Sign in
 		</button>
 	</form>
+	{#if data.oidc}
+		<!-- rel=external: a full navigation, because the API answers with a redirect to the IdP. -->
+		<a
+			href="/api/v1/auth/oidc/authorize"
+			rel="external"
+			class="rounded-md border border-input px-4 py-2 text-center font-medium"
+		>
+			Sign in with SSO
+		</a>
+	{/if}
 </main>

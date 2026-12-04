@@ -22,12 +22,19 @@ use tower_http::services::{ServeDir, ServeFile};
 use tracing::Instrument;
 
 use crate::{
-    auth::{self, Auth},
+    auth::{
+        self, Auth,
+        rbac::{self, Policies, Rbac, RoleSettings},
+    },
     health::Readiness,
 };
 
-/// The sign-in operation (`createSession`), the only one under the address limit.
+/// The password sign-in (`createSession`); it and the OIDC start count against the address limit.
 const SIGN_IN_PATH: &str = "/api/v1/sessions";
+/// The OIDC sign-in start (`startOidcSignIn`).
+const OIDC_AUTHORIZE_PATH: &str = "/api/v1/auth/oidc/authorize";
+/// The OIDC sign-in end (`finishOidcSignIn`).
+const OIDC_CALLBACK_PATH: &str = "/api/v1/auth/oidc/callback";
 /// The sign-out operation (`deleteCurrentSession`).
 const SIGN_OUT_PATH: &str = "/api/v1/sessions/current";
 
@@ -67,22 +74,45 @@ pub fn error_body(code: &str, message: &str) -> models::Error {
     models::Error::new(models::ErrorBody::new(code.to_owned(), message.to_owned()))
 }
 
-fn envelope(status: StatusCode, code: &str, message: &str) -> Response {
+pub fn envelope(status: StatusCode, code: &str, message: &str) -> Response {
     (status, Json(error_body(code, message))).into_response()
 }
 
 /// The API under `/api`, and the web app (with `index.html` as the SPA fallback) everywhere else.
 /// Serve it with `ConnectInfo<SocketAddr>`: the sign-in address limit keys on the TCP peer.
-pub fn router(web_root: &Path, api: Api) -> Router {
-    let web_app = ServeDir::new(web_root).fallback(ServeFile::new(web_root.join("index.html")));
+pub fn router(web_root: &Path, api: Api, policies: Policies, settings: RoleSettings) -> Router {
     let auth = api.auth.clone();
-    armoury_httpapi::server::new(Arc::new(api))
+    let routes = guarded(
+        armoury_httpapi::server::new(Arc::new(api)),
+        policies,
+        settings,
+    )
+    .route_layer(middleware::from_fn_with_state(
+        auth.clone(),
+        rbac::resolve_caller,
+    ));
+    finish(routes, web_root, auth)
+}
+
+/// Adds RBAC to every route so far; the caller layer goes on top of it.
+fn guarded(routes: Router, policies: Policies, settings: RoleSettings) -> Router {
+    routes.route_layer(middleware::from_fn_with_state(
+        Rbac::new(policies, settings),
+        rbac::authorize,
+    ))
+}
+
+/// The `/api` 404 routes (outside RBAC), the shared layers and the web app.
+fn finish(routes: Router, web_root: &Path, auth: Auth) -> Router {
+    let web_app = ServeDir::new(web_root).fallback(ServeFile::new(web_root.join("index.html")));
+    routes
         // `{*rest}` needs a non-empty segment, so `/api` and `/api/` get their own 404 routes.
         .route("/api", any(|| async { StatusCode::NOT_FOUND }))
         .route("/api/", any(|| async { StatusCode::NOT_FOUND }))
         .route("/api/{*rest}", any(|| async { StatusCode::NOT_FOUND }))
         .layer(middleware::map_response(error_envelopes))
         .layer(middleware::from_fn(sign_out_clears_the_cookie))
+        .layer(middleware::from_fn(oidc_callback_clears_the_flow_cookie))
         .layer(middleware::from_fn_with_state(auth, track_peer_address))
         .layer(middleware::map_response(no_store))
         .fallback_service(web_app)
@@ -149,10 +179,27 @@ async fn sign_out_clears_the_cookie(request: Request, next: Next) -> Response {
     response
 }
 
+/// Every answer of an OIDC callback ends its flow; with OIDC off (404) there is no flow to end.
+async fn oidc_callback_clears_the_flow_cookie(request: Request, next: Next) -> Response {
+    let callback = request.uri().path() == OIDC_CALLBACK_PATH;
+    let mut response = next.run(request).await;
+    if callback && response.status() != StatusCode::NOT_FOUND {
+        match HeaderValue::from_str(&auth::clear_flow_cookie()) {
+            Ok(clear) => {
+                response.headers_mut().append(SET_COOKIE, clear);
+            }
+            Err(error) => tracing::error!(%error, "the flow cookie cannot be cleared"),
+        }
+    }
+    response
+}
+
 /// Puts the TCP peer address in the log span of every API request and counts each sign-in attempt
 /// against it; `X-Forwarded-For` and `Forwarded` are ignored, so a proxy's clients share one address.
 async fn track_peer_address(State(auth): State<Auth>, request: Request, next: Next) -> Response {
-    let sign_in = request.method() == Method::POST && request.uri().path() == SIGN_IN_PATH;
+    let path = request.uri().path();
+    let sign_in = (request.method() == Method::POST && path == SIGN_IN_PATH)
+        || (matches!(*request.method(), Method::GET | Method::HEAD) && path == OIDC_AUTHORIZE_PATH);
     let (mut parts, body) = request.into_parts();
     let peer = ConnectInfo::<SocketAddr>::from_request_parts(&mut parts, &()).await;
     let request = Request::from_parts(parts, body);
@@ -178,6 +225,9 @@ async fn track_peer_address(State(auth): State<Auth>, request: Request, next: Ne
 }
 
 #[cfg(test)]
+mod route_test;
+
+#[cfg(test)]
 mod tests {
     use std::{net::Ipv4Addr, time::Duration};
 
@@ -191,12 +241,18 @@ mod tests {
     use super::*;
     use crate::{auth::Limits, blob};
 
-    const PEER: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 40000);
+    pub(super) const PEER: SocketAddr =
+        SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 40000);
 
-    /// An `Api` whose database and object store these tests never contact.
-    fn api(address_attempts: usize) -> Api {
+    /// An `Api` whose database and object store these tests never reach; a lookup fails fast.
+    pub(super) fn api(address_attempts: usize) -> Api {
         let pool = sqlx::postgres::PgPoolOptions::new()
-            .connect_lazy_with(sqlx::postgres::PgConnectOptions::new());
+            .acquire_timeout(Duration::from_millis(200))
+            .connect_lazy_with(
+                sqlx::postgres::PgConnectOptions::new()
+                    .host("127.0.0.1")
+                    .port(9),
+            );
         let store = blob::Store::new(blob::Config {
             endpoint: "http://127.0.0.1:9".to_owned(),
             bucket: "armoury".to_owned(),
@@ -225,12 +281,12 @@ mod tests {
         Api {
             readiness: Readiness::new(pool.clone(), store, "127.0.0.1:9".to_owned(), 1),
             air_gapped: false,
-            auth: Auth::new(config, pool),
+            auth: Auth::new(config, pool).unwrap(),
         }
     }
 
     /// A temporary web root that is removed when the test drops it.
-    struct WebRoot(std::path::PathBuf);
+    pub(super) struct WebRoot(pub(super) std::path::PathBuf);
 
     impl Drop for WebRoot {
         fn drop(&mut self) {
@@ -238,18 +294,31 @@ mod tests {
         }
     }
 
-    /// A router whose web root holds only an `index.html`, as served with a fixed peer address.
-    fn app(test: &str, address_attempts: usize) -> (Router, WebRoot) {
+    /// A web root that holds only an `index.html`.
+    pub(super) fn web_root(test: &str) -> WebRoot {
         let root =
             std::env::temp_dir().join(format!("armoury-httpapi-{test}-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("index.html"), "<title>Armoury</title>").unwrap();
-        let app = router(&root, api(address_attempts)).layer(MockConnectInfo(PEER));
-        (app, WebRoot(root))
+        WebRoot(root)
+    }
+
+    /// The router of `serve`, as served with a fixed peer address.
+    fn app(test: &str, address_attempts: usize) -> (Router, WebRoot) {
+        let root = web_root(test);
+        let policies = Policies::generated().unwrap();
+        let app = router(
+            &root.0,
+            api(address_attempts),
+            policies,
+            RoleSettings::default(),
+        )
+        .layer(MockConnectInfo(PEER));
+        (app, root)
     }
 
     /// The response head and body; the request body is JSON unless the request names a type.
-    async fn respond(
+    pub(super) async fn respond(
         app: &Router,
         mut request: http::request::Builder,
         body: &str,
@@ -283,7 +352,7 @@ mod tests {
         send(&app, Request::get(uri), "").await
     }
 
-    fn code(body: &str) -> String {
+    pub(super) fn code(body: &str) -> String {
         let json: serde_json::Value = serde_json::from_str(body).unwrap();
         json["error"]["code"].as_str().unwrap().to_owned()
     }

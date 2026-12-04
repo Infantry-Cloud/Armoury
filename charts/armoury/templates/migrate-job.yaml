@@ -34,7 +34,7 @@ spec:
           args: [migrate]
           env:
             {{- range $name, $value := include "armoury.settings" . | fromYaml }}
-            {{- if ne $name "ARMOURY_DB_USER" }}
+            {{- if and (ne $name "ARMOURY_DB_USER") (not (hasPrefix "ARMOURY_OIDC_" $name)) }}
             - name: {{ $name }}
               value: {{ $value | quote }}
             {{- end }}

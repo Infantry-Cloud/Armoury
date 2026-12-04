@@ -1,4 +1,4 @@
-//! Instance capability: the deployment configuration that the API reports read-only (air-gap mode).
+//! Instance capability: the deployment configuration that the API reports read-only (air-gap mode, OIDC).
 
 use armoury_httpapi::{
     apis::instance::{GetInstanceResponse, Instance},
@@ -38,7 +38,7 @@ impl Instance for Api {
         _cookies: &CookieJar,
     ) -> Result<GetInstanceResponse, ()> {
         Ok(GetInstanceResponse::Status200_TheDeploymentConfiguration(
-            models::Instance::new(self.air_gapped),
+            models::Instance::new(self.air_gapped, self.auth.oidc_enabled()),
         ))
     }
 }

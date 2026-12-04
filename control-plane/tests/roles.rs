@@ -8,10 +8,11 @@ use std::collections::BTreeSet;
 use blackbox::{
     ADMIN, Response, Server, TestResult,
     database::Store,
-    idp::{AUTH_CONFIG, CLIENT_ID, oidc_env},
+    idp::{ADMINS, ANALYSTS, AUDITORS, AUTH_CONFIG, CLIENT_ID, REDIRECT_URL, oidc_env},
     secret,
 };
 use serde::Deserialize;
+use serde_json::json;
 use sqlx::PgPool;
 
 /// The policy table that `gen:api` derives from `api/openapi.yaml` and the middleware reads.
@@ -182,6 +183,19 @@ async fn every_role_reads_the_auth_config_with_secrets_redacted(superuser: PgPoo
     let client_secret = secret();
     // The issuer is never contacted: the configuration is read, not discovered.
     store.settings.serve_env = oidc_env(issuer, Some(&client_secret));
+    // Distinct values, so that a swapped field shows.
+    store.settings.serve_env.extend([
+        ("ARMOURY_SESSION_IDLE_TIMEOUT", Some("2h".to_owned())),
+        ("ARMOURY_SESSION_MAX_LIFETIME", Some("10h".to_owned())),
+        ("ARMOURY_SIGN_IN_USERNAME_FAILURES", Some("6".to_owned())),
+        ("ARMOURY_SIGN_IN_USERNAME_WINDOW", Some("7m".to_owned())),
+        ("ARMOURY_SIGN_IN_USERNAME_BLOCK", Some("9m".to_owned())),
+        ("ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS", Some("31".to_owned())),
+        ("ARMOURY_SIGN_IN_ADDRESS_WINDOW", Some("11m".to_owned())),
+        ("ARMOURY_OIDC_SCOPES", Some("openid groups".to_owned())),
+        ("ARMOURY_OIDC_USERNAME_CLAIM", Some("email".to_owned())),
+        ("ARMOURY_OIDC_ROLE_CLAIM", Some("roles".to_owned())),
+    ]);
     let server = store.settings.serve()?;
     let password = store.settings.admin_password.clone();
 
@@ -190,6 +204,20 @@ async fn every_role_reads_the_auth_config_with_secrets_redacted(superuser: PgPoo
     assert_eq!(response.status, 200, "auditor: {}", response.body);
 
     let admin = server.session(ADMIN, &password)?;
+    let expected = json!({
+        "bootstrap_admin": { "username": ADMIN, "password": "redacted" },
+        "session": { "idle_timeout_seconds": 7200, "max_lifetime_seconds": 36000 },
+        "sign_in_limits": {
+            "username_failures": 6, "username_window_seconds": 420,
+            "username_block_seconds": 540, "address_attempts": 31, "address_window_seconds": 660
+        },
+        "oidc": {
+            "issuer": issuer, "client_id": CLIENT_ID, "client_secret": "redacted",
+            "redirect_url": REDIRECT_URL, "scopes": ["openid", "groups"],
+            "username_claim": "email", "role_claim": "roles",
+            "roles": { "admin": [ADMINS], "analyst": [ANALYSTS], "auditor": [AUDITORS] }
+        }
+    });
     for (role, cookie) in [
         ("auditor", auditor),
         ("analyst", store.session_for("analyst").await?),
@@ -198,17 +226,7 @@ async fn every_role_reads_the_auth_config_with_secrets_redacted(superuser: PgPoo
         let response = server.with_session("GET", AUTH_CONFIG, &cookie)?;
         assert_eq!(response.status, 200, "{role}: {}", response.body);
         let config = response.json()?;
-        assert_eq!(
-            config["oidc"]["client_secret"], "redacted",
-            "{role}: {config}"
-        );
-        assert_eq!(config["oidc"]["issuer"], issuer, "{role}");
-        assert_eq!(config["oidc"]["client_id"], CLIENT_ID, "{role}");
-        assert_eq!(config["bootstrap_admin"]["username"], ADMIN, "{role}");
-        assert!(
-            config["session"].is_object() && config["sign_in_limits"].is_object(),
-            "{role}: {config}"
-        );
+        assert_eq!(config, expected, "{role}");
         assert!(
             !response.body.contains(&client_secret),
             "{role}: the client secret is not shown"
@@ -234,5 +252,17 @@ async fn every_role_reads_the_auth_config_with_secrets_redacted(superuser: PgPoo
         assert_eq!(response.status, 405, "{method}: {}", response.body);
         assert_eq!(response.error()?.0, "method_not_allowed", "{method}");
     }
+    drop(server);
+
+    // A public client has no secret, so the view has no `client_secret`.
+    store.settings.serve_env = oidc_env(issuer, None);
+    let public = store.settings.serve()?;
+    let response = public.with_session("GET", AUTH_CONFIG, &admin)?;
+    assert_eq!(response.status, 200, "public client: {}", response.body);
+    let config = response.json()?;
+    assert!(
+        config["oidc"].get("client_secret").is_none(),
+        "public client: {config}"
+    );
     Ok(())
 }

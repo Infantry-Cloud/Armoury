@@ -106,6 +106,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report the resolved auth configuration (read-only; Helm values change it) */
+        get: operations["getAuthConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/oidc/authorize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Start an OIDC sign-in; redirects the browser to the IdP */
+        get: operations["startOidcSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/oidc/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Finish an OIDC sign-in; the IdP redirects the browser here */
+        get: operations["finishOidcSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -142,6 +193,56 @@ export interface components {
         Instance: {
             /** @description True when the deployment allows no outbound connections (Helm value `airGapped`). */
             air_gapped: boolean;
+            /** @description True when OIDC sign-in is configured (Helm value `global.auth.oidc.issuer`). */
+            oidc_sign_in: boolean;
+        };
+        /** @description The resolved auth configuration from the Helm values; secrets show as `redacted`. */
+        AuthConfig: {
+            bootstrap_admin: components["schemas"]["BootstrapAdminConfig"];
+            session: components["schemas"]["SessionConfig"];
+            sign_in_limits: components["schemas"]["SignInLimitsConfig"];
+            /** @description The OIDC settings, or null when OIDC sign-in is off. */
+            oidc: components["schemas"]["OidcConfig"] | null;
+        };
+        BootstrapAdminConfig: {
+            username: string;
+            /** @description Always `redacted`. */
+            password: string;
+        };
+        SessionConfig: {
+            /** Format: int64 */
+            idle_timeout_seconds: number;
+            /** Format: int64 */
+            max_lifetime_seconds: number;
+        };
+        SignInLimitsConfig: {
+            /** Format: int64 */
+            username_failures: number;
+            /** Format: int64 */
+            username_window_seconds: number;
+            /** Format: int64 */
+            username_block_seconds: number;
+            /** Format: int64 */
+            address_attempts: number;
+            /** Format: int64 */
+            address_window_seconds: number;
+        };
+        OidcConfig: {
+            issuer: string;
+            client_id: string;
+            /** @description `redacted` for a confidential client; absent for a public client (PKCE only). */
+            client_secret?: string;
+            redirect_url: string;
+            scopes: string[];
+            username_claim: string;
+            role_claim: string;
+            roles: components["schemas"]["OidcRoleMapping"];
+        };
+        /** @description The claim values that map to each role; the highest mapped role wins. */
+        OidcRoleMapping: {
+            admin: string[];
+            analyst: string[];
+            auditor: string[];
         };
         /** @description The error envelope of every failed request. */
         Error: {
@@ -337,6 +438,110 @@ export interface operations {
             };
             /** @description No valid session (code `unauthenticated`). */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAuthConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The auth configuration; every secret shows as `redacted`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthConfig"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startOidcSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description To the IdP with PKCE, `state` and `nonce`, and the flow cookie set; or to `/sign-in?error=idp_unavailable` when the IdP does not answer. */
+            303: {
+                headers: {
+                    /** @description The IdP authorization URL, or the sign-in page with the error. */
+                    Location?: string;
+                    /** @description The `__Host-armoury-oidc` flow cookie (HttpOnly, Secure, SameSite=Lax, 10 minutes). */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description OIDC sign-in is off (code `not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many sign-in attempts from the address (code `too_many_attempts`). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    finishOidcSignIn: {
+        parameters: {
+            query?: {
+                code?: string;
+                state?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed in: to `/` with the session cookie. Refused: to `/sign-in?error=<code>` with `no_role`, `idp_unavailable` or `oidc_failed`. Each answer clears the flow cookie. */
+            303: {
+                headers: {
+                    /** @description `/` or `/sign-in?error=<code>`. */
+                    Location?: string;
+                    /** @description The `armoury_session` cookie after a sign-in, and the cleared flow cookie. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description OIDC sign-in is off (code `not_found`). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

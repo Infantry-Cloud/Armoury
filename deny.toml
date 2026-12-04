@@ -4,7 +4,10 @@ all-features = true
 
 [advisories]
 # RustSec advisories fail the gate; an ignore needs a reason and an expiry comment.
-ignore = []
+ignore = [
+  # Expires 2027-06-04: recheck then, or earlier when `rsa` ships a constant-time release.
+  { id = "RUSTSEC-2023-0071", reason = "rsa (Marvin attack) via openidconnect: Armoury only verifies RS256 signatures with public keys; it does no RSA decryption or signing" },
+]
 
 [licenses]
 # Permissive licences only; MPL-2.0 is file-level copyleft and allowed for unmodified dependencies.

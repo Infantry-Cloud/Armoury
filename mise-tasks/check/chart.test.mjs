@@ -453,7 +453,7 @@ test('OIDC values reach the control plane, and only it reads the client secret',
 	assert.deepEqual(variable.valueFrom?.secretKeyRef, { name: 'armoury-oidc', key: 'client-secret' });
 	// The migration Job must not wait for this Secret (pre-upgrade hook), and the chart never makes it.
 	const job = migrationJob(docs);
-	assert.ok(!environment(docs, armouryContainer(job)).has(OIDC_CLIENT_SECRET), `the migration Job gets no ${OIDC_CLIENT_SECRET}`);
+	assert.deepEqual(oidcSettings(environment(docs, armouryContainer(job))), [], 'the migration Job gets no OIDC setting');
 	assert.ok(!secretNames(podSpec(job)).has('armoury-oidc'), 'the migration Job does not read the OIDC Secret');
 	assert.ok(!ofKind(docs, 'Secret').some((doc) => doc.metadata.name === 'armoury-oidc'), 'the chart does not render the OIDC Secret');
 	assert.ok(!/client-?secret:\s*\S/i.test(ofKind(docs, 'ConfigMap').map((doc) => JSON.stringify(doc.data ?? {})).join('\n')), 'no ConfigMap holds a client secret');

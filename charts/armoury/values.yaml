@@ -56,6 +56,26 @@ global:
       # Attempts from one TCP peer address within addressWindow; behind a proxy, all clients share one.
       addressAttempts: 20
       addressWindow: 15m
+    # OIDC sign-in (authorization code flow with PKCE). Empty issuer: off, only the bootstrap admin.
+    # With the egress policy on, add the issuer to networkPolicy.extraEgress.
+    oidc:
+      issuer: ""
+      # Required with an issuer.
+      clientId: ""
+      # Existing Secret with the key `client-secret`; empty: a public client (PKCE only).
+      existingSecret: ""
+      # Required with an issuer: https://<host>/api/v1/auth/oidc/callback, registered at the IdP.
+      redirectUrl: ""
+      scopes: [openid, profile, email]
+      # The username claim; email, then sub, when it is absent.
+      usernameClaim: preferred_username
+      # One top-level ID-token claim (a string or a list of strings); the highest mapped role wins.
+      roleClaim: groups
+      # Claim values per role; a user whose values map to no role is denied.
+      roles:
+        admin: []
+        analyst: []
+        auditor: []
 
 # The `armoury migrate` hook Job (post-install, pre-upgrade).
 migration:

@@ -1,0 +1,83 @@
+[
+  {
+    "method": "GET",
+    "path": "/api/v1/healthz",
+    "operation_id": "getHealthz",
+    "role": "auditor",
+    "public": true,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/readyz",
+    "operation_id": "getReadyz",
+    "role": "auditor",
+    "public": true,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/instance",
+    "operation_id": "getInstance",
+    "role": "auditor",
+    "public": true,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/sessions",
+    "operation_id": "createSession",
+    "role": "auditor",
+    "public": true,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/sessions/current",
+    "operation_id": "deleteCurrentSession",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/me",
+    "operation_id": "getMe",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/config",
+    "operation_id": "getAuthConfig",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/oidc/authorize",
+    "operation_id": "startOidcSignIn",
+    "role": "auditor",
+    "public": true,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/auth/oidc/callback",
+    "operation_id": "finishOidcSignIn",
+    "role": "auditor",
+    "public": true,
+    "role_setting": null,
+    "ci_token": false
+  }
+]

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Generate the Rust server types (openapi-generator in an okteto test container) and the TS types from api/openapi.yaml"
+#MISE description="Generate the Rust server types (openapi-generator in an okteto test container), the TS types and the RBAC policy table from api/openapi.yaml"
 set -euo pipefail
 : "${ARMOURY_OKTETO_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
 : "${ARMOURY_NAMESPACE:?is not set; copy mise.local.toml.example to mise.local.toml}"
@@ -9,6 +9,7 @@ root="$(cd "${1:-$repo}" && pwd)"
 # Generated paths, relative to the root. `check/api` compares the same paths.
 rust_out="control-plane/src/httpapi/server/generated"
 ts_out="web/src/lib/api/schema.d.ts"
+policy_out="control-plane/src/auth/generated/operations.json"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -35,4 +36,13 @@ cp -R "$work/out/rust" "$root/$rust_out"
 mkdir -p "$(dirname "$root/$ts_out")"
 [ -d "$repo/web/node_modules" ] || (cd "$repo/web" && npm ci --no-audit --no-fund)
 (cd "$repo/web" && npx --no -- openapi-typescript "$work/api/openapi.yaml" --output "$root/$ts_out")
-echo "gen:api: wrote $rust_out and $ts_out under $root"
+# The RBAC policy table (Story 1.4): one entry per operation, read by control-plane/src/auth/rbac.rs.
+mkdir -p "$(dirname "$root/$policy_out")"
+yq -o=json '[.paths | to_entries | .[] | .key as $path | .value | to_entries | .[]
+  | select(.key == "get" or .key == "put" or .key == "post" or .key == "delete" or .key == "options" or .key == "head" or .key == "patch" or .key == "trace")
+  | {"method": (.key | upcase), "path": $path, "operation_id": .value.operationId,
+     "role": .value["x-armoury-role"],
+     "public": ((.value.security | tag) == "!!seq" and (.value.security | length) == 0),
+     "role_setting": (.value["x-armoury-role-setting"] // null),
+     "ci_token": (.value["x-armoury-ci-token"] == true)}]' "$work/api/openapi.yaml" >"$root/$policy_out"
+echo "gen:api: wrote $rust_out, $ts_out and $policy_out under $root"

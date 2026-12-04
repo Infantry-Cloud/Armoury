@@ -69,7 +69,8 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         .context("ARMOURY_LISTEN_ADDR")?;
     let web_root = std::env::var_os("ARMOURY_WEB_ROOT")
         .map_or_else(|| PathBuf::from(DEFAULT_WEB_ROOT), PathBuf::from);
-    let auth_config = auth::Config::from_env().context("bootstrap admin and sign-in settings")?;
+    let auth_config =
+        auth::Config::from_env().context("bootstrap admin, sign-in and OIDC settings")?;
     let pool = database.lazy_pool();
     let api = httpapi::Api {
         readiness: health::Readiness::new(
@@ -79,14 +80,18 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
             postgres::compiled_schema_version(),
         ),
         air_gapped: instance::air_gapped_from_env()?,
-        auth: auth::Auth::new(auth_config, pool),
+        auth: auth::Auth::new(auth_config, pool).context("OIDC client")?,
     };
+    let policies = auth::rbac::Policies::generated().context("RBAC policy table")?;
+    // TODO(Story 9.5): read the first `x-armoury-role-setting` from the settings.
+    let role_settings = auth::rbac::RoleSettings::default();
 
     let listener = tokio::net::TcpListener::bind(listen)
         .await
         .with_context(|| format!("binding {listen}"))?;
     tracing::info!(addr = %listen, web_root = %web_root.display(), air_gapped = api.air_gapped, "control plane listening");
-    let app = httpapi::router(&web_root, api).into_make_service_with_connect_info::<SocketAddr>();
+    let app = httpapi::router(&web_root, api, policies, role_settings)
+        .into_make_service_with_connect_info::<SocketAddr>();
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await

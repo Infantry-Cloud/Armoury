@@ -87,6 +87,15 @@ the bootstrap admin password for the control plane only (the pre-upgrade Job mus
     secretKeyRef:
       name: {{ include "armoury.bootstrapAdmin.secret" .context }}
       key: password
+{{- with .context.Values.global.auth.oidc }}
+{{- if and .issuer .existingSecret }}
+- name: ARMOURY_OIDC_CLIENT_SECRET
+  valueFrom:
+    secretKeyRef:
+      name: {{ .existingSecret }}
+      key: client-secret
+{{- end }}
+{{- end }}
 {{- end }}
 {{- end -}}
 

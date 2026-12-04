@@ -184,16 +184,27 @@ async fn a_mapped_user_signs_in_with_the_highest_mapped_role(superuser: PgPool) 
 }
 
 #[sqlx::test(migrations = false)]
-async fn a_public_client_signs_in_with_pkce_only(superuser: PgPool) -> TestResult {
+async fn a_public_client_with_custom_claims_signs_in_with_pkce_only(
+    superuser: PgPool,
+) -> TestResult {
     let mut store = Store::create(&superuser, "oidcpublic").await?;
     let idp = Idp::start()?;
     store.settings.serve_env = oidc_env(&idp.issuer(), None);
+    store.settings.serve_env.extend([
+        ("ARMOURY_OIDC_SCOPES", Some("openid groups".to_owned())),
+        ("ARMOURY_OIDC_USERNAME_CLAIM", Some("email".to_owned())),
+        ("ARMOURY_OIDC_ROLE_CLAIM", Some("roles".to_owned())),
+    ]);
     let server = store.settings.serve()?;
 
     let started = server.start_oidc()?;
+    assert_eq!(started.param("scope")?, "openid groups");
     let mut claims = idp.claims("sub-pat", started.param("nonce")?);
+    // The default claim names hold other values, so a default in use shows.
     claims["preferred_username"] = json!("pat");
-    claims["groups"] = json!([AUDITORS]);
+    claims["groups"] = json!([ADMINS]);
+    claims["email"] = json!("pat@example.com");
+    claims["roles"] = json!([AUDITORS]);
     let code = idp.grant(idp.sign(&claims)?, started.param("code_challenge")?);
     let query = format!(
         "code={}&state={}",
@@ -204,7 +215,12 @@ async fn a_public_client_signs_in_with_pkce_only(superuser: PgPool) -> TestResul
 
     assert_eq!(response.status, 303, "callback: {}", response.body);
     assert_eq!(response.location()?, "/");
-    response.session_cookie()?;
+    let session = response.session_cookie()?;
+    let me = server.with_session("GET", ME, &session.value)?.json()?;
+    assert_eq!(
+        (me["username"].as_str(), me["role"].as_str()),
+        (Some("pat@example.com"), Some("auditor"))
+    );
     let exchange = idp
         .token_requests()
         .pop()

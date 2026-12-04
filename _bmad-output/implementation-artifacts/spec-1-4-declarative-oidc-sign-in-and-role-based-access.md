@@ -2,7 +2,8 @@
 title: 'Story 1.4: Declarative OIDC sign-in and role-based access'
 type: 'feature'
 created: '2026-12-04'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: '22299ae7865627a798a36a729ff318dd7cc3b77a'
 route: 'dispatch'
 risk: 'high'
 review_loop_iteration: 0
@@ -90,13 +91,13 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `api/openapi.yaml`, `mise-tasks/gen/api`, `mise-tasks/check/api`, `mise-tasks/check/api.test.mjs` -- extensions, the 3 operations, `oidc_sign_in`, the `operations.json` generation and the spec test -- contract first
-- [ ] T2 `control-plane/src/auth/rbac.rs`, `control-plane/src/httpapi/mod.rs` -- policies, `decide`, both layers, the 403 envelope; unit tests: `decide` table, policy validation, and the route test (every route × anonymous, auditor, analyst, admin, CI token; the role-setting route with both values) -- RBAC
-- [ ] T3 `control-plane/src/auth/oidc.rs`, `auth/mod.rs`, `auth/api.rs`, `instance/mod.rs`, `main.rs`, Cargo manifests, `deny.toml` -- the OIDC config (unit tests: validation, `http` only for loopback, role mapping with string or array, highest wins, absent claim), the flow, auth config, and wiring -- OIDC
-- [ ] T4 `control-plane/tests/` -- database tests with the fake IdP: a mapped user gets a session with the right role, `no_role` denial, bad `state` and bad nonce, unreachable IdP (bootstrap still signs in, `authorize` gives `idp_unavailable`), an auditor session on `getAuthConfig` gets 200 with secrets redacted, a Bearer request on `getMe` gets 403 -- `check:test-db`
-- [ ] T5 `charts/armoury/` and `mise-tasks/check/chart.test.mjs` -- OIDC values, env and Secret on the plane only, the default render has no OIDC, README -- install path
-- [ ] T6 `web/src/lib/auth/`, `web/src/routes/sign-in/` and Vitest -- the SSO link only when on, and the error messages -- UI
-- [ ] T7 `web/e2e/sign-in.spec.ts` -- the default install offers only the bootstrap sign-in (no SSO link, `oidc_sign_in: false`), and the admin reads `GET /api/v1/auth/config` with `oidc: null` -- e2e
+- [x] T1 `api/openapi.yaml`, `mise-tasks/gen/api`, `mise-tasks/check/api`, `mise-tasks/check/api.test.mjs` -- extensions, the 3 operations, `oidc_sign_in`, the `operations.json` generation and the spec test -- contract first
+- [x] T2 `control-plane/src/auth/rbac.rs`, `control-plane/src/httpapi/mod.rs` -- policies, `decide`, both layers, the 403 envelope; unit tests: `decide` table, policy validation, and the route test (every route × anonymous, auditor, analyst, admin, CI token; the role-setting route with both values) -- RBAC
+- [x] T3 `control-plane/src/auth/oidc.rs`, `auth/mod.rs`, `auth/api.rs`, `instance/mod.rs`, `main.rs`, Cargo manifests, `deny.toml` -- the OIDC config (unit tests: validation, `http` only for loopback, role mapping with string or array, highest wins, absent claim), the flow, auth config, and wiring -- OIDC
+- [x] T4 `control-plane/tests/` -- database tests with the fake IdP: a mapped user gets a session with the right role, `no_role` denial, bad `state` and bad nonce, unreachable IdP (bootstrap still signs in, `authorize` gives `idp_unavailable`), an auditor session on `getAuthConfig` gets 200 with secrets redacted, a Bearer request on `getMe` gets 403 -- `check:test-db`
+- [x] T5 `charts/armoury/` and `mise-tasks/check/chart.test.mjs` -- OIDC values, env and Secret on the plane only, the default render has no OIDC, README -- install path
+- [x] T6 `web/src/lib/auth/`, `web/src/routes/sign-in/` and Vitest -- the SSO link only when on, and the error messages -- UI
+- [x] T7 `web/e2e/sign-in.spec.ts` -- the default install offers only the bootstrap sign-in (no SSO link, `oidc_sign_in: false`), and the admin reads `GET /api/v1/auth/config` with `oidc: null` -- e2e
 
 **Acceptance tests (ATDD, change `nyluxwun`; checklist `_bmad-output/test-artifacts/atdd-checklist-1-4-declarative-oidc-sign-in-and-role-based-access.md`):**
 - `control-plane/tests/oidc.rs` (no database): start-up validation, OIDC off (404, `oidc_sign_in: false`), authorize redirect and flow cookie with no IdP contact at start, IdP unreachable / silent / redirecting, the address limit, `no_role`, 11 callback faults -- AC 1, 2, 3
@@ -149,8 +150,44 @@ context:
 - 2026-12-04 -- ATDD (change `nyluxwun`, `test(story-1.4)`): failing acceptance tests written; see the checklist. They fix these interfaces: `operations.json` is a JSON array of `{method (upper case), path (OpenAPI template), operation_id, role, public, role_setting (string or null), ci_token (bool)}`. `ARMOURY_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_REDIRECT_URL`, `_SCOPES`, `_USERNAME_CLAIM`, `_ROLE_CLAIM`, `_ROLES`; the binary defaults equal the Helm defaults; a refusal at start names the variable, also for an unknown role key in `_ROLES`. The chart default for `roles` renders `{"admin":[],"analyst":[],"auditor":[]}`; a missing `clientId` or `redirectUrl` fails the render with the value name; the Secret key is `client-secret`. Authorize redirects to the discovered endpoint with `response_type`, `client_id`, `redirect_uri`, `scope`, `state`, `nonce`, `code_challenge`, `code_challenge_method=S256` (`state`, `nonce` at least 22 characters). A callback answers `Location: /` or exactly `/sign-in?error=<code>` and always clears the flow cookie. `AuthConfig` has `bootstrap_admin.username`, `session` and `sign_in_limits` objects, and `oidc` (null, or `issuer`, `client_id`, `client_secret: "redacted"`). The OIDC operations take no query (authorize) or optional `code`, `error`, `state` (callback), and answer 303 with `Location` and `Set-Cookie`, or 404. Web: `signInOptions(fetch)` gives `{ oidc }`; `signInErrorMessage(code)` gives a message for the three codes and null for anything else; the link text is "Sign in with SSO".
 - 2026-12-04 -- Unattended: kept real failing tests, without `#[ignore]` or `test.skip`. The advisor suggested them; the team override and the Story 1.3 precedent require tests that fail. All Rust tests compile; only the new tests fail.
 - 2026-12-04 -- Unattended: the fake IdP signs with `aws-lc-rs` (RSA key made at run time) and encodes with `base64 =0.22.1`. Both were already in the control plane's dependency graph, so `Cargo.lock` gains no new package and cargo deny is unchanged. The RBAC route test uses session rows that the test stores, so it needs no IdP. `Store` moved from `sessions.rs` to `blackbox/database.rs` (its third use).
+- 2026-12-04 -- Build (change `mpxvxtwx`): T1-T7 implemented. Deviations inside the plan: the `#[cfg(test)]` route test lives in `httpapi/route_test.rs` and OIDC in `auth/oidc/{mod,config}.rs`, because lob R7 fails a file over 500 lines. axum route layers also wrap the 405 fallback, so `authorize` answers another method of a known route with 405 and `Allow` from the policy table (a route with no policy at all stays 403 and an error log). A CI token on a marked route passes `decide` and then gets 401 in `authorize` until Story 11.1. `AuthConfig` adds `bootstrap_admin.password: "redacted"`, the durations in seconds (`*_seconds`), and an `oidc.client_secret` that is absent for a public client. `startOidcSignIn` also lists its 429. The IdP client ignores `HTTP(S)_PROXY`, like the object store client. The migration Job gets no `ARMOURY_OIDC_*` variable. The SSO link uses `rel="external"` (a full navigation, accepted by the `no-navigation-without-resolve` lint).
+- 2026-12-04 -- Build review (iteration 0): 28 findings, no loopback; 14 patched, 4 deferred, 10 rejected (see the Review Triage Log). The tool cannot re-engage the build worker, so Build applied the patches. A Bearer request is now `Caller::UnverifiedCiToken` (403 unmarked, 401 marked); a verified `CiToken` passes a marked route in the route test, as the matrix says. ATDD tests made stricter, none weaker: `tests/oidc.rs` (HEAD start, refusal warning per fault, callback outage) and `tests/roles.rs` (whole auth config, public client); the public-client DB test now uses custom claim names. A redirect URL must be `https` (`http` only on loopback), like the issuer.
+- 2026-12-04 -- Unattended: findings 15-17 (address budget shared with SSO, unlimited callback, JSON 429 page) touch the frozen address-limit constraint, so they are deferred to `deferred-work.md` for Daniel instead of a loopback.
 
 ## Review Triage Log
+
+Build review, iteration 0 (layers: blind hunter, edge-case hunter, verification gap, acceptance auditor; model `anthropic/claude-fable-5-2`).
+
+| # | Finding | Verdict | Route | Evidence |
+| --- | --- | --- | --- | --- |
+| 1 | `HEAD` on `authorize` bypasses the address limit (3 layers) | medium | patch | axum serves HEAD with the GET handler; `track_peer_address` counted GET only. Now `GET \| HEAD`; `tests/oidc.rs` sends both. |
+| 2 | The CI-token caller never succeeds on a marked route; the route test pins 401 | medium | patch | Matrix says "route test: allowed". New `Caller::UnverifiedCiToken` (401 on marked, 403 elsewhere); the route test injects a verified `CiToken` and gets 200. |
+| 3 | The callback fault test cannot tell a refusal from a session-store failure | high (pre-verified) | patch | Mutations of the state and signature checks passed. Each fault now must log its own `oidc_failed` warning; the header comment is corrected. |
+| 4 | No binary test of custom `_SCOPES`, `_USERNAME_CLAIM`, `_ROLE_CLAIM` | medium (pre-verified) | patch | Unit test of custom values in `config.rs`; the public-client DB test now uses `email`, `roles` and an extra scope. |
+| 5 | Auth config values unasserted; public client untested | medium (pre-verified) | patch | `roles.rs` sets distinct values and compares the whole JSON; a public-client read asserts no `client_secret`. |
+| 6 | The sign-in loader and its fallback are untested | medium (pre-verified) | patch | New `sign-in/page.test.ts`. The link render needs a component test, which the repo has not got (deferred in Story 1.3). |
+| 7 | Callback during an IdP outage (`idp_unavailable`) untested | low (pre-verified) | patch | One case in `an_unreachable_idp_sends_the_browser_back_with_idp_unavailable`. |
+| 8 | The migration Job's OIDC exclusion is unasserted with OIDC values | low (pre-verified) | patch | `chart.test.mjs` asserts no `ARMOURY_OIDC_*` in the Job of the OIDC render. |
+| 9 | Token-endpoint transport failure gives `oidc_failed` and drops the cause | low | patch | Direct correction: `RequestTokenError::Request` gives `idp_unavailable` with the error logged; other failures log their cause (no code or token in them). |
+| 10 | `ARMOURY_OIDC_REDIRECT_URL` accepts `http` on any host | low | patch | The `__Host-` flow cookie is never sent back over `http`. The issuer rule (https, or http on loopback) now applies; one unit case added. |
+| 11 | Bearer classification reads only the first `Authorization` value and needs `bearer ` | low | patch | Direct correction of `has_bearer`: every value, scheme `bearer` with or without a token; unit test added. |
+| 12 | The "signed in" log line has no `user_id`, so an IdP user named like the bootstrap admin looks the same | low | patch | `user_id` added. The username length check is rejected: the IdP is trusted and the spec sets the fallback order. |
+| 13 | README issuer row lacks the public-CA and no-proxy limits; `addressAttempts` row lacks OIDC | low | patch | Rows updated like the object-store row. |
+| 14 | `main.rs` deferral comment lacks a `TODO(Story 9.5):` anchor | low | patch | AGENTS.md anchor rule; comment fixed. |
+| 15 | SSO starts share the address budget, so an outage can lock out the bootstrap admin | medium | intent_gap -> defer | The frozen constraint makes `authorize` count against the sign-in address limit. Unattended: deferred to `deferred-work.md` for Daniel. |
+| 16 | The callback has no limit and its flow cookie is unauthenticated (outbound amplification) | medium | intent_gap -> defer | Confirmed by two layers. The fix (limit vs. MAC) is not settled by the spec and interacts with #15. Unattended: deferred. |
+| 17 | Raw JSON 429 page for a browser SSO start | medium | intent_gap -> defer | Fix changes the `startOidcSignIn` contract; tied to #15. Unattended: deferred. |
+| 18 | `operations.json` outside R20 and lob `GENERATED`; AGENTS.md layout | low | defer | `check:api` already catches drift; the fix edits agent-context and rule files. |
+| 19 | No `403` response declared in `api/openapi.yaml` | low | reject | No caller handles a typed 403 yet; each later route story with a role below admin declares it. Fix is a contract change, not a direct correction. |
+| 20 | `resolve_caller` reads and touches the session on public routes | low | reject | The double read is a recorded decision; on a DB outage a public route degrades to anonymous after the acquire timeout. Fix needs the policy in the caller layer. |
+| 21 | Callback 400 (over-long or duplicate parameters) answers JSON, not 303 | low | reject | Only a tampered URL reaches it; the flow cookie is still cleared. Fix adds a branch. |
+| 22 | Two SSO starts in two tabs: the first callback clears the shared flow cookie | low | reject | Rare; the latest start works after a retry. Fix needs per-flow cookie names. |
+| 23 | IdP responses read without a size cap | low | reject | The issuer is set by the operator; the 10 s timeout bounds the read. |
+| 24 | Empty role mapping, a string role value, `scopes: []` are not checked at render | low | reject | An empty mapping denies with a warning per sign-in, as the spec says; a bad `_ROLES` fails loudly at start naming the variable. |
+| 25 | The route test passes a wrong `Unauthenticated` for an admitted user | false | reject | The `decide` table pins that a user is never `Unauthenticated`, and `authorize` maps only that decision to 401. |
+| 26 | The sign-in loader hides a failed `/api/v1/instance` | low | reject | Deliberate: the bootstrap sign-in must stay usable; the same failure also stops OIDC. |
+| 27 | Another method on a known route gets 405 without an error log | false | reject | The router has no handler for that method, so no matched route lacks a policy; `check:api` keeps the table and the router from one spec. |
+| 28 | Spec `in-review` while `sprint-status.yaml` says `in-progress` | false | reject | Step 5 of Build syncs the sprint status. |
 
 ## Design Notes
 
