@@ -397,13 +397,15 @@ Wrapping every response in `{data}`; offset pagination on fleet tables; free-str
 armoury/
 ├── Cargo.toml                    # workspace: control-plane, agent, agent-proto
 ├── mise.toml                     # pinned tool versions (Rust, Node, Helm, Okteto, crane, CodeQL, gitleaks, Renovate, …)
-├── mise-tasks/                   # mise file tasks: check, ci, dev, e2e, gen/api, renovate, … (`mise run <task>`)
+├── mise-tasks/                   # mise file tasks: check, ci, dev, dev:migrate, e2e, gen/api, renovate, … (`mise run <task>`)
 ├── okteto.yaml                   # dev loop: build, Helm deploy and dev container in the dev cluster (PROC3)
 ├── AGENTS.md                     # LoB rules, layout, PROC3 (no CLAUDE.md)
 ├── README.md
+├── .pi/                          # readiness rules and extensions (readiness-enforce.ts, bmad-flow/)
 ├── .github/workflows/
-│   ├── ci.yml                    # mise run ci:<tier> only (fast on hosted; cluster, e2e on ARC)
+│   ├── ci.yml                    # mise run ci:<tier> only (fast on hosted; cluster, codeql, e2e on ARC; ci-gate)
 │   ├── build.yml                 # mise run ci:build; ci:publish to ghcr.io by digest on main
+│   ├── preview-cleanup.yml       # destroys the pr-<n> Okteto preview of a closed pull request
 │   ├── release.yml               # reuse built digests; SLSA provenance, cosign-sign images/charts and the CLI (NFR7)
 │   └── bundles.yml               # scheduled (daily): build, KMS-sign and attest Armoury-published feed bundles (Story 10.2)
 ├── action/                       # GitHub Action for `armoury scan` (FR31), released with the CLI version tags
@@ -420,7 +422,10 @@ armoury/
 │   ├── src/main.rs               # wiring ONLY — the one place deps are constructed
 │   ├── migrations/               # versioned forward-only SQL + AGE graph schema
 │   └── src/                      # module-by-capability; each owns handler+logic+queries+tests
-│   │   ├── httpapi/              # generated server stubs + router mount (entrypoint glue only)
+│   │   ├── httpapi/              # generated server stubs (server/generated/) + router mount (entrypoint glue only)
+│   │   ├── health/               #                healthz and readyz of the control plane
+│   │   ├── instance/             # NFR4           read-only deployment configuration (air-gap mode, OIDC)
+│   │   ├── preferences/          #                each user's theme and single-key-shortcut switch
 │   │   ├── inventory/            # FR1–FR5, FR29, FR32  registry/feed connect, Syft SBOM, reconcile, coverage, signature checks
 │   │   ├── ciscan/               # FR31           CI scan submission, CI tokens, CI policy verdict
 │   │   ├── feeds/                # FR7, FR10      feed ingestion + signed offline bundles (R8)
@@ -438,7 +443,7 @@ armoury/
 │   │   ├── packs/                # FR21–FR24      CRA pack generation (extensible)
 │   │   ├── signing/              # FR25, NFR7     cosign operator key (default) / keyless (opt-in); created in Story 4.5
 │   │   ├── metrics/              # FR20           Prometheus exposition
-│   │   ├── auth/                 # NFR6           OIDC, bootstrap admin, sessions, RBAC
+│   │   ├── auth/                 # NFR6           OIDC, bootstrap admin, sessions, RBAC; generated/operations.json (gen:api role table)
 │   │   ├── agentgw/              # FR3, FR4       agent gRPC gateway (mTLS, reconcile re-derive)
 │   │   ├── tools/                # pinned Syft/Grype/Grant/cosign/Typst CLI runner (callers → earned)
 │   │   ├── postgres/             # sqlx pool + migration runner + AGE bootstrap (constructed in main)
@@ -453,6 +458,7 @@ armoury/
 │       └── report/               # FR4   outbound mTLS tonic gRPC client + stateless re-derive (R3)
 │
 ├── web/
+│   ├── README.md                 # frontend guide: banned patterns, guards, tokens
 │   ├── package.json
 │   ├── svelte.config.js          # adapter-static, SSR off
 │   ├── components.json           # shadcn-svelte
@@ -460,6 +466,9 @@ armoury/
 │   └── src/
 │       ├── lib/
 │       │   ├── api/              # generated TS client (never hand-edited)
+│       │   ├── auth/             # session (GET /me) and sign-in calls
+│       │   ├── messages/         # the message catalogue and its copy guard
+│       │   ├── envelope.ts       # the API error envelope
 │       │   ├── components/ui/    # shadcn-svelte primitives (genuinely shared only)
 │       │   ├── command/          # ⌘K palette
 │       │   ├── design/           # Armoury brand-layer components shared by every surface (DESIGN.md Components)
@@ -471,7 +480,9 @@ armoury/
     └── armoury/                  # umbrella chart
         ├── Chart.yaml            # deps: postgres-age, seaweedfs (bundled; external opt-in)
         ├── values.yaml           # air-gap flag, OIDC, retention, connections
-        └── templates/            # control-plane + agent (agent is install-per-cluster)
+        ├── charts/               # subcharts: control-plane, agent, postgres-age, seaweedfs
+        ├── ci/                   # render-test values
+        └── templates/            # settings, migration Job, egress policy (agent is install-per-cluster)
 ```
 
 ### Architectural Boundaries

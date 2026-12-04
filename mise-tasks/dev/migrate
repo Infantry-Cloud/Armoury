@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+#MISE description="Dev loop: okteto deploy into ARMOURY_NAMESPACE again, so the chart migration hook applies new migrations; it also recreates the mise run dev Pod, which then rebuilds"
+set -euo pipefail
+: "${ARMOURY_OKTETO_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
+: "${ARMOURY_NAMESPACE:?is not set; copy mise.local.toml.example to mise.local.toml}"
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+
+# The migration Job is a pre-upgrade hook: the redeploy builds the image with the new migration and runs it.
+exec okteto deploy --context "$ARMOURY_OKTETO_CONTEXT" --namespace "$ARMOURY_NAMESPACE" --file okteto.yaml

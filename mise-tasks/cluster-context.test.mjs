@@ -113,7 +113,8 @@ const CASES = [
 	{ name: 'gen:api', task: 'gen/api', root: true },
 	{ name: 'api', task: 'check/api', root: true },
 	{ name: 'test-db', task: 'check/test-db' },
-	{ name: 'dev', task: 'dev' },
+	{ name: 'dev', task: 'dev/_default' },
+	{ name: 'dev:migrate', task: 'dev/migrate' },
 	{ name: 'ci:e2e (workstation)', task: 'ci/e2e' },
 	{ name: 'ci:e2e (pull request)', task: 'ci/e2e', github: PULL_REQUEST('opened') },
 	{ name: 'ci:build', task: 'ci/build' },
@@ -143,6 +144,7 @@ function shimBin(dir) {
 				'}',
 				'if matches "$VAL_15_INTERRUPT" "$@"; then kill -INT "$PPID"; exit 130; fi',
 				'if matches "$VAL_15_FAIL" "$@"; then exit 1; fi',
+				'if matches "$VAL_15_SLOW" "$@"; then sleep 1; fi',
 				`if [ "${tool}" = kubectl ]; then for arg in "$@"; do [ "$arg" = port-forward ] && echo 'Forwarding from 127.0.0.1:5432 -> 5432'; done; fi`,
 				`exit ${exit}`,
 				'',
@@ -291,6 +293,7 @@ function runCase(dir, bin, kase, variables, extra = {}) {
 		helmCalls: parsed.filter(({ tool }) => tool === 'helm'),
 		craneCalls: parsed.filter(({ tool }) => tool === 'crane'),
 		escapes: parsed.filter(({ tool }) => RECORD_AND_FAIL.includes(tool)).map(({ tool, args }) => `${tool} ${args}`),
+		calls: parsed.map(({ tool, args }) => `${tool} ${args}`),
 	};
 }
 
@@ -368,6 +371,16 @@ test('VAL-15 cluster tasks require and pass an explicit Okteto and kube context'
 			clusterHelmCalls: [],
 			escapes: [],
 		})),
+	);
+
+	// dev: the web build finishes before `okteto up`, and the watcher runs while okteto runs (DW-45).
+	const dev = runCase(dir, bin, byName('dev'), VARIABLES, { VAL_15_SLOW: 'okteto up' });
+	const devBuild = dev.calls.indexOf('npm --prefix web run build');
+	const devUp = dev.calls.findIndex((call) => call.startsWith('okteto up '));
+	assert.deepEqual(
+		{ failed: dev.failed, buildBeforeUp: devBuild >= 0 && devBuild < devUp, watcher: dev.calls.includes('npm --prefix web run build:watch') },
+		{ failed: false, buildBeforeUp: true, watcher: true },
+		dev.calls.join('\n'),
 	);
 
 	// Cleanup on failure and interrupt, run-unique Pods and the main-only publish guard.

@@ -52,7 +52,8 @@ your current Okteto or kube context.
 
 | Command | What it does |
 | --- | --- |
-| `mise run dev` | Dev loop: `okteto up` builds both images on Okteto, deploys the chart into your namespace and runs the control plane with `cargo watch`; the UI and API are on `http://localhost:8080`. Keep it running while you work. |
+| `mise run dev` | Dev loop: `okteto up` builds both images on Okteto, deploys the chart into your namespace and runs the control plane with `cargo watch`; it rebuilds the web app on each change. The UI and API are on `http://localhost:8080`. Keep it running while you work. |
+| `mise run dev:migrate` | Runs `okteto deploy` into your namespace again, so the chart migration hook applies a new migration. |
 | `mise run check` | The handoff gate: `pins`, `workflows`, `lob`, `secrets`, `rust` (with `cargo deny`), `test-rust`, `web` (with `npm audit signatures`), `chart`, `api`. Stops at the first failing step and names it. CI runs the other steps (`test-tasks`, `test-db`, `test-tasks-cluster`), the e2e specs and CodeQL. |
 | `mise run check:fast` | The fast tier (the handoff steps without `api`, plus `test-tasks`), for iteration. Needs no Okteto or kube context. |
 | `mise run check:<step>` | One step, for example `mise run check:web`. Run `check:test-db` when you change database code, and `check:test-tasks` when you change `mise-tasks/`. |

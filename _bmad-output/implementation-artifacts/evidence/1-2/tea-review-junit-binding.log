@@ -1,6 +1,0 @@
-== TEA Test Review local preview (not a CI run), 2026-12-03T23:05:29Z, change rvmxpznu commit 09b35d2d4624
-== reports: rust.xml, rust-db.xml (check:test-rust, check:test-db), e2e.xml (ci:e2e namespace armoury-ci-20261203225741-35908-17059), tasks.xml (check:test-tasks)
-== validate --phase delivered --json ci_results for STORY-1.2:
-{"VAL-1":"passed","VAL-2":"passed","VAL-3":"passed","VAL-4":"passed","VAL-5":"passed","VAL-6":"passed","VAL-7":"passed","VAL-8":"passed","VAL-9":"passed","VAL-10":"passed","VAL-11":"passed","VAL-12":"passed","VAL-13":"passed","VAL-16":"passed","VAL-17":"passed"}
-== delivered-phase errors other than evidence rows and review record:
-none

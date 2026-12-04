@@ -112,7 +112,7 @@ paths:
   lock-file: [.]
   containerization: [.]
   env-documentation: [., mise.local.toml.example]
-  setup-script: [., mise-tasks/dev]
+  setup-script: [., mise-tasks/dev/_default]
   version-pinned: [.]
   # CI/CD
   ci-config: [.]

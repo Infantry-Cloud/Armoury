@@ -15,18 +15,20 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-02: `ci:e2e` deploys the PR preview from the branch tip, not the SHA
 
-- Status: open
+- Status: accepted
 - Owner: retro AI-7
 - Source: Story 1.1, Build (2026-11)
 - Severity: low
+- Resolution: Daniel (2026-12-04): the `ci.yml` `concurrency` group cancels the older run of a pull request, so no run reports on code that it did not test; `ci:e2e` keeps the branch deploy (retro AI-7 to AI-11 cleanup, 2026-12-04).
 - Detail: `ci:e2e` deploys the PR preview from the branch tip, not the checked-out `GITHUB_SHA`, so a push during the run tests other code. Evidence: `mise-tasks/ci/e2e` passes `--branch "$GITHUB_HEAD_REF"`; AC-13 specifies the branch, so a SHA-pinned deploy needs a contract change.
 
 ## DW-03: Generated rust-axum crate outside the workspace lints
 
-- Status: open
+- Status: resolved
 - Owner: retro AI-8 (generated-code exemption)
 - Source: Story 1.1, Build (2026-11)
 - Severity: low
+- Resolution: `AGENTS.md` records the generated-code exemption from the `unwrap`/`expect` rule (R2) (retro AI-7 to AI-11 cleanup, 2026-12-04).
 - Detail: The generated rust-axum server crate (`armoury-httpapi`) is outside the workspace lints and calls `.unwrap()` on the request path. Evidence: `control-plane/src/httpapi/server/generated/src/server/mod.rs:71,98,108`; generated code cannot be edited, so R2 needs a recorded generated-code exemption in AGENTS.md or a different generator template.
 
 ## DW-04: `check/codeql` may pass with a missing language database
@@ -58,10 +60,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-07: `ci.yml` has no `concurrency` group
 
-- Status: open
+- Status: resolved
 - Owner: retro AI-7
 - Source: Story 1.1, code review (2026-11-30)
 - Severity: low
+- Resolution: `ci.yml` has a `concurrency` group per pull request with `cancel-in-progress` for pull requests only; `workflows.test.mjs` allows the form (retro AI-7 to AI-11 cleanup, 2026-12-04).
 - Detail: `ci.yml` has no `concurrency` group, so two runs can deploy and test the same `pr-<n>` preview. Correct Course r2 deferred it; the fix adds YAML logic that Boundaries limit to job `if:` conditions.
 
 ## DW-08: No test proves that a CodeQL result fails `check/codeql`
@@ -102,10 +105,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-12: `check/lob` gaps (R2 `expect`, R8 path test, skipped folders)
 
-- Status: open
+- Status: resolved
 - Owner: retro AI-7 (lob gaps)
 - Source: Story 1.1, code review (2026-12-02)
 - Severity: low
+- Resolution: `check/lob`: R2 also matches `#[expect(...)]` and a clippy lint after another lint; R8 matches a `control-plane/` path segment only; only `target` and `web/build` are skipped; a file of 2 MB or more gets a warning; rows in `lob.test.mjs` (retro AI-7 to AI-11 cleanup, 2026-12-04). The R2 multi-line and R8 transitive gaps move to DW-69.
 - Detail: `mise-tasks/check/lob` misses `#[expect(clippy::unwrap_used)]` outside `main.rs` (R2). R8 checks only direct agent dependencies, without a separator in the path test. It skips any folder named `build` and files of 2 MB or more.
 
 ## DW-13: The readiness guard fails open
@@ -135,10 +139,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-16: Stale CodeQL rows in the readiness doc; `SECURITY.md` fork wording
 
-- Status: open
+- Status: resolved
 - Owner: retro AI-8
 - Source: Story 1.1, code review (2026-12-02)
 - Severity: low
+- Resolution: `docs/agent-readiness.md` tier table and rows name the `codeql` job (SD-21), the leftover phase 3 text is gone; `SECURITY.md` says which checks run before the push, in CI and for a fork pull request (retro AI-7 to AI-11 cleanup, 2026-12-04).
 - Detail: `docs/agent-readiness.md` still says `cluster`/`ci:cluster` runs CodeQL (L17, R12, CI design) and keeps leftover instruction text after "Done". `SECURITY.md` says every change runs `mise run check`, but fork pull requests run only `fast`.
 
 ## DW-17: Tasks issue jj Git commands, against the Story 1.1 rule
@@ -189,7 +194,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Owner: retro AI-5 (Epic 2 chart story, P6)
 - Source: Story 1.2, Build (2026-12-03)
 - Severity: medium
-- Detail: The migration Job is a `pre-upgrade` hook, so it runs before the upgrade creates new objects. An upgrade that adds a Secret or the database the Job needs deadlocks until `helm` times out. This happened in `danielboothcloud` when the Story 1.1 release was upgraded (`evidence/1-2/dev-loop-upgrade-from-1-1.log`); Daniel reset the namespace once. Daniel deferred a switch to `post-install,post-upgrade` (with `readyz` holding the rollout). Owner: product (Daniel); decide before a story adds a Secret or other object that the Job reads.
+- Detail: The migration Job is a `pre-upgrade` hook, so it runs before the upgrade creates new objects. An upgrade that adds a Secret or the database the Job needs deadlocks until `helm` times out. This happened in `danielboothcloud` when the Story 1.1 release was upgraded (`evidence/1-2/dev-loop-upgrade-from-1-1.log`, removed 2026-12-04; in jj history at `7f9f3aa4910a`); Daniel reset the namespace once. Daniel deferred a switch to `post-install,post-upgrade` (with `readyz` holding the rollout). Owner: product (Daniel); decide before a story adds a Secret or other object that the Job reads.
 
 ## DW-23: The `pre-upgrade` migration hook deadlocks some upgrades (Build review)
 
@@ -235,10 +240,10 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-28: Four HIGH test-quality findings in the Story 1.2 tests
 
 - Status: open
-- Owner: retro AI-11
+- Owner: Story 2.1
 - Source: Story 1.2, code review (2026-12-03)
 - Severity: medium
-- Detail: TEA Test Review of STORY-1.2 (score 70, Request Changes): 4 HIGH findings in locked tests: the VAL-16 external loop runs zero times (`mise-tasks/check/chart.test.mjs:302`), VAL-9 checks messages in loops over empty lists (`control-plane/tests/migrate.rs:265`), VAL-8 selects the Ingress result with `if`/`continue` (`chart.test.mjs:245`), VAL-5 waits a blind 5 s (`control-plane/tests/queue.rs:92`). Daniel chose recorded test debt at Code Review (2026-12-03): all tests pass, and `chart-external.test.mjs` closes the VAL-16 external gap. Owner: TEA; fix at the next Correct Course that touches these files.
+- Detail: TEA Test Review of STORY-1.2 (score 70, Request Changes): 4 HIGH findings in locked tests: the VAL-16 external loop runs zero times (`mise-tasks/check/chart.test.mjs:302`), VAL-9 checks messages in loops over empty lists (`control-plane/tests/migrate.rs:265`), VAL-8 selects the Ingress result with `if`/`continue` (`chart.test.mjs:245`), VAL-5 waits a blind 5 s (`control-plane/tests/queue.rs:92`). Daniel chose recorded test debt at Code Review (2026-12-03): all tests pass, and `chart-external.test.mjs` closes the VAL-16 external gap. Owner: TEA; fix at the next Correct Course that touches these files. Re-owned by retro AI-11 (2026-12-04): the test debt needs an owner story, and Story 2.1 is next; fix the four tests when it touches these files, or move the entry with a reason.
 
 ## DW-29: No trusted-proxy support for the sign-in address limit
 
@@ -266,10 +271,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-32: `AGENTS.md` layout misses `auth/` and `lib/auth/`
 
-- Status: open
+- Status: resolved
 - Owner: retro AI-8 (P3)
 - Source: Story 1.3, Build review (2026-12-04)
 - Severity: low
+- Resolution: `AGENTS.md` layout lists `auth/`, `preferences/`, `web/src/lib/auth/`, `web/src/lib/messages/` and `web/README.md` (retro P3; retro AI-7 to AI-11 cleanup, 2026-12-04).
 - Detail: `AGENTS.md` "Layout" does not list the new `control-plane/src/auth/` capability or `web/src/lib/auth/`. Evidence: `AGENTS.md` lists `src/{postgres,blob,health,instance}/` and `src/lib/{command,design,theme}/`. Agent-context files change only with Daniel's agreement.
 
 ## DW-33: No test that `helm upgrade` keeps the bootstrap admin password
@@ -291,10 +297,10 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-35: The chart test reads the NOTES template, not the rendered NOTES
 
 - Status: open
-- Owner: retro AI-8 (helm rule)
+- Owner: Daniel (helm rule)
 - Source: Story 1.3, code review (2026-12-04)
 - Severity: low
-- Detail: The chart test reads the NOTES template text, not the rendered NOTES. Evidence: Helm 4.3.1 `helm template` prints no NOTES. `KUBECONFIG=/dev/null helm install … --dry-run=client` prints them without a cluster, but `AGENTS.md` allows only `lint`, `template` and `package`. The test now requires the `armoury.bootstrapAdmin.secret` helper in the command, and the rendered value of that helper is tested through the control-plane env. Daniel decides on the helm rule.
+- Detail: The chart test reads the NOTES template text, not the rendered NOTES. Evidence: Helm 4.3.1 `helm template` prints no NOTES. `KUBECONFIG=/dev/null helm install … --dry-run=client` prints them without a cluster, but `AGENTS.md` allows only `lint`, `template` and `package`. The test now requires the `armoury.bootstrapAdmin.secret` helper in the command, and the rendered value of that helper is tested through the control-plane env. Daniel decides on the helm rule. Retro AI-11 (2026-12-04): stays open; Daniel decides whether `helm install --dry-run=client` joins the allowed local helm commands.
 
 ## DW-36: SSO starts share the bootstrap admin's address budget
 
@@ -322,10 +328,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-39: `operations.json` is outside the generated-code guards
 
-- Status: open
+- Status: resolved
 - Owner: retro AI-8 (C7)
 - Source: Story 1.4, Build review (2026-12-04)
 - Severity: low
+- Resolution: `operations.json` is in readiness rule R20, lob `GENERATED` and the `AGENTS.md` generated paths; test rows in `readiness-rules.test.mjs` and `lob.test.mjs` (retro C7; retro AI-7 to AI-11 cleanup, 2026-12-04).
 - Detail: The generated policy table `control-plane/src/auth/generated/operations.json` is not in the generated-code guards (readiness rule R20, `GENERATED` in `mise-tasks/check/lob`), and `AGENTS.md` "Layout" does not list it. Evidence: `check:api` regenerates and compares the file, so CI catches a hand edit, but the write-time guard does not. The guards and `AGENTS.md` are agent-context and mechanism files that change only with Daniel's agreement.
 
 ## DW-40: OIDC cannot trust an IdP with a private CA
@@ -363,18 +370,20 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-44: Undefined shadcn variables
 
-- Status: open
+- Status: resolved
 - Owner: retro AI-8 (P4)
 - Source: Story 1.5, code review (2026-12-04)
 - Severity: low
+- Resolution: DESIGN.md maps `--destructive-foreground` to canvas, `--chart-4` to sage, `--chart-5` to text-3 and `--sidebar-accent-foreground` to on-ink; `theme.css` defines them in both themes and `@theme inline` (`tokens.test.ts`; retro P4; retro AI-7 to AI-11 cleanup, 2026-12-04).
 - Detail: The shadcn variables outside the DESIGN.md mapping table (`--sidebar-accent-foreground`, `--destructive-foreground`, `--chart-4`, `--chart-5`) are undefined, so stock shadcn-svelte primitives that use them get no colour; decide their roles when Story 1.6 installs the sidebar (low). Evidence: `web/src/lib/theme/theme.css` resets `--color-*` and maps only the table rows; DESIGN.md says unlisted shadcn tokens "inherit", which no longer has a value to inherit.
 
 ## DW-45: `mise run dev` does not migrate or rebuild the web app
 
-- Status: open
+- Status: resolved
 - Owner: retro AI-7 (D3)
 - Source: Story 1.5, code review (2026-12-04)
 - Severity: medium
+- Resolution: `mise run dev` builds `web/build` and rebuilds it on each change in `web/src` or `web/static`; `okteto.yaml` points `ARMOURY_WEB_ROOT` at the synced build. `mise run dev:migrate` runs `okteto deploy`, which fires the chart migration hook (retro AI-7 to AI-11 cleanup, 2026-12-04). Seen: the web rebuild on `localhost:8080` and the hook re-run at version 3; no new migration existed, so the first story that adds one records that it applies.
 - Detail: The `mise run dev` container runs `cargo watch` without `armoury migrate` and serves the web build baked into the image, so a new migration or a web change needs a manual step until the next `okteto up --deploy` (medium). Evidence: Story 1.5 verification needed `armoury migrate` and a copy of `web/build` into the dev container (spec Change Log); `okteto.yaml` `dev.control-plane.command` runs only `cargo run`.
 
 ## DW-46: `AGENTS.md` layout misses `preferences/`
@@ -472,3 +481,115 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: high
 - Resolution: retro AI-1 (change `ukqpknlw`).
 - Detail: CodeQL is still red on `develop` (25 results), so the Epic 1 end (the `main` move) is blocked. All 25 are the known Story 1.3/1.4 Rust results (see the Story 1.4 closure entry). Story 1.9 adds no result. Fix them, or dismiss each with a reasoned `query-filters` entry, before `main` moves (high). Evidence: Run 47335848050 (`a94d510f`) fails in `mise run ci:codeql` with `codeql: 25 result(s)`: `rust/hard-coded-cryptographic-value` at `auth/api.rs:172`, `auth/mod.rs:356,374-378,383,385-388` and `httpapi/tests.rs:39`; `rust/cleartext-logging` at `auth/mod.rs:391`, `tests/blackbox/mod.rs:320`, `tests/blackbox/auth.rs:98,99` and `tests/oidc_sessions.rs`; `rust/weak-sensitive-data-hashing` at `auth/mod.rs:167`. No JavaScript result.
+
+## DW-57: Auth middleware and paths live in `httpapi`, so `auth` and `httpapi` depend on each other
+
+- Status: open
+- Owner: Story 2.2
+- Source: Epic 1 retrospective, finding C3 (2026-12-04)
+- Severity: medium
+- Detail: `httpapi/mod.rs` holds three auth middlewares and the auth path constants (`httpapi/mod.rs:33-40,174-224`), and `auth/` imports the error envelope back from `httpapi` (`auth/rbac.rs:22`, `auth/api.rs:20`). Move the middlewares and paths into `auth/` in the first Epic 2 story that touches auth or the router.
+
+## DW-58: `surfaces.test.ts` tests every surface in one file
+
+- Status: open
+- Owner: Story 2.9
+- Source: Epic 1 retrospective, finding C4 (2026-12-04)
+- Severity: medium
+- Detail: `web/src/routes/(app)/surfaces.test.ts` (397 lines, 27 imports) tests every surface plus the `Sidebar`, `Surface` and `Loaded` components, and every UI story appended to it. Split it by surface before the first Epic 2 surface adds to it.
+
+## DW-59: Test helpers copied instead of shared
+
+- Status: open
+- Owner: `mise-tasks/check/chart-external.test.mjs`, `control-plane/tests/`, `control-plane/src/blob/mod.rs`, `mise-tasks/**/*.test.mjs` (the next change that touches each)
+- Source: Epic 1 retrospective, finding C5 (2026-12-04)
+- Severity: medium
+- Detail: 11 chart test helpers (`chart-external.test.mjs:12-38`); Rust `plane`, `not_ready_message` and three hand-written HTTP request parsers (`tests/oidc.rs:25`, `tests/oidc_callback.rs:22`, `tests/blackbox/idp.rs:320`, `s3_stub.rs:70`, `blob/mod.rs:243`); mise-tasks `fixture`, `shimBin`, `escapeRegExp`. Each has passed its third use: give it a named home when a change next touches it.
+
+## DW-60: Six hand-written files between 400 and 500 lines
+
+- Status: open
+- Owner: `mise-tasks/check/chart.test.mjs`, `control-plane/tests/blackbox/idp.rs`, `web/e2e/palette.spec.ts`, `control-plane/src/auth/rbac.rs`, `mise-tasks/cluster-context.test.mjs`, `control-plane/src/auth/mod.rs` (the next change that touches each)
+- Source: Epic 1 retrospective, finding C6 (2026-12-04)
+- Severity: low
+- Detail: `chart.test.mjs` 491, `idp.rs` 472, `palette.spec.ts` 470, `rbac.rs` 450, `cluster-context.test.mjs` 417, `auth/mod.rs` 411 (lob R7 warnings); `api/openapi.yaml` (542) is outside the lob size check. Split each at a natural boundary when a change next touches it (`AGENTS.md`).
+
+## DW-61: Smaller divergences across the Epic 1 code
+
+- Status: open
+- Owner: Story 2.1
+- Source: Epic 1 retrospective, finding C8 (2026-12-04)
+- Severity: low
+- Detail: three error-handling exceptions (`health/mod.rs:41` returns `String`, `auth/oidc/mod.rs:172` returns `&'static str`, a second plain enum in `postgres/mod.rs:131`); VAL-n test names in 18 files (`tests/val_3_age.rs`); two cookie naming conventions (`auth/session.rs:9`, `auth/oidc/mod.rs:21`); the two web guard scanners copy their file walker (`guards.ts:224-236`, `copy-guard.ts:199-211`).
+
+## DW-62: The palette and keymap are role-blind
+
+- Status: open
+- Owner: Story 2.11
+- Source: Epic 1 retrospective, finding F5 (2026-12-04)
+- Severity: low
+- Detail: `web/src/lib/command/registry.ts:12-18` offers every command to every role, so an auditor sees actions such as "Save and next". Filter commands by the caller's role with the first role-gated action.
+
+## DW-63: The one-lime count never runs on the palette
+
+- Status: open
+- Owner: Story 2.9
+- Source: Epic 1 retrospective, finding F5 (2026-12-04)
+- Severity: low
+- Detail: `web/src/lib/theme/lime.ts:12` counts lime fills per view, but no test runs the count with the palette open. Add it with the first surface whose primary action can show beside the palette.
+
+## DW-64: Server envelope messages are copy outside the catalogue
+
+- Status: open
+- Owner: Story 2.2
+- Source: Epic 1 retrospective, finding F5 (2026-12-04)
+- Severity: low
+- Detail: `httpapi/mod.rs:139-163` writes user-visible envelope messages that the message catalogue and its copy guard do not see. Decide with the first new API error that the UI shows.
+
+## DW-65: `airGapped: true` with an OIDC issuer reports air-gapped while calling the IdP
+
+- Status: open
+- Owner: Story 10.3
+- Source: Epic 1 retrospective, finding F5 (2026-12-04)
+- Severity: low
+- Detail: `instance/mod.rs:41` reports air-gapped mode while OIDC calls the configured IdP. Retro S10 (DD-5): air-gapped means the database, the object store and the configured IdP only; report that in the air-gap journey.
+
+## DW-66: OIDC error codes are not tied across Rust, OpenAPI and the catalogue
+
+- Status: open
+- Owner: retro AI-5 (auth hardening story)
+- Source: Epic 1 retrospective, finding F5 (2026-12-04)
+- Severity: low
+- Detail: `auth/oidc/mod.rs:25-28` defines the OIDC error codes as strings; `api/openapi.yaml` and the web catalogue (`OIDC_ERRORS`) repeat them with no shared enum or test. Tie them in the auth-hardening story, which also adds `too_many_attempts` (DW-38).
+
+## DW-67: `epics.md` wording drift (retro D1, D2, D4)
+
+- Status: open
+- Owner: retro AI-5
+- Source: Epic 1 retrospective, findings D1, D2, D4 (2026-12-04)
+- Severity: medium
+- Detail: Daniel (2026-12-04) moved these `epics.md` fixes to the Correct Course for the rest of AI-5: Story 1.1 gate wording after SD-17, SD-18 and SD-21 (`epics.md:352-355,376-380`), with a `spec-1-1` Change Log line (D1); the epic intro "one `helm install`" holds only with image refs set until Epic 10 publishes digests (`epics.md:290,335`, D2); Home setup actions moved to 2.2/3.2, the dropped tabbed detail column, contrast floor 4.9 vs 4.86, "Back link" is a button, "users/roles view" is the auth configuration only (`epics.md:290,532,538,548,592-594`, D4).
+
+## DW-68: No check fails when the `ci.yml` `concurrency` group changes
+
+- Status: open
+- Owner: Daniel (mechanism change)
+- Source: Epic 1 retro AI-7 to AI-11 cleanup, Build review (2026-12-04)
+- Severity: medium
+- Detail: `check/workflows` has no rule that reads `concurrency`, so removing the group from `ci.yml`, or keying it on `github.ref` with `cancel-in-progress: true` (which cancels `develop` push runs), keeps every check green; a review mutation run showed both pass. The `workflows.test.mjs` row only shows that the form is allowed. Fix: a `check/workflows` rule on the parsed YAML (a `push` workflow never cancels by ref) with DEFECTS rows; a new mechanism needs Daniel's decision.
+
+## DW-69: `check/lob` R2 reads one line; R8 checks direct agent dependencies only
+
+- Status: open
+- Owner: `mise-tasks/check/lob`
+- Source: Epic 1 retro AI-7 to AI-11 cleanup, Build review (2026-12-04); the rest of DW-12
+- Severity: low
+- Detail: R2 matches one line, so a rustfmt-wrapped `#[allow(\n clippy::unwrap_used,\n reason = ...)]` and the group `#[allow(clippy::restriction)]` outside `main.rs` pass (review fixture, exit 0). R8 reads `cargo metadata --no-deps` direct dependencies of `agent`, so a dependency on the control plane through another workspace crate passes. Fix: match R2 on the whole file text; walk workspace dependencies for R8.
+
+## DW-70: A cancelled pull request run may leave its `pr-<n>` preview deploy running
+
+- Status: open
+- Owner: `mise-tasks/ci/e2e`
+- Source: Epic 1 retro AI-7 to AI-11 cleanup, Build review (2026-12-04)
+- Severity: medium (unverified)
+- Detail: The new `ci.yml` `concurrency` group cancels an older pull request run. `ci:e2e` cleans up only on INT/TERM of the runner-side CLI, so a remote `okteto preview deploy` or test in `pr-<n>` may still run when the next run deploys the same preview. Not observed. Settle it by reading the first superseded pull request run (for example a Renovate pull request) and the `pr-<n>` pipeline state; if the deploys collide, wait for or stop the earlier pipeline before `okteto preview deploy`.

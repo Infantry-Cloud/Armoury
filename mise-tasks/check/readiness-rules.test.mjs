@@ -22,6 +22,7 @@ const CALLS = [
 	['Edit', { path: 'web/src/lib/common/x.ts', edits: [] }, 'R1'],
 	['Edit', { path: 'control-plane/src/httpapi/server/generated/src/models.rs', edits: [] }, 'R20'],
 	['write', { path: `${REPO_ROOT}web/src/lib/api/schema.d.ts`, content: '' }, 'R20'],
+	['Edit', { path: 'control-plane/src/auth/generated/operations.json', edits: [] }, 'R20'],
 	['apply_patch', { changes: [{ path: 'README.md', action: 'update' }, { path: 'CLAUDE.md', action: 'add' }] }, 'AGENTS'],
 	['apply_patch', { patch: '--- a/web/src/lib/api/schema.d.ts\n+++ b/web/src/lib/api/schema.d.ts\n' }, 'R20'],
 	['Write', { path: 'control-plane/src/scan/mod.rs', content: '' }, null],

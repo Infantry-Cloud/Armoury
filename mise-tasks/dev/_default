@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+#MISE description="Dev loop (PROC3): okteto up builds both images, deploys the chart into ARMOURY_NAMESPACE and starts the control-plane dev container on localhost:8080; the web app rebuilds on each change and the container serves the synced web/build"
+set -euo pipefail
+: "${ARMOURY_OKTETO_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
+: "${ARMOURY_NAMESPACE:?is not set; copy mise.local.toml.example to mise.local.toml}"
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+
+# okteto.yaml points ARMOURY_WEB_ROOT at the synced web/build, so a web change needs no copy.
+[ -d web/node_modules ] || npm --prefix web ci --no-audit --no-fund
+npm --prefix web run build
+npm --prefix web run build:watch &
+watcher=$!
+
+# --deploy rebuilds changed images and redeploys, so the chart always runs the current digests.
+# okteto runs as a child that this script waits for, so a TERM or HUP to the task stops both children.
+okteto up control-plane --context "$ARMOURY_OKTETO_CONTEXT" --namespace "$ARMOURY_NAMESPACE" --file okteto.yaml --deploy <&0 &
+okteto=$!
+trap 'kill "$watcher" "$okteto" 2>/dev/null || true' EXIT
+trap 'exit 143' TERM HUP INT
+wait "$okteto"

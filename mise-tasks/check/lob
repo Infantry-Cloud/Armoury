@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-//MISE description="Gate step lob: Locality of Behaviour rules R1, R2, R4, R6, R7 and R8 (docs/agent-readiness.md)"
+//MISE description="Gate step lob: Locality of Behaviour rules R1, R2, R4, R6, R7, R8 and R29 (docs/agent-readiness.md)"
 // Usage: check/lob [root]  (default: this repository). Exit 1 names each file, line and rule.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -8,9 +8,14 @@ import { fileURLToPath } from 'node:url';
 
 const root = process.argv[2] ?? fileURLToPath(new URL('../..', import.meta.url));
 
-// Agent tooling, dependency, build and VCS folders hold no product code; generated code has its own guard (R20).
-const SKIP_DIRS = new Set(['_bmad', '_bmad-output', '.agents', '.pi', '.mise', 'node_modules', 'target', '.jj', '.git', '.svelte-kit', 'build', 'test-results', 'playwright-report']);
-const GENERATED = [/^control-plane\/src\/httpapi\/server\/generated\//, /^web\/src\/lib\/api\//];
+// Agent tooling, dependency and VCS folders hold no product code; generated code has its own guard (R20).
+const SKIP_DIRS = new Set(['_bmad', '_bmad-output', '.agents', '.pi', '.mise', 'node_modules', '.jj', '.git', '.svelte-kit', 'test-results', 'playwright-report']);
+// Build output by path only: a product folder named `build` is still checked.
+const SKIP_PATHS = new Set(['target', 'web/build']);
+const GENERATED = [/^control-plane\/src\/httpapi\/server\/generated\//, /^control-plane\/src\/auth\/generated\//, /^web\/src\/lib\/api\//];
+// R29: run logs stay out of the tree (retro AI-9); jj history keeps the old evidence logs.
+const LOG_ROOTS = ['_bmad-output', 'docs'];
+const MAX_CHECKED_BYTES = 2_000_000;
 const LAYER_DIRS = new Set(['utils', 'helpers', 'common']);
 // Source files that must open with a purpose line; data manifests (Cargo.toml, Chart.yaml, package.json) do not.
 const SOURCE = /\.(rs|ts|js|mjs|cjs|svelte|sh|py|css|proto|tpl)$|(^|\/)Dockerfile$|^mise-tasks\/[^.]+$|^\.github\/workflows\/.+\.ya?ml$|^charts\/.+\/templates\/.+\.ya?ml$/;
@@ -27,7 +32,7 @@ function walk(dir, files = []) {
 		const path = join(dir, entry.name);
 		const rel = relative(root, path).split(sep).join('/');
 		if (entry.isDirectory()) {
-			if (SKIP_DIRS.has(entry.name) || GENERATED.some((re) => re.test(`${rel}/`))) continue;
+			if (SKIP_DIRS.has(entry.name) || SKIP_PATHS.has(rel) || GENERATED.some((re) => re.test(`${rel}/`))) continue;
 			if (LAYER_DIRS.has(entry.name)) fail('R1', `${rel}/`, 0, `no ${entry.name}/ folder; give shared code a named home by capability`);
 			walk(path, files);
 		} else if (entry.isFile()) {
@@ -42,7 +47,7 @@ function checkRust(file, lines) {
 	const isMain = /(^|\/)src\/main\.rs$/.test(file);
 	lines.forEach((line, index) => {
 		const code = line.replace(/\/\/.*$/, '');
-		if (!isMain && /allow\s*\(\s*clippy::(unwrap_used|expect_used)/.test(code)) fail('R2', file, index + 1, 'unwrap/expect may be allowed only in src/main.rs; use `?`');
+		if (!isMain && /\b(allow|expect)\s*\([^)]*\bclippy::(unwrap_used|expect_used)\b/.test(code)) fail('R2', file, index + 1, 'unwrap/expect may be allowed only in src/main.rs; use `?`');
 		if (/\bstatic\s+mut\b/.test(code)) fail('R4', file, index + 1, 'no `static mut`; pass the value explicitly from main.rs');
 		if (/\bstatic\s+\w+\s*:[^=]*\b(Mutex|RwLock|OnceLock|LazyLock|OnceCell|Lazy)\b/.test(code)) fail('R4', file, index + 1, 'no global singleton; construct it in main.rs and pass it');
 		if (/\b(lazy_static!|once_cell::)/.test(code)) fail('R4', file, index + 1, 'no lazy_static/once_cell globals; construct in main.rs and pass it');
@@ -75,17 +80,32 @@ function checkAgentDependencies() {
 	const owned = new Set(packages.filter((p) => p.manifest_path.startsWith(controlPlane + sep)).map((p) => p.name));
 	for (const agent of packages.filter((p) => p.manifest_path === join(root, 'agent', 'Cargo.toml'))) {
 		for (const dependency of agent.dependencies) {
-			if (owned.has(dependency.name) || dependency.path?.startsWith(controlPlane)) {
+			const inControlPlane = dependency.path === controlPlane || dependency.path?.startsWith(controlPlane + sep);
+			if (owned.has(dependency.name) || inControlPlane) {
 				fail('R8', 'agent/Cargo.toml', 0, `the agent depends on control-plane package ${dependency.name}; move shared code to its own crate`);
 			}
 		}
 	}
 }
 
+// R29: any `*.log` under the log roots, also in folders that the product walk skips.
+function checkLogs(dir) {
+	if (!existsSync(dir)) return;
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const path = join(dir, entry.name);
+		const rel = relative(root, path).split(sep).join('/');
+		if (entry.isDirectory()) checkLogs(path);
+		else if (/\.log$/i.test(entry.name)) fail('R29', rel, 0, 'no log file under _bmad-output/ or docs/; quote the lines you need in the spec or doc');
+	}
+}
+
 for (const file of walk(root)) {
-	if (statSync(join(root, file)).size < 2_000_000) checkFile(file);
+	const { size } = statSync(join(root, file));
+	if (size < MAX_CHECKED_BYTES) checkFile(file);
+	else warnings.push({ file, message: `${size} bytes, not checked (2 MB or more); keep large data out of the source tree` });
 }
 checkAgentDependencies();
+LOG_ROOTS.forEach((dir) => checkLogs(join(root, dir)));
 
 // In GitHub Actions a warning is also an annotation, so it shows on the pull request.
 for (const { file, message } of warnings) {
@@ -94,7 +114,7 @@ for (const { file, message } of warnings) {
 }
 if (errors.length > 0) {
 	console.error(errors.join('\n'));
-	console.error(`lob: ${errors.length} Locality of Behaviour violation(s); see AGENTS.md and docs/agent-readiness.md (R1-R8)`);
+	console.error(`lob: ${errors.length} Locality of Behaviour violation(s); see AGENTS.md and docs/agent-readiness.md (R1-R8, R29)`);
 	process.exit(1);
 }
 console.log('lob: Locality of Behaviour rules hold');

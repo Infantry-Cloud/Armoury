@@ -1,3 +1,0 @@
-[check:contracts] $ ~/projects/home/armoury/mise-tasks/check/contracts
-contracts: VALID _bmad-output/implementation-artifacts/spec-1-1-monorepo-scaffold-with-an-aggregate-local-gate-and-ci.md (delivered)
-contracts: SKIPPED _bmad-output/implementation-artifacts/spec-1-2-install-the-control-plane-with-one-helm-command-durable-stor.md (draft)

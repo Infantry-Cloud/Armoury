@@ -140,8 +140,8 @@ gate does not show that the running system behaves as the ACs say.
   Each one exercises the changed flows there (API calls, the UI, `mise run e2e`) and records what
   it saw in the spec Change Log or the review findings.
 - Before you trust a result, confirm that the deployment serves your patch. `cargo watch` rebuilds
-  Rust code. A web change or a new migration needs the manual step from the Story 1.5-1.9 specs
-  (`kubectl cp` of `web/build`, `armoury migrate`) until retro AI-7 fixes the dev loop.
+  Rust code, and `mise run dev` rebuilds `web/build`, which the container serves. A new migration
+  needs `mise run dev:migrate` (retro AI-7).
 - The close stage runs `mise run e2e` against the deployment on the final patch, before the push.
 - When `localhost:8080/readyz` does not answer 200, stop the stage and report it. Never mark a
   dev-environment check as passed when it did not run.

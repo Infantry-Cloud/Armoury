@@ -52,6 +52,7 @@ const CLEAN_FORMS = [
 	['4-space indentation with the condition', doubleIndent(ci())],
 	['ci-gate needs every job', `${ci()}  ci-gate:\n    if: always()\n    needs: [fast, cluster]\n    runs-on: ubuntu-24.04\n    steps:\n${STEP}`],
 	['push-only workflow on ARC', ci({ on: 'on:\n  push:\n', arcIf: '' })],
+	['concurrency that cancels older pull request runs', ci({ permissions: "permissions:\n  contents: read\nconcurrency:\n  group: ci-${{ github.event.pull_request.number || github.run_id }}\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n" })],
 ];
 
 function fixture(overrides = {}) {

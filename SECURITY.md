@@ -14,6 +14,9 @@ and credit you in the advisory unless you ask us not to.
 
 ## What the project checks
 
-Every change runs `mise run check`: secret detection (gitleaks), Rust advisories and licences
-(cargo-deny), npm registry signatures, CodeQL and exact pins for every dependency, image and action.
+Every push runs the fast tier (`mise run check:fast`) first: secret detection (gitleaks), Rust advisories
+and licences (cargo-deny), npm registry signatures and exact pins for every dependency, image and
+action. CI runs these checks on every pull request and `develop` push. CodeQL, the database tests
+and the end-to-end tests run on `develop` pushes and same-repository pull requests; a fork pull
+request runs only the hosted `fast` tier until a maintainer reruns it from a branch here.
 See `docs/agent-readiness.md` for the full list.

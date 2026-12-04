@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="nextest-run" tests="1" skipped="0" failures="0" errors="0" uuid="3c797fd6-6046-4040-845b-c14023e6cc2c" timestamp="2026-12-02T15:04:42.790+00:00" time="2.550">
-    <testsuite name="armoury::val_3_age" tests="1" skipped="0" errors="0" failures="0">
-        <testcase name="val_3_age_extension_is_available" classname="armoury::val_3_age" timestamp="2026-12-02T15:04:42.791+00:00" time="2.548"/>
-    </testsuite>
-</testsuites>

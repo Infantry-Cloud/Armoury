@@ -1,8 +1,0 @@
-## RED: current check/chart with deployment.yaml renamed (expected: wrongly passes)
-==> Linting charts/armoury
-[INFO] Chart.yaml: icon is recommended
-
-1 chart(s) linted, 0 chart(s) failed
-Error: could not find template charts/control-plane/templates/deployment.yaml in chart
-chart: digest guard and dev-mode replicas checked
-exit 0

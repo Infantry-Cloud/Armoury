@@ -24,6 +24,9 @@ each loop works. Owner: Daniel (decisions), Vera (mechanisms), Murat (validation
   The earlier result (2026-11-06, before any code) was level 1.
 - Linear: INF-12 (Done 2026-12-02), https://linear.app/infantry-cloud/issue/INF-12/agent-readiness-ar
 - Designed: 2026-11-06, Vera with Daniel.
+- Evidence logs: the `*.log` files under `docs/agent-readiness-evidence/` and the story evidence
+  folder `_bmad-output/implementation-artifacts/evidence/` were removed on 2026-12-04 (retro AI-9,
+  R29). Read one from jj history: `jj file show -r 7f9f3aa4910a <path>` (`develop`, before the removal).
 
 The status is `ready`, so the PROC1 gate is open: later stories may start Build. If a critical loop
 breaks, the status goes back to `building` until the loop is proven again. SD-2 has expired.
@@ -130,7 +133,7 @@ of that user's permissions. Nothing here is sandboxed. A devcontainer was offere
   private vulnerability reporting are enabled (2026-11-30).
 - Validation evidence (2026-11-30): a fresh copy of the tracked files ran `mise install` and every
   product step of `check:fast` with no site values and `KUBECONFIG=/nonexistent` in 3 min 12 s
-  (`docs/agent-readiness-evidence/fresh-copy.log`); explicit context use is VAL-15; no production credentials on this host
+  (`docs/agent-readiness-evidence/fresh-copy.log` in jj history); explicit context use is VAL-15; no production credentials on this host
   (threat model). Pi discovery: in Daniel's fresh sandbox clone (Linux, 2026-12-01), after project
   trust, `pi mcp list` listed both project servers (`linear` needs sign-in; `github-actions` needed a
   token, now with a `gh auth token` fallback). Daniel confirmed on 2026-12-01 that the project
@@ -148,7 +151,7 @@ of that user's permissions. Nothing here is sandboxed. A devcontainer was offere
 | --- | --- | --- |
 | fast | `pins` | Exact pins and lockfiles (VAL-5) |
 | fast | `workflows` | `actionlint`; top-level `permissions:`; no `pull_request_target` |
-| fast | `lob` | Locality of Behaviour structure rules (R1-R9) |
+| fast | `lob` | Locality of Behaviour structure rules (R1, R2, R4, R6-R8) and no log files in `_bmad-output/` or `docs/` (R29) |
 | fast | `secrets` | `gitleaks dir` on the working copy |
 | fast | `rust` | `cargo fmt --check`, `cargo clippy --locked -- -D warnings`, `cargo deny check` |
 | fast | `test-rust` | `cargo nextest run --profile ci` without the database group |
@@ -158,7 +161,7 @@ of that user's permissions. Nothing here is sandboxed. A devcontainer was offere
 | cluster | `api` | `gen:api` into a temporary directory, then `diff -r` with committed output (no VCS); needs Okteto (D7) |
 | cluster | `test-db` | `cargo nextest run --profile ci-db`, database group, against a run-unique AGE Pod |
 | cluster | `test-tasks-cluster` | node:test over `'mise-tasks/**/*.cluster.test.mjs'`, task tests that need Okteto (VAL-7) |
-| cluster | `codeql` | CodeQL CLI database create and analyze for Rust, JS/TS and Actions; runs on the local codebase |
+| codeql | `codeql` | CodeQL CLI database create and analyze for Rust, JS/TS and Actions; its own `codeql` job in `ci.yml`, required by `ci-gate` (SD-21); `mise run check:codeql` locally |
 
 `mise run check:fast` runs only the fast tier. It is for iteration, the push gate and the
 fork-PR CI tier. `mise run e2e` runs Playwright against an Okteto deployment.
@@ -178,21 +181,21 @@ Budgets are initial targets; phase 3 records the first measurements without clai
 | Loop | Failure mode | Check and trigger | Diagnostic reaches agent | Expected correction | Budget | Tier | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | L1 | Type or lint error while editing | pi-lens LSP (rust-analyzer, TS/Svelte) on each write | Tool result after write | Fix the reported line | < 5 s | E | active: pi-lens diagnostics after each write (seen in this session). Gap (2026-11-30): clippy lints such as `unwrap_used` are not reported at edit time; they reach the agent at `check:rust` (L5) |
-| L2 | File in `utils/`/`helpers/`/`common/`, edit of generated code, `CLAUDE.md` | `.pi/readiness.rules.json` + `readiness-enforce.ts` on write/edit | Tool call refused with reason | Put code in a capability module; run `gen:api` | immediate | E | active: proven 2026-11-30 in the agent channel: Write, Edit and apply_patch on forbidden paths refused with rule and fix; a capability path allowed (`docs/agent-readiness-evidence/l2-agent-channel.md`); test `mise-tasks/check/readiness-rules.test.mjs` |
+| L2 | File in `utils/`/`helpers/`/`common/`, edit of generated code (`httpapi/server/generated`, `auth/generated`, `web/src/lib/api`), `CLAUDE.md` | `.pi/readiness.rules.json` + `readiness-enforce.ts` on write/edit | Tool call refused with reason | Put code in a capability module; run `gen:api` | immediate | E | active: proven 2026-11-30 in the agent channel: Write, Edit and apply_patch on forbidden paths refused with rule and fix; a capability path allowed (`docs/agent-readiness-evidence/l2-agent-channel.md`); test `mise-tasks/check/readiness-rules.test.mjs` |
 | L3 | Edit of approved contract or locked test | removed 2026-12-03 (SD-18): `contract-guard.ts` is deleted | - | - | - | - | removed |
-| L4 | LoB violation (globals, `anyhow` outside main, file > 500 lines (warning > 300), no purpose line, agent depends on control-plane) | `check/lob` | Gate output names file and rule | Restructure | < 10 s | L, H | active: proven 2026-11-30: 0.7 s, R6 and R7 named with file:line; repair; 0.3 s pass (`docs/agent-readiness-evidence/loops-rehearsal.log`); test `check/lob.test.mjs` |
-| L5 | `unwrap`/`expect`/`unsafe`, clippy warning, bad format | `check/rust` with workspace lints | Clippy file:line | Use `?`, fix lint | < 2 min warm | L, H | active: proven 2026-11-30: 1.5 s (warm), `unwrap_used` at `main.rs:25`; repair; 2.4 s pass (`docs/agent-readiness-evidence/loops-rehearsal.log`) |
+| L4 | LoB violation (globals, `anyhow` outside main, file > 500 lines (warning > 300), no purpose line, agent depends on control-plane, a log file in `_bmad-output/` or `docs/`) | `check/lob` | Gate output names file and rule | Restructure | < 10 s | L, H | active: proven 2026-11-30: 0.7 s, R6 and R7 named with file:line; repair; 0.3 s pass (`docs/agent-readiness-evidence/loops-rehearsal.log` in jj history); test `check/lob.test.mjs` |
+| L5 | `unwrap`/`expect`/`unsafe`, clippy warning, bad format | `check/rust` with workspace lints | Clippy file:line | Use `?`, fix lint | < 2 min warm | L, H | active: proven 2026-11-30: 1.5 s (warm), `unwrap_used` at `main.rs:25`; repair; 2.4 s pass (`docs/agent-readiness-evidence/loops-rehearsal.log` in jj history) |
 | L6 | Broken Rust behaviour | `check/test-rust`, `check/test-db` | nextest failure output | Fix code, rerun focused test | < 3 min | L, H, A | active: VAL-2 and VAL-3 red/green (STORY-1.1 evidence); runs in `check` and `ci:cluster` |
 | L7 | Broken web types, lint, behaviour | `check/web` | ESLint/svelte-check/Vitest output | Fix code | < 2 min | L, H | active: VAL-4 red/green; `check/web` also runs `npm audit signatures` and the SPA build |
 | L8 | Invalid chart | `check/chart` | `helm lint` output | Fix template | < 10 s | L, H | active: `check/chart` also rejects a tag-only image and a `replicas` value (Code Review 2026-11-30) |
-| L9 | Generated code drift or hand edit | `check/api` | `diff -r` output | Run `mise run gen:api` | < 1 min | L, A | active: proven 2026-11-30: 38 s, `header.rs` named; repair `mise run gen:api` (39 s); 29 s pass (`docs/agent-readiness-evidence/loops-rehearsal.log`) |
-| L10 | Floating version, missing lockfile | `check/pins` (VAL-5) | Offending file named | Pin exactly | < 5 s | L, H | active: proven 2026-11-30: 0.2 s, `web/package.json` named; repair; 0.2 s pass (`docs/agent-readiness-evidence/loops-rehearsal.log`); tests `pins.test.mjs`, `pins-forms.test.mjs` |
+| L9 | Generated code drift or hand edit | `check/api` | `diff -r` output | Run `mise run gen:api` | < 1 min | L, A | active: proven 2026-11-30: 38 s, `header.rs` named; repair `mise run gen:api` (39 s); 29 s pass (`docs/agent-readiness-evidence/loops-rehearsal.log` in jj history) |
+| L10 | Floating version, missing lockfile | `check/pins` (VAL-5) | Offending file named | Pin exactly | < 5 s | L, H | active: proven 2026-11-30: 0.2 s, `web/package.json` named; repair; 0.2 s pass (`docs/agent-readiness-evidence/loops-rehearsal.log` in jj history); tests `pins.test.mjs`, `pins-forms.test.mjs` |
 | L11 | Secret, vulnerable crate, bad npm signature | `check/secrets`, `cargo deny`, `npm audit signatures` | Tool output | Remove secret / bump dep | < 1 min | L, H | active: `check/secrets` (test `secrets.test.mjs`), `cargo deny` (found 4 RustSec advisories on 2026-11-30, all fixed), `npm audit signatures` |
-| L12 | Unsafe workflow change | `check/workflows` (parsed YAML through `yq`, SD-14) | actionlint / rule output | Fix workflow | < 5 s | L, H | active: `check/workflows` (test `workflows.test.mjs`, 13 defects and 4 allowed forms; SD-14, SD-15) |
-| L13 | Weakened, skipped or missing acceptance test; contract drift | `check/contracts` (validator `ci --require-jj` + JUnit) | Validator errors with `Read:` links | Activate or fix test; Correct Course | < 10 s | L, A | active: proven 2026-11-30. Local (`docs/agent-readiness-evidence/l13-local-rehearsal.log`): a failing and a missing VAL-16 test named, repair passes. CI (`docs/agent-readiness-evidence/l13-ci-run.log`, run 46532655773): all 8 STORY-1.1 mechanical VALs bound and passed; the remaining errors are missing Delivery Evidence rows. A failing VAL was not injected in CI. Tests since 2026-12-02: `ci/contracts.test.mjs`, `check/contracts.test.mjs`; five mutants caught (`docs/agent-readiness-evidence/contracts-tests-mutation.log`) |
+| L12 | Unsafe workflow change | `check/workflows` (parsed YAML through `yq`, SD-14) | actionlint / rule output | Fix workflow | < 5 s | L, H | active: `check/workflows` (test `workflows.test.mjs`, 13 defects and 5 allowed forms; SD-14, SD-15) |
+| L13 | Weakened, skipped or missing acceptance test; contract drift | `check/contracts` (validator `ci --require-jj` + JUnit) | Validator errors with `Read:` links | Activate or fix test; Correct Course | < 10 s | L, A | active: proven 2026-11-30. Local (`docs/agent-readiness-evidence/l13-local-rehearsal.log` in jj history): a failing and a missing VAL-16 test named, repair passes. CI (`docs/agent-readiness-evidence/l13-ci-run.log` in jj history, run 46532655773): all 8 STORY-1.1 mechanical VALs bound and passed; the remaining errors are missing Delivery Evidence rows. A failing VAL was not injected in CI. Tests since 2026-12-02: `ci/contracts.test.mjs`, `check/contracts.test.mjs`; five mutants caught (`docs/agent-readiness-evidence/contracts-tests-mutation.log` in jj history) |
 | L14 | Change breaks the running system | `mise run dev` (`okteto up` dev container) on the dev cluster (PROC3) | `cargo watch` output in the dev container, pod logs | Fix, wait for the incremental rebuild | < 2 min rebuild | E | active: VAL-9 (STORY-1.1 evidence) |
 | L15 | UI does not load | `mise run e2e` (VAL-10) | Playwright report | Fix code | < 5 min | L, A | active: VAL-10 and VAL-14 (STORY-1.1 evidence) |
-| L16 | CI-only failure | GitHub MCP `actions` (read-only) | Failed job logs in agent | Reproduce locally, fix | < 1 min to read | A, H | active: proven 2026-11-30: failed job log read through the GitHub MCP in 1.4 s (`docs/agent-readiness-evidence/loops-rehearsal.log`) |
+| L16 | CI-only failure | GitHub MCP `actions` (read-only) | Failed job logs in agent | Reproduce locally, fix | < 1 min to read | A, H | active: proven 2026-11-30: failed job log read through the GitHub MCP in 1.4 s (`docs/agent-readiness-evidence/loops-rehearsal.log` in jj history) |
 | L17 | SAST finding | `check/codeql` (CodeQL CLI) in the `codeql` job of `ci.yml`, required by `ci-gate` (SD-21); `mise run check:codeql` before the push of a high-risk story | CodeQL results in the gate output | Fix or dismiss with reason | per push | L, A | active: `check/codeql`, VAL-17 injection. In CI since 2026-12-01 in its own `codeql` job beside `cluster`: 16.6 min, the critical path of `ci-gate` (`docs/agent-readiness-evidence/ci-latency.md`) |
 | L18 | Stale pins | Renovate PRs (weekly) | PR with CI result | Review and merge | weekly | H, A | active: Mend Renovate app (VAL-18) |
 | L19 | Readiness coverage drift | Scorer in CI, non-blocking | CI annotation | Investigate gap | per push | H | active: `ci.yml` job `readiness` runs `mise run ci:readiness` (warning annotation below 80 %, never fails); test `ci/readiness.test.mjs` |
@@ -208,13 +211,13 @@ Enforcement levels: hard, warning, context, manual. "Trigger" lists the agent-fa
 | Rule | Principle | Rule text | Level | Mechanism and path | Trigger | CI gate | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | R1 | P1 | No `utils/`, `helpers/`, `common/` | hard | `.pi/readiness.rules.json`; `check/lob` | write/edit; gate | H | active: readiness rules (L2), `check/lob` |
-| R2 | P1 | No `unwrap`/`expect` outside tests and startup | hard | `[workspace.lints.clippy] unwrap_used, expect_used = "deny"`; `clippy.toml` allow in tests; `check/lob` fails on `#[allow(clippy::unwrap_used\|expect_used)]` outside `src/main.rs` | pi-lens; gate | H | active |
+| R2 | P1 | No `unwrap`/`expect` outside tests and startup | hard | `[workspace.lints.clippy] unwrap_used, expect_used = "deny"`; `clippy.toml` allow in tests; `check/lob` fails on `#[allow(...)]` or `#[expect(...)]` of `clippy::unwrap_used\|expect_used` outside `src/main.rs`; generated code is exempt (`AGENTS.md`) | pi-lens; gate | H | active |
 | R3 | P1 | No `unsafe` | hard | `[workspace.lints.rust] unsafe_code = "forbid"` | pi-lens; gate | H | active |
 | R4 | P1 | No globals or singletons | hard | `check/lob`: `static mut`, `static` with `Mutex`/`RwLock`/`OnceLock`/`LazyLock`, `lazy_static`, `once_cell` | gate | H | active: `check/lob` |
 | R5 | P1 | Wiring only in `main.rs`; max 3 layers; traits at third use | manual | Test Architect review (M1); context in `AGENTS.md` | review | - | active from 1.1 |
 | R6 | P1 | `anyhow` only in `main.rs`; one `thiserror` enum per capability | hard (anyhow) / manual (enum) | `check/lob`; review | gate | H | active: `check/lob` (anyhow); enum rule manual |
 | R7 | P1/P6 | File opens with a purpose line; split at 500+ lines | hard (> 500, purpose); warning (> 300, SD-20) | `check/lob` (in CI each > 300 warning is also a GitHub annotation); `readiness-enforce.ts` warns in the tool result after a write above 300 lines | write/edit; gate | H | active: `check/lob`; edit-time warning and CI annotation since 2026-12-04 (tests `readiness-rules.test.mjs`, `lob.test.mjs`) |
-| R8 | P1 | `agent` crate depends on nothing in `control-plane` | hard | `check/lob` via `cargo metadata` | gate | H | active: `check/lob` |
+| R8 | P1 | `agent` crate depends on nothing in `control-plane` | hard | `check/lob` via `cargo metadata` (package or a path under `control-plane/`) | gate | H | active: `check/lob` |
 | R9 | P2 | Exact pins (mise, Cargo `=`, npm exact, image `@sha256`, action SHA); lockfiles committed | hard | `check/pins` (VAL-5) | gate | H | active: `check/pins` |
 | R10 | P2 | No secrets in repo or history | hard | `check/secrets` (gitleaks dir, `.gitleaks.toml`); GitHub secret scanning and push protection; one-off full-history scan (OI-6) instead of a per-run history scan (SD-9) | gate; CI | H | active |
 | R11 | P2 | No known-vulnerable or disallowed dependency | hard | `cargo deny check` (`deny.toml`); `npm audit signatures`; Renovate; Dependabot alerts once public | gate; weekly | H | active: `cargo deny`, `npm audit signatures`, Renovate app |
@@ -226,7 +229,7 @@ Enforcement levels: hard, warning, context, manual. "Trigger" lists the agent-fa
 | R17 | P2 | Every operation declares `x-armoury-role` | hard later | Spec test | gate | H | deferred: Story 1.4 |
 | R18 | P2 | Credentials never logged | manual now | Review (M2); redaction test | review | - | deferred test: Story 1.3 |
 | R19 | P3 | No warnings; strict types | hard | `clippy -D warnings`; `svelte-check` with strict `tsconfig` | pi-lens; gate | H | active |
-| R20 | P3 | Generated code never hand-edited | hard | `check/api` drift; R1 block list includes generated paths | write/edit; gate | A | active: L2 rule R20, `check/api` |
+| R20 | P3 | Generated code never hand-edited | hard | `check/api` drift; readiness rule R20 refuses writes to `control-plane/src/httpapi/server/generated/`, `control-plane/src/auth/generated/` and `web/src/lib/api/`; `check/lob` skips the same paths (`GENERATED`) | write/edit; gate | A | active: L2 rule R20, `check/api`; `auth/generated` since 2026-12-04 (retro C7) |
 | R21 | P3 | Locked enums and glossary, never free strings | manual now | Review (M6); typed enums in OpenAPI/Rust/TS | review | - | deferred check: first triage-status story (Epic 5) |
 | R22 | P4 | Aggregate gate passes before handoff and in CI | hard | `mise run check`; Build and Code Review hooks; ruleset on `main` (copy in `.github/rulesets/main.json`, checked by `ci:ruleset`, SD-15) | handoff; CI | H, A | active: `mise run check`; `main` ruleset requires `ci-gate` (2026-11-30); drift check since 2026-12-02 |
 | R23 | P4 | Acceptance tests run, pass and stay unweakened | hard | Locked tests; `ci:contracts` with every JUnit report; edit guard | gate; CI | H | active: locally and in CI (run 46532655773) |
@@ -234,7 +237,8 @@ Enforcement levels: hard, warning, context, manual. "Trigger" lists the agent-fa
 | R25 | P5 | Feedback within budget | warning | Budgets in register; phase 3 measures; slow steps get routed, not removed | phase 3 | - | active: budget accepted 2026-12-01 (SD-11): contract result within 10 min, `ci-gate` within 18 min per push; CodeQL is the floor (`docs/agent-readiness-evidence/ci-latency.md`) |
 | R26 | P6 | `AGENTS.md` states LoB rules, layout, PROC3; README commands work | manual | VAL-13 (STORY-1.1); M7 | review | - | active |
 | R27 | P6 | `LICENSE`, `SECURITY.md`, `CODEOWNERS` present | context | Files at repo root | - | - | active: `LICENSE`, `SECURITY.md`, `.github/CODEOWNERS` |
-| R28 | process | `mise run dev` (`okteto up`) runs during development (PROC3) | context + manual | `AGENTS.md`; review asks for redeploy evidence (M5) | - | - | active (M5) |
+| R28 | process | `mise run dev` (`okteto up`) runs during development (PROC3) | context + manual | `AGENTS.md`; review asks for redeploy evidence (M5); `mise run dev` rebuilds `web/build`, `mise run dev:migrate` runs the migration hook (retro AI-7) | - | - | active (M5) |
+| R29 | P4 | No committed run logs: evidence lives in jj history, specs quote what they need | hard | `check/lob` fails on a `*.log` under `_bmad-output/` or `docs/` | gate | H | active: since 2026-12-04 (retro AI-9; test `lob.test.mjs`) |
 
 ### Enforcement coverage
 
@@ -283,8 +287,8 @@ overwrites another. Every mechanical VAL must appear in a report that reaches `c
   mise) so `--require-jj` can find the sealed approval changes. CI only; agents never run git.
 - **Fork PRs** cannot reach the contract step (no ARC, so `contracts` is skipped). The `ci-gate`
   job then fails, and a maintainer re-runs the change from a same-repo branch.
-- **Proof:** CI run 46532655773 bound and passed all 8 STORY-1.1 mechanical VALs (`docs/agent-readiness-evidence/l13-ci-run.log`).
-  Local, 2026-11-30 (`docs/agent-readiness-evidence/l13-local-rehearsal.log`): a failing VAL-16 failed the
+- **Proof:** CI run 46532655773 bound and passed all 8 STORY-1.1 mechanical VALs (`docs/agent-readiness-evidence/l13-ci-run.log` in jj history).
+  Local, 2026-11-30 (`docs/agent-readiness-evidence/l13-local-rehearsal.log` in jj history): a failing VAL-16 failed the
   contract step naming it (2.2 s), a report without the test gave "CI did not run it", and the
   repair passed.
 - **Command-only checks** cannot be verified from CI results. STORY-1.1 has none: VAL-7 is
@@ -302,6 +306,10 @@ overwrites another. Every mechanical VAL must appear in a report that reaches `c
 | `build.yml` | `build` | ARC | push | `mise run ci:build` (`okteto build`, chart package); image digests as job outputs |
 | `build.yml` | `publish` | ARC | push to `main`; needs `build` | `mise run ci:publish`: waits for green `ci-gate` and `codeql` check runs (GitHub Actions) on the same commit, then `crane` copy to GHCR by digest; only job with `packages: write` (and `checks: read`) |
 | `preview-cleanup.yml` | `preview-destroy` | ARC | same-repo PR closed | `mise run ci:preview-destroy` |
+
+`ci.yml` has a `concurrency` group per pull request: a new push cancels the older run of that pull
+request, so no run reports on code it did not test (retro AI-7, DW-02, DW-07). Each `develop` push
+run has its own group and is never cancelled.
 
 All workflows set top-level `permissions: contents: read`. Only the `main` image push job gets
 `packages: write`. Actions are pinned by 40-character SHA. The `main` ruleset requires `ci-gate`.
@@ -490,7 +498,7 @@ deterministic check for it at the next RV.
   shows only open contract obligations.
 - What changed: `mise-tasks/check/{_default,fast,contracts}`, `check.test.mjs`. The push gate
   (`mise run push`, SD-8) leaves `contracts` to the CI `contracts` job.
-- Re-proof: `check.test.mjs` (order and stop at first failure); `docs/agent-readiness-evidence/l13-local-rehearsal.log`.
+- Re-proof: `check.test.mjs` (order and stop at first failure); `docs/agent-readiness-evidence/l13-local-rehearsal.log` in jj history.
 - Gives up: a green local gate until STORY-1.1 is reviewed again.
 - Revisit: if a red `contracts` step stays red for more than one story.
 - First case (RV of STORY-1.1, 2026-12-02): red from the first Code Review (2026-11-30) to the second (2026-12-02). It also made the VAL-11/VAL-12 loop that needed a short waiver. Daniel kept the step (SD-16); the trigger is not met.
@@ -572,7 +580,7 @@ deterministic check for it at the next RV.
   README. jj change `kspmonyw`.
 - Re-proof: the new test failed against the old task (it pushed `main`) and passes now; the guard
   revset is empty for a forward `develop` and not empty for a sideways target
-  (`docs/agent-readiness-evidence/sd13-push-guard.log`).
+  (`docs/agent-readiness-evidence/sd13-push-guard.log` in jj history).
 - Gives up: nothing. A bypass with `jj git push` stays possible, so L20 stays soft; the ruleset
   protects `main`.
 - Revisit: when jj ships hooks.
@@ -591,7 +599,7 @@ deterministic check for it at the next RV.
   `github:` backend (checksum and GitHub attestations in `mise.lock`), because the aqua cosign
   check fails on this workstation (TUF "bad protocol version"). jj change `zztozmxk`.
 - Re-proof: three of the new fixtures passed the old check (red); all 11 defects fail and the
-  allowed forms pass with the new check (`docs/agent-readiness-evidence/sd14-workflows-parser.log`).
+  allowed forms pass with the new check (`docs/agent-readiness-evidence/sd14-workflows-parser.log` in jj history).
 - Gives up: one more pinned tool. A `runs-on` built from an expression (`${{ }}`) is still not
   resolved.
 - Revisit: if a workflow needs an expression in `runs-on`.
@@ -599,7 +607,7 @@ deterministic check for it at the next RV.
   `yq` program. The hosted `fast` job and this workstation used a system `yq`; the ARC `cluster` job
   failed closed (`spawnSync yq ENOENT`, run 46997659739). `rename_exe = "yq"` fixes the install. mise
   does not reinstall when only an option changes, so the cached `yq` folder was deleted once from the ARC
-  cache PVC `arc-runners-cache` (context `omni-ops-microcloud-k8s`, namespace `arc-runners`, 2026-12-02) (`docs/agent-readiness-evidence/sd14-yq-rename.log`). jj change `vrlowmnt`. CI run 46999679078:
+  cache PVC `arc-runners-cache` (context `omni-ops-microcloud-k8s`, namespace `arc-runners`, 2026-12-02) (`docs/agent-readiness-evidence/sd14-yq-rename.log` in jj history). jj change `vrlowmnt`. CI run 46999679078:
   the ARC `cluster` job installed `yq` again and `check:workflows` passed.
 
 ### SD-15: Drift check for the `main` ruleset (2026-12-02)
@@ -614,7 +622,7 @@ deterministic check for it at the next RV.
   or lacks `if: always()`. jj change `nymwlxrs`.
 - Re-proof: `ruleset.test.mjs` failed before the task existed and passes now (disabled, a removed
   `ci-gate` rule, a new bypass actor and a deleted ruleset each fail); the live ruleset matches; a
-  `ci.yml` copy without `ruleset` in the `ci-gate` needs fails (`docs/agent-readiness-evidence/sd15-ruleset-drift.log`).
+  `ci.yml` copy without `ruleset` in the `ci-gate` needs fails (`docs/agent-readiness-evidence/sd15-ruleset-drift.log` in jj history).
 - Gives up: one hosted job per push. If the job token cannot see `bypass_actors`, the task warns
   and does not compare that field; the first CI run shows which case applies.
 - First CI run (46999679078 on `4965096b`, 2026-12-02): the `ruleset` job compared every field,
@@ -749,6 +757,6 @@ deterministic check for it at the next RV.
 3. Done 2026-11-30 (runners online; fork approval set; `main` ruleset). ARC scale set and runner group (external Okteto identity, public repositories allowed). `ci.yml`, `check/codeql` and Renovate moved to Story 1.1 (OQ-7); `renovate.yml` was replaced by the Mend Renovate app (Story 1.1 r3).
 4. Done 2026-11-30. GitHub MCP (`actions`, read-only) in `.mcp.json` and `.pi/mcp.json`.
 5. Done 2026-11-30. `SECURITY.md`; `.github/CODEOWNERS`. Renovate and `mise.local.toml.example` moved to Story 1.1 (OQ-7).
-6. Done 2026-12-01 (fresh-clone Pi discovery confirmed by Daniel): L2, L4, L5, L9, L10, L13 (local and CI) and L16 proven; fresh copy passes. Rehearse L2, L4, L5, L9, L10, L13 and L16; prove the contract step; fresh-clone and Pi discovery checks.
+6. Done 2026-12-01 (fresh-clone Pi discovery confirmed by Daniel): L2, L4, L5, L9, L10, L13 (local and CI) and L16 proven; fresh copy passes.
 7. Done 2026-12-01: the scorer is a pinned mise tool (`npm:@danielboothcloud/agent-readiness` 0.3.2); `mise run ci:readiness` runs it with `--no-web` (without it the scorer starts a dashboard and never exits) and runs in the `ci.yml` `readiness` job; `.agent-profile.yml` maps evidence files; result level 3, 39/42.
-8. Done 2026-12-02: Status `ready` (SD-12). Set Status `ready` only when the threshold and all applicable critical loops are proven.
+8. Done 2026-12-02: Status `ready` (SD-12).

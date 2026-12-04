@@ -3,6 +3,7 @@
 # Pushes run only for develop: a pull request already runs CI for its branch, and main moves only to
 # a commit whose ci-gate already passed (main ruleset), so a main run would repeat it (SD-17).
 # CodeQL is a job here again and ci-gate needs it (SD-21, which reverses SD-19).
+# A new push to a pull request cancels its older run; each develop push run has its own group.
 name: ci
 
 on:
@@ -12,6 +13,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   fast:

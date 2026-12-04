@@ -40,6 +40,9 @@ dev:
     image: ${OKTETO_BUILD_CONTROL_PLANE_DEV_IMAGE}
     command: ["cargo", "watch", "--why", "--watch", "control-plane", "--watch", "Cargo.toml", "--watch", "Cargo.lock", "-x", "run --locked --package armoury"]
     workdir: /usr/src/armoury
+    # `mise run dev` rebuilds web/build on each change; the sync brings it here, so no copy is needed.
+    environment:
+      ARMOURY_WEB_ROOT: /usr/src/armoury/web/build
     sync:
       - .:/usr/src/armoury
     # Persistent cargo registry and target dir, so a source change rebuilds only workspace crates.

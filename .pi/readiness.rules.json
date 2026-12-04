@@ -7,7 +7,7 @@
     },
     {
       "id": "R20",
-      "pattern": "^(control-plane/src/httpapi/server/generated|web/src/lib/api)/",
+      "pattern": "^(control-plane/src/httpapi/server/generated|control-plane/src/auth/generated|web/src/lib/api)/",
       "reason": "Generated code is never edited by hand: change api/openapi.yaml (or mise-tasks/gen/), then run `mise run gen:api`."
     },
     {

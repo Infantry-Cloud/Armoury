@@ -39,6 +39,9 @@ test('the shadcn variables follow the DESIGN.md mapping table in both themes', (
 		popover: 'canvas',
 		'primary-foreground': 'ink',
 		'chart-3': 'slate-dot',
+		'chart-5': 'text-3',
+		'destructive-foreground': 'canvas',
+		'sidebar-accent-foreground': 'on-ink',
 		'sidebar-ring': 'lime'
 	});
 	const expected = Object.fromEntries(

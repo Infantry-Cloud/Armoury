@@ -1,8 +1,7 @@
-// Keep build output and local state out of the `okteto up` file sync.
+// Keep build output and local state out of the `okteto up` file sync; web/build is synced (okteto.yaml ARMOURY_WEB_ROOT).
 target
 web/node_modules
 web/.svelte-kit
-web/build
 web/test-results
 web/playwright-report
 .git

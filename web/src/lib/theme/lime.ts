@@ -10,7 +10,7 @@ export type LimeJob = {
 
 export const LIME_JOBS: LimeJob[] = [
 	{ job: 'the one primary action', token: /^(?:bg-primary|hover:bg-lime-hover)$/ },
-	// NOTE: the logo is lime in the approved mock but not in DESIGN.md's list; Daniel to confirm (spec Decisions).
+	// NOTE: the lime logo is a DESIGN.md exception (Accent and selection), confirmed at the Epic 1 retro (P1).
 	{
 		job: 'the active nav item, the Issues badge and the logo',
 		token: /^(?:bg|text|fill)-lime$/,

@@ -553,7 +553,7 @@ Inspiration is the s.host server dashboard ([imports/inspo-shost-server-dashboar
 
 **Why the three dark themes went.** The prior spine shipped three dark themes — Forge (warm graphite, ember), High Signal (high contrast) and Gunmetal (near-black) — and planned no light mode. Users found that UI intimidating, dense and exhausting, and the visual style wrong for half the audience. The new north star is approachable first, so the default is a light canvas. Dark stays as **one** calm second theme with the same semantic roles, layout and density, instead of three dark value maps to maintain and test.
 
-shadcn-svelte + Tailwind (SvelteKit) remains the UI system. These tokens map onto shadcn CSS variables; unlisted shadcn tokens inherit.
+shadcn-svelte + Tailwind (SvelteKit) remains the UI system. These tokens map onto shadcn CSS variables; every shadcn variable that a primitive uses has a row in the shadcn mapping (`theme.css` resets the rest).
 
 ## Colors
 
@@ -567,7 +567,7 @@ Every component references a **role**; Light and Dark are value maps over the sa
 
 ### Accent and selection
 
-- **{colors.lime}** — two main jobs: the **active nav item** and the **single primary action per view**. Agreed exceptions: the **selected graph node** and its "Selected on the map" marker, including the **centre dot of a moved Exposure map**; the **Issues nav badge** count; **text selection**; the **focus ring** on ink (sidebar), on forest (selection) and everywhere in dark (see Interaction); and the all-clear tints {colors.lime-wash} and {colors.lime-ring}, which appear only in the all-clear illustration. Nothing else is lime. Ink text on lime (14.9:1). Never a chip, never a list marker, never text on the light canvas (1.3:1). Hover {colors.lime-hover}.
+- **{colors.lime}** — two main jobs: the **active nav item** and the **single primary action per view**. Agreed exceptions: the **selected graph node** and its "Selected on the map" marker, including the **centre dot of a moved Exposure map**; the **Issues nav badge** count; the **sidebar logo mark** (retro P1, 2026-12-04); **text selection**; the **focus ring** on ink (sidebar), on forest (selection) and everywhere in dark (see Interaction); and the all-clear tints {colors.lime-wash} and {colors.lime-ring}, which appear only in the all-clear illustration. Nothing else is lime. Ink text on lime (14.9:1). Never a chip, never a list marker, never text on the light canvas (1.3:1). Hover {colors.lime-hover}.
 - **{colors.forest}** — selection: the selected list row, table row and palette result; the active tab; the active segment. Text on it is {colors.on-forest}, secondary {colors.sage}, chips and severity {colors.sage-hi}. In dark the forest fill is only 2.1:1 against canvas, so selection never relies on the fill alone: the text colour changes with it.
 - **{colors.forest-ink}** — green as text and line: charts, sparklines, progress and coverage fill, links ("See all 14 on the map"), checked radio dots, and the Low severity colour. {colors.forest-2} draws secondary chart strokes and graph edges; {colors.forest-wash} is the track under gauges and progress.
 
@@ -609,13 +609,17 @@ The data-quality score (PRD FR30) says how much to trust the numbers. It is an *
 | `--muted` / `--muted-foreground` | {colors.chip} / {colors.text-2} |
 | `--accent` / `--accent-foreground` | {colors.row-hover} / {colors.text} |
 | `--destructive` | {colors.clay} |
+| `--destructive-foreground` | {colors.canvas} |
 | `--border` | {colors.rule} |
 | `--input` | {colors.field-border} |
 | `--ring` | {colors.focus} |
 | `--chart-1` … `--chart-3` | {colors.forest-ink}, {colors.forest-2}, {colors.slate-dot} |
+| `--chart-4` | {colors.sage} |
+| `--chart-5` | {colors.text-3} |
 | `--sidebar` / `--sidebar-foreground` | {colors.ink} / {colors.side-text} |
 | `--sidebar-primary` / `--sidebar-primary-foreground` | {colors.lime} / {colors.ink} |
 | `--sidebar-accent` / `--sidebar-border` / `--sidebar-ring` | {colors.ink-2} / {colors.ink-line} / {colors.lime} |
+| `--sidebar-accent-foreground` | {colors.on-ink} |
 
 Dark sets the same variables from the `-dark` tokens. Paper ({colors.paper}) has no shadcn equivalent; add it as `--paper`. The data-quality roles have none either; add them as `--dq`, `--dq-muted` and `--dq-wash`. The `print-*` tokens are not shadcn variables; they feed the Typst template only (see Printed report).
 
@@ -649,7 +653,7 @@ Computed from the token hexes (the mock's stylesheet comments agree to ±0.2 exc
 | dq-muted (low grade) on canvas / paper / chip / dq-wash | 5.7 / 5.3 / 4.9 / 4.9 | 6.5 / 6.8 / 5.6 / 5.6 |
 | print-dq on print-page (cover page) | 7.5 | 7.5 (print never follows the theme) |
 
-Non-text: focus ring 12.1 / 11.2:1 (light, canvas / paper), 13.7 / 14.3:1 (dark); lime ring on forest 9.4 / 6.7:1; scroll thumb on paper 3.1 / 3.7:1; **field border** on canvas / paper / chip 4.3 / 3.9 / 3.7:1 (light) and 4.3 / 4.5 / 3.7:1 (dark). Without selection colours, clay on forest would be 2.0:1 (light) and text-2 on forest 1.9:1, which is why every foreground on a selected row or table row switches as listed above. The mock comment gives side-text on ink as 12.9:1 (light); computed is 12.3:1. Markers below 3:1 — {colors.amber-dot} (2.1–2.3:1 light), {colors.slate-dot} (2.5–2.7:1 light) and the dark forest selection fill (2.1:1) — **never carry meaning alone**: each sits beside a word ("As of 14:02", "Not deployed") or a text-colour change.
+Non-text: focus ring 12.1 / 11.2:1 (light, canvas / paper), 13.7 / 14.3:1 (dark); lime ring on forest 9.4 / 6.7:1; scroll thumb on paper 3.1 / 3.7:1; **field border** on canvas / paper / chip 4.3 / 3.9 / 3.7:1 (light) and 4.3 / 4.5 / 3.7:1 (dark). Without selection colours, clay on forest would be 2.0:1 (light) and text-2 on forest 1.9:1, which is why every foreground on a selected row or table row switches as listed above. The mock comment gives side-text on ink as 12.9:1 (light); computed is 12.3:1. Markers below 3:1 — {colors.amber-dot} (2.1–2.3:1 light), {colors.slate-dot} (2.5–2.7:1 light; also `--chart-3`), {colors.sage} as `--chart-4` (1.8–2.0:1 light) and the dark forest selection fill (2.1:1) — **never carry meaning alone**: each sits beside a word ("As of 14:02", "Not deployed") or a text-colour change.
 
 ## Typography
 
