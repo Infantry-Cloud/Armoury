@@ -25,17 +25,6 @@ pub const S3_ACCESS_KEY_ID: &str = "armourytestkey";
 pub const BUCKET: &str = "armoury";
 /// The bootstrap admin username (Helm default `global.auth.bootstrapAdmin.username`).
 pub const ADMIN: &str = "admin";
-/// The Helm defaults of `global.auth.session` and `global.auth.signInLimits` (charts/armoury/values.yaml).
-const AUTH_DEFAULTS: [(&str, &str); 7] = [
-    ("ARMOURY_SESSION_IDLE_TIMEOUT", "8h"),
-    ("ARMOURY_SESSION_MAX_LIFETIME", "24h"),
-    ("ARMOURY_SIGN_IN_USERNAME_FAILURES", "5"),
-    ("ARMOURY_SIGN_IN_USERNAME_WINDOW", "15m"),
-    ("ARMOURY_SIGN_IN_USERNAME_BLOCK", "15m"),
-    ("ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS", "20"),
-    ("ARMOURY_SIGN_IN_ADDRESS_WINDOW", "15m"),
-];
-
 /// A credential made at run time, so no password is a literal in the source (CodeQL).
 pub fn secret() -> String {
     let part = || RandomState::new().build_hasher().finish();
@@ -117,7 +106,8 @@ impl Settings {
         run_to_exit(self.serve_command(addr), "serve", limit)
     }
 
-    /// `armoury serve` on `addr`, with the bootstrap admin, the auth defaults and `serve_env`.
+    /// `armoury serve` on `addr`, with the bootstrap admin and `serve_env`; other auth settings take
+    /// the binary's defaults, which must equal the Helm defaults.
     fn serve_command(&self, addr: SocketAddr) -> Command {
         let mut command = self.command();
         command
@@ -126,9 +116,6 @@ impl Settings {
             .env("ARMOURY_WEB_ROOT", std::env::temp_dir())
             .env("ARMOURY_BOOTSTRAP_ADMIN_USERNAME", &self.admin_username)
             .env("ARMOURY_BOOTSTRAP_ADMIN_PASSWORD", &self.admin_password);
-        for (name, value) in AUTH_DEFAULTS {
-            command.env(name, value);
-        }
         for (name, value) in &self.serve_env {
             match value {
                 Some(value) => command.env(name, value),

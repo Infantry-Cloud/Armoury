@@ -6,10 +6,14 @@ info:
   license:
     name: Apache-2.0
     url: https://www.apache.org/licenses/LICENSE-2.0
+# Every operation needs the session cookie unless it sets `security: []` (public).
+security:
+  - session: []
 paths:
   /api/v1/healthz:
     get:
       operationId: getHealthz
+      security: []
       tags:
         - health
       summary: Report that the control plane is serving requests
@@ -23,6 +27,7 @@ paths:
   /api/v1/readyz:
     get:
       operationId: getReadyz
+      security: []
       tags:
         - health
       summary: Report whether the database, its schema version and the bucket are ready
@@ -42,6 +47,7 @@ paths:
   /api/v1/instance:
     get:
       operationId: getInstance
+      security: []
       tags:
         - instance
       summary: Report the deployment configuration of this instance (read-only)
@@ -52,8 +58,131 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Instance'
+  /api/v1/sessions:
+    post:
+      operationId: createSession
+      security: []
+      tags:
+        - auth
+      summary: Sign in with a username and password and receive a session cookie
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignIn'
+      responses:
+        '201':
+          description: Signed in; the session cookie is set.
+          headers:
+            Set-Cookie:
+              description: The `armoury_session` cookie (HttpOnly, Secure, SameSite=Strict).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          description: The body is not a valid sign-in request.
+        '401':
+          description: The username or password is wrong (code `invalid_credentials`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many sign-in attempts for the username or the address (code `too_many_attempts`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/sessions/current:
+    delete:
+      operationId: deleteCurrentSession
+      tags:
+        - auth
+      summary: Sign out; the session ends and the cookie is cleared
+      responses:
+        '204':
+          description: Signed out; the cookie is cleared.
+          headers:
+            Set-Cookie:
+              description: The `armoury_session` cookie with `Max-Age=0`.
+              schema:
+                type: string
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/me:
+    get:
+      operationId: getMe
+      tags:
+        - auth
+      summary: Report the signed-in user
+      responses:
+        '200':
+          description: The signed-in user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: armoury_session
   schemas:
+    SignIn:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          maxLength: 256
+        password:
+          type: string
+          maxLength: 1024
+    Session:
+      description: The session that a sign-in created.
+      type: object
+      required:
+        - username
+        - role
+      properties:
+        username:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+    User:
+      description: The signed-in user.
+      type: object
+      required:
+        - username
+        - role
+      properties:
+        username:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+    Role:
+      type: string
+      enum:
+        - admin
+        - analyst
+        - auditor
     Health:
       type: object
       required:

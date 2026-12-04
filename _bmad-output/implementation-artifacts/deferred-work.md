@@ -61,3 +61,18 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md`
   summary: Trusted-proxy support for the sign-in address limit: behind an ingress, a proxy or SNAT, all clients share one address bucket (20 tries per 15 min).
   evidence: The plan keys the limit on the TCP peer address and ignores `X-Forwarded-For`, because a client can spoof that header. A `trustedProxies` CIDR value is new public surface; decide when the chart exposes the web app through an ingress.
+
+## Deferred from: Build review of spec-1-3-sign-in-with-the-bootstrap-admin.md (2026-12-04)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md`
+  summary: A new bootstrap admin password or username does not end the sessions that already exist; they stay valid up to the maximum lifetime (24 h).
+  evidence: `session::touch` checks only the ID hash and the times. The control plane reads the Secret only at start. Recommended fix: store a credential fingerprint in each row and match it in `touch`, or document "restart, then delete the rows". The intent does not cover rotation, so Daniel decides.
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md`
+  summary: The address limit keys on the full IPv6 address, so one client with a /64 range can spread its attempts, and the limiter maps can grow inside a window.
+  evidence: `httpapi::limit_sign_in_by_address` uses `peer.ip().to_canonical()`; `Limiter::prune_if_large` drops only expired keys. Recommended fix: key IPv6 by its /64 prefix and cap the number of keys. The frozen intent says "the TCP peer address", so the key change needs Daniel.
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md`
+  summary: `AGENTS.md` "Layout" does not list the new `control-plane/src/auth/` capability or `web/src/lib/auth/`.
+  evidence: `AGENTS.md` lists `src/{postgres,blob,health,instance}/` and `src/lib/{command,design,theme}/`. Agent-context files change only with Daniel's agreement.
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md`
+  summary: No test shows that `helm upgrade` keeps the generated bootstrap admin password.
+  evidence: `chart.test.mjs` uses `helm template`, where `lookup` is empty; e2e signs in before the air-gapped upgrade and not after it. The test needs state across the two `okteto test` containers; the `keepOrGenerate` helper predates this story.

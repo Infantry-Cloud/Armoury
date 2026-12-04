@@ -92,7 +92,9 @@ dependencies = [
  "async-trait",
  "axum",
  "axum-extra",
+ "getrandom 0.4.3",
  "headers",
+ "hex",
  "http",
  "reqwest",
  "riverqueue",
@@ -100,6 +102,7 @@ dependencies = [
  "rusty-s3",
  "serde",
  "serde_json",
+ "sha2",
  "sqlx",
  "thiserror",
  "tokio",
@@ -107,6 +110,7 @@ dependencies = [
  "tower-http 0.7.1",
  "tracing",
  "tracing-subscriber",
+ "validator",
 ]
 
 [[package]]

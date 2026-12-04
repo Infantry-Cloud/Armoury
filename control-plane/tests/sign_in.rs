@@ -1,7 +1,5 @@
-//! Story 1.3 acceptance tests that need no database: the start-up refusal, the 401 envelope,
-//! one generic wrong-credential answer, the sign-in limits and the body validation.
-//!
-//! A wrong or refused sign-in never reaches the database, so these run with the unit tests.
+//! Story 1.3 tests that need no database (a refused sign-in never reaches it): start-up checks,
+//! error envelopes, the generic wrong-credential answer, the sign-in limits and body validation.
 
 mod blackbox;
 
@@ -16,8 +14,9 @@ use blackbox::{
 };
 use serde_json::json;
 
-/// The address of every request in these tests: the TCP peer, whatever the headers claim.
-const PEER: &str = "127.0.0.1";
+/// The address of every request in these tests (the TCP peer, whatever the headers claim), as the
+/// log field of a sign-in; the start-up line also holds `127.0.0.1`, so the field name matters.
+const PEER: &str = r#""address":"127.0.0.1""#;
 /// How long a log line may take to appear after its response.
 const LOGGED_WITHIN: Duration = Duration::from_secs(5);
 /// An error event in the JSON log.
@@ -35,6 +34,69 @@ fn plane(store: &S3Stub, env: &[(&'static str, &str)]) -> TestResult<(Settings, 
 
 fn logged(server: &Server, text: &str) -> TestResult<bool> {
     becomes_true(LOGGED_WITHIN, || Ok(server.log().contains(text)))
+}
+
+/// True when one log line holds every part.
+fn logged_line(server: &Server, parts: &[&str]) -> TestResult<bool> {
+    becomes_true(LOGGED_WITHIN, || {
+        Ok(server
+            .log()
+            .lines()
+            .any(|line| parts.iter().all(|part| line.contains(part))))
+    })
+}
+
+/// Longer than the 1 s windows of the settings tests.
+const PAST_ONE_SECOND: Duration = Duration::from_millis(1500);
+
+#[test]
+fn serve_refuses_to_start_with_unusable_settings() -> TestResult {
+    let store = S3Stub::start(true)?;
+    for (name, value) in [
+        ("ARMOURY_SESSION_IDLE_TIMEOUT", "0s"),
+        ("ARMOURY_SESSION_MAX_LIFETIME", "soon"),
+        ("ARMOURY_SIGN_IN_USERNAME_WINDOW", "15x"),
+        ("ARMOURY_SIGN_IN_USERNAME_FAILURES", "0"),
+        ("ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS", "many"),
+        ("ARMOURY_BOOTSTRAP_ADMIN_PASSWORD", "has<b>tag"),
+        ("ARMOURY_BOOTSTRAP_ADMIN_PASSWORD", "ends-in-a-newline\n"),
+    ] {
+        let mut settings = Settings::without_database(&store.endpoint())?;
+        settings.serve_env.push((name, Some(value.to_owned())));
+        let run = settings.serve_to_exit(Duration::from_secs(20))?;
+        assert_ne!(run.code, Some(0), "{name}={value:?}:\n{}", run.output);
+        let named = run.output.contains(name) || run.output.contains("bootstrap admin");
+        assert!(
+            named,
+            "{name}={value:?}: the message names the setting:\n{}",
+            run.output
+        );
+        assert!(
+            !run.output.contains("has<b>tag"),
+            "the message holds no password"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn a_failing_session_store_gets_the_500_envelope_and_no_cookie() -> TestResult {
+    let store = S3Stub::start(true)?;
+    let (settings, server) = plane(&store, &[])?;
+    // The right credential reaches the session store, which has no database here.
+    server
+        .sign_in(ADMIN, &settings.admin_password)?
+        .assert_refused(500, "internal", "no database")?;
+    assert!(
+        logged(&server, ERROR)?,
+        "the failure is logged:\n{}",
+        server.log()
+    );
+    assert!(
+        !server.log().contains(&settings.admin_password),
+        "the log holds no password"
+    );
+    Ok(())
 }
 
 #[test]
@@ -160,8 +222,9 @@ fn five_failures_block_the_username_even_with_the_right_password() -> TestResult
         "another username",
     )?;
     assert!(
-        server.log().contains(PEER),
-        "the block is logged with the source address"
+        logged_line(&server, &["username is blocked", PEER])?,
+        "the block is logged with the source address:\n{}",
+        server.log()
     );
     Ok(())
 }
@@ -195,26 +258,53 @@ fn the_address_limit_counts_the_peer_address_and_ignores_forwarded_headers() -> 
             ],
         )?
         .assert_refused(429, "too_many_attempts", "attempt 21 from the same peer")?;
+    assert!(
+        logged_line(&server, &["address limit is reached", "127.0.0.1"])?,
+        "the refusal is logged with the source address:\n{}",
+        server.log()
+    );
     Ok(())
 }
 
 #[test]
 fn the_sign_in_limits_follow_their_settings() -> TestResult {
     let store = S3Stub::start(true)?;
-
-    let (settings, server) = plane(&store, &[("ARMOURY_SIGN_IN_USERNAME_FAILURES", "2")])?;
-    for attempt in 1..=2 {
-        server.sign_in(ADMIN, &secret())?.assert_refused(
-            401,
-            "invalid_credentials",
-            &format!("failure {attempt} of 2"),
-        )?;
-    }
+    let username_limits = [
+        ("ARMOURY_BOOTSTRAP_ADMIN_USERNAME", "operator"),
+        ("ARMOURY_SIGN_IN_USERNAME_FAILURES", "2"),
+        ("ARMOURY_SIGN_IN_USERNAME_WINDOW", "1s"),
+        ("ARMOURY_SIGN_IN_USERNAME_BLOCK", "1s"),
+    ];
+    let (settings, server) = plane(&store, &username_limits)?;
+    let refuse = |status, code, what: &str| -> TestResult {
+        server
+            .sign_in("operator", &secret())?
+            .assert_refused(status, code, what)
+    };
+    // The configured username is the admin: its right password reaches the (missing) store.
     server
         .sign_in(ADMIN, &settings.admin_password)?
-        .assert_refused(429, "too_many_attempts", "after 2 failures")?;
+        .assert_refused(401, "invalid_credentials", "the default username")?;
+    server
+        .sign_in("operator", &settings.admin_password)?
+        .assert_refused(500, "internal", "the configured username")?;
+    refuse(401, "invalid_credentials", "failure 1")?;
+    std::thread::sleep(PAST_ONE_SECOND);
+    refuse(
+        401,
+        "invalid_credentials",
+        "failure 1 again: the window dropped the first",
+    )?;
+    refuse(401, "invalid_credentials", "failure 2 of 2")?;
+    refuse(429, "too_many_attempts", "blocked after 2 failures")?;
+    std::thread::sleep(PAST_ONE_SECOND);
+    refuse(401, "invalid_credentials", "the 1 s block has ended")?;
 
-    let (_, server) = plane(&store, &[("ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS", "3")])?;
+    let address_limits = [
+        ("ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS", "3"),
+        ("ARMOURY_SIGN_IN_ADDRESS_WINDOW", "1s"),
+    ];
+    let (_, server) = plane(&store, &address_limits)?;
     for attempt in 1..=3 {
         server
             .sign_in(&format!("probe-{attempt}"), &secret())?
@@ -229,6 +319,12 @@ fn the_sign_in_limits_follow_their_settings() -> TestResult {
         "too_many_attempts",
         "attempt 4 of 3",
     )?;
+    std::thread::sleep(PAST_ONE_SECOND);
+    server.sign_in("probe-5", &secret())?.assert_refused(
+        401,
+        "invalid_credentials",
+        "the 1 s address window has passed",
+    )?;
     Ok(())
 }
 
@@ -236,24 +332,31 @@ fn the_sign_in_limits_follow_their_settings() -> TestResult {
 fn malformed_sign_in_bodies_are_rejected_before_the_credential_check() -> TestResult {
     let store = S3Stub::start(true)?;
     let (_, server) = plane(&store, &[])?;
-    // NOTE: the generated `Json` extractor answers 422 for a missing field; maxLength gives 400.
+    let long_password = "p".repeat(1025);
     let cases = [
-        ("no password", json!({ "username": ADMIN }), 422),
-        ("no username", json!({ "password": secret() }), 422),
+        ("no password", json!({ "username": ADMIN })),
+        ("no username", json!({ "password": secret() })),
         (
             "username of 257",
             json!({ "username": "u".repeat(257), "password": secret() }),
-            400,
         ),
         (
             "password of 1025",
-            json!({ "username": ADMIN, "password": "p".repeat(1025) }),
-            400,
+            json!({ "username": ADMIN, "password": long_password }),
+        ),
+        (
+            "password with an HTML tag",
+            json!({ "username": ADMIN, "password": "pass<b>word" }),
         ),
     ];
-    for (case, body, status) in cases {
+    for (case, body) in cases {
         let response = server.post_json(SESSIONS, &body.to_string(), &[])?;
-        assert_eq!(response.status, status, "{case}: {}", response.body);
+        response.assert_refused(400, "invalid_request", case)?;
+        assert!(
+            !response.body.contains(&long_password) && !response.body.contains("pass<b>word"),
+            "{case}: the answer does not echo the password: {}",
+            response.body
+        );
     }
     // At the limits the body is valid, so the credential check answers.
     let body = json!({ "username": "u".repeat(256), "password": "p".repeat(1024) });

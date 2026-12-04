@@ -37,6 +37,25 @@ global:
       pathStyle: true
       # Existing Secret with the keys `access-key-id` and `secret-access-key`.
       secret: ""
+  auth:
+    bootstrapAdmin:
+      # The admin who signs in with a password; works also when OIDC is down.
+      username: admin
+      # Existing Secret with the key `password`. Empty: the chart generates and keeps one.
+      existingSecret: ""
+    # Durations: a whole number with s, m or h.
+    session:
+      idleTimeout: 8h
+      maxLifetime: 24h
+    # ponytail: kept in the control plane's memory, so one replica only and a restart resets them.
+    signInLimits:
+      # Failures for one username within usernameWindow that block it for usernameBlock.
+      usernameFailures: 5
+      usernameWindow: 15m
+      usernameBlock: 15m
+      # Attempts from one TCP peer address within addressWindow; behind a proxy, all clients share one.
+      addressAttempts: 20
+      addressWindow: 15m
 
 # The `armoury migrate` hook Job (post-install, pre-upgrade).
 migration:

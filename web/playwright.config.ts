@@ -2,6 +2,17 @@
 import { defineConfig } from '@playwright/test';
 
 // The base URL is `mise run dev` (localhost:8080) or the in-cluster URL in `ci:e2e`.
+const baseURL = process.env.ARMOURY_E2E_BASE_URL ?? 'http://localhost:8080';
+// NOTE: Chromium keeps the Secure session cookie over plain http only on localhost, so an in-cluster
+// origin must count as secure; the headless shell ignores that flag, so use the full Chromium build.
+const { hostname, origin } = new URL(baseURL);
+const insecureOrigin = !['localhost', '127.0.0.1'].includes(hostname);
+const browser = insecureOrigin
+	? {
+			channel: 'chromium',
+			launchOptions: { args: [`--unsafely-treat-insecure-origin-as-secure=${origin}`] }
+		}
+	: {};
 const junitOutput = process.env.PLAYWRIGHT_JUNIT_OUTPUT_FILE;
 // Specs that delete Pods or change the network; only `ci:e2e` runs them, in its own namespace.
 const destructive = ['**/durability.spec.ts', '**/airgap.spec.ts'];
@@ -15,6 +26,7 @@ export default defineConfig({
 	forbidOnly: Boolean(process.env.CI),
 	reporter: junitOutput ? [['list'], ['junit', { outputFile: junitOutput }]] : [['list']],
 	use: {
-		baseURL: process.env.ARMOURY_E2E_BASE_URL ?? 'http://localhost:8080'
+		baseURL,
+		...browser
 	}
 });

@@ -142,8 +142,9 @@ export const armouryContainer = (workload: Workload): Container =>
 		`container control-plane in ${workload.metadata.name}`
 	);
 
-// The environment that the chart gives a container, with ConfigMap and Secret values resolved.
-export function environment(container: Container): Record<string, string> {
+// The environment that the chart gives a container, with ConfigMap and Secret values resolved;
+// `only` limits the `env` entries that it resolves, since each kubectl call can take seconds.
+export function environment(container: Container, only?: string[]): Record<string, string> {
 	const data = (resource: string, name: string): Record<string, string> =>
 		(
 			JSON.parse(kubectl(['get', resource, name, '-o', 'json'])) as {
@@ -166,6 +167,7 @@ export function environment(container: Container): Record<string, string> {
 			values[`${source.prefix ?? ''}${key}`] = value;
 	}
 	for (const variable of container.env ?? []) {
+		if (only && !only.includes(variable.name)) continue;
 		const from = variable.valueFrom;
 		if (from?.secretKeyRef)
 			values[variable.name] = secret(from.secretKeyRef.name)[from.secretKeyRef.key];
@@ -182,7 +184,10 @@ export const SESSION_COOKIE = 'armoury_session';
 
 // The bootstrap admin credential from the serving control plane, read as an operator would read it.
 export function bootstrapAdmin(): { username: string; password: string } {
-	const env = environment(armouryContainer(servingControlPlane()));
+	const env = environment(armouryContainer(servingControlPlane()), [
+		'ARMOURY_BOOTSTRAP_ADMIN_USERNAME',
+		'ARMOURY_BOOTSTRAP_ADMIN_PASSWORD'
+	]);
 	const username = env.ARMOURY_BOOTSTRAP_ADMIN_USERNAME;
 	const password = env.ARMOURY_BOOTSTRAP_ADMIN_PASSWORD;
 	if (!username || !password)

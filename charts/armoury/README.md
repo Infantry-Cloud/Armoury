@@ -25,6 +25,18 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 - The control plane uses only the application login and never reads the owner Secret. Liveness is
   `GET /api/v1/healthz`; readiness is `GET /api/v1/readyz` (database answers, schema current, bucket
   exists). `GET /api/v1/instance` reports the air-gap mode; no API operation changes it.
+- Sign in as the bootstrap admin (`global.auth.bootstrapAdmin.username`, default `admin`). The
+  chart generates its password into the Secret `<release>-bootstrap-admin`, or reads the key
+  `password` of `global.auth.bootstrapAdmin.existingSecret`. Read it with:
+
+  ```sh
+  kubectl --namespace <namespace> get secret <release>-bootstrap-admin -o jsonpath='{.data.password}' | base64 -d
+  ```
+
+  Only the control plane reads it, never the migration Job. The session cookie is always `Secure`,
+  so serve the web app over HTTPS, or through `kubectl port-forward` on `localhost`.
+  Anyone who can reach the sign-in page can block a known username with wrong passwords
+  (`signInLimits`), so choose a username other than `admin` when the page is reachable widely.
 - Generated passwords and S3 keys are kept across `helm upgrade`. Helm output and `NOTES.txt` never
   print them.
 - `helm uninstall` keeps the storage volumes (PVCs) and the Secrets with the generated passwords and
@@ -52,6 +64,15 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `global.objectStore.external.region` | `us-east-1` | S3 region. |
 | `global.objectStore.external.pathStyle` | `true` | Path-style URLs (`false`: virtual-host style). |
 | `global.objectStore.external.secret` | `""` | Existing Secret with keys `access-key-id` and `secret-access-key`. Required with an external store. |
+| `global.auth.bootstrapAdmin.username` | `admin` | Username of the bootstrap admin. |
+| `global.auth.bootstrapAdmin.existingSecret` | `""` | Existing Secret with key `password` for the bootstrap admin; empty generates and keeps `<release>-bootstrap-admin`. The password must not contain an HTML tag such as `<b>`: the API refuses such input. |
+| `global.auth.session.idleTimeout` | `8h` | A session unused for this long ends (`s`, `m` or `h`). |
+| `global.auth.session.maxLifetime` | `24h` | A session ends this long after sign-in, used or not. |
+| `global.auth.signInLimits.usernameFailures` | `5` | Failed sign-ins for one username within `usernameWindow` that block it. |
+| `global.auth.signInLimits.usernameWindow` | `15m` | Window of the username failures. |
+| `global.auth.signInLimits.usernameBlock` | `15m` | How long a blocked username is refused, even with the right password. |
+| `global.auth.signInLimits.addressAttempts` | `20` | Sign-in attempts from one TCP peer address within `addressWindow`. Behind a proxy or SNAT all clients share one address. |
+| `global.auth.signInLimits.addressWindow` | `15m` | Window of the address attempts. The limits live in the control plane's memory: one replica, reset on restart. |
 | `control-plane.image.ref` / `agent.image.ref` | `""` | Images by digest (`repository@sha256:<digest>`); a tag-only reference does not render. |
 | `control-plane.agentPort.port` | `8443` | The agent port (container port `agent`). |
 | `control-plane.agentPort.service.type` | `LoadBalancer` | `LoadBalancer` or `NodePort`; the Service is `ClusterIP` when the Ingress is enabled. |

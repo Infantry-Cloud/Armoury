@@ -37,6 +37,16 @@ ARMOURY_S3_BUCKET: {{ $s3.bucket | quote }}
 ARMOURY_S3_REGION: {{ $s3.region | quote }}
 ARMOURY_S3_PATH_STYLE: {{ ternary true $s3.pathStyle (empty $s3.endpoint) | toString | quote }}
 ARMOURY_AIR_GAPPED: {{ .Values.airGapped | toString | quote }}
+{{- with .Values.global.auth }}
+ARMOURY_BOOTSTRAP_ADMIN_USERNAME: {{ .bootstrapAdmin.username | quote }}
+ARMOURY_SESSION_IDLE_TIMEOUT: {{ .session.idleTimeout | quote }}
+ARMOURY_SESSION_MAX_LIFETIME: {{ .session.maxLifetime | quote }}
+ARMOURY_SIGN_IN_USERNAME_FAILURES: {{ .signInLimits.usernameFailures | int64 | toString | quote }}
+ARMOURY_SIGN_IN_USERNAME_WINDOW: {{ .signInLimits.usernameWindow | quote }}
+ARMOURY_SIGN_IN_USERNAME_BLOCK: {{ .signInLimits.usernameBlock | quote }}
+ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS: {{ .signInLimits.addressAttempts | int64 | toString | quote }}
+ARMOURY_SIGN_IN_ADDRESS_WINDOW: {{ .signInLimits.addressWindow | quote }}
+{{- end }}
 {{- end -}}
 
 {{/* networkPolicy.enabled when set to true or false, otherwise airGapped. */}}

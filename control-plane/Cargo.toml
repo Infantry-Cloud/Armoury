@@ -17,17 +17,21 @@ armoury-httpapi.workspace = true
 async-trait.workspace = true
 axum.workspace = true
 axum-extra.workspace = true
+getrandom.workspace = true
 headers.workspace = true
+hex.workspace = true
 http.workspace = true
 reqwest.workspace = true
 riverqueue-migrate.workspace = true
 rusty-s3.workspace = true
+sha2.workspace = true
 sqlx = { workspace = true, features = ["macros"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["time"] }
 tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+validator.workspace = true
 
 [dev-dependencies]
 riverqueue.workspace = true

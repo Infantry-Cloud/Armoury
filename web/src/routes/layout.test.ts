@@ -33,6 +33,14 @@ test('a visitor without a session is redirected to /sign-in', async () => {
 	);
 });
 
+test('a signed-in visitor of /sign-in goes to the home page', async () => {
+	currentUser.mockResolvedValue({ username: 'admin', role: 'admin' });
+
+	await expect(visit('/sign-in')).rejects.toSatisfy(
+		(error: unknown) => isRedirect(error) && error.location === '/'
+	);
+});
+
 test('the sign-in page itself does not redirect', async () => {
 	currentUser.mockResolvedValue(null);
 

@@ -58,7 +58,13 @@
 {{- printf "%s-settings" .Release.Name | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
-{{/* Secret values of the `armoury` binary: name, Secret and key. Owner login for the Job only. */}}
+{{/* The bootstrap admin password Secret (key `password`): an existing one, or the generated one. */}}
+{{- define "armoury.bootstrapAdmin.secret" -}}
+{{- .Values.global.auth.bootstrapAdmin.existingSecret | default (printf "%s-bootstrap-admin" .Release.Name | trunc 63 | trimSuffix "-") -}}
+{{- end -}}
+
+{{/* Secret values of the `armoury` binary: name, Secret and key. Owner login for the Job only;
+the bootstrap admin password for the control plane only (the pre-upgrade Job must not wait for it). */}}
 {{- define "armoury.secretEnv" -}}
 - name: ARMOURY_DB_PASSWORD
   valueFrom:
@@ -75,6 +81,13 @@
     secretKeyRef:
       name: {{ include "armoury.objectStore.secret" .context }}
       key: secret-access-key
+{{- if not .owner }}
+- name: ARMOURY_BOOTSTRAP_ADMIN_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "armoury.bootstrapAdmin.secret" .context }}
+      key: password
+{{- end }}
 {{- end -}}
 
 {{/* A generated secret value that `helm upgrade` keeps: the existing Secret's key, else a new random one. */}}

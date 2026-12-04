@@ -1,5 +1,6 @@
 //! Control-plane entrypoint: wiring only (configuration, logging, `serve` or `migrate`).
 
+mod auth;
 mod blob;
 mod health;
 mod httpapi;
@@ -68,21 +69,25 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         .context("ARMOURY_LISTEN_ADDR")?;
     let web_root = std::env::var_os("ARMOURY_WEB_ROOT")
         .map_or_else(|| PathBuf::from(DEFAULT_WEB_ROOT), PathBuf::from);
+    let auth_config = auth::Config::from_env().context("bootstrap admin and sign-in settings")?;
+    let pool = database.lazy_pool();
     let api = httpapi::Api {
         readiness: health::Readiness::new(
-            database.lazy_pool(),
+            pool.clone(),
             store,
             format!("{}:{}", database.host, database.port),
             postgres::compiled_schema_version(),
         ),
         air_gapped: instance::air_gapped_from_env()?,
+        auth: auth::Auth::new(auth_config, pool),
     };
 
     let listener = tokio::net::TcpListener::bind(listen)
         .await
         .with_context(|| format!("binding {listen}"))?;
     tracing::info!(addr = %listen, web_root = %web_root.display(), air_gapped = api.air_gapped, "control plane listening");
-    axum::serve(listener, httpapi::router(&web_root, api))
+    let app = httpapi::router(&web_root, api).into_make_service_with_connect_info::<SocketAddr>();
+    axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await
         .context("serving HTTP")

@@ -4,6 +4,9 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { SESSION_COOKIE as COOKIE, bootstrapAdmin } from './cluster';
 
+// NOTE: reading the credential through kubectl can take 10-20 s against a remote cluster.
+test.describe.configure({ timeout: 90_000 });
+
 async function signIn(page: Page, username: string, password: string): Promise<void> {
 	await page.goto('/sign-in');
 	await page.getByLabel('Username').fill(username);

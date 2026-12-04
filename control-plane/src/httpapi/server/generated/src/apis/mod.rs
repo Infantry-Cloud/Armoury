@@ -1,7 +1,17 @@
+pub mod auth;
 pub mod health;
 pub mod instance;
 
 
+
+/// Cookie Authentication.
+#[async_trait::async_trait]
+pub trait CookieAuthentication {
+    type Claims;
+
+    /// Extracting Claims from Cookie. Return None if the Claims are invalid.
+    async fn extract_claims_from_cookie(&self, cookies: &axum_extra::extract::CookieJar, key: &str) -> Option<Self::Claims>;
+}
 
 
 // Error handler for unhandled errors.

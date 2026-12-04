@@ -7,4 +7,7 @@ The control plane reports ready after the migration Job has finished:
 Open the web app:
   kubectl --namespace {{ .Release.Namespace }} port-forward service/{{ printf "%s-control-plane" .Release.Name | trunc 63 | trimSuffix "-" }} 8080:{{ index .Values "control-plane" "service" "port" | default 8080 }}
   then browse to http://localhost:8080
+
+Sign in as {{ .Values.global.auth.bootstrapAdmin.username | quote }}. Read the bootstrap admin password from its Secret:
+  kubectl --namespace {{ .Release.Namespace }} get secret {{ include "armoury.bootstrapAdmin.secret" . }} -o jsonpath='{.data.password}' | base64 -d
 {{- end }}

@@ -395,6 +395,9 @@ test('bootstrap admin, session and sign-in settings follow their Helm values', (
 	const { docs } = render(...Object.entries(values).flatMap(([key, [value]]) => ['--set', `global.auth.${key}=${value}`]));
 	const plane = environment(docs, armouryContainer(controlPlane(docs)));
 	for (const [key, [value, name]] of Object.entries(values)) assert.equal(plane.get(name), value, `global.auth.${key} -> ${name}`);
+	// A values file gives numbers as floats; a large one must not render as `1e+06`.
+	const large = render('--set-json', 'global.auth.signInLimits.addressAttempts=1000000').docs;
+	assert.equal(environment(large, armouryContainer(controlPlane(large))).get('ARMOURY_SIGN_IN_ADDRESS_ATTEMPTS'), '1000000');
 });
 
 test('an existing bootstrap admin Secret replaces the generated one', () => {

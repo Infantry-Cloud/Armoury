@@ -1,0 +1,48 @@
+// Session client: sign in, sign out and the current user. The session cookie is httpOnly, so no token passes through here.
+import createClient from 'openapi-fetch';
+import type { components, paths } from '$lib/api/schema';
+
+export type User = components['schemas']['User'];
+type Fetch = typeof fetch;
+
+const NO_ANSWER = 'The server did not answer. Try again.';
+const INVALID_BODY = 'Enter a username and a password.';
+
+// `fetch` is the load function's own in loaders, the browser's elsewhere.
+const api = (fetch: Fetch = globalThis.fetch) =>
+	createClient<paths>({ fetch: (request) => fetch(request) });
+
+/** The signed-in user, or null without a valid session. */
+export async function currentUser(fetch: Fetch): Promise<User | null> {
+	const { data, response } = await api(fetch).GET('/api/v1/me');
+	if (data) return data;
+	if (response.status === 401) return null;
+	throw new Error(`GET /api/v1/me answered ${response.status}`);
+}
+
+/** Signs in; the error is the server's message, the same for every wrong credential. */
+export async function signIn(
+	username: string,
+	password: string
+): Promise<{ user: User } | { error: string }> {
+	try {
+		const { data, error } = await api().POST('/api/v1/sessions', {
+			body: { username, password }
+		});
+		if (data) return { user: data };
+		// A proxy or a bare error can answer with text, which openapi-fetch gives as a string.
+		const message = typeof error === 'object' ? error?.error?.message : undefined;
+		return { error: message || INVALID_BODY };
+	} catch {
+		return { error: NO_ANSWER };
+	}
+}
+
+/** Ends the session on the server, which clears the cookie. */
+export async function signOut(): Promise<void> {
+	const { response } = await api().DELETE('/api/v1/sessions/current');
+	// 401: the session had already ended.
+	if (!response.ok && response.status !== 401) {
+		throw new Error(`DELETE /api/v1/sessions/current answered ${response.status}`);
+	}
+}

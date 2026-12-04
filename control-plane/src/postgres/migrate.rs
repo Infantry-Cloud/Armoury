@@ -160,6 +160,7 @@ async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Erro
         // NOTE: PUBLIC keeps TEMPORARY on a new database, so the application could create tables.
         format!("REVOKE TEMPORARY ON DATABASE {database} FROM PUBLIC"),
         format!("GRANT SELECT ON {} TO {app}", super::SCHEMA_VERSION_TABLE),
+        format!("GRANT SELECT, INSERT, UPDATE, DELETE ON public.sessions TO {app}"),
         format!("GRANT USAGE ON SCHEMA {river} TO {app}"),
         format!("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA {river} TO {app}"),
         format!("GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA {river} TO {app}"),

@@ -2,10 +2,11 @@
 title: 'Story 1.3: Sign in with the bootstrap admin'
 type: 'feature'
 created: '2026-12-04'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 risk: 'high'
 review_loop_iteration: 0
+baseline_commit: 'ccd238da46de78148ed6953f27cc972074481f9e'
 story_key: '1-3-sign-in-with-the-bootstrap-admin'
 context:
   - '{project-root}/project-context.md'
@@ -83,14 +84,14 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `api/openapi.yaml` + `mise run gen:api` -- security scheme and the 3 operations -- contract first
-- [ ] T2 `control-plane/migrations/0002_sessions.sql`, `control-plane/src/postgres/migrate.rs` -- table and app grants -- session store
-- [ ] T3 `control-plane/src/auth/` -- config, credential check, sessions, limiter, with unit tests (limiter windows, block, reset, refused not counted; cookie attributes; constant-time check) -- the capability
-- [ ] T4 `control-plane/src/httpapi/mod.rs`, `control-plane/src/main.rs`, `Cargo.toml` -- handlers, middleware, 401 mapper, `ConnectInfo`, with router tests (public versus secured, envelope, `X-Forwarded-For` ignored) -- wiring
-- [ ] T5 `control-plane/tests/` -- database tests: sign-in creates a hashed row, idle and maximum expiry give 401, sign-out deletes, the session survives a `serve` restart, app-login grants -- `check:test-db`
-- [ ] T6 `charts/armoury/` + chart tests -- values, Secret, env on the plane only, `existingSecret`, NOTES without a secret value, README -- install path
-- [ ] T7 `web/src/lib/auth/`, `web/src/routes/` + vitest -- sign-in page, guard, sign-out -- UI
-- [ ] T8 `web/e2e/`, `web/playwright.config.ts`, `okteto.yaml` -- sign-in, cookie flags, no web storage, generic failure, sign-out, 401 envelope; session survives a Pod restart in `durability.spec.ts`. Read the credential through `kubectl`. Sign in at most a few times per run (address limit 20 per 15 min) and test lockout only with an unknown username -- e2e
+- [x] T1 `api/openapi.yaml` + `mise run gen:api` -- security scheme and the 3 operations -- contract first
+- [x] T2 `control-plane/migrations/0002_sessions.sql`, `control-plane/src/postgres/migrate.rs` -- table and app grants -- session store
+- [x] T3 `control-plane/src/auth/` -- config, credential check, sessions, limiter, with unit tests (limiter windows, block, reset, refused not counted; cookie attributes; constant-time check) -- the capability
+- [x] T4 `control-plane/src/httpapi/mod.rs`, `control-plane/src/main.rs`, `Cargo.toml` -- handlers, middleware, 401 mapper, `ConnectInfo`, with router tests (public versus secured, envelope, `X-Forwarded-For` ignored) -- wiring
+- [x] T5 `control-plane/tests/` -- database tests: sign-in creates a hashed row, idle and maximum expiry give 401, sign-out deletes, the session survives a `serve` restart, app-login grants -- `check:test-db`
+- [x] T6 `charts/armoury/` + chart tests -- values, Secret, env on the plane only, `existingSecret`, NOTES without a secret value, README -- install path
+- [x] T7 `web/src/lib/auth/`, `web/src/routes/` + vitest -- sign-in page, guard, sign-out -- UI
+- [x] T8 `web/e2e/`, `web/playwright.config.ts`, `okteto.yaml` -- sign-in, cookie flags, no web storage, generic failure, sign-out, 401 envelope; session survives a Pod restart in `durability.spec.ts`. Read the credential through `kubectl`. Sign in at most a few times per run (address limit 20 per 15 min) and test lockout only with an unknown username -- e2e
 
 **Acceptance tests (ATDD, change `vpnlvnwl`; red until Build):**
 - AC1 sign-in, cookie, admin, no web storage -- `control-plane/tests/sessions.rs` `sign_in_issues_a_secure_cookie_and_stores_only_its_hash`; `web/e2e/sign-in.spec.ts` `the bootstrap admin signs in and signs out`; `web/src/routes/layout.test.ts` (guard: user, redirect to `/sign-in`, no redirect on `/sign-in`)
@@ -146,8 +147,52 @@ context:
   - Error codes are `unauthenticated`, `invalid_credentials` and `too_many_attempts`. The web module `$lib/auth/session` exports `currentUser(fetch)`, which returns `User | null`. The layout `load` returns `{ user }`.
 - 2026-12-04 -- Unattended: a missing body field expects 422, not the 400 in the matrix. Reason: the generated rust-axum `Json` extractor (v7.27.0 template, checked) answers 422, and generated code must not change. An over-length field expects 400.
 - 2026-12-04 -- Unattended: the tests are real failing tests, not the stock `test.skip()` scaffolds. Reason: the team ATDD override requires that every test can fail and shows a failing result.
+- 2026-12-04 -- Build: the generated `Auth` and `CookieAuthentication` traits are implemented in `auth/api.rs`, as `health` and `instance` implement theirs; `httpapi` holds the address middleware, the 401 mapper and a 500 envelope for handler errors. The address middleware puts the peer address in a `sign_in` span, so the handler's logs carry it.
+- 2026-12-04 -- Build: `sign_in.rs` `PEER` now matches the log field `"address":"127.0.0.1"`. Reason: the start-up line holds `127.0.0.1` too, so the old check could not fail.
+- 2026-12-04 -- Build: `e2e/cluster.ts` `bootstrapAdmin()` resolves only its two variables and `sign-in.spec.ts` allows 90 s per test. Reason: each kubectl call takes about 5 s against the remote dev cluster, and resolving every variable took 32 s, over the 30 s default.
+- 2026-12-04 -- Build: the Chromium headless shell ignores `--unsafely-treat-insecure-origin-as-secure`, so non-localhost runs use `channel: 'chromium'` (new headless). Checked: the pinned Playwright image has `chromium-1255`, and a Secure cookie sticks on a mapped `http://armoury.test:8080` only with the flag and the full build.
+- 2026-12-04 -- Build: the generated `SignIn` validation rejects a value that holds an HTML tag (`check_xss_string`, for example `<b>`) with 400. The generated password is alphanumeric; the README warns `existingSecret` users. Generated code is not changed.
+- 2026-12-04 -- Build review: a missing body field now answers 400 `invalid_request`, as in the frozen matrix. The 422 entry above is superseded: `httpapi` maps the generated plain-text 400/422 to the envelope, because the text echoed the password. `sign_in.rs` expects 400 (test corrected to the matrix).
+- 2026-12-04 -- Build review: `validator =0.20.0` (already in `Cargo.lock`) moved to the workspace pins, so `auth` applies the generated `SignIn` rules to the configured credential at start.
+- 2026-12-04 -- Unattended: review findings 6 (rotation) and 8 (IPv6 key) go to `deferred-work.md` with their recommended fixes, because each changes the captured intent.
 
 ## Review Triage Log
+
+Review range: `6d9313bf..@` (ATDD and implementation), without generated code, `Cargo.lock` and `_bmad-output/`. Layers: Blind Hunter (BH), Edge Case Hunter (ECH), Verification Gap (VG), Acceptance Auditor (AA), all on `anthropic/claude-fable-5-2`. The step-03 worker could not be continued, so Build applied the patches.
+
+| # | Finding (layers) | Verdict | Route | Evidence and outcome |
+|---|---|---|---|---|
+| 1 | Sign-in 400/422 bodies are plain text, echo the password, and a missing field gives 422, not the matrix's 400 (BH, ECH, AA, VG) | medium | patch | Generated `create_session` returns `validation.unwrap_err().to_string()`; AA saw the password in the body. `httpapi::error_envelopes` now gives a non-JSON 400/422 the 400 `invalid_request` envelope; `sign_in.rs` asserts 400, the code and no echo. |
+| 2 | `signIn` shows "The server did not answer" for a text error body (BH, ECH, AA) | medium | patch | openapi-fetch gives a text body as a string, so `error.error.message` threw. Fixed with a `typeof` guard. |
+| 3 | The web session client has no unit test (VG, AA) | medium | patch | Added `web/src/lib/auth/session.test.ts`: 201, 401, 429, text 400, empty 500, network error, `currentUser` and `signOut` statuses. |
+| 4 | `serve` starts with a credential that can never sign in (HTML tag, too long, final line break) (BH, ECH) | medium | patch | `from_env` did not apply the `SignIn` rules. `auth::check_usable` refuses them at start, with a unit test and a black-box case. |
+| 5 | A large numeric sign-in limit renders as `1e+06` and stops `serve` (BH) | low | patch | Reproduced with `helm template --set-json`. `_helpers.tpl` now uses `int64`; `chart.test.mjs` covers it. |
+| 6 | A new bootstrap password does not end existing sessions (BH) | medium | defer | Real; rotation is outside the captured intent. Unattended: deferred with the recommended fix. |
+| 7 | The username limit uses separate lock scopes, so parallel attempts can pass the block (BH, ECH, AA) | medium | patch | `Auth::sign_in` locked three times. One guard now covers check, compare and record (no `await` inside). |
+| 8 | IPv6 clients get one bucket per address; the maps have no hard cap (BH, ECH) | medium | defer | Real. The frozen intent keys on "the TCP peer address"; a /64 key needs Daniel. Unattended: deferred with the recommended fix. |
+| 9 | On a plain-http non-localhost origin, sign-in bounces back with no message (BH, ECH) | medium | patch | The browser drops the Secure cookie (the e2e run needed a flag). The sign-in page now shows an alert when `!window.isSecureContext`. |
+| 10 | Anyone can block the known `admin` username, and this is not documented (BH) | low | patch | The AC requires the block. README now says so and recommends another username. |
+| 11 | Every authenticated request updates the row (BH) | low | reject | The frozen matrix requires `last_seen_at` to move to now on each valid request. |
+| 12 | `parse_timeout` reads a bare number as seconds (BH) | low | reject | Shared Story 1.2 parser; the values document a unit and a wrong unit still fails the start. |
+| 13 | The env wiring of windows, block and username is tested only at default values, with no start-up refusal tests (VG, BH) | medium | patch | Swapped names would pass. `the_sign_in_limits_follow_their_settings` now uses 1 s windows and a custom username; `serve_refuses_to_start_with_unusable_settings` added. |
+| 14 | The binary's fallback defaults are never exercised (BH, AA) | low | patch | `serve_command` always set `AUTH_DEFAULTS`. Removed, so the default-limit tests use the binary's own defaults. |
+| 15 | `httpapi` unit tests leak temp web roots (BH, ECH) | low | patch | 155 `armoury-httpapi-*` directories seen. A `WebRoot` guard removes each one. |
+| 16 | `leave()` has no error handling (BH, ECH) | medium | patch | A failed sign-out was an unhandled rejection. It now shows an alert. |
+| 17 | A non-401 `currentUser` failure shows the bare SvelteKit error page (BH) | low | reject | Default framework page; the shell and error pages are Story 1.6. |
+| 18 | A repeated identical failure is not announced again (BH) | low | patch | `error` is now cleared at submit. |
+| 19 | A signed-in user who opens `/sign-in` sees the form (BH, ECH) | low | patch | The layout now redirects to `/`; `layout.test.ts` covers it. |
+| 20 | A deep link is lost after sign-in (BH) | low | reject | Needs a return-path parameter and an open-redirect guard; rare in this placeholder app. |
+| 21 | Repeated `mise run e2e` runs hit the address limit (BH) | low | reject | About 6 runs per 15 min; the plan limited e2e sign-ins for this reason. |
+| 22 | `AGENTS.md` layout lacks the auth capability (BH) | low | defer | Agent-context file. |
+| 23 | Comments longer than two lines (BH) | low | patch | Shortened in `sessions.rs`, `sign_in.rs` and `playwright.config.ts`. |
+| 24 | `const HOUR: i32 = 60` counts minutes (BH) | low | patch | Renamed `HOUR_IN_MINUTES`. |
+| 25 | `Session` and `User` are identical schemas (BH) | false | reject | No harm named; they are separate operations' results (Story 1.4 may extend `User`). |
+| 26 | No upper bound on durations (ECH) | low | reject | Needs an absurd operator value; adding a bound is new validation. |
+| 27 | `getInstance` is public although AC3 lists only sign-in and health (ECH) | false | reject | The frozen Always list makes `getInstance` public (Story 1.2 decision). |
+| 28 | Expired-session cleanup at sign-in is never observed (VG) | medium | patch | `idle_and_old_sessions_get_401_at_the_default_limits` now signs in again and asserts the expired rows are gone and the live one stays. |
+| 29 | The 500 `internal` envelope has no test (VG) | medium | patch | Added `a_failing_session_store_gets_the_500_envelope_and_no_cookie`. |
+| 30 | No test that `helm upgrade` keeps the bootstrap password (VG) | medium | defer | Filed as defer by VG; the helper predates this story. |
+| 31 | "Address is logged" assertions cannot fail for the refusals they name (AA) | low | patch | Both rate-limit tests now assert one log line with the refusal and the address. |
 
 ## Verification
 

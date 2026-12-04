@@ -1,9 +1,5 @@
-//! Story 1.3 acceptance tests of the session store: a sign-in makes one hashed row in
-//! `public.sessions`, idle and old sessions get 401, sign-out deletes the row, and a session
-//! survives a restart. They run in the `test-db` gate step.
-//!
-//! The tests age a session in SQL instead of waiting: `last_seen_at` drives the idle timeout,
-//! `created_at` and `expires_at` (creation plus the maximum lifetime) drive the maximum lifetime.
+//! Story 1.3 session store tests (`test-db` step): hashed rows, expiry, sign-out and restart.
+//! They age a session in SQL (`last_seen_at`, `created_at`, `expires_at`) instead of waiting.
 
 mod blackbox;
 
@@ -19,7 +15,7 @@ use blackbox::{
 use sqlx::{PgConnection, PgPool, query, query_as, query_scalar};
 
 const RUN_LIMIT: Duration = Duration::from_secs(120);
-const HOUR: i32 = 60;
+const HOUR_IN_MINUTES: i32 = 60;
 /// The row of the session whose cookie is `$1` (hex): only the SHA-256 of the random ID is stored.
 const BY_COOKIE: &str = "id_hash = sha256(decode($1, 'hex'))";
 
@@ -195,7 +191,7 @@ async fn idle_and_old_sessions_get_401_at_the_default_limits(superuser: PgPool) 
     let mut db = store.sql().await?;
 
     // Just inside the 8 h idle timeout: the request runs and moves last_seen_at to now.
-    idle_for(&mut db, &live, 8 * HOUR - 1).await?;
+    idle_for(&mut db, &live, 8 * HOUR_IN_MINUTES - 1).await?;
     let me = server.with_session("GET", ME, &live)?;
     assert_eq!(me.status, 200, "idle 7 h 59 min: {}", me.body);
     let touched = count(
@@ -206,15 +202,25 @@ async fn idle_and_old_sessions_get_401_at_the_default_limits(superuser: PgPool) 
     .await?;
     assert_eq!(touched, 1, "the request moved last_seen_at to now");
 
-    idle_for(&mut db, &idle, 8 * HOUR + 1).await?;
+    idle_for(&mut db, &idle, 8 * HOUR_IN_MINUTES + 1).await?;
     server
         .with_session("GET", ME, &idle)?
         .assert_unauthenticated("idle 8 h 1 min")?;
 
-    aged_by(&mut db, &old, 24 * HOUR + 1).await?;
+    aged_by(&mut db, &old, 24 * HOUR_IN_MINUTES + 1).await?;
     server
         .with_session("GET", ME, &old)?
         .assert_unauthenticated("created 24 h 1 min ago")?;
+
+    // The next sign-in removes the expired rows and keeps the live one.
+    server.session(ADMIN, password)?;
+    for (cookie, rows, what) in [(&live, 1, "live"), (&idle, 0, "idle"), (&old, 0, "old")] {
+        assert_eq!(
+            count(&mut db, BY_COOKIE, cookie).await?,
+            rows,
+            "{what} row after a sign-in"
+        );
+    }
     Ok(())
 }
 
@@ -242,14 +248,14 @@ async fn the_session_limits_follow_their_settings(superuser: PgPool) -> TestResu
     );
     let mut db = store.sql().await?;
 
-    idle_for(&mut db, &live.value, HOUR - 1).await?;
+    idle_for(&mut db, &live.value, HOUR_IN_MINUTES - 1).await?;
     let me = server.with_session("GET", ME, &live.value)?;
     assert_eq!(me.status, 200, "idle 59 min of 1 h: {}", me.body);
-    idle_for(&mut db, &idle, HOUR + 1).await?;
+    idle_for(&mut db, &idle, HOUR_IN_MINUTES + 1).await?;
     server
         .with_session("GET", ME, &idle)?
         .assert_unauthenticated("idle 61 min of 1 h")?;
-    aged_by(&mut db, &old, 2 * HOUR + 1).await?;
+    aged_by(&mut db, &old, 2 * HOUR_IN_MINUTES + 1).await?;
     server
         .with_session("GET", ME, &old)?
         .assert_unauthenticated("created 2 h 1 min ago, maximum 2 h")?;
