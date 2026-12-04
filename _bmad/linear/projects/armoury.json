@@ -512,7 +512,7 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-13/epic-1-install-sign-in-and-the-armoury-shell"
       },
       "evidence": {
-        "stage": "in-review",
+        "stage": "done",
         "children": [
           "story:1:1.1",
           "story:1:1.2",
@@ -524,9 +524,12 @@
           "story:1:1.8",
           "story:1:1.9"
         ],
+        "retrospective": "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-04.md",
+        "verdict": "accepted-with-open-items",
+        "accepted_by": "Daniel (2026-12-04)",
         "last_story_ci_run": 47335848167,
-        "commit": "a94d510f26ef275370317ff8b74a10a2f205cc44",
-        "retrospective": null,
+        "epic_tip_ci_run": 47339451476,
+        "commit": "32cc8388384d",
         "lifecycle": "_bmad/custom/story-lifecycle.md"
       },
       "milestone_key": "epic:1",
@@ -554,6 +557,18 @@
           "kind": "comment",
           "publication": "published",
           "id": "69382bca-b327-4da1-9953-e0f0477e1c09"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:epic:1:done:epic-1-retro-2026-12-04",
+          "kind": "comment",
+          "publication": "published",
+          "id": "9d1fe731-2194-4606-b63d-c74311ec2e20"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:epic:1:done:epic-1-retro-2026-12-04",
+          "kind": "project-update",
+          "publication": "published",
+          "id": "d6f01980-f6f6-4420-a837-473b1db43406"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -568,7 +583,7 @@
         "source_digest": "sha256:865c47e6b498c9f5",
         "milestone_name": "Epic 1: Install, sign in, and the Armoury shell"
       },
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "epic:2",
