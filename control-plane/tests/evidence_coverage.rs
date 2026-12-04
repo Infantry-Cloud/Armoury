@@ -22,14 +22,15 @@ const TABLES: &str = "SELECT c.oid, c.relnamespace, c.relname, c.relkind, \
        AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass \
             AND d.objid = c.oid AND d.deptype = 'e')";
 /// The coverage rule (rule 2): a table is covered when it is the ledger, is marked, is a history
-/// table, or has a history table and a trigger. The query gives the tables that are not covered.
+/// table, or has a history table and the enabled history trigger. The query gives the others.
 const UNCOVERED: &str = "SELECT t.name FROM tables t \
      WHERE NOT t.marked AND t.name <> 'evidence.ledger' \
        AND NOT (t.relkind = 'p' AND EXISTS (SELECT 1 FROM tables base \
             WHERE base.relnamespace = t.relnamespace AND base.relname || '_history' = t.relname)) \
        AND NOT (EXISTS (SELECT 1 FROM tables history WHERE history.relkind = 'p' \
             AND history.relnamespace = t.relnamespace AND history.relname = t.relname || '_history') \
-            AND EXISTS (SELECT 1 FROM pg_trigger g WHERE g.tgrelid = t.oid AND NOT g.tgisinternal)) \
+            AND EXISTS (SELECT 1 FROM pg_trigger g WHERE g.tgrelid = t.oid AND g.tgenabled <> 'D' \
+                AND g.tgfoid = 'evidence.write_history'::regproc)) \
      ORDER BY t.name";
 
 async fn names(sql: &mut PgConnection, select: &str) -> sqlx::Result<Vec<String>> {
@@ -113,6 +114,14 @@ async fn every_table_has_history_or_a_not_evidence_marker(superuser: PgPool) -> 
         names(&mut sql, UNCOVERED).await?,
         none,
         "enable_history covers the table and its history table"
+    );
+    // A history table alone does not cover: the trigger that writes it must be on.
+    query("ALTER TABLE public.coverage_history DISABLE TRIGGER history")
+        .execute(&mut owner)
+        .await?;
+    assert_eq!(
+        names(&mut sql, UNCOVERED).await?,
+        ["public.coverage_history"]
     );
     Ok(())
 }

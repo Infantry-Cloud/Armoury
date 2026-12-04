@@ -58,7 +58,7 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | Value | Default | Meaning |
 | --- | --- | --- |
 | `airGapped` | `false` | No outbound connection except to the database and object store; turns on the egress NetworkPolicy. |
-| `networkPolicy.enabled` | `""` | Empty follows `airGapped`; `true` or `false` overrides it. |
+| `networkPolicy.enabled` | `""` | The egress policy: empty follows `airGapped`; `true` or `false` overrides it. The object store ingress policy does not depend on it (see "Object store ports"). |
 | `networkPolicy.extraEgress` | `[]` | Extra egress rules, appended unchanged (see below). |
 | `storage.headroomWarningPercent` | `80` | `GET /api/v1/health` warns when the database uses this share (%) of its volume or budget. |
 | `migration.timeout` | `10m` | How long `armoury migrate` retries the first database connection and an object store that does not answer. |
@@ -141,8 +141,8 @@ application login owns nothing and cannot create schemas or tables, temporary ta
 
 ## Air-gapped mode and the egress NetworkPolicy
 
-With `airGapped: true` the chart renders an egress NetworkPolicy for the control-plane and
-migration Job Pods. It allows only:
+With `airGapped: true` the chart renders an egress NetworkPolicy for the control-plane, migration
+Job and maintenance CronJob Pods. It allows only:
 
 - DNS (UDP and TCP 53) to the Pods `k8s-app=kube-dns` in `kube-system`;
 - the bundled database (TCP 5432) and object store (TCP 8333), or an external database or object
@@ -184,6 +184,9 @@ An ingress NetworkPolicy, rendered whenever the bundled SeaweedFS is (air-gapped
 only the control plane and the migration Job (label `armoury.infantry.cloud/object-store-client`),
 and only on port 8333. Every other Pod, the maintenance CronJob included, reaches no SeaweedFS port.
 
+The first upgrade from a release without this policy has a short gap: the old control-plane Pod
+has no client label, so it loses the object store and is not ready until the new Pod replaces it.
+
 The object store ingress policy needs a CNI that enforces NetworkPolicy (for example Cilium or
 Calico). Without one every Pod in the cluster can read the stored objects through the filer port.
 
@@ -204,16 +207,21 @@ partitions remains.
 
 With the egress NetworkPolicy on (air-gapped mode), the control plane cannot reach the Kubernetes
 API server, so the endpoint reports the sizes only, with the note `volume size not readable`. To
-read the volume, admit the API server in `networkPolicy.extraEgress` (an `ipBlock` for the address
-of `kubernetes.default` and its port, usually 443 or 6443):
+read the volume, admit the API server in `networkPolicy.extraEgress`: an `ipBlock` for each address
+and the port that `kubectl get endpointslices -n default kubernetes` shows (usually 6443):
 
 ```yaml
 networkPolicy:
   extraEgress:
     - to:
         - ipBlock:
-            cidr: 10.96.0.1/32
+            cidr: 192.0.2.10/32
       ports:
         - protocol: TCP
-          port: 443
+          port: 6443
 ```
+
+Most CNIs apply the policy after they translate a Service address, so the address of the
+`kubernetes` Service (for example `10.96.0.1`, port 443) does not match. With Cilium an `ipBlock`
+does not match an API server that runs on a cluster node: use a CiliumNetworkPolicy with
+`toEntities: [kube-apiserver]` for the control-plane Pods instead.

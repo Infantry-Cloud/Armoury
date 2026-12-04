@@ -138,3 +138,4 @@ Not covered here, and why (Build writes them with the code):
   leaves the key out of its frontmatter. `mise run check` stops at this step until an allowlist
   entry or another fix exists.
 - Linear: INF-31 is In Progress and the manifest has no ATDD item, so this stage made no Linear write.
+- Code review (2026-12-04): `application_login_owns_nothing` moved from `evidence_rights.rs` to `evidence_owner_guards.rs`; the review added `evidence_history_table.rs` and tests in the files above (spec `### Review Findings` and `AC-to-test`).

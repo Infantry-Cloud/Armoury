@@ -187,6 +187,22 @@ impl Database {
     }
 }
 
+/// Runs `statement` and gives the SQLSTATE of its refusal, or `None` when it ran; a failure that
+/// is not an answer of the database is an error.
+pub async fn sqlstate(
+    connection: &mut PgConnection,
+    statement: &str,
+) -> TestResult<Option<String>> {
+    match sql(AssertSqlSafe(statement.to_owned()))
+        .execute(connection)
+        .await
+    {
+        Ok(_) => Ok(None),
+        Err(sqlx::Error::Database(error)) => Ok(error.code().map(|code| code.into_owned())),
+        Err(error) => Err(error.into()),
+    }
+}
+
 async fn run(pool: &PgPool, statement: String) -> sqlx::Result<()> {
     // The statements hold only names and passwords that this module generates.
     sql(AssertSqlSafe(statement)).execute(pool).await?;

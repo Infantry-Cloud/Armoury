@@ -109,6 +109,19 @@ pub fn assert_one_chain(entries: &[Stored]) {
     assert_eq!(hashes.len(), entries.len(), "every entry has its own hash");
 }
 
+/// Asserts that no entry is older than the entry before it: `append` reads the time under its
+/// lock, and an archive by month needs the entry time to follow `seq`.
+pub async fn assert_time_follows_seq(connection: &mut PgConnection) -> TestResult {
+    let back: i64 = query_scalar(
+        "SELECT count(*) FROM (SELECT recorded_at < lag(recorded_at) OVER (ORDER BY seq) AS back \
+         FROM evidence.ledger) AS chain WHERE back",
+    )
+    .fetch_one(connection)
+    .await?;
+    assert_eq!(back, 0, "no entry is older than the entry before it");
+    Ok(())
+}
+
 /// SQL for the first instant (UTC) of the month `months` (an SQL expression) after the current one.
 fn month_start_sql(months: &str) -> String {
     format!(

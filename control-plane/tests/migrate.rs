@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use blackbox::{
     Settings, TestResult,
-    database::{Database, Missing},
+    database::{Database, Missing, sqlstate},
     s3_stub::S3Stub,
 };
 use sqlx::{AssertSqlSafe, PgConnection, PgPool, query_scalar};
@@ -40,17 +40,6 @@ async fn rows(connection: &mut PgConnection, table: &str) -> TestResult<i64> {
         .await?)
 }
 
-/// The SQLSTATE of a statement that must fail for the application login.
-async fn refused(connection: &mut PgConnection, statement: &str) -> Option<String> {
-    let error = sqlx::query(AssertSqlSafe(statement.to_owned()))
-        .execute(connection)
-        .await
-        .err()?;
-    error
-        .as_database_error()
-        .and_then(|database| database.code().map(|code| code.into_owned()))
-}
-
 /// Lower-case words of the output, so `age` matches the extension name and not `message`.
 fn words(output: &str) -> Vec<String> {
     output
@@ -62,7 +51,7 @@ fn words(output: &str) -> Vec<String> {
 
 #[sqlx::test(migrations = false)]
 async fn migrate_prepares_the_database_once(superuser: PgPool) -> TestResult {
-    let database = Database::create(&superuser, "val2", Missing::Nothing).await?;
+    let database = Database::create(&superuser, "migrate", Missing::Nothing).await?;
     let store = S3Stub::start(false)?;
     let settings = database.owner_settings(&store.endpoint());
 
@@ -123,7 +112,7 @@ async fn migrate_prepares_the_database_once(superuser: PgPool) -> TestResult {
         format!(r#"CREATE TABLE "{schema}".migrate_probe (id integer)"#),
     ] {
         assert_eq!(
-            refused(&mut app, &statement).await.as_deref(),
+            sqlstate(&mut app, &statement).await?.as_deref(),
             Some(INSUFFICIENT_PRIVILEGE),
             "the application login must not run `{statement}`"
         );
@@ -213,7 +202,7 @@ fn migrate_retries_then_names_the_host() -> TestResult {
 async fn external_owner_needs_exactly_the_documented_rights(superuser: PgPool) -> TestResult {
     let store = S3Stub::start(false)?;
 
-    let documented = Database::create(&superuser, "val9_ok", Missing::Nothing).await?;
+    let documented = Database::create(&superuser, "rights_ok", Missing::Nothing).await?;
     let run = documented
         .owner_settings(&store.endpoint())
         .migrate("30s", RUN_LIMIT)?;
@@ -239,7 +228,7 @@ async fn external_owner_needs_exactly_the_documented_rights(superuser: PgPool) -
             !whole_words.is_empty() || !stems.is_empty(),
             "{missing:?}: a case names what the message must say"
         );
-        let database = Database::create(&superuser, "val9", missing).await?;
+        let database = Database::create(&superuser, "rights", missing).await?;
         let run = database
             .owner_settings(&store.endpoint())
             .migrate("30s", RUN_LIMIT)?;

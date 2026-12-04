@@ -48,7 +48,7 @@ test('an admin verifies the ledger and reads the storage health of the bundled d
 	});
 	expect(signedIn.status()).toBe(201);
 	// The Secure cookie is passed explicitly: the request context runs over plain http.
-	const session = /armoury_session=([0-9a-f]{64})/.exec(
+	const session = new RegExp(`${COOKIE}=([0-9a-f]{64})`).exec(
 		signedIn.headers()['set-cookie'] ?? ''
 	)?.[1];
 	expect(session).toBeDefined();

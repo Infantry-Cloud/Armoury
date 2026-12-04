@@ -8,6 +8,7 @@ route: 'dispatch'
 risk: 'high'
 review_loop_iteration: 0
 story_key: '2-1-tamper-evident-evidence-ledger'
+code_review: 'passed'
 context:
   - '{project-root}/project-context.md'
   - '{project-root}/_bmad/custom/story-lifecycle.md'
@@ -121,16 +122,16 @@ context:
 ## AC-to-test
 
 | AC | Planned test (`path::name`) | Level | Result |
-| 1 | `control-plane/tests/evidence_ledger.rs::{append_chains_entries_in_the_callers_transaction, concurrent_appends_form_one_chain, append_refuses_an_entry_that_records_nothing_or_a_malformed_digest}`; `tests/evidence_rights.rs::{application_login_cannot_update_or_delete_ledger_rows, application_login_owns_nothing, application_login_cannot_back_date_an_entry_or_a_version}`; `tests/evidence_owner_guards.rs::not_even_the_owner_changes_or_truncates_evidence`; `tests/maintenance.rs::ledger_has_one_partition_per_month_and_a_missing_month_fails_loudly`; `tests/store_check.rs::{store_check_writes_an_object_under_its_digest_and_reads_it_back, an_existing_object_is_not_overwritten_and_other_content_is_refused}`; `blob/content.rs::tests::content_is_addressed_by_digest_and_never_overwritten` | DB integration, black box, unit | pass (test-db 50/50 after the review patches, test-rust) |
-| 2 | `control-plane/tests/evidence_history.rs::{versions_never_overlap_across_a_month_boundary, closing_a_version_from_a_dropped_month_succeeds, unchanged_write_creates_no_version}`; `tests/evidence_rights.rs::application_login_cannot_update_or_delete_history`; `tests/evidence_owner_guards.rs::not_even_the_owner_changes_or_truncates_evidence` | DB integration | pass (test-db) |
-| 3 | `control-plane/tests/maintenance.rs::maintain_restores_partitions_three_months_ahead`; `tests/health_storage.rs::warns_when_less_than_one_month_of_partitions_remains`; `chart-evidence.test.mjs::maintenance CronJob runs daily as the owner login` | DB integration, chart render | pass (test-db, test-tasks) |
+| 1 | `control-plane/tests/evidence_ledger.rs::{append_chains_entries_in_the_callers_transaction, concurrent_appends_form_one_chain, append_refuses_an_entry_that_records_nothing_or_a_malformed_digest}`; `tests/evidence_rights.rs::{application_login_cannot_update_or_delete_ledger_rows, application_login_cannot_back_date_an_entry_or_a_version}`; `tests/evidence_owner_guards.rs::{not_even_the_owner_changes_or_truncates_evidence, application_login_owns_nothing}`; `tests/maintenance.rs::ledger_has_one_partition_per_month_and_a_missing_month_fails_loudly`; `tests/store_check.rs::{store_check_writes_an_object_under_its_digest_and_reads_it_back, an_existing_object_is_not_overwritten_and_other_content_is_refused}`; `blob/content.rs::tests::content_is_addressed_by_digest_and_never_overwritten` | DB integration, black box, unit | pass (test-db 55/55 after the code review patches, test-rust) |
+| 2 | `control-plane/tests/evidence_history.rs::{versions_never_overlap_across_a_month_boundary, closing_a_version_from_a_dropped_month_succeeds, unchanged_write_creates_no_version}`; `tests/evidence_rights.rs::application_login_cannot_update_or_delete_history`; `tests/evidence_owner_guards.rs::not_even_the_owner_changes_or_truncates_evidence`; `tests/evidence_history_table.rs::{a_closed_version_keeps_its_types_and_a_missing_column_fails_loudly, migrate_gives_the_application_login_only_reads_of_a_new_history_table}` | DB integration | pass (test-db) |
+| 3 | `control-plane/tests/maintenance.rs::{maintain_restores_partitions_three_months_ahead, overlapping_partition_upkeep_runs_one_after_the_other}`; `tests/health_storage.rs::warns_when_less_than_one_month_of_partitions_remains` (ledger and a history table); `chart-evidence.test.mjs::maintenance CronJob runs daily as the owner login` | DB integration, chart render | pass (test-db, test-tasks) |
 | 4 | `control-plane/tests/evidence_coverage.rs::every_table_has_history_or_a_not_evidence_marker` | DB integration (`check:test-db` and CI, SD-21) | pass (test-db) |
 | 5 | `control-plane/tests/evidence_history.rs::state_at_t_is_rebuilt_from_history` | DB integration | pass (test-db) |
 | 6 | `control-plane/tests/evidence_coverage.rs::no_credential_reaches_ledger_or_history` (fixture connection type until Story 2.2, DW-74) | DB integration | pass (test-db) |
-| 7 | `control-plane/tests/evidence_verification.rs::{intact_chain_reports_intact, superuser_tamper_reports_the_first_broken_entry, a_ledger_longer_than_one_page_verifies_and_a_stray_seq_breaks_it}`; `tests/roles.rs::every_route_admits_its_role_and_above_and_refuses_every_other_caller`; `api.test.mjs::evidence verification and storage health are auditor reads, and the probes stay public`; `web/e2e/evidence.spec.ts` | served binary, contract, e2e | pass (test-db, test-tasks, `evidence.spec.ts` against `mise run dev`) |
+| 7 | `control-plane/tests/evidence_verification.rs::{intact_chain_reports_intact, superuser_tamper_reports_the_first_broken_entry, a_ledger_longer_than_one_page_verifies_and_a_stray_seq_breaks_it, sessions_in_another_time_zone_keep_utc_hashes_and_months}`; `evidence/verify.rs::tests::the_hash_format_has_a_known_answer`; `tests/roles.rs::every_route_admits_its_role_and_above_and_refuses_every_other_caller`; `api.test.mjs::evidence verification and storage health are auditor reads, and the probes stay public`; `web/e2e/evidence.spec.ts` | served binary, contract, e2e | pass (test-db, test-tasks, `evidence.spec.ts` against `mise run dev`) |
 | 8 | `control-plane/tests/evidence_ledger.rs::correction_supersedes_and_the_original_stays_readable` | DB integration | pass (test-db) |
-| 9 | `chart-evidence.test.mjs::{object store admits only Armoury binaries on 8333, unused SeaweedFS ports are off, README lists the open SeaweedFS ports, the CNI need and the storage health values}`; `web/e2e/object-store.spec.ts::a probe without control-plane labels cannot read a stored object`; `tests/store_check.rs::store_check_writes_an_object_under_its_digest_and_reads_it_back` | chart render, e2e (`ci:e2e` only), black box | chart and store_check pass; `object-store.spec.ts` runs in `ci:e2e` before close; manual probe in the dev namespace: 8333 and 8888 closed to an unlabelled Pod |
-| 10 | `control-plane/tests/health_storage.rs::{external_without_budget_reports_sizes_only, external_budget_warns_at_the_threshold, unreadable_volume_reports_sizes_only}`; `health/storage.rs::tests::headroom_and_quantities`; `chart-evidence.test.mjs::{control plane may get only the database PVC, an external database has a budget and no Kubernetes right}`; `web/e2e/evidence.spec.ts` (bundled volume reported) | DB integration, unit, chart render, e2e | pass (test-db, test-rust, test-tasks, `evidence.spec.ts` against `mise run dev`) |
+| 9 | `chart-evidence.test.mjs::{object store admits only Armoury binaries on 8333, unused SeaweedFS ports are off, README lists the open SeaweedFS ports, the CNI need and the storage health values}`; `web/e2e/object-store.spec.ts::a probe without control-plane labels cannot read a stored object`; `tests/store_check.rs::store_check_writes_an_object_under_its_digest_and_reads_it_back` | chart render, e2e (`ci:e2e` only), black box | chart and store_check pass; `object-store.spec.ts` passed in `mise run ci:e2e` (code review, 2026-12-05, namespace `armoury-ci-20261205002256-80570-767`: 43 specs, `durability.spec.ts` and `airgap.spec.ts` passed); probe in the dev namespace: every SeaweedFS port and the Service closed to an unlabelled Pod |
+| 10 | `control-plane/tests/health_storage.rs::{external_without_budget_reports_sizes_only, external_budget_warns_at_the_threshold, unreadable_volume_reports_sizes_only, an_invalid_storage_setting_stops_the_start}`; `health/storage.rs::tests::headroom_and_quantities`; `chart-evidence.test.mjs::{control plane may get only the database PVC, an external database has a budget and no Kubernetes right}`; `web/e2e/evidence.spec.ts` (bundled volume reported) | DB integration, unit, chart render, e2e | pass (test-db, test-rust, test-tasks, `evidence.spec.ts` against `mise run dev`) |
 
 ## Implementation Notes
 
@@ -138,6 +139,7 @@ context:
 - Defence in depth beyond the grants: an `append_only` trigger refuses UPDATE and DELETE on the ledger and on every history table, also for the owner; an evidence-bearing table refuses TRUNCATE (it would skip history). `payload_digest` must be `sha256:<64 hex>`, and an entry needs a payload or a digest.
 - History rows are copied by column name with their types (migration 0007), so column order may differ and a column that the history table lacks fails the write; an unchanged write is detected on the row text with `valid_from` reset to the old value.
 - Review hardening (migration 0007): `no_truncate` on the ledger and every history table; `ensure_partitions` holds an advisory lock and a 30 s lock timeout. Verification also reports a stray `seq` (a duplicate or a value below 1), and `entries` is the row count; one verification runs at a time.
+- Code review hardening (migration 0008): PostgreSQL copies only row triggers to partitions, so `ensure_partitions` gives each month partition its own `no_truncate` trigger, also the partitions made before 0008 (`armoury migrate` and `armoury maintain` run it). The owner can still drop a partition; Story 9.7 uses that for the archive.
 - The object store ingress policy admits the label `armoury.infantry.cloud/object-store-client`, which only the control plane and the migration Job carry (AC 9). `durability.spec.ts` sends its S3 requests from inside the SeaweedFS Pod.
 - Partitions: `evidence.month_partitioned_tables()` (range on one `timestamptz`, owned by the owner of `evidence`) drives `ensure_partitions` and `partition_runway`; bounds are read from the catalogue, not from names. `enable_history` also makes its partitions.
 - The control plane installs the aws-lc-rs rustls provider at start: the binary also links ring, and the kube client needs a process default.
@@ -167,6 +169,12 @@ context:
 - 2026-12-04 -- Unattended: tail removal (verification `intact` after the newest entries are removed) deferred into DW-72 (Story 9.7): the fix needs an anchor outside the ledger, which the spec does not settle.
 - 2026-12-04 -- Verification after the review patches: `mise run check:test-db` 50/50; `mise run check` all steps passed; `check:test-tasks` 66/66; `check:web` 406/406; `check:codeql` no results.
 - 2026-12-04 -- Dev environment after `mise run dev:migrate`: `readyz` 200 at schema 7; the control-plane dev Pod and the migration Job carry `armoury.infantry.cloud/object-store-client`; `armoury store-check` passed in the control-plane Pod (S3 write and read through the policy); a Job from the CronJob ran `armoury maintain` (created 0); an unlabelled busybox Pod found 8333 and 8888 closed; the new durability S3 helper did a PUT and GET (200, same content) through the SeaweedFS Pod; `mise run e2e` 42/42 passed, `evidence.spec.ts` included.
+- 2026-12-04 -- Code Review (fresh session, review change `qxokpwrp`): range `38e55d6d25e8..625f9854f0ff`, ten reviewers on three file groups, then one reviewer on the review patches. 25 patches applied, 8 deferred (DW-76, DW-77 and DW-78 new; DW-59, DW-61, DW-67, DW-74 and DW-75 extended), 1 decision deferred, 22 rejected (`### Review Findings`). Verdict: `code_review: 'passed'`.
+- 2026-12-04 -- Unattended: the diff has 8,724 lines (limit 3,000). Taken: chunk by file group, with all groups in this session, because the loop has one Code Review stage. Generated code, `Cargo.lock` and the Linear manifest were left out of the reviewed diff.
+- 2026-12-04 -- Unattended: "Apply every patch" taken for the 25 patch findings. The decision-needed finding (fold 0007 and 0008 into 0004 and 0005) has no recommended fix, so it is deferred to DW-78. The partition TRUNCATE fix is a new migration 0008, because the dev database applied 0007.
+- 2026-12-04 -- Code Review, tests changed and why (no test was weakened): `application_login_owns_nothing` moved to `evidence_owner_guards.rs` and now checks PUBLIC and the application login for every evidence function; the back-dating test requires each statement to run or to fail with 42501 and checks the rows; the coverage rule requires the enabled `write_history` trigger; the "warning at 95 %" case became 99.5 % (the size is read once); the SQLSTATE helper is `blackbox/database.rs::sqlstate`.
+- 2026-12-05 -- Code Review verification after the last patch: `mise run check:test-db` 55/55; `mise run check` all steps passed; `mise run check:test-tasks` 66/66; `mise run ci:e2e` exit 0 in its own namespace (43 specs with `object-store.spec.ts` and `evidence.spec.ts`, `durability.spec.ts` 1, `airgap.spec.ts` 1). `ci:e2e` ran before the last two edits (the `sqlstate` return type in the tests and a `values.yaml` comment). `mise run check:codeql` did not run in this stage; the close stage runs it. No CI run exists: the story is not pushed.
+- 2026-12-05 -- Code Review, dev environment after `mise run dev:migrate`: `readyz` 200 at schema 8; every ledger partition carries `no_truncate`, and `TRUNCATE` of a partition and of the parent as `armoury_owner` is refused (in a rolled-back transaction); `armoury store-check` passed in the control-plane Pod; a Job from the CronJob ran `armoury maintain` (created 0) and was deleted; an unlabelled probe Pod (image `busybox`, not the pinned one, by a mistake of the reviewer; deleted) reached the control plane and found the SeaweedFS Service and all 14 SeaweedFS ports closed; `netstat` in the SeaweedFS Pod shows 12535 and 22535 on loopback only and no listener on 7333, 8181, 9101 and 23646; `mise run e2e` 42/42 passed.
 
 ## Review Triage Log
 
@@ -203,6 +211,84 @@ Review iteration 1 (2026-12-04, model `anthropic/claude-fable-5-2`). Layers: bli
 | 28 | A4 | AC 6 test is fixture-only | low | defer | No product connection type exists yet. DW-74 (Story 2.2). |
 | 29 | A7 | AC 4 test runs in `check:test-db`, not `mise run check` | low | reject | SD-21: database tests run in `check:test-db` and CI `ci-gate`. |
 | 30 | A8 | AGENTS.md misses `object-store.spec.ts` as destructive | low | defer | Agent-context edit: DW-75. |
+
+### Review Findings
+
+Code Review (`bmad-code-review`, fresh session, 2026-12-04, model `anthropic/claude-fable-5-2`). Range: `38e55d6d25e8..625f9854f0ff` (plan, ATDD, implementation). Ten reviewers: blind (B), edge case (E) and verification gap (V) on three file groups, and two acceptance auditors (A). The ACs in this spec equal `epics.md:650-713`.
+
+Decision:
+
+- [x] [Review][Decision] Fold migration 0007 (and 0008) into 0004 and 0005 before `main` moves (B) — 0005 keeps four function bodies that 0007 replaces, and the 0004 NOTE on the default revoke is wrong. A fold needs a reset of each database that applied 0004 to 0007; sqlx refuses a changed applied migration. The reviewer gave no recommended fix. Unattended: deferred to DW-78 for Daniel; the forward-only decision of Build stays.
+
+Patches (all applied; verification in the Change Log):
+
+- [x] [Review][Patch] The owner can TRUNCATE one month partition of the ledger or of a history table (B, E, A; medium) [control-plane/migrations/0007_evidence_hardening.sql:13] — `no_truncate` is a statement trigger on the parent, and PostgreSQL copies only row triggers to partitions. Probe in the dev Postgres 18.6: `TRUNCATE` of the parent is refused, `TRUNCATE` of the partition removes the rows; the dev ledger partitions carry `append_only` only.
+- [x] [Review][Patch] No test separates the typed history copy of 0007 from the jsonb copy of 0005 (B, V) [control-plane/tests/evidence_history.rs]
+- [x] [Review][Patch] No test runs the grants of `armoury migrate` against a history table; the fixture grants `SELECT` by hand (B, V, A) [control-plane/tests/blackbox/evidence.rs:219]
+- [x] [Review][Patch] No append with NULL `tool_versions` is verified (V) [control-plane/tests/evidence_verification.rs:184]
+- [x] [Review][Patch] No known-answer test pins the hash format (B) [control-plane/src/evidence/verify.rs:166]
+- [x] [Review][Patch] The back-dating check passes when its three statements fail for another reason (B) [control-plane/tests/evidence_rights.rs:217]
+- [x] [Review][Patch] No test runs with a database time zone other than UTC (B) [control-plane/tests/evidence_verification.rs]
+- [x] [Review][Patch] `ledger_bytes` and `history_bytes` are only asserted to be positive (V) [control-plane/tests/health_storage.rs:70]
+- [x] [Review][Patch] The start-up refusal of an invalid storage setting has no test (V) [control-plane/src/health/storage.rs:68]
+- [x] [Review][Patch] The partition warning is tested for the ledger only; AC 3 names the history tables too (B, A) [control-plane/tests/health_storage.rs:263]
+- [x] [Review][Patch] The coverage rule of AC 4 accepts any trigger, also a disabled one (B, E, A) [control-plane/tests/evidence_coverage.rs:25]
+- [x] [Review][Patch] The rights test does not check `TRIGGER` and `REFERENCES`, and checks `EXECUTE` for definer functions only (B, E) [control-plane/tests/evidence_rights.rs:17]
+- [x] [Review][Patch] The concurrent test does not check that the entry time follows `seq` (B) [control-plane/tests/evidence_ledger.rs:133]
+- [x] [Review][Patch] The partition upkeep lock of 0007 has no test (B, V) [control-plane/tests/maintenance.rs]
+- [x] [Review][Patch] Two storage health cases can pass or fail for the wrong reason: a 5 % margin on the database size, and no proof that the Kubernetes client was used (B, E) [control-plane/tests/health_storage.rs:158]
+- [x] [Review][Patch] The same SQLSTATE helper is written three times in the tests (B) [control-plane/tests/evidence_owner_guards.rs:41]
+- [x] [Review][Patch] `val` database labels stay in `tests/migrate.rs` (B; T11, DW-61) [control-plane/tests/migrate.rs:65]
+- [x] [Review][Patch] A numeric budget renders as `2.147483648e+11`, and no test pins that form in the chart or in the parser (B, V) [charts/armoury/templates/_helpers.tpl:50]
+- [x] [Review][Patch] No test asserts the `activeDeadlineSeconds` of the CronJob (V) [mise-tasks/check/chart-evidence.test.mjs:80]
+- [x] [Review][Patch] The probe list omits the admin gRPC port 22535, and the Service target reads `closed` when its name does not resolve (B, E, V, A) [web/e2e/object-store.spec.ts:21]
+- [x] [Review][Patch] `evidence.spec.ts` writes the cookie name in its pattern instead of the imported constant (B) [web/e2e/evidence.spec.ts:51]
+- [x] [Review][Patch] The README example admits the API server by the address of the `kubernetes` Service, which Calico and Cilium do not match (B, A) [charts/armoury/README.md:205]
+- [x] [Review][Patch] The README, `values.yaml` and two comments describe the policies as they were before the CronJob and the client label; no note on the first upgrade (B, E, A) [charts/armoury/README.md:144]
+- [x] [Review][Patch] `armoury.objectStoreClientLabel` is used by the control-plane subchart but lives in the umbrella-only helper file (B) [charts/armoury/templates/_helpers.tpl:19]
+- [x] [Review][Patch] The `verify` comment says "one pass"; the function reads the ledger three times (B) [control-plane/src/evidence/verify.rs:110]
+
+Deferred:
+
+- [x] [Review][Defer] Verification reads the ledger three times with a sort, and callers queue without a limit (B; low) [control-plane/src/evidence/verify.rs:143] — deferred: DW-76 (Story 2.13 measures it at the scale anchor).
+- [x] [Review][Defer] `enable_history` limits: a generated column makes every write a new version, a partitioned target fails at the first change, and the trigger plans dynamic SQL for each row (B, E; low) [control-plane/migrations/0007_evidence_hardening.sql:18] — deferred: DW-77 (Story 2.2, the first evidence-bearing table); the missing index is DW-73.
+- [x] [Review][Defer] The environment reader `optional()` has a third copy (B; low) [control-plane/src/health/storage.rs:236] — deferred: DW-61 extended; its home needs a decision.
+- [x] [Review][Defer] `chart-external.test.mjs` keeps its own finders and a second `egressPolicies` (B, V, A; low) [mise-tasks/check/chart-external.test.mjs:8] — deferred: DW-59 extended.
+- [x] [Review][Defer] `AGENTS.md` lists two destructive specs (V, A; low) [AGENTS.md:31] — deferred: DW-75 (agent-context edit, at the story close).
+- [x] [Review][Defer] The AC 6 test uses a fixture connection type only (A; low) [control-plane/tests/evidence_coverage.rs:152] — deferred: DW-74 (Story 2.2).
+- [x] [Review][Defer] AC 4 says "in `mise run check`"; the test runs in `check:test-db` and CI since SD-18 (A; low) [_bmad-output/planning-artifacts/epics.md:681] — deferred: DW-67 extended (`epics.md` wording, retro AI-5).
+- [x] [Review][Defer] `object-store.spec.ts` and the new S3 helper of `durability.spec.ts` run only in `ci:e2e` (A; medium until a run exists) [web/e2e/object-store.spec.ts] — settled: `mise run ci:e2e` passed in this review (Change Log, 2026-12-05); the close stage has the `ci-gate` run.
+
+Rejected:
+
+- Partition upkeep can make appends wait up to 30 s behind a long reader (B; low): it happens only when a new month partition is made during a verification; the CronJob retries; Build set the timeout for this case.
+- `month_partitioned_tables()` selects by shape (B; low): no other range-partitioned table exists; the rule is written in the Implementation Notes.
+- `readyz` prints `health::Error` (B; low): `check()` builds only the four fixed messages; a guard for a later `?` guards a state that does not exist.
+- The direct `rustls` dependency may be redundant (B; maybe-false, low if true): the reviewer did not build without it; a build without the call would settle it.
+- `enable_history` on a partitioned target (E; low): it fails loudly at the first change; recorded in DW-77.
+- Chart values are not validated at render (E; low): the binary fails fast and names the setting; the old Pod keeps serving (Build review #14).
+- Probe Pod that ends `Failed` waits 5 minutes (E; low): a slow failure of a CI-only spec, not a wrong result.
+- `bytes()` in `evidence.spec.ts` reads binary suffixes only (E; low): the chart default is `Gi`.
+- CronJob has no `timeZone` and shares `migration.resources` (B; low): partition upkeep does not depend on the hour; `migration.resources` is from Story 1.2.
+- Titles of the object store tests (B, A; low): the spec title repeats the AC 9 wording; the chart test asserts that the CronJob is not admitted.
+- No run-time check that the turned-off ports are closed (B; low): Build read `netstat` in the dev Pod; this review read it again (Change Log).
+- `evidence.spec.ts` leaks a session on a failed assertion and fails in an air-gapped dev namespace (B; low): sessions expire; `mise run dev` is not air-gapped.
+- `durability.spec.ts` `s3()` takes the first Pod and has no curl timeout (B; low): `kubectl` has a 120 s limit; a missing Pod fails the spec, with a less clear message.
+- `.gitleaks.toml` allowlist has no path (B; low): the pattern matches only a whole `story_key` line.
+- No Rust test for the 80 % default or the bundled volume read (B, A; low): the chart always sets the percent and pins `'80'`; `evidence.spec.ts` reads the claim size in the dev deployment.
+- One-at-a-time verification has no test (B, V; low): the test would depend on timing; V filed it as defer.
+- Refusals asserted with `is_err()` only; a JSON `null` payload is accepted (B; low): no wrong result was shown; an entry with a `null` payload still has its type, subject and actor.
+- No secret check on failing command paths (B; low): the errors hold no connection string.
+- The S3 stub stores an empty object for a chunked PUT (B, E; low): the client sends `Content-Length`.
+- Month rollover between `migrate` and a test query (E; low): a window of seconds once a month.
+- Spec 1.2 names the old test names (E; low): the Story 1.2 spec is history; nothing validates it.
+- Spec status `done` against sprint status `review` (A): no defect. The loop reads the spec status `done` as "Build complete"; the sprint status stays `review` until the story closes on a green `ci-gate`.
+
+Review of the review patches (one fresh reviewer on the patch diff; no medium or high finding):
+
+- Fixed: `sqlstate` gave `None` for a failure that was not an answer of the database, and the messages lost the error; it now returns an error for that case. Two partition counts could differ by one at a month change; they now compare with `>=`. The `values.yaml` comment said that the object store ingress policy is always on; it depends on the bundled SeaweedFS.
+- Rejected (low): 0008 guards the partitions of every month-partitioned table, as `month_partitioned_tables()` selects them (same reason as above; 0008 is applied in the dev database). A partition that another role made stops `ensure_partitions` with 42501: a loud failure after a manual step; the owner login runs the upkeep.
+- Kept: `tests/health_storage.rs` has 330 lines (`check:lob` warns above 300 and fails above 500); it has no natural split.
 
 ## Design Notes
 

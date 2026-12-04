@@ -6,7 +6,7 @@ mod blackbox;
 use blackbox::{
     Server, TestResult,
     database::Store,
-    evidence::{Entry, append, month_start, set_clock},
+    evidence::{Entry, LEDGER, append, drop_months, month_start, odd_partitions, set_clock},
 };
 use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, PgConnection, PgPool, query, query_scalar, raw_sql};
@@ -99,6 +99,40 @@ async fn intact_chain_reports_intact(superuser: PgPool) -> TestResult {
 }
 
 #[sqlx::test(migrations = false)]
+async fn sessions_in_another_time_zone_keep_utc_hashes_and_months(superuser: PgPool) -> TestResult {
+    let store = Store::create(&superuser, "zone").await?;
+    let server = store.settings.serve()?;
+    let auditor = store.session_for("auditor").await?;
+    // The control plane's sessions are UTC, but an administrator's may not be (13 hours ahead here).
+    let zone = "SET TIME ZONE 'Pacific/Auckland'";
+    let mut app = store.database.application().await?;
+    query(zone).execute(&mut app).await?;
+    seed(&mut app).await?;
+    let report = verify(&server, &auditor)?;
+    assert_eq!(report["status"], "intact", "{report}");
+    assert_eq!(report["entries"], ENTRIES, "{report}");
+
+    let mut sql = store.sql().await?;
+    let dropped = drop_months(&mut sql, LEDGER, 1).await?;
+    assert!(dropped.len() >= 3, "dropped {dropped:?}");
+    let mut owner = store.database.owner().await?;
+    query(zone).execute(&mut owner).await?;
+    let created: i32 = query_scalar("SELECT evidence.ensure_partitions(3)")
+        .fetch_one(&mut owner)
+        .await?;
+    assert!(
+        usize::try_from(created)? >= dropped.len(),
+        "created {created}"
+    );
+    assert_eq!(
+        odd_partitions(&mut sql, LEDGER).await?,
+        Vec::<String>::new(),
+        "every new partition is one calendar month (UTC)"
+    );
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
 async fn superuser_tamper_reports_the_first_broken_entry(superuser: PgPool) -> TestResult {
     let store = Store::create(&superuser, "tamper").await?;
     let server = store.settings.serve()?;
@@ -116,7 +150,6 @@ async fn superuser_tamper_reports_the_first_broken_entry(superuser: PgPool) -> T
     assert_eq!(verify(&server, &auditor)?["status"], "intact");
 
     // (the change, its statement, the `seq` of the first entry that no longer verifies)
-    let forged = "'0190aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee'";
     let cases = [
         ("the payload of a fact", "UPDATE evidence.ledger SET payload = jsonb_set(payload, '{decision}', '\"affected\"') WHERE seq = 3".to_owned(), 3),
         ("the subject", "UPDATE evidence.ledger SET subject = subject || 'x' WHERE seq = 2".to_owned(), 2),
@@ -126,7 +159,7 @@ async fn superuser_tamper_reports_the_first_broken_entry(superuser: PgPool) -> T
         ("the payload digest", "UPDATE evidence.ledger SET payload_digest = 'sha256:' || repeat('0', 64) WHERE seq = 5".to_owned(), 5),
         ("the entry time", "UPDATE evidence.ledger SET recorded_at = recorded_at - interval '1 millisecond' WHERE seq = 5".to_owned(), 5),
         ("the superseded entry", "UPDATE evidence.ledger SET supersedes = NULL WHERE seq = 6".to_owned(), 6),
-        ("the entry ID", format!("UPDATE evidence.ledger SET id = {forged} WHERE seq = 3"), 3),
+        ("the entry ID", format!("UPDATE evidence.ledger SET id = {FORGED} WHERE seq = 3"), 3),
         ("the stored hash", "UPDATE evidence.ledger SET hash = sha256('forged') WHERE seq = 4".to_owned(), 4),
         ("the previous hash", "UPDATE evidence.ledger SET prev_hash = sha256('forged') WHERE seq = 5".to_owned(), 5),
         ("a removed entry", "DELETE FROM evidence.ledger WHERE seq = 3".to_owned(), 4),
@@ -179,10 +212,13 @@ async fn a_ledger_longer_than_one_page_verifies_and_a_stray_seq_breaks_it(
     let server = store.settings.serve()?;
     let auditor = store.session_for("auditor").await?;
     let mut sql = store.sql().await?;
-    // The control plane reads 1,000 entries a page: this chain spans two pages.
+    // The control plane reads 1,000 entries a page: this chain spans two pages. Every second
+    // entry has no tool versions (NULL), which `append` stores and hashes as `{}`.
     raw_sql(
-        "DO $$ BEGIN FOR n IN 1..1005 LOOP PERFORM evidence.append('fixture.page', 'entry:' || n, \
-         jsonb_build_object('n', n), NULL, '{}'::jsonb, 'system:test'); END LOOP; END $$",
+        "DO $$ BEGIN FOR n IN 1..1005 LOOP PERFORM evidence.append(entry_type => 'fixture.page', \
+         subject => 'entry:' || n, payload => jsonb_build_object('n', n), payload_digest => NULL, \
+         tool_versions => CASE WHEN n % 2 = 0 THEN '{}'::jsonb END, actor => 'system:test'); \
+         END LOOP; END $$",
     )
     .execute(&mut sql)
     .await?;

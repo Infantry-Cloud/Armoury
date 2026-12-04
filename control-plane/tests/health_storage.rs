@@ -4,9 +4,10 @@
 mod blackbox;
 
 use blackbox::{
-    Server, TestResult, closed_port,
+    Server, Settings, TestResult, closed_port,
     database::Store,
-    evidence::{Entry, LEDGER, append, drop_months, fixture_table},
+    evidence::{Entry, FIXTURE_HISTORY, LEDGER, append, drop_months, fixture_table},
+    s3_stub::S3Stub,
 };
 use std::{
     net::{Ipv4Addr, TcpListener},
@@ -14,12 +15,16 @@ use std::{
 };
 
 use serde_json::{Value, json};
-use sqlx::{PgPool, query, query_scalar};
+use sqlx::{PgPool, query, query_as, query_scalar};
 
 const HEALTH: &str = "/api/v1/health";
 const NO_BUDGET: &str = "no budget set — headroom unknown";
 const NOT_READABLE: &str = "volume size not readable";
 const DATABASE_SIZE: &str = "SELECT pg_database_size(current_database())";
+/// The size of the ledger and of the fixture history table, each as the sum of its partitions.
+const EVIDENCE_SIZES: &str = "SELECT \
+     (SELECT sum(pg_total_relation_size(inhrelid))::bigint FROM pg_inherits WHERE inhparent = 'evidence.ledger'::regclass), \
+     (SELECT sum(pg_total_relation_size(inhrelid))::bigint FROM pg_inherits WHERE inhparent = 'fixture.connection_history'::regclass)";
 
 /// The health report, read with a session cookie.
 fn health(server: &Server, cookie: &str) -> TestResult<Value> {
@@ -64,11 +69,16 @@ async fn assert_sizes_only(store: &Store, report: &Value, note: &str) -> TestRes
         bytes("history_bytes")?,
         bytes("database_bytes")?,
     );
-    let measured: i64 = query_scalar(DATABASE_SIZE)
-        .fetch_one(&mut store.sql().await?)
-        .await?;
+    let mut sql = store.sql().await?;
+    let evidence: (i64, i64) = query_as(EVIDENCE_SIZES).fetch_one(&mut sql).await?;
+    let measured: i64 = query_scalar(DATABASE_SIZE).fetch_one(&mut sql).await?;
     assert!(ledger > 0, "the ledger has entries: {report}");
     assert!(history > 0, "the history table has versions: {report}");
+    assert_eq!(
+        (ledger, history),
+        evidence,
+        "each size is the sum of that table's partitions: {report}"
+    );
     assert!(ledger + history <= database, "{report}");
     assert!(
         (measured / 2..=measured * 2).contains(&database),
@@ -155,11 +165,12 @@ async fn external_budget_warns_at_the_threshold(superuser: PgPool) -> TestResult
             Some("20"),
             true,
         ),
+        // NOTE: the size is read once, so the margin leaves room for a database that grows.
         (
-            "nine tenths used, warning at 95 %",
+            "nine tenths used, warning at 99.5 %",
             format!("{most}Ki"),
             most * 1024,
-            Some("95"),
+            Some("99.5"),
             false,
         ),
     ];
@@ -207,9 +218,14 @@ async fn unreadable_volume_reports_sizes_only(superuser: PgPool) -> TestResult {
     let silent = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
     // Bundled mode names the claim, but the Kubernetes API does not answer (air-gapped egress
     // policy): a kubeconfig whose server refuses or never answers, and no in-cluster settings.
-    for (what, port) in [
-        ("a closed port", closed_port()?),
-        ("a server that never answers", silent.local_addr()?.port()),
+    // (case, port, the shortest wait that shows a request to the Kubernetes API)
+    for (what, port, waits) in [
+        ("a closed port", closed_port()?, Duration::ZERO),
+        (
+            "a server that never answers",
+            silent.local_addr()?.port(),
+            Duration::from_secs(2),
+        ),
     ] {
         let kubeconfig = std::env::temp_dir().join(format!(
             "armoury-health-kubeconfig-{}-{}-{port}.yaml",
@@ -242,8 +258,8 @@ async fn unreadable_volume_reports_sizes_only(superuser: PgPool) -> TestResult {
         let elapsed = started.elapsed();
         let _ = std::fs::remove_file(&kubeconfig);
         assert!(
-            elapsed < Duration::from_secs(10),
-            "{what}: the report waits {elapsed:?}"
+            (waits..Duration::from_secs(10)).contains(&elapsed),
+            "{what}: the report asks the Kubernetes API and stops waiting: {elapsed:?}"
         );
         assert_sizes_only(&store, &report?, NOT_READABLE).await?;
     }
@@ -278,5 +294,37 @@ async fn warns_when_less_than_one_month_of_partitions_remains(superuser: PgPool)
     let report = health(&server, &auditor)?;
     assert_eq!(warning_codes(&report)?, none, "{report}");
     assert_eq!(report["status"], "ok", "{report}");
+
+    // A history table counts too, and the warning names the table that runs short.
+    drop_months(&mut sql, FIXTURE_HISTORY, 1).await?;
+    let report = health(&server, &auditor)?;
+    assert_eq!(warning_codes(&report)?, ["partitions"], "{report}");
+    let message = report["warnings"][0]["message"].as_str();
+    assert!(
+        message.is_some_and(|text| text.contains(FIXTURE_HISTORY) && !text.contains(LEDGER)),
+        "{report}"
+    );
+    Ok(())
+}
+
+#[test]
+fn an_invalid_storage_setting_stops_the_start() -> TestResult {
+    let object_store = S3Stub::start(true)?;
+    // A typing error must not turn the headroom warning off without a message.
+    for (name, value) in [
+        ("ARMOURY_DB_BUDGET", "64GB"),
+        ("ARMOURY_DB_HEADROOM_WARN_PERCENT", "0"),
+        ("ARMOURY_DB_HEADROOM_WARN_PERCENT", "150"),
+    ] {
+        let mut settings = Settings::without_database(&object_store.endpoint())?;
+        settings.serve_env.push((name, Some(value.to_owned())));
+        let run = settings.serve_to_exit(Duration::from_secs(20))?;
+        assert_ne!(run.code, Some(0), "{name}={value}:\n{}", run.output);
+        assert!(
+            run.output.contains(name),
+            "{name}={value}: the message names the setting:\n{}",
+            run.output
+        );
+    }
     Ok(())
 }

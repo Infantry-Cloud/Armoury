@@ -8,6 +8,7 @@
 airGapped: false
 
 networkPolicy:
+  # The egress policy only; the ingress policy of the bundled object store does not depend on it.
   # Empty: follow airGapped. true or false overrides it. Needs a CNI that enforces egress policies.
   enabled: ""
   # Extra egress rules, appended unchanged: external endpoints by address, or DNS when the cluster

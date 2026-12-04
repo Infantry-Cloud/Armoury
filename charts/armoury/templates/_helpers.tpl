@@ -14,12 +14,6 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 app.kubernetes.io/component: control-plane
 {{- end -}}
 
-{{/* The Pods that use the object store (control plane, migration Job); the object store ingress policy admits
-only them, so the maintenance CronJob, which also runs the binary, does not get this label. */}}
-{{- define "armoury.objectStoreClientLabel" -}}
-armoury.infantry.cloud/object-store-client: "true"
-{{- end -}}
-
 {{/* The control-plane image by digest, also for the migration Job. */}}
 {{- define "armoury.controlPlaneImage" -}}
 {{- $ref := required "control-plane.image.ref is required (repository@sha256:<digest>)" (index .Values "control-plane" "image" "ref") -}}

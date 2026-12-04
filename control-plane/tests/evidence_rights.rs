@@ -1,11 +1,12 @@
 //! Story 2.1 rights tests (`test-db` step; AC 1, AC 2): the application login appends and reads, but
-//! cannot change, remove or back-date ledger entries and history versions, and owns nothing.
+//! cannot change, remove or back-date ledger entries and history versions. What it owns and may
+//! call is in `evidence_owner_guards.rs`.
 
 mod blackbox;
 
 use blackbox::{
     TestResult,
-    database::Store,
+    database::{Store, sqlstate},
     evidence::{
         Entry, FIXTURE_HISTORY, LEDGER, append, entries, fixture_table, month_start, partitions,
         set_clock,
@@ -14,32 +15,22 @@ use blackbox::{
 use serde_json::json;
 use sqlx::{AssertSqlSafe, PgConnection, PgPool, query, query_as, query_scalar};
 
-const WRITES: [&str; 4] = ["INSERT", "UPDATE", "DELETE", "TRUNCATE"];
-/// Every function of the `evidence` schema: signature, owner, SECURITY DEFINER, its settings,
-/// EXECUTE for PUBLIC and EXECUTE for the role `$1`.
-const FUNCTIONS: &str = "SELECT p.oid::regprocedure::text, pg_get_userbyid(p.proowner)::text, p.prosecdef, \
-        coalesce(array_to_string(p.proconfig, ','), ''), \
-        has_function_privilege('public', p.oid, 'EXECUTE'), has_function_privilege($1, p.oid, 'EXECUTE') \
-     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'evidence' ORDER BY 1";
-/// Everything that the role `$1` owns.
-const OWNED: &str = "SELECT 'schema ' || nspname FROM pg_namespace WHERE pg_get_userbyid(nspowner) = $1 \
-     UNION ALL SELECT 'relation ' || oid::regclass::text FROM pg_class WHERE pg_get_userbyid(relowner) = $1 \
-     UNION ALL SELECT 'function ' || oid::regprocedure::text FROM pg_proc WHERE pg_get_userbyid(proowner) = $1 \
-     UNION ALL SELECT 'type ' || oid::regtype::text FROM pg_type WHERE pg_get_userbyid(typowner) = $1";
+/// Every table right that changes rows or attaches something to the table.
+const WRITES: [&str; 6] = [
+    "INSERT",
+    "UPDATE",
+    "DELETE",
+    "TRUNCATE",
+    "REFERENCES",
+    "TRIGGER",
+];
 
 /// Runs `statement` as the application login and asserts SQLSTATE 42501 (insufficient privilege).
 async fn assert_denied(app: &mut PgConnection, statement: &str) -> TestResult {
-    let result = query(AssertSqlSafe(statement.to_owned()))
-        .execute(app)
-        .await;
-    let code = match &result {
-        Err(sqlx::Error::Database(error)) => error.code().map(|code| code.into_owned()),
-        _ => None,
-    };
     assert_eq!(
-        code.as_deref(),
+        sqlstate(app, statement).await?.as_deref(),
         Some("42501"),
-        "`{statement}` must be denied: {result:?}"
+        "`{statement}` must be denied"
     );
     Ok(())
 }
@@ -210,88 +201,53 @@ async fn application_login_cannot_back_date_an_entry_or_a_version(superuser: PgP
         "a superuser session sets the entry time with armoury.clock"
     );
 
-    // Its own `valid_from` values do not count either: an error or the real time, never the past.
+    // Its own `valid_from` values do not count either: the write is refused or gets the real time.
     query("INSERT INTO fixture.connection (id, name, endpoint) VALUES (1, 'registry', 'https://one.example')")
         .execute(&mut app)
         .await?;
-    let _ = query("INSERT INTO fixture.connection (id, name, endpoint, valid_from) VALUES (2, 'mirror', 'https://two.example', '2001-01-01 00:00:00+00')")
-        .execute(&mut app)
-        .await;
-    let _ =
-        query("UPDATE fixture.connection SET valid_from = '2001-01-01 00:00:00+00' WHERE id = 1")
-            .execute(&mut app)
-            .await;
-    let _ = query("UPDATE fixture.connection SET endpoint = 'https://three.example', valid_from = '2001-01-01 00:00:00+00' WHERE id = 1")
-        .execute(&mut app)
-        .await;
-    let (rows, current_real, closed_real): (i64, bool, bool) = query_as(AssertSqlSafe(format!(
-        "SELECT (SELECT count(*) FROM fixture.connection WHERE id = 1), \
-                (SELECT coalesce(bool_and(valid_from {recent}), false) FROM fixture.connection), \
+    // (statement, new rows of `fixture.connection` and new closed versions when it is not refused)
+    let attempts = [
+        (
+            "INSERT INTO fixture.connection (id, name, endpoint, valid_from) VALUES (2, 'mirror', 'https://two.example', '2001-01-01 00:00:00+00')",
+            (1, 0),
+        ),
+        (
+            "UPDATE fixture.connection SET valid_from = '2001-01-01 00:00:00+00' WHERE id = 1",
+            (0, 0),
+        ),
+        (
+            "UPDATE fixture.connection SET endpoint = 'https://three.example', valid_from = '2001-01-01 00:00:00+00' WHERE id = 1",
+            (0, 1),
+        ),
+    ];
+    let counts = "SELECT (SELECT count(*) FROM fixture.connection), (SELECT count(*) FROM fixture.connection_history)";
+    let mut expected: (i64, i64) = (1, 0);
+    for (statement, written) in attempts {
+        let refusal = sqlstate(&mut app, statement).await?;
+        assert!(
+            matches!(refusal.as_deref(), None | Some("42501")),
+            "`{statement}` fails for another reason: {refusal:?}"
+        );
+        if refusal.is_none() {
+            // The trigger took the write and set the time itself.
+            expected = (expected.0 + written.0, expected.1 + written.1);
+        }
+        let stored: (i64, i64) = query_as(counts).fetch_one(&mut sql).await?;
+        assert_eq!(
+            stored, expected,
+            "rows and closed versions after `{statement}`"
+        );
+    }
+    let (current_real, closed_real): (bool, bool) = query_as(AssertSqlSafe(format!(
+        "SELECT (SELECT coalesce(bool_and(valid_from {recent}), false) FROM fixture.connection), \
                 (SELECT coalesce(bool_and(valid_from {recent} AND valid_to {recent}), true) FROM fixture.connection_history)"
     )))
     .fetch_one(&mut sql)
     .await?;
-    assert_eq!(rows, 1, "the row of the first insert is there");
     assert!(
         current_real,
         "no current row starts in the past: valid_from is the database's, not the caller's"
     );
     assert!(closed_real, "no closed version starts or ends in the past");
-    Ok(())
-}
-
-#[sqlx::test(migrations = false)]
-async fn application_login_owns_nothing(superuser: PgPool) -> TestResult {
-    let store = Store::create(&superuser, "owns").await?;
-    fixture_table(&store.database).await?;
-    let (owner, app) = (&store.database.owner, &store.database.app);
-    let mut sql = store.sql().await?;
-
-    let functions: Vec<(String, String, bool, String, bool, bool)> =
-        query_as(FUNCTIONS).bind(app).fetch_all(&mut sql).await?;
-    let definers: Vec<_> = functions.iter().filter(|function| function.2).collect();
-    assert!(
-        definers
-            .iter()
-            .any(|function| function.0.starts_with("evidence.append(")),
-        "evidence.append is SECURITY DEFINER: {functions:?}"
-    );
-    for (signature, function_owner, ..) in &functions {
-        assert_eq!(
-            function_owner, owner,
-            "{signature} belongs to the owner login"
-        );
-    }
-    // A function that runs with the owner's rights is closed to PUBLIC and fixes its search path.
-    for (signature, _, _, settings, public, _) in definers.iter().copied() {
-        assert!(!public, "PUBLIC must not have EXECUTE on {signature}");
-        assert!(
-            settings.contains("search_path="),
-            "{signature} sets search_path: {settings}"
-        );
-    }
-    // Of the functions that run with the owner's rights, the application login may call one.
-    let callable: Vec<&str> = definers
-        .iter()
-        .filter(|function| function.5)
-        .map(|function| function.0.split('(').next().unwrap_or_default())
-        .collect();
-    assert_eq!(callable, ["evidence.append"]);
-
-    let owned: Vec<String> = query_scalar(OWNED).bind(app).fetch_all(&mut sql).await?;
-    assert_eq!(
-        owned,
-        Vec::<String>::new(),
-        "the application login owns nothing"
-    );
-    let schema_owner: String = query_scalar(
-        "SELECT pg_get_userbyid(nspowner)::text FROM pg_namespace WHERE nspname = 'evidence'",
-    )
-    .fetch_one(&mut sql)
-    .await?;
-    assert_eq!(
-        &schema_owner, owner,
-        "the owner login owns the evidence schema"
-    );
     Ok(())
 }

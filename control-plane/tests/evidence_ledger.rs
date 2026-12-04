@@ -7,7 +7,7 @@ mod blackbox;
 use blackbox::{
     TestResult,
     database::Store,
-    evidence::{Entry, append, assert_one_chain, entries},
+    evidence::{Entry, append, assert_one_chain, assert_time_follows_seq, entries},
 };
 use serde_json::json;
 use sqlx::{AssertSqlSafe, Connection, PgPool, query, query_as, query_scalar, types::Uuid};
@@ -162,6 +162,7 @@ async fn concurrent_appends_form_one_chain(superuser: PgPool) -> TestResult {
     let stored = entries(&mut sql).await?;
     assert_eq!(stored.len(), WORKERS * APPENDS_PER_WORKER);
     assert_one_chain(&stored);
+    assert_time_follows_seq(&mut sql).await?;
     for worker in 0..WORKERS {
         let expected: Vec<String> = (0..APPENDS_PER_WORKER)
             .map(|number| format!("worker:{worker}:{number}"))

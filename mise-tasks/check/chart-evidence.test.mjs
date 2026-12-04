@@ -43,7 +43,7 @@ test('object store admits only Armoury binaries on 8333', () => {
 		const others = [controlPlane(docs), migrationJob(docs), agent(docs), ...ofKind(docs, 'StatefulSet').filter((doc) => doc !== seaweedfs)];
 		for (const workload of others) assert.ok(!selects(policy.spec.podSelector, podLabels(workload)), `${mode}: the policy does not select the ${workload.metadata.name} Pods`);
 
-		// One rule: Pods of this namespace that run the `armoury` binary, on the S3 port.
+		// One rule: the Pods of this namespace that use the object store, on the S3 port.
 		const rule = only(policy.spec.ingress, `${mode}: ingress rule`);
 		assert.deepEqual(ports(rule), ['TCP/8333'], `${mode}: only the S3 port`);
 		assert.ok(rule.from?.length > 0, `${mode}: the rule names its sources`);
@@ -84,6 +84,8 @@ test('maintenance CronJob runs daily as the owner login', () => {
 		assert.match(cron.spec.schedule, /^(@daily|[0-5]?\d ([01]?\d|2[0-3]) \* \* \*)$/, `${mode}: one run each day`);
 		assert.equal(cron.metadata.annotations?.['helm.sh/hook'], undefined, `${mode}: the CronJob is not a hook`);
 		assert.equal(cron.spec.concurrencyPolicy, 'Forbid', `${mode}: one maintenance run at a time`);
+		// A run that hangs would block every later run, and the partitions would run out.
+		assert.ok(cron.spec.jobTemplate.spec.activeDeadlineSeconds > 0, `${mode}: a run has a deadline`);
 
 		const container = armouryContainer(cron);
 		assert.deepEqual([...(container.command ?? []), ...(container.args ?? [])].filter((word) => !word.includes('/')), ['maintain'], `${mode}: it runs armoury maintain`);
@@ -153,6 +155,9 @@ test('an external database has a budget and no Kubernetes right', () => {
 
 	const budgeted = render('--values', EXTERNAL_VALUES, '--set', 'global.postgres.external.budget=200Gi').docs;
 	assert.equal(environment(budgeted, armouryContainer(controlPlane(budgeted))).get('ARMOURY_DB_BUDGET'), '200Gi');
+	// A whole number from a values file is a float in Helm; `parse_quantity` reads this form (its unit test).
+	const inBytes = render('--values', EXTERNAL_VALUES, '--set-json', 'global.postgres.external.budget=214748364800').docs;
+	assert.equal(environment(inBytes, armouryContainer(controlPlane(inBytes))).get('ARMOURY_DB_BUDGET'), '2.147483648e+11');
 });
 
 test('README lists the open SeaweedFS ports, the CNI need and the storage health values', () => {

@@ -509,6 +509,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: medium
 - Detail: 11 chart test helpers (`chart-external.test.mjs:12-38`); Rust `plane`, `not_ready_message` and three hand-written HTTP request parsers (`tests/oidc.rs:25`, `tests/oidc_callback.rs:22`, `tests/blackbox/idp.rs:320`, `s3_stub.rs:70`, `blob/mod.rs:243`); mise-tasks `fixture`, `shimBin`, `escapeRegExp`. Each has passed its third use: give it a named home when a change next touches it.
 - Progress (Story 2.1 Build, 2026-12-04): the chart render helpers live in `mise-tasks/check/chart-render.mjs`, which `chart.test.mjs`, `chart-external.test.mjs` and `chart-evidence.test.mjs` import; `blob/tests.rs` shares its `listen` stub with `blob/content.rs`. Still open: the Rust HTTP request parsers (`tests/oidc.rs`, `tests/oidc_callback.rs`, `tests/blackbox/idp.rs`, `s3_stub.rs`) and the mise-tasks `fixture`, `shimBin` and `escapeRegExp` helpers.
+- Progress (Story 2.1 code review, 2026-12-04): the SQLSTATE helper of the database tests has one home (`tests/blackbox/database.rs::sqlstate`). Still open, found by the review: `chart-external.test.mjs:8-22` keeps its own `armoury`, `controlPlane`, `migrationJob` and `environment`, which differ from the shared ones, and `egressPolicies` is written in `chart.test.mjs`, `chart-external.test.mjs` and inline in `chart-evidence.test.mjs`; the "recent time" window is written in three evidence tests.
 
 ## DW-60: Six hand-written files between 400 and 500 lines
 
@@ -527,6 +528,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: low
 - Detail: three error-handling exceptions (`health/mod.rs:41` returns `String`, `auth/oidc/mod.rs:172` returns `&'static str`, a second plain enum in `postgres/mod.rs:131`); VAL-n test names in 18 files (`tests/val_3_age.rs`); two cookie naming conventions (`auth/session.rs:9`, `auth/oidc/mod.rs:21`); the two web guard scanners copy their file walker (`guards.ts:224-236`, `copy-guard.ts:199-211`).
 - Progress (Story 2.1 Build, 2026-12-04): `health` has its `thiserror` enum (`readyz` messages unchanged); `SchemaVersionError` is now `postgres::Error::{NotMigrated, Unavailable}`; the VAL names are gone from `tests/migrate.rs`, `tests/queue.rs` and `chart.test.mjs`. Still open: `auth/oidc/mod.rs:172` (`&'static str`), VAL names in the files that this story did not touch, the two cookie naming conventions and the copied web file walker; the spec moves the last two to another owner at close.
+- Progress (Story 2.1 code review, 2026-12-04): the `val` database labels are gone from `tests/migrate.rs`. New, found by the review: the environment reader `optional()` has a third copy (`blob/mod.rs:216`, `postgres/mod.rs:153`, `health/storage.rs:236`); its named home needs a decision, because the project has no settings capability.
 
 ## DW-62: The palette and keymap are role-blind
 
@@ -575,6 +577,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Epic 1 retrospective, findings D1, D2, D4 (2026-12-04)
 - Severity: medium
 - Detail: Daniel (2026-12-04) moved these `epics.md` fixes to the Correct Course for the rest of AI-5: Story 1.1 gate wording after SD-17, SD-18 and SD-21 (`epics.md:352-355,376-380`), with a `spec-1-1` Change Log line (D1); the epic intro "one `helm install`" holds only with image refs set until Epic 10 publishes digests (`epics.md:290,335`, D2); Home setup actions moved to 2.2/3.2, the dropped tabbed detail column, contrast floor 4.9 vs 4.86, "Back link" is a button, "users/roles view" is the auth configuration only (`epics.md:290,532,538,548,592-594`, D4).
+- Also (Story 2.1 code review, 2026-12-04): Story 2.1 AC 4 says that the history coverage test runs "in `mise run check`" (`epics.md:681`). Since SD-18 the database tests run in `mise run check:test-db` and in CI `ci-gate`. The Story 2.1 spec cites SD-21 for this; the decision is SD-18.
 
 ## DW-68: No check fails when the `ci.yml` `concurrency` group changes
 
@@ -631,6 +634,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.1, Build review (2026-12-04)
 - Severity: low
 - Detail: `control-plane/tests/evidence_coverage.rs::no_credential_reaches_ledger_or_history` builds its own fixture table, because no product connection type exists yet. It proves that `evidence.append` and the history trigger store only what they get, not that a real connection type keeps its secret out. Story 2.2 adds its first real connection type to this test and checks its ledger entries and history for the secret.
+- Also (Story 2.1 code review, 2026-12-04): the acceptance auditor confirmed that the test cannot fail from a product change yet. The Story 2.2 ACs in `epics.md` do not carry this proof, so this entry is its only tracker: make it a named task in the Story 2.2 plan.
 
 ## DW-75: AGENTS.md does not list object-store.spec.ts as a destructive e2e spec
 
@@ -639,3 +643,28 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.1, Build review (2026-12-04)
 - Severity: low
 - Detail: The `web/e2e/` line in `AGENTS.md` says that durability and airgap are destructive and run in `ci:e2e` only. `object-store.spec.ts` (Story 2.1) also creates a probe Pod and runs in `ci:e2e` only. Agent-context edits go through this ledger, so the line changes at the story close.
+- Also (Story 2.1 code review, 2026-12-04): two reviewers reported the same line; no change in the review, because the entry already owns it.
+
+## DW-76: Ledger verification reads the ledger three times and queues its callers
+
+- Status: open
+- Owner: Story 2.13
+- Source: Story 2.1, code review (2026-12-04)
+- Severity: low
+- Detail: `control-plane/src/evidence/verify.rs` reads every entry in pages, then runs a window count over the whole ledger for stray `seq` values (a full sort) and a `count(*)`. Each call holds one pooled connection and a `REPEATABLE READ` snapshot. A semaphore runs one verification at a time, but the waiters have no limit, and every signed-in user may call the endpoint. A page key of `(seq, id)` from the lowest `seq` would find the stray rows and the count in the one pass; `try_acquire` with a "busy" answer would limit the queue. Story 2.13 (scale anchor) measures the verification on a large ledger and decides.
+
+## DW-77: Limits of `evidence.enable_history` for later evidence tables
+
+- Status: open
+- Owner: Story 2.2
+- Source: Story 2.1, code review (2026-12-04)
+- Severity: low
+- Detail: Three limits of the history pattern (`migrations/0007_evidence_hardening.sql:18-47,82-109`), none met by a table today. (1) A stored generated column: `NEW` holds no value for it in a `BEFORE` trigger, so `NEW::text` never equals `OLD::text` and every write that changes nothing makes a new version (against rule 1). (2) A partitioned target: the row trigger runs with the partition's name and looks for `<partition>_history`, so the first change fails. (3) Cost: the trigger reads `pg_attribute` and plans one dynamic `INSERT` for each changed row; measure a bulk update before a hot table (findings, Story 2.4) uses it, and consider a statement trigger with a transition table. The first story that calls `enable_history` checks its table against (1) and (2), or adds a refusal to `enable_history`. The missing index is DW-73.
+
+## DW-78: Evidence migrations 0004 to 0008 keep replaced definitions
+
+- Status: open
+- Owner: Daniel (decision before `main` moves at the end of Epic 2)
+- Source: Story 2.1, code review (2026-12-04)
+- Severity: low
+- Detail: Decision needed, deferred by the unattended rule (the reviewer gave no recommended fix). Migration 0007 replaces `write_history`, `refuse_truncate`, `ensure_partitions` and `enable_history` of 0005, and 0008 replaces `ensure_partitions` again. The NOTE in `0004_evidence_ledger.sql:12` says that the per-schema default revoke keeps later functions closed; 0007 says that it has no effect. No release holds these migrations yet (`main` is at Epic 1). Option A: keep the forward-only files (the Build decision; no reset). Option B: fold 0007 and 0008 into 0004 and 0005 before `main` moves; this needs a reset of each database that applied them (the `mise run dev` namespace), because sqlx refuses a changed applied migration.

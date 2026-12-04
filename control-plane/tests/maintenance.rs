@@ -15,7 +15,7 @@ use blackbox::{
     },
 };
 use serde_json::json;
-use sqlx::{PgPool, query, query_as};
+use sqlx::{Connection, PgPool, query, query_as, query_scalar};
 
 const RUN_LIMIT: Duration = Duration::from_secs(120);
 /// The partition key of the table `$1`: strategy, column, and whether there is no default partition.
@@ -23,6 +23,10 @@ const PARTITION_KEY: &str = "SELECT p.partstrat::text, a.attname::text, p.partde
      FROM pg_partitioned_table p \
      JOIN pg_attribute a ON a.attrelid = p.partrelid AND a.attnum = p.partattrs[0] \
      WHERE p.partrelid = $1::regclass AND p.partnatts = 1";
+const UPKEEP: &str = "SELECT evidence.ensure_partitions(3)";
+/// Sessions of this database that wait for an advisory lock.
+const LOCK_WAITERS: &str = "SELECT count(*) FROM pg_locks l JOIN pg_database d ON d.oid = l.database \
+     WHERE l.locktype = 'advisory' AND NOT l.granted AND d.datname = current_database()";
 /// No object store listens here: `maintain` must not need one.
 const NO_OBJECT_STORE: &str = "http://127.0.0.1:9";
 
@@ -68,6 +72,11 @@ async fn maintain_restores_partitions_three_months_ahead(superuser: PgPool) -> T
         assert!(
             covered.starts_with(&[0, 1, 2, 3]),
             "{table} has three months ahead again: {covered:?}"
+        );
+        assert_eq!(
+            odd_partitions(&mut sql, table).await?,
+            Vec::<String>::new(),
+            "{table}: every partition is one calendar month (UTC)"
         );
         names.push(partitions(&mut sql, table).await?);
     }
@@ -128,5 +137,39 @@ async fn ledger_has_one_partition_per_month_and_a_missing_month_fails_loudly(
     let stored = entries(&mut sql).await?;
     assert_one_chain(&stored);
     assert_eq!(stored.len(), 1);
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
+async fn overlapping_partition_upkeep_runs_one_after_the_other(superuser: PgPool) -> TestResult {
+    let store = Store::create(&superuser, "upkeep").await?;
+    let mut sql = store.sql().await?;
+    let dropped = drop_months(&mut sql, LEDGER, 1).await?;
+
+    // The first run (`armoury migrate`) has not committed when the second (the CronJob) starts.
+    let mut first = store.database.owner().await?;
+    let mut open = first.begin().await?;
+    let created: i32 = query_scalar(UPKEEP).fetch_one(&mut *open).await?;
+    assert!(
+        usize::try_from(created)? >= dropped.len(),
+        "created {created}"
+    );
+    let mut second = store.database.owner().await?;
+    let waiting =
+        tokio::spawn(async move { query_scalar::<_, i32>(UPKEEP).fetch_one(&mut second).await });
+    // Without the upkeep lock the second run would not see the new partitions and would fail.
+    let mut waiters = 0_i64;
+    for _ in 0..200 {
+        waiters = query_scalar(LOCK_WAITERS).fetch_one(&mut sql).await?;
+        if waiters == 1 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(waiters, 1, "the second run waits for the upkeep lock");
+    open.commit().await?;
+    assert_eq!(waiting.await??, 0, "the second run finds every partition");
+    let covered = months_covered(&mut sql, LEDGER).await?;
+    assert!(covered.starts_with(&[0, 1, 2, 3]), "{covered:?}");
     Ok(())
 }

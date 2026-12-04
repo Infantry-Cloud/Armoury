@@ -250,6 +250,8 @@ mod tests {
         assert_eq!(parse_quantity("1.5Ti"), Some(3 << 39));
         assert_eq!(parse_quantity("500M"), Some(500_000_000));
         assert_eq!(parse_quantity("1e9"), Some(1_000_000_000));
+        // Helm renders a whole number from a values file in this form (chart-evidence.test.mjs).
+        assert_eq!(parse_quantity("2.147483648e+11"), Some(200 << 30));
         for invalid in ["", "Gi", "64GB", "-1Gi", "0", "1.2.3", "100m", "1e"] {
             assert_eq!(parse_quantity(invalid), None, "{invalid:?}");
         }

@@ -107,7 +107,8 @@ fn check(entry: &StoredEntry, previous: Option<(i64, &[u8])>) -> Option<String> 
 }
 
 /// Recomputes the whole chain in one snapshot and reports the first entry that does not verify.
-/// ponytail: one pass over every entry; after the archive of Story 9.7 the chain needs an anchor.
+/// ponytail: reads every entry, then two more scans for stray rows and the count (DW-76); after
+/// the archive of Story 9.7 the chain needs an anchor (DW-72).
 pub async fn verify(pool: &PgPool) -> Result<Report, sqlx::Error> {
     let mut transaction = pool.begin().await?;
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
@@ -184,6 +185,16 @@ mod tests {
         };
         entry.hash = entry_hash(&entry, &entry.prev_hash).to_vec();
         entry
+    }
+
+    /// NOTE: a deployed ledger holds this format; `evidence.hash_field` in SQL gives the same value.
+    #[test]
+    fn the_hash_format_has_a_known_answer() {
+        let first = entry(1, GENESIS.to_vec());
+        assert_eq!(
+            hex::encode(&first.hash),
+            "1bc9b19a0881e7d186c78c3883edf71144356512e9445c20612e42f1a4e26526"
+        );
     }
 
     #[test]

@@ -113,3 +113,9 @@ password and the OIDC client secret for the control plane only (the pre-upgrade 
 {{- randAlphaNum (.length | default 32) -}}
 {{- end -}}
 {{- end -}}
+
+{{/* The Pods that use the object store (control plane, migration Job); the object store ingress policy admits
+only them, so the maintenance CronJob, which also runs the binary, does not get this label. */}}
+{{- define "armoury.objectStoreClientLabel" -}}
+armoury.infantry.cloud/object-store-client: "true"
+{{- end -}}

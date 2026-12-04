@@ -1,4 +1,4 @@
-{{- /* Egress of the control-plane and migration Job Pods: DNS, the database, the object store and
+{{- /* Egress of the control-plane, migration Job and maintenance CronJob Pods: DNS, the database, the object store and
 networkPolicy.extraEgress only (NFR4). An external endpoint gets a rule here only when it is an IPv4 address. */ -}}
 {{- if include "armoury.networkPolicyEnabled" . }}
 {{- $ipv4 := "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$" }}

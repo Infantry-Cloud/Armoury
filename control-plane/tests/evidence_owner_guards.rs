@@ -1,18 +1,39 @@
-//! Story 2.1 owner guard tests (`test-db` step; AC 1, AC 2): the triggers refuse changes even to the
-//! owner login, which holds every table right: it cannot change, delete or TRUNCATE evidence.
+//! Story 2.1 owner tests (`test-db` step; AC 1, AC 2): the owner login owns everything and the
+//! application login nothing, and the triggers refuse changes even to the owner, which holds every
+//! table right: it cannot change, delete or TRUNCATE evidence.
 
 mod blackbox;
 
 use blackbox::{
     TestResult,
-    database::Store,
+    database::{Store, sqlstate},
     evidence::{Entry, append, fixture_table},
 };
 use serde_json::json;
-use sqlx::{AssertSqlSafe, PgPool, query, query_as};
+use sqlx::{query, query_as, query_scalar};
+
+/// The `evidence` functions that the application login may call: the append and the health reads.
+const CALLABLE: [&str; 5] = [
+    "evidence.append",
+    "evidence.month_partitioned_tables",
+    "evidence.month_start",
+    "evidence.partition_covers",
+    "evidence.partition_runway",
+];
+/// Every function of the `evidence` schema: signature, owner, SECURITY DEFINER, its settings,
+/// EXECUTE for PUBLIC and EXECUTE for the role `$1`.
+const FUNCTIONS: &str = "SELECT p.oid::regprocedure::text, pg_get_userbyid(p.proowner)::text, p.prosecdef, \
+        coalesce(array_to_string(p.proconfig, ','), ''), \
+        has_function_privilege('public', p.oid, 'EXECUTE'), has_function_privilege($1, p.oid, 'EXECUTE') \
+     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'evidence' ORDER BY 1";
+/// Everything that the role `$1` owns.
+const OWNED: &str = "SELECT 'schema ' || nspname FROM pg_namespace WHERE pg_get_userbyid(nspowner) = $1 \
+     UNION ALL SELECT 'relation ' || oid::regclass::text FROM pg_class WHERE pg_get_userbyid(relowner) = $1 \
+     UNION ALL SELECT 'function ' || oid::regprocedure::text FROM pg_proc WHERE pg_get_userbyid(proowner) = $1 \
+     UNION ALL SELECT 'type ' || oid::regtype::text FROM pg_type WHERE pg_get_userbyid(typowner) = $1";
 
 #[sqlx::test(migrations = false)]
-async fn not_even_the_owner_changes_or_truncates_evidence(superuser: PgPool) -> TestResult {
+async fn not_even_the_owner_changes_or_truncates_evidence(superuser: sqlx::PgPool) -> TestResult {
     let store = Store::create(&superuser, "owner_guards").await?;
     fixture_table(&store.database).await?;
     let mut owner = store.database.owner().await?;
@@ -27,8 +48,16 @@ async fn not_even_the_owner_changes_or_truncates_evidence(superuser: PgPool) -> 
     query("UPDATE fixture.connection SET endpoint = 'https://mirror.example' WHERE id = 1")
         .execute(&mut owner)
         .await?;
+    // A month partition is a table with its own triggers: the guards hold there too.
+    let entry_month: String = query_scalar("SELECT tableoid::regclass::text FROM evidence.ledger")
+        .fetch_one(&mut owner)
+        .await?;
+    let version_month: String =
+        query_scalar("SELECT tableoid::regclass::text FROM fixture.connection_history")
+            .fetch_one(&mut owner)
+            .await?;
 
-    for statement in [
+    let mut statements: Vec<String> = [
         "UPDATE evidence.ledger SET actor = 'user:mallory'",
         "DELETE FROM evidence.ledger",
         "TRUNCATE evidence.ledger",
@@ -36,18 +65,21 @@ async fn not_even_the_owner_changes_or_truncates_evidence(superuser: PgPool) -> 
         "DELETE FROM fixture.connection_history",
         "TRUNCATE fixture.connection_history",
         "TRUNCATE fixture.connection",
-    ] {
-        let result = query(AssertSqlSafe(statement.to_owned()))
-            .execute(&mut owner)
-            .await;
-        let code = match &result {
-            Err(sqlx::Error::Database(error)) => error.code().map(|code| code.into_owned()),
-            _ => None,
-        };
+    ]
+    .map(str::to_owned)
+    .into();
+    for (month, column) in [(&entry_month, "actor"), (&version_month, "endpoint")] {
+        statements.extend([
+            format!("UPDATE {month} SET {column} = 'forged'"),
+            format!("DELETE FROM {month}"),
+            format!("TRUNCATE {month}"),
+        ]);
+    }
+    for statement in &statements {
         assert_eq!(
-            code.as_deref(),
+            sqlstate(&mut owner, statement).await?.as_deref(),
             Some("42501"),
-            "`{statement}` must be refused to the owner: {result:?}"
+            "`{statement}` must be refused to the owner"
         );
     }
 
@@ -62,6 +94,75 @@ async fn not_even_the_owner_changes_or_truncates_evidence(superuser: PgPool) -> 
         kept,
         (1, 1, 1),
         "the entry, the version and the row are unchanged"
+    );
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
+async fn application_login_owns_nothing(superuser: sqlx::PgPool) -> TestResult {
+    let store = Store::create(&superuser, "owns").await?;
+    fixture_table(&store.database).await?;
+    let (owner, app) = (&store.database.owner, &store.database.app);
+    let mut sql = store.sql().await?;
+
+    let functions: Vec<(String, String, bool, String, bool, bool)> =
+        query_as(FUNCTIONS).bind(app).fetch_all(&mut sql).await?;
+    let definers: Vec<_> = functions.iter().filter(|function| function.2).collect();
+    assert!(
+        definers
+            .iter()
+            .any(|function| function.0.starts_with("evidence.append(")),
+        "evidence.append is SECURITY DEFINER: {functions:?}"
+    );
+    for (signature, function_owner, ..) in &functions {
+        assert_eq!(
+            function_owner, owner,
+            "{signature} belongs to the owner login"
+        );
+    }
+    // A function that runs with the owner's rights is closed to PUBLIC and fixes its search path.
+    for (signature, _, _, settings, public, _) in definers.iter().copied() {
+        assert!(!public, "PUBLIC must not have EXECUTE on {signature}");
+        assert!(
+            settings.contains("search_path="),
+            "{signature} sets search_path: {settings}"
+        );
+    }
+    // Of the functions that run with the owner's rights, the application login may call one.
+    let name = |function: &(String, String, bool, String, bool, bool)| {
+        function.0.split('(').next().unwrap_or_default().to_owned()
+    };
+    let callable: Vec<String> = definers
+        .iter()
+        .filter(|function| function.5)
+        .map(|function| name(function))
+        .collect();
+    assert_eq!(callable, ["evidence.append"]);
+    // Every evidence function is closed to PUBLIC; `armoury migrate` opens the listed ones only.
+    for (signature, .., public, _) in &functions {
+        assert!(!public, "PUBLIC must not have EXECUTE on {signature}");
+    }
+    let granted: Vec<String> = functions
+        .iter()
+        .filter(|function| function.5)
+        .map(name)
+        .collect();
+    assert_eq!(granted, CALLABLE, "what the application login may call");
+
+    let owned: Vec<String> = query_scalar(OWNED).bind(app).fetch_all(&mut sql).await?;
+    assert_eq!(
+        owned,
+        Vec::<String>::new(),
+        "the application login owns nothing"
+    );
+    let schema_owner: String = query_scalar(
+        "SELECT pg_get_userbyid(nspowner)::text FROM pg_namespace WHERE nspname = 'evidence'",
+    )
+    .fetch_one(&mut sql)
+    .await?;
+    assert_eq!(
+        &schema_owner, owner,
+        "the owner login owns the evidence schema"
     );
     Ok(())
 }

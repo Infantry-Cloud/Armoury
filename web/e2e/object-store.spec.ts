@@ -17,9 +17,9 @@ import {
 } from './cluster';
 
 // Every port that `weed mini` 4.56 can listen on: S3, filer, WebDAV, master and volume, their gRPC
-// ports (+10000), the Iceberg and Lance catalogues, and the admin interface with its legacy port.
+// ports (+10000), the Iceberg and Lance catalogues, and the admin interface with its gRPC and legacy ports.
 const SEAWEEDFS_PORTS = [
-	8333, 8888, 7333, 9333, 9340, 18333, 18888, 19333, 19340, 8181, 9101, 12535, 23646
+	8333, 8888, 7333, 9333, 9340, 18333, 18888, 19333, 19340, 8181, 9101, 12535, 22535, 23646
 ];
 const CONNECT_SECONDS = 5;
 const PROBE_LABELS = { 'app.kubernetes.io/name': 'armoury-e2e-store-probe' };
@@ -125,7 +125,19 @@ test('a probe without control-plane labels cannot read a stored object', async (
 	expect(storeAddress, 'the SeaweedFS Pod has an address').not.toBe('');
 	// Control: the probe Pod has a working network, so `closed` comes from the policy.
 	const control = `${planeAddress}:8080`;
-	const service = `${statefulSet(SEAWEEDFS_IMAGE, 'SeaweedFS').metadata.name}:8333`;
+	// By address: a Service name that does not resolve in the probe Pod would also read `closed`.
+	const serviceName = statefulSet(SEAWEEDFS_IMAGE, 'SeaweedFS').metadata.name;
+	const serviceAddress = kubectl([
+		'get',
+		'service',
+		serviceName,
+		'-o',
+		'jsonpath={.spec.clusterIP}'
+	]);
+	expect(serviceAddress.trim(), 'the SeaweedFS Service has a cluster address').toMatch(
+		/^[0-9a-f.:]+$/
+	);
+	const service = `${serviceAddress.trim()}:8333`;
 	const blocked = [...SEAWEEDFS_PORTS.map((port) => `${storeAddress}:${port}`), service];
 	const results = await probe(image, [control, ...blocked]);
 	expect(results[control], `the probe Pod reaches the control plane (${control})`).toBe('open');
