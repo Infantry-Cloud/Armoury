@@ -2,13 +2,29 @@
 // Fork of pi-bmad-flow 0.1.6 (MIT); see ../../README.md for what changed.
 import process from "node:process";
 import { registerBmadCommands, readNextStep } from "./commands.ts";
+import { loadFlowConfig } from "./detector.ts";
 import { detectBmadInstall } from "./detector.ts";
+import type { Ctx } from "./host.ts";
 import type { Pi } from "./host.ts";
 import { readLoopState, stopLoop, writeLoopState } from "./loop.ts";
 import { applyPreset } from "./policy.ts";
+import { UNATTENDED } from "./router.ts";
 import { clearBmadUi, refreshBmadUi } from "./ui.ts";
 
 const MANUAL_REVIEW = /^\/skill:bmad-code-review\b/;
+const QUESTION_TOOL = /ask_user/i;
+const NUDGE = `${UNATTENDED} Do not wait for an answer: take the recommended option now, record it in the spec Change Log, and continue this stage until it is complete.`;
+
+/** True when this session runs an unattended loop stage. */
+function unattendedStage(cwd: string, ctx: Ctx): boolean {
+  const loop = readLoopState(cwd);
+  if (!loop.active || loop.sessionFile !== ctx.sessionManager.getSessionFile()) return false;
+  try {
+    return loadFlowConfig(cwd).unattended;
+  } catch {
+    return false;
+  }
+}
 
 export default function bmadOrchestrator(pi: Pi): void {
   const cwd = process.cwd();
@@ -29,6 +45,12 @@ export default function bmadOrchestrator(pi: Pi): void {
       await applyPreset(pi, ctx, cwd, "review");
     }
     return { action: "continue" };
+  });
+
+  // Daniel is asleep: a question would stall the loop until morning.
+  pi.on("tool_call", async (event, ctx) => {
+    if (!QUESTION_TOOL.test(event.toolName) || !unattendedStage(cwd, ctx)) return undefined;
+    return { block: true, reason: `${UNATTENDED} Do not ask: take the recommended option, record it in the spec Change Log, and continue.` };
   });
 
   pi.on("session_start", async (_event, ctx) => {
@@ -54,8 +76,19 @@ export default function bmadOrchestrator(pi: Pi): void {
     }
     refreshBmadUi(ctx, next.step, loop);
     const { step } = next;
-    // The same story and stage means that the stage is not complete: the agent waits for the user.
-    if (step.kind === "run" && step.story.key === loop.storyKey && step.stage === loop.stage) return;
+    // The same story and stage means that the stage is not complete: the agent waits for an answer.
+    if (step.kind === "run" && step.story.key === loop.storyKey && step.stage === loop.stage) {
+      if (!next.config.unattended) return;
+      const nudges = (loop.nudges ?? 0) + 1;
+      if (nudges > next.config.maxNudgesPerStage) {
+        refreshBmadUi(ctx, step, stopLoop(cwd));
+        ctx.ui.notify(`BMAD loop stopped: stage ${loop.stage} of story ${step.story.id} did not complete after ${next.config.maxNudgesPerStage} continue messages.`, "warning");
+        return;
+      }
+      writeLoopState(cwd, { ...loop, nudges });
+      pi.sendUserMessage(NUDGE);
+      return;
+    }
     pi.sendUserMessage("/bmad-loop", { expandPromptTemplates: true });
   });
 }

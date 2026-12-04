@@ -73,6 +73,9 @@ gets the review model too. For a personal override, write `.pi/bmad/model-policy
 | --- | --- |
 | `highRiskStories` | Story IDs that take the high-risk path. |
 | `maxLaunchesPerStory` | The maximum number of stage sessions for one story. |
+| `unattended` | `true`: each kickoff says "Unattended run" (story-lifecycle.md "Unattended loop"). The loop blocks `ask_user_question` and sends continue messages to a stage that waits. |
+| `maxNudgesPerStage` | The continue messages to one stage before the loop stops. |
+| `stopAtEpicEnd` | `true`: the loop stops when the next story is in another epic. |
 
 The loop state is in `.pi/bmad/loop-state.json` (not tracked).
 

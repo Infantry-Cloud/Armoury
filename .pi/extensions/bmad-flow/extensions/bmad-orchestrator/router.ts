@@ -1,5 +1,5 @@
 // Decides the next stage of the story lifecycle (_bmad/custom/story-lifecycle.md) from the story states.
-import type { NextStep, Stage, StoryState } from "./types.ts";
+import type { FlowConfig, NextStep, Stage, StoryState } from "./types.ts";
 
 const LIFECYCLE = "_bmad/custom/story-lifecycle.md";
 
@@ -27,11 +27,15 @@ function stageFor(story: StoryState): { stage: Stage; reason: string } | { stop:
   }
 }
 
-function promptFor(story: StoryState, stage: Stage): string {
-  const label = `BMAD loop, story ${story.id} (${story.key}), stage ${stage}.`;
+/** The kickoff line that tells every workflow to take the recommended option instead of waiting. */
+export const UNATTENDED = `Unattended run: follow ${LIFECYCLE} ("Unattended loop"): Daniel is asleep, so take the recommended option at every checkpoint, menu and question.`;
+
+function promptFor(story: StoryState, stage: Stage, config: FlowConfig): string {
+  const label = `BMAD loop, story ${story.id} (${story.key}), stage ${stage}.${config.unattended ? ` ${UNATTENDED}` : ""}`;
+  const approval = config.unattended ? "approve the plan under the unattended rule" : "Daniel approves the plan";
   switch (stage) {
     case "plan":
-      return `/skill:bmad-build Story ${story.id} (${story.key}) from sprint-status.yaml. ${label} This story is high risk (${LIFECYCLE}): after Daniel approves the plan, stop. The loop runs ATDD next.`;
+      return `/skill:bmad-build Story ${story.id} (${story.key}) from sprint-status.yaml. ${label} This story is high risk (${LIFECYCLE}): ${approval}, then stop. The loop runs ATDD next.`;
     case "atdd":
       return `/skill:bmad-testarch-atdd ${story.specPath} ${label} Stop when the failing acceptance tests are written. The loop resumes Build next.`;
     case "build": {
@@ -56,7 +60,7 @@ function promptFor(story: StoryState, stage: Stage): string {
   }
 }
 
-export function decideNextStep(stories: StoryState[]): NextStep {
+export function decideNextStep(stories: StoryState[], config: FlowConfig): NextStep {
   if (stories.length === 0) {
     return { kind: "stop", reason: "No sprint status with stories was found. Run bmad-sprint-planning first." };
   }
@@ -65,5 +69,5 @@ export function decideNextStep(stories: StoryState[]): NextStep {
 
   const decision = stageFor(story);
   if ("stop" in decision) return { kind: "stop", reason: decision.stop };
-  return { kind: "run", story, stage: decision.stage, reason: decision.reason, prompt: promptFor(story, decision.stage) };
+  return { kind: "run", story, stage: decision.stage, reason: decision.reason, prompt: promptFor(story, decision.stage, config) };
 }

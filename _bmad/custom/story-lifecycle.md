@@ -27,6 +27,24 @@ For a story that is not high risk, the Build review layers are the story's one c
 Daniel can ask for `bmad-code-review`, `bmad-testarch-test-review` or `bmad-testarch-trace` on any
 story.
 
+## Unattended loop
+
+When `.pi/extensions/bmad-flow/flow.json` has `"unattended": true`, the loop runs without Daniel
+until the end of the epic. Each kickoff message then says "Unattended run". This is Daniel's
+standing approval (2026-12-04), so in that session:
+
+- At every checkpoint, menu, HALT or question, take the recommended option. If no option is marked,
+  take the option that the workflow lists first. Plan approval at CHECKPOINT 1 is included.
+- Do not ask Daniel and do not wait. Record each such decision in the spec Change Log as
+  `Unattended: <decision>`.
+- A `decision-needed` review finding takes the recommended fix; if it has none, defer it to
+  `deferred-work.md`.
+- The rule never allows a skipped check, a weaker test, a push of `main`, or `done` on a red result.
+  When a stage cannot finish without breaking a check, stop the stage and report the blocker.
+
+The extension blocks `ask_user_question` in the loop session, sends up to `maxNudgesPerStage`
+continue messages to a stage that waits, and stops at the end of the epic.
+
 ## Epic end
 
 When the last story of an epic is `done`, push `develop` once more with the closure record, wait

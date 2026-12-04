@@ -45,8 +45,9 @@ Trivial one-liners need no test. Never delete a test to make it pass.
 The acceptance criteria in `epics.md` are the source of truth. Follow
 `_bmad/custom/story-lifecycle.md`: plan, build the code and its tests together, review, then done
 after a green CI `ci-gate`. High-risk stories add ATDD before the code and a fresh-session Code
-Review. Never invent an approval, weaken a test only to make it pass, or call a story done from
-Build alone. Change scope or a higher-level artifact through Correct Course.
+Review. Never invent an approval (Daniel's standing approval for an unattended loop run is the one
+exception: story-lifecycle.md "Unattended loop"), weaken a test only to make it pass, or call a
+story done from Build alone. Change scope or a higher-level artifact through Correct Course.
 
 ## Linear project workflow
 

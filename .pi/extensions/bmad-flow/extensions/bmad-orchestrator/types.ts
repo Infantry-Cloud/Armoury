@@ -29,11 +29,18 @@ export interface FlowConfig {
   /** Story IDs such as "1.3" that take the high-risk path of story-lifecycle.md. */
   highRiskStories: string[];
   maxLaunchesPerStory: number;
+  /** Daniel's standing approval: every checkpoint takes the recommended option (story-lifecycle.md). */
+  unattended: boolean;
+  /** Continue messages to one stage session before the loop stops. */
+  maxNudgesPerStage: number;
+  /** Stop when the next story belongs to another epic. */
+  stopAtEpicEnd: boolean;
 }
 
 export interface StoryState {
   key: string;
   id: string;
+  epic: string;
   sprintStatus: string;
   /** Project-relative path of the Build spec, whether or not the file exists. */
   specPath: string;
@@ -55,5 +62,6 @@ export interface LoopState {
   sessionFile?: string;
   kickoffPending?: boolean;
   launches: number;
+  nudges?: number;
   updatedAt: string;
 }

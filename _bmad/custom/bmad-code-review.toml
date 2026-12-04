@@ -14,6 +14,7 @@ activation_steps_prepend = [
 ]
 
 activation_steps_append = [
+  "UNATTENDED (team policy). When the kickoff message says 'Unattended run', follow story-lifecycle.md 'Unattended loop': take the recommended option at every checkpoint, menu, HALT and question, record it, and do not wait for Daniel.",
   "Register Linear reconciliation once the reviewed story and diff exist. Remote Done and checked tasks are not review evidence.",
   "When Step 1 identifies a story, set `spec_file` to its Build spec (`{implementation_artifacts}/spec-<story_key>.md`), and review in full mode against the acceptance criteria in that spec and the artifacts it references. Check each criterion for an implementation and for a test that would fail if the behaviour broke.",
   "Run `mise run check` yourself after the last review patch and report the actual result. Read the CI result for the pushed commit through the GitHub Actions MCP when one exists. Record the findings under `### Review Findings` in the spec; do not write an evidence ledger.",

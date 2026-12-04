@@ -35,7 +35,7 @@ export function stopLoop(cwd: string): LoopState {
  */
 export async function launchStage(ctx: CommandCtx, cwd: string, step: Extract<NextStep, { kind: "run" }>, launches: number): Promise<void> {
   await ctx.waitForIdle();
-  const pending = { active: true, storyKey: step.story.key, stage: step.stage, kickoffPending: true, launches };
+  const pending = { active: true, storyKey: step.story.key, stage: step.stage, kickoffPending: true, launches, nudges: 0 };
   writeLoopState(cwd, pending);
 
   const result = await ctx.newSession({

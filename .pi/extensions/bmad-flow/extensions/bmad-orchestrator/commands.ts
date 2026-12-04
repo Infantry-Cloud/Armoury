@@ -15,7 +15,7 @@ export function readNextStep(cwd: string, ctx: Ctx): { step: NextStep; config: F
   }
   try {
     const config = loadFlowConfig(cwd);
-    return { step: decideNextStep(detectStoryStates(cwd, config)), config };
+    return { step: decideNextStep(detectStoryStates(cwd, config), config), config };
   } catch (error) {
     ctx.ui.notify(`BMAD loop: ${error instanceof Error ? error.message : String(error)}`, "error");
     return undefined;
@@ -74,6 +74,12 @@ export function registerBmadCommands(pi: Pi, cwd: string): void {
       }
 
       const prior = readLoopState(cwd);
+      const priorEpic = prior.storyKey?.match(/^(\d+)-/)?.[1];
+      if (config.stopAtEpicEnd && prior.active && priorEpic && priorEpic !== step.story.epic) {
+        refreshBmadUi(ctx, step, stopLoop(cwd));
+        ctx.ui.notify(`BMAD loop stopped: epic ${priorEpic} is complete. Move main (jj-vcs.md "Epic end"), then run /bmad-loop for epic ${step.story.epic}.`, "info");
+        return;
+      }
       const launches = prior.storyKey === step.story.key ? prior.launches + 1 : 1;
       if (launches > config.maxLaunchesPerStory) {
         refreshBmadUi(ctx, step, stopLoop(cwd));

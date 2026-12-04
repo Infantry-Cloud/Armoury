@@ -21,12 +21,12 @@ function write(root, path, text) {
 	writeFileSync(join(root, path), text);
 }
 
-// A project with the given sprint statuses, spec frontmatter per story, and ATDD checklists.
-function project(t, { stories, specs = {}, atdd = [] }) {
+// A project with the given sprint statuses, spec frontmatter per story, ATDD checklists and flow settings.
+function project(t, { stories, specs = {}, atdd = [], flow = {} }) {
 	const root = mkdtempSync(join(tmpdir(), 'bmad-flow-'));
 	t.after(() => rmSync(root, { recursive: true, force: true }));
 	write(root, '_bmad/_config/manifest.yaml', 'modules: []\n');
-	write(root, '.pi/extensions/bmad-flow/flow.json', JSON.stringify({ highRiskStories: ['1.3'] }));
+	write(root, '.pi/extensions/bmad-flow/flow.json', JSON.stringify({ highRiskStories: ['1.3'], ...flow }));
 	const lines = Object.entries(stories).map(([key, status]) => `  ${key}: ${status}`);
 	write(root, `${SPEC_DIR}/sprint-status.yaml`, `story_location: ${SPEC_DIR}\ndevelopment_status:\n  epic-1: in-progress\n${lines.join('\n')}\n`);
 	for (const [key, fields] of Object.entries(specs)) spec(root, key, fields);
@@ -41,7 +41,7 @@ function spec(root, key, fields) {
 
 function next(root) {
 	const config = loadFlowConfig(root);
-	return decideNextStep(detectStoryStates(root, config));
+	return decideNextStep(detectStoryStates(root, config), config);
 }
 
 test('the router picks the lifecycle stage and its skill from the sprint status and the spec', (t) => {
@@ -118,7 +118,7 @@ test('the loop starts Code Review with the review model, waits while the stage i
 	await pi.commands['bmad-loop']('', stubCtx('main', { nextFile: 'stage-1', kickoffs }));
 	assert.ok(kickoffs[0][0].startsWith('/skill:bmad-code-review'), kickoffs[0][0]);
 	assert.deepEqual(kickoffs[0][1], { expandPromptTemplates: true }, 'the skill command is expanded');
-	assert.deepEqual({ ...state(), updatedAt: '' }, { active: true, storyKey: RISKY, stage: 'review', kickoffPending: true, launches: 1, sessionFile: 'stage-1', updatedAt: '' });
+	assert.deepEqual({ ...state(), updatedAt: '' }, { active: true, storyKey: RISKY, stage: 'review', kickoffPending: true, launches: 1, nudges: 0, sessionFile: 'stage-1', updatedAt: '' });
 
 	// The kickoff message in the stage session sets the review model; a subagent's message does not.
 	await pi.handlers.input({ source: 'extension', text: kickoffs[0][0] }, stubCtx('child'));
@@ -164,4 +164,47 @@ test('a Code Review that the user starts by hand gets the review model, and a mi
 	assert.deepEqual(pi.models, ['anthropic/claude-fable-5-2'], 'no second model change');
 	assert.deepEqual(notes.map(([level]) => level), ['warning']);
 	assert.match(notes[0][1], /claude-fable-5-2 is not available/);
+});
+
+test('an unattended loop blocks questions, sends continue messages, and stops at the end of the epic', async (t) => {
+	const other = '2-1-ledger';
+	const root = project(t, {
+		stories: { [NORMAL]: 'review', [other]: 'backlog' },
+		specs: { [NORMAL]: { status: 'done' } },
+		flow: { unattended: true, maxNudgesPerStage: 2 },
+	});
+	const state = () => JSON.parse(readFileSync(join(root, '.pi/bmad/loop-state.json'), 'utf8'));
+	const origin = process.cwd();
+	process.chdir(root);
+	t.after(() => process.chdir(origin));
+	const pi = stubPi();
+	extension(pi);
+	const kickoffs = [];
+	const notes = [];
+
+	await pi.commands['bmad-loop']('', stubCtx('main', { nextFile: 'stage-1', kickoffs }));
+	assert.match(kickoffs[0][0], /Unattended run: follow _bmad\/custom\/story-lifecycle\.md \("Unattended loop"\)/);
+
+	await pi.handlers.input({ source: 'extension', text: kickoffs[0][0] }, stubCtx('stage-1'));
+
+	// A question in the stage session is refused with the rule; other tools and other sessions pass.
+	const blocked = await pi.handlers.tool_call({ toolName: 'ask_user_question' }, stubCtx('stage-1'));
+	assert.deepEqual([blocked?.block, /take the recommended option/.test(blocked?.reason)], [true, true]);
+	assert.equal(await pi.handlers.tool_call({ toolName: 'edit' }, stubCtx('stage-1')), undefined);
+	assert.equal(await pi.handlers.tool_call({ toolName: 'ask_user_question' }, stubCtx('main')), undefined);
+
+	// The stage waits: two continue messages, then the loop stops.
+	await pi.handlers.agent_settled({}, stubCtx('stage-1'));
+	await pi.handlers.agent_settled({}, stubCtx('stage-1'));
+	assert.deepEqual(pi.sent.map(([text]) => /take the recommended option now/.test(text)), [true, true]);
+	await pi.handlers.agent_settled({}, stubCtx('stage-1', { notes }));
+	assert.deepEqual([pi.sent.length, state().active], [2, false]);
+	assert.match(notes.at(-1)[1], /did not complete after 2 continue messages/);
+
+	// After the last story of epic 1 closes, the next story is in epic 2: the loop stops.
+	await pi.commands['bmad-loop']('', stubCtx('main', { nextFile: 'stage-2', kickoffs }));
+	write(root, `${SPEC_DIR}/sprint-status.yaml`, `story_location: ${SPEC_DIR}\ndevelopment_status:\n  ${NORMAL}: done\n  ${other}: backlog\n`);
+	await pi.commands['bmad-loop']('', stubCtx('stage-2', { nextFile: 'stage-3', kickoffs, notes }));
+	assert.deepEqual([kickoffs.length, state().active], [2, false]);
+	assert.match(notes.at(-1)[1], /epic 1 is complete/);
 });

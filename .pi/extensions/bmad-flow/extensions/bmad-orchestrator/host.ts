@@ -40,6 +40,10 @@ export interface Pi {
   on(event: "input", handler: (event: InputEvent, ctx: Ctx) => Promise<{ action: "continue" }>): void;
   on(event: "session_start", handler: (event: unknown, ctx: Ctx) => Promise<void>): void;
   on(event: "agent_settled", handler: (event: { aborted?: boolean }, ctx: Ctx) => Promise<void>): void;
+  on(
+    event: "tool_call",
+    handler: (event: { toolName: string }, ctx: Ctx) => Promise<{ block: true; reason: string } | undefined>,
+  ): void;
   registerCommand(
     name: string,
     options: { description: string; handler: (args: string, ctx: CommandCtx) => Promise<void> },

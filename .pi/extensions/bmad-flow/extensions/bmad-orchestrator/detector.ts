@@ -7,6 +7,9 @@ import type { BmadInstallState, BmadPaths, FlowConfig, StoryState } from "./type
 const DEFAULT_CONFIG: FlowConfig = {
   highRiskStories: [],
   maxLaunchesPerStory: 12,
+  unattended: false,
+  maxNudgesPerStage: 3,
+  stopAtEpicEnd: true,
 };
 
 export function getBmadPaths(cwd: string): BmadPaths {
@@ -80,6 +83,7 @@ export function detectStoryStates(cwd: string, config: FlowConfig): StoryState[]
     return {
       key,
       id,
+      epic: id.split(".")[0],
       sprintStatus: sprint.developmentStatus[key],
       specPath: relative(cwd, specFile),
       specStatus: existsSync(specFile) ? (fields.status ?? "draft") : undefined,
