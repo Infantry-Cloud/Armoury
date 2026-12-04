@@ -50,7 +50,7 @@ function promptFor(story: StoryState, stage: Stage, config: FlowConfig): string 
       return [
         `${label} Close the story.`,
         `Read ${LIFECYCLE} (step 5 and "Epic end") and _bmad/custom/jj-vcs.md ("Pushing") completely, then follow them:`,
-        "1. Run `mise run check` on the final patch and read the result.",
+        "1. Run `mise run check` on the final patch and read the result. Confirm that the `mise run dev` deployment serves the final patch, then run `mise run e2e` against it (story-lifecycle.md \"Dev environment\"). If `localhost:8080/readyz` does not answer 200, stop and report it.",
         "2. Push the story as those rules say.",
         "3. Read the `ci-gate` result for the pushed commit through the GitHub Actions MCP. Wait until the run is complete.",
         `4. When \`ci-gate\` is green, set the story to \`done\` in sprint-status.yaml and in Linear, with its activity note (_bmad/custom/linear-workflow.md). Record the CI run in ${story.specPath}.`,

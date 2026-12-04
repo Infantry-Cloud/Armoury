@@ -71,6 +71,7 @@ test('the router picks the lifecycle stage and its skill from the sprint status 
 		assert.ok(step.prompt.startsWith(prompt), `${stage}: ${step.prompt}`);
 	}
 	const close = next(project(t, { stories: { [NORMAL]: 'review' }, specs: { [NORMAL]: { status: 'done' } } }));
+	assert.match(close.prompt, /^1\. .*run `mise run e2e` against it .*readyz/m, 'the close stage checks the dev deployment before the push');
 	assert.match(close.prompt, /^5\. Run `mise run clean`/m, 'the close stage keeps only the latest build');
 	assert.equal(next(project(t, { stories: { [NORMAL]: 'done' } })).kind, 'stop');
 	assert.match(next(project(t, { stories: { [NORMAL]: 'review' }, specs: { [NORMAL]: { status: 'odd' } } })).reason, /unknown spec status 'odd'/);

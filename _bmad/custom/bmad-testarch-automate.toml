@@ -5,11 +5,12 @@
 persistent_facts = [
   "file:{project-root}/project-context.md",
   "Before any version-control command, stage write or closure recommendation, read {project-root}/_bmad/custom/jj-vcs.md completely; defer until work needs it.",
-  "Before story planning, ATDD, implementation, review or closure, read {project-root}/_bmad/custom/story-lifecycle.md completely; defer until a story is in scope.",
+  "Before story planning, ATDD, implementation, review or closure, read {project-root}/_bmad/custom/story-lifecycle.md completely; defer until a story is in scope. Before any code, test or review work, also outside a story, read its 'Dev environment' section and follow it.",
   "Before Linear kickoff, activation, publication, status changes or reconciliation, read {project-root}/_bmad/custom/linear-workflow.md completely; defer until the project and target are known.",
 ]
 
 activation_steps_append = [
+  "DEV ENVIRONMENT (team policy; story-lifecycle.md 'Dev environment'). Use the `mise run dev` deployment on `localhost:8080`: confirm that it serves the code under test, then exercise the changed flows there (API calls, the UI, `mise run e2e`) and record what you saw. If `/readyz` does not answer 200, stop and report it; never claim a check that did not run.",
   "REVIEW MODEL (team policy). This workflow runs on `anthropic/claude-fable-5-2`. Launch every subagent of this workflow with that model (the `model` parameter of the subagent tool). If that model is not available, say so and use the session model.",
   "Register Linear Activation once the automation scope and target are known; no new scope or task is approved by a tracker comment alone.",
   "Expand only material coverage gaps justified by a story's acceptance criteria, regression risk or a discovered blind spot. Prefer the cheapest level that can fail and keep the project's test conventions.",

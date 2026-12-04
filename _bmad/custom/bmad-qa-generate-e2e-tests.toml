@@ -4,11 +4,12 @@
 persistent_facts = [
   "file:{project-root}/project-context.md",
   "Before any version-control command, stage write or closure recommendation, read {project-root}/_bmad/custom/jj-vcs.md completely; defer until work needs it.",
-  "Before story planning, ATDD, implementation, review or closure, read {project-root}/_bmad/custom/story-lifecycle.md completely; defer until a story is in scope.",
+  "Before story planning, ATDD, implementation, review or closure, read {project-root}/_bmad/custom/story-lifecycle.md completely; defer until a story is in scope. Before any code, test or review work, also outside a story, read its 'Dev environment' section and follow it.",
   "Before Linear kickoff, activation, publication, status changes or reconciliation, read {project-root}/_bmad/custom/linear-workflow.md completely; defer until the project and target are known.",
 ]
 
 activation_steps_append = [
+  "DEV ENVIRONMENT (team policy; story-lifecycle.md 'Dev environment'). Use the `mise run dev` deployment on `localhost:8080`: confirm that it serves the code under test, then exercise the changed flows there (API calls, the UI, `mise run e2e`) and record what you saw. If `/readyz` does not answer 200, stop and report it; never claim a check that did not run.",
   "Register Linear Activation once the actual generation target is known; update only approved testing obligations, not speculative coverage tasks.",
   "Generate tests for the named story's acceptance criteria at the cheapest level that can fail. Do not create broad e2e tests when a unit, API or integration test is sufficient.",
 ]

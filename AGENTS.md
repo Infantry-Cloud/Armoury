@@ -62,7 +62,8 @@ mise.toml, mise-tasks/     pinned tools and every task (gate steps, CI tiers, de
 
 Keep `mise run dev` running during every development step. It runs `okteto up`: Okteto builds
 the images, deploys the chart into your namespace and runs the control plane with `cargo watch`
-on `localhost:8080`. Verify each change against that deployment and with `mise run check`.
+on `localhost:8080`. Verify each change against that deployment and with `mise run check`. Reviews
+and tests use it too (`_bmad/custom/story-lifecycle.md` "Dev environment").
 If the loop is unhealthy, fix it before writing code.
 
 - `mise run check` is the handoff gate: the fast product checks and `api`. `mise run check:fast`

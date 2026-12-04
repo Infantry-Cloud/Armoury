@@ -99,6 +99,21 @@ approval. `/bmad-stop` stops it. Each step also works without the loop.
   wait for it. A CodeQL result is a defect: fix it in the next change. `ci:publish` waits for it.
 - A red check is a defect to fix. Never skip a step or weaken a check to finish a story.
 
+## Dev environment
+
+The `mise run dev` deployment (Okteto, `localhost:8080`) is where agents observe a change. A green
+gate does not show that the running system behaves as the ACs say.
+
+- Build, ATDD, Code Review, `bmad-review`, the TEA test review and the close stage all use it.
+  Each one exercises the changed flows there (API calls, the UI, `mise run e2e`) and records what
+  it saw in the spec Change Log or the review findings.
+- Before you trust a result, confirm that the deployment serves your patch. `cargo watch` rebuilds
+  Rust code. A web change or a new migration needs the manual step from the Story 1.5-1.9 specs
+  (`kubectl cp` of `web/build`, `armoury migrate`) until retro AI-7 fixes the dev loop.
+- The close stage runs `mise run e2e` against the deployment on the final patch, before the push.
+- When `localhost:8080/readyz` does not answer 200, stop the stage and report it. Never mark a
+  dev-environment check as passed when it did not run.
+
 ## Specs written before 2026-12-03
 
 The Story 1.1 and 1.2 specs keep their Acceptance Contract, Contract Approval and Delivery
