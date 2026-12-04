@@ -1517,7 +1517,7 @@
         "story:1:1.8"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "8a40a170-25bd-4a90-aaa6-55742dc804d6",
@@ -1552,7 +1552,8 @@
           "publication": "published",
           "id": "ad27354d-3ca9-4ff7-b2bd-8b02f65baac6"
         }
-      ]
+      ],
+      "remote_status": "in-progress"
     },
     {
       "key": "story:2:2.1",
@@ -8049,6 +8050,116 @@
         }
       ],
       "remote_status": "done"
+    },
+    {
+      "key": "task:story:1:1.9:t1",
+      "kind": "task",
+      "title": "Task T1: The one shared overlay for the ⌘K dialog",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-9-banned-pattern-guards.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:1:1.9",
+      "after": [],
+      "done_when": "Story 1.9 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "fd125ee8-6b46-4db1-ad30-1ad50d7d1d88",
+        "identifier": "INF-181",
+        "url": "https://linear.app/infantry-cloud/issue/INF-181"
+      },
+      "milestone_key": "epic:1",
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.9:t2",
+      "kind": "task",
+      "title": "Task T2: Modal, toast, density, grade and animation guards",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-9-banned-pattern-guards.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:1:1.9",
+      "after": [],
+      "done_when": "Story 1.9 AC-1, AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "cf6add7c-4a2c-4435-8fd3-7836622ca85d",
+        "identifier": "INF-182",
+        "url": "https://linear.app/infantry-cloud/issue/INF-182"
+      },
+      "milestone_key": "epic:1",
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.9:t3",
+      "kind": "task",
+      "title": "Task T3: The lime jobs table and the lime guard",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-9-banned-pattern-guards.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:1:1.9",
+      "after": [],
+      "done_when": "Story 1.9 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "4a1990f1-bfe3-45aa-bb15-36f0910e09a3",
+        "identifier": "INF-183",
+        "url": "https://linear.app/infantry-cloud/issue/INF-183"
+      },
+      "milestone_key": "epic:1",
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.9:t4",
+      "kind": "task",
+      "title": "Task T4: One lime action per view",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-9-banned-pattern-guards.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:1:1.9",
+      "after": [],
+      "done_when": "Story 1.9 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "bbef80b7-e29f-4ffd-aa65-9e311515e7cd",
+        "identifier": "INF-184",
+        "url": "https://linear.app/infantry-cloud/issue/INF-184"
+      },
+      "milestone_key": "epic:1",
+      "remote_status": "todo"
+    },
+    {
+      "key": "task:story:1:1.9:t5",
+      "kind": "task",
+      "title": "Task T5: The frontend guide",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-1-9-banned-pattern-guards.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:1:1.9",
+      "after": [],
+      "done_when": "Story 1.9 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "1ee025ef-ba33-4b60-a4b6-97895c710680",
+        "identifier": "INF-185",
+        "url": "https://linear.app/infantry-cloud/issue/INF-185"
+      },
+      "milestone_key": "epic:1",
+      "remote_status": "todo"
     }
   ],
   "workspace": {

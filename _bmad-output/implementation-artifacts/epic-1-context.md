@@ -4,7 +4,7 @@
 
 ## Goal
 
-Give a SecOps engineer a working, self-hosted Armoury in minutes. One `helm install` brings up the control plane with durable bundled storage. The engineer signs in with a bootstrap admin (OIDC and the three roles are optional and set only through Helm values) and lands in the Armoury shell: a labelled black sidebar, the ⌘K palette, Light (default) and Dark themes, and an honest empty Home page. The epic delivers no product FRs. It lays the foundations that every later epic inherits: auth and RBAC, preferences, design tokens, accessibility, the message catalogue and the banned-pattern guards. Stories 1.1 (scaffold, gate, CI, Okteto dev loop) and 1.2 (chart, storage, migrations, job queue, air-gap egress) are done.
+Give a SecOps engineer a working, self-hosted Armoury in minutes. One `helm install` brings up the control plane with durable bundled storage. The engineer signs in with a bootstrap admin (OIDC and the three roles are optional, set only through Helm values) and lands in the Armoury shell: a labelled black sidebar, the ⌘K palette, Light (default) and Dark themes, and an honest empty Home page. The epic delivers no product FRs. It lays the floor that every later epic inherits: auth and RBAC, preferences, design tokens, accessibility, the message catalogue and the banned-pattern guards. Stories 1.1–1.8 are done. Story 1.9 (banned-pattern guards) is the last story, and it turns the remaining UI bans into automated checks so later surfaces cannot drift.
 
 ## Stories
 
@@ -20,38 +20,82 @@ Give a SecOps engineer a working, self-hosted Armoury in minutes. One `helm inst
 
 ## Requirements & Constraints
 
-- **Install path:** one `helm install` with default values and no required setup. It is fully air-gap capable, with no phone-home and nothing that needs the internet, so fonts and assets are self-hosted. Nothing may break the "install to first posture view in < 30 min" goal.
-- **Access control:** OIDC is configured declaratively only (Helm values, no UI wizard, no API to change it) and is optional at install. The bootstrap admin always works, including during an IdP outage. Roles are ordered admin > analyst > auditor. Claims that map to no role are denied, never given a default role. CI tokens are not a role.
-- **Options with smart defaults:** session lifetimes, rate limits and similar tunables are Helm values with defaults, so a default install needs no configuration.
-- **UI floor:** WCAG 2.2 AA in both themes, full keyboard operability, reflow to 400% zoom and 200% text, reduced motion, British English copy from one message catalogue, and no retired labels. Automated checks enforce each rule and cover later routes automatically.
-- **Lean lifecycle:** each spec holds the Intent, the ACs from `epics.md`, a Code Map and Tasks. Tests are written with the code and are not locked. **1.3 and 1.4 are high risk** (authentication and authorisation): ATDD before the code, then a fresh-session `bmad-code-review`. Other stories use only the Build review layers. A story is done when CI `ci-gate` is green.
-- **Gate and dev loop:** `mise run check` is the fast handoff gate and needs no cluster. Run `mise run check:test-db` yourself when a story touches the database. CI runs the cluster tier and e2e, and CodeQL runs on `develop`/`main` pushes. Keep `mise run dev` (`okteto up`) running and verify against it.
-- **Known gap:** CodeQL does not scan `.svelte` script blocks. A compensating ESLint rule or a CodeQL workaround is needed before the UI stories (1.5+).
+- **Bans become checks:** every banned UI pattern must fail `mise run check` through a lint or test, not depend on review. Checks must cover all of `web/src`, so later routes and components are included automatically and nobody has to opt in.
+- **Full banned-pattern list (UX-DR36).** The frontend guide must list every item:
+  - no in-product notifications or toasts
+  - no badge counts for *new* findings (the Issues Needs-attention badge is allowed)
+  - no OIDC wizard
+  - no edit or delete of evidence or stored exports
+  - no infinite scroll
+  - no modal deeper than one (⌘K is the only modal) and no drawers
+  - no hover-only affordances
+  - no celebratory animation
+  - no second lime action in a view
+  - no red, red fills or severity-coloured backgrounds
+  - no status-coloured chips
+  - no combined risk or EPSS rating
+  - no Compact density or density toggle
+  - no eyebrows, kickers or tracked-caps labels
+  - no nested cards or shadows on in-page elements
+  - no type sizes outside the nine plus the wordmark
+  - no opacity on elements with text, except disabled controls at 0.45
+  - no dedicated licence dashboard
+  - no data-quality grade in list rows and no big data-quality numeral in the app
+  - no separate graph-explorer screen
+
+  Earlier stories already guard raw hex, theme-suffixed tokens, sizes, families, weights, opacity, OS-scheme reads, per-component motion, retired labels and hard-coded strings. Extend that suite and do not duplicate it.
+- **Story 1.9 must enforce:**
+  - One shared overlay component that allows exactly one modal, the ⌘K dialog, and no drawer or stacked modal. A component test proves this.
+  - The shadcn `Toast` is never used: not as an alert, not for new findings, and not for a failed save or start. A lint or test enforces this.
+  - At most one lime primary action per view, besides the active nav item. While an error band shows, its Try again is the one lime action and the list column's primary action turns grey.
+  - Lime only in its agreed jobs (see below).
+  - No Compact density toggle, no data-quality grade in a list row and no celebratory animation classes.
+- **Accessibility floor still applies:** WCAG 2.2 AA in both themes, keyboard operability with a visible focus ring, and reduced motion through one shared setting. Errors use `role="alert"`.
 
 ## Technical Decisions
 
-- **API spine:** `api/openapi.yaml` is the contract. Run `mise run gen:api` after every spec change, and never hand-edit generated code. Paths are `/api/v1/<plural-noun>`. JSON and query params are snake_case. Resources are returned unwrapped, and lists are `{items, page}` with cursor pagination. Errors use the `{error:{code,message,details}}` envelope. IDs are UUIDv7, times are RFC 3339 UTC and custom headers are `X-Armoury-*`. The SPA and API share one origin.
-- **Auth (`auth` capability):** OIDC code flow via the `openidconnect` crate. The issuer is an admin-configured endpoint, and only `auth` calls it. The session cookie is httpOnly, Secure and SameSite, and no token is ever in JS-accessible storage. Sessions live in Postgres `sessions`: the cookie holds a random ID and the table stores its hash. Sessions survive restarts, and sign-out deletes the row. Lifetimes and sign-in rate limits are Helm values. Unauthenticated `/api/v1/*` calls (except sign-in and health) return 401 with the envelope.
-- **RBAC middleware:** every operation declares `x-armoury-role: admin | analyst | auditor`, and a spec test fails on any operation that does not. `x-armoury-role-setting: <setting>` also admits the next lower role when that setting is true. `x-armoury-ci-token: true` marks the only routes where a CI token (`Authorization: Bearer`) is accepted, and every other route returns 403 to a CI token. A session cookie never counts as a CI token. A route test calls every route with every role and with a CI token. Test-only routes prove the role-setting and CI-token paths. `GET /api/v1/auth/config` returns the resolved config with secrets redacted.
-- **Preferences:** `user_preferences` is keyed by OIDC issuer + `sub`, or a fixed ID for the bootstrap admin. `GET`/`PUT /api/v1/me/preferences` holds the theme (`light` default | `dark`) and the single-key-shortcut switch (default on). Every role can edit its own preferences. `sessions` and `user_preferences` are marked "not evidence" for the history-coverage test.
-- **Data access:** the control plane runs as `armoury_app`, which owns no tables. New tables arrive through forward-only `sqlx` migrations that the migration Job runs as `armoury_owner`, with grants to `armoury_app`. Logs are `tracing` JSON and never contain credentials.
-- **Frontend:** server state uses TanStack `svelte-query` over the generated TS client, and local state uses Svelte 5 runes. Surface components live with their routes. Only shadcn primitives go in `lib/components/ui`. Shared brand-layer components (shell, list row, inline error, code block…) go in `lib/design/`. Locked API enums (such as `untriaged`) map to plain UI labels in one place in the catalogue. Palette actions and keyboard shortcuts register into one registry, and a test checks that every shortcut has a palette entry.
+- **Frontend layout:** brand-layer shared components (shell, inline error, live region, Kbd…) go in `lib/design/`. Palette and keymap code goes in `lib/command/`. Tokens and their guards go in `lib/theme/`. Catalogue and copy guard go in `lib/messages/`. Only shadcn primitives go in `lib/components/ui`. Organise by capability, with no `utils/`, `helpers/` or `common/`. Tests sit next to the code.
+- **State and errors:** TanStack `svelte-query` handles server state and Svelte 5 runes handle local state. Errors show the API envelope's `message`. Use skeletons, never a bare spinner.
+- **Gate:** `mise run check` is the fast handoff gate and needs no cluster. CI runs the cluster tier and e2e (axe and responsive checks run in Playwright). CodeQL runs on `develop`/`main` pushes outside `ci-gate`. A story is done when `ci-gate` is green. Story 1.9 is not a high-risk story: Build review layers only, with no ATDD or fresh-session code review.
+- **Domain names stay technical in code and API** (`untriaged`, finding, triage). Plain UI labels come only from the catalogue.
 
 ## UX & Interaction Patterns
 
-- **Tokens:** semantic roles map onto shadcn CSS variables with the exact DESIGN.md values. Light uses unsuffixed keys and Dark uses `-dark` keys, plus `--paper`, `--dq`, `--dq-muted` and `--dq-wash`. Components never use raw hex or theme-suffixed variables, and lint enforces this. `print-*` tokens are for Typst only. No red. Lime is reserved for the active nav item, one primary action per view and the agreed exceptions.
-- **Type and shape:** self-hosted IBM Plex Sans and Plex Mono (IDs, commands, keys only). Nine sizes only plus the 22px wordmark, weights 400/500/600, sentence case, one density, flat tonal depth with 1px rules. Opacity on text only for disabled controls (0.45).
-- **Themes:** the theme applies instantly with no reload, persists server-side and defaults to Light. There is no OS-preference detection. The switch is in Settings → Personal and in ⌘K "Switch theme…".
-- **Shell:** a 252px black sidebar holds the wordmark, "Search or jump to… ⌘K", Home · Software · Issues · Exposure · Reports, a divider, then Settings · Help. Items are 54px with a 20px icon and label, and the active item mirrors the route. The user menu at the foot (avatar, name, role) opens Personal settings and Sign out. There is no top nav or page header. Each surface has a title equal to its nav label, one summary line and the three-column master-detail layout. Empty surfaces show a calm "nothing here yet" line. Pre-setup Home says no sources are connected. Settings is a panel list (Connections, Sources, Policy, Access, Signals, Personal) at `/settings/<panel>`; this epic fills Personal and Access. Help opens a placeholder.
-- **Roles in the UI:** auditor mutation controls are absent from the DOM, not just disabled.
-- **Loading and errors:** skeletons mirror the layout, and errors show the envelope `message`. A failed save shows an inline error with Try again in its panel and keeps entered values. Never a bare spinner, never a toast.
-- **Responsive:** full sidebar ≥ 1280px, icon rail below; list and detail stack below 1024px with a Back link at the same URL. No horizontal page scroll.
-- **⌘K and keyboard:** shadcn `Command` in a 660px dialog with groups Issues · Software · Exposure · Actions. It traps focus, returns focus on `Esc`, never navigates on its own, announces results politely and shows fixed no-match copy. `?` opens its Keyboard shortcuts view. Single-key shortcuts work only outside text fields and can be switched off. `⌘K` and `⌘↵` always work. No custom key bindings.
-- **Banned patterns:** one modal only (⌘K), no drawers, no toasts, no second lime primary action, no compact density, no data-quality grade in list rows, no celebratory animation. Each is lint- or test-enforced.
+- **Lime has two main jobs:** the active nav item and the single primary action per view. The only other agreed uses are:
+  - the selected graph node and its "Selected on the map" marker, including the centre dot of a moved Exposure map
+  - the Issues nav badge count (lime on `ink-2`)
+  - text selection (`::selection`, lime with ink text)
+  - the focus ring on ink (sidebar), on forest selection and everywhere in dark
+  - `lime-wash` and `lime-ring`, only in the all-clear illustration
+
+  Nothing else is lime: never a chip, a list marker or text on the light canvas. Ink text sits on lime, and hover is `lime-hover`.
+- **Selection is `forest`, not lime:** selected rows, the active tab, the active segment and the active palette result. Text switches to `on-forest`/`sage`/`sage-hi`, and chips go on `sel-chip`, because in dark the fill alone is too weak. No grade ever sits on a forest selection.
+- **Focus:** a 2px ring with 2px offset, forest on light and lime on dark. On the sidebar and on forest selection it is always lime.
+- **Inline error (the toast replacement):** a failed save or start (review panel, Export, Generate audit report, Check again, Settings panels) shows one full-width line in that panel:
+  - `clay-wash` fill with a `clay` alert icon
+  - a plain-words message and optional `text-2` detail
+  - a grey small Try again
+
+  Nothing advances or closes, and entered values stay. It is announced with `role="alert"` and clears on a successful retry. It has no border, shadow or red.
+- **Error band:** an edge-to-edge `clay-wash` band in the affected view. Its Try again is the view's only lime button.
+- **Elevation:** flat and tonal, with 1px rule lines. The only shadow is the ⌘K dialog over `scrim`. Bands run edge to edge, never as floating cards.
+- **Motion:** quiet only: 0.16 s colour/background transitions and the skeleton pulse. The single authored moment is the Exposure centre-ring scale-in. All motion stops under reduced motion.
+- **Density:** one density only. Compact was explored and rejected.
 
 ## Cross-Story Dependencies
 
-- 1.3 builds on 1.2's database, chart and migration Job. 1.4 extends 1.3's sessions with OIDC and the RBAC middleware. Stories 9.5 and 11.1 add the real role-setting and CI-token routes.
-- 1.5's preferences API feeds 1.6's theme picker and 1.8's shortcut switch. 1.6's shell is the surface that 1.7's and 1.9's checks guard.
-- **Blocker for 1.8 Build:** EXPERIENCE.md must first set the `g`-letters for the renamed surfaces, any new meanings for `t`/`e`, and the Keyboard shortcuts view layout (still open). ⌘K routing to Exposure activates with Story 6.3. Setup actions on Home arrive with Stories 2.2 and 3.2.
-- The migration Job is a `pre-upgrade` hook. If a story adds an object the Job reads (for example, a Secret), settle the deferred upgrade-deadlock decision first.
+- **Story 1.9 builds on:**
+  - 1.5's token and guard suite (`lib/theme/guards.ts`)
+  - 1.6's shell and inline error
+  - 1.7's catalogue, copy guard and motion setting
+  - 1.8's ⌘K `Dialog`, which must become the one modal the shared overlay allows
+- **Carry-over for 1.9:** Svelte `transition:`/`in:`/`out:`/`animate:` directives use the Web Animations API, which the global reduced-motion CSS rule does not stop, and the motion guard does not ban them. Story 1.9 should either ban them or route them through the shared motion setting.
+- **Later stories inherit these guards:**
+  - Error bands (2.x, UX-DR29) and the all-clear state (UX-DR45) must fit the lime rules.
+  - The review panel (5.x), Export and Generate audit report must use the inline error.
+  - The Exposure map (6.x) uses the selected-node lime exception and the one motion moment.
+- **Open gates on closing the epic:**
+  - CodeQL does not scan `.svelte` script blocks (the compensating rule is still open).
+  - CodeQL is red on `develop` with 25 known Story 1.3/1.4 Rust results.
+
+  Both block the epic end, not Story 1.9.
