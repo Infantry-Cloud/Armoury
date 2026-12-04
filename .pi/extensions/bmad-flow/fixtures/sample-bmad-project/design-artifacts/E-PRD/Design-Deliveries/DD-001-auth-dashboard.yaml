@@ -1,0 +1,17 @@
+delivery:
+  id: "DD-001"
+  name: "Authentication Dashboard"
+  type: "user_flow"
+  status: "ready"
+
+design_artifacts:
+  scenarios:
+    - id: "01-user-onboarding"
+      path: "C-UX-Scenarios/01-user-onboarding/"
+      screens: ["1.2-authentication-dashboard"]
+
+  design_system:
+    components:
+      - "Auth Form"
+      - "Dashboard Primary Button"
+    path: "D-Design-System/"
