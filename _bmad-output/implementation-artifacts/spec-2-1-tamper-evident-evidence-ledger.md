@@ -86,6 +86,22 @@ context:
 - [ ] T12 new `web/e2e/object-store.spec.ts` (creates and deletes its own probe Pod by name; `requireDisposableNamespace()`; runs in `ci:e2e` only), new `web/e2e/evidence.spec.ts` (runs in `mise run e2e` too); `web/playwright.config.ts`, `okteto.yaml` (probe image for the `e2e` container) -- AC 9, 7, 10
 - [ ] T13 `AGENTS.md` layout (`evidence/`), `deferred-work.md` -- docs and ledger entries
 
+**Acceptance tests (ATDD, 2026-12-04; ordinary code, red before the implementation):**
+- `control-plane/tests/evidence_ledger.rs` -- append, chain, concurrent appends, correction -- AC 1, 8
+- `control-plane/tests/evidence_rights.rs` -- what `armoury_app` cannot do to the ledger and to history; ownership; no back-dating -- AC 1, 2
+- `control-plane/tests/evidence_history.rs` -- versions, month boundary, dropped month, unchanged write, reconstruction -- AC 2, 5
+- `control-plane/tests/evidence_coverage.rs` -- history or "not evidence" marker; no credential in evidence -- AC 4, 6
+- `control-plane/tests/evidence_verification.rs` -- `intact`, and 15 tamper cases -- AC 7
+- `control-plane/tests/maintenance.rs` -- month partitions, missing month, `armoury maintain` -- AC 1, 3
+- `control-plane/tests/health_storage.rs` -- sizes, budget, threshold, unreadable volume, partition warning -- AC 3, 10
+- `control-plane/tests/store_check.rs` (no database) -- content-addressed object, no overwrite, digest check -- AC 1, 9
+- `control-plane/tests/roles.rs` -- the route test expects `getEvidenceVerification` and `getHealth` -- AC 7, 10
+- `mise-tasks/check/chart-evidence.test.mjs` -- ingress policy, SeaweedFS flags, CronJob, PVC right, budget, README -- AC 3, 9, 10
+- `mise-tasks/check/api.test.mjs` -- the two operations in the contract -- AC 7, 10
+- `web/e2e/evidence.spec.ts` -- verification and storage health of the bundled install -- AC 7, 10
+- `web/e2e/object-store.spec.ts` (`ci:e2e` only) -- the probe Pod and `armoury store-check` -- AC 9
+- Support: `tests/blackbox/{evidence.rs,database.rs,s3_stub.rs}`, `mise-tasks/check/chart-render.mjs`, `.config/nextest.toml`, `web/playwright.config.ts`, `okteto.yaml`. Checklist: `_bmad-output/test-artifacts/atdd-checklist-2-1-tamper-evident-evidence-ledger.md`.
+
 **Deferred work this story owns or touches:** DW-18 (closed by AC 9), DW-27 (T8), DW-28 (T10, T11), DW-61 (T4, T7, T11; cookie names and the web file walker move to another owner at close), DW-59 and DW-60 (`blob/mod.rs`, `chart.test.mjs`, `blackbox/`: T8, T10, T11).
 
 **Acceptance Criteria:**
@@ -104,16 +120,16 @@ context:
 ## AC-to-test
 
 | AC | Planned test (`path::name`) | Level | Result |
-| 1 | `control-plane/tests/evidence_ledger.rs::{append_chains_entries_in_the_callers_transaction, application_login_cannot_update_or_delete_ledger_rows, application_login_owns_nothing, concurrent_appends_form_one_chain}`; `blob/content.rs::tests::content_is_addressed_by_digest_and_never_overwritten` | DB integration, unit | |
-| 2 | `control-plane/tests/evidence_history.rs::{versions_never_overlap_across_a_month_boundary, closing_a_version_from_a_dropped_month_succeeds, unchanged_write_creates_no_version, application_login_cannot_update_or_delete_history}` | DB integration | |
+| 1 | `control-plane/tests/evidence_ledger.rs::{append_chains_entries_in_the_callers_transaction, concurrent_appends_form_one_chain}`; `tests/evidence_rights.rs::{application_login_cannot_update_or_delete_ledger_rows, application_login_owns_nothing, application_login_cannot_back_date_an_entry_or_a_version}`; `tests/maintenance.rs::ledger_has_one_partition_per_month_and_a_missing_month_fails_loudly`; `tests/store_check.rs::{store_check_writes_an_object_under_its_digest_and_reads_it_back, an_existing_object_is_not_overwritten_and_other_content_is_refused}`; `blob/content.rs::tests::content_is_addressed_by_digest_and_never_overwritten` (Build) | DB integration, black box, unit | |
+| 2 | `control-plane/tests/evidence_history.rs::{versions_never_overlap_across_a_month_boundary, closing_a_version_from_a_dropped_month_succeeds, unchanged_write_creates_no_version}`; `tests/evidence_rights.rs::application_login_cannot_update_or_delete_history` | DB integration | |
 | 3 | `control-plane/tests/maintenance.rs::maintain_restores_partitions_three_months_ahead`; `tests/health_storage.rs::warns_when_less_than_one_month_of_partitions_remains`; `chart-evidence.test.mjs::maintenance CronJob runs daily as the owner login` | DB integration, chart render | |
 | 4 | `control-plane/tests/evidence_coverage.rs::every_table_has_history_or_a_not_evidence_marker` | DB integration | |
 | 5 | `control-plane/tests/evidence_history.rs::state_at_t_is_rebuilt_from_history` | DB integration | |
 | 6 | `control-plane/tests/evidence_coverage.rs::no_credential_reaches_ledger_or_history` | DB integration | |
-| 7 | `control-plane/tests/evidence_verification.rs::{intact_chain_reports_intact, superuser_tamper_reports_the_first_broken_entry}`; `web/e2e/evidence.spec.ts` | served binary, e2e | |
+| 7 | `control-plane/tests/evidence_verification.rs::{intact_chain_reports_intact, superuser_tamper_reports_the_first_broken_entry}`; `tests/roles.rs` route test; `api.test.mjs::evidence verification and storage health are auditor reads, and the probes stay public`; `web/e2e/evidence.spec.ts` | served binary, contract, e2e | |
 | 8 | `control-plane/tests/evidence_ledger.rs::correction_supersedes_and_the_original_stays_readable` | DB integration | |
-| 9 | `chart-evidence.test.mjs::{object store admits only Armoury binaries on 8333, unused SeaweedFS ports are off}`; `web/e2e/object-store.spec.ts::a probe without control-plane labels cannot read a stored object` | chart render, e2e (`ci:e2e`) | |
-| 10 | `control-plane/tests/health_storage.rs::{external_without_budget_reports_sizes_only, external_budget_warns_at_the_threshold}`; `health/storage.rs::tests::headroom_and_quantities`; `chart-evidence.test.mjs::control plane may get only the database PVC`; `web/e2e/evidence.spec.ts` (bundled volume reported) | DB integration, unit, chart render, e2e | |
+| 9 | `chart-evidence.test.mjs::{object store admits only Armoury binaries on 8333, unused SeaweedFS ports are off, README lists the open SeaweedFS ports, the CNI need and the storage health values}`; `web/e2e/object-store.spec.ts::a probe without control-plane labels cannot read a stored object`; `tests/store_check.rs` | chart render, e2e (`ci:e2e`), black box | |
+| 10 | `control-plane/tests/health_storage.rs::{external_without_budget_reports_sizes_only, external_budget_warns_at_the_threshold, unreadable_volume_reports_sizes_only}`; `health/storage.rs::tests::headroom_and_quantities` (Build); `chart-evidence.test.mjs::{control plane may get only the database PVC, an external database has a budget and no Kubernetes right}`; `web/e2e/evidence.spec.ts` (bundled volume reported) | DB integration, unit, chart render, e2e | |
 
 ## Implementation Notes
 
@@ -124,6 +140,13 @@ context:
 - 2026-12-04 -- Unattended: Open Questions 1-3 answered with the recommended option (new auditor `GET /api/v1/health`; `armoury store-check` for the e2e S3 write; "volume size not readable" in air-gapped mode). Recorded under Decisions.
 - 2026-12-04 -- Unattended: plan approved (CHECKPOINT 1, "Approve and stop"). Status `ready-for-dev`. High risk: the next step is `bmad-testarch-atdd` with this spec path; Build resumes after it.
 - 2026-12-04 -- Linear: tasks T1-T13 published as INF-186 to INF-198 under INF-31 (Todo, Epic 2 milestone); INF-31 moved to In Progress; `plan --check` exit 0.
+- 2026-12-04 -- ATDD: failing acceptance tests written (change `pswwomly`, checklist in `_bmad-output/test-artifacts/`). Red before any implementation: 22 database tests (21 new and the `roles.rs` route test), 2 `store_check` tests, 7 task tests and 2 specs of `evidence.spec.ts` fail; 25 earlier database tests pass. `object-store.spec.ts` runs only in `ci:e2e`. No Linear write: the manifest has no ATDD item.
+- 2026-12-04 -- Unattended: Create mode, AI generation and sequential execution taken at the ATDD menus (the first or recommended option each time).
+- 2026-12-04 -- ATDD, interfaces that the tests fix. SQL: `evidence.append(entry_type text, subject text, payload jsonb, payload_digest text, tool_versions jsonb, actor text, supersedes uuid)` returns the entry `uuid` (the tests use named arguments); `prev_hash` and `hash` are `bytea`; `evidence.enable_history(regclass)` makes `<schema>.<table>_history` with the table's columns, `valid_from` and `valid_to`; `evidence.ensure_partitions(integer)` runs as the owner; the test clock is the setting `armoury.clock` (timestamptz text). Commands: `armoury maintain` (owner login, no `ARMOURY_S3_*`), `armoury store-check` (no database connection; a digest mismatch exits non-zero and names the digest). HTTP: `getEvidenceVerification` gives `{status, entries, first_broken: {id, seq, reason}}`; `getHealth` gives `{status, warnings: [{code, message}], storage: {ledger_bytes, history_bytes, database_bytes, capacity_bytes, used_percent, note}}`, warning codes `headroom` and `partitions`, notes "no budget set — headroom unknown" and "volume size not readable". Environment: `ARMOURY_DB_BUDGET` (bytes or a Kubernetes quantity), `ARMOURY_DB_HEADROOM_WARN_PERCENT`, `ARMOURY_DB_VOLUME_CLAIM`. Chart: `global.postgres.external.budget`, `storage.headroomWarningPercent`, CronJob `concurrencyPolicy: Forbid` with database settings only.
+- 2026-12-04 -- ATDD, tests beyond the AC text (tamper risk; change one only with a reason here): an unknown `supersedes` ID is refused; `append` refuses `REPEATABLE READ` and `SERIALIZABLE`; the application login cannot back-date an entry or a `valid_from`; definer functions set `search_path` and PUBLIC has no EXECUTE; `append` is the only definer function that the application login may call; an unreadable volume claim gives the note also without an in-cluster configuration.
+- 2026-12-04 -- ATDD probe of SeaweedFS 4.56 in the dev namespace: the Pod also listens on 8181 (Iceberg) and 9101 (Lance), which the Code Map does not list. Both have an off switch (`-s3.port.iceberg=0`, `-s3.port.lance=0`), so the chart test requires them under AC 9.
+- 2026-12-04 -- ATDD dev environment: `/api/v1/readyz` 200 (schema 3) before and after the stage; `evidence.spec.ts` ran against it (404 for both new paths). A throwaway SQL prototype made 15 database tests pass and 4 seeded defects made 4 tests fail; the prototype is not in the change.
+- 2026-12-04 -- Blocker for the gate, found in ATDD and not changed: `mise run check:secrets` is red in the plan change. gitleaks reports this story's key as a generic API key in the spec frontmatter (line 9) and in `.pi/bmad/loop-state.json` (line 5). Recommended fix: a reasoned allowlist entry in `.gitleaks.toml` for the story key lines.
 
 ## Review Triage Log
 

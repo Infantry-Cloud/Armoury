@@ -127,6 +127,8 @@ async fn every_route_admits_its_role_and_above_and_refuses_every_other_caller(
         "finishOidcSignIn",
         "getMyPreferences",
         "updateMyPreferences",
+        "getEvidenceVerification",
+        "getHealth",
     ] {
         assert!(ids.contains(id), "the policy table has {id}: {ids:?}");
     }

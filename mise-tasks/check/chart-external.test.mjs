@@ -46,7 +46,9 @@ function environment(docs, container) {
 	return values;
 }
 
-const egressRules = (docs) => only(ofKind(docs, 'NetworkPolicy'), 'egress NetworkPolicy').spec.egress;
+// Story 2.1 adds an ingress policy for the bundled object store; these tests read the egress policy.
+const egressPolicies = (docs) => ofKind(docs, 'NetworkPolicy').filter((doc) => (doc.spec.policyTypes ?? []).includes('Egress'));
+const egressRules = (docs) => only(egressPolicies(docs), 'egress NetworkPolicy').spec.egress;
 const ipRule = (rules, cidr) => only(rules.filter((rule) => rule.to?.some((peer) => peer.ipBlock?.cidr === cidr)), `egress rule to ${cidr}`);
 
 test('external settings reach the control plane and the migration Job', () => {
@@ -101,7 +103,7 @@ test('air-gapped external storage given by host name gets only the DNS and extra
 test('a string airGapped value follows its text, in the policy and in the control plane', () => {
 	for (const value of ['false', 'true']) {
 		const docs = render('--set-string', `airGapped=${value}`);
-		assert.equal(ofKind(docs, 'NetworkPolicy').length, value === 'true' ? 1 : 0, `airGapped "${value}"`);
+		assert.equal(egressPolicies(docs).length, value === 'true' ? 1 : 0, `airGapped "${value}"`);
 		assert.equal(environment(docs, controlPlane(docs)).get('ARMOURY_AIR_GAPPED'), value);
 	}
 });

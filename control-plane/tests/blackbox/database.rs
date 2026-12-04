@@ -139,6 +139,16 @@ impl Database {
         Ok(self.admin.connect().await?)
     }
 
+    /// A connection as the owner login, as a migration and the maintenance CronJob have it.
+    pub async fn owner(&self) -> TestResult<PgConnection> {
+        let options = self
+            .admin
+            .clone()
+            .username(&self.owner)
+            .password(&self.owner_password);
+        Ok(options.connect().await?)
+    }
+
     /// A connection as the application login.
     pub async fn application(&self) -> TestResult<PgConnection> {
         let options = self

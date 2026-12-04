@@ -14,8 +14,8 @@ const browser = insecureOrigin
 		}
 	: {};
 const junitOutput = process.env.PLAYWRIGHT_JUNIT_OUTPUT_FILE;
-// Specs that delete Pods or change the network; only `ci:e2e` runs them, in its own namespace.
-const destructive = ['**/durability.spec.ts', '**/airgap.spec.ts'];
+// Specs that create or delete Pods or change the network; only `ci:e2e` runs them, in its own namespace.
+const destructive = ['**/durability.spec.ts', '**/airgap.spec.ts', '**/object-store.spec.ts'];
 
 export default defineConfig({
 	testDir: 'e2e',

@@ -107,6 +107,39 @@ test('the auth configuration is read-only and the OIDC steps are public redirect
 	assert.equal(instance.properties.oidc_sign_in?.type, 'boolean');
 });
 
+// Story 2.1: the two read operations of the evidence ledger; the Kubernetes probes stay as they are.
+test('evidence verification and storage health are auditor reads, and the probes stay public', () => {
+	const spec = contract();
+	const resolve = (schema) => (schema?.$ref ? spec.components.schemas[schema.$ref.replace('#/components/schemas/', '')] : schema);
+	const body = (operation) => resolve(operation?.responses?.['200']?.content?.['application/json']?.schema);
+	for (const [path, id] of [['/api/v1/evidence/verification', 'getEvidenceVerification'], ['/api/v1/health', 'getHealth']]) {
+		const item = spec.paths[path] ?? {};
+		assert.deepEqual(Object.keys(item).filter((key) => METHODS.includes(key)), ['get'], `${path} has only GET: no API writes the ledger`);
+		assert.equal(item.get.operationId, id, `GET ${path}`);
+		assert.equal(item.get['x-armoury-role'], 'auditor', `${id}: every role reads it`);
+		assert.ok(!isPublic(item.get), `${id} needs a session`);
+		assert.equal(item.get.responses?.['401']?.content?.['application/json']?.schema?.$ref, '#/components/schemas/Error', `${id}: 401 envelope`);
+	}
+
+	const verification = body(spec.paths['/api/v1/evidence/verification'].get);
+	assert.deepEqual(verification.properties.status.enum, ['intact', 'broken']);
+	assert.deepEqual([...verification.required].sort(), ['entries', 'status']);
+	const broken = resolve(verification.properties.first_broken);
+	assert.deepEqual(Object.keys(broken.properties).sort(), ['id', 'reason', 'seq']);
+
+	const health = body(spec.paths['/api/v1/health'].get);
+	assert.deepEqual(health.properties.status.enum, ['ok', 'warning']);
+	assert.deepEqual([...health.required].sort(), ['status', 'storage', 'warnings']);
+	assert.deepEqual(Object.keys(resolve(resolve(health.properties.warnings).items).properties).sort(), ['code', 'message']);
+	const storage = resolve(health.properties.storage);
+	assert.deepEqual(Object.keys(storage.properties).sort(), ['capacity_bytes', 'database_bytes', 'history_bytes', 'ledger_bytes', 'note', 'used_percent']);
+	assert.deepEqual([...storage.required].sort(), ['database_bytes', 'history_bytes', 'ledger_bytes']);
+
+	// `healthz` and `readyz` are the liveness and readiness probes: public, and without sizes.
+	assert.deepEqual(Object.keys(spec.components.schemas.Health.properties), ['status']);
+	for (const path of ['/api/v1/healthz', '/api/v1/readyz']) assert.ok(isPublic(spec.paths[path].get), `${path} stays public`);
+});
+
 test('the generated policy table matches the contract', () => {
 	const spec = contract();
 	const expected = entries(spec).map(({ path, method, operation }) => ({

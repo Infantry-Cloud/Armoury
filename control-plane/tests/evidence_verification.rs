@@ -1,0 +1,170 @@
+//! Story 2.1 verification tests (`test-db` step; AC 7): `GET /api/v1/evidence/verification` recomputes
+//! the chain in the control plane and reports `intact`, or the first entry that a tamperer changed.
+
+mod blackbox;
+
+use blackbox::{
+    Server, TestResult,
+    database::Store,
+    evidence::{Entry, append, month_start, set_clock},
+};
+use serde_json::{Value, json};
+use sqlx::{AssertSqlSafe, PgConnection, PgPool, query, query_scalar, raw_sql};
+
+const VERIFICATION: &str = "/api/v1/evidence/verification";
+const ENTRIES: i64 = 6;
+
+/// The verification report, read with a session cookie.
+fn verify(server: &Server, cookie: &str) -> TestResult<Value> {
+    let response = server.with_session("GET", VERIFICATION, cookie)?;
+    assert_eq!(response.status, 200, "{}", response.body);
+    response.json()
+}
+
+/// Six entries with every kind of content: facts, digests, tool versions and a correction.
+async fn seed(app: &mut PgConnection) -> TestResult {
+    let digest = format!("sha256:{}", "cd".repeat(32));
+    let versions = json!({"syft": "1.19.0", "grype": "0.87.0", "grype_db": "2026-12-01T08:00:00Z"});
+    let connection = json!({"id": 1, "name": "registry", "endpoint": "https://registry.example"});
+    let decision = json!({
+        "decision": "not_affected",
+        "note": "größe ✓ \"quoted\" \\ line\nbreak",
+        "score": 7.5,
+        "count": 12_345_678_901_234_567_890_u64,
+        "nested": {"b": [1, 2, {"a": null}], "a": true},
+    });
+    let scan = |subject| Entry {
+        entry_type: "scan.completed",
+        payload: None,
+        payload_digest: Some(digest.as_str()),
+        tool_versions: versions.clone(),
+        actor: "system:scan",
+        ..Entry::fact(subject, json!(null))
+    };
+    let triage = |payload| Entry {
+        entry_type: "triage.decision",
+        actor: "user:analyst",
+        ..Entry::fact(
+            "finding:CVE-2026-0003@pkg:golang/example.com/mod@v1.2.3",
+            payload,
+        )
+    };
+
+    append(app, &Entry::fact("connection:1", connection)).await?;
+    append(app, &scan("artifact:registry.example/app@sha256:1234")).await?;
+    let original = append(app, &triage(decision)).await?;
+    append(app, &Entry::fact("größe:✓", json!({}))).await?;
+    append(app, &scan("artifact:registry.example/other@sha256:5678")).await?;
+    let correction = Entry {
+        supersedes: Some(original),
+        ..triage(json!({"decision": "affected"}))
+    };
+    append(app, &correction).await?;
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
+async fn intact_chain_reports_intact(superuser: PgPool) -> TestResult {
+    let store = Store::create(&superuser, "intact").await?;
+    let server = store.settings.serve()?;
+    server
+        .get(VERIFICATION)?
+        .assert_unauthenticated("no session")?;
+    // The auditor is the lowest role: every role may verify.
+    let auditor = store.session_for("auditor").await?;
+
+    let empty = verify(&server, &auditor)?;
+    assert_eq!(empty["status"], "intact", "an empty ledger: {empty}");
+    assert_eq!(empty["entries"], 0, "{empty}");
+    assert!(empty["first_broken"].is_null(), "{empty}");
+
+    seed(&mut store.database.application().await?).await?;
+    // One more entry in the partition of the next month: the chain crosses partitions.
+    let mut sql = store.sql().await?;
+    let next_month = month_start(&mut sql, 1).await?;
+    set_clock(&mut sql, &next_month, "1 day").await?;
+    append(&mut sql, &Entry::fact("month:next", json!({"n": 7}))).await?;
+    let partitions: i64 = query_scalar("SELECT count(DISTINCT tableoid) FROM evidence.ledger")
+        .fetch_one(&mut sql)
+        .await?;
+    assert_eq!(partitions, 2, "the entries are in two month partitions");
+
+    let report = verify(&server, &auditor)?;
+    assert_eq!(report["status"], "intact", "{report}");
+    assert_eq!(report["entries"], ENTRIES + 1, "{report}");
+    assert!(report["first_broken"].is_null(), "{report}");
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
+async fn superuser_tamper_reports_the_first_broken_entry(superuser: PgPool) -> TestResult {
+    let store = Store::create(&superuser, "tamper").await?;
+    let server = store.settings.serve()?;
+    let auditor = store.session_for("auditor").await?;
+    seed(&mut store.database.application().await?).await?;
+
+    // The tamperer has every right: a superuser session that also skips triggers.
+    let mut sql = store.sql().await?;
+    raw_sql(
+        "SET session_replication_role = replica; \
+         CREATE TABLE public.ledger_copy AS TABLE evidence.ledger;",
+    )
+    .execute(&mut sql)
+    .await?;
+    assert_eq!(verify(&server, &auditor)?["status"], "intact");
+
+    // (the change, its statement, the `seq` of the first entry that no longer verifies)
+    let forged = "'0190aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee'";
+    let cases = [
+        ("the payload of a fact", "UPDATE evidence.ledger SET payload = jsonb_set(payload, '{decision}', '\"affected\"') WHERE seq = 3".to_owned(), 3),
+        ("the subject", "UPDATE evidence.ledger SET subject = subject || 'x' WHERE seq = 2".to_owned(), 2),
+        ("the entry type", "UPDATE evidence.ledger SET entry_type = 'scan.completed' WHERE seq = 3".to_owned(), 3),
+        ("the actor", "UPDATE evidence.ledger SET actor = 'user:mallory' WHERE seq = 4".to_owned(), 4),
+        ("the tool versions", "UPDATE evidence.ledger SET tool_versions = '{\"grype\": \"0.0.1\"}' WHERE seq = 2".to_owned(), 2),
+        ("the payload digest", "UPDATE evidence.ledger SET payload_digest = 'sha256:' || repeat('0', 64) WHERE seq = 5".to_owned(), 5),
+        ("the entry time", "UPDATE evidence.ledger SET recorded_at = recorded_at - interval '1 millisecond' WHERE seq = 5".to_owned(), 5),
+        ("the superseded entry", "UPDATE evidence.ledger SET supersedes = NULL WHERE seq = 6".to_owned(), 6),
+        ("the entry ID", format!("UPDATE evidence.ledger SET id = {forged} WHERE seq = 3"), 3),
+        ("the stored hash", "UPDATE evidence.ledger SET hash = sha256('forged') WHERE seq = 4".to_owned(), 4),
+        ("the previous hash", "UPDATE evidence.ledger SET prev_hash = sha256('forged') WHERE seq = 5".to_owned(), 5),
+        ("a removed entry", "DELETE FROM evidence.ledger WHERE seq = 3".to_owned(), 4),
+        ("two entries", "UPDATE evidence.ledger SET actor = 'user:mallory' WHERE seq IN (2, 5)".to_owned(), 2),
+        ("the first entry", "UPDATE evidence.ledger SET subject = 'connection:2' WHERE seq = 1".to_owned(), 1),
+        ("the last entry", "UPDATE evidence.ledger SET payload = '{\"decision\": \"fixed\"}' WHERE seq = 6".to_owned(), 6),
+    ];
+    for (what, statement, seq) in cases {
+        let changed = query(AssertSqlSafe(statement))
+            .execute(&mut sql)
+            .await?
+            .rows_affected();
+        assert!(changed > 0, "{what}: the statement changes the ledger");
+        let id: String = query_scalar("SELECT id::text FROM evidence.ledger WHERE seq = $1")
+            .bind(seq)
+            .fetch_one(&mut sql)
+            .await?;
+
+        let report = verify(&server, &auditor)?;
+        assert_eq!(report["status"], "broken", "{what}: {report}");
+        let broken = &report["first_broken"];
+        assert_eq!(broken["seq"], seq, "{what}: {report}");
+        assert_eq!(broken["id"], id.as_str(), "{what}: {report}");
+        assert!(
+            broken["reason"]
+                .as_str()
+                .is_some_and(|reason| !reason.is_empty()),
+            "{what}: the report gives a reason: {report}"
+        );
+
+        // Each case starts from the ledger as it was appended, which verifies again.
+        raw_sql(
+            "DELETE FROM evidence.ledger; \
+             INSERT INTO evidence.ledger SELECT * FROM public.ledger_copy;",
+        )
+        .execute(&mut sql)
+        .await?;
+        let restored = verify(&server, &auditor)?;
+        assert_eq!(restored["status"], "intact", "{what}, restored: {restored}");
+        assert_eq!(restored["entries"], ENTRIES, "{what}, restored: {restored}");
+    }
+    Ok(())
+}
