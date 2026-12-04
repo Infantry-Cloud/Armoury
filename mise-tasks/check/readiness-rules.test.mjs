@@ -1,5 +1,8 @@
 // AR L2: the readiness extension refuses Write, Edit and apply_patch on forbidden paths and allows the rest.
 import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -36,4 +39,24 @@ test('AR L2 readiness extension refuses forbidden paths for every write tool', (
 		observed,
 		CALLS.map(([tool, input, rule]) => ({ tool, path: input.path ?? input.changes?.at(-1)?.path ?? 'patch', refused: rule })),
 	);
+});
+
+test('R7 readiness extension warns after a write leaves a source file above 300 lines', () => {
+	const cwd = mkdtempSync(join(tmpdir(), 'readiness-r7-'));
+	mkdirSync(join(cwd, 'src'));
+	writeFileSync(join(cwd, 'src/big.ts'), 'x\n'.repeat(301));
+	writeFileSync(join(cwd, 'src/small.ts'), 'x\n'.repeat(300));
+	writeFileSync(join(cwd, 'notes.md'), 'x\n'.repeat(900));
+	let onResult;
+	extension({ on: (name, fn) => name === 'tool_result' && (onResult = fn) });
+	const result = (toolName, input, isError = false) =>
+		onResult({ toolName, input, isError, content: [{ type: 'text', text: 'ok' }] }, { cwd });
+
+	const warned = result('write', { path: 'src/big.ts' });
+	assert.equal(warned.content[0].text, 'ok');
+	assert.match(warned.content[1].text, /^Readiness rule R7: src\/big\.ts has 301 lines; check\/lob fails above 500/);
+	assert.equal(result('edit', { path: 'src/small.ts' }), undefined);
+	assert.equal(result('write', { path: 'notes.md' }), undefined);
+	assert.equal(result('write', { path: 'src/big.ts' }, true), undefined);
+	assert.equal(result('read', { path: 'src/big.ts' }), undefined);
 });

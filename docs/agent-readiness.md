@@ -180,7 +180,7 @@ Budgets are initial targets; phase 3 records the first measurements without clai
 | L1 | Type or lint error while editing | pi-lens LSP (rust-analyzer, TS/Svelte) on each write | Tool result after write | Fix the reported line | < 5 s | E | active: pi-lens diagnostics after each write (seen in this session). Gap (2026-11-30): clippy lints such as `unwrap_used` are not reported at edit time; they reach the agent at `check:rust` (L5) |
 | L2 | File in `utils/`/`helpers/`/`common/`, edit of generated code, `CLAUDE.md` | `.pi/readiness.rules.json` + `readiness-enforce.ts` on write/edit | Tool call refused with reason | Put code in a capability module; run `gen:api` | immediate | E | active: proven 2026-11-30 in the agent channel: Write, Edit and apply_patch on forbidden paths refused with rule and fix; a capability path allowed (`docs/agent-readiness-evidence/l2-agent-channel.md`); test `mise-tasks/check/readiness-rules.test.mjs` |
 | L3 | Edit of approved contract or locked test | removed 2026-12-03 (SD-18): `contract-guard.ts` is deleted | - | - | - | - | removed |
-| L4 | LoB violation (globals, `anyhow` outside main, file > 500 lines, no purpose line, agent depends on control-plane) | `check/lob` | Gate output names file and rule | Restructure | < 10 s | L, H | active: proven 2026-11-30: 0.7 s, R6 and R7 named with file:line; repair; 0.3 s pass (`docs/agent-readiness-evidence/loops-rehearsal.log`); test `check/lob.test.mjs` |
+| L4 | LoB violation (globals, `anyhow` outside main, file > 500 lines (warning > 300), no purpose line, agent depends on control-plane) | `check/lob` | Gate output names file and rule | Restructure | < 10 s | L, H | active: proven 2026-11-30: 0.7 s, R6 and R7 named with file:line; repair; 0.3 s pass (`docs/agent-readiness-evidence/loops-rehearsal.log`); test `check/lob.test.mjs` |
 | L5 | `unwrap`/`expect`/`unsafe`, clippy warning, bad format | `check/rust` with workspace lints | Clippy file:line | Use `?`, fix lint | < 2 min warm | L, H | active: proven 2026-11-30: 1.5 s (warm), `unwrap_used` at `main.rs:25`; repair; 2.4 s pass (`docs/agent-readiness-evidence/loops-rehearsal.log`) |
 | L6 | Broken Rust behaviour | `check/test-rust`, `check/test-db` | nextest failure output | Fix code, rerun focused test | < 3 min | L, H, A | active: VAL-2 and VAL-3 red/green (STORY-1.1 evidence); runs in `check` and `ci:cluster` |
 | L7 | Broken web types, lint, behaviour | `check/web` | ESLint/svelte-check/Vitest output | Fix code | < 2 min | L, H | active: VAL-4 red/green; `check/web` also runs `npm audit signatures` and the SPA build |
@@ -213,7 +213,7 @@ Enforcement levels: hard, warning, context, manual. "Trigger" lists the agent-fa
 | R4 | P1 | No globals or singletons | hard | `check/lob`: `static mut`, `static` with `Mutex`/`RwLock`/`OnceLock`/`LazyLock`, `lazy_static`, `once_cell` | gate | H | active: `check/lob` |
 | R5 | P1 | Wiring only in `main.rs`; max 3 layers; traits at third use | manual | Test Architect review (M1); context in `AGENTS.md` | review | - | active from 1.1 |
 | R6 | P1 | `anyhow` only in `main.rs`; one `thiserror` enum per capability | hard (anyhow) / manual (enum) | `check/lob`; review | gate | H | active: `check/lob` (anyhow); enum rule manual |
-| R7 | P1/P6 | File opens with a purpose line; split at 500+ lines | hard (> 500, purpose); warning (> 400) | `check/lob` | gate | H | active: `check/lob` |
+| R7 | P1/P6 | File opens with a purpose line; split at 500+ lines | hard (> 500, purpose); warning (> 300, SD-20) | `check/lob` (in CI each > 300 warning is also a GitHub annotation); `readiness-enforce.ts` warns in the tool result after a write above 300 lines | write/edit; gate | H | active: `check/lob`; edit-time warning and CI annotation since 2026-12-04 (tests `readiness-rules.test.mjs`, `lob.test.mjs`) |
 | R8 | P1 | `agent` crate depends on nothing in `control-plane` | hard | `check/lob` via `cargo metadata` | gate | H | active: `check/lob` |
 | R9 | P2 | Exact pins (mise, Cargo `=`, npm exact, image `@sha256`, action SHA); lockfiles committed | hard | `check/pins` (VAL-5) | gate | H | active: `check/pins` |
 | R10 | P2 | No secrets in repo or history | hard | `check/secrets` (gitleaks dir, `.gitleaks.toml`); GitHub secret scanning and push protection; one-off full-history scan (OI-6) instead of a per-run history scan (SD-9) | gate; CI | H | active |
@@ -693,6 +693,26 @@ deterministic check for it at the next RV.
 - Re-proof: `check:workflows` and `check:test-tasks` pass (publish refuses a red or missing
   `codeql` check run). CI timing: record the first run here.
 - Revisit: if a CodeQL result reaches `main` unfixed, or if `e2e` becomes the slow job.
+
+### SD-20: File-size warning at 300 lines, at edit time and in CI (2026-12-04)
+
+- Trigger: Daniel asked to keep files small for agentic development and asked if 500 is right.
+  Before: `check/lob` warned above 400 only in the gate log and failed above 500.
+- Evidence: 191 source files, median 62 lines, p90 261, max 491; 16 above 300, 5 above 400.
+  Practitioner guides (no controlled study) converge on "prefer <= 300, must split > 500".
+- Options: keep 400/500; warn 300, fail 500; warn 300, fail 400 (5 files must split now).
+- Decision (Daniel): warn above 300, fail above 500. Contracts first is guidance in `AGENTS.md`.
+- Measured headroom: Rust production code (before `#[cfg(test)]`) median 170, p90 317, max 336;
+  web `src` median 39. Every file above 400 is a test or test support; inline tests are 24 %.
+- Split guidance (Daniel, option B): `AGENTS.md` and the R7 warning name natural boundaries (module
+  folder, `<module>/tests.rs`, behaviour groups, golden fixtures) and forbid `part2`/`misc` names.
+  Rejected: a file-name check (no such file exists) and counting only Rust production lines.
+- Changed: `check/lob` `WARN_LINES` 300 and a `::warning` annotation in GitHub Actions;
+  `readiness-enforce.ts` adds an R7 warning to the tool result after a write above 300 lines.
+- Re-proof: `lob.test.mjs` (301 lines warns, annotation only in Actions) and
+  `readiness-rules.test.mjs` (301 warns; 300, non-source, failed and read calls do not) pass.
+- Gives up: nothing; the warning is soft and the hard limit is unchanged.
+- Revisit: if the warnings are ignored for a quarter, or a story splits a file only to pass.
 
 ## Open items
 

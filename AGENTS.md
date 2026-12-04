@@ -43,7 +43,14 @@ mise.toml, mise-tasks/     pinned tools and every task (gate steps, CI tiers, de
   explicitly; no globals or singletons (`static mut`, `OnceLock`, `LazyLock`, `lazy_static`).
 - No `unwrap`/`expect` outside tests and startup (clippy denies them); use `?`. No `unsafe`
   (forbidden). `anyhow` only in `main.rs`; one `thiserror` enum per capability.
-- Each file opens with a one-line purpose comment; keep files at 100-400 lines, split at 500+.
+- Each file opens with a one-line purpose comment; keep files under 300 lines, split at 500+.
+  The readiness extension and CI warn above 300 lines; `check/lob` fails above 500 (SD-20).
+  Split at a natural boundary, not at a line count: a module folder (`rbac/mod.rs`, `rbac/policy.rs`),
+  inline Rust tests to `<module>/tests.rs`, test files by behaviour group, large case tables to golden
+  fixtures. Never `part2`, `misc` or `more`; shared test setup gets a named file at its third use.
+- Contracts at the top, where a file has data shapes: protobuf messages and enums before services
+  in `.proto`, Rust structs/enums and TS types or Svelte props before the code that uses them. A
+  shape that crosses a process boundary comes from `api/openapi.yaml` or `proto/`; never copy it.
 - Traits only at the third use or a real second implementation.
 - Tests live next to the code (`#[cfg(test)]`, `*.test.ts`); cross-module Rust tests in `tests/`.
 - Generated code is never edited by hand: change `api/openapi.yaml` or `proto/`, then run

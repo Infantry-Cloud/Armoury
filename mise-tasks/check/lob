@@ -15,7 +15,7 @@ const LAYER_DIRS = new Set(['utils', 'helpers', 'common']);
 // Source files that must open with a purpose line; data manifests (Cargo.toml, Chart.yaml, package.json) do not.
 const SOURCE = /\.(rs|ts|js|mjs|cjs|svelte|sh|py|css|proto|tpl)$|(^|\/)Dockerfile$|^mise-tasks\/[^.]+$|^\.github\/workflows\/.+\.ya?ml$|^charts\/.+\/templates\/.+\.ya?ml$/;
 const PURPOSE = /^\s*(\/\/|\/\*|#|<!--|\{\{-?\s*\/\*)/;
-const WARN_LINES = 400;
+const WARN_LINES = 300;
 const MAX_LINES = 500;
 
 const errors = [];
@@ -59,7 +59,7 @@ function checkFile(file) {
 	if (!first || !PURPOSE.test(first)) fail('R7', file, 1, 'open the file with a one-line purpose comment');
 	const count = text.endsWith('\n') ? lines.length - 1 : lines.length;
 	if (count > MAX_LINES) fail('R7', file, 0, `${count} lines; split it by capability (max ${MAX_LINES})`);
-	else if (count > WARN_LINES) warnings.push(`lob: warning R7 ${file}: ${count} lines (split before ${MAX_LINES})`);
+	else if (count > WARN_LINES) warnings.push({ file, message: `${count} lines (split before ${MAX_LINES} at a natural boundary; AGENTS.md)` });
 }
 
 // R8: the agent crate depends on nothing in the control plane (cargo resolves workspace inheritance).
@@ -87,7 +87,11 @@ for (const file of walk(root)) {
 }
 checkAgentDependencies();
 
-for (const warning of warnings) console.log(warning);
+// In GitHub Actions a warning is also an annotation, so it shows on the pull request.
+for (const { file, message } of warnings) {
+	console.log(`lob: warning R7 ${file}: ${message}`);
+	if (process.env.GITHUB_ACTIONS === 'true') console.log(`::warning file=${file},title=R7 file size::${message}`);
+}
 if (errors.length > 0) {
 	console.error(errors.join('\n'));
 	console.error(`lob: ${errors.length} Locality of Behaviour violation(s); see AGENTS.md and docs/agent-readiness.md (R1-R8)`);

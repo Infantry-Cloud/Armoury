@@ -65,3 +65,16 @@ test('AR L4 lob check names the file and rule of each Locality of Behaviour viol
 	const repo = spawnSync(LOB, [REPO_ROOT], { encoding: 'utf8', timeout: 60_000 });
 	assert.equal(repo.status, 0, `${repo.stdout}${repo.stderr}`);
 });
+
+test('R7 lob check warns above 300 lines and adds a GitHub annotation in Actions', (t) => {
+	const root = fixture({ 'control-plane/src/scan/mod.rs': `//! Scan.\n${'pub fn f() {}\n'.repeat(300)}` });
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const run = (env) => spawnSync(LOB, [root], { encoding: 'utf8', timeout: 60_000, env: { ...process.env, ...env } });
+
+	const local = run({ GITHUB_ACTIONS: '' });
+	assert.equal(local.status, 0, local.stderr);
+	assert.match(local.stdout, /lob: warning R7 control-plane\/src\/scan\/mod\.rs: 301 lines/);
+	assert.doesNotMatch(local.stdout, /::warning/);
+	const ci = run({ GITHUB_ACTIONS: 'true' });
+	assert.match(ci.stdout, /^::warning file=control-plane\/src\/scan\/mod\.rs,title=R7 file size::301 lines/m);
+});
