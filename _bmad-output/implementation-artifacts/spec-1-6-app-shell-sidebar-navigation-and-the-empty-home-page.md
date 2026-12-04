@@ -140,6 +140,8 @@ context:
 - 2026-12-04 -- Review patch: `bits-ui` 2.22.0 pulls its peer `@internationalized/date` 3.12.4, pinned exactly in `web/package.json` (no source imports it).
 - 2026-12-04 -- Verification after the review patches: `mise run check` exit 0 (Vitest 189 passed, svelte-check 0 errors, `check: all steps passed`); `mise run e2e` 12 passed against the dev container with the new `web/build` copied in (`kubectl cp`, explicit context and namespace).
 - 2026-12-04 -- Linear: INF-157 to INF-164 and INF-28 moved to In Review, each with an activity note (cycle `smvnzwst`). Spec `done` and sprint status `review`; the loop close stage pushes `develop` and closes the story after a green `ci-gate`.
+- 2026-12-04 -- Close stage: CodeQL run 47295008515 found a new `js/incomplete-multi-character-sanitization` in the `text` helper of `surfaces.test.ts` (the separate `<!--` replace). Change `mrowspol` strips comments and tags in one `<[^>]*>` pass; `mise run check` exit 0 (Vitest 189 of 189).
+- 2026-12-04 -- Closed (change `nkrrqxzq`): CI run 47295008276 green for `ee35fec0`; sprint status and Linear INF-28 with INF-157 to INF-164 set to `done`. CodeQL run 47295008515 is red with 26 results: the 25 known Story 1.3/1.4 results and the new test-helper result, fixed in change `mrowspol`. See "Closure".
 
 ## Review Triage Log
 
@@ -175,6 +177,16 @@ Build review, iteration 0 (layers: blind hunter BH, edge-case hunter EC, verific
 | 26 | The shortcut list is missing from Personal (EC) | false | reject | The frozen Decisions defer the list to Story 1.8 (EXPERIENCE Open item 13). |
 | 27 | `nav.test.ts` and the `PANELS` assertion restate constants (AA) | low | reject | Harmless; `shell.spec.ts` asserts the rendered order. |
 | 28 | Access answers a 401 with an error whose Try again cannot succeed (BH) | low | reject | The inline error shows the server's 401 envelope message; any navigation reruns the session guard and goes to `/sign-in`. |
+
+### Closure (2026-12-04)
+
+Closed under `_bmad/custom/story-lifecycle.md` step 5, in the unattended loop (change `nkrrqxzq`).
+
+- Review: Build review layers (28 findings: 19 patched, 1 deferred, 8 rejected). Risk `normal`, so no separate Code Review. No required finding is open; the deferred item is in `deferred-work.md`.
+- Local gate: `mise run check` exit 0 on the final patch `ee35fec0` (2026-12-04, close stage), and again on the CodeQL fix `mrowspol`.
+- Push: `jj push --bookmark develop` moved `develop` forward from `9364fac9` to `ee35fec0` (with the Story 1.5 CodeQL fix `c7b3b5cb` and closure record `88100759`); the pre-push fast checks passed.
+- CI: run 47295008276 on `develop` commit `ee35fec0ef45`: `fast`, `cluster`, `e2e` and `ci-gate` succeeded (2026-12-04T08:20Z). https://github.com/Infantry-Cloud/Armoury/actions/runs/47295008276
+- CodeQL: run 47295008515 failed with 26 results. 25 are the known Story 1.3/1.4 results in `auth` and its tests (`deferred-work.md`). The Story 1.5 `js/identity-replacement` result is gone. One is new: `js/incomplete-multi-character-sanitization` at `web/src/routes/(app)/surfaces.test.ts:122`. Change `mrowspol` removes it; the next `develop` push confirms it. CodeQL is outside `ci-gate`, so the story does not wait; the red run blocks the epic end.
 
 ## Design Notes
 

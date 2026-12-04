@@ -144,3 +144,9 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md`
   summary: No test proves that sign-out clears the svelte-query cache (`queryClient.clear()` in `web/src/routes/(app)/+layout.svelte`), so the first later query with role- or user-scoped data and a key without the username could show the previous user's answer (low).
   evidence: Deleting the `clear()` call fails no test. Nothing leaks in Story 1.6: preferences are keyed by username and `auth/config` is the same for every role. A proof needs a second sign-in in `shell.spec.ts` (sign in again without a page load, hold `auth/config`, expect the skeleton), which counts against the address limit of 20 attempts in 15 minutes.
+
+## Deferred from: closure of spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md (2026-12-04)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md`
+  summary: CodeQL is still red on `develop` (26 results), so the Epic 1 end stays blocked. The 25 Story 1.3/1.4 results are open (see the Story 1.4 closure entry); the Story 1.5 result is confirmed fixed; the new Story 1.6 result is fixed locally in change `mrowspol` and needs CodeQL confirmation at the next push (high).
+  evidence: Run 47295008515 (`ee35fec0`) fails in `mise run ci:codeql`. New result: `js/incomplete-multi-character-sanitization` at `web/src/routes/(app)/surfaces.test.ts:122` (a separate `<!--` replace in the test `text` helper). The 25 Rust results are at the same lines as in run 47284668567.

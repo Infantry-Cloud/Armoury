@@ -1317,14 +1317,19 @@
         "story:1:1.5"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "e5c9683d-0ae3-47c3-aef0-8616c4fc8765",
         "identifier": "INF-28",
         "url": "https://linear.app/infantry-cloud/issue/INF-28"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47295008276,
+        "commit": "ee35fec0ef45bb406f14b540668631e997fdf351",
+        "record": "_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -1344,6 +1349,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "84f5a20e-6940-4ff9-bbc0-5f05473b3c08"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:1:1.6:done:ee35fec0",
+          "kind": "comment",
+          "publication": "published",
+          "id": "ac422383-fd9b-4215-a078-7bb45dba9afb"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -1357,7 +1368,7 @@
         "source_title": "App shell, sidebar navigation and the empty Home page",
         "source_digest": "sha256:6796bb67b4fc8285"
       },
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "story:1:1.7",
@@ -7007,14 +7018,19 @@
       "parent_key": "story:1:1.6",
       "after": [],
       "done_when": "Story 1.6 AC-1, AC-5, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "2dd0a7ca-267f-48b6-ae45-92aebbd7923b",
         "identifier": "INF-157",
         "url": "https://linear.app/infantry-cloud/issue/INF-157"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47295008276,
+        "commit": "ee35fec0ef45bb406f14b540668631e997fdf351",
+        "record": "_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7022,9 +7038,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "557e49f4-3fb7-453e-ab2c-23675022da14"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.6:t1:done:ee35fec0",
+          "kind": "comment",
+          "publication": "published",
+          "id": "36dad52a-e22a-47e3-ab39-35a4a0b20524"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.6:t2",
@@ -7038,14 +7060,19 @@
       "parent_key": "story:1:1.6",
       "after": [],
       "done_when": "Story 1.6 AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "a497f232-c38f-426f-ab87-5a24287d9c10",
         "identifier": "INF-158",
         "url": "https://linear.app/infantry-cloud/issue/INF-158"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47295008276,
+        "commit": "ee35fec0ef45bb406f14b540668631e997fdf351",
+        "record": "_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7053,9 +7080,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "5253d98b-c4f4-492b-a872-4027387b16fd"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.6:t2:done:ee35fec0",
+          "kind": "comment",
+          "publication": "published",
+          "id": "259a25d5-4140-4c7d-97fb-df9435d9a391"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.6:t3",
@@ -7069,14 +7102,19 @@
       "parent_key": "story:1:1.6",
       "after": [],
       "done_when": "Story 1.6 AC-3, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "c67520d9-04aa-43d2-978b-d0a88fe3b440",
         "identifier": "INF-159",
         "url": "https://linear.app/infantry-cloud/issue/INF-159"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47295008276,
+        "commit": "ee35fec0ef45bb406f14b540668631e997fdf351",
+        "record": "_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7084,9 +7122,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "afd4507c-75b9-4446-9724-5cb3100f852d"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.6:t3:done:ee35fec0",
+          "kind": "comment",
+          "publication": "published",
+          "id": "c5407f5c-b2df-41eb-a3be-9cc43ac518ef"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.6:t4",
@@ -7100,14 +7144,19 @@
       "parent_key": "story:1:1.6",
       "after": [],
       "done_when": "Story 1.6 AC-1, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "10a8f62f-b539-4c59-845e-ebb2485fa52c",
         "identifier": "INF-160",
         "url": "https://linear.app/infantry-cloud/issue/INF-160"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47295008276,
+        "commit": "ee35fec0ef45bb406f14b540668631e997fdf351",
+        "record": "_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7115,9 +7164,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "86bb5870-e74b-4a6c-9d1e-da3a495be163"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.6:t4:done:ee35fec0",
+          "kind": "comment",
+          "publication": "published",
+          "id": "a652452d-9d01-4cd2-b32a-43b42984ce1f"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.6:t5",
@@ -7131,14 +7186,19 @@
       "parent_key": "story:1:1.6",
       "after": [],
       "done_when": "Story 1.6 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "a891a2a9-2169-43ce-9fa1-aee05f56c439",
         "identifier": "INF-161",
         "url": "https://linear.app/infantry-cloud/issue/INF-161"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47295008276,
+        "commit": "ee35fec0ef45bb406f14b540668631e997fdf351",
+        "record": "_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7146,9 +7206,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "d3746122-4a5a-417e-8d80-7f4163036d0a"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.6:t5:done:ee35fec0",
+          "kind": "comment",
+          "publication": "published",
+          "id": "77c7c30b-ba05-43f7-aa26-52f5ca72e807"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.6:t6",
@@ -7162,14 +7228,19 @@
       "parent_key": "story:1:1.6",
       "after": [],
       "done_when": "Story 1.6 AC-3, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "d153f782-91e2-49d4-8ac1-4855a10bedc6",
         "identifier": "INF-162",
         "url": "https://linear.app/infantry-cloud/issue/INF-162"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47295008276,
+        "commit": "ee35fec0ef45bb406f14b540668631e997fdf351",
+        "record": "_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7177,9 +7248,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "fe9774a0-91e0-4c5d-9dbd-0f69356c919e"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.6:t6:done:ee35fec0",
+          "kind": "comment",
+          "publication": "published",
+          "id": "d11f5a27-a579-46f1-84d7-974f87e92305"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.6:t7",
@@ -7193,14 +7270,19 @@
       "parent_key": "story:1:1.6",
       "after": [],
       "done_when": "Story 1.6 AC-1, AC-4, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "2e0b243b-4d6f-43c0-8626-0b2b5e6b72bf",
         "identifier": "INF-163",
         "url": "https://linear.app/infantry-cloud/issue/INF-163"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47295008276,
+        "commit": "ee35fec0ef45bb406f14b540668631e997fdf351",
+        "record": "_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7208,9 +7290,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "cdcd5f39-2394-4a7f-9945-17e9b95ff102"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.6:t7:done:ee35fec0",
+          "kind": "comment",
+          "publication": "published",
+          "id": "797e2f5b-69fc-4ff5-8ec0-aa14a26ec1d4"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     },
     {
       "key": "task:story:1:1.6:t8",
@@ -7224,14 +7312,19 @@
       "parent_key": "story:1:1.6",
       "after": [],
       "done_when": "Story 1.6 AC-1, AC-3, AC-4, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "570f54f7-a505-405f-89d3-e52572110c06",
         "identifier": "INF-164",
         "url": "https://linear.app/infantry-cloud/issue/INF-164"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47295008276,
+        "commit": "ee35fec0ef45bb406f14b540668631e997fdf351",
+        "record": "_bmad-output/implementation-artifacts/spec-1-6-app-shell-sidebar-navigation-and-the-empty-home-page.md#closure-2026-12-04",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:1",
       "notes": [
         {
@@ -7239,9 +7332,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "892d0196-08c5-4047-921d-c9fd14e78cf6"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:1:1.6:t8:done:ee35fec0",
+          "kind": "comment",
+          "publication": "published",
+          "id": "e9fc70f2-db10-42df-b98b-78af807d3292"
         }
       ],
-      "remote_status": "in-review"
+      "remote_status": "done"
     }
   ],
   "workspace": {
