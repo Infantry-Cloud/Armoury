@@ -200,7 +200,7 @@ action_items:
     action: "AI-7: CI and dev loop: concurrency group, ci:e2e deploys the SHA, lob
       gaps, mise run dev runs migrate and rebuilds the web app."
     owner: "dev loop"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-04.md"
   - id: "epic-1-retro-ai-8-documents"
     epic: 1
@@ -208,25 +208,25 @@ action_items:
       and generated paths, lob GENERATED and R20, architecture tree, DESIGN.md lime
       logo, EXPERIENCE item 13, shadcn variable mapping."
     owner: "agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-04.md"
   - id: "epic-1-retro-ai-9-evidence-logs"
     epic: 1
     action: "AI-9: Remove committed evidence logs at the tip; lob rule against new
       *.log files under _bmad-output and docs."
     owner: "agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-04.md"
   - id: "epic-1-retro-ai-10-housekeeping"
     epic: 1
     action: "AI-10: Raise or drop the 1,600-token spec target; Linear Reconcile for
       1.1, 1.2, 2.12, 3.2 and 10.1."
     owner: "agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-04.md"
   - id: "epic-1-retro-ai-11-code-quality-owners"
     epic: 1
     action: "AI-11: Give the deferred code-quality items owner stories (C3-C8, F5)."
     owner: "agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-04.md"

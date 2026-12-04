@@ -79,7 +79,7 @@ proposals) that name the removed evidence files: jj history keeps the files.
 - [x] `deferred-work.md` -- one entry for the D1, D2, D4 `epics.md` wording, owner `retro AI-5` -- AI-8.
 - [x] Remove the evidence files listed in the Code Map -- AI-9.
 - [x] `_bmad/custom/bmad-build.toml` -- a Step 2 register line: the spec-size target is 900 to 4,000 tokens; ask to split only above 4,000 -- AI-10.
-- [ ] Linear Reconcile for 1.1, 1.2, 2.12, 3.2, 10.1, after the push -- AI-10.
+- [x] Linear Reconcile for 1.1, 1.2, 2.12, 3.2, 10.1, after the push -- AI-10.
 - [x] `deferred-work.md` -- DW-57 onward for C3, C4, C5, C6, C8, F5 with owners (C3 2.2, C4 2.9, C5 and C6 next touch, C8 2.1, F5 items 2.11, 2.9, 2.2, 10.3, AI-5); re-own DW-28 to Story 2.1; close the entries above; DW-35 stays open with owner Daniel (helm rule) -- AI-11.
 
 **Deferred-work entries owned:** DW-02, DW-03, DW-07, DW-12, DW-16, DW-28, DW-32, DW-35, DW-39, DW-44, DW-45.
@@ -96,12 +96,12 @@ proposals) that name the removed evidence files: jj history keeps the files.
 
 | AC | Test | Level | Result |
 | --- | --- | --- | --- |
-| AC1 | `mise run check:workflows` (actionlint) and a manual read of the next PR run | config | pass: `check:workflows`; `workflows.test.mjs` allowed form "concurrency that cancels older pull request runs". PR run read: pending (no PR run yet) |
+| AC1 | `mise run check:workflows` (actionlint) and a manual read of the next PR run | config | pass: `check:workflows`; `workflows.test.mjs` allowed form "concurrency that cancels older pull request runs". `develop` push run 47412106935 on `3eb1dfa5` completed, not cancelled, `ci-gate` green. PR cancel read: pending, owned by DW-70 |
 | AC2 | `mise-tasks/check/lob.test.mjs` DEFECTS rows R2, R8, R29, GENERATED; `readiness-rules.test.mjs` R20 case | task | pass: DEFECTS `R2 expect`, `R6 in a product build folder`, `R29 docs`, `R29 _bmad-output`, `R29 upper case`; R8 excluded-crate path row; ALLOWED `GENERATED auth policy code`, `web/build output`, `R8 sibling crate named control-plane-*`; 2 MB warning test; R20 `auth/generated/operations.json` refused. The new rows fail against the baseline `check/lob` |
 | AC3 | manual: edit a `.svelte` file during `mise run dev`, fetch the page; run `mise run dev:migrate`, check the migration Job; `cluster-context.test.mjs` case for `dev:migrate` flags | dev env, task | `cluster-context.test.mjs` `dev` case: build before `okteto up` and the watcher (each mutant fails); `dev:migrate` case pass (fails without `--namespace`); `mise run dev:migrate` ran the migrate Job (Complete, "migration finished", version 3). `.svelte` check pass: after a restart of `mise run dev` the pod logs `web_root: /usr/src/armoury/web/build`; a marker in `sign-in/+page.svelte` reached the served `nodes/15.*.js` in under 40 s, and the revert removed it, with no copy. No new migration exists to apply; the hook ran on each deploy (Job Complete, version 3) |
 | AC4 | `mise run check`; `lob.test.mjs` real-repo run | gate | pass after the review patches: `mise run check` "all steps passed"; `check:test-tasks` 59 pass; `mise run e2e` 40 passed on `localhost:8080`; `rg --files -u -g '*.log' _bmad-output docs` empty |
 | AC5 | manual read of `deferred-work.md` | doc | done: owned entries resolved, accepted or re-owned; DW-57 to DW-67 added |
-| AC6 | Linear helper `plan --check` exit 0 | tool | pending: exit 3 before Reconcile (1.1 no-baseline; 1.2, 2.12, 3.2, 10.1 content-changed); Reconcile runs after the push |
+| AC6 | Linear helper `plan --check` exit 0 | tool | pass: after the push, the 5 managed blocks (INF-23, INF-24, INF-42, INF-45, INF-87) were refreshed, `baseline --write` recorded 168 items, and `plan --check` exits 0. Six Story 1.1 task blocks (`restore-block`, t1, t3, t4, t7, t9, t10) are parked by Daniel |
 
 ## Implementation Notes
 
@@ -118,6 +118,7 @@ proposals) that name the removed evidence files: jj history keeps the files.
 - 2026-12-04: Implemented; deviations from the Code Map (group key, watcher, task path) in Implementation Notes, each to meet AC1 or AC3.
 - 2026-12-04: Dev env: restarted the detached `mise run dev` (it ran the old `okteto.yaml`); exercised the `.svelte` rebuild on `localhost:8080` (AC3 row) and read the `armoury-migrate` Job log.
 - 2026-12-04: Review patches 1-12 (Review Triage Log); DW-68 to DW-70 deferred. After the patches: `mise run check` all steps passed, `check:test-tasks` 59 pass, `mise run e2e` 40 passed against `localhost:8080` (`/readyz` 200).
+- 2026-12-04: Closed: `develop` pushed at `3eb1dfa57bdc`; CI run 47412106935 `ci-gate` green (fast, cluster, codeql, e2e). Linear Reconcile done (AC6); Daniel parked the six Story 1.1 task `restore-block` items. Sprint status AI-7 to AI-11 `done`.
 
 ## Review Triage Log
 

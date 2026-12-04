@@ -593,3 +593,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Epic 1 retro AI-7 to AI-11 cleanup, Build review (2026-12-04)
 - Severity: medium (unverified)
 - Detail: The new `ci.yml` `concurrency` group cancels an older pull request run. `ci:e2e` cleans up only on INT/TERM of the runner-side CLI, so a remote `okteto preview deploy` or test in `pr-<n>` may still run when the next run deploys the same preview. Not observed. Settle it by reading the first superseded pull request run (for example a Renovate pull request) and the `pr-<n>` pipeline state; if the deploys collide, wait for or stop the earlier pipeline before `okteto preview deploy`.
+
+## DW-71: Six Story 1.1 task blocks in Linear differ from their baseline
+
+- Status: open
+- Owner: `_bmad/linear/projects/armoury.json` (next Linear Reconcile)
+- Source: Epic 1 retro AI-7 to AI-11 cleanup, Linear Reconcile (2026-12-04)
+- Severity: low
+- Detail: The full remote plan reports `restore-block` for `task:story:1:1.1:t1`, `t3`, `t4`, `t7`, `t9` and `t10` (INF-101 and five others). The remote blocks show Linear's `<issue>` mention form, so the cause is probably a rendering change since the 2026-11-08 baseline, not a person's edit. The helper has no BMAD text to restore for a task. Daniel parked them (2026-12-04): Linear is unchanged and the items keep their old baseline. The local `plan --check` exits 0; a `--remote` plan still lists them.
