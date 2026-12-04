@@ -54,7 +54,8 @@ function promptFor(story: StoryState, stage: Stage, config: FlowConfig): string 
         "2. Push the story as those rules say.",
         "3. Read the `ci-gate` result for the pushed commit through the GitHub Actions MCP. Wait until the run is complete.",
         `4. When \`ci-gate\` is green, set the story to \`done\` in sprint-status.yaml and in Linear, with its activity note (_bmad/custom/linear-workflow.md). Record the CI run in ${story.specPath}.`,
-        "5. If this was the last open story of its epic, do the epic end steps.",
+        "5. Run `mise run clean`, so that only the latest build stays on the disk.",
+        "6. If this was the last open story of its epic, do the epic end steps.",
         "If a check or `ci-gate` fails, fix the defect or stop and report it. Never mark the story done on a red result.",
       ].join("\n");
   }

@@ -10,6 +10,7 @@ persistent_facts = [
 ]
 
 activation_steps_append = [
+  "REVIEW MODEL (team policy). This workflow runs on `anthropic/claude-fable-5-2`. Launch every subagent of this workflow with that model (the `model` parameter of the subagent tool). If that model is not available, say so and use the session model.",
   "Register Linear Activation once the CI scope and target are known; a generated pipeline is not proof it gates anything.",
   "Every CI step is a `mise run ci:<task>` task. Prove a new gate with one failing probe, then revert the probe.",
 ]

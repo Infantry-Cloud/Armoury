@@ -62,6 +62,8 @@ If the loop is unhealthy, fix it before writing code.
   needs no cluster. CI runs the cluster tests and e2e; CodeQL runs on `develop` and `main` pushes,
   outside `ci-gate`. Run `mise run check:<step>` yourself
   when you change that area (for example `check:test-db`, `check:test-tasks`).
+- `mise run clean` keeps only the latest build: Cargo never deletes an old build unit, and `target`
+  filled the disk in Epic 1. Run it after a gate run when you change dependencies or features.
 - Tests are ordinary code, written with the code. No story contract, locked test or evidence file.
 - `mise run e2e` runs the Playwright smoke test against `localhost:8080`.
 

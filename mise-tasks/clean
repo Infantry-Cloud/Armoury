@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+#MISE description="Keep only the latest build: delete the Cargo build units that the gate builds do not use, and the scratch data of earlier runs"
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$root"
+target="${CARGO_TARGET_DIR:-$root/target}/debug"
+
+# Cargo keeps one directory for each unit hash and never deletes an old one (28.9 GiB in Epic 1).
+# NOTE: macOS updates a file access time once only, so the kept units come from Cargo, not from atime.
+if [ -d "$target" ]; then
+  artifacts="$(mktemp)"
+  trap 'rm -f "$artifacts"' EXIT
+  # The builds of check/rust and check/test-rust, as JSON; after a gate run every unit is fresh.
+  cargo clippy --workspace --exclude armoury-httpapi --all-targets --locked --message-format=json -- -D warnings >>"$artifacts"
+  cargo test --workspace --locked --no-run --message-format=json >>"$artifacts"
+
+  node - "$target" "$artifacts" <<'EOF'
+const { readFileSync, readdirSync, rmSync, statSync } = require('node:fs');
+const { join, sep } = require('node:path');
+const [target, artifacts] = process.argv.slice(2);
+const units = join(target, 'build');
+const GIB = 2 ** 30;
+
+// Cargo 1.100 puts each unit in `build/<package>/<16-hex hash>/`; keep the units that the builds report.
+const HASH = /^[0-9a-f]{16}$/;
+const keep = new Set();
+const copies = new Set();
+for (const line of readFileSync(artifacts, 'utf8').split('\n')) {
+	if (!line.startsWith('{')) continue;
+	const message = JSON.parse(line);
+	for (const path of [...(message.filenames ?? []), message.executable, message.out_dir]) {
+		if (!path) continue;
+		if (!path.startsWith(units + sep)) {
+			copies.add(path);
+			continue;
+		}
+		const [pkg, hash] = path.slice(units.length + 1).split(sep);
+		if (HASH.test(hash)) keep.add(`${pkg}/${hash}`);
+	}
+}
+// Cargo reports a binary at its copy, `debug/armoury`; its unit holds the same bytes in `out/`.
+const unitOutputs = readdirSync(units).flatMap((pkg) =>
+	readdirSync(join(units, pkg))
+		.filter((hash) => HASH.test(hash))
+		.map((hash) => ({ pkg, hash, out: join(units, pkg, hash, 'out') })),
+);
+for (const copy of copies) {
+	const stat = statSync(copy, { throwIfNoEntry: false });
+	if (!stat?.isFile()) continue;
+	const name = copy.slice(copy.lastIndexOf(sep) + 1);
+	const dot = name.indexOf('.');
+	const [stem, ext] = dot === -1 ? [name, ''] : [name.slice(0, dot), name.slice(dot)];
+	const bytes = readFileSync(copy);
+	for (const { pkg, hash, out } of unitOutputs) {
+		// A binary keeps its plain name in `out/`; a library has the hash suffix.
+		for (const original of [join(out, name), join(out, `${stem}-${hash}${ext}`)]) {
+			if (statSync(original, { throwIfNoEntry: false })?.size !== stat.size) continue;
+			if (readFileSync(original).equals(bytes)) keep.add(`${pkg}/${hash}`);
+		}
+	}
+}
+if (keep.size === 0) {
+	console.error(`clean: cargo reported no build unit in ${units}; nothing was deleted`);
+	process.exit(1);
+}
+
+const size = (path) => {
+	const stat = statSync(path, { throwIfNoEntry: false });
+	if (!stat) return 0;
+	if (!stat.isDirectory()) return stat.size;
+	return readdirSync(path).reduce((total, name) => total + size(join(path, name)), 0);
+};
+const remove = (path) => {
+	const bytes = size(path);
+	rmSync(path, { recursive: true, force: true });
+	return bytes;
+};
+
+let removed = 0;
+let bytes = 0;
+for (const pkg of readdirSync(units)) {
+	const hashes = readdirSync(join(units, pkg));
+	for (const hash of hashes.filter((hash) => !keep.has(`${pkg}/${hash}`))) {
+		bytes += remove(join(units, pkg, hash));
+		removed += 1;
+	}
+	if (hashes.every((hash) => !keep.has(`${pkg}/${hash}`))) rmSync(join(units, pkg), { recursive: true, force: true });
+}
+// ponytail: rustc names incremental folders by a hash that Cargo does not report, so they go only above a cap.
+// Ceiling: the next build compiles the workspace crates in full once. Upgrade path: Cargo's own build-dir GC.
+const incremental = join(target, 'incremental');
+const incrementalBytes = size(incremental);
+if (incrementalBytes > 2 * GIB) bytes += remove(incremental);
+console.log(
+	`clean: kept ${keep.size} build units; removed ${removed} old units` +
+		`${incrementalBytes > 2 * GIB ? ' and the incremental cache' : ''} (${(bytes / GIB).toFixed(1)} GiB)`,
+);
+EOF
+fi
+
+# Scratch data that a test or a gate run left behind; the next run makes it again.
+tmp="${TMPDIR:-/tmp}"
+find "$tmp" -maxdepth 1 \( -name 'armoury-httpapi-*' -o -name 'armoury-codeql.*' -o -name 'codeql-step-*' \) -exec rm -rf {} +
+# ponytail: the CodeQL Rust extractor has its own target dir; it is rebuilt in full at the next local check:codeql.
+rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/armoury/codeql-cargo-target"
+echo "clean: removed the test and CodeQL scratch data in $tmp"

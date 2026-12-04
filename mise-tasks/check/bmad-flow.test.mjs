@@ -8,6 +8,7 @@ import { test } from 'node:test';
 const EXT = '../../.pi/extensions/bmad-flow/extensions/bmad-orchestrator';
 const { detectStoryStates, loadFlowConfig } = await import(`${EXT}/detector.ts`);
 const { decideNextStep } = await import(`${EXT}/router.ts`);
+const { DEFAULT_PRESETS } = await import(`${EXT}/policy.ts`);
 const { default: extension } = await import(`${EXT}/index.ts`);
 
 const NORMAL = '1-5-design-tokens';
@@ -69,6 +70,8 @@ test('the router picks the lifecycle stage and its skill from the sprint status 
 		assert.equal(step.stage, stage, JSON.stringify({ stories, specs, atdd }));
 		assert.ok(step.prompt.startsWith(prompt), `${stage}: ${step.prompt}`);
 	}
+	const close = next(project(t, { stories: { [NORMAL]: 'review' }, specs: { [NORMAL]: { status: 'done' } } }));
+	assert.match(close.prompt, /^5\. Run `mise run clean`/m, 'the close stage keeps only the latest build');
 	assert.equal(next(project(t, { stories: { [NORMAL]: 'done' } })).kind, 'stop');
 	assert.match(next(project(t, { stories: { [NORMAL]: 'review' }, specs: { [NORMAL]: { status: 'odd' } } })).reason, /unknown spec status 'odd'/);
 });
@@ -144,6 +147,38 @@ test('the loop starts Code Review with the review model, waits while the stage i
 	// An aborted run stops the loop and starts nothing.
 	await pi.handlers.agent_settled({ aborted: true }, stubCtx('stage-2'));
 	assert.deepEqual([state().active, pi.sent.length], [false, 1]);
+});
+
+test('the review and TestArch stages use the review model; the other stages use the work model', () => {
+	assert.deepEqual(
+		Object.fromEntries(Object.entries(DEFAULT_PRESETS).map(([stage, preset]) => [stage, preset.model])),
+		{
+			plan: 'anthropic/claude-opus-5-5',
+			atdd: 'anthropic/claude-fable-5-2',
+			build: 'anthropic/claude-opus-5-5',
+			review: 'anthropic/claude-fable-5-2',
+			close: 'anthropic/claude-opus-5-5',
+		},
+	);
+});
+
+test('a review or TestArch skill that the user starts by hand gets the review model; other skills do not', async (t) => {
+	const root = project(t, { stories: { [NORMAL]: 'backlog' } });
+	const origin = process.cwd();
+	process.chdir(root);
+	t.after(() => process.chdir(origin));
+	for (const [text, models] of [
+		['/skill:bmad-review the retro diff', ['anthropic/claude-fable-5-2']],
+		['/skill:bmad-testarch-atdd spec.md', ['anthropic/claude-fable-5-2']],
+		['/skill:bmad-testarch-trace epic 1', ['anthropic/claude-fable-5-2']],
+		['/skill:bmad-reviewer spec.md', []],
+		['/skill:bmad-build spec.md', []],
+	]) {
+		const pi = stubPi();
+		extension(pi);
+		await pi.handlers.input({ source: 'interactive', text }, stubCtx('main'));
+		assert.deepEqual(pi.models, models, text);
+	}
 });
 
 test('a Code Review that the user starts by hand gets the review model, and a missing model is a warning', async (t) => {

@@ -56,12 +56,14 @@ The loop stops after `maxLaunchesPerStory` stage sessions for one story.
 
 | Stage | Model |
 | --- | --- |
-| `review` | `anthropic/claude-fable-5-2` |
-| `plan`, `atdd`, `build`, `close` | `anthropic/claude-opus-5-5` |
+| `review`, `atdd` | `anthropic/claude-fable-5-2` |
+| `plan`, `build`, `close` | `anthropic/claude-opus-5-5` |
 
 The defaults are in `extensions/bmad-orchestrator/policy.ts`. Both models must be in the `models`
-list of the `bmad` recipe. A Code Review that you start by hand with `/skill:bmad-code-review`
-gets the review model too. For a personal override, write `.pi/bmad/model-policy.json` (not tracked):
+list of the `bmad` recipe. A `/skill:bmad-code-review`, `/skill:bmad-review` or
+`/skill:bmad-testarch-*` that you start by hand gets the review model too. Inside another skill's
+session, `_bmad/custom/bmad-review.toml` and the `bmad-testarch-*` overrides launch their subagents
+with the review model. The close stage ends with `mise run clean`, so only the latest build stays. For a personal override, write `.pi/bmad/model-policy.json` (not tracked):
 
 ```json
 { "presets": { "review": { "model": "anthropic/claude-fable-5-2", "thinking": "high" } } }

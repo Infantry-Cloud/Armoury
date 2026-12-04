@@ -10,6 +10,7 @@ persistent_facts = [
 ]
 
 activation_steps_append = [
+  "REVIEW MODEL (team policy). This workflow runs on `anthropic/claude-fable-5-2`. Launch every subagent of this workflow with that model (the `model` parameter of the subagent tool). If that model is not available, say so and use the session model.",
   "Register Linear Activation once the test-design scope and actual target are known.",
   "Produce risk-based guidance that Build planning and ATDD can use: critical journeys, risks, the cheapest trustworthy test levels and environment needs. The PRD, UX and architecture stay the source; do not restate story acceptance criteria.",
 ]

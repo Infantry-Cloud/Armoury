@@ -21,7 +21,8 @@ table, no digest, no approval change and no locked tests.
 5. **Done.** Push `develop` with `jj push --bookmark develop`, one time and without a question
    (`jj-vcs.md` "Pushing"). Do not push during the earlier steps. When the CI `ci-gate` job is green
    for that commit, set the story to `done` in `sprint-status.yaml` and in Linear, with an activity
-   note (CI run, review result, deferred items).
+   note (CI run, review result, deferred items). Then run `mise run clean`: it keeps only the
+   latest build on the disk.
 
 For a story that is not high risk, the Build review layers are the story's one code review.
 Daniel can ask for `bmad-code-review`, `bmad-testarch-test-review` or `bmad-testarch-trace` on any
@@ -71,8 +72,8 @@ the spec frontmatter (`risk: 'high'`).
 | `risk` | Build, at the plan | `high`, `normal` |
 | `code_review` | Code Review | `passed`, `changes-requested` |
 
-Code Review and the Build review layers run on `anthropic/claude-fable-5-2`. All other work runs
-on `anthropic/claude-opus-5-5`. The loop waits when the agent asks a question, for example the plan
+Code Review, `bmad-review`, every `bmad-testarch-*` workflow (ATDD included) and the Build review
+layers run on `anthropic/claude-fable-5-2`. All other work runs on `anthropic/claude-opus-5-5`. The loop waits when the agent asks a question, for example the plan
 approval. `/bmad-stop` stops it. Each step also works without the loop.
 
 ## Tests

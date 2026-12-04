@@ -10,6 +10,7 @@ persistent_facts = [
 ]
 
 activation_steps_append = [
+  "REVIEW MODEL (team policy). This workflow runs on `anthropic/claude-fable-5-2`. Launch every subagent of this workflow with that model (the `model` parameter of the subagent tool). If that model is not available, say so and use the session model.",
   "UNATTENDED (team policy). When the kickoff message says 'Unattended run', follow story-lifecycle.md 'Unattended loop': take the recommended option at every checkpoint, menu, HALT and question, record it, and do not wait for Daniel.",
   "Register Linear Activation once the story target is known.",
   "Load the story's Build spec (`{implementation_artifacts}/spec-<story_key>.md`) and write failing acceptance tests from its acceptance criteria, at the cheapest level that can fail: unit or integration before e2e. Cover the negative and boundary cases that the story's risk needs (rejected credentials, missing rights, tampered input). Follow the project's existing test conventions and locations.",

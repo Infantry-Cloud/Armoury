@@ -1,4 +1,4 @@
-// Model and thinking presets for each loop stage: Code Review uses a different model from the other stages.
+// Model and thinking presets for each loop stage: Code Review and TestArch use a different model from the work stages.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Ctx, ModelRef, Pi, ThinkingLevel } from "./host.ts";
@@ -19,7 +19,7 @@ const REVIEW: PresetConfig = { model: "anthropic/claude-fable-5-2", thinking: "h
 
 export const DEFAULT_PRESETS: Record<Stage, PresetConfig> = {
   plan: WORK,
-  atdd: WORK,
+  atdd: REVIEW,
   build: WORK,
   review: REVIEW,
   close: WORK,

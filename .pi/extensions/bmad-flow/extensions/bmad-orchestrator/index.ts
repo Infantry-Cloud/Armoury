@@ -11,7 +11,8 @@ import { applyPreset } from "./policy.ts";
 import { UNATTENDED } from "./router.ts";
 import { clearBmadUi, refreshBmadUi } from "./ui.ts";
 
-const MANUAL_REVIEW = /^\/skill:bmad-code-review\b/;
+// A review or TestArch skill that the user starts by hand gets the review model, as in the loop.
+const MANUAL_REVIEW = /^\/skill:bmad-(?:code-review|review|testarch-[a-z-]+)\b/;
 const QUESTION_TOOL = /ask_user/i;
 const NUDGE = `${UNATTENDED} Do not wait for an answer: take the recommended option now, record it in the spec Change Log, and continue this stage until it is complete.`;
 
@@ -41,7 +42,6 @@ export default function bmadOrchestrator(pi: Pi): void {
       await applyPreset(pi, ctx, cwd, loop.stage);
       pi.setSessionName(`BMAD ${loop.storyKey?.match(/^\d+-\d+/)?.[0].replace("-", ".") ?? ""} ${loop.stage}`);
     } else if (event.source === "interactive" && MANUAL_REVIEW.test(event.text.trim())) {
-      // A Code Review that the user starts by hand gets the review model too.
       await applyPreset(pi, ctx, cwd, "review");
     }
     return { action: "continue" };
