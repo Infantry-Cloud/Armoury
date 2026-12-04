@@ -1,6 +1,13 @@
-// Story 1.3: the session client turns each server answer into the message or user that the pages show.
+// Stories 1.3 and 1.4: the session client turns each server answer into the message or user that the pages show.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { currentUser, signIn, signOut } from './session';
+
+// Story 1.4 exports, typed as optional so that this file compiles before they exist; each test fails without them.
+const oidc: {
+	signIn: typeof signIn;
+	signInOptions?(fetch: typeof globalThis.fetch): Promise<{ oidc: boolean }>;
+	signInErrorMessage?(code: string | null): string | null;
+} = await import('./session');
 
 const ORIGIN = 'http://armoury.test';
 const user = { username: 'admin', role: 'admin' };
@@ -82,4 +89,27 @@ test('sign-out accepts an ended session and fails on a server error', async () =
 	await expect(signOut()).resolves.toBeUndefined();
 	answer = () => envelope(500, 'internal', 'Try again.');
 	await expect(signOut()).rejects.toThrow('500');
+});
+
+test('the sign-in options follow oidc_sign_in of the instance', async () => {
+	if (!oidc.signInOptions) throw new Error('session.ts exports no signInOptions');
+	answer = () => json(200, { air_gapped: false, oidc_sign_in: true });
+	await expect(oidc.signInOptions(fetch)).resolves.toEqual({ oidc: true });
+	answer = () => json(200, { air_gapped: false, oidc_sign_in: false });
+	await expect(oidc.signInOptions(fetch)).resolves.toEqual({ oidc: false });
+	expect(fetch.mock.lastCall?.[0]).toHaveProperty('url', `${ORIGIN}/api/v1/instance`);
+	answer = () => new Response('bad gateway', { status: 502 });
+	await expect(oidc.signInOptions(fetch)).rejects.toThrow('502');
+});
+
+test('each OIDC sign-in error has its own message, and an unknown code shows none', () => {
+	if (!oidc.signInErrorMessage) throw new Error('session.ts exports no signInErrorMessage');
+	const messages = ['no_role', 'idp_unavailable', 'oidc_failed'].map(oidc.signInErrorMessage);
+	for (const message of messages) expect(message).toMatch(/\S/);
+	expect(new Set(messages).size).toBe(3);
+	// A user without a mapped role learns why, not only that the sign-in failed.
+	expect(messages[0]).toMatch(/role/i);
+	// The query is attacker-controlled: it is never shown as it is.
+	expect(oidc.signInErrorMessage('<b>owned</b>')).toBeNull();
+	expect(oidc.signInErrorMessage(null)).toBeNull();
 });

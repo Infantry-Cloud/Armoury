@@ -6,49 +6,19 @@ mod blackbox;
 use std::time::Duration;
 
 use blackbox::{
-    ADMIN, Server, Settings, TestResult,
+    ADMIN, Server, TestResult,
     auth::{CURRENT_SESSION, ME},
     becomes_true,
-    database::{Database, Missing},
-    s3_stub::S3Stub,
+    database::Store,
     secret,
 };
 use sqlx::{PgConnection, PgPool, query, query_as, query_scalar};
 
-const RUN_LIMIT: Duration = Duration::from_secs(120);
 const HOUR_IN_MINUTES: i32 = 60;
 /// The row of the session whose cookie is `$1` (hex): only the SHA-256 of the random ID is stored.
 const BY_COOKIE: &str = "id_hash = sha256(decode($1, 'hex'))";
 /// The source address of every request in these tests, as the log field of an API request.
 const PEER: &str = r#""address":"127.0.0.1""#;
-
-/// A migrated database and the settings of a control plane that uses it.
-struct Store {
-    database: Database,
-    _object_store: S3Stub,
-    settings: Settings,
-}
-
-impl Store {
-    async fn create(superuser: &PgPool, label: &str) -> TestResult<Self> {
-        let database = Database::create(superuser, label, Missing::Nothing).await?;
-        let object_store = S3Stub::start(true)?;
-        let run = database
-            .owner_settings(&object_store.endpoint())
-            .migrate("30s", RUN_LIMIT)?;
-        assert_eq!(run.code, Some(0), "migrate:\n{}", run.output);
-        let settings = database.app_settings(&object_store.endpoint());
-        Ok(Self {
-            database,
-            _object_store: object_store,
-            settings,
-        })
-    }
-
-    async fn sql(&self) -> TestResult<PgConnection> {
-        self.database.superuser().await
-    }
-}
 
 async fn count(db: &mut PgConnection, filter: &str, cookie: &str) -> TestResult<i64> {
     let sql = format!("SELECT count(*) FROM public.sessions s WHERE {filter}");

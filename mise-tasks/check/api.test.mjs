@@ -1,14 +1,19 @@
-// Story 1.3 contract test: the session cookie secures every operation except the public ones, so
-// a new operation is secured by default.
+// Contract tests of api/openapi.yaml: the session cookie secures every operation except the public
+// ones (Story 1.3), and every operation declares the role that the RBAC middleware reads (Story 1.4).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const REPO = fileURLToPath(new URL('../..', import.meta.url));
 const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
-// The Story 1.2 decision for health and instance, and the sign-in itself.
-const PUBLIC = ['createSession', 'getHealthz', 'getInstance', 'getReadyz'];
+// The Story 1.2 decision for health and instance, the sign-in itself, and the two OIDC steps.
+const PUBLIC = ['createSession', 'finishOidcSignIn', 'getHealthz', 'getInstance', 'getReadyz', 'startOidcSignIn'];
+const ROLES = ['admin', 'analyst', 'auditor'];
+// `gen:api` writes it; `check:api` compares it with a fresh generation.
+const POLICY_TABLE = 'control-plane/src/auth/generated/operations.json';
 
 function contract() {
 	const result = spawnSync('yq', ['-o=json', '.', 'api/openapi.yaml'], { cwd: REPO, encoding: 'utf8' });
@@ -16,21 +21,104 @@ function contract() {
 	return JSON.parse(result.stdout);
 }
 
-const operations = (spec) =>
-	Object.values(spec.paths).flatMap((item) => Object.entries(item).filter(([method]) => METHODS.includes(method)).map(([, operation]) => operation));
+// Every operation with its method (lower case) and path.
+const entries = (spec) =>
+	Object.entries(spec.paths).flatMap(([path, item]) =>
+		Object.entries(item)
+			.filter(([method]) => METHODS.includes(method))
+			.map(([method, operation]) => ({ path, method, operation })),
+	);
+const operations = (spec) => entries(spec).map(({ operation }) => operation);
+const isPublic = (operation) => Array.isArray(operation.security) && operation.security.length === 0;
 
-test('every operation needs the session cookie except the four public ones', () => {
+// The RBAC rules of the contract; an empty list means the spec is valid.
+function roleProblems(spec) {
+	const problems = [];
+	for (const operation of operations(spec)) {
+		const id = operation.operationId;
+		const role = operation['x-armoury-role'];
+		if (!ROLES.includes(role)) problems.push(`${id}: x-armoury-role ${JSON.stringify(role)} is not one of ${ROLES.join(', ')}`);
+		if (isPublic(operation) && role !== 'auditor') problems.push(`${id}: a public operation declares auditor`);
+		const setting = operation['x-armoury-role-setting'];
+		if (setting !== undefined && (typeof setting !== 'string' || setting.trim() === '')) problems.push(`${id}: x-armoury-role-setting is a non-empty string`);
+		const ciToken = operation['x-armoury-ci-token'];
+		if (ciToken !== undefined && ciToken !== true) problems.push(`${id}: x-armoury-ci-token is true when present`);
+	}
+	return problems;
+}
+
+test('every operation needs the session cookie except the six public ones', () => {
 	const spec = contract();
 	assert.deepEqual(spec.components.securitySchemes?.session, { type: 'apiKey', in: 'cookie', name: 'armoury_session' });
 	assert.deepEqual(spec.security, [{ session: [] }], 'the session scheme is the global default');
 
 	const all = operations(spec);
 	const ids = all.map((operation) => operation.operationId);
-	for (const id of ['createSession', 'deleteCurrentSession', 'getMe']) assert.ok(ids.includes(id), `the contract has ${id}`);
+	for (const id of ['createSession', 'deleteCurrentSession', 'getMe', 'getAuthConfig']) assert.ok(ids.includes(id), `the contract has ${id}`);
 	// An operation may override the default only to make itself public.
 	const overrides = all.filter((operation) => operation.security !== undefined);
 	assert.deepEqual(
 		overrides.map((operation) => [operation.operationId, operation.security]).sort(),
 		PUBLIC.map((id) => [id, []]),
 	);
+});
+
+test('every operation declares x-armoury-role, and the RBAC extensions are well formed', () => {
+	const spec = contract();
+	assert.ok(operations(spec).length >= 9, 'the contract has its operations');
+	assert.deepEqual(roleProblems(spec), []);
+
+	// The check itself fails on a missing or unknown role and on malformed extensions (ARCH12).
+	const broken = structuredClone(spec);
+	delete broken.paths['/api/v1/me'].get['x-armoury-role'];
+	broken.paths['/api/v1/sessions/current'].delete['x-armoury-role'] = 'root';
+	broken.paths['/api/v1/healthz'].get['x-armoury-role'] = 'admin';
+	broken.paths['/api/v1/instance'].get['x-armoury-role-setting'] = '';
+	broken.paths['/api/v1/readyz'].get['x-armoury-ci-token'] = 'yes';
+	assert.equal(roleProblems(broken).length, 5, roleProblems(broken).join('\n'));
+});
+
+test('the auth configuration is read-only and the OIDC steps are public redirects', () => {
+	const spec = contract();
+	const config = spec.paths['/api/v1/auth/config'] ?? {};
+	assert.deepEqual(Object.keys(config).filter((key) => METHODS.includes(key)), ['get'], 'no API changes the auth configuration');
+	assert.equal(config.get?.operationId, 'getAuthConfig');
+	assert.ok(!isPublic(config.get), 'getAuthConfig needs a session');
+	assert.equal(config.get?.responses?.['200']?.content?.['application/json']?.schema?.$ref, '#/components/schemas/AuthConfig');
+
+	for (const [path, id, query] of [
+		['/api/v1/auth/oidc/authorize', 'startOidcSignIn', []],
+		['/api/v1/auth/oidc/callback', 'finishOidcSignIn', ['code', 'error', 'state']],
+	]) {
+		const operation = spec.paths[path]?.get;
+		assert.equal(operation?.operationId, id, `GET ${path}`);
+		assert.deepEqual(Object.keys(spec.paths[path]).filter((key) => METHODS.includes(key)), ['get'], `${path} has only GET`);
+		const parameters = (operation.parameters ?? []).filter((parameter) => parameter.in === 'query');
+		assert.deepEqual(parameters.map((parameter) => parameter.name).sort(), query, `${id} query parameters`);
+		assert.ok(parameters.every((parameter) => !parameter.required), `${id}: every query parameter is optional`);
+		const redirect = operation.responses?.['303'];
+		assert.ok(redirect, `${id} answers 303`);
+		assert.deepEqual(Object.keys(redirect.headers ?? {}).sort(), ['Location', 'Set-Cookie'], `${id} 303 headers`);
+		assert.equal(operation.responses?.['404']?.content?.['application/json']?.schema?.$ref, '#/components/schemas/Error', `${id}: 404 when OIDC is off`);
+	}
+
+	const instance = spec.components.schemas.Instance;
+	assert.ok(instance.required.includes('oidc_sign_in'), 'Instance.oidc_sign_in is required');
+	assert.equal(instance.properties.oidc_sign_in?.type, 'boolean');
+});
+
+test('the generated policy table matches the contract', () => {
+	const spec = contract();
+	const expected = entries(spec).map(({ path, method, operation }) => ({
+		method: method.toUpperCase(),
+		path,
+		operation_id: operation.operationId,
+		role: operation['x-armoury-role'],
+		public: isPublic(operation),
+		role_setting: operation['x-armoury-role-setting'] ?? null,
+		ci_token: operation['x-armoury-ci-token'] === true,
+	}));
+	const table = JSON.parse(readFileSync(join(REPO, POLICY_TABLE), 'utf8'));
+	const byId = (left, right) => left.operation_id.localeCompare(right.operation_id);
+	assert.deepEqual([...table].sort(byId), expected.sort(byId));
 });

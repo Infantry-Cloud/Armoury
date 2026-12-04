@@ -1,4 +1,4 @@
-//! Runs the built `armoury` binary as a black box for the acceptance tests of Stories 1.2 and 1.3.
+//! Runs the built `armoury` binary as a black box for the acceptance tests of Stories 1.2 to 1.4.
 //!
 //! The tests set only the `ARMOURY_*` variables below, so these names are the binary's configuration.
 // NOTE: each test binary uses a different part of this module.
@@ -6,6 +6,7 @@
 
 pub mod auth;
 pub mod database;
+pub mod idp;
 pub mod s3_stub;
 
 use std::{

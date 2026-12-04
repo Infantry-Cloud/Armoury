@@ -1,4 +1,4 @@
-// Chart render tests: STORY-1.2 VAL-6, VAL-7, VAL-8, VAL-16, VAL-17 (the Okteto deploy command) and the Story 1.3 auth settings.
+// Chart render tests: STORY-1.2 VAL-6, VAL-7, VAL-8, VAL-16, VAL-17 (the Okteto deploy command), the Story 1.3 auth settings and the Story 1.4 OIDC settings.
 // The tests find objects by what they do (image, hook, selector, reference), not by chart-internal names.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -419,4 +419,72 @@ test('NOTES and README tell how to read the bootstrap credential without printin
 	assert.match(readme, /kubectl[^\n]*get secret[^\n]*\{\.data\.password\}[^\n]*base64 (-d|--decode)/, 'README has the retrieval command');
 	const documented = ['bootstrapAdmin.username', 'bootstrapAdmin.existingSecret', 'session.idleTimeout', 'session.maxLifetime', 'signInLimits.usernameFailures', 'signInLimits.usernameWindow', 'signInLimits.usernameBlock', 'signInLimits.addressAttempts', 'signInLimits.addressWindow'];
 	for (const key of documented) assert.ok(readme.includes(`| \`global.auth.${key}\` |`), `README documents global.auth.${key}`);
+});
+
+// Story 1.4: OIDC sign-in from Helm values only; the client secret comes from an existing Secret.
+const OIDC_VALUES = `${CHART}/ci/oidc-values.yaml`;
+const OIDC_CLIENT_SECRET = 'ARMOURY_OIDC_CLIENT_SECRET';
+const oidcSettings = (env) => [...env.keys()].filter((name) => name.startsWith('ARMOURY_OIDC_')).sort();
+
+test('the default install has no OIDC settings, so only the bootstrap admin can sign in', () => {
+	for (const args of [[], ['--values', EXTERNAL_VALUES]]) {
+		const { docs } = render(...args);
+		assert.deepEqual(oidcSettings(environment(docs, armouryContainer(controlPlane(docs)))), [], `values ${args.join(' ') || 'default'}`);
+		assert.deepEqual(oidcSettings(environment(docs, armouryContainer(migrationJob(docs)))), [], `migration Job, values ${args.join(' ') || 'default'}`);
+	}
+});
+
+test('OIDC values reach the control plane, and only it reads the client secret', () => {
+	const { docs, yaml } = render('--values', OIDC_VALUES);
+	const plane = environment(docs, armouryContainer(controlPlane(docs)));
+	assert.equal(plane.get('ARMOURY_OIDC_ISSUER'), 'https://idp.example.com/realms/armoury');
+	assert.equal(plane.get('ARMOURY_OIDC_CLIENT_ID'), 'armoury');
+	assert.equal(plane.get('ARMOURY_OIDC_REDIRECT_URL'), 'https://armoury.example.com/api/v1/auth/oidc/callback');
+	assert.equal(plane.get('ARMOURY_OIDC_SCOPES'), 'openid profile email groups');
+	assert.equal(plane.get('ARMOURY_OIDC_USERNAME_CLAIM'), 'email');
+	assert.equal(plane.get('ARMOURY_OIDC_ROLE_CLAIM'), 'roles');
+	assert.deepEqual(JSON.parse(plane.get('ARMOURY_OIDC_ROLES')), {
+		admin: ['armoury-admins'],
+		analyst: ['armoury-analysts', 'security-team'],
+		auditor: ['armoury-auditors'],
+	});
+
+	const variable = only((armouryContainer(controlPlane(docs)).env ?? []).filter((entry) => entry.name === OIDC_CLIENT_SECRET), `${OIDC_CLIENT_SECRET} in the control plane`);
+	assert.deepEqual(variable.valueFrom?.secretKeyRef, { name: 'armoury-oidc', key: 'client-secret' });
+	// The migration Job must not wait for this Secret (pre-upgrade hook), and the chart never makes it.
+	const job = migrationJob(docs);
+	assert.ok(!environment(docs, armouryContainer(job)).has(OIDC_CLIENT_SECRET), `the migration Job gets no ${OIDC_CLIENT_SECRET}`);
+	assert.ok(!secretNames(podSpec(job)).has('armoury-oidc'), 'the migration Job does not read the OIDC Secret');
+	assert.ok(!ofKind(docs, 'Secret').some((doc) => doc.metadata.name === 'armoury-oidc'), 'the chart does not render the OIDC Secret');
+	assert.ok(!/client-?secret:\s*\S/i.test(ofKind(docs, 'ConfigMap').map((doc) => JSON.stringify(doc.data ?? {})).join('\n')), 'no ConfigMap holds a client secret');
+	assert.ok(yaml.includes('ARMOURY_OIDC_ISSUER'), 'the settings are rendered');
+
+	// The defaults of the optional values equal the binary defaults.
+	const defaults = render('--set', 'global.auth.oidc.issuer=https://idp.example.com', '--set', 'global.auth.oidc.clientId=armoury', '--set', 'global.auth.oidc.redirectUrl=https://armoury.example.com/api/v1/auth/oidc/callback').docs;
+	const minimal = environment(defaults, armouryContainer(controlPlane(defaults)));
+	assert.equal(minimal.get('ARMOURY_OIDC_SCOPES'), 'openid profile email');
+	assert.equal(minimal.get('ARMOURY_OIDC_USERNAME_CLAIM'), 'preferred_username');
+	assert.equal(minimal.get('ARMOURY_OIDC_ROLE_CLAIM'), 'groups');
+	assert.deepEqual(JSON.parse(minimal.get('ARMOURY_OIDC_ROLES')), { admin: [], analyst: [], auditor: [] });
+	assert.ok(!minimal.has(OIDC_CLIENT_SECRET), 'without existingSecret the client is public (PKCE only)');
+});
+
+test('an OIDC issuer needs a client ID and a redirect URL', () => {
+	for (const missing of ['clientId', 'redirectUrl']) {
+		const values = { issuer: 'https://idp.example.com', clientId: 'armoury', redirectUrl: 'https://armoury.example.com/api/v1/auth/oidc/callback' };
+		delete values[missing];
+		const sets = Object.entries(values).flatMap(([key, value]) => ['--set', `global.auth.oidc.${key}=${value}`]);
+		const result = spawnSync('helm', ['template', 'armoury', CHART, '--namespace', 'armoury', ...IMAGES, ...sets], { cwd: REPO, encoding: 'utf8', timeout: 60_000 });
+		assert.notEqual(result.status, 0, `the render fails without global.auth.oidc.${missing}`);
+		assert.match(result.stderr, new RegExp(`global\\.auth\\.oidc\\.${missing}`), `the error names global.auth.oidc.${missing}`);
+	}
+});
+
+test('README documents the OIDC values, the IdP redirect URI and the egress rule', () => {
+	const readme = readFileSync(join(REPO, CHART, 'README.md'), 'utf8');
+	for (const key of ['issuer', 'clientId', 'existingSecret', 'redirectUrl', 'scopes', 'usernameClaim', 'roleClaim', 'roles']) {
+		assert.ok(readme.includes(`| \`global.auth.oidc.${key}\` |`), `README documents global.auth.oidc.${key}`);
+	}
+	assert.ok(readme.includes('/api/v1/auth/oidc/callback'), 'README gives the redirect URI to register at the IdP');
+	assert.ok(readme.split('\n').some((line) => /issuer/i.test(line) && line.includes('networkPolicy.extraEgress')), 'README tells to allow the issuer in networkPolicy.extraEgress');
 });

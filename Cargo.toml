@@ -13,8 +13,10 @@ publish = false
 armoury-httpapi = { path = "control-plane/src/httpapi/server" }
 anyhow = "=1.0.104"
 async-trait = "=0.1.92"
+aws-lc-rs = "=1.19.0"
 axum = { version = "=0.8.9", features = ["multipart"] }
 axum-extra = { version = "=0.12.6", features = ["cookie", "query", "typed-header"] }
+base64 = "=0.22.1"
 getrandom = "=0.4.3"
 headers = "=0.4.2"
 hex = "=0.4.3"

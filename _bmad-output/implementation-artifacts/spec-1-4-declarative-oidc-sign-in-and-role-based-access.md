@@ -98,6 +98,16 @@ context:
 - [ ] T6 `web/src/lib/auth/`, `web/src/routes/sign-in/` and Vitest -- the SSO link only when on, and the error messages -- UI
 - [ ] T7 `web/e2e/sign-in.spec.ts` -- the default install offers only the bootstrap sign-in (no SSO link, `oidc_sign_in: false`), and the admin reads `GET /api/v1/auth/config` with `oidc: null` -- e2e
 
+**Acceptance tests (ATDD, change `nyluxwun`; checklist `_bmad-output/test-artifacts/atdd-checklist-1-4-declarative-oidc-sign-in-and-role-based-access.md`):**
+- `control-plane/tests/oidc.rs` (no database): start-up validation, OIDC off (404, `oidc_sign_in: false`), authorize redirect and flow cookie with no IdP contact at start, IdP unreachable / silent / redirecting, the address limit, `no_role`, 11 callback faults -- AC 1, 2, 3
+- `control-plane/tests/oidc_sessions.rs` (`test-db`): mapped user gets the highest role, string claim and username fallback, public client, bootstrap admin during an IdP outage -- AC 1, 3
+- `control-plane/tests/roles.rs` (`test-db`): route test (every route in `operations.json` x anonymous, auditor, analyst, admin, CI token); auth config for every role with secrets redacted and no write method -- AC 4, 5
+- `mise-tasks/check/api.test.mjs`: six public operations, `x-armoury-role` spec test with a self-check, read-only auth config and OIDC operations, policy table equals the spec -- AC 4, 5
+- `mise-tasks/check/chart.test.mjs` (4 tests) and `charts/armoury/ci/oidc-values.yaml`: no OIDC by default, OIDC env and the client Secret on the plane only, required values, README -- AC 1, 2
+- `web/src/lib/auth/session.test.ts` (2 tests): `signInOptions`, `signInErrorMessage` -- AC 1, 2
+- `web/e2e/sign-in.spec.ts` (3 tests): bootstrap-only default install, `no_role` message, admin reads the auth config with `oidc: null` -- AC 1, 2, 5
+- Build writes with T2 and T3: the `#[cfg(test)]` route test (admin route, role setting, CI-token route), the `decide` table, policy validation and the OIDC config unit tests -- AC 4, 1
+
 **Acceptance Criteria:**
 
 **Given** OIDC issuer, client and role-claim mapping set in Helm values
@@ -135,6 +145,10 @@ context:
 - 2026-12-04 -- Unattended: no Open Questions. The OIDC crate, the `http` issuer rule, the role refresh at sign-in, the OIDC test level and the double session read are recorded under Decisions.
 - 2026-12-04 -- Unattended: plan approved (CHECKPOINT 1, "Approve and stop"). Status `ready-for-dev`. High risk: the next step is `bmad-testarch-atdd` with this spec path; Build resumes after it.
 - 2026-12-04 -- Linear: tasks T1-T7 published under INF-26 (INF-142 to INF-148, Todo); INF-26 moved to In Progress. The local drift gate (`plan --check`) exits 3 for stories 1.1, 1.2, 2.12, 3.2 and 10.1 (managed-block refresh only, no identity step), so Reconcile is still pending for them.
+
+- 2026-12-04 -- ATDD (change `nyluxwun`, `test(story-1.4)`): failing acceptance tests written; see the checklist. They fix these interfaces: `operations.json` is a JSON array of `{method (upper case), path (OpenAPI template), operation_id, role, public, role_setting (string or null), ci_token (bool)}`. `ARMOURY_OIDC_ISSUER`, `_CLIENT_ID`, `_CLIENT_SECRET`, `_REDIRECT_URL`, `_SCOPES`, `_USERNAME_CLAIM`, `_ROLE_CLAIM`, `_ROLES`; the binary defaults equal the Helm defaults; a refusal at start names the variable, also for an unknown role key in `_ROLES`. The chart default for `roles` renders `{"admin":[],"analyst":[],"auditor":[]}`; a missing `clientId` or `redirectUrl` fails the render with the value name; the Secret key is `client-secret`. Authorize redirects to the discovered endpoint with `response_type`, `client_id`, `redirect_uri`, `scope`, `state`, `nonce`, `code_challenge`, `code_challenge_method=S256` (`state`, `nonce` at least 22 characters). A callback answers `Location: /` or exactly `/sign-in?error=<code>` and always clears the flow cookie. `AuthConfig` has `bootstrap_admin.username`, `session` and `sign_in_limits` objects, and `oidc` (null, or `issuer`, `client_id`, `client_secret: "redacted"`). The OIDC operations take no query (authorize) or optional `code`, `error`, `state` (callback), and answer 303 with `Location` and `Set-Cookie`, or 404. Web: `signInOptions(fetch)` gives `{ oidc }`; `signInErrorMessage(code)` gives a message for the three codes and null for anything else; the link text is "Sign in with SSO".
+- 2026-12-04 -- Unattended: kept real failing tests, without `#[ignore]` or `test.skip`. The advisor suggested them; the team override and the Story 1.3 precedent require tests that fail. All Rust tests compile; only the new tests fail.
+- 2026-12-04 -- Unattended: the fake IdP signs with `aws-lc-rs` (RSA key made at run time) and encodes with `base64 =0.22.1`. Both were already in the control plane's dependency graph, so `Cargo.lock` gains no new package and cargo deny is unchanged. The RBAC route test uses session rows that the test stores, so it needs no IdP. `Store` moved from `sessions.rs` to `blackbox/database.rs` (its third use).
 
 ## Review Triage Log
 

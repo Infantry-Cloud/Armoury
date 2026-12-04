@@ -6,7 +6,53 @@ use sqlx::{
     AssertSqlSafe, ConnectOptions, PgConnection, PgPool, postgres::PgConnectOptions, query as sql,
 };
 
-use super::{Settings, TestResult, nanos, secret};
+use super::{Settings, TestResult, nanos, s3_stub::S3Stub, secret};
+
+/// How long `armoury migrate` may run in a test.
+const MIGRATE_LIMIT: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// A migrated database and the settings of a control plane that uses it (Stories 1.3 and 1.4).
+pub struct Store {
+    pub database: Database,
+    _object_store: S3Stub,
+    pub settings: Settings,
+}
+
+impl Store {
+    pub async fn create(superuser: &PgPool, label: &str) -> TestResult<Self> {
+        let database = Database::create(superuser, label, Missing::Nothing).await?;
+        let object_store = S3Stub::start(true)?;
+        let run = database
+            .owner_settings(&object_store.endpoint())
+            .migrate("30s", MIGRATE_LIMIT)?;
+        assert_eq!(run.code, Some(0), "migrate:\n{}", run.output);
+        let settings = database.app_settings(&object_store.endpoint());
+        Ok(Self {
+            database,
+            _object_store: object_store,
+            settings,
+        })
+    }
+
+    pub async fn sql(&self) -> TestResult<PgConnection> {
+        self.database.superuser().await
+    }
+
+    /// A live session row for `role`, as a sign-in would store it; returns the cookie value.
+    pub async fn session_for(&self, role: &str) -> TestResult<String> {
+        let cookie = format!("{}{}", secret(), secret());
+        let statement = "INSERT INTO public.sessions (id_hash, user_id, username, role, expires_at) \
+             VALUES (sha256(decode($1, 'hex')), $2, $3, $4, now() + interval '1 hour')";
+        sql(statement)
+            .bind(&cookie)
+            .bind(format!("test#{role}"))
+            .bind(format!("{role}-user"))
+            .bind(role)
+            .execute(&mut self.sql().await?)
+            .await?;
+        Ok(cookie)
+    }
+}
 
 /// The one precondition of AC-7 that a database lacks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

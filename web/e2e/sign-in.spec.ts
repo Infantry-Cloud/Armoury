@@ -1,5 +1,6 @@
-// Story 1.3: sign-in and sign-out of the bootstrap admin, the generic failure message and the 401 envelope.
-// NOTE: it signs in 3 times per run; the address limit allows 20 attempts in 15 minutes.
+// Stories 1.3 and 1.4: sign-in and sign-out of the bootstrap admin, the generic failure message, the 401
+// envelope, and the default install without OIDC.
+// NOTE: it signs in 4 times per run; the address limit allows 20 attempts in 15 minutes.
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { SESSION_COOKIE as COOKIE, bootstrapAdmin } from './cluster';
 
@@ -83,4 +84,47 @@ test('a wrong credential gets one generic message', async ({ page, context }) =>
 test('the API answers 401 with the error envelope without a session', async ({ request }) => {
 	await expectUnauthenticated(await me(request));
 	await expectUnauthenticated(await request.delete('/api/v1/sessions/current'));
+});
+
+test('the default install offers only the bootstrap sign-in', async ({ page, request }) => {
+	const instance = await request.get('/api/v1/instance');
+	expect(instance.status()).toBe(200);
+	expect((await instance.json()).oidc_sign_in).toBe(false);
+
+	await page.goto('/sign-in');
+	await expect(page.getByLabel('Username')).toBeVisible();
+	await expect(page.getByLabel('Password')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Sign in with SSO' })).toHaveCount(0);
+});
+
+test('an OIDC denial shows its message on the sign-in page', async ({ page }) => {
+	await page.goto('/sign-in?error=no_role');
+	await expect(page.getByRole('alert')).toContainText(/role/i);
+	// An unknown code is not echoed.
+	await page.goto('/sign-in?error=%3Cb%3Eowned%3C%2Fb%3E');
+	await expect(page.getByLabel('Username')).toBeVisible();
+	await expect(page.getByRole('alert')).toHaveCount(0);
+	await expect(page.getByText('owned')).toHaveCount(0);
+});
+
+test('the admin reads the auth configuration, with OIDC off', async ({ request }) => {
+	const admin = bootstrapAdmin();
+	const signedIn = await request.post('/api/v1/sessions', {
+		data: { username: admin.username, password: admin.password }
+	});
+	expect(signedIn.status()).toBe(201);
+	// The Secure cookie is passed explicitly, as `me` does: the request context runs over plain http.
+	const session = /armoury_session=([0-9a-f]{64})/.exec(
+		signedIn.headers()['set-cookie'] ?? ''
+	)?.[1];
+	expect(session).toBeDefined();
+	const headers = { cookie: `${COOKIE}=${session}` };
+
+	const response = await request.get('/api/v1/auth/config', { headers });
+	expect(response.status()).toBe(200);
+	const config = await response.json();
+	expect(config.oidc).toBeNull();
+	expect(config.bootstrap_admin.username).toBe(admin.username);
+	expect(await response.text()).not.toContain(admin.password);
+	await request.delete('/api/v1/sessions/current', { headers });
 });

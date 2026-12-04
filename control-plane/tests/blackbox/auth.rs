@@ -62,16 +62,21 @@ impl Server {
 impl Response {
     /// The one `Set-Cookie` header of the session cookie.
     pub fn session_cookie(&self) -> TestResult<SetCookie> {
+        self.cookie(COOKIE)
+    }
+
+    /// The one `Set-Cookie` header of the cookie `name`.
+    pub fn cookie(&self, name: &str) -> TestResult<SetCookie> {
         let mut cookies: Vec<SetCookie> = self
             .header_values("set-cookie")
             .into_iter()
-            .map(parse)
-            .filter(|cookie| cookie.name == COOKIE)
+            .map(parse_set_cookie)
+            .filter(|cookie| cookie.name == name)
             .collect();
         match (cookies.pop(), cookies.is_empty()) {
             (Some(cookie), true) => Ok(cookie),
             _ => Err(format!(
-                "expected one Set-Cookie for {COOKIE}, got {:?} (status {})",
+                "expected one Set-Cookie for {name}, got {:?} (status {})",
                 self.header_values("set-cookie"),
                 self.status
             )
@@ -100,7 +105,7 @@ impl Response {
     }
 }
 
-fn parse(header: &str) -> SetCookie {
+pub fn parse_set_cookie(header: &str) -> SetCookie {
     let mut parts = header.split(';').map(str::trim);
     let (name, value) = parts
         .next()

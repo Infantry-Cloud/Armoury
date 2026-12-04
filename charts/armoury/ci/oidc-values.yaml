@@ -1,0 +1,15 @@
+# Render case (Story 1.4): OIDC sign-in with a confidential client whose secret is in an existing Secret.
+global:
+  auth:
+    oidc:
+      issuer: https://idp.example.com/realms/armoury
+      clientId: armoury
+      existingSecret: armoury-oidc
+      redirectUrl: https://armoury.example.com/api/v1/auth/oidc/callback
+      scopes: [openid, profile, email, groups]
+      usernameClaim: email
+      roleClaim: roles
+      roles:
+        admin: [armoury-admins]
+        analyst: [armoury-analysts, security-team]
+        auditor: [armoury-auditors]
