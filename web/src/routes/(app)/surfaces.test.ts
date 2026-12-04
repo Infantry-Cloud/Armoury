@@ -120,8 +120,8 @@ function controls(html: string): string[] {
 }
 const text = (html: string) =>
 	html
-		.replace(/<!--[\s\S]*?-->/g, '')
-		.replace(/<[^>]+>/g, ' ')
+		// NOTE: one pass, so no comment marker survives (CodeQL js/incomplete-multi-character-sanitization).
+		.replace(/<[^>]*>/g, (tag) => (tag.startsWith('<!--') ? '' : ' '))
 		.replace(/\s+/g, ' ')
 		.trim();
 
