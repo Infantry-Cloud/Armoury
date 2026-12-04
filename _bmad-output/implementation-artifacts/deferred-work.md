@@ -55,3 +55,9 @@ Owner for the AR mechanisms: Vera, at the RV hand-over of this review.
 - `lookup` returns nothing under `helm template` (Argo CD, Flux post-render), so each sync generates new passwords that the kept volume rejects. Needs `existingSecret` values for the bundled credentials and a README note.
 - Unverified, medium if true: `ensure_bucket_until` retries only connection errors. If `weed mini` answers 5xx while it starts, the migration Job (`backoffLimit: 0`) fails and the install needs a second command. Settle by probing the S3 port during a SeaweedFS start; AWS also documents 500/503 as retryable.
 - TEA Test Review of STORY-1.2 (score 70, Request Changes): 4 HIGH findings in locked tests: the VAL-16 external loop runs zero times (`mise-tasks/check/chart.test.mjs:302`), VAL-9 checks messages in loops over empty lists (`control-plane/tests/migrate.rs:265`), VAL-8 selects the Ingress result with `if`/`continue` (`chart.test.mjs:245`), VAL-5 waits a blind 5 s (`control-plane/tests/queue.rs:92`). Daniel chose recorded test debt at Code Review (2026-12-03): all tests pass, and `chart-external.test.mjs` closes the VAL-16 external gap. Owner: TEA; fix at the next Correct Course that touches these files.
+
+## Deferred from: planning of spec-1-3-sign-in-with-the-bootstrap-admin.md (2026-12-04)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-3-sign-in-with-the-bootstrap-admin.md`
+  summary: Trusted-proxy support for the sign-in address limit: behind an ingress, a proxy or SNAT, all clients share one address bucket (20 tries per 15 min).
+  evidence: The plan keys the limit on the TCP peer address and ignores `X-Forwarded-For`, because a client can spoof that header. A `trustedProxies` CIDR value is new public surface; decide when the chart exposes the web app through an ingress.
