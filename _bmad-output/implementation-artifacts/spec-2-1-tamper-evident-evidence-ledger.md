@@ -9,7 +9,7 @@ risk: 'high'
 review_loop_iteration: 0
 story_key: '2-1-tamper-evident-evidence-ledger'
 code_review: 'passed'
-test_review: 'changes-requested'
+test_review: 'passed'
 context:
   - '{project-root}/project-context.md'
   - '{project-root}/_bmad/custom/story-lifecycle.md'
@@ -200,6 +200,11 @@ context:
 - 2026-12-05 -- Build review, iteration 3 (4 layers on `anthropic/claude-fable-5-2`): 10 findings (rows 51-60). 5 patched, 5 rejected, none deferred; no loopback. Patches: the e2e sign-out asserts status 204 and keeps only the first line of a network error, because the Playwright call log holds the session cookie (medium); a comment on the 20 s bound; a `NOTE:` at `PAGE` in `evidence/verify.rs` that names the page test (comment only). The implementation subagent could not be continued, so Build applied the patches.
 - 2026-12-05 -- Verification after the review patches: `mise run check` all steps passed; `mise run check:test-db` 56/56 (341 s). Dev environment: `readyz` 200; `playwright test e2e/evidence.spec.ts` against `localhost:8080` 2/2 passed (the sign-out answered 204). The only product edit is a comment, so the deployment behaviour is unchanged. Status `done` (Build complete); the TEA test review runs again and sets `test_review`. Not run: `check:codeql` and `ci:e2e` (close stage).
 - 2026-12-05 -- Linear: INF-31 moved from In Progress to In Review, with an activity note (comment `75a5c8e9`, marker `in-review:test-review-fix-zswzzomw`); `plan --check` exit 0 before the write.
+- 2026-12-05 -- TEA test review 3 (fresh session, change `ttxssurw`): reviewed tip `a54c72c3ace6`, 25 test files. Verdict `test_review: 'passed'`: no high or medium finding is open for this story. The medium finding of the second review is fixed (the page test of AC 7 fails when verification stops after the first page). The registry fired 2 MEDIUM and 2 LOW rows, all in Story 1.2 tests (DW-79). The AC check found 5 low items (new DW-80; a note in DW-72). Report: `_bmad-output/test-artifacts/test-reviews/test-review-2-1-tamper-evident-evidence-ledger.md` (89/100, Approve with Comments). Status stays `done` (Build complete); the close stage runs next.
+- 2026-12-05 -- Unattended: Create mode taken at the test review menu (the first option). Six subagents on `anthropic/claude-fable-5-2`: four dimension workers and two AC reviewers (AC 1 to 6, AC 7 to 10 with the fixes of the second review).
+- 2026-12-05 -- Unattended: the five low items of the AC check stay low and go to DW-80. Reason: each one needs a product change that nobody makes by accident (a page checked alone, `endPort` on the rule, `suspend: true`), and each AC clause has an assertion that fails for the plain mistake. The second review rated a plain mistake that passed (a loop that stops after one page) as medium. No Build pass follows a `passed` verdict, so the ledger is the owner of the items.
+- 2026-12-05 -- Test review 3 verification on `a54c72c3ace6`: `mise run check:test-rust` 72/72; `mise run check:test-tasks` 66/66; `mise run check:test-db` 56/56 (327 s, 3 tests above 60 s, longest 110 s). Dev environment: `readyz` 200 at schema 8; `playwright test e2e/evidence.spec.ts` against `localhost:8080` 2/2 passed (verification `intact`, no warning, sign-out 204; 401 without a session). A first start of that command was stopped by a 30 s tool limit and gave no result. The change `zswzzomw` holds test code and one product comment, so the deployment needed no rebuild. No test and no product file changed in this stage. `mise run check`, `ci:e2e` and `check:codeql` did not run in this stage.
+- 2026-12-05 -- Linear: no write. INF-31 stays In Review (a `passed` verdict changes no status, so it has no activity note); the manifest has no test-review item, so no planning issue changed. The close stage moves the story to Done after a green `ci-gate`.
 
 ## Review Triage Log
 
@@ -422,6 +427,37 @@ Rejected or not changed:
 - `clear_of_month_change` can hold six tests for up to 601 s in the last 10 minutes of a UTC month: the cost of the fix that the first review recommended. nextest has no terminate timeout and `ci.yml` has no job timeout.
 - Refusals asserted with `is_err()` only (`evidence_ledger.rs:193`, `:247`, `:293`, `maintenance.rs:129`): rejected at code review; each test also asserts the stored rows.
 - Small duplicates without a registry row (`maintenance.rs:135` and `UPKEEP`, the unused `FIXTURE` constant, the header of `web/e2e/cluster.ts`): advisory, in the report.
+
+#### Third test review (2026-12-05)
+
+TEA test review (`bmad-testarch-test-review`, fresh session, 2026-12-05, subagents on `anthropic/claude-fable-5-2`). Reviewed tip: `a54c72c3ace6` (change `zswzzomw`); 25 test files of the range `38e55d6d25e8..a54c72c3ace6`. Four dimension workers scored the files with the TEA criteria registry. Two reviewers checked each fix of the second review and tried a product change against each AC clause (AC 1 to 6, AC 7 to 10). Report: `_bmad-output/test-artifacts/test-reviews/test-review-2-1-tamper-evident-evidence-ledger.md` (89/100, grade B, Approve with Comments: 0 critical, 0 high, 2 medium, 2 low; the earlier reports are in the history of that file).
+
+Verdict: `test_review: 'passed'`. No high or medium finding is open for this story. The two medium rows are in Story 1.2 tests and have the ledger entry DW-79.
+
+Fixes of the second review: all fixed, and no fix removed or loosened an assertion. The page test of AC 7 changes the subject of `seq` 1003 and expects `broken` at 1003 (`control-plane/tests/evidence_verification.rs:237-254`). A verification that stops after the first page keeps lines 234 and 235 true and fails at line 248 (traced by reading in this review; Build ran the mutation). The restore is exact, because the fixture writes `'entry:' || n` and the hash covers the subject.
+
+AC-to-test table: each clause of AC 1 to AC 10 has a test, and each test can fail, except AC 6 (DW-74). Every test name in the table exists in the named file. The Result column is true for `a54c72c3ace6`: `mise run check:test-db` 56/56, `check:test-rust` 72/72, `check:test-tasks` 66/66, and `evidence.spec.ts` 2/2 against `mise run dev` (`readyz` 200, schema 8). `object-store.spec.ts` and `durability.spec.ts` did not run in this stage (`ci:e2e` only).
+
+Low (not open for the verdict; found by reading, no registry row). Not fixed: each item is deferred to DW-80, and the mark shows that it has an owner:
+
+- [x] [TestReview][Low] The link across a page boundary is shown by accident (AC 7) [control-plane/tests/evidence_verification.rs:237] — a verification that checks each page alone passes every test. A plain reset at a page start fails line 234 only because the chain must start at `seq` 1 with the genesis hash; the anchor of DW-72 changes that. Fix: remove `seq` 1001, expect `first_broken.seq` 1002, put it back. Also a note in DW-72 (Story 9.7).
+- [x] [TestReview][Low] No case has a stray row and a chain break together (AC 7) [control-plane/src/evidence/verify.rs:148] — the condition `seq <= broken.seq` has no assertion; the status stays `broken` in each case. Fix: in the stray loop also change the subject of `seq` 3 and expect the lower `seq`.
+- [x] [TestReview][Low] The shape of the ingress rule is not pinned (AC 9) [mise-tasks/check/chart-evidence.test.mjs:48] — `ports()` drops `endPort`, and a second source with a label that no workload carries passes. Fix: `assert.deepEqual(rule.ports, [{ protocol: 'TCP', port: 8333 }])` and `only(rule.from, ...)`.
+- [x] [TestReview][Low] A CronJob with `suspend: true` passes the chart test (AC 3) [mise-tasks/check/chart-evidence.test.mjs:84] — fix: one assertion on `cron.spec.suspend`.
+- [x] [TestReview][Low] `serve()` takes its port by bind and release [control-plane/tests/blackbox/mod.rs:143] — support code. The reason of the first review ("in one test process") was wrong: nextest runs each test in its own process, so another test can take the port before the child binds it. The chance is small and was not measured. Partial fix: after the connect succeeds, fail when the child has exited.
+
+Deferred:
+
+- [x] [TestReview][Defer] The two M3 findings and the two L6 floors in Story 1.2 tests fired again (pre-existing) — already DW-79 (open, with owners); no new entry.
+- [x] [TestReview][Defer] The five low items above — deferred: DW-80 (new, low, with owners). No Build pass follows a `passed` verdict.
+
+Rejected or not changed:
+
+- A partition warning limit below one month passes `warns_when_less_than_one_month_of_partitions_remains` on some dates (AC 3; low) [control-plane/tests/health_storage.rs:295]: accepted in DW-80. The query reads `now()` in an application session and the test clock is for a superuser only, so a fix needs a product change. A longer limit fails on every date.
+- H2 on the six guarded month tests, H3 on case-table values and M4 on ungrouped files: not fired, same rulings as the earlier reviews; no worker had new evidence. The determinism worker traced the five unguarded uses of `month_start`: a month change does not change their result.
+- H4 on the sign-in window of the e2e specs: not fired. One run makes 10 of the 20 sign-ins that the address limit admits in 15 minutes, so only a third full run in that time gets 429; no test order changes a result.
+- Three database tests ran longer than 60 s, and one took 110 s (the knowledge base asks for less than 90 s): no registry row; the time comes from 56 parallel tests against one database Pod.
+- Advisory items without a registry row (the 20 s upper bound, `is_err()` refusals, `maintenance.rs:135` and `UPKEEP`, no sign-out in `durability.spec.ts`): in the report.
 
 ## Design Notes
 
