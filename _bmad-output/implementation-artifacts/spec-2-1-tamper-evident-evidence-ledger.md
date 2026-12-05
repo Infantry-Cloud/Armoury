@@ -2,13 +2,14 @@
 title: 'Story 2.1: Tamper-evident evidence ledger'
 type: 'feature'
 created: '2026-12-04'
-status: 'done'
+status: 'in-progress'
 baseline_commit: '82cc1096efe69d72035c6d1f19fad15b8395a467'
 route: 'dispatch'
 risk: 'high'
 review_loop_iteration: 0
 story_key: '2-1-tamper-evident-evidence-ledger'
 code_review: 'passed'
+test_review: 'changes-requested'
 context:
   - '{project-root}/project-context.md'
   - '{project-root}/_bmad/custom/story-lifecycle.md'
@@ -175,6 +176,11 @@ context:
 - 2026-12-04 -- Code Review, tests changed and why (no test was weakened): `application_login_owns_nothing` moved to `evidence_owner_guards.rs` and now checks PUBLIC and the application login for every evidence function; the back-dating test requires each statement to run or to fail with 42501 and checks the rows; the coverage rule requires the enabled `write_history` trigger; the "warning at 95 %" case became 99.5 % (the size is read once); the SQLSTATE helper is `blackbox/database.rs::sqlstate`.
 - 2026-12-05 -- Code Review verification after the last patch: `mise run check:test-db` 55/55; `mise run check` all steps passed; `mise run check:test-tasks` 66/66; `mise run ci:e2e` exit 0 in its own namespace (43 specs with `object-store.spec.ts` and `evidence.spec.ts`, `durability.spec.ts` 1, `airgap.spec.ts` 1). `ci:e2e` ran before the last two edits (the `sqlstate` return type in the tests and a `values.yaml` comment). `mise run check:codeql` did not run in this stage; the close stage runs it. No CI run exists: the story is not pushed.
 - 2026-12-05 -- Code Review, dev environment after `mise run dev:migrate`: `readyz` 200 at schema 8; every ledger partition carries `no_truncate`, and `TRUNCATE` of a partition and of the parent as `armoury_owner` is refused (in a rolled-back transaction); `armoury store-check` passed in the control-plane Pod; a Job from the CronJob ran `armoury maintain` (created 0) and was deleted; an unlabelled probe Pod (image `busybox`, not the pinned one, by a mistake of the reviewer; deleted) reached the control plane and found the SeaweedFS Service and all 14 SeaweedFS ports closed; `netstat` in the SeaweedFS Pod shows 12535 and 22535 on loopback only and no listener on 7333, 8181, 9101 and 23646; `mise run e2e` 42/42 passed.
+- 2026-12-05 -- TEA test review (fresh session, change `knwoxpyu`): reviewed tip `ea774012ba7f`, 24 test files. Verdict `test_review: 'changes-requested'`, status `in-progress`: 3 high and 2 medium findings are open as patches (`### Test Review Findings`); 2 medium findings in Story 1.2 tests are deferred (DW-79). Report: `_bmad-output/test-artifacts/test-reviews/test-review-2-1-tamper-evident-evidence-ledger.md` (74/100).
+- 2026-12-05 -- Unattended: Create mode taken at the test review menu (the first option). The review set is the test files of the story range; the registry severities were not lowered for the month change, which the code review rejected as low.
+- 2026-12-05 -- Unattended: the workers disagreed on registry row M4 (ungrouped `node:test` files). Ruled "not fired" from a measured failure output of `node --test` (the file is printed with each failure); recorded in the report.
+- 2026-12-05 -- Test review verification on `ea774012ba7f`: `mise run check:test-db` 55/55 (336 s, 4 tests above 60 s); `mise run check:test-rust` 71/71; `mise run check:test-tasks` 66/66. Dev environment: `readyz` 200 at schema 8; `playwright test e2e/evidence.spec.ts` against `localhost:8080` 2/2 passed (verification `intact`, capacity equals the Postgres claim, no warning; 401 without a session). `mise run check`, `ci:e2e` and `check:codeql` did not run in this stage.
+- 2026-12-05 -- Linear: INF-31 moved from In Review to In Progress for rework, with an activity note (comment `19ded4b6`, marker `reopened:test-review-ea774012ba7f`); `plan --check` exit 0 before the write. The manifest has no test-review item, so no planning issue changed.
 
 ## Review Triage Log
 
@@ -289,6 +295,42 @@ Review of the review patches (one fresh reviewer on the patch diff; no medium or
 - Fixed: `sqlstate` gave `None` for a failure that was not an answer of the database, and the messages lost the error; it now returns an error for that case. Two partition counts could differ by one at a month change; they now compare with `>=`. The `values.yaml` comment said that the object store ingress policy is always on; it depends on the bundled SeaweedFS.
 - Rejected (low): 0008 guards the partitions of every month-partitioned table, as `month_partitioned_tables()` selects them (same reason as above; 0008 is applied in the dev database). A partition that another role made stops `ensure_partitions` with 42501: a loud failure after a manual step; the owner login runs the upkeep.
 - Kept: `tests/health_storage.rs` has 330 lines (`check:lob` warns above 300 and fails above 500); it has no natural split.
+
+### Test Review Findings
+
+TEA test review (`bmad-testarch-test-review`, fresh session, 2026-12-05, subagents on `anthropic/claude-fable-5-2`). Reviewed tip: `ea774012ba7f` (change `qxokpwrp`); 24 test files of the range `38e55d6d25e8..ea774012ba7f`. Four dimension workers (determinism, isolation, maintainability, performance) scored the files with the TEA criteria registry; one reviewer tried a product change against each AC clause. Report: `_bmad-output/test-artifacts/test-reviews/test-review-2-1-tamper-evident-evidence-ledger.md` (74/100, grade C, Request Changes: 0 critical, 3 high, 4 medium, 3 low).
+
+Verdict: `test_review: 'changes-requested'`. Open: 2 high and 2 medium findings in tests of this story, and 1 high finding in a test that this story moved. A deferred finding has a ledger entry and is not open for this story.
+
+AC-to-test table: each clause of AC 1 to AC 10 has a test that exercises it, and each test can fail, except AC 6 (the test writes its own rows; DW-74, Story 2.2). Every test name in the table exists in the named file. The Result column is true for `ea774012ba7f`: `mise run check:test-db` 55/55, `check:test-rust` 71/71, `check:test-tasks` 66/66, and `evidence.spec.ts` 2/2 against `mise run dev` (`readyz` 200, schema 8). `object-store.spec.ts` and `durability.spec.ts` did not run in this stage (`ci:e2e` only; code review, 2026-12-05).
+
+Patches (Build fixes these as ordinary test changes; severity from the registry row):
+
+- [ ] [TestReview][Patch] A UTC month change during a month-relative test fails it (H2; high) [control-plane/tests/maintenance.rs:49, control-plane/tests/health_storage.rs:279] — `months_covered`, `drop_months` and `month_start` read `now()`, and `armoury migrate`, `armoury maintain` and the health query read the clock later. Also exposed: `evidence_verification.rs:116` (`created >= dropped.len()`) and `:92` (`partitions == 2`). Smallest fix: one helper in `tests/blackbox/evidence.rs` that waits past a month change that is closer than 10 minutes (database clock), called first in each of these tests (sketch in the report). No product change is necessary.
+- [ ] [TestReview][Patch] A 1500 ms timer orders the steps of `retries_the_bucket_step_until_the_store_answers` (H1; high) [control-plane/src/blob/tests.rs:127] — Story 1.2 test, moved by this story. The late thread binds a port that `closed_address()` released. Smallest fix: bind first, let the stub close the first connection without an answer and answer 200 to the second (as `tests/migrate.rs` `migrate_retries_then_names_the_host`); assert the connection count.
+- [ ] [TestReview][Patch] The body of `concurrent_appends_form_one_chain` has four block levels (M7; medium) [control-plane/tests/evidence_ledger.rs:142] — move the loop of one worker into a named `async fn`.
+- [ ] [TestReview][Patch] Three full `Entry` literals where `Entry::fact` exists (M2; medium) [control-plane/tests/evidence_ledger.rs:52] — also `:69` and `:200`; use struct update over the factory, as `evidence_verification.rs:38-53` does.
+
+Low (not open for the verdict; fix in the same pass where the fix is one assertion or one case):
+
+- [ ] [TestReview][Low] No test denies `CREATE` on the `evidence` schema to the application login (AC 1) [control-plane/tests/evidence_owner_guards.rs:152] — `GRANT ALL ON SCHEMA evidence` in `postgres/migrate.rs:205` passes every test; `tests/migrate.rs:110` probes `public` only. Fix: assert `has_schema_privilege(app, schema, 'CREATE')` is false for every application schema. Recommended in this pass: the application login could then come to own objects in `evidence`.
+- [ ] [TestReview][Low] The 0008 TRUNCATE guard is tested only on partitions that the upkeep made [control-plane/tests/evidence_owner_guards.rs:36] — an upkeep that guards only new partitions passes. Fix: make one partition by hand as the owner, run `ensure_partitions`, expect 42501 on its TRUNCATE.
+- [ ] [TestReview][Low] The branch without a Kubernetes client has no test (AC 10) [control-plane/tests/health_storage.rs:250] — both cases give a valid `KUBECONFIG`. Fix: one case whose `KUBECONFIG` names a file that does not exist.
+- [ ] [TestReview][Low] The back-dating test accepts a refusal or an accepted write [control-plane/tests/evidence_rights.rs:228] — the trigger always accepts; a later refusal passes without notice. No broken behaviour passes (the time assertions at `:241` run in both cases). Fix: pin the accepted write.
+- [ ] [TestReview][Low] `headroom_and_quantities` is not a behaviour name (L5) [control-plane/src/health/storage.rs:245]
+- [ ] [TestReview][Low] AC-to-test table: row 7 does not list `evidence/verify.rs::tests::reports_a_gap_a_wrong_link_and_changed_content` (the only test that fails when the `seq` check or the `prev_hash` check is removed); rows 7 and 10 name `evidence.spec.ts` without the test title.
+- [ ] [TestReview][Low] The sign-out of `evidence.spec.ts` is not in a `finally` block [web/e2e/evidence.spec.ts:84]; `closed_port` picks a port by bind and release [control-plane/tests/blackbox/mod.rs:363]; the probe of `object-store.spec.ts:42` tries 15 closed targets one after the other (up to 75 s).
+
+Deferred:
+
+- [x] [TestReview][Defer] Two Story 1.2 tests assert several unrelated subjects (M3; medium) [mise-tasks/check/chart.test.mjs:79, control-plane/tests/migrate.rs:53], and two floors have no name (L6; low) [mise-tasks/check/api.test.mjs:68, mise-tasks/check/chart-external.test.mjs:89] — deferred: DW-79. This story removed the `VAL-n` prefix of these tests and changed nothing else in them; a split of the `migrate.rs` test costs one more `armoury migrate` run for each new test.
+
+Rejected:
+
+- Ungrouped `node:test` files (M4, four files; one worker fired it, one did not): the row needs failures that "print without a subject". Measured: `node --test` prints `test at <file>:<line>:<col>` and the test name; nextest prints `armoury::<file> <test>`. The predicate is false.
+- `pg_sleep(0.005)` in `evidence_ledger.rs:149` and the poll in `maintenance.rs:161` (H1 not fired): the first holds a transaction open and no step waits for it; the second is a bounded wait for a condition with an assertion after it.
+- Case tables that select the expected value (`health_storage.rs:202`, H3 not fired): the value is a column of the table, not an answer of the system.
+- Known and recorded before this review: the 80 % default has no Rust test (code review, rejected: the chart sets it and a chart test pins `'80'`); `>=` to `>` at the threshold has no practical effect; AC 4 runs in `check:test-db` (DW-67); AC 6 fixture (DW-74); tail removal (DW-72).
 
 ## Design Notes
 

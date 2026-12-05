@@ -668,3 +668,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.1, code review (2026-12-04)
 - Severity: low
 - Detail: Decision needed, deferred by the unattended rule (the reviewer gave no recommended fix). Migration 0007 replaces `write_history`, `refuse_truncate`, `ensure_partitions` and `enable_history` of 0005, and 0008 replaces `ensure_partitions` again. The NOTE in `0004_evidence_ledger.sql:12` says that the per-schema default revoke keeps later functions closed; 0007 says that it has no effect. No release holds these migrations yet (`main` is at Epic 1). Option A: keep the forward-only files (the Build decision; no reset). Option B: fold 0007 and 0008 into 0004 and 0005 before `main` moves; this needs a reset of each database that applied them (the `mise run dev` namespace), because sqlx refuses a changed applied migration.
+
+## DW-79: Story 1.2 tests with several subjects in one test, and two unexplained floors
+
+- Status: open
+- Owner: `mise-tasks/check/chart.test.mjs`, `control-plane/tests/migrate.rs`, `mise-tasks/check/api.test.mjs`, `mise-tasks/check/chart-external.test.mjs` (the next change that touches each)
+- Source: Story 2.1, TEA test review (2026-12-05), `_bmad-output/test-artifacts/test-reviews/test-review-2-1-tamper-evident-evidence-ledger.md`
+- Severity: medium
+- Detail: Findings in Story 1.2 tests, where Story 2.1 removed the `VAL-n` prefix only. (1) Registry row M3, medium: `chart.test.mjs:79` (`bundled install separates the logins and pins every image`) asserts image pins, Secrets, hook annotations, probe paths, a SeaweedFS flag and claim sizes; `tests/migrate.rs:53` (`migrate_prepares_the_database_once`) asserts the catalogue, the bucket, the rights of the application login, the output and the second run. A failure does not name its subject. Fix: split each test by subject. For `migrate.rs` each new test costs one more `armoury migrate` run (10 s to 40 s in `check:test-db`), so weigh the split against the run time. (2) Registry row L6, low: the floors `9` (`api.test.mjs:68`) and `4` (`chart-external.test.mjs:89`) have no name and no comment; the contract now has more than nine operations.
