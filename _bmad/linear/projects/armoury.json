@@ -1630,14 +1630,19 @@
       "parent_key": "epic:2",
       "after": [],
       "done_when": "Closed under story-lifecycle.md: review complete and CI ci-gate green",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "74590331-d17e-4690-bdf7-ec9f35ac2363",
         "identifier": "INF-31",
         "url": "https://linear.app/infantry-cloud/issue/INF-31"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47473526159,
+        "commit": "5c95775cf8284c3aaee1f511bd5030e3f395f4b7",
+        "record": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -1681,6 +1686,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "75a5c8e9-6e06-4178-a7ff-0dfba94a5193"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.1:done:5c95775c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "525e5bd1-9217-484e-8220-84a65bae45ee"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -8827,14 +8838,19 @@
       "parent_key": "story:2:2.1",
       "after": [],
       "done_when": "Story 2.1 AC-1, AC-8 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "d093ff5d-b84a-4291-adc8-f8c8d71c8bde",
         "identifier": "INF-186",
         "url": "https://linear.app/infantry-cloud/issue/INF-186"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47473526159,
+        "commit": "5c95775cf8284c3aaee1f511bd5030e3f395f4b7",
+        "record": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -8842,6 +8858,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "b7b3e56a-07ab-4e60-b55a-c055fb0ce357"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t1:done:5c95775c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "f86754e5-736d-4a17-a99f-c224358c5834"
         }
       ]
     },
@@ -8857,14 +8879,19 @@
       "parent_key": "story:2:2.1",
       "after": [],
       "done_when": "Story 2.1 AC-2, AC-3 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "894d2fd1-2309-4f22-a9d8-936339679e7b",
         "identifier": "INF-187",
         "url": "https://linear.app/infantry-cloud/issue/INF-187"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47473526159,
+        "commit": "5c95775cf8284c3aaee1f511bd5030e3f395f4b7",
+        "record": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -8872,6 +8899,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "ea24dfc0-bef4-4b35-b1ab-c679426c6de4"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t2:done:5c95775c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "dfbc982a-ba16-4ce0-83a2-59eeaea56238"
         }
       ]
     },
@@ -8887,14 +8920,19 @@
       "parent_key": "story:2:2.1",
       "after": [],
       "done_when": "Story 2.1 AC-4 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "039f0e0a-9f75-4df5-b0ef-600f7193ed18",
         "identifier": "INF-188",
         "url": "https://linear.app/infantry-cloud/issue/INF-188"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47473526159,
+        "commit": "5c95775cf8284c3aaee1f511bd5030e3f395f4b7",
+        "record": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -8902,6 +8940,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "818454cb-4d7d-4b66-8d6e-1a2996ca2e1b"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t3:done:5c95775c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "36b2704c-c292-4a59-a6db-f003cc0a2229"
         }
       ]
     },
@@ -8917,14 +8961,19 @@
       "parent_key": "story:2:2.1",
       "after": [],
       "done_when": "Story 2.1 AC-1, AC-2, AC-3 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "e4b59594-2580-49ff-816a-158cd12990d4",
         "identifier": "INF-189",
         "url": "https://linear.app/infantry-cloud/issue/INF-189"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47473526159,
+        "commit": "5c95775cf8284c3aaee1f511bd5030e3f395f4b7",
+        "record": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -8932,6 +8981,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "399f0c14-06d3-405f-bdc0-7f56c0348dc1"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t4:done:5c95775c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "ba42739e-e4e9-40a9-b56b-2e3b73f33fe1"
         }
       ]
     },
@@ -8947,14 +9002,19 @@
       "parent_key": "story:2:2.1",
       "after": [],
       "done_when": "Story 2.1 AC-3, AC-7, AC-9 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "458d8609-9a6a-4bce-9d60-4dd753dd9498",
         "identifier": "INF-190",
         "url": "https://linear.app/infantry-cloud/issue/INF-190"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47473526159,
+        "commit": "5c95775cf8284c3aaee1f511bd5030e3f395f4b7",
+        "record": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -8962,6 +9022,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "3b937fe6-e81e-42fa-afa0-45cc6d03871d"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t5:done:5c95775c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "bbfdf2d6-e9d4-4870-b0fd-b2fcc4e5ef81"
         }
       ]
     },
@@ -8977,14 +9043,19 @@
       "parent_key": "story:2:2.1",
       "after": [],
       "done_when": "Story 2.1 AC-3, AC-7, AC-10 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "3e777ddd-b8c6-4f00-84d4-08505a536b2b",
         "identifier": "INF-191",
         "url": "https://linear.app/infantry-cloud/issue/INF-191"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47473526159,
+        "commit": "5c95775cf8284c3aaee1f511bd5030e3f395f4b7",
+        "record": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -8992,6 +9063,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "04ce6e83-47af-49a9-a0da-e376720d5206"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t6:done:5c95775c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "1e6a9825-84b7-42c0-9075-55683f236498"
         }
       ]
     },
@@ -9007,14 +9084,19 @@
       "parent_key": "story:2:2.1",
       "after": [],
       "done_when": "Story 2.1 AC-3, AC-10 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "fb601e28-4a81-4708-8d00-890c85d8c2cf",
         "identifier": "INF-192",
         "url": "https://linear.app/infantry-cloud/issue/INF-192"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47473526159,
+        "commit": "5c95775cf8284c3aaee1f511bd5030e3f395f4b7",
+        "record": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -9022,6 +9104,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "11d53603-46bf-4cf5-9560-e1bb9f549a6e"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t7:done:5c95775c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "63c427ed-d6a1-4c42-ae17-18999f82ccf6"
         }
       ]
     },
@@ -9037,14 +9125,19 @@
       "parent_key": "story:2:2.1",
       "after": [],
       "done_when": "Story 2.1 AC-1, AC-9 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "e7a36cf4-ce09-4934-8edf-3305a3ecc4cd",
         "identifier": "INF-193",
         "url": "https://linear.app/infantry-cloud/issue/INF-193"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47473526159,
+        "commit": "5c95775cf8284c3aaee1f511bd5030e3f395f4b7",
+        "record": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -9052,6 +9145,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "8e254b64-50d2-46c5-97b6-90c97d72b35c"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t8:done:5c95775c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "eddfcbd2-0a15-4a0c-ae35-56e92cea4270"
         }
       ]
     },
@@ -9067,14 +9166,19 @@
       "parent_key": "story:2:2.1",
       "after": [],
       "done_when": "Story 2.1 AC-3, AC-9, AC-10 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "6d8d653f-e491-4d37-b583-8df06cd8ec78",
         "identifier": "INF-194",
         "url": "https://linear.app/infantry-cloud/issue/INF-194"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47473526159,
+        "commit": "5c95775cf8284c3aaee1f511bd5030e3f395f4b7",
+        "record": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -9082,6 +9186,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "ad2ea0d4-ded9-4202-875e-1ec9dd3d3cef"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t9:done:5c95775c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "d44151d2-a1db-42b0-896a-08b1948c3229"
         }
       ]
     },
@@ -9097,14 +9207,19 @@
       "parent_key": "story:2:2.1",
       "after": [],
       "done_when": "Story 2.1 AC-3, AC-9, AC-10 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "71f1e5a9-0691-4ad8-bee6-095b8a5d4e8f",
         "identifier": "INF-195",
         "url": "https://linear.app/infantry-cloud/issue/INF-195"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47473526159,
+        "commit": "5c95775cf8284c3aaee1f511bd5030e3f395f4b7",
+        "record": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -9112,6 +9227,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "06e00bb3-d816-4cfa-9f2b-560fa09611bb"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t10:done:5c95775c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "8db83079-22d6-458a-a4e5-900677bc4ba3"
         }
       ]
     },
@@ -9127,14 +9248,19 @@
       "parent_key": "story:2:2.1",
       "after": [],
       "done_when": "Story 2.1 AC-1 to AC-8, AC-10 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "96713c3b-dc28-4f47-90de-37d89341a6d8",
         "identifier": "INF-196",
         "url": "https://linear.app/infantry-cloud/issue/INF-196"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47473526159,
+        "commit": "5c95775cf8284c3aaee1f511bd5030e3f395f4b7",
+        "record": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -9142,6 +9268,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "6d0a83cc-bfb9-409d-a147-2e648a9f923c"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t11:done:5c95775c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "61ac0bef-75bc-439c-b358-41b1727ade53"
         }
       ]
     },
@@ -9157,14 +9289,19 @@
       "parent_key": "story:2:2.1",
       "after": [],
       "done_when": "Story 2.1 AC-7, AC-9, AC-10 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "23f0412f-0b4a-448f-9945-ef995e921633",
         "identifier": "INF-197",
         "url": "https://linear.app/infantry-cloud/issue/INF-197"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47473526159,
+        "commit": "5c95775cf8284c3aaee1f511bd5030e3f395f4b7",
+        "record": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -9172,6 +9309,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "89d912ee-bb7d-4a8f-8dd1-146ff6869f91"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t12:done:5c95775c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "1fa2d8fc-f5c6-4e61-8ec3-8c12dd77326b"
         }
       ]
     },
@@ -9187,14 +9330,19 @@
       "parent_key": "story:2:2.1",
       "after": [],
       "done_when": "Story 2.1 housekeeping delivered under story-lifecycle.md (Build review, Code Review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "870524f9-fcc9-4d7b-b984-1f136fa0bd26",
         "identifier": "INF-198",
         "url": "https://linear.app/infantry-cloud/issue/INF-198"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47473526159,
+        "commit": "5c95775cf8284c3aaee1f511bd5030e3f395f4b7",
+        "record": "_bmad-output/implementation-artifacts/spec-2-1-tamper-evident-evidence-ledger.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -9202,6 +9350,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "ccf73a32-e4eb-4f3a-ae25-d829ad26db48"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.1:t13:done:5c95775c",
+          "kind": "comment",
+          "publication": "published",
+          "id": "4afc6fc0-708e-406b-834c-8bb98f8fbf4b"
         }
       ]
     }

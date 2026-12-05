@@ -157,10 +157,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-18: Bundled SeaweedFS ports without authentication
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.1 (AC retro S1)
 - Source: Story 1.2, TEA ATDD (2026-12-03)
 - Severity: high
+- Resolution: Story 2.1 (2026-12-05): `objectstore-networkpolicy.yaml` admits only the object store clients on 8333 in every mode, the unused `weed mini` ports are off or on loopback, and the chart README lists the open ports and the CNI need (AC 9). `web/e2e/object-store.spec.ts` passed in the `e2e` job of CI run 47473526159 on `develop` commit `5c95775cf828` (green `ci-gate`, 2026-12-05).
 - Detail: Bundled SeaweedFS (`weed mini` 4.56) serves its filer (8888), WebDAV (7333), master, volume and admin ports without authentication on every interface. A probe Pod read a stored S3 object through ports 8888 and 7333 without keys, while the S3 port returned 403. The S3 keys therefore do not protect stored SBOMs or evidence from other Pods in the cluster. Daniel deferred the hardening (security.toml JWT, loopback binds or an ingress NetworkPolicy) to a later story. Owner: product (Daniel); decide before Story 2.1 stores evidence.
 - Progress (Story 2.1 Build, 2026-12-04): `objectstore-networkpolicy.yaml` admits only the `armoury` binary Pods on 8333 in every mode; `weed mini` runs with WebDAV, Iceberg, Lance, the admin UI and the legacy admin port off; the chart README lists the ports that stay open and the CNI need. `web/e2e/object-store.spec.ts` (`ci:e2e`) is the proof. Close sets `resolved` after a green `ci:e2e`.
 
@@ -232,19 +233,21 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-27: Bucket creation does not retry an S3 5xx at start (unverified)
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.1
 - Source: Story 1.2, code review (2026-12-03)
 - Severity: medium
+- Resolution: Story 2.1 (2026-12-05): `ensure_bucket_until` retries a 5xx answer until its deadline, and a 4xx fails at once (`blob/tests.rs::retries_the_bucket_step_while_the_store_answers_5xx`); CI run 47473526159 on `develop` commit `5c95775cf828` (green `ci-gate`, 2026-12-05).
 - Detail: Unverified, medium if true: `ensure_bucket_until` retries only connection errors. If `weed mini` answers 5xx while it starts, the migration Job (`backoffLimit: 0`) fails and the install needs a second command. Settle by probing the S3 port during a SeaweedFS start; AWS also documents 500/503 as retryable.
 - Progress (Story 2.1 Build, 2026-12-04): `ensure_bucket_until` retries a 5xx answer until its deadline as it retries no answer; a 4xx still fails at once (`blob/tests.rs` `retries_the_bucket_step_while_the_store_answers_5xx`). Close sets `resolved`.
 
 ## DW-28: Four HIGH test-quality findings in the Story 1.2 tests
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.1
 - Source: Story 1.2, code review (2026-12-03)
 - Severity: medium
+- Resolution: Story 2.1 (2026-12-05): the four tests are fixed (see Progress) and passed in CI run 47473526159 on `develop` commit `5c95775cf828` (green `ci-gate`, 2026-12-05).
 - Detail: TEA Test Review of STORY-1.2 (score 70, Request Changes): 4 HIGH findings in locked tests: the VAL-16 external loop runs zero times (`mise-tasks/check/chart.test.mjs:302`), VAL-9 checks messages in loops over empty lists (`control-plane/tests/migrate.rs:265`), VAL-8 selects the Ingress result with `if`/`continue` (`chart.test.mjs:245`), VAL-5 waits a blind 5 s (`control-plane/tests/queue.rs:92`). Daniel chose recorded test debt at Code Review (2026-12-03): all tests pass, and `chart-external.test.mjs` closes the VAL-16 external gap. Owner: TEA; fix at the next Correct Course that touches these files. Re-owned by retro AI-11 (2026-12-04): the test debt needs an owner story, and Story 2.1 is next; fix the four tests when it touches these files, or move the entry with a reason.
 - Progress (Story 2.1 Build, 2026-12-04): all four fixed. The external egress test asserts the DNS rule only for host names and the two `ipBlock` rules for IPv4 addresses; the agent-port test counts the Ingresses per mode and checks the one Ingress after the loop; every `migrate.rs` precondition case names at least one word; the queue test waits for the completion of a job committed after the rollback instead of 5 s. Close sets `resolved`.
 
@@ -523,12 +526,13 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-61: Smaller divergences across the Epic 1 code
 
 - Status: open
-- Owner: Story 2.1
+- Owner: `control-plane/src/auth/oidc/mod.rs`, the files with `VAL-n` names (`tests/{instance,readiness,readiness_store,val_3_age}.rs`, `web/src/routes/val-4.test.ts`, `web/e2e/{airgap,durability,install,smoke}.spec.ts`, five `mise-tasks` tests), `control-plane/src/auth/{session.rs,oidc/mod.rs}` (cookie names), `web/src/lib/theme/guards.ts` and `web/src/lib/messages/copy-guard.ts` (file walker), the first settings capability (`optional()`) (the next change that touches each)
 - Source: Epic 1 retrospective, finding C8 (2026-12-04)
 - Severity: low
 - Detail: three error-handling exceptions (`health/mod.rs:41` returns `String`, `auth/oidc/mod.rs:172` returns `&'static str`, a second plain enum in `postgres/mod.rs:131`); VAL-n test names in 18 files (`tests/val_3_age.rs`); two cookie naming conventions (`auth/session.rs:9`, `auth/oidc/mod.rs:21`); the two web guard scanners copy their file walker (`guards.ts:224-236`, `copy-guard.ts:199-211`).
 - Progress (Story 2.1 Build, 2026-12-04): `health` has its `thiserror` enum (`readyz` messages unchanged); `SchemaVersionError` is now `postgres::Error::{NotMigrated, Unavailable}`; the VAL names are gone from `tests/migrate.rs`, `tests/queue.rs` and `chart.test.mjs`. Still open: `auth/oidc/mod.rs:172` (`&'static str`), VAL names in the files that this story did not touch, the two cookie naming conventions and the copied web file walker; the spec moves the last two to another owner at close.
 - Progress (Story 2.1 code review, 2026-12-04): the `val` database labels are gone from `tests/migrate.rs`. New, found by the review: the environment reader `optional()` has a third copy (`blob/mod.rs:216`, `postgres/mod.rs:153`, `health/storage.rs:236`); its named home needs a decision, because the project has no settings capability.
+- Re-owned (Story 2.1 close, 2026-12-05): Story 2.1 fixed the `health` and `postgres` errors and the VAL names in the files that it touched. The rest is in files that the story did not change, and each item is low; it moves to the next change that touches each file, as DW-59 and DW-60 do. The `optional()` copy waits for a settings capability, because no named home exists yet.
 
 ## DW-62: The palette and keymap are role-blind
 
@@ -639,10 +643,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-75: AGENTS.md does not list object-store.spec.ts as a destructive e2e spec
 
-- Status: open
+- Status: resolved
 - Owner: AGENTS.md (Story 2.1 close)
 - Source: Story 2.1, Build review (2026-12-04)
 - Severity: low
+- Resolution: Story 2.1 close (2026-12-05): the `web/e2e/` line in `AGENTS.md` names `object-store.spec.ts` with durability and airgap as destructive, `ci:e2e` only (change `qrytsvrw`).
 - Detail: The `web/e2e/` line in `AGENTS.md` says that durability and airgap are destructive and run in `ci:e2e` only. `object-store.spec.ts` (Story 2.1) also creates a probe Pod and runs in `ci:e2e` only. Agent-context edits go through this ledger, so the line changes at the story close.
 - Also (Story 2.1 code review, 2026-12-04): two reviewers reported the same line; no change in the review, because the entry already owns it.
 

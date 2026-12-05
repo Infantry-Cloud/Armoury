@@ -205,6 +205,10 @@ context:
 - 2026-12-05 -- Unattended: the five low items of the AC check stay low and go to DW-80. Reason: each one needs a product change that nobody makes by accident (a page checked alone, `endPort` on the rule, `suspend: true`), and each AC clause has an assertion that fails for the plain mistake. The second review rated a plain mistake that passed (a loop that stops after one page) as medium. No Build pass follows a `passed` verdict, so the ledger is the owner of the items.
 - 2026-12-05 -- Test review 3 verification on `a54c72c3ace6`: `mise run check:test-rust` 72/72; `mise run check:test-tasks` 66/66; `mise run check:test-db` 56/56 (327 s, 3 tests above 60 s, longest 110 s). Dev environment: `readyz` 200 at schema 8; `playwright test e2e/evidence.spec.ts` against `localhost:8080` 2/2 passed (verification `intact`, no warning, sign-out 204; 401 without a session). A first start of that command was stopped by a 30 s tool limit and gave no result. The change `zswzzomw` holds test code and one product comment, so the deployment needed no rebuild. No test and no product file changed in this stage. `mise run check`, `ci:e2e` and `check:codeql` did not run in this stage.
 - 2026-12-05 -- Linear: no write. INF-31 stays In Review (a `passed` verdict changes no status, so it has no activity note); the manifest has no test-review item, so no planning issue changed. The close stage moves the story to Done after a green `ci-gate`.
+- 2026-12-05 -- Close stage (change `qrytsvrw`): DW-75 fixed in `AGENTS.md`. On the final patch `5c95775cf828`: `mise run check` exit 0 (twice, the second run after the `AGENTS.md` edit); `mise run check:codeql` no results; dev environment `readyz` 200 at schema 8, the dev Pod sources match the local tree and the binary is newer than the last source change; `mise run e2e` 42/42 passed.
+- 2026-12-05 -- Pushed `develop` from `3eb1dfa57bdc` to `5c95775cf828`; CI run 47473526159 green (`fast`, `cluster`, `e2e`, `codeql`, `ci-gate`). Closed (closure record `vwnrvmyn`): `sprint-status.yaml` `done`; DW-18, DW-27, DW-28 and DW-75 resolved, DW-61 re-owned; see "Closure".
+- 2026-12-05 -- Linear: `plan --check` exit 0 before the writes. INF-31 and its tasks INF-186 to INF-198 moved from In Review to Done, each with an activity note (story comment `525e5bd1`, marker `done:5c95775c`); `plan --check` exit 0 after. Epic 2 stays In Progress: 2.1 is not its last story.
+- 2026-12-05 -- Unattended: no checkpoint or question came up in the close stage.
 
 ## Review Triage Log
 
@@ -458,6 +462,17 @@ Rejected or not changed:
 - H4 on the sign-in window of the e2e specs: not fired. One run makes 10 of the 20 sign-ins that the address limit admits in 15 minutes, so only a third full run in that time gets 429; no test order changes a result.
 - Three database tests ran longer than 60 s, and one took 110 s (the knowledge base asks for less than 90 s): no registry row; the time comes from 56 parallel tests against one database Pod.
 - Advisory items without a registry row (the 20 s upper bound, `is_err()` refusals, `maintenance.rs:135` and `UPKEEP`, no sign-out in `durability.spec.ts`): in the report.
+
+### Closure (2026-12-05)
+
+Closed under `_bmad/custom/story-lifecycle.md` step 6, in the unattended loop (close change `qrytsvrw`, closure record `vwnrvmyn`).
+
+- Review: Build review layers (3 iterations, 60 findings), the fresh-session Code Review (`code_review: 'passed'`) and the third TEA test review (`test_review: 'passed'`). No required finding is open.
+- Local gate on the final patch `5c95775cf828`: `mise run check` exit 0 (run again after the `AGENTS.md` edit, exit 0); `mise run check:codeql` "no results" (Rust 69 files, JS/TS and Actions).
+- Dev environment: `localhost:8080/readyz` 200 at schema 8; the synced sources in the dev Pod have the same hash as the local tree, and the dev binary was built after the last source change. `mise run e2e` 42/42 passed, `evidence.spec.ts` included.
+- Push: `jj push --bookmark develop` moved `develop` forward from `3eb1dfa57bdc` to `5c95775cf828` (with the retro-1 record `vtsrmxmv`); the pre-push fast checks passed (66/66 task tests).
+- CI: run 47473526159 on `develop` commit `5c95775cf828`: `fast`, `cluster`, `e2e`, `codeql` and `ci-gate` succeeded (2026-12-05T03:49Z). https://github.com/Infantry-Cloud/Armoury/actions/runs/47473526159. The `build` run 47473526153 also succeeded.
+- Deferred work: DW-18, DW-27, DW-28 and DW-75 resolved; DW-61 re-owned to the files that hold its open items. Open entries from this story, each with another owner: DW-72 (medium, Story 9.7), DW-73, DW-74, DW-76, DW-77, DW-78 (Daniel, before `main` moves), DW-79 (medium, the Story 1.2 test files) and DW-80. DW-59 and DW-60 stay open with their path owners.
 
 ## Design Notes
 
