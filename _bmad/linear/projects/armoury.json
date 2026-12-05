@@ -9358,6 +9358,237 @@
           "id": "4afc6fc0-708e-406b-834c-8bb98f8fbf4b"
         }
       ]
+    },
+    {
+      "key": "task:story:2:2.2:t1",
+      "kind": "task",
+      "title": "Task T1: Inventory schema, history, markers and grants",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:2:2.2",
+      "after": [],
+      "done_when": "Story 2.2 AC-1, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "published",
+      "remote": {
+        "id": "bd3f7476-96b6-4344-ba36-c67571bbbd70",
+        "identifier": "INF-199",
+        "url": "https://linear.app/infantry-cloud/issue/INF-199"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.2:t2",
+      "kind": "task",
+      "title": "Task T2: Keyring: envelope encryption and master-key rotation",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:2:2.2",
+      "after": [],
+      "done_when": "Story 2.2 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "published",
+      "remote": {
+        "id": "4d840385-aaf7-45f1-ad65-6b437b80cdda",
+        "identifier": "INF-200",
+        "url": "https://linear.app/infantry-cloud/issue/INF-200"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.2:t3",
+      "kind": "task",
+      "title": "Task T3: Connection store and the connections operations",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:2:2.2",
+      "after": [],
+      "done_when": "Story 2.2 AC-1, AC-2, AC-3, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "published",
+      "remote": {
+        "id": "9904cedd-01b4-43e3-a3b6-e1bbc6419048",
+        "identifier": "INF-201",
+        "url": "https://linear.app/infantry-cloud/issue/INF-201"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.2:t4",
+      "kind": "task",
+      "title": "Task T4: Registry access, provider listing and Test connection",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:2:2.2",
+      "after": [],
+      "done_when": "Story 2.2 AC-2, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "published",
+      "remote": {
+        "id": "04e5fb83-98c3-40e8-98c4-9036cd7d570e",
+        "identifier": "INF-202",
+        "url": "https://linear.app/infantry-cloud/issue/INF-202"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.2:t5",
+      "kind": "task",
+      "title": "Task T5: Paginated, resumable enumeration job with backoff",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:2:2.2",
+      "after": [],
+      "done_when": "Story 2.2 AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "published",
+      "remote": {
+        "id": "3ea69381-1c00-450d-9436-df62dad02403",
+        "identifier": "INF-203",
+        "url": "https://linear.app/infantry-cloud/issue/INF-203"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.2:t6",
+      "kind": "task",
+      "title": "Task T6: Wiring: keyring, River client and worker",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:2:2.2",
+      "after": [],
+      "done_when": "Story 2.2 AC-1, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "published",
+      "remote": {
+        "id": "8a6fda52-ddd9-4c91-bb9f-cdfe3eecd1df",
+        "identifier": "INF-204",
+        "url": "https://linear.app/infantry-cloud/issue/INF-204"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.2:t7",
+      "kind": "task",
+      "title": "Task T7: Connections operations in the API contract",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:2:2.2",
+      "after": [],
+      "done_when": "Story 2.2 AC-1, AC-2, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "published",
+      "remote": {
+        "id": "760c409a-e540-499a-8f7e-89e1c025d560",
+        "identifier": "INF-205",
+        "url": "https://linear.app/infantry-cloud/issue/INF-205"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.2:t8",
+      "kind": "task",
+      "title": "Task T8: Chart: master key Secret and rotation docs",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:2:2.2",
+      "after": [],
+      "done_when": "Story 2.2 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "published",
+      "remote": {
+        "id": "ecb9a1e8-b67e-4a14-ad97-0e91883a8f75",
+        "identifier": "INF-206",
+        "url": "https://linear.app/infantry-cloud/issue/INF-206"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.2:t9",
+      "kind": "task",
+      "title": "Task T9: Settings → Connections and the Home link",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md",
+        "id": "task-t9"
+      },
+      "parent_key": "story:2:2.2",
+      "after": [],
+      "done_when": "Story 2.2 AC-1, AC-2, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "published",
+      "remote": {
+        "id": "5455a345-cf61-4af2-82a2-b9c88fafbf6f",
+        "identifier": "INF-207",
+        "url": "https://linear.app/infantry-cloud/issue/INF-207"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.2:t10",
+      "kind": "task",
+      "title": "Task T10: Move auth paths and middlewares into auth (DW-57)",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md",
+        "id": "task-t10"
+      },
+      "parent_key": "story:2:2.2",
+      "after": [],
+      "done_when": "Story 2.2 DW-57 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "published",
+      "remote": {
+        "id": "7a8c754e-2c6b-4e41-8075-211582bf34e4",
+        "identifier": "INF-208",
+        "url": "https://linear.app/infantry-cloud/issue/INF-208"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.2:t11",
+      "kind": "task",
+      "title": "Task T11: Tests, layout docs and deferred-work ledger",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md",
+        "id": "task-t11"
+      },
+      "parent_key": "story:2:2.2",
+      "after": [],
+      "done_when": "Story 2.2 AC-1 to AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "published",
+      "remote": {
+        "id": "b2f94c36-5683-4878-a791-b181666fd7ad",
+        "identifier": "INF-209",
+        "url": "https://linear.app/infantry-cloud/issue/INF-209"
+      },
+      "milestone_key": "epic:2"
     }
   ],
   "workspace": {
