@@ -121,14 +121,9 @@ fn a_secret_in_stderr_is_redacted() {
         panic!("not an exit error");
     };
     assert!(stderr.len() <= 500, "at most 500 bytes: {}", stderr.len());
-    assert!(
-        stderr.ends_with("could not fetch: Basic [redacted]\n"),
-        "{stderr}"
-    );
-    assert!(
-        !stderr.contains("s3cr3t") && !stderr.contains(&password[10..]),
-        "{stderr}"
-    );
+    // NOTE: no message prints `stderr`: CodeQL treats it as the password (rust/cleartext-logging).
+    assert!(stderr.ends_with("could not fetch: Basic [redacted]\n"));
+    assert!(!stderr.contains("s3cr3t") && !stderr.contains(&password[10..]));
     let shown = reason(&Error::Tool(tools::Error::Exit {
         code: Some(1),
         stderr,
