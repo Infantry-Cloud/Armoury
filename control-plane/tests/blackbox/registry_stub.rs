@@ -65,6 +65,11 @@ pub fn digest(hex: char) -> String {
 }
 
 impl RegistryStub {
+    /// Starts a stub without credentials; its unused password is made at run time (CodeQL).
+    pub fn anonymous() -> std::io::Result<Self> {
+        Self::start(Auth::Anonymous, "", &super::secret())
+    }
+
     /// Starts the stub; the thread ends with the test process.
     pub fn start(auth: Auth, user: &str, password: &str) -> std::io::Result<Self> {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;

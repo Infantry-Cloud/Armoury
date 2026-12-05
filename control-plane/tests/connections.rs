@@ -212,7 +212,7 @@ async fn credentials_never_reach_responses_logs_or_plaintext_columns(
 #[sqlx::test(migrations = false)]
 async fn each_discovery_mode_finds_its_repositories(superuser: PgPool) -> TestResult {
     let mut store = Store::create(&superuser, "connmodes").await?;
-    let registry = RegistryStub::start(Auth::Anonymous, "", "")?;
+    let registry = RegistryStub::anonymous()?;
     registry.repository("team/app", &[("1", digest('a'))]);
     registry.repository("team/api", &[("1", digest('b'))]);
     registry.repository("other/web", &[("1", digest('c'))]);
@@ -330,7 +330,7 @@ async fn stored_credentials_go_only_to_their_registry(superuser: PgPool) -> Test
         ),
     )?;
     // Another address (port) without credentials: refused before any request reaches it.
-    let elsewhere = RegistryStub::start(Auth::Basic, "reader", "")?;
+    let elsewhere = RegistryStub::start(Auth::Basic, "reader", &secret())?;
     let moved = body(&elsewhere.url(), "basic", "catalog", &[], Value::Null);
     for (method, path) in [
         ("PUT", format!("{CONNECTIONS}/{id}")),

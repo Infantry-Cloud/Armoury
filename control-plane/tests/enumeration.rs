@@ -20,7 +20,7 @@ async fn save_enqueues_in_the_same_transaction(superuser: PgPool) -> TestResult 
     let store = Store::create(&superuser, "enqueue").await?;
     let server = store.settings.serve()?;
     let admin = store.session_for("admin").await?;
-    let registry = RegistryStub::start(Auth::Anonymous, "", "")?;
+    let registry = RegistryStub::anonymous()?;
     registry.repository("team/app", &[("1", digest('a'))]);
     let saved = body(&registry.url(), "anonymous", "catalog", &[], Value::Null);
 
@@ -178,7 +178,7 @@ async fn a_stopped_enumeration_resumes_at_its_cursor(superuser: PgPool) -> TestR
     let store = Store::create(&superuser, "resume").await?;
     let server = store.settings.serve()?;
     let admin = store.session_for("admin").await?;
-    let registry = RegistryStub::start(Auth::Anonymous, "", "")?;
+    let registry = RegistryStub::anonymous()?;
     // Three catalog pages of 100; the image is on the third.
     registry.empty_repositories((0..250).map(|index| format!("r{index:03}")));
     registry.repository("zz/app", &[("1", digest('a'))]);
@@ -229,7 +229,7 @@ async fn a_prefix_of_many_pages_stops_at_its_end(superuser: PgPool) -> TestResul
     let store = Store::create(&superuser, "prefix").await?;
     let server = store.settings.serve()?;
     let admin = store.session_for("admin").await?;
-    let registry = RegistryStub::start(Auth::Anonymous, "", "")?;
+    let registry = RegistryStub::anonymous()?;
     // Two catalog pages under the prefix, then names past it.
     registry.empty_repositories((0..150).map(|index| format!("team/r{index:03}")));
     registry.repository("team/zz", &[("1", digest('a'))]);
@@ -272,7 +272,7 @@ async fn a_missing_listed_repository_is_reported_after_the_others(superuser: PgP
     let store = Store::create(&superuser, "missing").await?;
     let server = store.settings.serve()?;
     let admin = store.session_for("admin").await?;
-    let registry = RegistryStub::start(Auth::Anonymous, "", "")?;
+    let registry = RegistryStub::anonymous()?;
     registry.repository("team/app", &[("1", digest('a'))]);
     registry.repository("team/web", &[("1", digest('b'))]);
     // `team/refused` answers 401, as GHCR does for a name it does not have.

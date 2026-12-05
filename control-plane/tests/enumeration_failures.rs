@@ -33,7 +33,7 @@ async fn an_unreachable_registry_shows_error_last_success_and_next_retry(
     let store = Store::create(&superuser, "unreachable").await?;
     let server = store.settings.serve()?;
     let admin = store.session_for("admin").await?;
-    let registry = RegistryStub::start(Auth::Anonymous, "", "")?;
+    let registry = RegistryStub::anonymous()?;
     registry.repository("team/app", &[("1", digest('a'))]);
     let saved = body(&registry.url(), "anonymous", "catalog", &[], Value::Null);
     let id = server.create_connection(&admin, &saved)?;
@@ -202,7 +202,7 @@ async fn an_edit_during_an_attempt_restarts_it_with_the_new_settings(
     let store = Store::create(&superuser, "editrun").await?;
     let server = store.settings.serve()?;
     let admin = store.session_for("admin").await?;
-    let registry = RegistryStub::start(Auth::Anonymous, "", "")?;
+    let registry = RegistryStub::anonymous()?;
     registry.empty_repositories((0..300).map(|index| format!("r{index:03}")));
     registry.repository("zz/app", &[("1", digest('a'))]);
     registry.slow_tags(Duration::from_millis(40));

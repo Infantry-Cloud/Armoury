@@ -61,7 +61,8 @@ test('an admin tests an unreachable registry and nothing is saved', async ({
 		const urls = ((await listed.json()) as { items: { url: string }[] }).items.map(
 			(item) => item.url
 		);
-		expect(urls.some((saved) => saved.startsWith(UNREACHABLE))).toBe(false);
+		const host = new URL(UNREACHABLE).host;
+		expect(urls.some((saved) => new URL(saved).host === host)).toBe(false);
 	} finally {
 		await request.delete('/api/v1/sessions/current', { headers });
 		await context.close();
