@@ -28,7 +28,7 @@ web/                       SvelteKit SPA (adapter-static, SSR off), Tailwind v4,
   src/lib/{auth,command,design,messages,theme}/  session and sign-in calls, palette, brand-layer
                            components, the message catalogue and its copy guard, tokens and fonts
   src/routes/              each surface owns its components, loaders and tests
-  e2e/                     Playwright specs (durability and airgap are destructive: ci:e2e only)
+  e2e/                     Playwright specs (durability, airgap, object-store: destructive, ci:e2e only)
   README.md                frontend guide: banned patterns and the guards that enforce them
 charts/armoury/            umbrella chart (settings, migration Job, maintenance CronJob, egress policy,
                            object store ingress policy); subcharts control-plane, agent,
