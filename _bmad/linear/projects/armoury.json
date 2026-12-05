@@ -1719,15 +1719,20 @@
       "after": [
         "story:2:2.1"
       ],
-      "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "done_when": "Closed under story-lifecycle.md: review complete and CI ci-gate green",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "d0c07103-f680-4e52-9fdd-241a8fe27e8b",
         "identifier": "INF-32",
         "url": "https://linear.app/infantry-cloud/issue/INF-32"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47495719903,
+        "commit": "ada36c548e92def9a6c700576f449b82b0b069f3",
+        "record": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -1747,6 +1752,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "2e3b52c8-05f6-4082-9903-3e5f0d73a341"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.2:done:ada36c54",
+          "kind": "comment",
+          "publication": "published",
+          "id": "ffabc932-fc13-41d6-add9-f78c4c3d3c04"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -9377,7 +9388,7 @@
       "parent_key": "story:2:2.2",
       "after": [],
       "done_when": "Story 2.2 AC-1, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "bd3f7476-96b6-4344-ba36-c67571bbbd70",
@@ -9391,8 +9402,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "d3176c61-83e9-4a23-bb04-80978b9b8d89"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.2:t1:done:ada36c54",
+          "kind": "comment",
+          "publication": "published",
+          "id": "44f7a074-30bb-4a3b-8960-975272ad67cc"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47495719903,
+        "commit": "ada36c548e92def9a6c700576f449b82b0b069f3",
+        "record": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.2:t2",
@@ -9406,7 +9429,7 @@
       "parent_key": "story:2:2.2",
       "after": [],
       "done_when": "Story 2.2 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "4d840385-aaf7-45f1-ad65-6b437b80cdda",
@@ -9420,8 +9443,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "91edbd92-bf15-413a-ab5b-2bdece32fdc4"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.2:t2:done:ada36c54",
+          "kind": "comment",
+          "publication": "published",
+          "id": "52b23067-15f9-4d83-b26c-6d9ab0a0ac14"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47495719903,
+        "commit": "ada36c548e92def9a6c700576f449b82b0b069f3",
+        "record": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.2:t3",
@@ -9435,7 +9470,7 @@
       "parent_key": "story:2:2.2",
       "after": [],
       "done_when": "Story 2.2 AC-1, AC-2, AC-3, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "9904cedd-01b4-43e3-a3b6-e1bbc6419048",
@@ -9449,8 +9484,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "578f4a7b-5423-47d3-96a1-5eb0d7a90388"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.2:t3:done:ada36c54",
+          "kind": "comment",
+          "publication": "published",
+          "id": "5673a71f-4660-4c5e-afd9-9b05925882ff"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47495719903,
+        "commit": "ada36c548e92def9a6c700576f449b82b0b069f3",
+        "record": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.2:t4",
@@ -9464,7 +9511,7 @@
       "parent_key": "story:2:2.2",
       "after": [],
       "done_when": "Story 2.2 AC-2, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "04e5fb83-98c3-40e8-98c4-9036cd7d570e",
@@ -9478,8 +9525,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "f8e71c26-8260-40ab-b067-2dda2379541b"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.2:t4:done:ada36c54",
+          "kind": "comment",
+          "publication": "published",
+          "id": "fd63ab49-e4bc-4a76-8274-b05bd6974f4b"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47495719903,
+        "commit": "ada36c548e92def9a6c700576f449b82b0b069f3",
+        "record": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.2:t5",
@@ -9493,7 +9552,7 @@
       "parent_key": "story:2:2.2",
       "after": [],
       "done_when": "Story 2.2 AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "3ea69381-1c00-450d-9436-df62dad02403",
@@ -9507,8 +9566,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "3b75e454-9c40-41e9-b2c0-12a3fac6b8f5"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.2:t5:done:ada36c54",
+          "kind": "comment",
+          "publication": "published",
+          "id": "ef4767a7-18d3-4b0a-9342-c8e939b3a23d"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47495719903,
+        "commit": "ada36c548e92def9a6c700576f449b82b0b069f3",
+        "record": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.2:t6",
@@ -9522,7 +9593,7 @@
       "parent_key": "story:2:2.2",
       "after": [],
       "done_when": "Story 2.2 AC-1, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "8a6fda52-ddd9-4c91-bb9f-cdfe3eecd1df",
@@ -9536,8 +9607,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "bbb8a168-87b8-459d-a5cb-1df5681b97a4"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.2:t6:done:ada36c54",
+          "kind": "comment",
+          "publication": "published",
+          "id": "e813d09c-cc98-417f-af09-24a1092b16a5"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47495719903,
+        "commit": "ada36c548e92def9a6c700576f449b82b0b069f3",
+        "record": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.2:t7",
@@ -9551,7 +9634,7 @@
       "parent_key": "story:2:2.2",
       "after": [],
       "done_when": "Story 2.2 AC-1, AC-2, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "760c409a-e540-499a-8f7e-89e1c025d560",
@@ -9565,8 +9648,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "60692a0c-58d6-4337-a005-aa9dbf6cd29f"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.2:t7:done:ada36c54",
+          "kind": "comment",
+          "publication": "published",
+          "id": "1433896d-06b0-4ea4-b1ab-4d9b8b9ffbf2"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47495719903,
+        "commit": "ada36c548e92def9a6c700576f449b82b0b069f3",
+        "record": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.2:t8",
@@ -9580,7 +9675,7 @@
       "parent_key": "story:2:2.2",
       "after": [],
       "done_when": "Story 2.2 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "ecb9a1e8-b67e-4a14-ad97-0e91883a8f75",
@@ -9594,8 +9689,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "6d86c5fa-c838-423d-aa6f-8bf4182bcfa2"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.2:t8:done:ada36c54",
+          "kind": "comment",
+          "publication": "published",
+          "id": "bca0060d-ef67-4448-9ac1-99183b3df794"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47495719903,
+        "commit": "ada36c548e92def9a6c700576f449b82b0b069f3",
+        "record": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.2:t9",
@@ -9609,7 +9716,7 @@
       "parent_key": "story:2:2.2",
       "after": [],
       "done_when": "Story 2.2 AC-1, AC-2, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "5455a345-cf61-4af2-82a2-b9c88fafbf6f",
@@ -9623,8 +9730,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "6dfdcfb9-c21d-4451-bd7a-4fa765e5b1e2"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.2:t9:done:ada36c54",
+          "kind": "comment",
+          "publication": "published",
+          "id": "deb5a6ea-0d83-43a8-9220-d6a7fd93e976"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47495719903,
+        "commit": "ada36c548e92def9a6c700576f449b82b0b069f3",
+        "record": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.2:t10",
@@ -9638,7 +9757,7 @@
       "parent_key": "story:2:2.2",
       "after": [],
       "done_when": "Story 2.2 DW-57 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "7a8c754e-2c6b-4e41-8075-211582bf34e4",
@@ -9652,8 +9771,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "87d1bf80-6bce-458b-b82f-0601bdad678f"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.2:t10:done:ada36c54",
+          "kind": "comment",
+          "publication": "published",
+          "id": "ee7fb225-e0e9-4bb4-956b-b1e53ce30bc0"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47495719903,
+        "commit": "ada36c548e92def9a6c700576f449b82b0b069f3",
+        "record": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.2:t11",
@@ -9667,7 +9798,7 @@
       "parent_key": "story:2:2.2",
       "after": [],
       "done_when": "Story 2.2 AC-1 to AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "b2f94c36-5683-4878-a791-b181666fd7ad",
@@ -9681,8 +9812,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "fe96e203-aa8c-47bb-90e9-faa5dc667303"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.2:t11:done:ada36c54",
+          "kind": "comment",
+          "publication": "published",
+          "id": "f2ee96bc-d945-4ac2-a546-ede4545e0429"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47495719903,
+        "commit": "ada36c548e92def9a6c700576f449b82b0b069f3",
+        "record": "_bmad-output/implementation-artifacts/spec-2-2-connect-a-container-registry-and-enumerate-its-images.md#closure-2026-12-05",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     }
   ],
   "workspace": {
