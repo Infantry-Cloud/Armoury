@@ -760,3 +760,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.3, Build dev check (2026-12-05)
 - Severity: medium
 - Detail: Enumeration (Story 2.2) records every tag's digest as an `image`, including cosign signatures (`sha256-<hex>.sig`) and attestation manifests (`sha256-<hex>` tags). Syft refuses them ("unsupported layer media type(s): … application/vnd.dev.cosign.simplesigning.v1+json", "missing architecture or OS from image config"), so they stay `sbom_failed` and retry hourly without end. Evidence: on the dev deployment, of the 143 `ghcr.io/stefanprodan/podinfo` artifacts, 43 failed as cosign signatures and 25 as attestation manifests, while the other 75 got SBOMs. Story 2.8 classifies OCI artifacts by media type (`oci_artifact`); until then these rows count as coverage gaps. Fix there: classify by manifest and config media type at enumeration, and enqueue SBOM jobs for images only.
+
+## DW-88: The ARC runner cache volume fills up and nothing prunes it
+
+- Status: open
+- Owner: Daniel (GitOps devops/arc, the ARC shared cache volume)
+- Source: Story 2.3, close stage (2026-12-05)
+- Severity: medium
+- Detail: CI run 47510768867 (`f76497c7b71b`) failed `cluster` with "Disk quota exceeded" in `/cache/armoury/cargo-target` while it linked the test binaries. CI run 47512902105 (`9d45fc43d3b7`) then failed `cluster`, `codeql` and `e2e` in the `mise-action` step: "Failed to install core:rust@1.100.0: Disk quota exceeded (os error 122)" under `/cache/armoury/xdg/mise/`. No repository task ran, so a repository change cannot fix it, and every ARC job fails until space is freed. Likely cause: Cargo never deletes an old build unit (the local reason for `mise run clean`), and Story 2.3's `tokio` features (`process`, `io-util`) gave new unit hashes for most crates. Fix: free the volume (for example remove `/cache/armoury/cargo-target`), then rerun the run; add a prune of old units on the runners (a CI design change for Daniel to decide).
+- Progress (Story 2.3 close, 2026-12-06): Daniel grew `arc-runners-cache` to 60Gi in GitOps `devops/arc/values.yaml` (`cacheSize`, in place on `cephfs-rwx`); Argo CD `arc-ops-microcloud-k8s` Synced and Healthy; `/cache` 60G, 21G used. Still open: nothing removes old Cargo build units sooner than the fortnightly 7-day atime prune, so the volume fills again over time.
