@@ -1,13 +1,13 @@
 //! Discovery: one opened registry (and provider), its repository pages by mode, and "Test connection".
 
 use armoury_httpapi::models::{AuthType, ConnectionTestResult, DiscoveryMode, FailureCode};
-use oci_client::secrets::RegistryAuth;
+use oci_client::{manifest::OciManifest, secrets::RegistryAuth};
 use serde::{Deserialize, Serialize};
 
 use super::{
     Credentials, Failure, Target,
     providers::{Endpoints, ProviderSession},
-    registry::{Image, Registry},
+    registry::{Image, PullAccess, Registry},
 };
 
 /// Repositories per discovery page; each page commits in its own transaction.
@@ -97,6 +97,15 @@ impl Session {
             secrets.extend(provider.secrets());
         }
         secrets
+    }
+
+    /// The registry and auth of this session, for Syft (after any provider token exchange).
+    pub fn pull_access(&self) -> PullAccess {
+        self.registry.pull_access()
+    }
+
+    pub async fn manifest(&self, repository: &str, digest: &str) -> Result<OciManifest, Failure> {
+        self.registry.manifest(repository, digest).await
     }
 
     pub async fn images(&self, repository: &str) -> Result<Vec<Image>, Failure> {

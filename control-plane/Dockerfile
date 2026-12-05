@@ -34,10 +34,31 @@ RUN npm ci --no-audit --no-fund
 COPY web/ ./
 RUN npm run build
 
+# Syft for central SBOM generation (ARCH7): the release archive of the target architecture, checked
+# against the SHA-256 of `syft_<version>_checksums.txt`. mise.toml pins the same version for the tests.
+FROM docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS syft
+ARG TARGETARCH
+ARG SYFT_VERSION=1.57.2
+ARG SYFT_SHA256_AMD64=ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
+ARG SYFT_SHA256_ARM64=8efe605309c98798e1ee0cffdcf8c05ca26819b4cd44c0b03650f1e963e9bdb6
+RUN set -eu; \
+  case "$TARGETARCH" in \
+    amd64) sum="$SYFT_SHA256_AMD64" ;; \
+    arm64) sum="$SYFT_SHA256_ARM64" ;; \
+    *) echo "no pinned Syft for $TARGETARCH" >&2; exit 1 ;; \
+  esac; \
+  archive="syft_${SYFT_VERSION}_linux_${TARGETARCH}.tar.gz"; \
+  curl -fsSLo "/tmp/$archive" "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/$archive"; \
+  echo "$sum  /tmp/$archive" >/tmp/syft.sha256; \
+  sha256sum -c /tmp/syft.sha256; \
+  tar -xzf "/tmp/$archive" -C /usr/local/bin syft; \
+  /usr/local/bin/syft version
+
 # Dev container for `mise run dev`: debug profile, `cargo watch`, source synced to /usr/src/armoury.
 FROM chef AS dev
 RUN cargo install cargo-watch --version 8.5.3 --locked
 COPY --from=web-build /src/web/build /usr/share/armoury/web
+COPY --from=syft /usr/local/bin/syft /usr/local/bin/syft
 ENV CARGO_TARGET_DIR=/var/cache/armoury/target
 WORKDIR /usr/src/armoury
 EXPOSE 8080
@@ -45,6 +66,7 @@ CMD ["cargo", "watch", "--why", "--watch", "control-plane", "--watch", "Cargo.to
 
 FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
 COPY --from=rust-build /armoury /usr/local/bin/armoury
+COPY --from=syft /usr/local/bin/syft /usr/local/bin/syft
 COPY --from=web-build /src/web/build /usr/share/armoury/web
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/armoury"]

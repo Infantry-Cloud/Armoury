@@ -16,7 +16,9 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
                            air-gap mode, user preferences
   src/evidence/            hash-chained evidence ledger and its verification (Story 2.1)
   src/inventory/           registry connections, the provider APIs, discovery and the River
-                           enumeration job that records artifacts (Story 2.2)
+                           enumeration job that records artifacts (Story 2.2); sbom/: the Syft SBOM
+                           job, its stored SBOM, package index and ledger entry (Story 2.3)
+  src/tools/               runs pinned CLIs (Syft) with a cleared environment, a timeout and stderr capture
   src/keyring/             envelope encryption of stored credentials under the master key
   src/auth/                sign-in, OIDC, sessions, RBAC and the auth middleware; generated/operations.json
                            is gen:api output

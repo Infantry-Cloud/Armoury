@@ -1,4 +1,4 @@
-//! Runs the built `armoury` binary as a black box for the acceptance tests of Stories 1.2 to 2.1.
+//! Runs the built `armoury` binary as a black box for the acceptance tests of Stories 1.2 to 2.3.
 //!
 //! The tests set only the `ARMOURY_*` variables below, so these names are the binary's configuration.
 // NOTE: each test binary uses a different part of this module.
@@ -10,8 +10,10 @@ pub mod database;
 pub mod evidence;
 pub mod form;
 pub mod idp;
+pub mod registry_image;
 pub mod registry_stub;
 pub mod s3_stub;
+pub mod sbom;
 
 use std::{
     error::Error,
@@ -150,13 +152,24 @@ impl Settings {
         let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, closed_port()?));
         let log = log_path("serve");
         let output = File::create(&log)?;
-        let child = self
-            .serve_command(addr)
+        // Its own TMPDIR, so the Syft folder sweep at its start never touches another server's run.
+        let temp = std::env::temp_dir().join(format!("armoury-serve-tmp-{}", nanos()));
+        std::fs::create_dir_all(&temp)?;
+        let mut command = self.serve_command(addr);
+        if !self.serve_env.iter().any(|(name, _)| *name == "TMPDIR") {
+            command.env("TMPDIR", &temp);
+        }
+        let child = command
             .stdin(Stdio::null())
             .stdout(output.try_clone()?)
             .stderr(output)
             .spawn()?;
-        let mut server = Server { child, log, addr };
+        let mut server = Server {
+            child,
+            log,
+            addr,
+            temp,
+        };
         let started = Instant::now();
         while TcpStream::connect_timeout(&addr, Duration::from_secs(1)).is_err() {
             let exited = server.child.try_wait()?;
@@ -191,6 +204,8 @@ pub struct Server {
     child: Child,
     log: PathBuf,
     pub addr: SocketAddr,
+    /// The server's TMPDIR, where its Syft runs keep their folders.
+    pub temp: PathBuf,
 }
 
 impl Server {
@@ -261,6 +276,7 @@ impl Drop for Server {
         let _ = self.child.kill();
         let _ = self.child.wait();
         let _ = std::fs::remove_file(&self.log);
+        let _ = std::fs::remove_dir_all(&self.temp);
     }
 }
 

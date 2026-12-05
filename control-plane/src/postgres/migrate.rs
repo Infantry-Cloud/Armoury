@@ -216,7 +216,8 @@ async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Erro
         format!("GRANT USAGE ON SCHEMA inventory TO {app}"),
         format!(
             "GRANT SELECT, INSERT, UPDATE, DELETE ON inventory.connections, \
-             inventory.connection_credentials, inventory.enumeration_progress, inventory.artifacts TO {app}"
+             inventory.connection_credentials, inventory.enumeration_progress, inventory.artifacts, \
+             inventory.sboms, inventory.sbom_packages TO {app}"
         ),
     ];
     let month_tables: Vec<String> =

@@ -348,6 +348,8 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 1.4, code review (2026-12-04)
 - Severity: medium
 - Detail: OIDC sign-in cannot use an IdP whose certificate comes from a private CA, which is the usual IdP of an air-gapped install (medium). Evidence: The IdP client trusts only the public CA roots, and the chart has no CA bundle value (`charts/armoury/README.md`, issuer row). The object store and `sslMode: verify-full` have the same limit. Recommended fix: one `global.tls.caBundle` value (an existing ConfigMap or Secret) that the control plane adds to its trust roots for the IdP, the object store and the database. New public surface, so Daniel decides; the air-gap journey (Epic 10) is the natural place.
+- Progress (Story 2.3, Build review, 2026-12-05): Syft runs with a cleared environment, so a future CA bundle or proxy setting (`HTTPS_PROXY`, `SSL_CERT_FILE`) must also be passed to it (`control-plane/src/inventory/sbom/syft.rs::syft_call`), or enumeration succeeds while every SBOM fails.
+
 
 ## DW-41: An OIDC session keeps its role after a configuration change
 
@@ -515,6 +517,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Detail: 11 chart test helpers (`chart-external.test.mjs:12-38`); Rust `plane`, `not_ready_message` and three hand-written HTTP request parsers (`tests/oidc.rs:25`, `tests/oidc_callback.rs:22`, `tests/blackbox/idp.rs:320`, `s3_stub.rs:70`, `blob/mod.rs:243`); mise-tasks `fixture`, `shimBin`, `escapeRegExp`. Each has passed its third use: give it a named home when a change next touches it.
 - Progress (Story 2.1 Build, 2026-12-04): the chart render helpers live in `mise-tasks/check/chart-render.mjs`, which `chart.test.mjs`, `chart-external.test.mjs` and `chart-evidence.test.mjs` import; `blob/tests.rs` shares its `listen` stub with `blob/content.rs`. Still open: the Rust HTTP request parsers (`tests/oidc.rs`, `tests/oidc_callback.rs`, `tests/blackbox/idp.rs`, `s3_stub.rs`) and the mise-tasks `fixture`, `shimBin` and `escapeRegExp` helpers.
 - Progress (Story 2.1 code review, 2026-12-04): the SQLSTATE helper of the database tests has one home (`tests/blackbox/database.rs::sqlstate`). Still open, found by the review: `chart-external.test.mjs:8-22` keeps its own `armoury`, `controlPlane`, `migrationJob` and `environment`, which differ from the shared ones, and `egressPolicies` is written in `chart.test.mjs`, `chart-external.test.mjs` and inline in `chart-evidence.test.mjs`; the "recent time" window is written in three evidence tests.
+- Progress (Story 2.3 Build, 2026-12-05): no change to the listed parsers. `tests/blackbox/registry_stub.rs` gained manifests and blobs of a real image (`registry_image.rs`) and keeps its own request parser; `database.rs` only made `Store::object_store` public; the SBOM test helpers have one home (`tests/blackbox/sbom.rs`).
 
 ## DW-60: Six hand-written files between 400 and 500 lines
 
@@ -694,7 +697,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Owner: `control-plane/tests/evidence_verification.rs` (Story 9.7, with DW-72), `mise-tasks/check/chart-evidence.test.mjs`, `control-plane/tests/blackbox/mod.rs` (the next change that touches each)
 - Source: Story 2.1, TEA test review 3 (2026-12-05), `_bmad-output/test-artifacts/test-reviews/test-review-2-1-tamper-evident-evidence-ledger.md`
 - Severity: low
-- Detail: Found by reading; no mutation was run. (1) AC 7: a verification that checks each page alone passes the page test (`evidence_verification.rs:237-254`); fix: remove `seq` 1001, expect `first_broken.seq` 1002, put it back. (2) AC 7: no case has a stray row and a chain break together, so the condition `seq <= broken.seq` (`src/evidence/verify.rs:148-152`) has no assertion; fix: in the stray loop (`:266`) also change the subject of `seq` 3 and expect the lower `seq`. (3) AC 9: `ports()` (`mise-tasks/check/chart-render.mjs:83`) drops `endPort`, and the ingress test (`chart-evidence.test.mjs:48-54`) does not pin the list of sources; fix: `assert.deepEqual(rule.ports, [{ protocol: 'TCP', port: 8333 }])` and `only(rule.from, ...)`. (4) AC 3: a CronJob with `suspend: true` passes (`chart-evidence.test.mjs:84-88`); fix: one assertion on `cron.spec.suspend`. (5) `serve()` takes its port by bind and release (`tests/blackbox/mod.rs:143`, `:363`), and nextest runs each test in its own process, so another test can take the port before the child binds it; the chance is small and was not measured; partial fix: after the connect succeeds, fail when the child has exited. Story 2.2 (2026-12-05) applied this partial fix in `serve()`; items (1) to (4) stay open.
+- Detail: Found by reading; no mutation was run. (1) AC 7: a verification that checks each page alone passes the page test (`evidence_verification.rs:237-254`); fix: remove `seq` 1001, expect `first_broken.seq` 1002, put it back. (2) AC 7: no case has a stray row and a chain break together, so the condition `seq <= broken.seq` (`src/evidence/verify.rs:148-152`) has no assertion; fix: in the stray loop (`:266`) also change the subject of `seq` 3 and expect the lower `seq`. (3) AC 9: `ports()` (`mise-tasks/check/chart-render.mjs:83`) drops `endPort`, and the ingress test (`chart-evidence.test.mjs:48-54`) does not pin the list of sources; fix: `assert.deepEqual(rule.ports, [{ protocol: 'TCP', port: 8333 }])` and `only(rule.from, ...)`. (4) AC 3: a CronJob with `suspend: true` passes (`chart-evidence.test.mjs:84-88`); fix: one assertion on `cron.spec.suspend`. (5) `serve()` takes its port by bind and release (`tests/blackbox/mod.rs:143`, `:363`), and nextest runs each test in its own process, so another test can take the port before the child binds it; the chance is small and was not measured; partial fix: after the connect succeeds, fail when the child has exited. Story 2.2 (2026-12-05) applied this partial fix in `serve()`; items (1) to (4) stay open. Story 2.3 (2026-12-05) touched `tests/blackbox/mod.rs` (module list only) and left items (1) to (5) as they were.
 - Accepted, no fix: a partition warning limit below one month (`src/health/storage.rs:25-26`) passes `warns_when_less_than_one_month_of_partitions_remains` on the last days of a month, because the query reads `now()` in an application session and the test clock is for a superuser only. A longer limit fails on every date.
 
 ## DW-81: Provider APIs are proven against stubs only
@@ -704,6 +707,8 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.2, Build (2026-12-05)
 - Severity: medium
 - Detail: ECR (`GetAuthorizationToken`, `DescribeRepositories`, SigV4 by hand), Artifact Registry (RS256 JWT grant, `packages.list`) and Docker Hub (`/v2/auth/token`, `namespaces/{ns}/repositories`) are tested against local stubs (`control-plane/src/inventory/providers/tests.rs`), and the SigV4 signature against a Python computation of the same canonical request, not an AWS test vector. No test reaches a real provider. Run each provider once against a real account (read-only credentials) before the epic closes, and pin an AWS SigV4 vector if one fits the `ecr` JSON call.
+- Progress (Story 2.3, Build review, 2026-12-05): the SBOM job redacts the session's exchanged tokens (ECR registry password, Google access token) from Syft's stderr (`sbom/mod.rs`, `session.secrets()`), but only a Basic connection is tested end to end; a served test needs the ECR or Google token-exchange stub in the blackbox.
+
 
 ## DW-82: River stores at most 32767 attempts
 
@@ -711,7 +716,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Owner: `control-plane/src/inventory/enumerate.rs`
 - Source: Story 2.2, Build (2026-12-05)
 - Severity: low
-- Detail: The spec asked for `max_attempts` `i32::MAX`; River's `max_attempts` column is `smallint`, and `riverqueue` 0.5.0 clamps an insert to 32767. The worker snoozes instead of failing on the last attempt, so the job is never discarded (AC 4); at 1 h per retry the clamp is reached after about 3.7 years. River also appends one error per failed attempt to `river_job.errors`, so a job that fails hourly for a year carries about 8,760 entries in its row. The two `Snooze` outcomes of the worker (the 5-minute budget and the last attempt) have no executed test: one needs an injected clock, the other `attempt = max_attempts` set by SQL.
+- Detail: The spec asked for `max_attempts` `i32::MAX`; River's `max_attempts` column is `smallint`, and `riverqueue` 0.5.0 clamps an insert to 32767. The worker snoozes instead of failing on the last attempt, so the job is never discarded (AC 4); at 1 h per retry the clamp is reached after about 3.7 years. River also appends one error per failed attempt to `river_job.errors`, so a job that fails hourly for a year carries about 8,760 entries in its row. The two `Snooze` outcomes of the worker (the 5-minute budget and the last attempt) have no executed test: one needs an injected clock, the other `attempt = max_attempts` set by SQL. Story 2.3 (2026-12-05): the SBOM job (`inventory/sbom/mod.rs`, kind `inventory.sbom`) copies the pattern: `max_attempts` 32767, the last attempt snoozes, and its last-attempt `Snooze` has no executed test either.
 
 ## DW-83: An edit while an enumeration runs
 
@@ -737,3 +742,21 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.2, Build (2026-12-05)
 - Severity: low
 - Detail: `loadConnections` asks for one page of 100 (`ponytail:` note in `settings/connections/connections.ts`); the API pages with a cursor and a total. Add the pager "1–25 of N" when the shared list pager exists.
+
+## DW-86: One SBOM run holds the whole SBOM in memory, per connection
+
+- Status: open
+- Owner: Story 2.13 (scale anchor load test)
+- Source: Story 2.3, Build (2026-12-05)
+- Severity: low
+- Detail: `tools::run` reads Syft's whole stdout into memory, and the worker parses it and uploads it in one PUT, so each worker holds up to about twice the SBOM size besides Syft itself (default limit 2 workers, `2Gi`). An image digest under two connections gets two Syft runs (spec decision, `ponytail:`); reusing a `done` SBOM of the same digest is the upgrade path. Each job also opens its own registry session (an ECR or Google token exchange per artifact). Measure memory and provider call rates at the scale anchor.
+- Progress (Story 2.3, Build review, 2026-12-05): the default memory limit is now `3Gi`. Also open (medium, not reproduced): Syft's layer downloads use the `/tmp` emptyDir (`control-plane.sbom.scratchSizeLimit`, default `20Gi`); an image, or two concurrent images, above it makes the kubelet evict the whole Pod, and the job runs again after the restart. Settle at the scale anchor: measure the scratch use of the largest images, and either check layer sizes before Syft runs or set an `ephemeral-storage` request.
+
+
+## DW-87: Signatures and attestations are enumerated as images and fail their SBOM for ever
+
+- Status: open
+- Owner: Story 2.8 (OCI artifacts beyond container images)
+- Source: Story 2.3, Build dev check (2026-12-05)
+- Severity: medium
+- Detail: Enumeration (Story 2.2) records every tag's digest as an `image`, including cosign signatures (`sha256-<hex>.sig`) and attestation manifests (`sha256-<hex>` tags). Syft refuses them ("unsupported layer media type(s): … application/vnd.dev.cosign.simplesigning.v1+json", "missing architecture or OS from image config"), so they stay `sbom_failed` and retry hourly without end. Evidence: on the dev deployment, of the 143 `ghcr.io/stefanprodan/podinfo` artifacts, 43 failed as cosign signatures and 25 as attestation manifests, while the other 75 got SBOMs. Story 2.8 classifies OCI artifacts by media type (`oci_artifact`); until then these rows count as coverage gaps. Fix there: classify by manifest and config media type at enumeration, and enqueue SBOM jobs for images only.

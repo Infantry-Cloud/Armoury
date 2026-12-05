@@ -213,6 +213,8 @@ impl Store {
             entry_type: "connection.deleted",
             subject: format!("connection:{id}"),
             payload: json!({"id": id, "url": url}),
+            payload_digest: None,
+            tool_versions: json!({}),
             actor,
         };
         evidence::append(&mut transaction, &fact).await?;
@@ -280,6 +282,8 @@ async fn record(
             "repositories": target.repositories,
             "credentials_changed": credentials_changed,
         }),
+        payload_digest: None,
+        tool_versions: json!({}),
         actor,
     };
     evidence::append(transaction, &fact).await?;

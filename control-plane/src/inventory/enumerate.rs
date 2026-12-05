@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use armoury_httpapi::models::FailureCode;
 use riverqueue::jiff::Timestamp;
 use riverqueue::{
-    Job, JobArgs, WorkCancelled, WorkContext, WorkError, WorkOutcome, Worker, WorkerTimeout,
+    Client, Job, JobArgs, WorkCancelled, WorkContext, WorkError, WorkOutcome, Worker, WorkerTimeout,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -67,7 +67,13 @@ impl Enumerator {
     }
 
     /// Enumerates from the stored cursor while the settings stay `expected`.
-    async fn run(&self, id: Uuid, expected: &[u8], started: Instant) -> Result<WorkOutcome, Error> {
+    async fn run(
+        &self,
+        queue: &Client,
+        id: Uuid,
+        expected: &[u8],
+        started: Instant,
+    ) -> Result<WorkOutcome, Error> {
         let pool = self.inventory.store.pool();
         // A deleted connection has nothing left to enumerate.
         let Some((target, sealed)) = self.inventory.store.target(id).await? else {
@@ -140,7 +146,7 @@ impl Enumerator {
                     None => After::Missing,
                 };
                 let name = repository.map_or("", String::as_str);
-                match record::repository(pool, id, expected, name, &images, after).await? {
+                match record::repository(pool, queue, id, expected, name, &images, after).await? {
                     Written::Yes => {}
                     Written::Gone => return Ok(WorkOutcome::Complete),
                     Written::Changed => return Ok(WorkOutcome::Snooze(PAUSE)),
@@ -219,7 +225,11 @@ impl Worker<Enumerate> for Enumerator {
             Ok(None) => return Ok(WorkOutcome::Complete),
             Err(error) => return self.failed(&job, None, error).await,
         };
-        let attempt = tokio::time::timeout(DEADLINE, self.run(id, &expected, Instant::now()));
+        let Some(queue) = context.client() else {
+            return self.failed(&job, Some(&expected), Error::Detached).await;
+        };
+        let attempt =
+            tokio::time::timeout(DEADLINE, self.run(queue, id, &expected, Instant::now()));
         // At shutdown the attempt stops at once; River makes the job available again.
         let result = tokio::select! {
             () = context.cancellation_token().cancelled() => return Err(WorkCancelled.into()),
@@ -267,33 +277,4 @@ fn unreadable() -> Failure {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn backoff_doubles_from_one_minute_to_one_hour() {
-        let minutes: Vec<u64> = (1..=9).map(|n| backoff(n).as_secs() / 60).collect();
-        assert_eq!(minutes, [1, 2, 4, 8, 16, 32, 60, 60, 60]);
-        assert_eq!(
-            backoff(0),
-            FIRST_RETRY,
-            "a first attempt waits the first delay"
-        );
-        assert_eq!(backoff(i32::MAX), LONGEST_RETRY);
-    }
-
-    #[test]
-    fn the_insert_options_pin_queue_uniqueness_and_attempts() {
-        let options = Enumerate::default_insert_opts();
-        assert_eq!(options.max_attempts(), Some(i32::from(i16::MAX)));
-        assert_eq!(options.queue(), Some(QUEUE));
-        let unique = options.unique().unwrap();
-        assert!(unique.by_args());
-        assert!(
-            !unique
-                .by_state()
-                .unwrap()
-                .contains(&riverqueue::JobState::Completed)
-        );
-    }
-}
+mod tests;

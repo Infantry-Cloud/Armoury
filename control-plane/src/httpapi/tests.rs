@@ -65,7 +65,7 @@ pub(super) fn api(address_attempts: usize) -> Api {
     )
     .unwrap();
     Api {
-        readiness: Readiness::new(pool.clone(), store, "127.0.0.1:9".to_owned(), 1),
+        readiness: Readiness::new(pool.clone(), store.clone(), "127.0.0.1:9".to_owned(), 1),
         air_gapped: false,
         auth: Auth::new(config, pool.clone()).unwrap(),
         preferences: crate::preferences::Store::new(pool.clone()),
@@ -82,6 +82,7 @@ pub(super) fn api(address_attempts: usize) -> Api {
                 docker_hub: reqwest::Url::parse("http://127.0.0.1:9").unwrap(),
                 provider_registry: None,
             },
+            store,
         ),
         queue: riverqueue::Client::builder(crate::postgres::queue_database(pool).unwrap())
             .build()

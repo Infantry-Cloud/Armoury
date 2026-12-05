@@ -38,6 +38,12 @@ spec:
                 name: {{ include "armoury.settingsName" . }}
           env:
             {{- include "armoury.secretEnv" (dict "context" . "owner" false) | nindent 12 }}
+            {{- /* not `with`: it drops 0, which the binary must see to refuse it */}}
+            {{- $workers := .Values.sbom.workers }}
+            {{- if and (not (kindIs "invalid" $workers)) (ne (toString $workers) "") }}
+            - name: ARMOURY_SBOM_WORKERS
+              value: {{ $workers | toString | quote }}
+            {{- end }}
           ports:
             - name: http
               containerPort: 8080
@@ -61,5 +67,13 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+          volumeMounts:
+            - name: scratch
+              mountPath: /tmp
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        # Syft's working folders and layer downloads, one per run, removed after it.
+        - name: scratch
+          emptyDir:
+            sizeLimit: {{ .Values.sbom.scratchSizeLimit | quote }}

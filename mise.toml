@@ -22,3 +22,5 @@ uv = "0.13.10"
 rust = { version = "1.100.0", components = "rustfmt,clippy", profile = "minimal" }
 "aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"
 "aqua:EmbarkStudios/cargo-deny" = "0.22.2"
+# The SBOM tests run the Syft that control-plane/Dockerfile installs (same version, Story 2.3).
+"aqua:anchore/syft" = "1.57.2"

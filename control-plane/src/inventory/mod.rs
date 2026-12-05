@@ -6,6 +6,7 @@ mod discovery;
 mod enumerate;
 mod providers;
 mod registry;
+mod sbom;
 mod store;
 mod validate;
 
@@ -21,9 +22,14 @@ use serde::{Deserialize, Serialize};
 
 pub use enumerate::{Enumerator, QUEUE};
 pub use providers::Endpoints;
+pub use sbom::{Generator, SBOM_QUEUE, sweep_run_folders, workers as sbom_workers};
 pub use store::Store;
 
-use crate::keyring::{self, MasterKeys};
+use crate::{
+    blob,
+    keyring::{self, MasterKeys},
+    tools,
+};
 use providers::ProviderTarget;
 
 #[derive(Debug, thiserror::Error)]
@@ -40,9 +46,17 @@ pub enum Error {
     UnknownValue { field: &'static str, value: String },
     #[error("{}: {}", .0.code, .0.message)]
     Registry(Failure),
+    #[error("Syft: {0}")]
+    Tool(#[from] tools::Error),
+    #[error("object store: {0}")]
+    Blob(#[from] blob::Error),
     /// The client stops: River makes the job available again without using an attempt.
-    #[error("enumeration stopped: {0}")]
+    #[error("job stopped: {0}")]
     Cancelled(#[from] riverqueue::WorkCancelled),
+    #[error("the job runs without its queue client, so it cannot enqueue")]
+    Detached,
+    #[error("the attempt did not finish within {} s", .0.as_secs())]
+    Late(std::time::Duration),
 }
 
 /// Why a registry or provider call failed: the stable code and the registry's own words.
@@ -66,13 +80,7 @@ impl Failure {
     /// The failure as it may be shown, logged or stored: secrets redacted first, then cut to its
     /// head, so a secret that crosses the cut leaves no prefix behind.
     pub fn redacted(self, secrets: &[String]) -> Self {
-        let mut ordered: Vec<&String> =
-            secrets.iter().filter(|secret| !secret.is_empty()).collect();
-        // A longer secret first, so a shorter one inside it cannot leave its remainder.
-        ordered.sort_by_key(|secret| std::cmp::Reverse(secret.len()));
-        let mut message = ordered.into_iter().fold(self.message, |text, secret| {
-            text.replace(secret.as_str(), "[redacted]")
-        });
+        let mut message = without(self.message, secrets);
         if message.len() > MESSAGE_LIMIT {
             let cut = (0..=MESSAGE_LIMIT)
                 .rev()
@@ -85,6 +93,28 @@ impl Failure {
             message,
         }
     }
+
+    /// As `redacted`, but keeps the message's tail: a tool's last words name its failure.
+    pub fn redacted_tail(self, secrets: &[String]) -> Self {
+        let message = without(self.message, secrets);
+        let start = (message.len().saturating_sub(MESSAGE_LIMIT)..=message.len())
+            .find(|at| message.is_char_boundary(*at))
+            .unwrap_or(message.len());
+        Self {
+            code: self.code,
+            message: message.get(start..).unwrap_or_default().to_owned(),
+        }
+    }
+}
+
+/// `text` with every secret replaced, a longer secret first, so a shorter one inside it cannot
+/// leave its remainder.
+fn without(text: String, secrets: &[String]) -> String {
+    let mut ordered: Vec<&String> = secrets.iter().filter(|secret| !secret.is_empty()).collect();
+    ordered.sort_by_key(|secret| std::cmp::Reverse(secret.len()));
+    ordered.into_iter().fold(text, |text, secret| {
+        text.replace(secret.as_str(), "[redacted]")
+    })
 }
 
 /// Read-only registry credentials; `Debug` never shows a value.
@@ -142,20 +172,23 @@ pub struct Target {
     pub repositories: Vec<String>,
 }
 
-/// The inventory dependencies that `main.rs` builds once: rows, keys and registry endpoints.
+/// The inventory dependencies that `main.rs` builds once: rows, keys, registry endpoints and the
+/// object store of the SBOMs.
 #[derive(Clone, Debug)]
 pub struct Inventory {
     pub store: Store,
     pub keys: MasterKeys,
     pub endpoints: Endpoints,
+    pub blob: blob::Store,
 }
 
 impl Inventory {
-    pub fn new(store: Store, keys: MasterKeys, endpoints: Endpoints) -> Self {
+    pub fn new(store: Store, keys: MasterKeys, endpoints: Endpoints, blob: blob::Store) -> Self {
         Self {
             store,
             keys,
             endpoints,
+            blob,
         }
     }
 }

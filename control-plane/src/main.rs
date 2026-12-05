@@ -10,6 +10,7 @@ mod inventory;
 mod keyring;
 mod postgres;
 mod preferences;
+mod tools;
 
 use std::{
     net::SocketAddr,
@@ -129,17 +130,31 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         inventory::Store::new(pool.clone()),
         keys,
         provider_endpoints()?,
+        store.clone(),
     );
+    let sbom_setting = std::env::var("ARMOURY_SBOM_WORKERS").ok();
+    let cpus = std::thread::available_parallelism().ok().map(usize::from);
+    let sbom_workers = inventory::sbom_workers(sbom_setting.as_deref(), cpus)
+        .map_err(anyhow::Error::msg)
+        .context("ARMOURY_SBOM_WORKERS")?;
+    let syft = syft_program();
+    tracing::info!(sbom_workers, syft = %syft.display(), "SBOM generation configured");
     let mut workers = riverqueue::Workers::new();
     workers.add(inventory::Enumerator::new(inventory.clone()))?;
+    workers.add(inventory::Generator::new(inventory.clone(), syft))?;
     let queue = riverqueue::Client::builder(postgres::queue_database(pool.clone())?)
         .workers(workers)
         .queue(
             inventory::QUEUE,
             riverqueue::QueueConfig::new(INVENTORY_WORKERS),
         )
+        .queue(
+            inventory::SBOM_QUEUE,
+            riverqueue::QueueConfig::new(sbom_workers),
+        )
         .build()
         .context("job queue")?;
+    inventory::sweep_run_folders(&std::env::temp_dir());
     let mut jobs = queue.start().context("starting the job queue")?;
     let api = httpapi::Api {
         readiness: health::Readiness::new(
@@ -170,11 +185,25 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         .with_graceful_shutdown(shutdown_signal())
         .await
         .context("serving HTTP");
-    // Kubernetes kills the Pod 30 s after SIGTERM: running enumerations stop now and resume later.
+    // Kubernetes kills the Pod 30 s after SIGTERM: running jobs stop now (Syft is killed) and resume later.
     jobs.stop_and_cancel()
         .await
         .context("stopping the job queue")?;
     served
+}
+
+/// The image's Syft on PATH, or `ARMOURY_TEST_SYFT` (tests); a missing Syft fails each job, not the start.
+fn syft_program() -> PathBuf {
+    let set = std::env::var("ARMOURY_TEST_SYFT").unwrap_or_default();
+    if !set.is_empty() {
+        tracing::warn!(program = set, "a test-only Syft is set (ARMOURY_TEST_SYFT)");
+    }
+    let program = if set.is_empty() { "syft" } else { &set };
+    let syft = tools::locate(program, std::env::var_os("PATH"));
+    if !syft.is_file() {
+        tracing::warn!(syft = %syft.display(), "Syft is not a file: every SBOM job will fail until it is installed");
+    }
+    syft
 }
 
 /// After a master-key rotation, moves every data key under the current key; waits for the database.

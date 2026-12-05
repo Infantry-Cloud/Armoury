@@ -13,7 +13,7 @@ const MIGRATE_LIMIT: std::time::Duration = std::time::Duration::from_secs(120);
 /// A migrated database and the settings of a control plane that uses it (Stories 1.3 and 1.4).
 pub struct Store {
     pub database: Database,
-    _object_store: S3Stub,
+    pub object_store: S3Stub,
     pub settings: Settings,
 }
 
@@ -28,7 +28,7 @@ impl Store {
         let settings = database.app_settings(&object_store.endpoint());
         Ok(Self {
             database,
-            _object_store: object_store,
+            object_store,
             settings,
         })
     }

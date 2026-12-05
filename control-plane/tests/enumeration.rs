@@ -53,10 +53,12 @@ async fn save_enqueues_in_the_same_transaction(superuser: PgPool) -> TestResult 
     );
 
     let id = server.create_connection(&admin, &saved)?;
-    let jobs: Vec<(String, String, i16, Value)> =
-        query_as("SELECT kind, queue, max_attempts, args FROM river.river_job ORDER BY id")
-            .fetch_all(&mut sql)
-            .await?;
+    let jobs: Vec<(String, String, i16, Value)> = query_as(
+        "SELECT kind, queue, max_attempts, args FROM river.river_job \
+             WHERE kind = 'inventory.enumerate' ORDER BY id",
+    )
+    .fetch_all(&mut sql)
+    .await?;
     assert_eq!(jobs.len(), 1, "{jobs:?}");
     let (kind, queue, max_attempts, args) = &jobs[0];
     assert_eq!(

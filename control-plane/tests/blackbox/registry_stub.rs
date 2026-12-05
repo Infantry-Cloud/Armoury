@@ -1,5 +1,6 @@
 //! A local stub of a container registry (distribution API) and the Docker Hub listing API: Basic
-//! or Bearer challenges, `_catalog` with `n`, `last` and `Link`, `tags/list` and manifest `HEAD`.
+//! or Bearer challenges, `_catalog` with `n`, `last` and `Link`, `tags/list` and manifest `HEAD`;
+//! `registry_image` serves the manifests and blobs of real images for Syft.
 //!
 //! It is a test double, not an oracle: the assertions stay in the test files.
 
@@ -13,6 +14,8 @@ use std::{
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::json;
+
+use super::registry_image;
 
 /// How the registry fails once its page budget is spent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,6 +52,8 @@ struct State {
     fail_after: Option<(usize, Fault)>,
     /// How long each `tags/list` answer waits, so an enumeration takes a while.
     tags_delay: Duration,
+    /// Real images; a tag of another digest answers `{}`.
+    images: registry_image::Served,
     requests: Vec<String>,
 }
 
@@ -83,6 +88,7 @@ impl RegistryStub {
             served_pages: 0,
             fail_after: None,
             tags_delay: Duration::ZERO,
+            images: registry_image::Served::default(),
             requests: Vec::new(),
         }));
         let shared = Arc::clone(&state);
@@ -113,6 +119,21 @@ impl RegistryStub {
             catalog.push(name.to_owned());
             catalog.sort();
             catalog.dedup();
+        }
+    }
+
+    /// Serves `image` and tags it in `repository` (added to the catalog when new).
+    pub fn image(&self, repository: &str, tag: &str, image: &registry_image::Image) {
+        let mut state = lock(&self.state);
+        state.images.add(image);
+        let tags = state.tags.entry(repository.to_owned()).or_default();
+        tags.retain(|(name, _)| name != tag);
+        tags.push((tag.to_owned(), image.digest.clone()));
+        if let Some(catalog) = &mut state.catalog
+            && !catalog.iter().any(|name| name == repository)
+        {
+            catalog.push(repository.to_owned());
+            catalog.sort();
         }
     }
 
@@ -162,17 +183,17 @@ fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-struct Reply {
-    status: &'static str,
-    headers: Vec<(&'static str, String)>,
-    body: String,
+pub(super) struct Reply {
+    pub status: &'static str,
+    pub headers: Vec<(&'static str, String)>,
+    pub body: Vec<u8>,
 }
 
-fn reply(status: &'static str, body: String) -> Reply {
+pub(super) fn reply(status: &'static str, body: String) -> Reply {
     Reply {
         status,
         headers: Vec::new(),
-        body,
+        body: body.into_bytes(),
     }
 }
 
@@ -209,17 +230,24 @@ fn answer(stream: TcpStream, addr: SocketAddr, state: &Mutex<State>) -> std::io:
         // Unreachable: close without an answer.
         return Ok(());
     };
+    let typed = reply
+        .headers
+        .iter()
+        .any(|(name, _)| *name == "Content-Type");
     let mut head = format!(
-        "HTTP/1.1 {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n",
+        "HTTP/1.1 {}\r\nContent-Length: {}\r\nConnection: close\r\n",
         reply.status,
         reply.body.len()
     );
+    if !typed {
+        head.push_str("Content-Type: application/json\r\n");
+    }
     for (name, value) in &reply.headers {
         head.push_str(&format!("{name}: {value}\r\n"));
     }
     write!(stream, "{head}\r\n")?;
     if method != "HEAD" {
-        stream.write_all(reply.body.as_bytes())?;
+        stream.write_all(&reply.body)?;
     }
     Ok(())
 }
@@ -328,19 +356,8 @@ fn route(
             json!({ "name": repository, "tags": names }).to_string(),
         ));
     }
-    if let Some((repository, tag)) = rest.split_once("/manifests/") {
-        let found = state
-            .tags
-            .get(repository)
-            .and_then(|tags| tags.iter().find(|(name, _)| name == tag));
-        return Some(match found {
-            Some((_, digest)) => Reply {
-                status: "200 OK",
-                headers: vec![("Docker-Content-Digest", digest.clone())],
-                body: "{}".to_owned(),
-            },
-            None => reply("404 Not Found", errors("MANIFEST_UNKNOWN")),
-        });
+    if let Some(answer) = state.images.answer(rest, &state.tags) {
+        return Some(answer);
     }
     Some(reply("404 Not Found", String::new()))
 }
@@ -367,6 +384,6 @@ fn hub_page(state: &State, namespace: &str, page: Option<String>) -> Reply {
     )
 }
 
-fn errors(code: &str) -> String {
+pub(super) fn errors(code: &str) -> String {
     json!({ "errors": [{ "code": code, "message": code }] }).to_string()
 }

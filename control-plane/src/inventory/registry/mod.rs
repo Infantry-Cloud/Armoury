@@ -1,4 +1,4 @@
-//! Registry access: tags and manifest digests through oci-client; the catalog lives in `catalog`.
+//! Registry access: tags, manifests and their digests through oci-client; the catalog lives in `catalog`.
 
 mod catalog;
 
@@ -9,6 +9,7 @@ use oci_client::{
     Client, Reference,
     client::{ClientConfig, ClientProtocol},
     errors::{OciDistributionError, OciErrorCode},
+    manifest::OciManifest,
     secrets::RegistryAuth,
 };
 use reqwest::Url;
@@ -31,6 +32,13 @@ pub struct CatalogPage {
 pub struct Image {
     pub digest: String,
     pub tags: Vec<String>,
+}
+
+/// What a pull by another client (Syft) needs: `host[:port]`, plain http or not, and the auth.
+pub struct PullAccess {
+    pub authority: String,
+    pub http: bool,
+    pub auth: RegistryAuth,
 }
 
 pub struct Registry {
@@ -70,6 +78,14 @@ impl Registry {
             (Some(host), Some(port)) => format!("{host}:{port}"),
             (Some(host), None) => host.to_owned(),
             (None, _) => String::new(),
+        }
+    }
+
+    pub fn pull_access(&self) -> PullAccess {
+        PullAccess {
+            authority: self.host(),
+            http: self.base.scheme() == "http",
+            auth: self.auth.clone(),
         }
     }
 
@@ -143,6 +159,17 @@ impl Registry {
             }
             last = page_last;
         }
+    }
+
+    /// The manifest (image or index) that `digest` names in `repository`.
+    pub async fn manifest(&self, repository: &str, digest: &str) -> Result<OciManifest, Failure> {
+        let reference =
+            Reference::with_digest(self.host(), repository.to_owned(), digest.to_owned());
+        self.oci
+            .pull_manifest(&reference, &self.auth)
+            .await
+            .map(|(manifest, _)| manifest)
+            .map_err(|error| oci_failure(&error))
     }
 
     fn reference(&self, repository: &str, tag: &str) -> Reference {

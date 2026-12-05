@@ -3,14 +3,15 @@
 
 use std::time::Duration;
 
+use riverqueue::{Client, database::begin_postgres};
 use serde_json::json;
-use sqlx::{PgConnection, PgPool};
+use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::ACTOR;
 use crate::{
     evidence,
-    inventory::{Error, Failure, discovery::Cursor, registry::Image},
+    inventory::{Error, Failure, discovery::Cursor, registry::Image, sbom::Sbom},
 };
 
 /// A digest of what an attempt enumerates with: the target and the sealed credential.
@@ -88,9 +89,10 @@ pub async fn cursor(pool: &PgPool, id: Uuid) -> Result<Cursor, Error> {
         .unwrap_or_default())
 }
 
-/// Commits one repository's images and where the enumeration goes on after it.
+/// Commits one repository's images, their SBOM jobs and where the enumeration goes on after it.
 pub async fn repository(
     pool: &PgPool,
+    queue: &Client,
     id: Uuid,
     expected: &[u8],
     repository: &str,
@@ -114,13 +116,13 @@ pub async fn repository(
             None => Written::Changed,
         });
     }
-    let mut transaction = pool.begin().await?;
+    let mut transaction = begin_postgres(pool).await?;
     let found = current(&mut transaction, id, Some(expected)).await?;
     if found != Written::Yes {
         return Ok(found);
     }
     for image in images {
-        record_image(&mut transaction, id, repository, image).await?;
+        record_image(&mut transaction, queue, id, repository, image).await?;
     }
     let done = matches!(after, After::Done);
     match after {
@@ -184,9 +186,11 @@ pub async fn failure(
     Ok(Written::Yes)
 }
 
-/// Upserts one image; only a new artifact gets an `artifact.discovered` entry.
+/// Upserts one image; only a new artifact gets an `artifact.discovered` entry, and one without a
+/// `done` SBOM gets an SBOM job (unique per artifact while not finalised).
 async fn record_image(
-    transaction: &mut PgConnection,
+    transaction: &mut Transaction<'static, Postgres>,
+    queue: &Client,
     connection_id: Uuid,
     repository: &str,
     image: &Image,
@@ -203,7 +207,7 @@ async fn record_image(
     .bind(repository)
     .bind(&image.digest)
     .bind(&image.tags)
-    .fetch_optional(&mut *transaction)
+    .fetch_optional(&mut **transaction)
     .await?;
     if let Some((id, true)) = inserted {
         let fact = evidence::Fact {
@@ -217,9 +221,27 @@ async fn record_image(
                 "digest": image.digest,
                 "tags": image.tags,
             }),
+            payload_digest: None,
+            tool_versions: json!({}),
             actor: ACTOR,
         };
         evidence::append(transaction, &fact).await?;
+    }
+    let without_sbom: Option<Uuid> = sqlx::query_scalar(
+        "SELECT a.id FROM inventory.artifacts a WHERE a.connection_id = $1 AND a.repository = $2 \
+         AND a.digest = $3 AND NOT EXISTS (SELECT 1 FROM inventory.sboms s \
+         WHERE s.artifact_id = a.id AND s.status = 'done')",
+    )
+    .bind(connection_id)
+    .bind(repository)
+    .bind(&image.digest)
+    .fetch_optional(&mut **transaction)
+    .await?;
+    if let Some(artifact_id) = without_sbom {
+        queue
+            .insert(Sbom { artifact_id })
+            .tx(&mut *transaction)
+            .await?;
     }
     Ok(())
 }

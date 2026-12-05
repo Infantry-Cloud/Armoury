@@ -24,9 +24,19 @@ agentPort:
     host: ""
     annotations: {}
 
+# Central SBOM generation with Syft (Story 2.3).
+sbom:
+  # Concurrent Syft runs. Empty: the CPU limit of the Pod (resources.limits.cpu), at least 2.
+  workers: ""
+  # The `/tmp` emptyDir where Syft downloads image layers; the root file system stays read-only.
+  scratchSizeLimit: 20Gi
+
+# Syft runs in this container and shares its memory: a large image needs about 1 GiB per run, so
+# 3Gi fits the default 2 workers and the server.
 resources:
   requests:
     cpu: 100m
     memory: 128Mi
   limits:
-    memory: 512Mi
+    cpu: "2"
+    memory: 3Gi

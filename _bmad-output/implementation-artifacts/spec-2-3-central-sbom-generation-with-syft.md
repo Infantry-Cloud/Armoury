@@ -2,7 +2,8 @@
 title: 'Story 2.3: Central SBOM generation with Syft'
 type: 'feature'
 created: '2026-12-05'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: 'd692bb7467cc2a13f6cd4d617a959b1dfeec2002'
 route: 'dispatch'
 risk: 'normal'
 review_loop_iteration: 0
@@ -79,14 +80,14 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `control-plane/migrations/0010_sboms.sql`, `postgres/migrate.rs` -- `inventory.sboms` (artifact_id PK FK, status `done`/`sbom_failed`, object_key, sbom_digest, syft_version, package_count, failure_reason, failed_at, generated_at; CHECKs per status), history; `inventory.sbom_packages` (artifact_id FK cascade, name, version, package_type, purl; indexes on name and purl), marker; grants -- AC 1, 2, 3
-- [ ] T2 new `control-plane/src/tools/mod.rs` -- `run(Invocation { program, args, env, timeout, workdir })` -> stdout and stderr tail; `env_clear`, `kill_on_drop`; errors `Spawn`, `TimedOut`, `Exit { code, stderr }`; unit tests with a shell-script fake -- AC 1, 3
-- [ ] T3 new `control-plane/src/inventory/sbom/{mod.rs,store.rs}` -- `Sbom` job args and worker (target and credentials, `pull_access`, Syft env and argv, parse `descriptor.version` and `artifacts[]`, `put_content`, one success transaction; failure row and backoff; deleted connection); `workers()` default -- AC 1-4
-- [ ] T4 `enumerate.rs`, `enumerate/record.rs`, `discovery.rs`, `evidence/mod.rs`, `inventory/mod.rs` -- enqueue in the enumeration transaction; `pull_access`; `Fact` fields -- AC 1, 2
-- [ ] T5 `control-plane/src/main.rs` -- worker, `sbom` queue, workers setting, Syft program -- AC 4
-- [ ] T6 `control-plane/Dockerfile`, `mise.toml`, `mise.lock` -- pinned, checksum-verified Syft 1.57.2 -- AC 1
-- [ ] T7 `charts/armoury/` -- `sbom.workers`, `sbom.scratchSizeLimit`, `/tmp` `emptyDir`, control-plane limits, README (workers, memory, air-gap: Syft reaches only the connection's registry) -- AC 4
-- [ ] T8 tests (AC-to-test), `AGENTS.md` layout (`tools/`, `inventory/sbom/`), `deferred-work.md`
+- [x] T1 `control-plane/migrations/0010_sboms.sql`, `postgres/migrate.rs` -- `inventory.sboms` (artifact_id PK FK, status `done`/`sbom_failed`, object_key, sbom_digest, syft_version, package_count, failure_reason, failed_at, generated_at; CHECKs per status), history; `inventory.sbom_packages` (artifact_id FK cascade, name, version, package_type, purl; indexes on name and purl), marker; grants -- AC 1, 2, 3
+- [x] T2 new `control-plane/src/tools/mod.rs` -- `run(Invocation { program, args, env, timeout, workdir })` -> stdout and stderr tail; `env_clear`, `kill_on_drop`; errors `Spawn`, `TimedOut`, `Exit { code, stderr }`; unit tests with a shell-script fake -- AC 1, 3
+- [x] T3 new `control-plane/src/inventory/sbom/{mod.rs,store.rs}` -- `Sbom` job args and worker (target and credentials, `pull_access`, Syft env and argv, parse `descriptor.version` and `artifacts[]`, `put_content`, one success transaction; failure row and backoff; deleted connection); `workers()` default -- AC 1-4
+- [x] T4 `enumerate.rs`, `enumerate/record.rs`, `discovery.rs`, `evidence/mod.rs`, `inventory/mod.rs` -- enqueue in the enumeration transaction; `pull_access`; `Fact` fields -- AC 1, 2
+- [x] T5 `control-plane/src/main.rs` -- worker, `sbom` queue, workers setting, Syft program -- AC 4
+- [x] T6 `control-plane/Dockerfile`, `mise.toml`, `mise.lock` -- pinned, checksum-verified Syft 1.57.2 -- AC 1
+- [x] T7 `charts/armoury/` -- `sbom.workers`, `sbom.scratchSizeLimit`, `/tmp` `emptyDir`, control-plane limits, README (workers, memory, air-gap: Syft reaches only the connection's registry) -- AC 4
+- [x] T8 tests (AC-to-test), `AGENTS.md` layout (`tools/`, `inventory/sbom/`), `deferred-work.md`
 
 **Deferred work this story owns or touches:** DW-82 (accepted; the SBOM job copies the never-discarded pattern: extend its Detail), DW-80 item (5) and DW-59 (`control-plane/tests/`: only `blackbox/registry_stub.rs` and `mod.rs` change, not the listed parsers).
 
@@ -101,10 +102,10 @@ context:
 
 | AC | Planned test (`path::name`) | Level | Result |
 |----|-----------------------------|-------|--------|
-| 1 | `tools/tests.rs::{a_run_past_its_timeout_is_killed_and_reported, only_the_given_environment_reaches_the_tool, stderr_is_captured_on_failure}`; `inventory/sbom/tests.rs::{syft_gets_credentials_in_env_never_in_argv, the_image_and_the_gate_pin_the_same_syft}`; `tests/sbom.rs::an_image_gets_an_sbom_from_the_pinned_syft` (served binary, registry stub with a real image, real Syft, S3 stub: object under its content key, Syft version stored); `tests/sbom.rs::enumeration_enqueues_one_sbom_job_per_image_without_one`; review check: no operation in `api/openapi.yaml` takes an SBOM | unit, served binary + DB | |
-| 2 | `tests/sbom.rs::an_image_gets_an_sbom_from_the_pinned_syft` (packages rows; ledger entry digest, `payload_digest`, `tool_versions`) | served binary + DB | |
-| 3 | `tests/sbom.rs::{a_failing_syft_marks_sbom_failed_and_retries, a_later_success_clears_sbom_failed}`; `inventory/sbom/tests.rs::a_secret_in_stderr_is_redacted`; `tools` timeout test | served binary + DB, unit | |
-| 4 | `inventory/sbom/tests.rs::workers_default_to_the_cpu_limit_and_at_least_two`; `mise-tasks/check/chart.test.mjs::sbom workers, scratch volume and limits` | unit, chart render | |
+| 1 | `tools/tests.rs::{a_run_past_its_timeout_is_killed_and_reported, dropping_a_running_run_kills_the_tool, only_the_given_environment_reaches_the_tool, stderr_is_captured_on_failure, a_secret_cut_by_the_tail_leaves_no_fragment, a_missing_program_is_a_spawn_error, a_bare_name_is_located_on_the_given_path}`; `inventory/sbom/tests.rs::{syft_gets_credentials_in_env_never_in_argv, the_image_and_the_gate_pin_the_same_syft, the_sbom_gives_the_syft_version_and_its_packages, a_start_removes_the_run_folders_a_killed_process_left}`; `inventory/sbom/syft/tests.rs::the_platform_is_amd64_when_the_index_has_it_else_its_first_child`; `tests/sbom.rs::an_image_gets_an_sbom_from_the_pinned_syft` (served binary, registry stub with a real image, real Syft, S3 stub: object under its content key, Syft version stored); `tests/sbom.rs::enumeration_enqueues_one_sbom_job_per_image_without_one`; `tests/sbom_runs.rs::syft_on_path_makes_the_sbom`; review check: no operation in `api/openapi.yaml` takes an SBOM (no API change in this story) | unit, served binary + DB | pass (`check:test-rust` 121/121, `check:test-db` 80/80 on the final code; dev: 75 SBOMs `done`) |
+| 2 | `tests/sbom.rs::an_image_gets_an_sbom_from_the_pinned_syft` (packages rows; ledger entry digest, `payload_digest`, `tool_versions`); `inventory/sbom/syft/tests.rs::package_values_fit_the_database_and_its_indexes` | served binary + DB, unit | pass |
+| 3 | `tests/sbom_failures.rs::{a_failing_syft_marks_sbom_failed_and_retries (no history after three same failures, no password in `river_job.errors`), a_later_success_clears_sbom_failed (run folders removed), a_deleted_connection_ends_the_job_with_its_reason}`; `tests/sbom_runs.rs::an_object_store_outage_marks_sbom_failed_until_it_recovers`; `inventory/sbom/tests.rs::{a_secret_in_stderr_is_redacted, unreadable_credentials_and_a_late_attempt_read_plainly}`; `inventory/sbom/syft/tests.rs::a_reason_is_the_same_on_every_attempt`; `tools` timeout test | served binary + DB, unit | pass |
+| 4 | `inventory/sbom/tests.rs::{workers_default_to_the_cpu_limit_and_at_least_two, the_insert_options_pin_queue_uniqueness_and_attempts}`; `tests/sbom_runs.rs::{one_worker_runs_one_syft_at_a_time, zero_sbom_workers_refuse_to_start}`; `mise-tasks/check/chart-sbom.test.mjs::sbom workers, scratch volume and limits` (`3Gi`, `workers: 0` rendered) | unit, served binary + DB, chart render | pass (`check:test-tasks` 70/70, `check:test-db` 80/80; dev: 2 concurrent Syft runs under the 2-CPU limit) |
 
 ## Implementation Notes
 
@@ -115,7 +116,84 @@ context:
 - 2026-12-05 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"). Risk `normal`, so no ATDD stage.
 - 2026-12-05 -- Linear: tasks T1-T8 published as INF-210 to INF-217 under INF-33 (Todo, Epic 2 milestone); INF-33 moved to In Progress; `plan --check` exit 0 before and after.
 
+- 2026-12-05 -- Build: the worker settings live in the control-plane subchart (`control-plane.sbom.workers`, `control-plane.sbom.scratchSizeLimit`, set as container env and the `/tmp` volume), because the subchart Deployment cannot read umbrella values; README documents both.
+- 2026-12-05 -- Build: the chart render test is `mise-tasks/check/chart-sbom.test.mjs` (`chart.test.mjs` is at 432 lines); the served failure tests are `tests/sbom_failures.rs` with the SBOM helpers in `tests/blackbox/sbom.rs`; `tests/blackbox/database.rs` made `Store::object_store` public so a test reads the stored SBOM. No listed DW-59 parser changed.
+- 2026-12-05 -- Build: `failed_at` is when the current failure reason first showed: a retry with the same reason writes no row change and so no history version (hourly retries would add one each). A failure never overwrites a `done` SBOM. The failure tests use a fake Syft script (echoes the password from its env); the later success swaps it for the real Syft.
+- 2026-12-05 -- Build: added `inventory::Error::Detached` (a job without its River client cannot enqueue) and `Failure::redacted_tail` (redacts first, then keeps the last 500 bytes); `tools::Output` holds stdout only, since stderr matters only on a failure. `tools::locate` resolves `syft` on the control plane's own PATH, since Syft's cleared environment has none.
+- 2026-12-05 -- Build, dev environment: `mise run dev:migrate` built both images (Syft 1.57.2 archive `sha256sum -c` OK), the migration Job completed, `readyz` 200 at schema 10. An edit of the `ghcr.io` `stefanprodan/podinfo` connection enqueued 143 `inventory.sbom` jobs (one per artifact, queue `sbom`); a second edit kept 143 (unique). The running `okteto up` container still had the earlier dev image without Syft, so all 143 show `sbom_failed` "Syft could not run: the tool did not start: No such file or directory"; restart `mise run dev` to load the new dev image, then the jobs succeed on their next retry (at most 1 h, or set them due).
+- 2026-12-05 -- Review fix G1: the worker reads the digest's manifest through the session (`Registry::manifest`, oci-client, same auth; a failure is a registry failure); an index gets `--platform linux/amd64` when it has that child, else its first child's `os/arch[/variant]`; a single image manifest gets no `--platform`. README updated.
+- 2026-12-05 -- Review fix G2: before redaction, Syft's `[NNNN] ` line prefix is stripped and the run folder path reads `<run folder>`, so the same failure stores the same reason.
+- 2026-12-05 -- Review fix G3: after a cut, `tools::read_tail` drops the partial first line of the kept tail (all of it when it has no newline).
+- 2026-12-05 -- Review fix G4: `serve` removes every `armoury-syft-*` folder under the temp folder before the queue starts (`inventory::sweep_run_folders`, warns on failure). Served tests give each server its own `TMPDIR` so the sweep never touches another test's run.
+- 2026-12-05 -- Review fix G5: control-plane `limits.memory` default `3Gi`; README: without a CPU limit the default worker count is the node's CPU count.
+- 2026-12-05 -- Review fix G6: the Deployment renders `ARMOURY_SBOM_WORKERS` for any non-empty value, `0` included (nil guarded); chart test for `0`.
+- 2026-12-05 -- Review fix G7: README air-gap text names the layer hosts (Docker Hub CDN, ECR S3 layer bucket, `pkg-containers.githubusercontent.com`) to add to `networkPolicy.extraEgress`.
+- 2026-12-05 -- Review fix G8: `ARMOURY_SYFT` renamed `ARMOURY_TEST_SYFT` (warns when set); `serve` logs an error when the located Syft is not a file and starts anyway (made a warning after the review: an ERROR at start failed `sign_in.rs::a_session_lookup_without_the_database_fails_closed_with_an_error_log`, which requires no error before its request; test unchanged).
+- 2026-12-05 -- Review fix G9: a `credentials_unreadable` registry failure stores its message alone; the dead `Error::Keyring` arm of `reason()` is gone.
+- 2026-12-05 -- Review fix G10: `generate` runs under the worker's own 24 min timeout; expiry is `Error::Late` (new variant), stored through `failed` as "SBOM generation did not finish within 24 min and was stopped".
+- 2026-12-05 -- Review fix G11: `parse` removes `\0` from name, version, type and purl, stores a purl above 2,000 bytes as NULL, skips a package whose name is above 2,000 bytes, and warns with the count of changed packages (migration 0010 unchanged).
+- 2026-12-05 -- Review fix G12: new `tests/sbom_runs.rs` (one worker, no overlap; `ARMOURY_SBOM_WORKERS=0` refused; Syft on PATH; object store outage then recovery); run folders checked gone in `a_later_success_clears_sbom_failed`; no history and no password in `river_job.errors` in `a_failing_syft_marks_sbom_failed_and_retries` (its fake now prints Syft's prefix and the run folder; the argv assertion now expects no `--platform` for the single-manifest stub image, per G1); `tools` drop-kills test; `tests/sbom.rs` uses a plain `UPDATE`.
+- 2026-12-05 -- Review fix G13: the stub's manifest and blob routing moved to `registry_image.rs` (`Served`; `registry_stub.rs` 389 lines); enumeration unit tests moved to `enumerate/tests.rs` (`enumerate.rs` 280 lines); `Workdir` precedes `Generator`. New Syft unit tests live in `inventory/sbom/syft/tests.rs`.
+- 2026-12-05 -- Review fix G14: the pin test checks the Dockerfile `SYFT_SHA256_*` against `mise.lock`'s linux-x64 and linux-arm64 Syft checksums and the locked version against `mise.toml` and the Dockerfile.
+- 2026-12-05 -- Unattended: review finding G1 (no `linux/amd64` variant) touched the frozen Argv rule; it took the recommended fix (read the manifest, then pick the platform) instead of a loopback, because the rule's stated purpose (the same SBOM on every node for a multi-platform index) holds and only images that failed before now get an SBOM. The frozen block is unchanged.
+- 2026-12-05 -- Unattended: the review patches were applied by a fresh worker (the subagent tool has no resume action). Its `cargo fmt --all` reformatted the generated server crate; `mise run gen:api` rewrote it, and the diff of `httpapi/server/generated`, `auth/generated` and `web/src/lib/api` is empty again.
+- 2026-12-05 -- Unattended: 4 findings deferred into existing entries (DW-86 scratch eviction, DW-40 proxy and CA for Syft, DW-81 exchanged-token redaction) and one new entry from the dev check (DW-87: signatures and attestations enumerated as images); 4 rejected; the rest patched (Review Triage Log).
+- 2026-12-05 -- Verification after the review patches: `mise run check` all steps passed (`test-rust` 121/121, `check:web` 413/413, `api` generated code matches); `mise run check:test-db` 80/80; `mise run check:test-tasks` 70/70. Not run: `check:codeql`, `ci:e2e`, `mise run e2e` (close stage).
+- 2026-12-05 -- Dev environment (`mise run dev`, `readyz` 200 at schema 10; the dev Pod sources hash the same as the local tree and the binary is newer than every source file). The running `okteto up` container still had the dev image from before this story, so Syft 1.57.2 was installed into it by `kubectl exec` at `/usr/local/bin/syft` from the release archive after `sha256sum -c` (the same file and sum as the Dockerfile; the next `okteto up` uses the new dev image). The 143 waiting SBOM jobs were made due by SQL. Result: 75 artifacts `done` (Syft 1.57.2, 8,040 packages with purls, 75 `sbom.generated` entries with distinct `payload_digest` and `{"syft": "1.57.2"}`); 68 `sbom_failed` with plain reasons, 43 cosign signatures ("unsupported layer media type") and 25 attestation manifests ("missing architecture or OS"), which are OCI artifacts, not images (DW-87). At most 2 Syft runs at a time: the container's cgroup `cpu.max` is `200000 100000` (2 CPUs, the new chart limit, which `okteto up` keeps; `nproc` 4), so finding 46 is settled: the dev container now builds on 2 CPUs. Syft argv in `ps` held only the reference, `-o syft-json` and `--platform` for indexes; no credential. History rows stayed at one version per state change (143 for 143 artifacts).
+- 2026-12-05 -- Status `done` (Build complete); sprint status `review`. Linear: INF-33 and its tasks INF-210 to INF-217 moved to In Review, each with an activity note (story comment `5f35ba53`, marker `in-review:vtoqlyvu`); `plan --check` exit 0 before and after. The close stage runs next.
+
 ## Review Triage Log
+
+Review iteration 1 (2026-12-05, model `anthropic/claude-fable-5-2`, diff `/tmp/story-2-3-review.patch` without `mise.lock` and `_bmad-output`, 102 kB). Layers: blind (B), edge case (E), verification gap (V), acceptance (A). Groups: G1 platform of a non-amd64 image; G2 failure reason varies per attempt; G3 secret cut at the stderr tail; G4 Syft folders after a hard kill; G5 worker count and memory; G6 `workers: 0` in the chart; G7 blob hosts in the air-gap README; G8 Syft program setting; G9 unreadable-credentials reason; G10 job timeout leaves no reason; G11 package values the index refuses; G12 missing tests; G13 file size and order; G14 checksum test.
+
+| # | Finding | Verdict | Evidence | Route |
+|---|---------|---------|----------|-------|
+| 1 | B: an image without a `linux/amd64` variant never gets an SBOM | medium | Syft 1.57.2 run here: `amd64/alpine` without `--platform` on arm64 fails "no child with platform linux/arm64"; with the fixed flag an arm64-only index or manifest fails the same way, hourly for ever | patch G1 |
+| 2 | B: the same-reason guard fails for real Syft stderr | medium | Syft prefixes lines with elapsed seconds (`[0001] ERROR …`, seen here) and the run folder path is unique per run, so each retry writes a history version | patch G2 |
+| 3 | B: a secret cut at the 4096-byte head survives redaction | medium | `read_tail` cuts before `redacted_tail` replaces; a fragment matches no secret and can reach `failure_reason`, history and the log | patch G3 |
+| 4 | B: Syft folders leak after a hard kill | low | `Workdir` is removed only by `Drop`; the `/tmp` emptyDir outlives a container restart | patch G4 |
+| 5 | B: a huge image can evict the Pod through the emptyDir limit | medium | kubelet evicts on `sizeLimit`; the job is never dropped, so it repeats; not reproduced | defer (DW-86 extended, Story 2.13) |
+| 6 | B: fallback worker count unbounded without a CPU limit; memory tight; `workers: 0` dropped | medium | `available_parallelism` gives node cores without a limit (AC 4 names the CPU limit, so the fallback stays); 2 runs at about 1 GiB plus the server under `2Gi`; `with` drops 0 | patch G5 (memory `3Gi`, README), G6 |
+| 7 | B: README air-gap text ignores registries that serve layers from other hosts | low | enumeration only reads manifests; Syft downloads blobs, which Docker Hub, ECR and GHCR redirect to other hosts | patch G7 |
+| 8 | B: a missing Syft shows only per job; `ARMOURY_SYFT` is not named as a test setting | low | `locate` falls back to the bare name with no warning; other test-only settings are `ARMOURY_TEST_*` and warn | patch G8 |
+| 9 | B: unreadable credentials read as a registry failure; dead `Keyring` arm | low | `reason()` prefixes "the registry refused or failed:" to the `credentials_unreadable` failure | patch G9 |
+| 10 | B: River's job timeout records no reason | low | the token fires on the 25 min timeout too; `work` returns `WorkCancelled` without `failed` | patch G10 |
+| 11 | B: test gaps (folder removal, drop kills Syft, `river_job.errors`, served timeout) | medium | no assertion reads them; the served timeout is covered by the `tools` timeout test | patch G12 (served timeout rejected: the unit test covers the kill) |
+| 12 | B: `enumerate.rs` 309 lines, `registry_stub.rs` 430 lines, `Workdir` after its use | low | AGENTS.md 300-line band; contracts at the top | patch G13 |
+| 13 | E: job timeout leaves no `sbom_failed` reason | low | same as 10 | patch G10 |
+| 14 | E: reason varies by prefix and run folder | medium | same as 2 | patch G2 |
+| 15 | E: index without `linux/amd64` | medium | same as 1 | patch G1 |
+| 16 | E: a NUL or an over-long name or purl fails the whole success transaction | medium | Postgres text refuses `\0`; a btree entry above about 2.7 kB fails (`sbom_packages_name`, `_purl`); a crafted image then retries for ever | patch G11 |
+| 17 | E: secret split by the stderr cut | medium | same as 3 | patch G3 |
+| 18 | E: stale Syft folders | low | same as 4 | patch G4 |
+| 19 | E: scratch eviction | medium | same as 5 | defer (DW-86) |
+| 20 | E: fallback workers without a CPU limit | medium | same as 6 | patch G5 |
+| 21 | E: 2 workers under `2Gi` | medium | same as 6 | patch G5 |
+| 22 | E: `workers: 0` dropped by `with` | low | same as 6 | patch G6 |
+| 23 | E: `HTTPS_PROXY` or `SSL_CERT_FILE` not passed to Syft | low | the chart sets neither (no proxy or CA value); a private CA is DW-40 | defer (DW-40 extended) |
+| 24 | E: README claim about egress | low | same as 7 | patch G7 |
+| 25 | V: the `ARMOURY_SBOM_WORKERS` bound is never run | medium | no served test sets it; `QueueConfig::new(100)` passes every test | patch G12 |
+| 26 | V: Syft on `PATH` (the image's way) never runs | medium | every served test sets `ARMOURY_SYFT`; the dev run had no Syft | patch G12; dev check after review |
+| 27 | V: folder removal not observed | medium | deleting `Drop for Workdir` passes every test | patch G12 |
+| 28 | V: object-store failure untested | medium | swapping `put_content` and `store::done` passes every test | patch G12 |
+| 29 | V: drop or cancel does not show the kill | medium | removing `kill_on_drop` passes every test | patch G12 (unit); served SIGTERM rejected: no graceful-stop helper, same as enumeration |
+| 30 | V: exchanged ECR or Google token redaction on the SBOM path | medium | needs a token-exchange stub in the blackbox | defer (DW-81 extended) |
+| 31 | V: no assertion that repeated same failures add no history | medium | dropping the guard passes both tests | patch G12 (with G2) |
+| 32 | V other: unreadable-credentials wording | low | same as 9 | patch G9 |
+| 33 | V other: secret at the stderr cut | medium | same as 3 | patch G3 |
+| 34 | V other: workers without a CPU limit | medium | same as 6 | patch G5 |
+| 35 | A: no `linux/amd64` platform | medium | same as 1 | patch G1 |
+| 36 | A: the image's own Syft never made an SBOM | medium | the dev container still has the old image | dev check after review (Syft installed in the running container, see Change Log) |
+| 37 | A: AC 4 bound untested | medium | same as 25 | patch G12 |
+| 38 | A: Helm value path `control-plane.sbom.*` differs from the Decision's `sbom.*` | low | Helm subchart values are under the subchart key; README and Change Log name the full path; no other `sbom.*` value was ever documented | reject |
+| 39 | A: timeouts, shutdown and last-attempt snooze untested | low | constants are configuration; the drop kill gets a test (G12); last attempt is DW-82 (accepted) | reject |
+| 40 | A: checksum test checks shape only | low | any 64-hex value passes | patch G14 |
+| 41 | A: "no SBOM from elsewhere" has no test | low | no operation takes an SBOM today; a review check by design | reject |
+| 42 | A: Syft folders after a hard kill | low | same as 4 | patch G4 |
+| 43 | A: `ARMOURY_SYFT` without a warning | low | same as 8 | patch G8 |
+| 44 | A: file sizes, DW-60 | low | same as 12 | patch G13 |
+| 45 | A: a test repeats the worker's upsert | low | `tests/sbom.rs` copies `store::done`'s SQL | patch G12 |
+| 46 | A: chart CPU limit may throttle the dev loop | maybe-false | settle with `nproc` in the dev container after the next `okteto up`; `okteto.yaml` sets only `limits.memory` | reject (check during the dev run) |
 
 ## Design Notes
 

@@ -1,0 +1,110 @@
+//! The SBOM job's rows: the artifact it reads, a `done` SBOM with its packages and ledger entry in
+//! one transaction, and the `sbom_failed` reason.
+
+use serde_json::json;
+use sqlx::PgPool;
+use uuid::Uuid;
+
+use super::{ACTOR, syft::Package};
+use crate::{evidence, inventory::Error};
+
+/// The artifact as the job needs it; `done` when it has a stored SBOM already.
+#[derive(sqlx::FromRow)]
+pub struct Artifact {
+    pub id: Uuid,
+    pub connection_id: Option<Uuid>,
+    pub repository: String,
+    pub digest: String,
+    pub done: bool,
+}
+
+pub async fn artifact(pool: &PgPool, id: Uuid) -> Result<Option<Artifact>, Error> {
+    Ok(sqlx::query_as(
+        "SELECT a.id, a.connection_id, a.repository, a.digest, \
+         coalesce(s.status = 'done', false) AS done \
+         FROM inventory.artifacts a LEFT JOIN inventory.sboms s ON s.artifact_id = a.id \
+         WHERE a.id = $1",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?)
+}
+
+/// The SBOM `done` (a failure reason cleared), its packages replaced and `sbom.generated`.
+pub async fn done(
+    pool: &PgPool,
+    artifact: &Artifact,
+    key: &str,
+    syft_version: &str,
+    packages: &[Package],
+) -> Result<(), Error> {
+    let digest = key.replacen("sha256/", "sha256:", 1);
+    let count = i32::try_from(packages.len()).unwrap_or(i32::MAX);
+    let mut transaction = pool.begin().await?;
+    sqlx::query(
+        "INSERT INTO inventory.sboms (artifact_id, status, object_key, sbom_digest, syft_version, \
+         package_count, generated_at) VALUES ($1, 'done', $2, $3, $4, $5, now()) \
+         ON CONFLICT (artifact_id) DO UPDATE SET status = 'done', object_key = EXCLUDED.object_key, \
+         sbom_digest = EXCLUDED.sbom_digest, syft_version = EXCLUDED.syft_version, \
+         package_count = EXCLUDED.package_count, generated_at = EXCLUDED.generated_at, \
+         failure_reason = NULL, failed_at = NULL",
+    )
+    .bind(artifact.id)
+    .bind(key)
+    .bind(&digest)
+    .bind(syft_version)
+    .bind(count)
+    .execute(&mut *transaction)
+    .await?;
+    sqlx::query("DELETE FROM inventory.sbom_packages WHERE artifact_id = $1")
+        .bind(artifact.id)
+        .execute(&mut *transaction)
+        .await?;
+    let column = |field: fn(&Package) -> Option<&str>| -> Vec<Option<&str>> {
+        packages.iter().map(field).collect()
+    };
+    sqlx::query(
+        "INSERT INTO inventory.sbom_packages (artifact_id, name, version, package_type, purl) \
+         SELECT $1, * FROM unnest($2::text[], $3::text[], $4::text[], $5::text[])",
+    )
+    .bind(artifact.id)
+    .bind(column(|package| Some(&package.name)))
+    .bind(column(|package| Some(&package.version)))
+    .bind(column(|package| Some(&package.package_type)))
+    .bind(column(|package| package.purl.as_deref()))
+    .execute(&mut *transaction)
+    .await?;
+    let fact = evidence::Fact {
+        entry_type: "sbom.generated",
+        subject: format!("artifact:{}", artifact.id),
+        payload: json!({
+            "artifact_id": artifact.id,
+            "digest": artifact.digest,
+            "object_key": key,
+            "package_count": count,
+        }),
+        payload_digest: Some(digest),
+        tool_versions: json!({ "syft": syft_version }),
+        actor: ACTOR,
+    };
+    evidence::append(&mut transaction, &fact).await?;
+    transaction.commit().await?;
+    Ok(())
+}
+
+/// Marks the artifact `sbom_failed` with `reason`; never a `done` SBOM. `failed_at` is when this
+/// reason first showed, so an hourly retry with the same reason writes no history version.
+pub async fn failed(pool: &PgPool, id: Uuid, reason: &str) -> Result<(), Error> {
+    sqlx::query(
+        "INSERT INTO inventory.sboms (artifact_id, status, failure_reason, failed_at) \
+         VALUES ($1, 'sbom_failed', $2, now()) ON CONFLICT (artifact_id) DO UPDATE \
+         SET status = 'sbom_failed', failure_reason = EXCLUDED.failure_reason, \
+         failed_at = EXCLUDED.failed_at WHERE inventory.sboms.status <> 'done' \
+         AND inventory.sboms.failure_reason IS DISTINCT FROM EXCLUDED.failure_reason",
+    )
+    .bind(id)
+    .bind(reason)
+    .execute(pool)
+    .await?;
+    Ok(())
+}

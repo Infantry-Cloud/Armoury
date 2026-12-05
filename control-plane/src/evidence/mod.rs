@@ -31,6 +31,10 @@ pub struct Fact<'a> {
     pub entry_type: &'a str,
     pub subject: String,
     pub payload: serde_json::Value,
+    /// `sha256:<hex>` of content stored outside the ledger (an SBOM), else None.
+    pub payload_digest: Option<String>,
+    /// The tool versions that made the fact, for example `{"syft": "1.57.2"}`; `{}` for none.
+    pub tool_versions: serde_json::Value,
     pub actor: &'a str,
 }
 
@@ -38,11 +42,13 @@ pub struct Fact<'a> {
 pub async fn append(transaction: &mut PgConnection, fact: &Fact<'_>) -> sqlx::Result<Uuid> {
     sqlx::query_scalar(
         "SELECT evidence.append(entry_type => $1, subject => $2, payload => $3::jsonb, \
-         payload_digest => NULL, tool_versions => '{}'::jsonb, actor => $4, supersedes => NULL)",
+         payload_digest => $4, tool_versions => $5::jsonb, actor => $6, supersedes => NULL)",
     )
     .bind(fact.entry_type)
     .bind(&fact.subject)
     .bind(fact.payload.to_string())
+    .bind(&fact.payload_digest)
+    .bind(fact.tool_versions.to_string())
     .bind(fact.actor)
     .fetch_one(transaction)
     .await
