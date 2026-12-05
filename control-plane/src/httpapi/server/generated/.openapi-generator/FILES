@@ -3,6 +3,7 @@
 Cargo.toml
 README.md
 src/apis/auth.rs
+src/apis/connections.rs
 src/apis/evidence.rs
 src/apis/health.rs
 src/apis/instance.rs

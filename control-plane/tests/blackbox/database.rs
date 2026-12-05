@@ -182,6 +182,7 @@ impl Database {
             air_gapped: false,
             admin_username: super::ADMIN.to_owned(),
             admin_password: secret(),
+            master_key: format!("{}{}", secret(), secret()),
             serve_env: Vec::new(),
         }
     }

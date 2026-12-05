@@ -10,12 +10,26 @@ use sqlx::{
     postgres::{PgConnectOptions, PgPoolOptions, PgSslMode},
 };
 
+use migrate::RIVER_SCHEMA;
 pub use migrate::{maintain, migrate, parse_timeout};
 
 /// How long `readyz` waits for a pooled connection before it reports the database.
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(3);
 /// sqlx records applied migrations here; the application login may only read it.
 const SCHEMA_VERSION_TABLE: &str = "public._sqlx_migrations";
+
+/// The River queue on the application pool, in its own schema.
+/// NOTE: no reindexer: `REINDEX` needs table ownership, which the application login lacks.
+pub fn queue_database(pool: PgPool) -> Result<riverqueue::database::PostgresDatabase, Error> {
+    let schema = riverqueue::database::SchemaName::new(RIVER_SCHEMA)
+        .map_err(|error| Error::Precondition(error.to_string()))?;
+    Ok(riverqueue::database::PostgresDatabase::new(pool)
+        .with_schema(schema)
+        .with_reindex(
+            riverqueue::database::PostgresReindexConfig::default()
+                .with_index_names(Vec::<String>::new()),
+        ))
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

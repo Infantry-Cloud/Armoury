@@ -1,0 +1,195 @@
+//! Inventory capability: registry connections, their sealed credentials and the images they enumerate.
+
+mod api;
+mod connections;
+mod discovery;
+mod enumerate;
+mod providers;
+mod registry;
+mod store;
+mod validate;
+
+#[cfg(test)]
+mod stub_server;
+
+use std::fmt;
+
+use armoury_httpapi::models::{AuthType, DiscoveryMode, FailureCode};
+use base64::Engine;
+use reqwest::Url;
+use serde::{Deserialize, Serialize};
+
+pub use enumerate::{Enumerator, QUEUE};
+pub use providers::Endpoints;
+pub use store::Store;
+
+use crate::keyring::{self, MasterKeys};
+use providers::ProviderTarget;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("inventory store: {0}")]
+    Sql(#[from] sqlx::Error),
+    #[error("credentials: {0}")]
+    Keyring(#[from] keyring::Error),
+    #[error("job queue: {0}")]
+    Queue(#[from] riverqueue::Error),
+    #[error("JSON: {0}")]
+    Json(serde_json::Error),
+    #[error("a stored {field} {value:?} is not in the contract")]
+    UnknownValue { field: &'static str, value: String },
+    #[error("{}: {}", .0.code, .0.message)]
+    Registry(Failure),
+    /// The client stops: River makes the job available again without using an attempt.
+    #[error("enumeration stopped: {0}")]
+    Cancelled(#[from] riverqueue::WorkCancelled),
+}
+
+/// Why a registry or provider call failed: the stable code and the registry's own words.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Failure {
+    pub code: FailureCode,
+    pub message: String,
+}
+
+/// The longest failure message kept; a registry error body can be a whole HTML page.
+const MESSAGE_LIMIT: usize = 500;
+
+impl Failure {
+    pub fn new(code: FailureCode, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+        }
+    }
+
+    /// The failure as it may be shown, logged or stored: secrets redacted first, then cut to its
+    /// head, so a secret that crosses the cut leaves no prefix behind.
+    pub fn redacted(self, secrets: &[String]) -> Self {
+        let mut ordered: Vec<&String> =
+            secrets.iter().filter(|secret| !secret.is_empty()).collect();
+        // A longer secret first, so a shorter one inside it cannot leave its remainder.
+        ordered.sort_by_key(|secret| std::cmp::Reverse(secret.len()));
+        let mut message = ordered.into_iter().fold(self.message, |text, secret| {
+            text.replace(secret.as_str(), "[redacted]")
+        });
+        if message.len() > MESSAGE_LIMIT {
+            let cut = (0..=MESSAGE_LIMIT)
+                .rev()
+                .find(|at| message.is_char_boundary(*at))
+                .unwrap_or(0);
+            message.truncate(cut);
+        }
+        Self {
+            code: self.code,
+            message,
+        }
+    }
+}
+
+/// Read-only registry credentials; `Debug` never shows a value.
+#[derive(Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+pub struct Credentials {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub password: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub access_key_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub secret_access_key: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub service_account_key: Option<String>,
+}
+
+impl fmt::Debug for Credentials {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Credentials { <redacted> }")
+    }
+}
+
+impl Credentials {
+    /// Every secret value, also the Basic header form (base64 of `user:password`).
+    fn secrets(&self) -> Vec<String> {
+        let mut secrets: Vec<String> = [
+            &self.password,
+            &self.secret_access_key,
+            &self.service_account_key,
+        ]
+        .into_iter()
+        .flatten()
+        .cloned()
+        .collect();
+        if let (Some(user), Some(password)) = (&self.username, &self.password) {
+            secrets.push(basic_header_value(user, password));
+        }
+        secrets
+    }
+}
+
+/// The base64 `user:password` of a Basic `Authorization` header, which a registry may echo.
+fn basic_header_value(user: &str, password: &str) -> String {
+    base64::engine::general_purpose::STANDARD.encode(format!("{user}:{password}"))
+}
+
+/// What enumeration needs to reach one registry: the checked input of a connection.
+#[derive(Clone, Debug)]
+pub struct Target {
+    pub url: Url,
+    pub auth_type: AuthType,
+    pub mode: DiscoveryMode,
+    pub provider: Option<ProviderTarget>,
+    pub repositories: Vec<String>,
+}
+
+/// The inventory dependencies that `main.rs` builds once: rows, keys and registry endpoints.
+#[derive(Clone, Debug)]
+pub struct Inventory {
+    pub store: Store,
+    pub keys: MasterKeys,
+    pub endpoints: Endpoints,
+}
+
+impl Inventory {
+    pub fn new(store: Store, keys: MasterKeys, endpoints: Endpoints) -> Self {
+        Self {
+            store,
+            keys,
+            endpoints,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_secret_is_redacted_before_the_message_is_cut() {
+        let credentials = Credentials {
+            username: Some("reader".to_owned()),
+            password: Some("p4ssw0rd-secret-value".to_owned()),
+            ..Credentials::default()
+        };
+        let header = basic_header_value("reader", "p4ssw0rd-secret-value");
+        // The password crosses the 500-byte cut; the header and a session token are echoed too.
+        let echoed = format!(
+            "{} p4ssw0rd-secret-value Basic {header} Bearer session-token",
+            "e".repeat(490)
+        );
+        let mut secrets = credentials.secrets();
+        secrets.push("session-token".to_owned());
+        let failure = Failure::new(FailureCode::ProviderError, echoed).redacted(&secrets);
+        assert!(failure.message.len() <= MESSAGE_LIMIT);
+        assert!(!failure.message.contains("p4ss"), "{}", failure.message);
+        let whole = Failure::new(
+            FailureCode::ProviderError,
+            format!("Basic {header} Bearer session-token p4ssw0rd-secret-value"),
+        )
+        .redacted(&secrets);
+        assert_eq!(
+            whole.message,
+            "Basic [redacted] Bearer [redacted] [redacted]"
+        );
+    }
+}

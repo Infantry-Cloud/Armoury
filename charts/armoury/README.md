@@ -77,6 +77,7 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `global.objectStore.external.pathStyle` | `true` | Path-style URLs (`false`: virtual-host style). |
 | `global.objectStore.external.secret` | `""` | Existing Secret with keys `access-key-id` and `secret-access-key`. Required with an external store. |
 | `global.auth.bootstrapAdmin.username` | `admin` | Username of the bootstrap admin. |
+| `global.credentials.existingSecret` | `""` | Existing Secret with the key `master-key` (at least 32 characters) and, during a rotation, `previous-master-key`; only the control plane reads it. Empty generates and keeps `<release>-master-key` (see "Registry credentials and the master key"). |
 | `global.auth.bootstrapAdmin.existingSecret` | `""` | Existing Secret with key `password` for the bootstrap admin; empty generates and keeps `<release>-bootstrap-admin`. The password must not contain an HTML tag such as `<b>`: the API refuses such input. |
 | `global.auth.session.idleTimeout` | `8h` | A session unused for this long ends (`s`, `m` or `h`). |
 | `global.auth.session.maxLifetime` | `24h` | A session ends this long after sign-in, used or not. |
@@ -153,6 +154,14 @@ The policy needs a CNI that enforces egress NetworkPolicies (for example Cilium 
 one it has no effect. Add rules to `networkPolicy.extraEgress`:
 
 - for an external database or object store given by host name (an `ipBlock` for its addresses);
+- for each container registry that a connection names (Settings → Connections): a connection URL is
+  an explicit endpoint, never a default public one, and without a rule its test reports
+  `unreachable`. Admit also the hosts that a connection calls besides the registry: the token
+  realm that the registry names in its `WWW-Authenticate` challenge (for example `auth.docker.io`
+  for Docker Hub); `api.ecr.<region>.amazonaws.com` for an Amazon ECR connection;
+  `oauth2.googleapis.com` and, in provider mode, `artifactregistry.googleapis.com` for a Google
+  connection; `registry-1.docker.io` and, in provider mode, `hub.docker.com` for a Docker Hub
+  connection;
 - when the cluster DNS Pods are not `k8s-app=kube-dns` in `kube-system` on port 53, for example in
   a vCluster, on OpenShift or with NodeLocal DNSCache. Example for a vCluster whose DNS listens on
   port 1053:
@@ -168,6 +177,33 @@ networkPolicy:
         - protocol: TCP
           port: 1053
 ```
+
+## Registry credentials and the master key
+
+Registry connections store their read-only credentials encrypted (AES-256-GCM, one data key per
+credential, wrapped under the master key). The control plane reads the master key from the key
+`master-key` of the Secret `<release>-master-key`, which the chart generates (64 random characters)
+and keeps across `helm upgrade` and `helm uninstall`, or from `global.credentials.existingSecret`.
+Only the control plane reads it. Back the Secret up with the database: without it, no stored
+credential opens, and each connection shows `credentials_unreadable` at its next check (its next
+test, edit or enumeration).
+
+GitOps tools that render the chart without a cluster (Argo CD, Flux with `helm template`) cannot run
+`lookup`, so they would generate a new key on every sync: create the Secret yourself and set
+`global.credentials.existingSecret`.
+
+To rotate the master key:
+
+1. Copy the current `master-key` value to the key `previous-master-key` of the same Secret.
+2. Set `master-key` to a new value of at least 32 characters, then restart the control plane
+   (`kubectl rollout restart deployment/<release>-control-plane`).
+3. At start the control plane re-wraps every data key of the previous key under the new key, in one
+   transaction, and logs `credentials re-wrapped under the current master key` with the count
+   (also 0).
+4. Remove `previous-master-key` only after the rollout has finished and that log line appeared.
+   During a rolling update the old Pod can still seal a saved connection under the old key; if a
+   connection was saved during the rollout, restart the control plane once more and wait for the
+   line again.
 
 ## Object store ports
 

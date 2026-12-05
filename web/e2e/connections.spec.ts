@@ -1,0 +1,69 @@
+// Story 2.2 (AC 1, AC 2): in Settings → Connections an admin tests a registry that does not answer;
+// the form names the failure, Save stores nothing, and no credential reaches the page.
+// NOTE: it signs in once per run; the address limit allows 20 attempts in 15 minutes.
+import { expect, test } from '@playwright/test';
+import { SESSION_COOKIE as COOKIE, bootstrapAdmin } from './cluster';
+
+// NOTE: reading the credential through kubectl can take 10-20 s against a remote cluster.
+test.describe.configure({ timeout: 120_000 });
+
+const CONNECTIONS = '/api/v1/connections';
+// `.invalid` never resolves (RFC 2606), so the test fails the same way with or without egress.
+const UNREACHABLE = 'https://registry.invalid';
+
+test('an admin tests an unreachable registry and nothing is saved', async ({
+	browser,
+	baseURL,
+	request
+}) => {
+	const admin = bootstrapAdmin();
+	const signedIn = await request.post('/api/v1/sessions', {
+		data: { username: admin.username, password: admin.password }
+	});
+	expect(signedIn.status()).toBe(201);
+	const session = new RegExp(`${COOKIE}=([0-9a-f]{64})`).exec(
+		signedIn.headers()['set-cookie'] ?? ''
+	)?.[1];
+	expect(session).toBeDefined();
+	const headers = { cookie: `${COOKIE}=${session}` };
+	const context = await browser.newContext();
+	const url = new URL(baseURL ?? '');
+	await context.addCookies([
+		{
+			name: COOKIE,
+			value: session ?? '',
+			url: url.origin,
+			httpOnly: true,
+			secure: url.protocol === 'https:',
+			sameSite: 'Strict'
+		}
+	]);
+	// A failed assertion must not leave the session in the deployment.
+	try {
+		const page = await context.newPage();
+		await page.goto('/settings/connections');
+		await page.getByRole('button', { name: 'Add a registry' }).click();
+		await page.getByLabel('Registry URL').fill(UNREACHABLE);
+		await page.getByLabel('Sign-in').selectOption('basic');
+		await page.getByLabel('User name').fill('reader');
+		const token = `token-${Date.now()}`;
+		await page.getByLabel('Password or access token').fill(token);
+
+		await page.getByRole('button', { name: 'Test connection' }).click();
+		const failure = page.getByRole('alert');
+		await expect(failure).toContainText('Armoury cannot reach the registry', { timeout: 60_000 });
+		await page.getByRole('button', { name: 'Save' }).click();
+		await expect(failure.filter({ hasText: 'cannot reach' })).toHaveCount(2, { timeout: 60_000 });
+		await expect(page.locator('body')).not.toContainText(token);
+
+		const listed = await request.get(CONNECTIONS, { headers });
+		expect(listed.status()).toBe(200);
+		const urls = ((await listed.json()) as { items: { url: string }[] }).items.map(
+			(item) => item.url
+		);
+		expect(urls.some((saved) => saved.startsWith(UNREACHABLE))).toBe(false);
+	} finally {
+		await request.delete('/api/v1/sessions/current', { headers });
+		await context.close();
+	}
+});

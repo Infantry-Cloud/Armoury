@@ -359,11 +359,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-42: No served-router test for a 403 below a route's role
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.2 (first operation above `auditor`)
 - Source: Story 1.4, code review (2026-12-04)
 - Severity: low
 - Detail: No test sends a real session below a route's role through the served router and expects 403, because every operation declares `auditor` (low). Evidence: The unit test of `caller_of` pins the role and the Bearer rule, and the `#[cfg(test)]` routes pin the 403 with an injected caller. `control-plane/tests/roles.rs` is table-driven and asserts 403 for `rank(role) < rank(operation.role)`, so the first operation above `auditor` closes the gap with no new test. Check this in the review of that story.
+- Resolution: Story 2.2 (2026-12-05): `createConnection`, `testConnection`, `updateConnection` and `deleteConnection` are `admin`, so `tests/roles.rs::every_route_admits_its_role_and_above_and_refuses_every_other_caller` now sends real auditor and analyst sessions through the served router and expects 403 on them; the five IDs are in its list.
 
 ## DW-43: CodeQL red on `develop` with 25 results (Story 1.4 closure)
 
@@ -490,11 +491,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-57: Auth middleware and paths live in `httpapi`, so `auth` and `httpapi` depend on each other
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.2
 - Source: Epic 1 retrospective, finding C3 (2026-12-04)
 - Severity: medium
 - Detail: `httpapi/mod.rs` holds three auth middlewares and the auth path constants (`httpapi/mod.rs:33-40,174-224`), and `auth/` imports the error envelope back from `httpapi` (`auth/rbac.rs:22`, `auth/api.rs:20`). Move the middlewares and paths into `auth/` in the first Epic 2 story that touches auth or the router.
+- Resolution: Story 2.2 (2026-12-05): the path constants and the three middlewares moved to `control-plane/src/auth/middleware.rs`; `httpapi/mod.rs` only mounts them. `auth/api.rs` and `auth/rbac.rs` still use `httpapi::error_body` (the envelope is the router's).
 
 ## DW-58: `surfaces.test.ts` tests every surface in one file
 
@@ -552,11 +554,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-64: Server envelope messages are copy outside the catalogue
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.2
 - Source: Epic 1 retrospective, finding F5 (2026-12-04)
 - Severity: low
 - Detail: `httpapi/mod.rs:139-163` writes user-visible envelope messages that the message catalogue and its copy guard do not see. Decide with the first new API error that the UI shows.
+- Resolution: Story 2.2 (2026-12-05), decided: server envelope messages stay plain English for logs and API clients; the UI shows its own words for every code it acts on. The connection failure codes map to `CONNECTION_FAILURES` in `web/src/lib/messages/connections.ts`, which the copy test reads.
 
 ## DW-65: `airGapped: true` with an OIDC issuer reports air-gapped while calling the IdP
 
@@ -634,12 +637,13 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-74: The credential test of AC 6 uses only a fixture connection type
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.2
 - Source: Story 2.1, Build review (2026-12-04)
 - Severity: low
 - Detail: `control-plane/tests/evidence_coverage.rs::no_credential_reaches_ledger_or_history` builds its own fixture table, because no product connection type exists yet. It proves that `evidence.append` and the history trigger store only what they get, not that a real connection type keeps its secret out. Story 2.2 adds its first real connection type to this test and checks its ledger entries and history for the secret.
 - Also (Story 2.1 code review, 2026-12-04): the acceptance auditor confirmed that the test cannot fail from a product change yet. The Story 2.2 ACs in `epics.md` do not carry this proof, so this entry is its only tracker: make it a named task in the Story 2.2 plan.
+- Resolution: Story 2.2 (2026-12-05): `tests/evidence_coverage.rs::no_credential_reaches_ledger_or_history` now creates, enumerates, edits with new credentials and deletes a real registry connection through the served binary, then searches the ledger and every history table (`inventory.connections_history`, `inventory.artifacts_history`) for both passwords; its control plants a secret in `inventory.connections` and the ledger.
 
 ## DW-75: AGENTS.md does not list object-store.spec.ts as a destructive e2e spec
 
@@ -661,11 +665,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-77: Limits of `evidence.enable_history` for later evidence tables
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.2
 - Source: Story 2.1, code review (2026-12-04)
 - Severity: low
 - Detail: Three limits of the history pattern (`migrations/0007_evidence_hardening.sql:18-47,82-109`), none met by a table today. (1) A stored generated column: `NEW` holds no value for it in a `BEFORE` trigger, so `NEW::text` never equals `OLD::text` and every write that changes nothing makes a new version (against rule 1). (2) A partitioned target: the row trigger runs with the partition's name and looks for `<partition>_history`, so the first change fails. (3) Cost: the trigger reads `pg_attribute` and plans one dynamic `INSERT` for each changed row; measure a bulk update before a hot table (findings, Story 2.4) uses it, and consider a statement trigger with a transition table. The first story that calls `enable_history` checks its table against (1) and (2), or adds a refusal to `enable_history`. The missing index is DW-73.
+- Resolution: Story 2.2 (2026-12-05): `inventory.connections` and `inventory.artifacts` have no generated column and are not partitioned (comment in `migrations/0009_inventory.sql`). Limit (3), the cost of the trigger on a hot table, stays with Story 2.4 (findings), as the entry says.
 
 ## DW-78: Evidence migrations 0004 to 0008 keep replaced definitions
 
@@ -689,5 +694,46 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Owner: `control-plane/tests/evidence_verification.rs` (Story 9.7, with DW-72), `mise-tasks/check/chart-evidence.test.mjs`, `control-plane/tests/blackbox/mod.rs` (the next change that touches each)
 - Source: Story 2.1, TEA test review 3 (2026-12-05), `_bmad-output/test-artifacts/test-reviews/test-review-2-1-tamper-evident-evidence-ledger.md`
 - Severity: low
-- Detail: Found by reading; no mutation was run. (1) AC 7: a verification that checks each page alone passes the page test (`evidence_verification.rs:237-254`); fix: remove `seq` 1001, expect `first_broken.seq` 1002, put it back. (2) AC 7: no case has a stray row and a chain break together, so the condition `seq <= broken.seq` (`src/evidence/verify.rs:148-152`) has no assertion; fix: in the stray loop (`:266`) also change the subject of `seq` 3 and expect the lower `seq`. (3) AC 9: `ports()` (`mise-tasks/check/chart-render.mjs:83`) drops `endPort`, and the ingress test (`chart-evidence.test.mjs:48-54`) does not pin the list of sources; fix: `assert.deepEqual(rule.ports, [{ protocol: 'TCP', port: 8333 }])` and `only(rule.from, ...)`. (4) AC 3: a CronJob with `suspend: true` passes (`chart-evidence.test.mjs:84-88`); fix: one assertion on `cron.spec.suspend`. (5) `serve()` takes its port by bind and release (`tests/blackbox/mod.rs:143`, `:363`), and nextest runs each test in its own process, so another test can take the port before the child binds it; the chance is small and was not measured; partial fix: after the connect succeeds, fail when the child has exited.
+- Detail: Found by reading; no mutation was run. (1) AC 7: a verification that checks each page alone passes the page test (`evidence_verification.rs:237-254`); fix: remove `seq` 1001, expect `first_broken.seq` 1002, put it back. (2) AC 7: no case has a stray row and a chain break together, so the condition `seq <= broken.seq` (`src/evidence/verify.rs:148-152`) has no assertion; fix: in the stray loop (`:266`) also change the subject of `seq` 3 and expect the lower `seq`. (3) AC 9: `ports()` (`mise-tasks/check/chart-render.mjs:83`) drops `endPort`, and the ingress test (`chart-evidence.test.mjs:48-54`) does not pin the list of sources; fix: `assert.deepEqual(rule.ports, [{ protocol: 'TCP', port: 8333 }])` and `only(rule.from, ...)`. (4) AC 3: a CronJob with `suspend: true` passes (`chart-evidence.test.mjs:84-88`); fix: one assertion on `cron.spec.suspend`. (5) `serve()` takes its port by bind and release (`tests/blackbox/mod.rs:143`, `:363`), and nextest runs each test in its own process, so another test can take the port before the child binds it; the chance is small and was not measured; partial fix: after the connect succeeds, fail when the child has exited. Story 2.2 (2026-12-05) applied this partial fix in `serve()`; items (1) to (4) stay open.
 - Accepted, no fix: a partition warning limit below one month (`src/health/storage.rs:25-26`) passes `warns_when_less_than_one_month_of_partitions_remains` on the last days of a month, because the query reads `now()` in an application session and the test clock is for a superuser only. A longer limit fails on every date.
+
+## DW-81: Provider APIs are proven against stubs only
+
+- Status: open
+- Owner: Story 2.12 (scripted install-to-posture run)
+- Source: Story 2.2, Build (2026-12-05)
+- Severity: medium
+- Detail: ECR (`GetAuthorizationToken`, `DescribeRepositories`, SigV4 by hand), Artifact Registry (RS256 JWT grant, `packages.list`) and Docker Hub (`/v2/auth/token`, `namespaces/{ns}/repositories`) are tested against local stubs (`control-plane/src/inventory/providers/tests.rs`), and the SigV4 signature against a Python computation of the same canonical request, not an AWS test vector. No test reaches a real provider. Run each provider once against a real account (read-only credentials) before the epic closes, and pin an AWS SigV4 vector if one fits the `ecr` JSON call.
+
+## DW-82: River stores at most 32767 attempts
+
+- Status: accepted
+- Owner: `control-plane/src/inventory/enumerate.rs`
+- Source: Story 2.2, Build (2026-12-05)
+- Severity: low
+- Detail: The spec asked for `max_attempts` `i32::MAX`; River's `max_attempts` column is `smallint`, and `riverqueue` 0.5.0 clamps an insert to 32767. The worker snoozes instead of failing on the last attempt, so the job is never discarded (AC 4); at 1 h per retry the clamp is reached after about 3.7 years. River also appends one error per failed attempt to `river_job.errors`, so a job that fails hourly for a year carries about 8,760 entries in its row. The two `Snooze` outcomes of the worker (the 5-minute budget and the last attempt) have no executed test: one needs an injected clock, the other `attempt = max_attempts` set by SQL.
+
+## DW-83: An edit while an enumeration runs
+
+- Status: resolved
+- Owner: Story 2.5 (continuous onboarding)
+- Source: Story 2.2, Build (2026-12-05)
+- Severity: low
+- Detail: `jobs().retry` returns a running job unchanged, so a running attempt keeps the old URL, mode and credentials and can still record its result (status `ok` or `failing`) after the edit; the edited settings run only at the next attempt or enumeration. Story 2.5's schedule makes the next run certain; cancel the running attempt on an edit if that is not soon enough.
+- Resolution: Story 2.2, Build review (2026-12-05): a running attempt reads a digest of the connection settings at start and compares it in each write (row locked); after an edit it writes nothing and snoozes, so the next run starts from the first page with the new settings (`tests/enumeration_failures.rs::an_edit_during_an_attempt_restarts_it_with_the_new_settings`). A waiting job is cancelled and replaced by a fresh one on an edit.
+
+## DW-84: Enumeration reads one digest at a time
+
+- Status: open
+- Owner: Story 2.13 (scale anchor load test)
+- Source: Story 2.2, Build (2026-12-05)
+- Severity: medium
+- Detail: `Registry::images` sends one manifest `HEAD` per tag, one after another, and a page of 100 repositories commits only when all of their tags are read. A repository with thousands of tags can make one page outlast the 5-minute budget and approach the 15-minute job timeout. Measure at the scale anchor; bounded concurrency per page, or a smaller page for large repositories, are the upgrade paths (`ponytail:` note in `registry/mod.rs`). Since the Story 2.2 review, progress commits after each repository (`Cursor.skip`; image-less repositories at most once a second) and the budget is checked after each, so a page no longer restarts from its start; but one repository with thousands of tags can still reach the in-job deadline (14 min), and the attempt then fails visibly with `unreachable` and resumes at that repository.
+
+## DW-85: Settings → Connections shows the first 100 connections
+
+- Status: open
+- Owner: Story 2.11 (Software list, the shared pager)
+- Source: Story 2.2, Build (2026-12-05)
+- Severity: low
+- Detail: `loadConnections` asks for one page of 100 (`ponytail:` note in `settings/connections/connections.ts`); the API pages with a cursor and a total. Add the pager "1–25 of N" when the shared list pager exists.

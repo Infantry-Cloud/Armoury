@@ -209,6 +209,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the registry connections with their enumeration status */
+        get: operations["listConnections"];
+        put?: never;
+        /** Test a registry connection, then save it and start its enumeration */
+        post: operations["createConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test a registry connection without saving it */
+        post: operations["testConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Test and replace a connection; omitted credentials keep the stored ones */
+        put: operations["updateConnection"];
+        post?: never;
+        /** Delete a connection; its artifacts stay without a connection */
+        delete: operations["deleteConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -360,6 +413,97 @@ export interface components {
             admin: string[];
             analyst: string[];
             auditor: string[];
+        };
+        /** @description The cursor page of a list; `next_cursor` is absent on the last page. */
+        Page: {
+            next_cursor?: string;
+            /**
+             * Format: int64
+             * @description All items of the list, on every page.
+             */
+            total: number;
+        };
+        /**
+         * @description `basic` (user name and password or token), `aws` (ECR access key), `google` (Artifact Registry service-account key).
+         * @enum {string}
+         */
+        AuthType: "anonymous" | "basic" | "aws" | "google";
+        /**
+         * @description How enumeration finds repositories; `provider` needs an ECR, Artifact Registry or Docker Hub URL.
+         * @enum {string}
+         */
+        DiscoveryMode: "catalog" | "provider" | "repository_list";
+        /**
+         * @description The registry provider that the URL host names.
+         * @enum {string}
+         */
+        Provider: "ecr" | "artifact_registry" | "docker_hub";
+        /** @enum {string} */
+        ConnectionStatus: "pending" | "ok" | "failing";
+        /**
+         * @description Why a test or an enumeration failed; the UI maps each code to its own words.
+         * @enum {string}
+         */
+        FailureCode: "unreachable" | "unauthorized" | "no_catalog" | "not_found" | "provider_error" | "credentials_unreadable" | "invalid_response";
+        /** @description Read-only registry credentials; write-only, never in an answer. `basic`: `username` and `password`; `aws`: `access_key_id` and `secret_access_key`; `google`: `service_account_key` (JSON). */
+        Credentials: {
+            username?: string;
+            password?: string;
+            access_key_id?: string;
+            secret_access_key?: string;
+            service_account_key?: string;
+        };
+        ConnectionInput: {
+            /** @description The registry URL (http or https); Artifact Registry and Docker Hub include the repository or namespace path. */
+            url: string;
+            auth_type: components["schemas"]["AuthType"];
+            discovery_mode: components["schemas"]["DiscoveryMode"];
+            /** @description Repository list mode only; a name, or a prefix that ends with `/`. */
+            repositories?: string[];
+            credentials?: components["schemas"]["Credentials"];
+        };
+        /** @description A registry connection; it never holds a credential. */
+        Connection: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            auth_type: components["schemas"]["AuthType"];
+            discovery_mode: components["schemas"]["DiscoveryMode"];
+            provider?: components["schemas"]["Provider"];
+            repositories: string[];
+            status: components["schemas"]["ConnectionStatus"];
+            /** Format: date-time */
+            last_success_at?: string;
+            last_error?: components["schemas"]["ConnectionError"];
+            /** Format: date-time */
+            next_retry_at?: string;
+            /**
+             * Format: int64
+             * @description Images (a repository and a manifest digest) found under this connection.
+             */
+            images_found: number;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description The last enumeration failure, kept until an enumeration finishes. */
+        ConnectionError: {
+            code: components["schemas"]["FailureCode"];
+            message: string;
+            /** Format: date-time */
+            at: string;
+        };
+        ConnectionList: {
+            items: components["schemas"]["Connection"][];
+            page: components["schemas"]["Page"];
+        };
+        ConnectionTestResult: {
+            ok: boolean;
+            code?: components["schemas"]["FailureCode"];
+            /** @description The registry's own words, for the details line; the UI words come from `code`. */
+            message?: string;
+            /** @description True when the registry answers `/v2/_catalog`. */
+            catalog: boolean;
+            suggested_mode?: components["schemas"]["DiscoveryMode"];
         };
         /** @description The error envelope of every failed request. */
         Error: {
@@ -787,6 +931,253 @@ export interface operations {
                 content?: never;
             };
             /** @description OIDC sign-in is off (code `not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listConnections: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of connections, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionList"];
+                };
+            };
+            /** @description The cursor or limit is not valid (code `invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionInput"];
+            };
+        };
+        responses: {
+            /** @description The saved connection; its enumeration is queued. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connection"];
+                };
+            };
+            /** @description The body is not a valid connection (code `invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The connection test failed and nothing is saved (code `connection_test_failed`); `error.details.test` holds the `ConnectionTestResult`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    testConnection: {
+        parameters: {
+            query?: {
+                /** @description Use the stored credentials of this connection when the body has none (an edit). */
+                connection_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionInput"];
+            };
+        };
+        responses: {
+            /** @description The test result; `ok` is false when the registry refused or did not answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionTestResult"];
+                };
+            };
+            /** @description The body is not a valid connection (code `invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No connection has the `connection_id` (code `not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionInput"];
+            };
+        };
+        responses: {
+            /** @description The saved connection; its enumeration runs now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connection"];
+                };
+            };
+            /** @description The body is not a valid connection (code `invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No connection has this ID (code `not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The connection test failed and nothing is changed (code `connection_test_failed`); `error.details.test` holds the `ConnectionTestResult`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No connection has this ID (code `not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;

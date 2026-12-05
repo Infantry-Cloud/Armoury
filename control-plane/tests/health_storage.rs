@@ -23,10 +23,11 @@ const HEALTH: &str = "/api/v1/health";
 const NO_BUDGET: &str = "no budget set — headroom unknown";
 const NOT_READABLE: &str = "volume size not readable";
 const DATABASE_SIZE: &str = "SELECT pg_database_size(current_database())";
-/// The size of the ledger and of the fixture history table, each as the sum of its partitions.
+/// The size of the ledger and of every history table (the fixture and inventory ones), as partition sums.
 const EVIDENCE_SIZES: &str = "SELECT \
      (SELECT sum(pg_total_relation_size(inhrelid))::bigint FROM pg_inherits WHERE inhparent = 'evidence.ledger'::regclass), \
-     (SELECT sum(pg_total_relation_size(inhrelid))::bigint FROM pg_inherits WHERE inhparent = 'fixture.connection_history'::regclass)";
+     (SELECT sum(pg_total_relation_size(i.inhrelid))::bigint FROM pg_inherits i \
+        JOIN pg_class c ON c.oid = i.inhparent WHERE c.relname LIKE '%\\_history')";
 
 /// The health report, read with a session cookie.
 fn health(server: &Server, cookie: &str) -> TestResult<Value> {

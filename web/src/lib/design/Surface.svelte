@@ -15,7 +15,8 @@
 		children
 	}: {
 		title: string;
-		summary: string;
+		/** Absent while the summary is not known yet (its data is loading or failed). */
+		summary?: string;
 		/** An item is open in the detail column (a Settings panel); stacked, only the detail shows. */
 		open?: boolean;
 		/** The open item's label, announced in place of the summary when it changes. */
@@ -80,7 +81,9 @@
 >
 	<div class="px-list-gutter pt-9 pb-6">
 		<h1 tabindex="-1" class="text-30 font-semibold tracking-[-0.025em] text-text">{title}</h1>
-		<p class="mt-2 text-15 text-text-2" data-summary>{summary}</p>
+		{#if summary}
+			<p class="mt-2 text-15 text-text-2" data-summary>{summary}</p>
+		{/if}
 	</div>
 	{@render list?.()}
 </section>

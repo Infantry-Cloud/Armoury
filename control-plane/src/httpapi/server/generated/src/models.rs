@@ -114,6 +114,52 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
 
 
 
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct DeleteConnectionPathParams {
+                pub id: uuid::Uuid,
+    }
+
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct ListConnectionsQueryParams {
+            /// The `next_cursor` of the previous page.
+                #[serde(rename = "cursor")]
+                #[validate(
+                        length(max = 256),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub cursor: Option<String>,
+                #[serde(rename = "limit")]
+                #[validate(
+                        range(min = 1u32, max = 100u32),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub limit: Option<u32>,
+    }
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct TestConnectionQueryParams {
+            /// Use the stored credentials of this connection when the body has none (an edit).
+                #[serde(rename = "connection_id")]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub connection_id: Option<uuid::Uuid>,
+    }
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct UpdateConnectionPathParams {
+                pub id: uuid::Uuid,
+    }
+
+
+
+
 
 
 
@@ -266,6 +312,58 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<AuthConfig> 
     }
 }
 
+
+
+/// `basic` (user name and password or token), `aws` (ECR access key), `google` (Artifact Registry service-account key).
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum AuthType {
+    #[serde(rename = "anonymous")]
+    Anonymous,
+    #[serde(rename = "basic")]
+    Basic,
+    #[serde(rename = "aws")]
+    Aws,
+    #[serde(rename = "google")]
+    Google,
+}
+
+impl validator::Validate for AuthType
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for AuthType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            AuthType::Anonymous => write!(f, "anonymous"),
+            AuthType::Basic => write!(f, "basic"),
+            AuthType::Aws => write!(f, "aws"),
+            AuthType::Google => write!(f, "google"),
+        }
+    }
+}
+
+impl std::str::FromStr for AuthType {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "anonymous" => std::result::Result::Ok(AuthType::Anonymous),
+            "basic" => std::result::Result::Ok(AuthType::Basic),
+            "aws" => std::result::Result::Ok(AuthType::Aws),
+            "google" => std::result::Result::Ok(AuthType::Google),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
 
 
 /// The bootstrap admin; the password is never part of an answer.
@@ -525,6 +623,1159 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<BrokenEntry>
     }
 }
 
+
+
+/// A registry connection; it never holds a credential.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct Connection {
+    #[serde(rename = "id")]
+    pub id: uuid::Uuid,
+
+    #[serde(rename = "url")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub url: String,
+
+    #[serde(rename = "auth_type")]
+          #[validate(nested)]
+    pub auth_type: models::AuthType,
+
+    #[serde(rename = "discovery_mode")]
+          #[validate(nested)]
+    pub discovery_mode: models::DiscoveryMode,
+
+    #[serde(rename = "provider")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub provider: Option<models::Provider>,
+
+    #[serde(rename = "repositories")]
+          #[validate(custom(function = "check_xss_vec_string"))]
+    pub repositories: Vec<String>,
+
+    #[serde(rename = "status")]
+          #[validate(nested)]
+    pub status: models::ConnectionStatus,
+
+    #[serde(rename = "last_success_at")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub last_success_at: Option<jiff::Timestamp>,
+
+    #[serde(rename = "last_error")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub last_error: Option<models::ConnectionError>,
+
+    #[serde(rename = "next_retry_at")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub next_retry_at: Option<jiff::Timestamp>,
+
+    /// Images (a repository and a manifest digest) found under this connection.
+    #[serde(rename = "images_found")]
+    pub images_found: i64,
+
+    #[serde(rename = "created_at")]
+    pub created_at: jiff::Timestamp,
+
+}
+
+
+
+impl Connection {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(id: uuid::Uuid, url: String, auth_type: models::AuthType, discovery_mode: models::DiscoveryMode, repositories: Vec<String>, status: models::ConnectionStatus, images_found: i64, created_at: jiff::Timestamp, ) -> Connection {
+        Connection {
+ id,
+ url,
+ auth_type,
+ discovery_mode,
+ provider: None,
+ repositories,
+ status,
+ last_success_at: None,
+ last_error: None,
+ next_retry_at: None,
+ images_found,
+ created_at,
+        }
+    }
+}
+
+/// Converts the Connection value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for Connection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping id in query parameter serialization
+
+
+            Some("url".to_string()),
+            Some(self.url.to_string()),
+
+            // Skipping auth_type in query parameter serialization
+
+            // Skipping discovery_mode in query parameter serialization
+
+            // Skipping provider in query parameter serialization
+
+
+            Some("repositories".to_string()),
+            Some(self.repositories.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")),
+
+            // Skipping status in query parameter serialization
+
+            // Skipping last_success_at in query parameter serialization
+
+            // Skipping last_error in query parameter serialization
+
+            // Skipping next_retry_at in query parameter serialization
+
+
+            Some("images_found".to_string()),
+            Some(self.images_found.to_string()),
+
+            // Skipping created_at in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a Connection value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for Connection {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub id: Vec<uuid::Uuid>,
+            pub url: Vec<String>,
+            pub auth_type: Vec<models::AuthType>,
+            pub discovery_mode: Vec<models::DiscoveryMode>,
+            pub provider: Vec<models::Provider>,
+            pub repositories: Vec<Vec<String>>,
+            pub status: Vec<models::ConnectionStatus>,
+            pub last_success_at: Vec<jiff::Timestamp>,
+            pub last_error: Vec<models::ConnectionError>,
+            pub next_retry_at: Vec<jiff::Timestamp>,
+            pub images_found: Vec<i64>,
+            pub created_at: Vec<jiff::Timestamp>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing Connection".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "id" => intermediate_rep.id.push(<uuid::Uuid as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "url" => intermediate_rep.url.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "auth_type" => intermediate_rep.auth_type.push(<models::AuthType as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "discovery_mode" => intermediate_rep.discovery_mode.push(<models::DiscoveryMode as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "provider" => intermediate_rep.provider.push(<models::Provider as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "repositories" => return std::result::Result::Err("Parsing a container in this style is not supported in Connection".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "status" => intermediate_rep.status.push(<models::ConnectionStatus as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "last_success_at" => intermediate_rep.last_success_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "last_error" => intermediate_rep.last_error.push(<models::ConnectionError as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "next_retry_at" => intermediate_rep.next_retry_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "images_found" => intermediate_rep.images_found.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "created_at" => intermediate_rep.created_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing Connection".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(Connection {
+            id: intermediate_rep.id.into_iter().next().ok_or_else(|| "id missing in Connection".to_string())?,
+            url: intermediate_rep.url.into_iter().next().ok_or_else(|| "url missing in Connection".to_string())?,
+            auth_type: intermediate_rep.auth_type.into_iter().next().ok_or_else(|| "auth_type missing in Connection".to_string())?,
+            discovery_mode: intermediate_rep.discovery_mode.into_iter().next().ok_or_else(|| "discovery_mode missing in Connection".to_string())?,
+            provider: intermediate_rep.provider.into_iter().next(),
+            repositories: intermediate_rep.repositories.into_iter().next().ok_or_else(|| "repositories missing in Connection".to_string())?,
+            status: intermediate_rep.status.into_iter().next().ok_or_else(|| "status missing in Connection".to_string())?,
+            last_success_at: intermediate_rep.last_success_at.into_iter().next(),
+            last_error: intermediate_rep.last_error.into_iter().next(),
+            next_retry_at: intermediate_rep.next_retry_at.into_iter().next(),
+            images_found: intermediate_rep.images_found.into_iter().next().ok_or_else(|| "images_found missing in Connection".to_string())?,
+            created_at: intermediate_rep.created_at.into_iter().next().ok_or_else(|| "created_at missing in Connection".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<Connection> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<Connection>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<Connection>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for Connection - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Connection> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <Connection as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into Connection - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// The last enumeration failure, kept until an enumeration finishes.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct ConnectionError {
+    #[serde(rename = "code")]
+          #[validate(nested)]
+    pub code: models::FailureCode,
+
+    #[serde(rename = "message")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub message: String,
+
+    #[serde(rename = "at")]
+    pub at: jiff::Timestamp,
+
+}
+
+
+
+impl ConnectionError {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(code: models::FailureCode, message: String, at: jiff::Timestamp, ) -> ConnectionError {
+        ConnectionError {
+ code,
+ message,
+ at,
+        }
+    }
+}
+
+/// Converts the ConnectionError value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for ConnectionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping code in query parameter serialization
+
+
+            Some("message".to_string()),
+            Some(self.message.to_string()),
+
+            // Skipping at in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a ConnectionError value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for ConnectionError {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub code: Vec<models::FailureCode>,
+            pub message: Vec<String>,
+            pub at: Vec<jiff::Timestamp>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing ConnectionError".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "code" => intermediate_rep.code.push(<models::FailureCode as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "message" => intermediate_rep.message.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "at" => intermediate_rep.at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing ConnectionError".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(ConnectionError {
+            code: intermediate_rep.code.into_iter().next().ok_or_else(|| "code missing in ConnectionError".to_string())?,
+            message: intermediate_rep.message.into_iter().next().ok_or_else(|| "message missing in ConnectionError".to_string())?,
+            at: intermediate_rep.at.into_iter().next().ok_or_else(|| "at missing in ConnectionError".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<ConnectionError> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<ConnectionError>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<ConnectionError>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for ConnectionError - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ConnectionError> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <ConnectionError as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into ConnectionError - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct ConnectionInput {
+    /// The registry URL (http or https); Artifact Registry and Docker Hub include the repository or namespace path.
+    #[serde(rename = "url")]
+    #[validate(
+            length(max = 2048),
+          custom(function = "check_xss_string"),
+    )]
+    pub url: String,
+
+    #[serde(rename = "auth_type")]
+          #[validate(nested)]
+    pub auth_type: models::AuthType,
+
+    #[serde(rename = "discovery_mode")]
+          #[validate(nested)]
+    pub discovery_mode: models::DiscoveryMode,
+
+    /// Repository list mode only; a name, or a prefix that ends with `/`.
+    #[serde(rename = "repositories")]
+    #[validate(
+            length(max = 1000),
+          custom(function = "check_xss_vec_string"),
+    )]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub repositories: Option<Vec<String>>,
+
+    #[serde(rename = "credentials")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub credentials: Option<models::Credentials>,
+
+}
+
+
+
+impl ConnectionInput {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(url: String, auth_type: models::AuthType, discovery_mode: models::DiscoveryMode, ) -> ConnectionInput {
+        ConnectionInput {
+ url,
+ auth_type,
+ discovery_mode,
+ repositories: None,
+ credentials: None,
+        }
+    }
+}
+
+/// Converts the ConnectionInput value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for ConnectionInput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("url".to_string()),
+            Some(self.url.to_string()),
+
+            // Skipping auth_type in query parameter serialization
+
+            // Skipping discovery_mode in query parameter serialization
+
+
+            self.repositories.as_ref().map(|repositories| {
+                [
+                    "repositories".to_string(),
+                    repositories.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","),
+                ].join(",")
+            }),
+
+            // Skipping credentials in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a ConnectionInput value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for ConnectionInput {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub url: Vec<String>,
+            pub auth_type: Vec<models::AuthType>,
+            pub discovery_mode: Vec<models::DiscoveryMode>,
+            pub repositories: Vec<Vec<String>>,
+            pub credentials: Vec<models::Credentials>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing ConnectionInput".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "url" => intermediate_rep.url.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "auth_type" => intermediate_rep.auth_type.push(<models::AuthType as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "discovery_mode" => intermediate_rep.discovery_mode.push(<models::DiscoveryMode as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "repositories" => return std::result::Result::Err("Parsing a container in this style is not supported in ConnectionInput".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "credentials" => intermediate_rep.credentials.push(<models::Credentials as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing ConnectionInput".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(ConnectionInput {
+            url: intermediate_rep.url.into_iter().next().ok_or_else(|| "url missing in ConnectionInput".to_string())?,
+            auth_type: intermediate_rep.auth_type.into_iter().next().ok_or_else(|| "auth_type missing in ConnectionInput".to_string())?,
+            discovery_mode: intermediate_rep.discovery_mode.into_iter().next().ok_or_else(|| "discovery_mode missing in ConnectionInput".to_string())?,
+            repositories: intermediate_rep.repositories.into_iter().next(),
+            credentials: intermediate_rep.credentials.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<ConnectionInput> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<ConnectionInput>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<ConnectionInput>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for ConnectionInput - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ConnectionInput> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <ConnectionInput as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into ConnectionInput - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct ConnectionList {
+    #[serde(rename = "items")]
+          #[validate(nested)]
+    pub items: Vec<models::Connection>,
+
+    #[serde(rename = "page")]
+          #[validate(nested)]
+    pub page: models::Page,
+
+}
+
+
+
+impl ConnectionList {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(items: Vec<models::Connection>, page: models::Page, ) -> ConnectionList {
+        ConnectionList {
+ items,
+ page,
+        }
+    }
+}
+
+/// Converts the ConnectionList value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for ConnectionList {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping items in query parameter serialization
+
+            // Skipping page in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a ConnectionList value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for ConnectionList {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub items: Vec<Vec<models::Connection>>,
+            pub page: Vec<models::Page>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing ConnectionList".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    "items" => return std::result::Result::Err("Parsing a container in this style is not supported in ConnectionList".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "page" => intermediate_rep.page.push(<models::Page as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing ConnectionList".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(ConnectionList {
+            items: intermediate_rep.items.into_iter().next().ok_or_else(|| "items missing in ConnectionList".to_string())?,
+            page: intermediate_rep.page.into_iter().next().ok_or_else(|| "page missing in ConnectionList".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<ConnectionList> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<ConnectionList>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<ConnectionList>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for ConnectionList - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ConnectionList> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <ConnectionList as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into ConnectionList - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum ConnectionStatus {
+    #[serde(rename = "pending")]
+    Pending,
+    #[serde(rename = "ok")]
+    Ok,
+    #[serde(rename = "failing")]
+    Failing,
+}
+
+impl validator::Validate for ConnectionStatus
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for ConnectionStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            ConnectionStatus::Pending => write!(f, "pending"),
+            ConnectionStatus::Ok => write!(f, "ok"),
+            ConnectionStatus::Failing => write!(f, "failing"),
+        }
+    }
+}
+
+impl std::str::FromStr for ConnectionStatus {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "pending" => std::result::Result::Ok(ConnectionStatus::Pending),
+            "ok" => std::result::Result::Ok(ConnectionStatus::Ok),
+            "failing" => std::result::Result::Ok(ConnectionStatus::Failing),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
+
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct ConnectionTestResult {
+    #[serde(rename = "ok")]
+    pub ok: bool,
+
+    #[serde(rename = "code")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub code: Option<models::FailureCode>,
+
+    /// The registry's own words, for the details line; the UI words come from `code`.
+    #[serde(rename = "message")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub message: Option<String>,
+
+    /// True when the registry answers `/v2/_catalog`.
+    #[serde(rename = "catalog")]
+    pub catalog: bool,
+
+    #[serde(rename = "suggested_mode")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub suggested_mode: Option<models::DiscoveryMode>,
+
+}
+
+
+
+impl ConnectionTestResult {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(ok: bool, catalog: bool, ) -> ConnectionTestResult {
+        ConnectionTestResult {
+ ok,
+ code: None,
+ message: None,
+ catalog,
+ suggested_mode: None,
+        }
+    }
+}
+
+/// Converts the ConnectionTestResult value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for ConnectionTestResult {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("ok".to_string()),
+            Some(self.ok.to_string()),
+
+            // Skipping code in query parameter serialization
+
+
+            self.message.as_ref().map(|message| {
+                [
+                    "message".to_string(),
+                    message.to_string(),
+                ].join(",")
+            }),
+
+
+            Some("catalog".to_string()),
+            Some(self.catalog.to_string()),
+
+            // Skipping suggested_mode in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a ConnectionTestResult value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for ConnectionTestResult {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub ok: Vec<bool>,
+            pub code: Vec<models::FailureCode>,
+            pub message: Vec<String>,
+            pub catalog: Vec<bool>,
+            pub suggested_mode: Vec<models::DiscoveryMode>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing ConnectionTestResult".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "ok" => intermediate_rep.ok.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "code" => intermediate_rep.code.push(<models::FailureCode as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "message" => intermediate_rep.message.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "catalog" => intermediate_rep.catalog.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "suggested_mode" => intermediate_rep.suggested_mode.push(<models::DiscoveryMode as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing ConnectionTestResult".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(ConnectionTestResult {
+            ok: intermediate_rep.ok.into_iter().next().ok_or_else(|| "ok missing in ConnectionTestResult".to_string())?,
+            code: intermediate_rep.code.into_iter().next(),
+            message: intermediate_rep.message.into_iter().next(),
+            catalog: intermediate_rep.catalog.into_iter().next().ok_or_else(|| "catalog missing in ConnectionTestResult".to_string())?,
+            suggested_mode: intermediate_rep.suggested_mode.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<ConnectionTestResult> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<ConnectionTestResult>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<ConnectionTestResult>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for ConnectionTestResult - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ConnectionTestResult> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <ConnectionTestResult as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into ConnectionTestResult - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// Read-only registry credentials; write-only, never in an answer. `basic`: `username` and `password`; `aws`: `access_key_id` and `secret_access_key`; `google`: `service_account_key` (JSON).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct Credentials {
+    #[serde(rename = "username")]
+    #[validate(
+            length(max = 256),
+          custom(function = "check_xss_string"),
+    )]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub username: Option<String>,
+
+    #[serde(rename = "password")]
+    #[validate(
+            length(max = 4096),
+          custom(function = "check_xss_string"),
+    )]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub password: Option<String>,
+
+    #[serde(rename = "access_key_id")]
+    #[validate(
+            length(max = 128),
+          custom(function = "check_xss_string"),
+    )]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub access_key_id: Option<String>,
+
+    #[serde(rename = "secret_access_key")]
+    #[validate(
+            length(max = 256),
+          custom(function = "check_xss_string"),
+    )]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub secret_access_key: Option<String>,
+
+    #[serde(rename = "service_account_key")]
+    #[validate(
+            length(max = 16384),
+          custom(function = "check_xss_string"),
+    )]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub service_account_key: Option<String>,
+
+}
+
+
+
+impl Credentials {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new() -> Credentials {
+        Credentials {
+ username: None,
+ password: None,
+ access_key_id: None,
+ secret_access_key: None,
+ service_account_key: None,
+        }
+    }
+}
+
+/// Converts the Credentials value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for Credentials {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            self.username.as_ref().map(|username| {
+                [
+                    "username".to_string(),
+                    username.to_string(),
+                ].join(",")
+            }),
+
+
+            self.password.as_ref().map(|password| {
+                [
+                    "password".to_string(),
+                    password.to_string(),
+                ].join(",")
+            }),
+
+
+            self.access_key_id.as_ref().map(|access_key_id| {
+                [
+                    "access_key_id".to_string(),
+                    access_key_id.to_string(),
+                ].join(",")
+            }),
+
+
+            self.secret_access_key.as_ref().map(|secret_access_key| {
+                [
+                    "secret_access_key".to_string(),
+                    secret_access_key.to_string(),
+                ].join(",")
+            }),
+
+
+            self.service_account_key.as_ref().map(|service_account_key| {
+                [
+                    "service_account_key".to_string(),
+                    service_account_key.to_string(),
+                ].join(",")
+            }),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a Credentials value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for Credentials {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub username: Vec<String>,
+            pub password: Vec<String>,
+            pub access_key_id: Vec<String>,
+            pub secret_access_key: Vec<String>,
+            pub service_account_key: Vec<String>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing Credentials".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "username" => intermediate_rep.username.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "password" => intermediate_rep.password.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "access_key_id" => intermediate_rep.access_key_id.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "secret_access_key" => intermediate_rep.secret_access_key.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "service_account_key" => intermediate_rep.service_account_key.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing Credentials".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(Credentials {
+            username: intermediate_rep.username.into_iter().next(),
+            password: intermediate_rep.password.into_iter().next(),
+            access_key_id: intermediate_rep.access_key_id.into_iter().next(),
+            secret_access_key: intermediate_rep.secret_access_key.into_iter().next(),
+            service_account_key: intermediate_rep.service_account_key.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<Credentials> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<Credentials>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<Credentials>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for Credentials - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Credentials> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <Credentials as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into Credentials - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// How enumeration finds repositories; `provider` needs an ECR, Artifact Registry or Docker Hub URL.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum DiscoveryMode {
+    #[serde(rename = "catalog")]
+    Catalog,
+    #[serde(rename = "provider")]
+    Provider,
+    #[serde(rename = "repository_list")]
+    RepositoryList,
+}
+
+impl validator::Validate for DiscoveryMode
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for DiscoveryMode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            DiscoveryMode::Catalog => write!(f, "catalog"),
+            DiscoveryMode::Provider => write!(f, "provider"),
+            DiscoveryMode::RepositoryList => write!(f, "repository_list"),
+        }
+    }
+}
+
+impl std::str::FromStr for DiscoveryMode {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "catalog" => std::result::Result::Ok(DiscoveryMode::Catalog),
+            "provider" => std::result::Result::Ok(DiscoveryMode::Provider),
+            "repository_list" => std::result::Result::Ok(DiscoveryMode::RepositoryList),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
 
 
 /// The error envelope of every failed request.
@@ -926,6 +2177,70 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<EvidenceVeri
     }
 }
 
+
+
+/// Why a test or an enumeration failed; the UI maps each code to its own words.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum FailureCode {
+    #[serde(rename = "unreachable")]
+    Unreachable,
+    #[serde(rename = "unauthorized")]
+    Unauthorized,
+    #[serde(rename = "no_catalog")]
+    NoCatalog,
+    #[serde(rename = "not_found")]
+    NotFound,
+    #[serde(rename = "provider_error")]
+    ProviderError,
+    #[serde(rename = "credentials_unreadable")]
+    CredentialsUnreadable,
+    #[serde(rename = "invalid_response")]
+    InvalidResponse,
+}
+
+impl validator::Validate for FailureCode
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for FailureCode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            FailureCode::Unreachable => write!(f, "unreachable"),
+            FailureCode::Unauthorized => write!(f, "unauthorized"),
+            FailureCode::NoCatalog => write!(f, "no_catalog"),
+            FailureCode::NotFound => write!(f, "not_found"),
+            FailureCode::ProviderError => write!(f, "provider_error"),
+            FailureCode::CredentialsUnreadable => write!(f, "credentials_unreadable"),
+            FailureCode::InvalidResponse => write!(f, "invalid_response"),
+        }
+    }
+}
+
+impl std::str::FromStr for FailureCode {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "unreachable" => std::result::Result::Ok(FailureCode::Unreachable),
+            "unauthorized" => std::result::Result::Ok(FailureCode::Unauthorized),
+            "no_catalog" => std::result::Result::Ok(FailureCode::NoCatalog),
+            "not_found" => std::result::Result::Ok(FailureCode::NotFound),
+            "provider_error" => std::result::Result::Ok(FailureCode::ProviderError),
+            "credentials_unreadable" => std::result::Result::Ok(FailureCode::CredentialsUnreadable),
+            "invalid_response" => std::result::Result::Ok(FailureCode::InvalidResponse),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
 
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
@@ -1654,6 +2969,141 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<OidcRoleMapp
 
 
 
+/// The cursor page of a list; `next_cursor` is absent on the last page.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct Page {
+    #[serde(rename = "next_cursor")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub next_cursor: Option<String>,
+
+    /// All items of the list, on every page.
+    #[serde(rename = "total")]
+    pub total: i64,
+
+}
+
+
+
+impl Page {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(total: i64, ) -> Page {
+        Page {
+ next_cursor: None,
+ total,
+        }
+    }
+}
+
+/// Converts the Page value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for Page {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            self.next_cursor.as_ref().map(|next_cursor| {
+                [
+                    "next_cursor".to_string(),
+                    next_cursor.to_string(),
+                ].join(",")
+            }),
+
+
+            Some("total".to_string()),
+            Some(self.total.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a Page value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for Page {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub next_cursor: Vec<String>,
+            pub total: Vec<i64>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing Page".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "next_cursor" => intermediate_rep.next_cursor.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "total" => intermediate_rep.total.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing Page".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(Page {
+            next_cursor: intermediate_rep.next_cursor.into_iter().next(),
+            total: intermediate_rep.total.into_iter().next().ok_or_else(|| "total missing in Page".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<Page> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<Page>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<Page>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for Page - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Page> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <Page as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into Page - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
 /// The per-user preferences; each user reads and writes only their own.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
@@ -1780,6 +3230,54 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Preferences>
     }
 }
 
+
+
+/// The registry provider that the URL host names.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum Provider {
+    #[serde(rename = "ecr")]
+    Ecr,
+    #[serde(rename = "artifact_registry")]
+    ArtifactRegistry,
+    #[serde(rename = "docker_hub")]
+    DockerHub,
+}
+
+impl validator::Validate for Provider
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for Provider {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            Provider::Ecr => write!(f, "ecr"),
+            Provider::ArtifactRegistry => write!(f, "artifact_registry"),
+            Provider::DockerHub => write!(f, "docker_hub"),
+        }
+    }
+}
+
+impl std::str::FromStr for Provider {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "ecr" => std::result::Result::Ok(Provider::Ecr),
+            "artifact_registry" => std::result::Result::Ok(Provider::ArtifactRegistry),
+            "docker_hub" => std::result::Result::Ok(Provider::DockerHub),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
 
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]

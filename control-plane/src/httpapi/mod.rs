@@ -1,14 +1,13 @@
 //! HTTP entrypoint: mounts the generated API routes and serves the web app from the same origin.
 
-use std::{net::SocketAddr, path::Path, sync::Arc};
+use std::{path::Path, sync::Arc};
 
 use armoury_httpapi::{apis::ErrorHandler, models};
 use async_trait::async_trait;
 use axum::{
     Json, Router,
     body::HttpBody,
-    extract::{ConnectInfo, FromRequestParts, Request, State},
-    middleware::{self, Next},
+    middleware,
     response::{IntoResponse, Response},
     routing::any,
 };
@@ -16,29 +15,23 @@ use axum_extra::extract::CookieJar;
 use headers::Host;
 use http::{
     HeaderValue, Method, StatusCode,
-    header::{ALLOW, CACHE_CONTROL, CONTENT_TYPE, SET_COOKIE},
+    header::{ALLOW, CACHE_CONTROL, CONTENT_TYPE},
 };
 use tower_http::services::{ServeDir, ServeFile};
-use tracing::Instrument;
 
 use crate::{
     auth::{
-        self, Auth,
+        Auth,
+        middleware::{
+            oidc_callback_clears_the_flow_cookie, sign_out_clears_the_cookie, track_peer_address,
+        },
         rbac::{self, Policies, Rbac, RoleSettings},
     },
     evidence,
     health::{Readiness, Storage},
+    inventory::Inventory,
     preferences,
 };
-
-/// The password sign-in (`createSession`); it and the OIDC start count against the address limit.
-const SIGN_IN_PATH: &str = "/api/v1/sessions";
-/// The OIDC sign-in start (`startOidcSignIn`).
-const OIDC_AUTHORIZE_PATH: &str = "/api/v1/auth/oidc/authorize";
-/// The OIDC sign-in end (`finishOidcSignIn`).
-const OIDC_CALLBACK_PATH: &str = "/api/v1/auth/oidc/callback";
-/// The sign-out operation (`deleteCurrentSession`).
-const SIGN_OUT_PATH: &str = "/api/v1/sessions/current";
 
 /// Implements the API traits generated from `api/openapi.yaml`; each capability module holds
 /// the handlers of its own operations.
@@ -50,6 +43,9 @@ pub struct Api {
     pub preferences: preferences::Store,
     pub ledger: evidence::Ledger,
     pub storage: Storage,
+    pub inventory: Inventory,
+    /// Inserts jobs; the client that works them runs beside the server.
+    pub queue: riverqueue::Client,
 }
 
 #[async_trait]
@@ -66,7 +62,7 @@ impl ErrorHandler for Api {
     }
 }
 
-fn internal_error() -> Response {
+pub fn internal_error() -> Response {
     envelope(
         StatusCode::INTERNAL_SERVER_ERROR,
         "internal",
@@ -172,64 +168,6 @@ async fn error_envelopes(response: Response) -> Response {
         replaced.headers_mut().insert(ALLOW, allow);
     }
     replaced
-}
-
-/// A sign-out that cannot check its session (401, also on a store error) still removes the cookie.
-async fn sign_out_clears_the_cookie(request: Request, next: Next) -> Response {
-    let sign_out = request.method() == Method::DELETE && request.uri().path() == SIGN_OUT_PATH;
-    let response = next.run(request).await;
-    if sign_out && response.status() == StatusCode::UNAUTHORIZED {
-        return ([(SET_COOKIE, auth::clear_cookie())], response).into_response();
-    }
-    response
-}
-
-/// Every answer of an OIDC callback ends its flow; with OIDC off (404) there is no flow to end.
-async fn oidc_callback_clears_the_flow_cookie(request: Request, next: Next) -> Response {
-    let callback = request.uri().path() == OIDC_CALLBACK_PATH;
-    let mut response = next.run(request).await;
-    if callback && response.status() != StatusCode::NOT_FOUND {
-        match HeaderValue::from_str(&auth::clear_flow_cookie()) {
-            Ok(clear) => {
-                response.headers_mut().append(SET_COOKIE, clear);
-            }
-            Err(error) => tracing::error!(%error, "the flow cookie cannot be cleared"),
-        }
-    }
-    response
-}
-
-/// Puts the TCP peer address in the log span of every API request and counts each sign-in attempt
-/// against it; `X-Forwarded-For` and `Forwarded` are ignored, so a proxy's clients share one address.
-async fn track_peer_address(State(auth): State<Auth>, request: Request, next: Next) -> Response {
-    let path = request.uri().path();
-    // With OIDC off the start answers 404 and must not use up the budget of the password sign-in.
-    let oidc_start = auth.oidc_enabled()
-        && matches!(*request.method(), Method::GET | Method::HEAD)
-        && path == OIDC_AUTHORIZE_PATH;
-    let sign_in = (request.method() == Method::POST && path == SIGN_IN_PATH) || oidc_start;
-    let (mut parts, body) = request.into_parts();
-    let peer = ConnectInfo::<SocketAddr>::from_request_parts(&mut parts, &()).await;
-    let request = Request::from_parts(parts, body);
-    let Ok(ConnectInfo(peer)) = peer else {
-        tracing::error!(
-            "the API request has no peer address; the server is not serving with ConnectInfo"
-        );
-        return internal_error();
-    };
-    // An IPv4 client of a dual-stack listener has the same bucket as on an IPv4 listener.
-    let address = peer.ip().to_canonical();
-    if sign_in && !auth.admit_address(address) {
-        tracing::warn!(%address, outcome = "too_many_attempts", "sign-in refused: the address limit is reached");
-        return envelope(
-            StatusCode::TOO_MANY_REQUESTS,
-            "too_many_attempts",
-            auth::TOO_MANY_ATTEMPTS,
-        );
-    }
-    next.run(request)
-        .instrument(tracing::info_span!("api", %address))
-        .await
 }
 
 #[cfg(test)]

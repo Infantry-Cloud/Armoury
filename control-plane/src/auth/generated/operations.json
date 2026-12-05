@@ -115,5 +115,50 @@
     "public": true,
     "role_setting": null,
     "ci_token": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/connections",
+    "operation_id": "listConnections",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/connections",
+    "operation_id": "createConnection",
+    "role": "admin",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/connections/test",
+    "operation_id": "testConnection",
+    "role": "admin",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/connections/{id}",
+    "operation_id": "updateConnection",
+    "role": "admin",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/connections/{id}",
+    "operation_id": "deleteConnection",
+    "role": "admin",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
   }
 ]

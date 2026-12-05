@@ -1,16 +1,21 @@
 //! Story 2.1 coverage tests (`test-db` step; AC 4, AC 6): every table has history or a
-//! "not evidence" marker, and no credential reaches the ledger or a history table.
+//! "not evidence" marker, and no credential of a real connection reaches the ledger or history.
 
 mod blackbox;
 
 use blackbox::{
     TestResult,
+    connections::{CONNECTIONS, basic, body},
     database::Store,
-    evidence::{Entry, FIXTURE_HISTORY, LEDGER, append, fixture_table},
+    evidence::{Entry, LEDGER, append},
+    registry_stub::{Auth, RegistryStub, digest},
     secret,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, PgConnection, PgPool, query, query_scalar, raw_sql};
+
+/// The history table of the first real connection type (Story 2.2).
+const CONNECTIONS_HISTORY: &str = "inventory.connections_history";
 
 /// Application tables: not a partition, not a system schema, not a member of an extension.
 const TABLES: &str = "SELECT c.oid, c.relnamespace, c.relname, c.relkind, \
@@ -67,6 +72,8 @@ async fn every_table_has_history_or_a_not_evidence_marker(superuser: PgPool) -> 
         "public.sessions",
         "public.user_preferences",
         "public._sqlx_migrations",
+        "inventory.connection_credentials",
+        "inventory.enumeration_progress",
         "river.river_job",
         "river.river_migration",
         "armoury._ag_label_vertex",
@@ -134,7 +141,7 @@ async fn evidence_holding(sql: &mut PgConnection, value: &str) -> TestResult<Vec
          AND (name = 'evidence.ledger' OR relname LIKE '%\\_history') ORDER BY name",
     )
     .await?;
-    for searched in [LEDGER, FIXTURE_HISTORY] {
+    for searched in [LEDGER, CONNECTIONS_HISTORY, "inventory.artifacts_history"] {
         assert!(
             tables.iter().any(|name| name == searched),
             "the search reads {searched}: {tables:?}"
@@ -160,50 +167,46 @@ async fn evidence_holding(sql: &mut PgConnection, value: &str) -> TestResult<Vec
 #[sqlx::test(migrations = false)]
 async fn no_credential_reaches_ledger_or_history(superuser: PgPool) -> TestResult {
     let store = Store::create(&superuser, "secrets").await?;
-    fixture_table(&store.database).await?;
-    // A fixture connection type: its row is evidence, its credential is operational data.
-    let script = format!(
-        "CREATE TABLE fixture.connection_credential (connection_id int PRIMARY KEY, credential text NOT NULL); \
-         COMMENT ON TABLE fixture.connection_credential IS 'Connection credentials: operational, not evidence.'; \
-         GRANT SELECT, INSERT, UPDATE, DELETE ON fixture.connection_credential TO \"{}\";",
-        store.database.app
-    );
-    raw_sql(AssertSqlSafe(script))
-        .execute(&mut store.database.owner().await?)
-        .await?;
-    let mut app = store.database.application().await?;
-    let mut sql = store.sql().await?;
+    let server = store.settings.serve()?;
+    let admin = store.session_for("admin").await?;
     let (first, rotated) = (secret(), secret());
+    let registry = RegistryStub::start(Auth::Basic, "reader", &first)?;
+    registry.repository("team/app", &[("1", digest('a'))]);
 
-    // The connection is made, changed, has its credential rotated, and is removed.
-    query("INSERT INTO fixture.connection (id, name, endpoint) VALUES (1, 'registry', 'https://registry.example')")
-        .execute(&mut app)
-        .await?;
-    query("INSERT INTO fixture.connection_credential (connection_id, credential) VALUES (1, $1)")
-        .bind(&first)
-        .execute(&mut app)
-        .await?;
-    let created = json!({"id": 1, "name": "registry", "endpoint": "https://registry.example"});
-    for (entry_type, payload) in [
-        ("connection.created", created),
-        ("connection.credential_rotated", json!({"id": 1})),
-    ] {
-        let entry = Entry {
-            entry_type,
-            ..Entry::fact("connection:1", payload)
-        };
-        append(&mut app, &entry).await?;
-    }
-    query("UPDATE fixture.connection_credential SET credential = $1 WHERE connection_id = 1")
-        .bind(&rotated)
-        .execute(&mut app)
-        .await?;
-    query("UPDATE fixture.connection SET endpoint = 'https://mirror.example' WHERE id = 1")
-        .execute(&mut app)
-        .await?;
-    query("DELETE FROM fixture.connection WHERE id = 1")
-        .execute(&mut app)
-        .await?;
+    // A real connection is made, enumerated, given new credentials, changed and deleted (DW-74).
+    let saved = body(
+        &registry.url(),
+        "basic",
+        "catalog",
+        &[],
+        basic("reader", &first),
+    );
+    let id = server.create_connection(&admin, &saved)?;
+    server.wait_for_status(&admin, &id, "ok")?;
+    let path = format!("{CONNECTIONS}/{id}");
+    let response = server.json_call(&admin, "PUT", &path, &saved)?;
+    assert_eq!(response.status, 200, "{}", response.body);
+    server.wait_for_status(&admin, &id, "ok")?;
+    registry.set_password(&rotated);
+    let changed = body(
+        &registry.url(),
+        "basic",
+        "repository_list",
+        &["team/app"],
+        basic("reader", &rotated),
+    );
+    let response = server.json_call(&admin, "PUT", &path, &changed)?;
+    assert_eq!(response.status, 200, "{}", response.body);
+    server.wait_for_status(&admin, &id, "ok")?;
+    let response = server.json_call(&admin, "DELETE", &path, &Value::Null)?;
+    assert_eq!(response.status, 204, "{}", response.body);
+
+    let mut sql = store.sql().await?;
+    let kept: Vec<Option<String>> =
+        query_scalar("SELECT connection_id::text FROM inventory.artifacts")
+            .fetch_all(&mut sql)
+            .await?;
+    assert_eq!(kept, [None], "the artifact stays, without its connection");
     for credential in [&first, &rotated] {
         assert_eq!(
             evidence_holding(&mut sql, credential).await?,
@@ -211,25 +214,42 @@ async fn no_credential_reaches_ledger_or_history(superuser: PgPool) -> TestResul
             "a credential is in the ledger or in history"
         );
     }
+    let entries: Vec<String> = query_scalar("SELECT entry_type FROM evidence.ledger ORDER BY seq")
+        .fetch_all(&mut sql)
+        .await?;
+    for entry_type in [
+        "connection.created",
+        "connection.updated",
+        "artifact.discovered",
+        "connection.deleted",
+    ] {
+        assert!(
+            entries.iter().any(|entry| entry == entry_type),
+            "{entry_type} in {entries:?}"
+        );
+    }
 
     // Control: the search finds a secret that an evidence row or an entry does hold.
     let planted = secret();
-    let endpoint = format!("https://user:{planted}@registry.example");
-    query("INSERT INTO fixture.connection (id, name, endpoint) VALUES (2, 'leaky', $1)")
-        .bind(&endpoint)
-        .execute(&mut app)
-        .await?;
-    query("UPDATE fixture.connection SET endpoint = 'https://clean.example' WHERE id = 2")
+    let mut app = store.database.application().await?;
+    query(
+        "INSERT INTO inventory.connections (id, url, auth_type, discovery_mode, created_by) \
+         VALUES ('00000000-0000-7000-8000-000000000002', $1, 'anonymous', 'catalog', 'test')",
+    )
+    .bind(format!("https://user:{planted}@registry.example"))
+    .execute(&mut app)
+    .await?;
+    query("UPDATE inventory.connections SET url = 'https://clean.example' WHERE id = '00000000-0000-7000-8000-000000000002'")
         .execute(&mut app)
         .await?;
     append(
         &mut app,
-        &Entry::fact("connection:2", json!({"endpoint": endpoint})),
+        &Entry::fact("connection:2", json!({ "secret": planted })),
     )
     .await?;
     assert_eq!(
         evidence_holding(&mut sql, &planted).await?,
-        [LEDGER, FIXTURE_HISTORY]
+        [LEDGER, CONNECTIONS_HISTORY]
     );
     Ok(())
 }

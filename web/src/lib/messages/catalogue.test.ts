@@ -87,11 +87,15 @@ function glossaryTerms(declaration: ts.VariableDeclaration): ts.Node[] {
 	return terms;
 }
 
-/** Every string and template fragment in catalogue.ts, except the glossary's technical terms (kept verbatim, as exports use them). */
+/** Every string and template fragment of the catalogue files, except the glossary's technical terms (kept verbatim, as exports use them). */
 function catalogueStrings(): string[] {
-	const path = new URL('./catalogue.ts', import.meta.url);
+	return ['catalogue.ts', 'connections.ts'].flatMap(fileStrings);
+}
+
+function fileStrings(file: string): string[] {
+	const path = new URL(`./${file}`, import.meta.url);
 	const source = ts.createSourceFile(
-		'catalogue.ts',
+		file,
 		readFileSync(path, 'utf8'),
 		ts.ScriptTarget.Latest,
 		true
@@ -118,6 +122,7 @@ function catalogueStrings(): string[] {
 test('no catalogue string holds a retired label or an American spelling', () => {
 	const strings = catalogueStrings();
 	expect(strings).toContain('Sign-out did not work. Try again.');
+	expect(strings).toContain('Registry catalogue');
 	expect(strings.flatMap((text) => problems(text).map((problem) => `${text}: ${problem}`))).toEqual(
 		[]
 	);

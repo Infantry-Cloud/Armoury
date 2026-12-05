@@ -2,7 +2,8 @@
 title: 'Story 2.2: Connect a container registry and enumerate its images'
 type: 'feature'
 created: '2026-12-05'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: '3475ecefb446d3eeeb5c38a970d96b8547b3b05d'
 route: 'dispatch'
 risk: 'normal'
 review_loop_iteration: 0
@@ -80,17 +81,17 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `control-plane/migrations/0009_inventory.sql`, `postgres/migrate.rs` -- schema `inventory`: `connections` (id, url, auth_type, discovery_mode, provider, repositories, created_by, status `pending`/`ok`/`failing`, last_success_at, last_error_code, last_error_message, last_error_at, next_retry_at), `connection_credentials` (connection_id PK/FK cascade, key_id, wrapped_key, ciphertext), `enumeration_progress` (connection_id, cursor), `artifacts` (UUIDv7 id, connection_id FK set null, `artifact_type` `image`, repository, digest `sha256:<64 hex>`, tags, discovered_at, unique (connection_id, repository, digest)); history and markers; grants -- AC 1, 3, 4
-- [ ] T2 new `control-plane/src/keyring/mod.rs` -- `MasterKeys::from_env`, `seal(id, plaintext)`, `open(id, sealed)`, `rewrap_previous(pool)`; redacted `Debug`; unit tests -- AC 1
-- [ ] T3 new `control-plane/src/inventory/{mod.rs,store.rs,api.rs}` -- `thiserror` enum, connection store (one transaction: row, sealed credential, `connection.created`/`updated`/`deleted` ledger entry without secrets, unique River job), `impl Connections for Api`, validation (http/https URL, OCI repository names, at most 1,000 entries) -- AC 1, 2, 3, 5
-- [ ] T4 new `control-plane/src/inventory/{registry.rs,providers/{mod.rs,ecr.rs,artifact_registry.rs,docker_hub.rs}}` -- catalog via `reqwest` (token exchange, `n`/`last`, `Link`), tags and digests via `oci-client`, provider listing (ECR `DescribeRepositories` with SigV4 and `GetAuthorizationToken`; Artifact Registry `packages.list` with a JWT grant signed by `aws-lc-rs` RSA; Docker Hub `namespaces/{ns}/repositories`), `test_connection` with the `no_catalog` advice; failure → code mapping -- AC 2, 4
-- [ ] T5 new `control-plane/src/inventory/enumerate.rs` -- River `Worker`: one page per transaction (artifacts upsert, `artifact.discovered` per new artifact, cursor), `Snooze` after a 5 min budget, job timeout 15 min, `max_attempts` `i32::MAX`, `next_retry` = min(1 min × 2^(n−1), 1 h) where n counts the job's failures; on failure write status, error and `next_retry_at`; on finish `ok`, `last_success_at`, cursor cleared -- AC 3, 4
-- [ ] T6 `control-plane/src/main.rs` -- keyring from env and re-wrap at start, River client and worker, provider endpoints, `Api` fields -- AC 1, 3
-- [ ] T7 `api/openapi.yaml` + `mise run gen:api` -- `GET/POST /api/v1/connections`, `POST /api/v1/connections/test`, `PUT/DELETE /api/v1/connections/{id}`; `Connection` (no credential field; status, `last_success_at`, `last_error {code, message, at}`, `next_retry_at`, `images_found`), `ConnectionInput` (credentials write-only; omitted on PUT keeps the stored ones), `ConnectionTestResult {ok, code, message, catalog, suggested_mode}` -- AC 1, 2, 4, 5
-- [ ] T8 `charts/armoury/` -- master key Secret template, `global.credentials.existingSecret`, `secretEnv`, README (generation, GitOps needs `existingSecret`, rotation steps) -- AC 1
-- [ ] T9 `web/src/routes/(app)/settings/connections/{+page.svelte,connections.ts,ConnectionForm.svelte}`, `routes/(app)/+page.svelte`, catalogue -- list with status words, error, last success, next retry and images found (refetch every 10 s while one is `pending` or `failing`); admin only: Add, Edit, Delete (inline confirm), auth fields per type, discovery mode (catalog default), repository list, Test connection, Save; inline errors -- AC 1, 2, 4, 5
-- [ ] T10 DW-57: move the auth paths and middlewares from `httpapi/mod.rs` into `auth/`, no behaviour change -- housekeeping
-- [ ] T11 tests (see AC-to-test), `AGENTS.md` layout (`inventory/`, `keyring/`), `deferred-work.md`
+- [x] T1 `control-plane/migrations/0009_inventory.sql`, `postgres/migrate.rs` -- schema `inventory`: `connections` (id, url, auth_type, discovery_mode, provider, repositories, created_by, status `pending`/`ok`/`failing`, last_success_at, last_error_code, last_error_message, last_error_at, next_retry_at), `connection_credentials` (connection_id PK/FK cascade, key_id, wrapped_key, ciphertext), `enumeration_progress` (connection_id, cursor), `artifacts` (UUIDv7 id, connection_id FK set null, `artifact_type` `image`, repository, digest `sha256:<64 hex>`, tags, discovered_at, unique (connection_id, repository, digest)); history and markers; grants -- AC 1, 3, 4
+- [x] T2 new `control-plane/src/keyring/mod.rs` -- `MasterKeys::from_env`, `seal(id, plaintext)`, `open(id, sealed)`, `rewrap_previous(pool)`; redacted `Debug`; unit tests -- AC 1
+- [x] T3 new `control-plane/src/inventory/{mod.rs,store.rs,api.rs}` -- `thiserror` enum, connection store (one transaction: row, sealed credential, `connection.created`/`updated`/`deleted` ledger entry without secrets, unique River job), `impl Connections for Api`, validation (http/https URL, OCI repository names, at most 1,000 entries) -- AC 1, 2, 3, 5
+- [x] T4 new `control-plane/src/inventory/{registry.rs,providers/{mod.rs,ecr.rs,artifact_registry.rs,docker_hub.rs}}` -- catalog via `reqwest` (token exchange, `n`/`last`, `Link`), tags and digests via `oci-client`, provider listing (ECR `DescribeRepositories` with SigV4 and `GetAuthorizationToken`; Artifact Registry `packages.list` with a JWT grant signed by `aws-lc-rs` RSA; Docker Hub `namespaces/{ns}/repositories`), `test_connection` with the `no_catalog` advice; failure → code mapping -- AC 2, 4
+- [x] T5 new `control-plane/src/inventory/enumerate.rs` -- River `Worker`: one page per transaction (artifacts upsert, `artifact.discovered` per new artifact, cursor), `Snooze` after a 5 min budget, job timeout 15 min, `max_attempts` `i32::MAX`, `next_retry` = min(1 min × 2^(n−1), 1 h) where n counts the job's failures; on failure write status, error and `next_retry_at`; on finish `ok`, `last_success_at`, cursor cleared -- AC 3, 4
+- [x] T6 `control-plane/src/main.rs` -- keyring from env and re-wrap at start, River client and worker, provider endpoints, `Api` fields -- AC 1, 3
+- [x] T7 `api/openapi.yaml` + `mise run gen:api` -- `GET/POST /api/v1/connections`, `POST /api/v1/connections/test`, `PUT/DELETE /api/v1/connections/{id}`; `Connection` (no credential field; status, `last_success_at`, `last_error {code, message, at}`, `next_retry_at`, `images_found`), `ConnectionInput` (credentials write-only; omitted on PUT keeps the stored ones), `ConnectionTestResult {ok, code, message, catalog, suggested_mode}` -- AC 1, 2, 4, 5
+- [x] T8 `charts/armoury/` -- master key Secret template, `global.credentials.existingSecret`, `secretEnv`, README (generation, GitOps needs `existingSecret`, rotation steps) -- AC 1
+- [x] T9 `web/src/routes/(app)/settings/connections/{+page.svelte,connections.ts,ConnectionForm.svelte}`, `routes/(app)/+page.svelte`, catalogue -- list with status words, error, last success, next retry and images found (refetch every 10 s while one is `pending` or `failing`); admin only: Add, Edit, Delete (inline confirm), auth fields per type, discovery mode (catalog default), repository list, Test connection, Save; inline errors -- AC 1, 2, 4, 5
+- [x] T10 DW-57: move the auth paths and middlewares from `httpapi/mod.rs` into `auth/`, no behaviour change -- housekeeping
+- [x] T11 tests (see AC-to-test), `AGENTS.md` layout (`inventory/`, `keyring/`), `deferred-work.md`
 
 **Deferred work this story owns or touches:** DW-42 (T11 `roles.rs`), DW-57 (T10), DW-64 (codes → catalogue, T9), DW-74 (T11), DW-77 (T1: no generated column, not partitioned).
 
@@ -106,13 +107,18 @@ context:
 
 | AC | Planned test (`path::name`) | Level | Result |
 |----|-----------------------------|-------|--------|
-| 1 | `keyring/mod.rs::tests::{a_ciphertext_moved_to_another_record_fails_to_open, rotation_rewraps_every_data_key_without_loss}`; `tests/connections.rs::{a_failing_test_saves_nothing, credentials_never_reach_responses_logs_or_plaintext_columns}`; `tests/keyring_rotation.rs::start_rewraps_the_previous_key`; `tests/evidence_coverage.rs::no_credential_reaches_ledger_or_history` (real tables); `chart-credentials.test.mjs::master key Secret is kept and reaches only the control plane`; `web/e2e/connections.spec.ts::an admin tests an unreachable registry and nothing is saved` | unit, served binary, DB, chart render, e2e | |
-| 2 | `inventory/registry.rs::tests::{catalog_pages_by_link_and_last, missing_catalog_names_the_mode_to_use}`; `inventory/providers/*::tests::lists_repositories_across_pages` (stub servers); `tests/connections.rs::each_discovery_mode_finds_its_repositories` | unit, served binary | |
-| 3 | `tests/enumeration.rs::{save_enqueues_in_the_same_transaction, digests_become_artifacts_with_one_ledger_entry_each, a_stopped_enumeration_resumes_at_its_cursor}` | DB integration with the registry stub | |
-| 4 | `inventory/enumerate.rs::tests::backoff_doubles_from_one_minute_to_one_hour`; `tests/enumeration.rs::{an_unreachable_registry_shows_error_last_success_and_next_retry, rejected_credentials_keep_retrying}`; `web/src/routes/(app)/settings/connections/*.test.ts::status shows the error, last success and next retry` | unit, DB, web unit | |
-| 5 | `tests/roles.rs::every_route_admits_its_role_and_above_and_refuses_every_other_caller` (5 new IDs); `web/src/routes/(app)/settings/connections/*.test.ts::analysts and auditors see no add, edit or delete control` | served binary, web unit | |
+| 1 | `keyring/tests.rs::{a_ciphertext_moved_to_another_record_fails_to_open, rotation_rewraps_every_data_key_without_loss}`; `tests/connections.rs::{a_failing_test_saves_nothing, credentials_never_reach_responses_logs_or_plaintext_columns, stored_credentials_go_only_to_their_registry}`; `tests/enumeration_failures.rs::a_registry_that_echoes_a_secret_leaks_nothing`; `tests/keyring_rotation.rs::start_rewraps_the_previous_key`; `tests/evidence_coverage.rs::no_credential_reaches_ledger_or_history` (real tables); `chart-credentials.test.mjs::master key Secret is kept and reaches only the control plane`; `web/e2e/connections.spec.ts::an admin tests an unreachable registry and nothing is saved` | unit, served binary, DB, chart render, e2e || pass (test-rust, test-db 71/71, chart `check`, `connections.spec.ts` on `mise run dev`) |
+| 2 | `inventory/registry/catalog/tests.rs::{catalog_pages_by_link_and_last, missing_catalog_names_the_mode_to_use}` and the refusal cases there; `inventory/providers/tests.rs::{ecr_,artifact_registry_,docker_hub_}lists_repositories_across_pages` (stub servers); `tests/connections.rs::each_discovery_mode_finds_its_repositories`; `tests/enumeration.rs::{a_prefix_of_many_pages_stops_at_its_end, a_missing_listed_repository_is_reported_after_the_others}` | unit, served binary || pass (test-rust, test-db; dev: GHCR catalog advice) |
+| 3 | `tests/enumeration.rs::{save_enqueues_in_the_same_transaction, digests_become_artifacts_with_one_ledger_entry_each, a_stopped_enumeration_resumes_at_its_cursor}`; `inventory/registry/tests.rs::tags_page_on_while_a_page_adds_a_tag` | DB integration with the registry stub, unit || pass (test-db, test-rust) |
+| 4 | `inventory/enumerate.rs::tests::backoff_doubles_from_one_minute_to_one_hour`; `tests/enumeration_failures.rs::{an_unreachable_registry_shows_error_last_success_and_next_retry, rejected_credentials_keep_retrying, editing_a_failing_connection_starts_a_fresh_job, an_edit_during_an_attempt_restarts_it_with_the_new_settings}`; `web/src/routes/(app)/settings/connections/connections.test.ts` (status rows: error, last success, next retry) | unit, DB, web unit || pass (test-rust, test-db, check:web 413/413) |
+| 5 | `tests/roles.rs::every_route_admits_its_role_and_above_and_refuses_every_other_caller` (5 new IDs); `web/src/routes/(app)/settings/connections/connections.test.ts` and `surfaces.test.ts` (no add, edit or delete control for analysts and auditors) | served binary, web unit || pass (test-db `roles.rs`, check:web) |
 
 ## Implementation Notes
+
+- Layout: `inventory/{mod,api,connections,discovery,enumerate,validate}.rs`, `inventory/registry/{mod,catalog}.rs` (split at 300 lines: tags and digests, and the catalogue with its token exchange), `inventory/providers/{mod,ecr,artifact_registry,docker_hub}.rs`, `inventory/store/{mod,row}.rs`, `keyring/mod.rs`, `auth/middleware.rs` (DW-57), `evidence::append` (the first Rust write path of the ledger).
+- Provider endpoints: `ARMOURY_TEST_ECR_URL`, `ARMOURY_TEST_ARTIFACT_REGISTRY_URL`, `ARMOURY_TEST_GOOGLE_TOKEN_URL`, `ARMOURY_TEST_DOCKER_HUB_URL` and `ARMOURY_TEST_PROVIDER_REGISTRY_URL` (tests only; `main.rs`).
+- The master key is required at `serve`; the blackbox `Settings` passes a generated one. The re-wrap runs in a start task that retries every 10 s until the database answers, so `serve` still starts while the database is down.
+- The UI copy of the connections lives in `web/src/lib/messages/connections.ts` (the catalogue would pass 300 lines); `catalogue.ts` re-exports it, and the copy guard and the copy test read both files. "Artifact Registry" is a retired word in the copy test, so the UI says "Google Cloud".
 
 ## Spec Change Log
 
@@ -121,8 +127,87 @@ context:
 - 2026-12-05 -- Unattended: the intent gaps (empty Home action, master key source, catalog client, provider detection, prefix syntax, delete semantics, air-gapped endpoints, risk) took the recommended option; recorded under Decisions.
 - 2026-12-05 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"). Risk `normal`, so no ATDD stage.
 - 2026-12-05 -- Linear: tasks T1-T11 published as INF-199 to INF-209 under INF-32 (Todo, Epic 2 milestone); INF-32 moved to In Progress; `plan --check` exit 0 before and after.
+- 2026-12-05 -- Build: `max_attempts` is 32767, not `i32::MAX`: River's column is `smallint` and riverqueue 0.5.0 clamps the insert; the last attempt snoozes instead of failing, so the job is never discarded (DW-82).
+- 2026-12-05 -- Build: catalogue paging follows the `Link` header only; a full page without `Link` ends the catalogue (a fallback on `n` read one empty page more).
+- 2026-12-05 -- Build: a catalogue request that gets a token but is still refused (401/403) is `no_catalog`, not `unauthorized` (GHCR and Docker Hub grant no catalogue scope); a refused token exchange is `unauthorized`.
+- 2026-12-05 -- Build: `tests/health_storage.rs` sums every history table, not only the fixture one, since `inventory` adds two (test corrected, not weakened).
+- 2026-12-05 -- Build: `surfaces.test.ts` compares an admin's controls with `adminControls` where they differ (Home's "Connect a registry", the Connections actions), because AC 5 makes those admin-only; the page count is 12.
+- 2026-12-05 -- Build: Home's summary says that registries are connected once one exists (`surfaces.homeConnected`), so the empty-Home line never shows beside a connection.
+- 2026-12-05 -- Verified on `mise run dev` after `mise run dev:migrate`: `readyz` 200 at schema 9; `https://ghcr.io` in repository-list mode with `stefanprodan/podinfo` reached `ok` with 143 images in about 20 s; `https://registry.invalid` answered 422 `connection_test_failed`, code `unreachable`, and saved nothing; `mise run e2e` 43 passed (with `connections.spec.ts`). The `cargo watch` output of the dev container goes to the `okteto up` terminal, so the log check for the secret rests on `credentials_never_reach_responses_logs_or_plaintext_columns`.
+- 2026-12-05 -- Checks: `mise run check` all steps passed; `mise run check:test-db` 65 of 65; `mise run check:test-tasks` 69 of 69. The Build review layers did not run in this session.
+- 2026-12-05 -- Review fixes: catalogue paging follows the registry's `rel="next"` link (path and query, stored opaquely) and, on a full page without `Link`, continues after its last name (supersedes the "Link header only" line above); `registry::tests::catalog_pages_by_link_and_last` now expects the one empty page more, and `a_stopped_enumeration_resumes_at_its_cursor` asserts the stored next link (`last=r199`) instead of a bare name (tests corrected for the new cursor form, not weakened).
+- 2026-12-05 -- Review fixes: enumeration commits after each repository (`Cursor.skip`); repositories without images coalesce to at most one commit a second, because a commit per empty name made the 250-name test catalogues outlast their 60 s wait against the remote test database. An attempt ends itself at 14 min (`unreachable`), records every failure (Armoury's own as `provider_error` with plain words), snoozes on the last attempt for every error, stops with `WorkCancelled` at shutdown, and writes nothing once an edit changed the settings (it snoozes and starts again).
+- 2026-12-05 -- Review fixes: an edit of a connection whose job waits cancels that job and inserts a fresh one in the same transaction (its first wait is 1 min again), instead of `jobs().retry` as the I/O matrix row says; a running job is left alone and yields at its next commit.
+- 2026-12-05 -- Unattended: the Build review ran on a diff without generated code, `Cargo.lock` and the Linear manifest (`/tmp/story-2-2-review.patch`, 311 kB). 57 findings triaged (Review Triage Log): 45 patched, 6 rejected, 3 deferred into DW-82 and DW-84, 1 table correction; no loopback, because each fix stays inside the frozen intent.
+- 2026-12-05 -- Unattended: the implementation subagent could not be continued (the subagent tool has no resume action), so a fresh worker applied the review patches from the triage list.
+- 2026-12-05 -- Unattended: the I/O matrix row "Edit a failing connection" names `jobs().retry`; the patch cancels the waiting job and inserts a fresh one in the same transaction, which keeps the row's outcome (the job runs now, one job per connection) and resets the backoff (row 29). The frozen block is unchanged.
+- 2026-12-05 -- Build, dev check fixes (rows 56, 57): an anonymous caller refused the catalog scope gets `no_catalog` with the mode advice; a listed name that answers 401 is reported after the other names, like a 404.
+- 2026-12-05 -- Verification after the review patches: `mise run check` all steps passed (twice; the second run after the dev-check fixes); `mise run check:test-db` 71/71 (twice, the second on the final code); `mise run check:test-tasks` 69/69; `check:web` 413/413 (in `check`). Dev environment: `readyz` 200 at schema 9; the Pod binary was newer than every source file; anonymous Test connection of `https://ghcr.io` in catalog mode gave `no_catalog` with `suggested_mode` `repository_list`; a PUT to `https://registry.invalid` gave 422 `unreachable` and saved nothing; a listed missing GHCR name gave `failing`, `not_found` after `stefanprodan/podinfo` (143 images kept); the edit back cancelled the waiting job, and a fresh job ended `ok`; `mise run e2e` 43/43 with `connections.spec.ts`. Not run: `check:codeql` and `ci:e2e` (close stage). Status `done` (Build complete); the close stage runs next.
+- 2026-12-05 -- Linear: INF-32 and its tasks INF-199 to INF-209 moved from In Progress (story) and Todo (tasks) to In Review, each with an activity note (story comment `2e3b52c8`, marker `in-review:snknqluu`); `plan --check` exit 0 before and after.
 
 ## Review Triage Log
+
+Review iteration 1 (2026-12-05, model `anthropic/claude-fable-5-2`). Layers: blind (B), edge case (E), verification gap (V), acceptance (A). Groups: G1 stored credentials to a new host; G2 unrecorded failures and the page that outlasts the job timeout; G3 shutdown strands the running job; G4 catalogue paging; G5 tag paging; G6 secret scrub; G7 token realm; G8 rotation log; G9 air-gap README; G10 missing listed repository; G11 stale cursor after an edit; G12 server message in the UI; G13 transaction test; G14 test URLs in production; G15 provider 400 refusals; G16 catalogue refusals and their tests; G17 edit of a failing job keeps its attempt count; G18 small UI defects; G19 missing test assertions; G20 `credentials_unreadable` status.
+
+| # | Finding | Verdict | Evidence | Route |
+|---|---------|---------|----------|-------|
+| 1 | B: stored credentials follow a changed URL | medium | `connections.rs` `Supplied::Keep` compared only `auth_type`; PUT or test with a new URL sent the stored password there | patch G1 |
+| 2 | B: restart strands the running job about 1 h | medium | `jobs.stop()` is soft; the worker ignored its cancellation token; Pod killed at 30 s; rescue after timeout + 1 h (riverqueue `builder.rs:160`) | patch G3 |
+| 3 | B: catalogue paging ends early on an opaque `Link` | medium | `catalog.rs` read only `last` from `Link` and stopped on a full page without `Link` | patch G4 |
+| 4 | B: tag paging heuristic, no test | medium | `images` stopped below 100 tags a page; a registry that ignores `last` doubled the HEADs | patch G5 |
+| 5 | B: only `Error::Registry` failures reach the connection | high | `work` recorded only that variant; a timeout aborts the future, so AC 4's status stays `pending` | patch G2 |
+| 6 | B: a page holds the ledger lock while it writes | false | `record_page` runs after the network work; its transaction holds only inserts, so the lock lasts milliseconds | reject |
+| 7 | B: delete is a bulk update through the history trigger | low | true, bounded database work inside one request; unlikely to hurt at this scale; the trigger cost stays with DW-77 (3) and Story 2.4 | reject |
+| 8 | B: an artifact does not record its registry | low | the URL at discovery time is in `inventory.connections_history` through `connection_id`; only `images_found` after a host edit is affected, and G1 now needs new credentials for a new host | reject |
+| 9 | B: messages are cut before they are scrubbed | medium | `Failure::new` cut at 500 bytes before `scrub`; the base64 Basic value was not scrubbed | patch G6 |
+| 10 | B: the token realm is trusted without limits | low | Basic credentials went to an `http` realm of an `https` registry; body caps are not needed for an admin-chosen registry | patch G7 (realm only) |
+| 11 | B: rotation steps wait for a log line that may not come | low | the line was logged only when rows moved; RollingUpdate can seal under the old key | patch G8 |
+| 12 | B: air-gap README misses provider endpoints | low | README named only the registry host | patch G9 |
+| 13 | B: one missing listed repository blocks the rest | medium | `not_found` on a listed name ended the run before later entries | patch G10 |
+| 14 | B: a stale cursor can be applied to edited settings | medium | the running attempt wrote its old cursor after `update` cleared it | patch G11 |
+| 15 | B: the UI never shows the registry's message | low | `testWords` and `statusRows` used only the code; a TLS failure read as a URL problem | patch G12 |
+| 16 | B: three test gaps (atomicity, last attempt, budget) | medium | atomicity: `created_at` comparison passes for two transactions; last-attempt and budget snoozes are not executed | patch G13; last attempt and budget defer (DW-82, DW-84) |
+| 17 | B: production binary honours `ARMOURY_TEST_*` silently | low | `provider_endpoints` read them with no log line | patch G14 |
+| 18 | B: a never-discarded job's `errors` grow without bound | low | River appends one error per attempt (`completer.rs:680`) | defer (DW-82 extended) |
+| 19 | E: stored credentials to a changed host | medium | same as 1 | patch G1 |
+| 20 | E: full catalogue page without `Link` | medium | same as 3 | patch G4 |
+| 21 | E: tags page whose last tag does not advance | medium | same as 4 | patch G5 |
+| 22 | E: job timeout or non-registry error leaves no status | high | same as 5 | patch G2 |
+| 23 | E: edit during a running job keeps a stale cursor | medium | same as 14 | patch G11 |
+| 24 | E: ECR and Google 400 for wrong credentials | medium | `providers/mod.rs` mapped 400 to `provider_error`; the admin saw a retryable error for wrong keys | patch G15 |
+| 25 | E: 403, 405 or 501 on `/v2/_catalog` misses the mode advice | low | those statuses gave `unauthorized` or `provider_error`, not `no_catalog` | patch G16 |
+| 26 | E: echoed Basic header or token, truncated secret | medium | same as 9 | patch G6 |
+| 27 | E: rotation log with zero rows | low | same as 11 | patch G8 |
+| 28 | E: `target()` reads the row and the credential apart | low | an update must commit between two reads in one attempt; unlikely, and G11 now stops an attempt whose settings changed | reject |
+| 29 | E: an edit retries the job with its attempt count | medium | `jobs().retry` keeps `attempt` (riverqueue `postgres.rs:236-245`), so the first failure after an edit can wait 1 h | patch G17 |
+| 30 | E: a failed delete error shows on another row | low | `remove` mutation state was not reset when a confirm opened | patch G18 |
+| 31 | E: a past `next_retry_at` is shown as the next retry | low | `statusRows` showed the time while the retry ran | patch G18 |
+| 32 | E: Home says no sources while the list loads or fails | low | `connected` was false before the query answered | patch G18 |
+| 33 | E: at attempt 32767 a timeout or SQL error discards the job | high | same as 5 | patch G2 |
+| 34 | V: "edit a failing connection" is never observed | medium | every PUT in the tests followed `ok`; the matrix row had no test | patch G17 |
+| 35 | V: the same-transaction test cannot tell one transaction from two | medium | same as 16 | patch G13 |
+| 36 | V: a deleted connection keeping its artifacts has no assertion | medium | `ON DELETE CASCADE` would pass every test | patch G19 |
+| 37 | V: a known digest whose tags change is not exercised | medium | `DO NOTHING` or a duplicate ledger entry would pass | patch G19 |
+| 38 | V: the secret scrub has no test | medium | `scrub` returning its input passes every test | patch G6 |
+| 39 | V: the real retry schedule is never read | medium | tests read only `next_retry_at`, not `river_job.scheduled_at` | patch G19 |
+| 40 | V: token-granted refusal and `UNSUPPORTED` untested | medium | removing the `no_catalog` branch passes every test | patch G16 |
+| 41 | V: a prefix spanning more than one page | medium | `PAGE_SIZE` 100 never reached in tests | patch G19 |
+| 42 | V: list paging untested | low | `>=` for `>` or no `next_cursor` passes; three calls close it | patch G19 |
+| 43 | V: Home with a connection untested | low | `surfaces.test.ts` always seeded `[]` | patch G18 |
+| 44 | V: the two `Snooze` outcomes are never executed | medium | no test reaches them; needs an injected clock or `attempt = max_attempts` | defer (DW-82, DW-84 extended) |
+| 45 | V other: `jobs().retry` does not reset `attempt` | medium | same as 29 | patch G17 |
+| 46 | A: one page can outlast the job timeout, then the failure is invisible | high | same as 5; budget checked per page, HEADs one at a time | patch G2 |
+| 47 | A: stored credentials to a different host | medium | same as 1 | patch G1 |
+| 48 | A: same-transaction test cannot fail | medium | same as 35 | patch G13 |
+| 49 | A: I/O row "edit a failing connection" has no test | medium | same as 34 | patch G17 |
+| 50 | A: `credentials_unreadable` never becomes a tested status | medium | `keyring_rotation.rs` checked only `testConnection`; README promised the status | patch G20 |
+| 51 | A: Home summary changed inside a "Never" boundary | low | `homeConnected` promised software on Home that Story 2.9 adds | patch G18 (first sentence only) |
+| 52 | A: full catalogue page without `Link` | low | same as 3 | patch G4 |
+| 53 | A: a test pins configuration under a behaviour name | low | `the_job_is_unique_per_connection_and_never_runs_out_of_attempts` asserts attribute values | patch G19 (renamed) |
+| 54 | A: scrub untested; generated input models derive `Debug` | medium | scrub as 38; the generated `Debug` is never logged (`skip_all`), and generated code is not edited | patch G6; `Debug` part rejected |
+| 55 | A: AC-to-test cells name paths that do not exist as written | low | `keyring/mod.rs::tests`, `inventory/registry.rs::tests`, `providers/*::tests` | Build fills the table (corrected) |
+| 56 | Build, dev check: anonymous Test connection of `https://ghcr.io` in catalog mode said "the token service refused the credentials" | medium | GHCR answers the anonymous `registry:catalog:*` token request with 403, so AC 2 gave `unauthorized` and no mode advice | patch (Build): `no_catalog` for an anonymous caller; `catalog/tests.rs::an_anonymous_caller_refused_the_catalog_scope_gets_no_catalog` |
+| 57 | Build, dev check: a listed GHCR name that does not exist answers 401, so it stopped the list as `unauthorized` | medium | same defect as G10 for registries that hide names behind 401 | patch (Build): a listed name with 401 is reported after the others like a 404; `a_missing_listed_repository_is_reported_after_the_others` lists `team/refused` |
 
 ## Design Notes
 

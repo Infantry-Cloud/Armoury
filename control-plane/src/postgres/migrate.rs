@@ -9,7 +9,7 @@ use sqlx::{AssertSqlSafe, PgPool, postgres::PgPoolOptions};
 use super::{Config, Error, migrator, quote_identifier};
 
 /// River's tables live in their own schema, so the application grants stay narrow.
-const RIVER_SCHEMA: &str = "river";
+pub const RIVER_SCHEMA: &str = "river";
 /// The AGE graph; `create_graph` makes a schema of the same name.
 const GRAPH_SCHEMA: &str = "armoury";
 /// Month partitions that exist ahead of the current month after `migrate` and `maintain`.
@@ -212,6 +212,12 @@ async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Erro
             "GRANT EXECUTE ON FUNCTION evidence.partition_covers(regclass, timestamptz) TO {app}"
         ),
         format!("GRANT EXECUTE ON FUNCTION evidence.month_start(timestamptz, integer) TO {app}"),
+        // Inventory: rows only, no ownership; the history tables get their reads with the month tables.
+        format!("GRANT USAGE ON SCHEMA inventory TO {app}"),
+        format!(
+            "GRANT SELECT, INSERT, UPDATE, DELETE ON inventory.connections, \
+             inventory.connection_credentials, inventory.enumeration_progress, inventory.artifacts TO {app}"
+        ),
     ];
     let month_tables: Vec<String> =
         sqlx::query_scalar("SELECT t::text FROM evidence.month_partitioned_tables() AS t")

@@ -2,6 +2,7 @@
 
 mod api;
 mod credential;
+pub mod middleware;
 mod oidc;
 mod rate_limit;
 pub mod rbac;

@@ -6,6 +6,8 @@ mod evidence;
 mod health;
 mod httpapi;
 mod instance;
+mod inventory;
+mod keyring;
 mod postgres;
 mod preferences;
 
@@ -22,6 +24,10 @@ use tracing_subscriber::EnvFilter;
 const DEFAULT_LISTEN_ADDR: &str = "0.0.0.0:8080";
 /// Where the control-plane image puts the web app build.
 const DEFAULT_WEB_ROOT: &str = "/usr/share/armoury/web";
+/// Worker slots of the inventory queue (enumeration).
+const INVENTORY_WORKERS: usize = 2;
+/// How long a re-wrap after a master-key rotation waits before it tries again.
+const REWRAP_RETRY: Duration = Duration::from_secs(10);
 /// How long `armoury migrate` waits for the database to answer.
 const DEFAULT_MIGRATE_TIMEOUT: Duration = Duration::from_secs(600);
 
@@ -116,6 +122,25 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         (None, Some(budget)) => health::Capacity::Budget(budget),
         (None, None) => health::Capacity::Unknown,
     };
+    let keys = keyring::MasterKeys::from_env().context("master key (ARMOURY_MASTER_KEY)")?;
+    tracing::info!(master_key = ?keys, "master key loaded");
+    tokio::spawn(rewrap_previous_key(keys.clone(), pool.clone()));
+    let inventory = inventory::Inventory::new(
+        inventory::Store::new(pool.clone()),
+        keys,
+        provider_endpoints()?,
+    );
+    let mut workers = riverqueue::Workers::new();
+    workers.add(inventory::Enumerator::new(inventory.clone()))?;
+    let queue = riverqueue::Client::builder(postgres::queue_database(pool.clone())?)
+        .workers(workers)
+        .queue(
+            inventory::QUEUE,
+            riverqueue::QueueConfig::new(INVENTORY_WORKERS),
+        )
+        .build()
+        .context("job queue")?;
+    let mut jobs = queue.start().context("starting the job queue")?;
     let api = httpapi::Api {
         readiness: health::Readiness::new(
             pool.clone(),
@@ -128,6 +153,8 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         preferences: preferences::Store::new(pool.clone()),
         ledger: evidence::Ledger::new(pool.clone()),
         storage: health::Storage::new(pool, capacity, storage.warn_percent),
+        inventory,
+        queue,
     };
     let policies = auth::rbac::Policies::generated().context("RBAC policy table")?;
     // TODO(Story 9.5): read the first `x-armoury-role-setting` from the settings.
@@ -139,10 +166,77 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     tracing::info!(addr = %listen, web_root = %web_root.display(), air_gapped = api.air_gapped, "control plane listening");
     let app = httpapi::router(&web_root, api, policies, role_settings)
         .into_make_service_with_connect_info::<SocketAddr>();
-    axum::serve(listener, app)
+    let served = axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await
-        .context("serving HTTP")
+        .context("serving HTTP");
+    // Kubernetes kills the Pod 30 s after SIGTERM: running enumerations stop now and resume later.
+    jobs.stop_and_cancel()
+        .await
+        .context("stopping the job queue")?;
+    served
+}
+
+/// After a master-key rotation, moves every data key under the current key; waits for the database.
+async fn rewrap_previous_key(keys: keyring::MasterKeys, pool: sqlx::PgPool) {
+    loop {
+        match keys.rewrap_previous(&pool).await {
+            Ok(rewrapped) => {
+                // NOTE: the rotation steps (chart README) wait for this line, also when nothing moved.
+                if keys.rotating() {
+                    tracing::info!(
+                        rewrapped,
+                        current = keys.current_id(),
+                        "credentials re-wrapped under the current master key"
+                    );
+                }
+                return;
+            }
+            Err(error) => {
+                tracing::warn!(%error, "re-wrapping credentials failed; trying again");
+                tokio::time::sleep(REWRAP_RETRY).await;
+            }
+        }
+    }
+}
+
+/// The provider API base URLs; the `ARMOURY_TEST_*` overrides exist for tests only.
+fn provider_endpoints() -> anyhow::Result<inventory::Endpoints> {
+    let url = |name: &str, default: Option<&str>| -> anyhow::Result<Option<reqwest::Url>> {
+        let set = std::env::var(name).ok().filter(|value| !value.is_empty());
+        if let Some(value) = &set {
+            tracing::warn!(
+                variable = name,
+                url = value,
+                "a test-only provider endpoint is set"
+            );
+        }
+        set.or(default.map(str::to_owned))
+            .map(|value| reqwest::Url::parse(&value).with_context(|| format!("{name} {value:?}")))
+            .transpose()
+    };
+    let required = |name: &str, default: &str| -> anyhow::Result<reqwest::Url> {
+        url(name, Some(default))?.with_context(|| format!("{name} has no value"))
+    };
+    let http = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(30))
+        .build()
+        .context("provider HTTP client")?;
+    Ok(inventory::Endpoints {
+        http,
+        ecr: url("ARMOURY_TEST_ECR_URL", None)?,
+        artifact_registry: required(
+            "ARMOURY_TEST_ARTIFACT_REGISTRY_URL",
+            "https://artifactregistry.googleapis.com",
+        )?,
+        google_token: required(
+            "ARMOURY_TEST_GOOGLE_TOKEN_URL",
+            "https://oauth2.googleapis.com/token",
+        )?,
+        docker_hub: required("ARMOURY_TEST_DOCKER_HUB_URL", "https://hub.docker.com")?,
+        provider_registry: url("ARMOURY_TEST_PROVIDER_REGISTRY_URL", None)?,
+    })
 }
 
 /// The Kubernetes client that reads the database volume claim; none when no configuration exists

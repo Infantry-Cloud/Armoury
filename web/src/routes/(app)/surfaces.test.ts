@@ -1,5 +1,5 @@
-// Stories 1.6, 1.7 and 1.9 (UX-DR5, UX-DR31, UX-DR32, UX-DR35, UX-DR36, UX-DR37): every surface renders for an auditor and an
-// admin with the same controls, none disabled, and one lime action at most; Loaded shows a skeleton or the message; the sidebar marks one item.
+// Stories 1.6, 1.7, 1.9 and 2.2 (UX-DR5, UX-DR31, UX-DR32, UX-DR35, UX-DR36, UX-DR37): every surface renders for an auditor and an
+// admin with the same controls except the admin actions, none disabled, and one lime action at most; Loaded shows a skeleton or the message; the sidebar marks one item.
 import { QueryClient } from '@tanstack/svelte-query';
 import { createRawSnippet, type Component } from 'svelte';
 import { render } from 'svelte/server';
@@ -24,6 +24,8 @@ import SettingsError from './settings/+error.svelte';
 import EmptyPanel from './settings/[panel]/+page.svelte';
 import Personal from './settings/personal/+page.svelte';
 import Access from './settings/access/+page.svelte';
+import Connections from './settings/connections/+page.svelte';
+import { connectionsKey } from './settings/connections/connections';
 import { PANELS, panelOf } from './settings/panels';
 import type { AuthConfig } from './settings/access/config';
 
@@ -45,8 +47,10 @@ type Case = {
 	page: Component<{ data: unknown }>;
 	title: string;
 	summary: string;
-	/** Every control, for every role: a new control fails here until it is listed (and gated if it mutates). */
+	/** Every control below admin: a new control fails here until it is listed (and gated if it mutates). */
 	controls: string[];
+	/** An admin's controls when they differ: the add, edit and delete actions (AC 5). */
+	adminControls?: string[];
 	data?: (user: User) => unknown;
 	panel?: string;
 };
@@ -78,14 +82,18 @@ const empty = (title: string, page: unknown, summary = 'Nothing here yet.'): Cas
 });
 
 const CASES: Case[] = [
-	empty('Home', Home, 'No sources are connected yet.'),
+	{
+		...empty('Home', Home, 'No sources are connected yet.'),
+		data: (user) => ({ user }),
+		adminControls: ['a:Connect a registry']
+	},
 	empty('Software', Software),
 	empty('Issues', Issues),
 	empty('Exposure', Exposure),
 	empty('Reports', Reports),
 	empty('Help', Help, 'Help is coming.'),
 	settings('Settings', SettingsIndex),
-	...['connections', 'sources', 'policy', 'signals'].map((slug) => {
+	...['sources', 'policy', 'signals'].map((slug) => {
 		const label = PANELS.find((panel) => panel.slug === slug)?.label;
 		return settings(`Settings → ${label}`, EmptyPanel, slug, () => ({ label }));
 	}),
@@ -95,7 +103,11 @@ const CASES: Case[] = [
 		'button:On',
 		'button:Off'
 	]),
-	settings('Settings → Access', Access, 'access')
+	settings('Settings → Access', Access, 'access'),
+	{
+		...settings('Settings → Connections', Connections, 'connections', (user) => ({ user })),
+		adminControls: [...PANEL_LINKS, 'button:Back', 'button:Add a registry']
+	}
 ];
 
 /** Server-renders one case for a user, with the preferences and auth configuration in the cache. */
@@ -103,6 +115,7 @@ function renderCase(item: Case, user: User, authConfig: AuthConfig = config) {
 	const client = new QueryClient();
 	client.setQueryData(preferencesKey(user.username), { theme: 'dark', single_key_shortcuts: true });
 	client.setQueryData(['auth-config'], authConfig);
+	client.setQueryData(connectionsKey, []);
 	return render(Harness, {
 		props: {
 			client,
@@ -151,10 +164,10 @@ describe.each(CASES)('$name', (item) => {
 		expect(body).not.toMatch(/<header\b/);
 	});
 
-	test('an auditor gets the listed controls, as an admin does, none disabled', () => {
+	test('an auditor gets the listed controls, an admin also the admin ones, none disabled', () => {
 		const forAuditor = renderCase(item, auditor).body;
 		expect(controls(forAuditor)).toEqual(item.controls);
-		expect(controls(renderCase(item, admin).body)).toEqual(item.controls);
+		expect(controls(renderCase(item, admin).body)).toEqual(item.adminControls ?? item.controls);
 		expect(forAuditor).not.toMatch(/\s(disabled|aria-disabled)(=|\s|>)/);
 	});
 
@@ -171,7 +184,7 @@ test('every (app) page and error page is a counted case', () => {
 	const views = import.meta.glob('./**/+{page,error}.svelte', { eager: true, import: 'default' });
 	const counted = new Set<unknown>([...CASES.map((item) => item.page), SettingsError]);
 	const missing = Object.keys(views).filter((path) => !counted.has(views[path]));
-	expect(Object.keys(views)).toHaveLength(11);
+	expect(Object.keys(views)).toHaveLength(12);
 	expect(missing).toEqual([]);
 });
 
@@ -355,6 +368,25 @@ test('Personal lists the keyboard map under the shortcut switch', () => {
 	expect(after).toContain(
 		'Actions Search or jump to ⌘ K Save and next ⌘ ↵ Export this view x Keyboard shortcuts ? Close the palette Esc'
 	);
+});
+
+test('Home with a connection says so, and an admin gets no Connect a registry link', () => {
+	const client = new QueryClient();
+	client.setQueryData(connectionsKey, [{ id: 'one' }]);
+	const { body } = render(Harness, {
+		props: { client, page: asPage(Home), data: { user: admin } }
+	});
+	const summaries = [...body.matchAll(/<p\b[^>]*data-summary[^>]*>([\s\S]*?)<\/p>/g)];
+	expect(summaries.map((match) => text(match[1]))).toEqual(['Registries are connected.']);
+	expect(body).not.toContain('Connect a registry');
+});
+
+test('Home claims nothing about sources while the list loads', () => {
+	const { body } = render(Harness, {
+		props: { client: new QueryClient(), page: asPage(Home), data: { user: admin } }
+	});
+	expect(body).not.toMatch(/data-summary/);
+	expect(body).not.toContain('Connect a registry');
 });
 
 test('a failed sign-out shows an alert in the sidebar foot', () => {

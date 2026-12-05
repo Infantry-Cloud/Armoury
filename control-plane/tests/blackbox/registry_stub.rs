@@ -1,0 +1,367 @@
+//! A local stub of a container registry (distribution API) and the Docker Hub listing API: Basic
+//! or Bearer challenges, `_catalog` with `n`, `last` and `Link`, `tags/list` and manifest `HEAD`.
+//!
+//! It is a test double, not an oracle: the assertions stay in the test files.
+
+use std::{
+    collections::BTreeMap,
+    io::{BufRead, BufReader, Read, Write},
+    net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
+    sync::{Arc, Mutex, MutexGuard},
+    time::Duration,
+};
+
+use base64::{Engine, engine::general_purpose::STANDARD};
+use serde_json::json;
+
+/// How the registry fails once its page budget is spent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fault {
+    /// Catalog and token requests get no answer (a closed connection).
+    Unreachable,
+    /// The token service refuses the credentials, as after a password change.
+    Refused,
+    /// The catalog answers 500 with a body that echoes the password and the Authorization header.
+    Echo,
+}
+
+/// How the stub asks for credentials.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Auth {
+    Anonymous,
+    /// `WWW-Authenticate: Basic`; requests carry the user name and password.
+    Basic,
+    /// `WWW-Authenticate: Bearer`; `/token` swaps the Basic credentials for a token.
+    Bearer,
+}
+
+struct State {
+    auth: Auth,
+    user: String,
+    password: String,
+    /// None: no `_catalog` endpoint (404).
+    catalog: Option<Vec<String>>,
+    /// Tags per repository as (tag, digest).
+    tags: BTreeMap<String, Vec<(String, String)>>,
+    /// Catalog pages answered with 200 so far.
+    served_pages: usize,
+    /// After this many catalog pages, the fault applies.
+    fail_after: Option<(usize, Fault)>,
+    /// How long each `tags/list` answer waits, so an enumeration takes a while.
+    tags_delay: Duration,
+    requests: Vec<String>,
+}
+
+pub struct RegistryStub {
+    addr: SocketAddr,
+    state: Arc<Mutex<State>>,
+}
+
+pub const TOKEN: &str = "stub-registry-token";
+
+/// A digest made from one hex character.
+pub fn digest(hex: char) -> String {
+    format!("sha256:{}", hex.to_string().repeat(64))
+}
+
+impl RegistryStub {
+    /// Starts the stub; the thread ends with the test process.
+    pub fn start(auth: Auth, user: &str, password: &str) -> std::io::Result<Self> {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+        let addr = listener.local_addr()?;
+        let state = Arc::new(Mutex::new(State {
+            auth,
+            user: user.to_owned(),
+            password: password.to_owned(),
+            catalog: Some(Vec::new()),
+            tags: BTreeMap::new(),
+            served_pages: 0,
+            fail_after: None,
+            tags_delay: Duration::ZERO,
+            requests: Vec::new(),
+        }));
+        let shared = Arc::clone(&state);
+        std::thread::spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let shared = Arc::clone(&shared);
+                std::thread::spawn(move || {
+                    // A broken request must not stop the stub; the test sees the missing answer.
+                    let _ = answer(stream, addr, &shared);
+                });
+            }
+        });
+        Ok(Self { addr, state })
+    }
+
+    pub fn url(&self) -> String {
+        format!("http://{}", self.addr)
+    }
+
+    /// Adds a repository with its tags; it is in the catalog too.
+    pub fn repository(&self, name: &str, tags: &[(&str, String)]) {
+        let mut state = lock(&self.state);
+        let tags = tags
+            .iter()
+            .map(|(tag, digest)| ((*tag).to_owned(), digest.clone()));
+        state.tags.insert(name.to_owned(), tags.collect());
+        if let Some(catalog) = &mut state.catalog {
+            catalog.push(name.to_owned());
+            catalog.sort();
+            catalog.dedup();
+        }
+    }
+
+    /// Catalog names without tags, so a catalog has many pages cheaply.
+    pub fn empty_repositories(&self, names: impl IntoIterator<Item = String>) {
+        let mut state = lock(&self.state);
+        if let Some(catalog) = &mut state.catalog {
+            catalog.extend(names);
+            catalog.sort();
+            catalog.dedup();
+        }
+    }
+
+    /// The registry's password changes, as after a credential rotation.
+    pub fn set_password(&self, password: &str) {
+        password.clone_into(&mut lock(&self.state).password);
+    }
+
+    pub fn without_catalog(&self) {
+        lock(&self.state).catalog = None;
+    }
+
+    /// After `pages` more catalog pages, the registry fails with `fault`.
+    pub fn fail_after(&self, pages: usize, fault: Fault) {
+        let mut state = lock(&self.state);
+        state.fail_after = Some((state.served_pages + pages, fault));
+    }
+
+    /// Each `tags/list` answer waits `delay` from now on.
+    pub fn slow_tags(&self, delay: Duration) {
+        lock(&self.state).tags_delay = delay;
+    }
+
+    pub fn recover(&self) {
+        lock(&self.state).fail_after = None;
+    }
+
+    /// Every request line so far.
+    pub fn requests(&self) -> Vec<String> {
+        lock(&self.state).requests.clone()
+    }
+}
+
+fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
+    state
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+struct Reply {
+    status: &'static str,
+    headers: Vec<(&'static str, String)>,
+    body: String,
+}
+
+fn reply(status: &'static str, body: String) -> Reply {
+    Reply {
+        status,
+        headers: Vec::new(),
+        body,
+    }
+}
+
+fn answer(stream: TcpStream, addr: SocketAddr, state: &Mutex<State>) -> std::io::Result<()> {
+    stream.set_read_timeout(Some(Duration::from_secs(10)))?;
+    let mut reader = BufReader::new(stream.try_clone()?);
+    let mut stream = stream;
+    let mut request_line = String::new();
+    reader.read_line(&mut request_line)?;
+    let mut parts = request_line.split_whitespace();
+    let method = parts.next().unwrap_or_default().to_owned();
+    let target = parts.next().unwrap_or_default().to_owned();
+    let (mut length, mut authorization) = (0_usize, String::new());
+    loop {
+        let mut header = String::new();
+        if reader.read_line(&mut header)? == 0 || header.trim().is_empty() {
+            break;
+        }
+        let (name, value) = header.split_once(':').unwrap_or_default();
+        match name.trim().to_ascii_lowercase().as_str() {
+            "content-length" => length = value.trim().parse().unwrap_or(0),
+            "authorization" => value.trim().clone_into(&mut authorization),
+            _ => {}
+        }
+    }
+    let mut body = Vec::new();
+    reader.by_ref().take(length as u64).read_to_end(&mut body)?;
+
+    if target.contains("/tags/list") {
+        let delay = lock(state).tags_delay;
+        std::thread::sleep(delay);
+    }
+    let Some(reply) = route(&method, &target, &authorization, addr, state) else {
+        // Unreachable: close without an answer.
+        return Ok(());
+    };
+    let mut head = format!(
+        "HTTP/1.1 {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n",
+        reply.status,
+        reply.body.len()
+    );
+    for (name, value) in &reply.headers {
+        head.push_str(&format!("{name}: {value}\r\n"));
+    }
+    write!(stream, "{head}\r\n")?;
+    if method != "HEAD" {
+        stream.write_all(reply.body.as_bytes())?;
+    }
+    Ok(())
+}
+
+fn route(
+    method: &str,
+    target: &str,
+    authorization: &str,
+    addr: SocketAddr,
+    state: &Mutex<State>,
+) -> Option<Reply> {
+    let mut state = lock(state);
+    state.requests.push(format!("{method} {target}"));
+    let path = target.split('?').next().unwrap_or_default();
+    let params: Vec<(String, String)> = reqwest::Url::parse(&format!("http://stub{target}"))
+        .map(|url| {
+            url.query_pairs()
+                .map(|(key, value)| (key.into_owned(), value.into_owned()))
+                .collect()
+        })
+        .unwrap_or_default();
+    let param = |name: &str| {
+        params
+            .iter()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.clone())
+    };
+    let basic = format!(
+        "Basic {}",
+        STANDARD.encode(format!("{}:{}", state.user, state.password))
+    );
+    let fault = state
+        .fail_after
+        .filter(|(after, _)| state.served_pages >= *after)
+        .map(|(_, fault)| fault);
+    if path == "/token" {
+        if fault == Some(Fault::Unreachable) {
+            return None;
+        }
+        if authorization != basic || fault == Some(Fault::Refused) {
+            return Some(reply("401 Unauthorized", String::new()));
+        }
+        return Some(reply("200 OK", json!({ "token": TOKEN }).to_string()));
+    }
+    if let Some(namespace) = path
+        .strip_prefix("/v2/namespaces/")
+        .and_then(|rest| rest.strip_suffix("/repositories"))
+    {
+        return Some(hub_page(&state, namespace, param("page")));
+    }
+    if path == "/v2/_catalog" && fault == Some(Fault::Unreachable) {
+        return None;
+    }
+    let admitted = match state.auth {
+        Auth::Anonymous => true,
+        Auth::Basic => authorization == basic,
+        Auth::Bearer => authorization == format!("Bearer {TOKEN}"),
+    };
+    if !admitted {
+        let challenge = match state.auth {
+            Auth::Bearer => format!(r#"Bearer realm="http://{addr}/token",service="stub""#),
+            _ => r#"Basic realm="stub""#.to_owned(),
+        };
+        let mut refused = reply("401 Unauthorized", errors("UNAUTHORIZED"));
+        refused.headers.push(("WWW-Authenticate", challenge));
+        return Some(refused);
+    }
+    if path == "/v2/_catalog" && fault == Some(Fault::Echo) {
+        // The password crosses the 500-byte cut of a failure message, as a long error page would.
+        let echo = format!("{} {} {authorization}", "e".repeat(440), state.password);
+        return Some(reply("500 Internal Server Error", echo));
+    }
+    if path == "/v2/" {
+        return Some(reply("200 OK", "{}".to_owned()));
+    }
+    if path == "/v2/_catalog" {
+        let Some(catalog) = &state.catalog else {
+            return Some(reply("404 Not Found", "404 page not found".to_owned()));
+        };
+        let n: usize = param("n").and_then(|n| n.parse().ok()).unwrap_or(100);
+        let last = param("last").unwrap_or_default();
+        let after: Vec<&String> = catalog.iter().filter(|name| **name > last).collect();
+        let page: Vec<&String> = after.iter().copied().take(n).collect();
+        let mut answer = reply("200 OK", json!({ "repositories": page }).to_string());
+        if after.len() > n
+            && let Some(last) = page.last()
+        {
+            let link = format!(r#"</v2/_catalog?last={last}&n={n}>; rel="next""#);
+            answer.headers.push(("Link", link));
+        }
+        state.served_pages += 1;
+        return Some(answer);
+    }
+    let rest = path.trim_start_matches("/v2/");
+    if let Some(repository) = rest.strip_suffix("/tags/list") {
+        let Some(tags) = state.tags.get(repository) else {
+            // GHCR answers 401, not 404, for a name the caller cannot see.
+            if repository.ends_with("/refused") {
+                return Some(reply("401 Unauthorized", errors("UNAUTHORIZED")));
+            }
+            return Some(reply("404 Not Found", errors("NAME_UNKNOWN")));
+        };
+        let names: Vec<&String> = tags.iter().map(|(tag, _)| tag).collect();
+        return Some(reply(
+            "200 OK",
+            json!({ "name": repository, "tags": names }).to_string(),
+        ));
+    }
+    if let Some((repository, tag)) = rest.split_once("/manifests/") {
+        let found = state
+            .tags
+            .get(repository)
+            .and_then(|tags| tags.iter().find(|(name, _)| name == tag));
+        return Some(match found {
+            Some((_, digest)) => Reply {
+                status: "200 OK",
+                headers: vec![("Docker-Content-Digest", digest.clone())],
+                body: "{}".to_owned(),
+            },
+            None => reply("404 Not Found", errors("MANIFEST_UNKNOWN")),
+        });
+    }
+    Some(reply("404 Not Found", String::new()))
+}
+
+/// The Docker Hub listing: every repository of the namespace, one per page.
+fn hub_page(state: &State, namespace: &str, page: Option<String>) -> Reply {
+    let prefix = format!("{namespace}/");
+    let names: Vec<&str> = state
+        .tags
+        .keys()
+        .filter_map(|name| name.strip_prefix(&prefix))
+        .collect();
+    let page: usize = page.and_then(|page| page.parse().ok()).unwrap_or(1);
+    let results: Vec<_> = names
+        .get(page - 1)
+        .map(|name| json!({ "name": name }))
+        .into_iter()
+        .collect();
+    let next = (page < names.len())
+        .then(|| format!("/v2/namespaces/{namespace}/repositories?page={}", page + 1));
+    reply(
+        "200 OK",
+        json!({ "count": names.len(), "results": results, "next": next }).to_string(),
+    )
+}
+
+fn errors(code: &str) -> String {
+    json!({ "errors": [{ "code": code, "message": code }] }).to_string()
+}

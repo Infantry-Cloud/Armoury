@@ -68,8 +68,13 @@
 {{- .Values.global.auth.bootstrapAdmin.existingSecret | default (printf "%s-bootstrap-admin" .Release.Name | trunc 63 | trimSuffix "-") -}}
 {{- end -}}
 
+{{/* The master key Secret (keys `master-key`, optional `previous-master-key`): an existing one, or the generated one. */}}
+{{- define "armoury.masterKey.secret" -}}
+{{- .Values.global.credentials.existingSecret | default (printf "%s-master-key" .Release.Name | trunc 63 | trimSuffix "-") -}}
+{{- end -}}
+
 {{/* Secret values of the `armoury` binary: name, Secret and key. Owner login for the Job only; the bootstrap admin
-password and the OIDC client secret for the control plane only (the pre-upgrade Job must not wait for them). */}}
+password, the master key and the OIDC client secret for the control plane only (the pre-upgrade Job must not wait for them). */}}
 {{- define "armoury.secretEnv" -}}
 - name: ARMOURY_DB_PASSWORD
   valueFrom:
@@ -92,6 +97,17 @@ password and the OIDC client secret for the control plane only (the pre-upgrade 
     secretKeyRef:
       name: {{ include "armoury.bootstrapAdmin.secret" .context }}
       key: password
+- name: ARMOURY_MASTER_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "armoury.masterKey.secret" .context }}
+      key: master-key
+- name: ARMOURY_PREVIOUS_MASTER_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "armoury.masterKey.secret" .context }}
+      key: previous-master-key
+      optional: true
 {{- with .context.Values.global.auth.oidc }}
 {{- if and .issuer .existingSecret }}
 - name: ARMOURY_OIDC_CLIENT_SECRET

@@ -33,6 +33,7 @@ serde_html_form = "=0.2.8"
 serde_json = { version = "=1.0.154", features = ["raw_value"] }
 tokio.workspace = true
 tracing = { workspace = true, features = ["attributes"] }
+uuid = { workspace = true, features = ["serde"] }
 validator = { workspace = true, features = ["derive"] }
 
 [lints.rust]

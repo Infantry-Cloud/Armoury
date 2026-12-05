@@ -3,6 +3,17 @@ import type { components } from '$lib/api/schema';
 
 type Role = components['schemas']['Role'];
 
+// Settings → Connections lives in its own file (split by surface at 300 lines).
+export {
+	AUTH_TYPES,
+	CONNECTION_FAILURES,
+	CONNECTION_STATUSES,
+	DISCOVERY_MODES,
+	connections,
+	imagesFound,
+	useModeInstead
+} from './connections';
+
 /** The locked review-status enum (ARCH15), in enum order. */
 export type ReviewStatus = 'untriaged' | 'not_affected' | 'fix_planned' | 'mitigated' | 'accepted';
 
@@ -104,6 +115,7 @@ export const failures = {
 export const surfaces = {
 	nothingYet: 'Nothing here yet.',
 	homeNoSources: 'No sources are connected yet.',
+	homeConnected: 'Registries are connected.',
 	helpComing: 'Help is coming.',
 	settingsSummary: 'How Armoury is set up, and your own preferences.'
 } as const;
@@ -227,9 +239,9 @@ export const signIn = {
 /** The browser tab title of a page. */
 export const pageTitle = (label: string): string => `${label} · Armoury`;
 
-/** What the live region says when a surface opens: its title and summary. */
-export const surfaceAnnouncement = (title: string, summary: string): string =>
-	`${title} — ${summary}`;
+/** What the live region says when a surface opens: its title and summary, or the title alone. */
+export const surfaceAnnouncement = (title: string, summary?: string): string =>
+	summary ? `${title} — ${summary}` : title;
 
 export type DurationUnit = 'day' | 'hour' | 'minute' | 'second';
 

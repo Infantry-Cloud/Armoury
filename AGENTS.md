@@ -15,9 +15,13 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
                            maintain, S3 and content-addressed objects, readyz and storage health,
                            air-gap mode, user preferences
   src/evidence/            hash-chained evidence ledger and its verification (Story 2.1)
-  src/auth/                sign-in, OIDC, sessions, RBAC; generated/operations.json is gen:api output
+  src/inventory/           registry connections, the provider APIs, discovery and the River
+                           enumeration job that records artifacts (Story 2.2)
+  src/keyring/             envelope encryption of stored credentials under the master key
+  src/auth/                sign-in, OIDC, sessions, RBAC and the auth middleware; generated/operations.json
+                           is gen:api output
   migrations/              forward-only sqlx migrations (`armoury migrate`, Helm hook Job); the
-                           `evidence` schema: ledger, `enable_history`, month partitions
+                           `evidence` schema: ledger, `enable_history`, month partitions; `inventory`
   src/main.rs              wiring only
   src/httpapi/             router mount; server/generated/ is gen:api output (never edit)
 agent/                     `armoury-agent` binary: read-only cluster watcher
@@ -31,7 +35,7 @@ web/                       SvelteKit SPA (adapter-static, SSR off), Tailwind v4,
   e2e/                     Playwright specs (durability, airgap, object-store: destructive, ci:e2e only)
   README.md                frontend guide: banned patterns and the guards that enforce them
 charts/armoury/            umbrella chart (settings, migration Job, maintenance CronJob, egress policy,
-                           object store ingress policy); subcharts control-plane, agent,
+                           object store ingress policy, master key Secret); subcharts control-plane, agent,
                            postgres-age, seaweedfs; ci/ holds render-test values
 okteto.yaml                Okteto build, deploy, dev container and e2e test container
 .pi/extensions/           Pi extensions that .pi-recipe loads: readiness-enforce.ts (path rules)

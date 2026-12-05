@@ -12,8 +12,9 @@ use async_trait::async_trait;
 use axum_extra::extract::CookieJar;
 use headers::Host;
 use http::Method;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use tokio::sync::Semaphore;
+use uuid::Uuid;
 
 use crate::{auth::Claims, httpapi::Api};
 
@@ -25,8 +26,29 @@ pub enum Error {
     Closed,
 }
 
+/// One fact for the ledger: it holds its full content, never a credential.
+pub struct Fact<'a> {
+    pub entry_type: &'a str,
+    pub subject: String,
+    pub payload: serde_json::Value,
+    pub actor: &'a str,
+}
+
+/// Appends `fact` in the caller's READ COMMITTED transaction, so it commits with the data it records.
+pub async fn append(transaction: &mut PgConnection, fact: &Fact<'_>) -> sqlx::Result<Uuid> {
+    sqlx::query_scalar(
+        "SELECT evidence.append(entry_type => $1, subject => $2, payload => $3::jsonb, \
+         payload_digest => NULL, tool_versions => '{}'::jsonb, actor => $4, supersedes => NULL)",
+    )
+    .bind(fact.entry_type)
+    .bind(&fact.subject)
+    .bind(fact.payload.to_string())
+    .bind(fact.actor)
+    .fetch_one(transaction)
+    .await
+}
+
 /// The ledger as the application login reads it; `main.rs` builds it with the shared pool.
-/// NOTE: no Rust write path yet; Story 2.2 is the first caller of `evidence.append`.
 #[derive(Clone, Debug)]
 pub struct Ledger {
     pool: PgPool,

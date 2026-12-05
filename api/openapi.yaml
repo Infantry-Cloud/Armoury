@@ -340,6 +340,214 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/connections:
+    get:
+      operationId: listConnections
+      x-armoury-role: auditor
+      tags:
+        - connections
+      summary: List the registry connections with their enumeration status
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: The `next_cursor` of the previous page.
+          schema:
+            type: string
+            maxLength: 256
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: One page of connections, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionList'
+        '400':
+          description: The cursor or limit is not valid (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createConnection
+      x-armoury-role: admin
+      tags:
+        - connections
+      summary: Test a registry connection, then save it and start its enumeration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectionInput'
+      responses:
+        '201':
+          description: The saved connection; its enumeration is queued.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Connection'
+        '400':
+          description: The body is not a valid connection (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: >-
+            The connection test failed and nothing is saved (code `connection_test_failed`);
+            `error.details.test` holds the `ConnectionTestResult`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/connections/test:
+    post:
+      operationId: testConnection
+      x-armoury-role: admin
+      tags:
+        - connections
+      summary: Test a registry connection without saving it
+      parameters:
+        - name: connection_id
+          in: query
+          required: false
+          description: Use the stored credentials of this connection when the body has none (an edit).
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectionInput'
+      responses:
+        '200':
+          description: The test result; `ok` is false when the registry refused or did not answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionTestResult'
+        '400':
+          description: The body is not a valid connection (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No connection has the `connection_id` (code `not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/connections/{id}:
+    put:
+      operationId: updateConnection
+      x-armoury-role: admin
+      tags:
+        - connections
+      summary: Test and replace a connection; omitted credentials keep the stored ones
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectionInput'
+      responses:
+        '200':
+          description: The saved connection; its enumeration runs now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Connection'
+        '400':
+          description: The body is not a valid connection (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No connection has this ID (code `not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: >-
+            The connection test failed and nothing is changed (code `connection_test_failed`);
+            `error.details.test` holds the `ConnectionTestResult`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteConnection
+      x-armoury-role: admin
+      tags:
+        - connections
+      summary: Delete a connection; its artifacts stay without a connection
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No connection has this ID (code `not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     session:
@@ -645,6 +853,193 @@ components:
           type: array
           items:
             type: string
+    Page:
+      description: The cursor page of a list; `next_cursor` is absent on the last page.
+      type: object
+      required:
+        - total
+      properties:
+        next_cursor:
+          type: string
+        total:
+          description: All items of the list, on every page.
+          type: integer
+          format: int64
+    AuthType:
+      description: '`basic` (user name and password or token), `aws` (ECR access key), `google` (Artifact Registry service-account key).'
+      type: string
+      enum:
+        - anonymous
+        - basic
+        - aws
+        - google
+    DiscoveryMode:
+      description: How enumeration finds repositories; `provider` needs an ECR, Artifact Registry or Docker Hub URL.
+      type: string
+      enum:
+        - catalog
+        - provider
+        - repository_list
+    Provider:
+      description: The registry provider that the URL host names.
+      type: string
+      enum:
+        - ecr
+        - artifact_registry
+        - docker_hub
+    ConnectionStatus:
+      type: string
+      enum:
+        - pending
+        - ok
+        - failing
+    FailureCode:
+      description: Why a test or an enumeration failed; the UI maps each code to its own words.
+      type: string
+      enum:
+        - unreachable
+        - unauthorized
+        - no_catalog
+        - not_found
+        - provider_error
+        - credentials_unreadable
+        - invalid_response
+    Credentials:
+      description: >-
+        Read-only registry credentials; write-only, never in an answer. `basic`: `username` and
+        `password`; `aws`: `access_key_id` and `secret_access_key`; `google`: `service_account_key` (JSON).
+      type: object
+      writeOnly: true
+      properties:
+        username:
+          type: string
+          maxLength: 256
+        password:
+          type: string
+          maxLength: 4096
+        access_key_id:
+          type: string
+          maxLength: 128
+        secret_access_key:
+          type: string
+          maxLength: 256
+        service_account_key:
+          type: string
+          maxLength: 16384
+    ConnectionInput:
+      type: object
+      required:
+        - url
+        - auth_type
+        - discovery_mode
+      properties:
+        url:
+          description: The registry URL (http or https); Artifact Registry and Docker Hub include the repository or namespace path.
+          type: string
+          maxLength: 2048
+        auth_type:
+          $ref: '#/components/schemas/AuthType'
+        discovery_mode:
+          $ref: '#/components/schemas/DiscoveryMode'
+        repositories:
+          description: Repository list mode only; a name, or a prefix that ends with `/`.
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            maxLength: 255
+        credentials:
+          $ref: '#/components/schemas/Credentials'
+    Connection:
+      description: A registry connection; it never holds a credential.
+      type: object
+      required:
+        - id
+        - url
+        - auth_type
+        - discovery_mode
+        - repositories
+        - status
+        - images_found
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+        auth_type:
+          $ref: '#/components/schemas/AuthType'
+        discovery_mode:
+          $ref: '#/components/schemas/DiscoveryMode'
+        provider:
+          $ref: '#/components/schemas/Provider'
+        repositories:
+          type: array
+          items:
+            type: string
+        status:
+          $ref: '#/components/schemas/ConnectionStatus'
+        last_success_at:
+          type: string
+          format: date-time
+        last_error:
+          $ref: '#/components/schemas/ConnectionError'
+        next_retry_at:
+          type: string
+          format: date-time
+        images_found:
+          description: Images (a repository and a manifest digest) found under this connection.
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+    ConnectionError:
+      description: The last enumeration failure, kept until an enumeration finishes.
+      type: object
+      required:
+        - code
+        - message
+        - at
+      properties:
+        code:
+          $ref: '#/components/schemas/FailureCode'
+        message:
+          type: string
+        at:
+          type: string
+          format: date-time
+    ConnectionList:
+      type: object
+      required:
+        - items
+        - page
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Connection'
+        page:
+          $ref: '#/components/schemas/Page'
+    ConnectionTestResult:
+      type: object
+      required:
+        - ok
+        - catalog
+      properties:
+        ok:
+          type: boolean
+        code:
+          $ref: '#/components/schemas/FailureCode'
+        message:
+          description: The registry's own words, for the details line; the UI words come from `code`.
+          type: string
+        catalog:
+          description: True when the registry answers `/v2/_catalog`.
+          type: boolean
+        suggested_mode:
+          $ref: '#/components/schemas/DiscoveryMode'
     Error:
       description: The error envelope of every failed request.
       type: object

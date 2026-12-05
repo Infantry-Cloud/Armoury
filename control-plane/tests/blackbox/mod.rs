@@ -5,10 +5,12 @@
 #![allow(dead_code)]
 
 pub mod auth;
+pub mod connections;
 pub mod database;
 pub mod evidence;
 pub mod form;
 pub mod idp;
+pub mod registry_stub;
 pub mod s3_stub;
 
 use std::{
@@ -48,6 +50,8 @@ pub struct Settings {
     pub air_gapped: bool,
     pub admin_username: String,
     pub admin_password: String,
+    /// `ARMOURY_MASTER_KEY` of `serve` (64 characters, as the chart generates).
+    pub master_key: String,
     /// Changes to the `serve` environment, applied last: `None` removes the variable.
     pub serve_env: Vec<(&'static str, Option<String>)>,
 }
@@ -67,6 +71,7 @@ impl Settings {
             air_gapped: false,
             admin_username: ADMIN.to_owned(),
             admin_password: secret(),
+            master_key: format!("{}{}", secret(), secret()),
             serve_env: Vec::new(),
         })
     }
@@ -128,7 +133,8 @@ impl Settings {
             .env("ARMOURY_LISTEN_ADDR", addr.to_string())
             .env("ARMOURY_WEB_ROOT", std::env::temp_dir())
             .env("ARMOURY_BOOTSTRAP_ADMIN_USERNAME", &self.admin_username)
-            .env("ARMOURY_BOOTSTRAP_ADMIN_PASSWORD", &self.admin_password);
+            .env("ARMOURY_BOOTSTRAP_ADMIN_PASSWORD", &self.admin_password)
+            .env("ARMOURY_MASTER_KEY", &self.master_key);
         for (name, value) in &self.serve_env {
             match value {
                 Some(value) => command.env(name, value),
@@ -162,6 +168,11 @@ impl Settings {
                 .into());
             }
             std::thread::sleep(Duration::from_millis(100));
+        }
+        // Another process may hold the released port: then the child exits and the connect saw that one.
+        std::thread::sleep(Duration::from_millis(100));
+        if let Some(exited) = server.child.try_wait()? {
+            return Err(format!("the control plane exited ({exited}):\n{}", server.log()).into());
         }
         Ok(server)
     }

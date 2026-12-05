@@ -1,6 +1,9 @@
 //! Router tests: envelopes, the SPA fallback, `no-store`, the 401 answers and the address limit (no database).
 
-use std::{net::Ipv4Addr, time::Duration};
+use std::{
+    net::{Ipv4Addr, SocketAddr},
+    time::Duration,
+};
 
 use axum::{
     body::{Body, to_bytes},
@@ -10,7 +13,13 @@ use http::{Request, header::HOST};
 use tower::ServiceExt;
 
 use super::*;
-use crate::{auth::Limits, blob};
+use crate::{
+    auth::{
+        self, Limits,
+        middleware::{OIDC_AUTHORIZE_PATH, SIGN_IN_PATH},
+    },
+    blob,
+};
 
 pub(super) const PEER: SocketAddr =
     SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 40000);
@@ -61,7 +70,22 @@ pub(super) fn api(address_attempts: usize) -> Api {
         auth: Auth::new(config, pool.clone()).unwrap(),
         preferences: crate::preferences::Store::new(pool.clone()),
         ledger: crate::evidence::Ledger::new(pool.clone()),
-        storage: crate::health::Storage::new(pool, crate::health::Capacity::Unknown, 80.0),
+        storage: crate::health::Storage::new(pool.clone(), crate::health::Capacity::Unknown, 80.0),
+        inventory: crate::inventory::Inventory::new(
+            crate::inventory::Store::new(pool.clone()),
+            crate::keyring::MasterKeys::new(&hex::encode(password), None).unwrap(),
+            crate::inventory::Endpoints {
+                http: reqwest::Client::new(),
+                ecr: None,
+                artifact_registry: reqwest::Url::parse("http://127.0.0.1:9").unwrap(),
+                google_token: reqwest::Url::parse("http://127.0.0.1:9").unwrap(),
+                docker_hub: reqwest::Url::parse("http://127.0.0.1:9").unwrap(),
+                provider_registry: None,
+            },
+        ),
+        queue: riverqueue::Client::builder(crate::postgres::queue_database(pool).unwrap())
+            .build()
+            .unwrap(),
     }
 }
 
@@ -225,6 +249,7 @@ async fn secured_operations_without_a_valid_session_get_the_401_envelope() {
     for (request, what) in [
         (Request::get("/api/v1/me"), "no cookie"),
         (Request::delete("/api/v1/sessions/current"), "no cookie"),
+        (Request::get("/api/v1/connections"), "no cookie"),
         (
             Request::get("/api/v1/me").header("cookie", malformed),
             "malformed cookie",

@@ -8,7 +8,7 @@ const APP = fileURLToPath(new URL('../src/routes/(app)/', import.meta.url));
 /** Sample values for each dynamic segment; a new `[param]` without samples fails the spec. */
 export const SAMPLES: Record<string, string[]> = {
 	// The Settings panels without a folder of their own.
-	panel: ['connections', 'sources', 'policy', 'signals']
+	panel: ['sources', 'policy', 'signals']
 };
 
 /** The URL paths of every `+page.svelte` under `root`, with `(group)` segments dropped and each `[param]` expanded. */

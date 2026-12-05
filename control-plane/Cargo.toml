@@ -16,6 +16,7 @@ anyhow.workspace = true
 argon2.workspace = true
 armoury-httpapi.workspace = true
 async-trait.workspace = true
+aws-lc-rs.workspace = true
 axum.workspace = true
 axum-extra.workspace = true
 base64.workspace = true
@@ -23,10 +24,13 @@ getrandom.workspace = true
 headers.workspace = true
 hex.workspace = true
 http.workspace = true
+jiff.workspace = true
 k8s-openapi.workspace = true
 kube.workspace = true
+oci-client.workspace = true
 openidconnect.workspace = true
 reqwest.workspace = true
+riverqueue.workspace = true
 riverqueue-migrate.workspace = true
 rustls.workspace = true
 rusty-s3.workspace = true
@@ -39,11 +43,10 @@ tokio = { workspace = true, features = ["sync", "time"] }
 tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
+uuid = { workspace = true, features = ["serde"] }
 validator.workspace = true
 
 [dev-dependencies]
-aws-lc-rs.workspace = true
-riverqueue.workspace = true
 tower.workspace = true
 
 [lints]

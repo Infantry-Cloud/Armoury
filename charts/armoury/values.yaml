@@ -41,6 +41,11 @@ global:
       pathStyle: true
       # Existing Secret with the keys `access-key-id` and `secret-access-key`.
       secret: ""
+  credentials:
+    # Existing Secret with the key `master-key` (at least 32 characters) that encrypts the stored
+    # registry credentials, and optionally `previous-master-key` during a rotation. Empty: the chart
+    # generates and keeps `<release>-master-key`. GitOps tools that do not run `lookup` need this.
+    existingSecret: ""
   auth:
     bootstrapAdmin:
       # The admin who signs in with a password; works also when OIDC is down.
