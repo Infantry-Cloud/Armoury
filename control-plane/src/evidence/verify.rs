@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 use sqlx::{PgPool, types::Uuid};
 
 /// Entries read per query; keyset pages keep memory flat on a large ledger.
+/// NOTE: `a_ledger_longer_than_one_page_verifies_and_a_stray_seq_breaks_it` assumes 1000.
 const PAGE: i64 = 1000;
 const GENESIS: [u8; 32] = [0; 32];
 /// Every column of the hash input in the text form that the SQL append hashes; times as text,

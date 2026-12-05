@@ -1675,6 +1675,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "aaea0f35-c21c-454b-babf-6b976a6fe8fd"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.1:in-review:test-review-fix-zswzzomw",
+          "kind": "comment",
+          "publication": "published",
+          "id": "75a5c8e9-6e06-4178-a7ff-0dfba94a5193"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",

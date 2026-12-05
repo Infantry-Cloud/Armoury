@@ -264,8 +264,9 @@ async fn unreadable_volume_reports_sizes_only(superuser: PgPool) -> TestResult {
         let report = health(&server, &auditor);
         let elapsed = started.elapsed();
         let _ = std::fs::remove_file(&kubeconfig);
+        // The product waits 3 s; the rest of the 20 s is headroom for a loaded runner.
         assert!(
-            (waits..Duration::from_secs(10)).contains(&elapsed),
+            (waits..Duration::from_secs(20)).contains(&elapsed),
             "{what}: the report asks the Kubernetes API, if any, and stops waiting: {elapsed:?}"
         );
         assert_sizes_only(&store, &report?, NOT_READABLE).await?;

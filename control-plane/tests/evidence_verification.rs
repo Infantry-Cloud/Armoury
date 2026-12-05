@@ -119,7 +119,10 @@ async fn sessions_in_another_time_zone_keep_utc_hashes_and_months(superuser: PgP
 
     let mut sql = store.sql().await?;
     let dropped = drop_months(&mut sql, LEDGER, 1).await?;
-    assert!(dropped.len() >= 3, "dropped {dropped:?}");
+    assert!(
+        dropped.len() >= 3,
+        "armoury migrate makes three months ahead; dropped {dropped:?}"
+    );
     let mut owner = store.database.owner().await?;
     query(zone).execute(&mut owner).await?;
     let created: i32 = query_scalar("SELECT evidence.ensure_partitions(3)")
@@ -230,6 +233,25 @@ async fn a_ledger_longer_than_one_page_verifies_and_a_stray_seq_breaks_it(
     let report = verify(&server, &auditor)?;
     assert_eq!(report["status"], "intact", "{report}");
     assert_eq!(report["entries"], 1005, "{report}");
+
+    // A changed entry on the second page: a verification that stops after one page misses it.
+    let tamper = |subject: &str| {
+        format!(
+            "SET session_replication_role = replica; \
+             UPDATE evidence.ledger SET subject = '{subject}' WHERE seq = 1003"
+        )
+    };
+    raw_sql(AssertSqlSafe(tamper("entry:forged")))
+        .execute(&mut sql)
+        .await?;
+    let report = verify(&server, &auditor)?;
+    assert_eq!(report["status"], "broken", "second page: {report}");
+    assert_eq!(report["first_broken"]["seq"], 1003, "second page: {report}");
+    raw_sql(AssertSqlSafe(tamper("entry:1003")))
+        .execute(&mut sql)
+        .await?;
+    let restored = verify(&server, &auditor)?;
+    assert_eq!(restored["status"], "intact", "restored: {restored}");
 
     // A forged copy of the last entry of the first page (the key is `seq, recorded_at`), then an
     // entry before the chain: a page that starts after `seq` 1000 or at `seq` 1 reads neither.

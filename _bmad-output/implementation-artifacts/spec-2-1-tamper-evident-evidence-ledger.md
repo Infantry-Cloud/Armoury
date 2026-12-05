@@ -2,7 +2,7 @@
 title: 'Story 2.1: Tamper-evident evidence ledger'
 type: 'feature'
 created: '2026-12-04'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '82cc1096efe69d72035c6d1f19fad15b8395a467'
 route: 'dispatch'
 risk: 'high'
@@ -194,6 +194,12 @@ context:
 - 2026-12-05 -- Test review 2, AC-to-test table corrected by the reviewer: row 10 named `a_budget_is_bytes_or_a_kubernetes_quantity_and_anything_else_is_refused`, which Build review row 46 renamed to `a_size_is_...`; row 7 gets the unit level and `test-rust`. No test changed in this stage.
 - 2026-12-05 -- Test review 2 verification on `9ea8226c66bb`: `mise run check:test-rust` 72/72; `mise run check:test-tasks` 66/66; `mise run check:test-db` 56/56 (358 s, 10 tests above 60 s, longest 134 s). Dev environment: `readyz` 200 at schema 8; `playwright test e2e/evidence.spec.ts` against `localhost:8080` 2/2 passed. The change `vylvxnps` holds test code only, so the deployment needed no rebuild. `mise run check`, `ci:e2e` and `check:codeql` did not run in this stage.
 - 2026-12-05 -- Linear: INF-31 moved from In Review to In Progress for rework, with an activity note (comment `aaea0f35`, marker `reopened:test-review-9ea8226c66bb`); `plan --check` exit 0 before the write. The manifest has no test-review item, so no planning issue changed.
+- 2026-12-05 -- Build, second test review fixes (change `zswzzomw`), test changes only: `a_ledger_longer_than_one_page_verifies_and_a_stray_seq_breaks_it` changes the subject of `seq` 1003 (second page) as a replica session, expects `broken` at 1003, restores it and expects `intact` before the stray cases; a mutation that stops verification after the first page fails it (`entry:forged` reported `intact`), then reverted. `httpapi/tests.rs` has one `WRONG_SIGN_IN` constant next to `PEER`. Lows: the floor `3` in `sessions_in_another_time_zone_keep_utc_hashes_and_months` names `armoury migrate`; the e2e sign-out puts a network error in the `expect.soft` message; the unreadable-volume upper bound is 20 s (lower bound kept). No test weakened; no product change.
+- 2026-12-05 -- Build verification by the implementation agent: `mise run check:test-rust` 72/72; `mise run check:test-db` 56/56 (343 s); `mise run check` all steps passed; dev environment `readyz` 200, `playwright test e2e/evidence.spec.ts` 2/2 and `mise run e2e` 42/42 against `localhost:8080` (test code only, no rebuild). Not run: the Build review layers, `check:codeql` and `ci:e2e`.
+- 2026-12-05 -- Unattended: the Build review layers read only this stage's diff (`04fc9f23e8d1..zswzzomw`, the spec left out), as in iteration 2. Reason: Code Review and two test reviews already read the full story range; this stage changes 4 test files.
+- 2026-12-05 -- Build review, iteration 3 (4 layers on `anthropic/claude-fable-5-2`): 10 findings (rows 51-60). 5 patched, 5 rejected, none deferred; no loopback. Patches: the e2e sign-out asserts status 204 and keeps only the first line of a network error, because the Playwright call log holds the session cookie (medium); a comment on the 20 s bound; a `NOTE:` at `PAGE` in `evidence/verify.rs` that names the page test (comment only). The implementation subagent could not be continued, so Build applied the patches.
+- 2026-12-05 -- Verification after the review patches: `mise run check` all steps passed; `mise run check:test-db` 56/56 (341 s). Dev environment: `readyz` 200; `playwright test e2e/evidence.spec.ts` against `localhost:8080` 2/2 passed (the sign-out answered 204). The only product edit is a comment, so the deployment behaviour is unchanged. Status `done` (Build complete); the TEA test review runs again and sets `test_review`. Not run: `check:codeql` and `ci:e2e` (close stage).
+- 2026-12-05 -- Linear: INF-31 moved from In Progress to In Review, with an activity note (comment `75a5c8e9`, marker `in-review:test-review-fix-zswzzomw`); `plan --check` exit 0 before the write.
 
 ## Review Triage Log
 
@@ -254,6 +260,20 @@ Review iteration 2 (2026-12-05, test review fixes, model `anthropic/claude-fable
 | 48 | A3 | The control asserts that a partition made by hand can be truncated | low | reject | Without the control, the test also passes when the creation itself adds the guard, so it would not show the upkeep. A later guard at creation changes this test on purpose. |
 | 49 | A5 | The Change Log says status `done`; the frontmatter says `in-review` | low | reject | The fix edits this spec; the Step 5 record replaces that line. |
 | 50 | V | `evidence_ledger.rs` and `evidence_owner_guards.rs` changed after the saved database run | low | reject | Settled by the `check:test-db` run after these patches (Change Log). |
+
+Review iteration 3 (2026-12-05, second test review fixes, model `anthropic/claude-fable-5-2`). Diff: change `zswzzomw` against `04fc9f23e8d1` (4 files, the spec left out). Layers: blind (B), edge case (E), verification gap (V: no gaps; the new page case fails when the page loop stops after 1,000 entries, and a dropped product timeout still fails because the test client waits 30 s), acceptance (A).
+
+| # | Layer | Finding | Verdict | Route | Evidence |
+| 51 | B1, E2 | The 20 s upper bound has no stated reason; a product wait below 20 s passes | low | patch | The test review asked for 20 s; the 3 s product wait was never pinned. Fixed: a one-line comment names the 3 s wait and the headroom. |
+| 52 | B2, E1 | A sign-out that answers with a non-2xx status still gives no cause | low | patch | `ok()` gave only `false`. Fixed: `expect.soft` asserts the status 204 (`deleteCurrentSession`), so a status or an error names itself. |
+| 53 | A1 | The sign-out message prints the session cookie | medium | patch | The auditor probed Playwright 1.65.1: the error message holds the call log with the `cookie:` header, on the path where the session stays valid. Fixed: only the first line of the error. |
+| 54 | B3 | `(error: Error)` is an unchecked annotation; a rejection that is not an `Error` throws in `finally` | low | patch | Fixed in the same edit: `unknown` and `String(error)`. |
+| 55 | B4 | The second-page case asserts `status` and `seq` only | low | reject | `superuser_tamper_reports_the_first_broken_entry` checks `id` and `reason`; this case shows that verification reads the second page. |
+| 56 | B5 | The tamper SQL uses `format!` and repeats the fixture subject in the restore | low | reject | A changed fixture fails loudly at the `restored` assertion; the stray cases of the same test use the same pattern. |
+| 57 | B6 | The test name does not name the second-page case | low | reject | "verifies" covers a check of every page; a rename changes the AC table and the logs and no behaviour. |
+| 58 | B7 | rustfmt splits one case row of `httpapi/tests.rs` (289 lines) | low | reject | rustfmt output; the file is below the 300-line warning. |
+| 59 | B8 | The `WRONG_SIGN_IN` comment overstates "always fails" | false | reject | Two uses expect 429, which is also a failed sign-in; the body never signs in against `api()` (random password). |
+| 60 | A2 | The page case depends on the private page size 1000 | low | patch | A larger `PAGE` makes the case stop crossing a page without a failure. Fixed: a `NOTE:` at `PAGE` in `evidence/verify.rs` names the test (comment only). |
 
 ### Review Findings
 
@@ -381,14 +401,14 @@ AC-to-test table: each clause of AC 1 to AC 10 has a test, and each test can fai
 
 Patches (Build fixes these as ordinary test changes):
 
-- [ ] [TestReview][Patch] The page test passes when verification stops after the first page (AC 7; medium, no registry row) [control-plane/tests/evidence_verification.rs:231] — `a_ledger_longer_than_one_page_verifies_and_a_stray_seq_breaks_it` asserts `status` `intact` and `entries` 1005 for a ledger of two pages. `entries` is `count(*)` (`src/evidence/verify.rs:160`), and the two stray cases are found by `STRAY_QUERY`, which reads no pages. A control plane that verifies only entries 1 to 1000 passes every test, and a changed entry after `seq` 1000 would then verify as `intact`. Found by reading; no mutation was run. Severity: the Build review rated "paging past 1,000 entries is not tested" as medium (Review Triage Log, row 1), and this test was its patch. Smallest fix: one case in the same test after line 232. In a session with `session_replication_role = replica`, change one field of the entry with `seq` 1003, expect `broken` with `first_broken.seq` 1003, then restore the field before the stray cases.
-- [ ] [TestReview][Patch] The same sign-in body is written three times (M2; medium; earlier Story 1.3 test) [control-plane/src/httpapi/tests.rs:200] — also `:256` and `:268`. Smallest fix: one module constant next to `PEER`. Fix it in this pass: the change is three lines, which is less than a ledger entry.
+- [x] [TestReview][Patch] The page test passes when verification stops after the first page (AC 7; medium, no registry row) [control-plane/tests/evidence_verification.rs:231] — `a_ledger_longer_than_one_page_verifies_and_a_stray_seq_breaks_it` asserts `status` `intact` and `entries` 1005 for a ledger of two pages. `entries` is `count(*)` (`src/evidence/verify.rs:160`), and the two stray cases are found by `STRAY_QUERY`, which reads no pages. A control plane that verifies only entries 1 to 1000 passes every test, and a changed entry after `seq` 1000 would then verify as `intact`. Found by reading; no mutation was run. Severity: the Build review rated "paging past 1,000 entries is not tested" as medium (Review Triage Log, row 1), and this test was its patch. Smallest fix: one case in the same test after line 232. In a session with `session_replication_role = replica`, change one field of the entry with `seq` 1003, expect `broken` with `first_broken.seq` 1003, then restore the field before the stray cases.
+- [x] [TestReview][Patch] The same sign-in body is written three times (M2; medium; earlier Story 1.3 test) [control-plane/src/httpapi/tests.rs:200] — also `:256` and `:268`. Smallest fix: one module constant next to `PEER`. Fix it in this pass: the change is three lines, which is less than a ledger entry.
 
 Low (not open for the verdict; fix in the same pass where the fix is one line):
 
-- [ ] [TestReview][Low] The floor `3` has no name and no comment (L6) [control-plane/tests/evidence_verification.rs:122] — it is the number of months ahead that `armoury migrate` makes. Fix: a comment or a message, as `maintenance.rs:49` has.
-- [ ] [TestReview][Low] The sign-out drops the cause of a network error [web/e2e/evidence.spec.ts:91] — `.catch(() => null)`; the soft assertion still fails the test. Optional fix: put the error message in the `expect.soft` message.
-- [ ] [TestReview][Low] A 10 s upper bound on a request with a 3 s product timeout [control-plane/tests/health_storage.rs:268] — a runner under heavy load can exceed it with correct behaviour (it passed under 56 parallel tests in this review). Optional fix: a wider upper bound, for example 20 s; keep the lower bound.
+- [x] [TestReview][Low] The floor `3` has no name and no comment (L6) [control-plane/tests/evidence_verification.rs:122] — it is the number of months ahead that `armoury migrate` makes. Fix: a comment or a message, as `maintenance.rs:49` has.
+- [x] [TestReview][Low] The sign-out drops the cause of a network error [web/e2e/evidence.spec.ts:91] — `.catch(() => null)`; the soft assertion still fails the test. Optional fix: put the error message in the `expect.soft` message.
+- [x] [TestReview][Low] A 10 s upper bound on a request with a 3 s product timeout [control-plane/tests/health_storage.rs:268] — a runner under heavy load can exceed it with correct behaviour (it passed under 56 parallel tests in this review). Optional fix: a wider upper bound, for example 20 s; keep the lower bound.
 - [x] [TestReview][Low] AC-to-test row 10 named `a_budget_is_...`; the test is `a_size_is_bytes_or_a_kubernetes_quantity_and_anything_else_is_refused` — corrected by the reviewer in this record, with the level and result of row 7.
 
 Deferred:

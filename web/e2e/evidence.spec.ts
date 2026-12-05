@@ -88,8 +88,12 @@ test('an admin verifies the ledger and reads the storage health of the bundled d
 		expect(health.status).toBe('ok');
 	} finally {
 		// A failed sign-out is reported, and it never hides the first failure.
-		const signOut = await request.delete('/api/v1/sessions/current', { headers }).catch(() => null);
-		expect.soft(signOut?.ok() ?? false, 'sign-out').toBe(true);
+		// Only the first line of a network error: the call log below it holds the session cookie.
+		const signOut = await request.delete('/api/v1/sessions/current', { headers }).then(
+			(response) => response.status(),
+			(error: unknown) => String(error).split('\n', 1)[0]
+		);
+		expect.soft(signOut, 'sign-out').toBe(204);
 	}
 });
 

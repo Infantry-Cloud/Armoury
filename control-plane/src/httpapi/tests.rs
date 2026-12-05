@@ -14,6 +14,8 @@ use crate::{auth::Limits, blob};
 
 pub(super) const PEER: SocketAddr =
     SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 40000);
+/// A sign-in that always fails: the password is random (see `api`).
+const WRONG_SIGN_IN: &str = r#"{"username":"admin","password":"wrong"}"#;
 
 /// An `Api` whose database and object store these tests never reach; a lookup fails fast.
 pub(super) fn api(address_attempts: usize) -> Api {
@@ -197,13 +199,16 @@ async fn bare_router_errors_get_the_envelope() {
 #[tokio::test]
 async fn api_answers_are_not_stored_and_the_web_app_is() {
     let (app, _root) = app("no-store", 1);
-    let wrong = r#"{"username":"admin","password":"wrong"}"#;
     for (request, body, what) in [
         (Request::get("/api/v1/healthz"), "", "200"),
         (Request::get("/api/v1/me"), "", "401"),
         (Request::get("/api/v1/nothing-here"), "", "404"),
-        (Request::post(SIGN_IN_PATH), wrong, "sign-in"),
-        (Request::post(SIGN_IN_PATH), wrong, "address limit 429"),
+        (Request::post(SIGN_IN_PATH), WRONG_SIGN_IN, "sign-in"),
+        (
+            Request::post(SIGN_IN_PATH),
+            WRONG_SIGN_IN,
+            "address limit 429",
+        ),
     ] {
         let (parts, _) = respond(&app, request, body).await;
         let cache_control = parts.headers.get(CACHE_CONTROL);
@@ -253,8 +258,7 @@ async fn an_oidc_start_with_oidc_off_does_not_count_against_the_address_limit() 
         let (status, body) = send(&app, request, "").await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
     }
-    let wrong = r#"{"username":"admin","password":"wrong"}"#;
-    let (status, body) = send(&app, Request::post(SIGN_IN_PATH), wrong).await;
+    let (status, body) = send(&app, Request::post(SIGN_IN_PATH), WRONG_SIGN_IN).await;
     assert_eq!(
         status,
         StatusCode::UNAUTHORIZED,
@@ -265,13 +269,12 @@ async fn an_oidc_start_with_oidc_off_does_not_count_against_the_address_limit() 
 #[tokio::test]
 async fn the_address_limit_ignores_forwarded_headers() {
     let (app, _root) = app("address", 2);
-    let wrong = r#"{"username":"admin","password":"wrong"}"#;
     for attempt in 1..=3 {
         let claimed = format!("198.51.100.{attempt}");
         let request = Request::post(SIGN_IN_PATH)
             .header("x-forwarded-for", &claimed)
             .header("forwarded", format!("for={claimed}"));
-        let (status, body) = send(&app, request, wrong).await;
+        let (status, body) = send(&app, request, WRONG_SIGN_IN).await;
         let expected = if attempt <= 2 {
             (StatusCode::UNAUTHORIZED, "invalid_credentials")
         } else {
