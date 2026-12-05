@@ -201,11 +201,11 @@ async fn application_login_cannot_back_date_an_entry_or_a_version(superuser: PgP
         "a superuser session sets the entry time with armoury.clock"
     );
 
-    // Its own `valid_from` values do not count either: the write is refused or gets the real time.
+    // Its own `valid_from` values do not count either: the trigger takes the write and sets the time.
     query("INSERT INTO fixture.connection (id, name, endpoint) VALUES (1, 'registry', 'https://one.example')")
         .execute(&mut app)
         .await?;
-    // (statement, new rows of `fixture.connection` and new closed versions when it is not refused)
+    // (statement, new rows of `fixture.connection` and new closed versions)
     let attempts = [
         (
             "INSERT INTO fixture.connection (id, name, endpoint, valid_from) VALUES (2, 'mirror', 'https://two.example', '2001-01-01 00:00:00+00')",
@@ -223,15 +223,9 @@ async fn application_login_cannot_back_date_an_entry_or_a_version(superuser: PgP
     let counts = "SELECT (SELECT count(*) FROM fixture.connection), (SELECT count(*) FROM fixture.connection_history)";
     let mut expected: (i64, i64) = (1, 0);
     for (statement, written) in attempts {
-        let refusal = sqlstate(&mut app, statement).await?;
-        assert!(
-            matches!(refusal.as_deref(), None | Some("42501")),
-            "`{statement}` fails for another reason: {refusal:?}"
-        );
-        if refusal.is_none() {
-            // The trigger took the write and set the time itself.
-            expected = (expected.0 + written.0, expected.1 + written.1);
-        }
+        // The write is accepted, so a failure shows the database's own message.
+        query(statement).execute(&mut app).await?;
+        expected = (expected.0 + written.0, expected.1 + written.1);
         let stored: (i64, i64) = query_as(counts).fetch_one(&mut sql).await?;
         assert_eq!(
             stored, expected,

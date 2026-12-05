@@ -1630,7 +1630,7 @@
       "parent_key": "epic:2",
       "after": [],
       "done_when": "Closed under story-lifecycle.md: review complete and CI ci-gate green",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "published",
       "remote": {
         "id": "74590331-d17e-4690-bdf7-ec9f35ac2363",
@@ -1663,6 +1663,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "19ded4b6-e224-4995-a253-260fe1bdd1e4"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.1:in-review:test-review-fix-vylvxnps",
+          "kind": "comment",
+          "publication": "published",
+          "id": "42839680-e5c3-4646-b7ef-7622fc1bd4f4"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",

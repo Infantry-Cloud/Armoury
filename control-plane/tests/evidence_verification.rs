@@ -6,7 +6,10 @@ mod blackbox;
 use blackbox::{
     Server, TestResult,
     database::Store,
-    evidence::{Entry, LEDGER, append, drop_months, month_start, odd_partitions, set_clock},
+    evidence::{
+        Entry, LEDGER, append, clear_of_month_change, drop_months, month_start, odd_partitions,
+        set_clock,
+    },
 };
 use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, PgConnection, PgPool, query, query_scalar, raw_sql};
@@ -67,6 +70,7 @@ async fn seed(app: &mut PgConnection) -> TestResult {
 
 #[sqlx::test(migrations = false)]
 async fn intact_chain_reports_intact(superuser: PgPool) -> TestResult {
+    clear_of_month_change(&superuser).await?;
     let store = Store::create(&superuser, "intact").await?;
     let server = store.settings.serve()?;
     server
@@ -100,6 +104,7 @@ async fn intact_chain_reports_intact(superuser: PgPool) -> TestResult {
 
 #[sqlx::test(migrations = false)]
 async fn sessions_in_another_time_zone_keep_utc_hashes_and_months(superuser: PgPool) -> TestResult {
+    clear_of_month_change(&superuser).await?;
     let store = Store::create(&superuser, "zone").await?;
     let server = store.settings.serve()?;
     let auditor = store.session_for("auditor").await?;

@@ -54,34 +54,43 @@ test('an admin verifies the ledger and reads the storage health of the bundled d
 	expect(session).toBeDefined();
 	const headers = { cookie: `${COOKIE}=${session}` };
 
-	const verification = await request.get(VERIFICATION, { headers });
-	expect(verification.status()).toBe(200);
-	const report = await verification.json();
-	expect(report.status).toBe('intact');
-	expect(Number.isInteger(report.entries) && report.entries >= 0, 'entries is a count').toBe(true);
-	expect(report.first_broken ?? null).toBeNull();
+	// A failed assertion must not leave the session in the deployment.
+	try {
+		const verification = await request.get(VERIFICATION, { headers });
+		expect(verification.status()).toBe(200);
+		const report = await verification.json();
+		expect(report.status).toBe('intact');
+		expect(Number.isInteger(report.entries) && report.entries >= 0, 'entries is a count').toBe(
+			true
+		);
+		expect(report.first_broken ?? null).toBeNull();
 
-	const response = await request.get(HEALTH, { headers });
-	expect(response.status()).toBe(200);
-	const health = await response.json();
-	const storage = health.storage;
-	expect(databaseVolume(), 'the capacity is the size of the Postgres claim').toContain(
-		storage.capacity_bytes
-	);
-	expect(storage.note ?? null, 'a bundled database needs no note').toBeNull();
-	for (const field of ['ledger_bytes', 'history_bytes', 'database_bytes']) {
-		expect(Number.isInteger(storage[field]) && storage[field] >= 0, `storage.${field}`).toBe(true);
+		const response = await request.get(HEALTH, { headers });
+		expect(response.status()).toBe(200);
+		const health = await response.json();
+		const storage = health.storage;
+		expect(databaseVolume(), 'the capacity is the size of the Postgres claim').toContain(
+			storage.capacity_bytes
+		);
+		expect(storage.note ?? null, 'a bundled database needs no note').toBeNull();
+		for (const field of ['ledger_bytes', 'history_bytes', 'database_bytes']) {
+			expect(Number.isInteger(storage[field]) && storage[field] >= 0, `storage.${field}`).toBe(
+				true
+			);
+		}
+		expect(storage.database_bytes).toBeGreaterThan(storage.ledger_bytes + storage.history_bytes);
+		expect(storage.used_percent).toBeCloseTo(
+			(storage.database_bytes * 100) / storage.capacity_bytes,
+			0
+		);
+		// A fresh volume is far below the warning threshold, and migrate left three months of partitions.
+		expect(health.warnings).toEqual([]);
+		expect(health.status).toBe('ok');
+	} finally {
+		// A failed sign-out is reported, and it never hides the first failure.
+		const signOut = await request.delete('/api/v1/sessions/current', { headers }).catch(() => null);
+		expect.soft(signOut?.ok() ?? false, 'sign-out').toBe(true);
 	}
-	expect(storage.database_bytes).toBeGreaterThan(storage.ledger_bytes + storage.history_bytes);
-	expect(storage.used_percent).toBeCloseTo(
-		(storage.database_bytes * 100) / storage.capacity_bytes,
-		0
-	);
-	// A fresh volume is far below the warning threshold, and migrate left three months of partitions.
-	expect(health.warnings).toEqual([]);
-	expect(health.status).toBe('ok');
-
-	await request.delete('/api/v1/sessions/current', { headers });
 });
 
 test('verification and storage health need a session', async ({ request }) => {

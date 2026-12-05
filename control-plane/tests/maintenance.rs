@@ -10,8 +10,8 @@ use blackbox::{
     TestResult,
     database::Store,
     evidence::{
-        Entry, FIXTURE_HISTORY, LEDGER, append, assert_one_chain, drop_months, entries,
-        fixture_table, months_covered, odd_partitions, partitions,
+        Entry, FIXTURE_HISTORY, LEDGER, append, assert_one_chain, clear_of_month_change,
+        drop_months, entries, fixture_table, months_covered, odd_partitions, partitions,
     },
 };
 use serde_json::json;
@@ -32,6 +32,7 @@ const NO_OBJECT_STORE: &str = "http://127.0.0.1:9";
 
 #[sqlx::test(migrations = false)]
 async fn maintain_restores_partitions_three_months_ahead(superuser: PgPool) -> TestResult {
+    clear_of_month_change(&superuser).await?;
     let store = Store::create(&superuser, "maintain").await?;
     fixture_table(&store.database).await?;
     let mut sql = store.sql().await?;
@@ -94,6 +95,7 @@ async fn maintain_restores_partitions_three_months_ahead(superuser: PgPool) -> T
 async fn ledger_has_one_partition_per_month_and_a_missing_month_fails_loudly(
     superuser: PgPool,
 ) -> TestResult {
+    clear_of_month_change(&superuser).await?;
     let store = Store::create(&superuser, "months").await?;
     let mut sql = store.sql().await?;
 
@@ -142,6 +144,7 @@ async fn ledger_has_one_partition_per_month_and_a_missing_month_fails_loudly(
 
 #[sqlx::test(migrations = false)]
 async fn overlapping_partition_upkeep_runs_one_after_the_other(superuser: PgPool) -> TestResult {
+    clear_of_month_change(&superuser).await?;
     let store = Store::create(&superuser, "upkeep").await?;
     let mut sql = store.sql().await?;
     let dropped = drop_months(&mut sql, LEDGER, 1).await?;

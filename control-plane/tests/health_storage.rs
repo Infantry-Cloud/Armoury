@@ -6,7 +6,9 @@ mod blackbox;
 use blackbox::{
     Server, Settings, TestResult, closed_port,
     database::Store,
-    evidence::{Entry, FIXTURE_HISTORY, LEDGER, append, drop_months, fixture_table},
+    evidence::{
+        Entry, FIXTURE_HISTORY, LEDGER, append, clear_of_month_change, drop_months, fixture_table,
+    },
     s3_stub::S3Stub,
 };
 use std::{
@@ -48,6 +50,16 @@ fn warning_codes(report: &Value) -> TestResult<Vec<String>> {
                 .ok_or_else(|| format!("a warning has a code and a message: {report}").into())
         })
         .collect()
+}
+
+/// A kubeconfig whose API server is `127.0.0.1:<port>`.
+fn kubeconfig_for(port: u16) -> String {
+    format!(
+        "apiVersion: v1\nkind: Config\ncurrent-context: closed\n\
+         clusters:\n- name: closed\n  cluster:\n    server: http://127.0.0.1:{port}\n\
+         contexts:\n- name: closed\n  context:\n    cluster: closed\n    user: nobody\n    namespace: armoury\n\
+         users:\n- name: nobody\n  user: {{}}\n"
+    )
 }
 
 /// Asserts a report without headroom: sizes, `note`, and neither a capacity nor a warning.
@@ -216,31 +228,26 @@ async fn unreadable_volume_reports_sizes_only(superuser: PgPool) -> TestResult {
     let auditor = store.session_for("auditor").await?;
     // The kernel accepts connections to this listener, but nothing answers (a dropping egress policy).
     let silent = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
-    // Bundled mode names the claim, but the Kubernetes API does not answer (air-gapped egress
-    // policy): a kubeconfig whose server refuses or never answers, and no in-cluster settings.
-    // (case, port, the shortest wait that shows a request to the Kubernetes API)
+    // Bundled mode names the claim; the Kubernetes API is absent, refuses or never answers (air gap).
+    // (case, the API server port in the kubeconfig, the shortest wait that shows a request to it)
     for (what, port, waits) in [
-        ("a closed port", closed_port()?, Duration::ZERO),
+        ("no Kubernetes client", None, Duration::ZERO),
+        ("a closed port", Some(closed_port()?), Duration::ZERO),
         (
             "a server that never answers",
-            silent.local_addr()?.port(),
+            Some(silent.local_addr()?.port()),
             Duration::from_secs(2),
         ),
     ] {
         let kubeconfig = std::env::temp_dir().join(format!(
-            "armoury-health-kubeconfig-{}-{}-{port}.yaml",
+            "armoury-health-kubeconfig-{}-{}-{}.yaml",
             std::process::id(),
-            store.database.name
+            store.database.name,
+            port.unwrap_or_default()
         ));
-        std::fs::write(
-            &kubeconfig,
-            format!(
-                "apiVersion: v1\nkind: Config\ncurrent-context: closed\n\
-                 clusters:\n- name: closed\n  cluster:\n    server: http://127.0.0.1:{port}\n\
-                 contexts:\n- name: closed\n  context:\n    cluster: closed\n    user: nobody\n    namespace: armoury\n\
-                 users:\n- name: nobody\n  user: {{}}\n"
-            ),
-        )?;
+        if let Some(port) = port {
+            std::fs::write(&kubeconfig, kubeconfig_for(port))?;
+        }
         store.settings.serve_env = vec![
             (
                 "ARMOURY_DB_VOLUME_CLAIM",
@@ -259,15 +266,21 @@ async fn unreadable_volume_reports_sizes_only(superuser: PgPool) -> TestResult {
         let _ = std::fs::remove_file(&kubeconfig);
         assert!(
             (waits..Duration::from_secs(10)).contains(&elapsed),
-            "{what}: the report asks the Kubernetes API and stops waiting: {elapsed:?}"
+            "{what}: the report asks the Kubernetes API, if any, and stops waiting: {elapsed:?}"
         );
         assert_sizes_only(&store, &report?, NOT_READABLE).await?;
+        assert_eq!(
+            server.log().contains("no Kubernetes client"),
+            port.is_none(),
+            "{what}: the start-up warning names a missing client"
+        );
     }
     Ok(())
 }
 
 #[sqlx::test(migrations = false)]
 async fn warns_when_less_than_one_month_of_partitions_remains(superuser: PgPool) -> TestResult {
+    clear_of_month_change(&superuser).await?;
     let store = store_with_evidence(&superuser, "partitions").await?;
     let server = store.settings.serve()?;
     let auditor = store.session_for("auditor").await?;

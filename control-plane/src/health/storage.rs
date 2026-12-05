@@ -242,7 +242,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn headroom_and_quantities() {
+    fn a_size_is_bytes_or_a_kubernetes_quantity_and_anything_else_is_refused() {
         assert_eq!(parse_quantity("1073741824"), Some(1 << 30));
         assert_eq!(parse_quantity("64Gi"), Some(64 << 30));
         assert_eq!(parse_quantity("20Gi"), Some(20 << 30));
@@ -255,6 +255,10 @@ mod tests {
         for invalid in ["", "Gi", "64GB", "-1Gi", "0", "1.2.3", "100m", "1e"] {
             assert_eq!(parse_quantity(invalid), None, "{invalid:?}");
         }
+    }
+
+    #[test]
+    fn used_percent_is_the_database_share_of_the_capacity_and_full_without_one() {
         assert!((used_percent(25, 100) - 25.0).abs() < f64::EPSILON);
         assert!((used_percent(90 << 20, 100 << 20) - 90.0).abs() < 1e-9);
         assert!((used_percent(1, 0) - 100.0).abs() < f64::EPSILON);

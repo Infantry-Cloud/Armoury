@@ -4,7 +4,9 @@
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use sqlx::{AssertSqlSafe, PgConnection, query, query_as, query_scalar, raw_sql, types::Uuid};
+use sqlx::{
+    AssertSqlSafe, PgConnection, PgPool, query, query_as, query_scalar, raw_sql, types::Uuid,
+};
 
 use super::{Finished, Settings, TestResult, database::Database, run_to_exit};
 
@@ -122,6 +124,19 @@ pub async fn assert_time_follows_seq(connection: &mut PgConnection) -> TestResul
     Ok(())
 }
 
+/// Waits past a UTC month change that is closer than 10 minutes on the database clock: the month
+/// tests compare months that they read with months that the product reads later.
+pub async fn clear_of_month_change(superuser: &PgPool) -> sqlx::Result<()> {
+    query(
+        "SELECT pg_sleep(CASE WHEN left_s < 600 THEN left_s + 1 ELSE 0 END) FROM (SELECT extract(epoch FROM \
+         date_trunc('month', clock_timestamp() AT TIME ZONE 'UTC') + interval '1 month' \
+         - (clock_timestamp() AT TIME ZONE 'UTC')) AS left_s) AS until_next_month",
+    )
+    .execute(superuser)
+    .await?;
+    Ok(())
+}
+
 /// SQL for the first instant (UTC) of the month `months` (an SQL expression) after the current one.
 fn month_start_sql(months: &str) -> String {
     format!(
@@ -130,6 +145,7 @@ fn month_start_sql(months: &str) -> String {
 }
 
 /// The first instant (UTC) of the month `months` after the current one, as timestamptz text.
+/// NOTE: a test that compares this month with one that the product reads calls `clear_of_month_change`.
 pub async fn month_start(connection: &mut PgConnection, months: i32) -> sqlx::Result<String> {
     let statement = format!("SELECT {}::text", month_start_sql("$1"));
     query_scalar(AssertSqlSafe(statement))
@@ -138,7 +154,7 @@ pub async fn month_start(connection: &mut PgConnection, months: i32) -> sqlx::Re
         .await
 }
 
-/// Which of the months 0 (current) to 6 ahead have a partition of `table`.
+/// Which of the months 0 (current) to 6 ahead have a partition of `table` (`clear_of_month_change`).
 pub async fn months_covered(connection: &mut PgConnection, table: &str) -> sqlx::Result<Vec<i32>> {
     // A day in the middle of each month, so a bound in another time zone cannot hide a month.
     let statement = format!(
@@ -180,7 +196,7 @@ pub async fn partitions(connection: &mut PgConnection, table: &str) -> sqlx::Res
 }
 
 /// Drops (as a superuser) the partitions of `table` from the month `from` months ahead; returns
-/// their names.
+/// their names (`clear_of_month_change`).
 pub async fn drop_months(
     connection: &mut PgConnection,
     table: &str,

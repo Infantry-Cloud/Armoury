@@ -10,7 +10,9 @@ use blackbox::{
     evidence::{Entry, append, assert_one_chain, assert_time_follows_seq, entries},
 };
 use serde_json::json;
-use sqlx::{AssertSqlSafe, Connection, PgPool, query, query_as, query_scalar, types::Uuid};
+use sqlx::{
+    AssertSqlSafe, Connection, PgConnection, PgPool, query, query_as, query_scalar, types::Uuid,
+};
 
 const WORKERS: usize = 8;
 const APPENDS_PER_WORKER: usize = 25;
@@ -51,12 +53,11 @@ async fn append_chains_entries_in_the_callers_transaction(superuser: PgPool) -> 
         &mut transaction,
         &Entry {
             entry_type: "triage.decision",
-            subject: "finding:CVE-2026-0001@pkg:npm/left-pad@1.3.0",
-            payload: Some(decision.clone()),
-            payload_digest: None,
-            tool_versions: json!({}),
             actor: "user:bootstrap-admin",
-            supersedes: None,
+            ..Entry::fact(
+                "finding:CVE-2026-0001@pkg:npm/left-pad@1.3.0",
+                decision.clone(),
+            )
         },
     )
     .await?;
@@ -68,12 +69,11 @@ async fn append_chains_entries_in_the_callers_transaction(superuser: PgPool) -> 
         &mut app,
         &Entry {
             entry_type: "scan.completed",
-            subject: "artifact:registry.example/app@sha256:1234",
             payload: None,
             payload_digest: Some(&digest),
             tool_versions: versions.clone(),
             actor: "system:scan",
-            supersedes: None,
+            ..Entry::fact("artifact:registry.example/app@sha256:1234", json!(null))
         },
     )
     .await?;
@@ -129,30 +129,33 @@ async fn append_chains_entries_in_the_callers_transaction(superuser: PgPool) -> 
     Ok(())
 }
 
+/// One worker of the concurrent test: its appends in order, every second one in a transaction
+/// that stays open for a moment, so the other workers must wait.
+async fn append_in_turns(mut connection: PgConnection, worker: usize) -> sqlx::Result<()> {
+    for number in 0..APPENDS_PER_WORKER {
+        let subject = format!("worker:{worker}:{number}");
+        let entry = Entry::fact(&subject, json!({"worker": worker, "number": number}));
+        if number % 2 == 0 {
+            append(&mut connection, &entry).await?;
+            continue;
+        }
+        let mut transaction = connection.begin().await?;
+        append(&mut transaction, &entry).await?;
+        query("SELECT pg_sleep(0.005)")
+            .execute(&mut *transaction)
+            .await?;
+        transaction.commit().await?;
+    }
+    Ok(())
+}
+
 #[sqlx::test(migrations = false)]
 async fn concurrent_appends_form_one_chain(superuser: PgPool) -> TestResult {
     let store = Store::create(&superuser, "chain").await?;
     let mut workers = tokio::task::JoinSet::new();
     for worker in 0..WORKERS {
-        let mut connection = store.database.application().await?;
-        workers.spawn(async move {
-            for number in 0..APPENDS_PER_WORKER {
-                let subject = format!("worker:{worker}:{number}");
-                let entry = Entry::fact(&subject, json!({"worker": worker, "number": number}));
-                if number % 2 == 0 {
-                    append(&mut connection, &entry).await?;
-                    continue;
-                }
-                // Every second append stays open for a moment, so the other workers must wait.
-                let mut transaction = connection.begin().await?;
-                append(&mut transaction, &entry).await?;
-                query("SELECT pg_sleep(0.005)")
-                    .execute(&mut *transaction)
-                    .await?;
-                transaction.commit().await?;
-            }
-            Ok::<(), sqlx::Error>(())
-        });
+        let connection = store.database.application().await?;
+        workers.spawn(append_in_turns(connection, worker));
     }
     while let Some(worker) = workers.join_next().await {
         worker??;
@@ -199,12 +202,11 @@ async fn correction_supersedes_and_the_original_stays_readable(superuser: PgPool
     let mut app = store.database.application().await?;
     let decision = |value: &str| Entry {
         entry_type: "triage.decision",
-        subject: "finding:CVE-2026-0002@pkg:pypi/requests@2.31.0",
-        payload: Some(json!({"decision": value})),
-        payload_digest: None,
-        tool_versions: json!({}),
         actor: "user:analyst",
-        supersedes: None,
+        ..Entry::fact(
+            "finding:CVE-2026-0002@pkg:pypi/requests@2.31.0",
+            json!({"decision": value}),
+        )
     };
 
     let original = append(&mut app, &decision("not_affected")).await?;

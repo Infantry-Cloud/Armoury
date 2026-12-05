@@ -1,13 +1,13 @@
 //! Story 2.1 owner tests (`test-db` step; AC 1, AC 2): the owner login owns everything and the
 //! application login nothing, and the triggers refuse changes even to the owner, which holds every
-//! table right: it cannot change, delete or TRUNCATE evidence.
+//! table right: it cannot change, delete or TRUNCATE evidence, also in a partition made by hand.
 
 mod blackbox;
 
 use blackbox::{
     TestResult,
     database::{Store, sqlstate},
-    evidence::{Entry, append, fixture_table},
+    evidence::{Entry, append, fixture_table, month_start},
 };
 use serde_json::json;
 use sqlx::{query, query_as, query_scalar};
@@ -26,6 +26,10 @@ const FUNCTIONS: &str = "SELECT p.oid::regprocedure::text, pg_get_userbyid(p.pro
         coalesce(array_to_string(p.proconfig, ','), ''), \
         has_function_privilege('public', p.oid, 'EXECUTE'), has_function_privilege($1, p.oid, 'EXECUTE') \
      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'evidence' ORDER BY 1";
+/// The schemas, system schemas aside, in which the role `$1` may create objects.
+const CREATABLE: &str = "SELECT nspname::text FROM pg_namespace \
+     WHERE nspname NOT LIKE 'pg\\_%' AND nspname <> 'information_schema' \
+     AND has_schema_privilege($1, oid, 'CREATE') ORDER BY 1";
 /// Everything that the role `$1` owns.
 const OWNED: &str = "SELECT 'schema ' || nspname FROM pg_namespace WHERE pg_get_userbyid(nspowner) = $1 \
      UNION ALL SELECT 'relation ' || oid::regclass::text FROM pg_class WHERE pg_get_userbyid(relowner) = $1 \
@@ -95,6 +99,54 @@ async fn not_even_the_owner_changes_or_truncates_evidence(superuser: sqlx::PgPoo
         (1, 1, 1),
         "the entry, the version and the row are unchanged"
     );
+
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
+async fn the_upkeep_guards_a_partition_that_it_did_not_make(superuser: sqlx::PgPool) -> TestResult {
+    let store = Store::create(&superuser, "by_hand").await?;
+    fixture_table(&store.database).await?;
+    let mut owner = store.database.owner().await?;
+    let mut sql = store.sql().await?;
+    // Months 6 and 7 ahead lie beyond the 3 months that the upkeep makes, so only these exist there.
+    let (from, to) = (
+        month_start(&mut sql, 6).await?,
+        month_start(&mut sql, 7).await?,
+    );
+    for (parent, partition) in [
+        ("evidence.ledger", "evidence.ledger_by_hand"),
+        (
+            "fixture.connection_history",
+            "fixture.connection_history_by_hand",
+        ),
+    ] {
+        let by_hand = format!(
+            "CREATE TABLE {partition} PARTITION OF {parent} FOR VALUES FROM ('{from}') TO ('{to}')"
+        );
+        let truncate = format!("TRUNCATE {partition}");
+        assert_eq!(sqlstate(&mut owner, &by_hand).await?, None, "{by_hand}");
+        assert_eq!(
+            sqlstate(&mut owner, &truncate).await?,
+            None,
+            "control: {partition} has no guard before the upkeep runs"
+        );
+    }
+    query("SELECT evidence.ensure_partitions(3)")
+        .execute(&mut owner)
+        .await?;
+    for partition in [
+        "evidence.ledger_by_hand",
+        "fixture.connection_history_by_hand",
+    ] {
+        assert_eq!(
+            sqlstate(&mut owner, &format!("TRUNCATE {partition}"))
+                .await?
+                .as_deref(),
+            Some("42501"),
+            "the upkeep guards {partition}, which it did not make"
+        );
+    }
     Ok(())
 }
 
@@ -149,6 +201,17 @@ async fn application_login_owns_nothing(superuser: sqlx::PgPool) -> TestResult {
         .collect();
     assert_eq!(granted, CALLABLE, "what the application login may call");
 
+    let creatable = |role: &str| query_scalar::<_, String>(CREATABLE).bind(role.to_owned());
+    let owner_creates = creatable(owner).fetch_all(&mut sql).await?;
+    assert!(
+        owner_creates.iter().any(|schema| schema == "evidence"),
+        "control: the query finds the owner's schemas: {owner_creates:?}"
+    );
+    assert_eq!(
+        creatable(app).fetch_all(&mut sql).await?,
+        Vec::<String>::new(),
+        "the application login may create objects in no schema"
+    );
     let owned: Vec<String> = query_scalar(OWNED).bind(app).fetch_all(&mut sql).await?;
     assert_eq!(
         owned,

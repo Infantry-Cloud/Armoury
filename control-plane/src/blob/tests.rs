@@ -122,10 +122,12 @@ async fn virtual_host_style_puts_the_bucket_in_the_host_name() {
 
 #[tokio::test]
 async fn retries_the_bucket_step_until_the_store_answers() {
-    let addr = closed_address();
-    let late = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(1500));
-        answer(TcpListener::bind(addr).expect("bind late"), vec![200])
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("bind");
+    let addr = listener.local_addr().expect("address");
+    // A store that is still starting: the first connection closes without an answer.
+    let starting = std::thread::spawn(move || {
+        drop(listener.accept().expect("first connection"));
+        answer(listener, vec![200])
     });
     let store = store(format!("http://{addr}"), DEFAULT_REGION, true);
     let started = Instant::now();
@@ -134,11 +136,18 @@ async fn retries_the_bucket_step_until_the_store_answers() {
         .await
         .expect("the store answers before the deadline");
     assert!(!created, "the bucket exists");
-    assert!(started.elapsed() >= Duration::from_secs(1), "it waited");
-    assert_eq!(
-        late.join().expect("late store").lock().expect("lock").len(),
-        1
+    assert!(
+        started.elapsed() >= RETRY_DELAY,
+        "the bucket step waited before its second attempt"
     );
+    let seen = starting.join().expect("store");
+    let seen = seen.lock().expect("lock");
+    assert_eq!(
+        seen.len(),
+        1,
+        "one answered request after the dropped one: {seen:?}"
+    );
+    assert!(seen[0].line.starts_with("HEAD /armoury"), "{seen:?}");
 }
 
 #[tokio::test]
