@@ -16,6 +16,9 @@ use crate::{auth::Claims, blob, httpapi::Api, postgres};
 
 pub use storage::{Capacity, Storage, StorageConfig};
 
+/// How long `readyz` waits for the database; the chart's probe timeout (10 s) also covers S3.
+const DATABASE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(3);
+
 /// Why the control plane is not ready, or the storage health cannot be read.
 /// NOTE: `readyz` is unauthenticated, so the readiness messages hold no host, port or endpoint.
 #[derive(Debug, thiserror::Error)]
@@ -58,10 +61,16 @@ impl Readiness {
 
     /// The applied schema version, or the first dependency that is not ready.
     pub async fn check(&self) -> Result<i64, Error> {
-        let version = match postgres::schema_version(&self.pool).await {
-            Ok(version) => version,
-            Err(postgres::Error::NotMigrated) => 0,
-            Err(error) => {
+        let answer =
+            tokio::time::timeout(DATABASE_TIMEOUT, postgres::schema_version(&self.pool)).await;
+        let version = match answer {
+            Ok(Ok(version)) => version,
+            Ok(Err(postgres::Error::NotMigrated)) => 0,
+            Err(_) => {
+                tracing::info!(database = %self.database, waited = ?DATABASE_TIMEOUT, "database check timed out");
+                return Err(Error::DatabaseUnavailable);
+            }
+            Ok(Err(error)) => {
                 tracing::info!(database = %self.database, %error, "database check failed");
                 return Err(Error::DatabaseUnavailable);
             }

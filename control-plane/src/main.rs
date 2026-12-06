@@ -117,7 +117,12 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         .map_or_else(|| PathBuf::from(DEFAULT_WEB_ROOT), PathBuf::from);
     let auth_config =
         auth::Config::from_env().context("bootstrap admin, sign-in and OIDC settings")?;
-    let pool = database.lazy_pool();
+    let sbom_setting = std::env::var("ARMOURY_SBOM_WORKERS").ok();
+    let cpus = std::thread::available_parallelism().ok().map(usize::from);
+    let sbom_workers = inventory::sbom_workers(sbom_setting.as_deref(), cpus)
+        .map_err(anyhow::Error::msg)
+        .context("ARMOURY_SBOM_WORKERS")?;
+    let pool = database.lazy_pool(INVENTORY_WORKERS + sbom_workers + scan::WORKERS);
     let storage = health::StorageConfig::from_env().context("storage health settings")?;
     let capacity = match (storage.volume_claim, storage.budget) {
         (Some(claim), _) => health::Capacity::Volume {
@@ -136,11 +141,6 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         provider_endpoints()?,
         store.clone(),
     );
-    let sbom_setting = std::env::var("ARMOURY_SBOM_WORKERS").ok();
-    let cpus = std::thread::available_parallelism().ok().map(usize::from);
-    let sbom_workers = inventory::sbom_workers(sbom_setting.as_deref(), cpus)
-        .map_err(anyhow::Error::msg)
-        .context("ARMOURY_SBOM_WORKERS")?;
     let syft = tools::program_from_env("syft", "ARMOURY_TEST_SYFT");
     tracing::info!(sbom_workers, syft = %syft.display(), "SBOM generation configured");
     let air_gapped = instance::air_gapped_from_env()?;

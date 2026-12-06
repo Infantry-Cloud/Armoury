@@ -7,12 +7,14 @@ use sqlx::{PgConnection, query_scalar};
 
 use super::TestResult;
 
-/// How long a change in the registry may take to show: a few 2 s intervals and their runs.
+/// How long a change in the registry may take to show: a few 10 s intervals and their runs.
 pub const NOTICED_WITHIN: Duration = Duration::from_secs(60);
 
-/// The `serve` environment of a 2 s re-enumeration interval.
-pub fn every_two_seconds() -> Vec<(&'static str, Option<String>)> {
-    vec![("ARMOURY_REENUMERATE_INTERVAL", Some("2s".to_owned()))]
+/// The `serve` environment of a 10 s re-enumeration interval.
+/// NOTE: a run through the test database's port-forward takes 4 to 12 s; a shorter interval
+/// runs ticks back to back and starves the 5-connection pool (CI run 47677948698).
+pub fn every_ten_seconds() -> Vec<(&'static str, Option<String>)> {
+    vec![("ARMOURY_REENUMERATE_INTERVAL", Some("10s".to_owned()))]
 }
 
 /// Polls until an artifact of `digest` exists; gives its ID.

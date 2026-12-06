@@ -13,8 +13,11 @@ use sqlx::{
 use migrate::RIVER_SCHEMA;
 pub use migrate::{maintain, migrate, parse_timeout};
 
-/// How long `readyz` waits for a pooled connection before it reports the database.
-const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(3);
+/// How long a caller waits for a pooled connection; `readyz` has its own shorter bound.
+/// NOTE: a new connection through a port-forward or a slow network can take 2 to 3 s (DW-90).
+const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(10);
+/// Connections for River's producers, leader and maintenance and for HTTP requests.
+const SHARED_CONNECTIONS: u32 = 8;
 /// sqlx records applied migrations here; the application login may only read it.
 const SCHEMA_VERSION_TABLE: &str = "public._sqlx_migrations";
 
@@ -124,12 +127,20 @@ impl Config {
     }
 
     /// A pool that connects on first use, so the control plane serves while the database is down.
-    pub fn lazy_pool(&self) -> PgPool {
+    /// It has one connection for each of the `workers` job slots, plus the shared connections.
+    pub fn lazy_pool(&self, workers: usize) -> PgPool {
         PgPoolOptions::new()
-            .max_connections(5)
+            .max_connections(pool_size(workers))
             .acquire_timeout(ACQUIRE_TIMEOUT)
             .connect_lazy_with(self.connect_options())
     }
+}
+
+/// The connection limit of the application pool for `workers` job slots.
+fn pool_size(workers: usize) -> u32 {
+    u32::try_from(workers)
+        .unwrap_or(u32::MAX)
+        .saturating_add(SHARED_CONNECTIONS)
 }
 
 /// The forward-only migrations in `control-plane/migrations`, compiled into the binary.
@@ -185,6 +196,12 @@ mod tests {
     fn quotes_identifiers() {
         assert_eq!(quote_identifier("armoury_app"), "\"armoury_app\"");
         assert_eq!(quote_identifier("a\"b"), "\"a\"\"b\"");
+    }
+
+    #[test]
+    fn the_pool_has_a_connection_per_job_slot_and_the_shared_ones() {
+        assert_eq!(pool_size(6), 14);
+        assert_eq!(pool_size(usize::MAX), u32::MAX);
     }
 
     #[test]

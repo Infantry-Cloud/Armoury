@@ -145,6 +145,9 @@ The server must load AGE (`shared_preload_libraries = 'age'`). `armoury migrate`
 application login owns nothing and cannot create schemas or tables, temporary tables included
 (`armoury migrate` revokes `TEMPORARY` on the database from `PUBLIC`).
 
+The control plane opens at most `control-plane.sbom.workers` + 12 connections as `armoury_app`
+(one for each job worker and 8 shared), so leave that room below the server's `max_connections`.
+
 ## Air-gapped mode and the egress NetworkPolicy
 
 With `airGapped: true` the chart renders an egress NetworkPolicy for the control-plane, migration

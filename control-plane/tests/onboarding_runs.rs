@@ -11,7 +11,7 @@ use blackbox::{
     connections::{body, job_waits, run_jobs_now},
     database::Store,
     onboarding::{
-        NOTICED_WITHIN, artifact_appears, completed_jobs, entries, every_two_seconds, is_removed,
+        NOTICED_WITHIN, artifact_appears, completed_jobs, entries, every_ten_seconds, is_removed,
         more_reenumerations,
     },
     registry_stub::{Fault, RegistryStub, digest},
@@ -43,7 +43,7 @@ fn two_pages() -> std::io::Result<RegistryStub> {
 #[sqlx::test(migrations = false)]
 async fn visits_of_an_earlier_attempt_count_at_the_runs_end(superuser: PgPool) -> TestResult {
     let mut store = Store::create(&superuser, "visits").await?;
-    store.settings.serve_env.extend(every_two_seconds());
+    store.settings.serve_env.extend(every_ten_seconds());
     let server = store.settings.serve()?;
     let admin = store.session_for("admin").await?;
     let registry = two_pages()?;
@@ -138,7 +138,7 @@ async fn a_cursor_without_a_run_restarts_from_the_first_page(superuser: PgPool) 
 #[sqlx::test(migrations = false)]
 async fn a_run_that_ends_missing_marks_nothing(superuser: PgPool) -> TestResult {
     let mut store = Store::create(&superuser, "missing").await?;
-    store.settings.serve_env.extend(every_two_seconds());
+    store.settings.serve_env.extend(every_ten_seconds());
     let server = store.settings.serve()?;
     let admin = store.session_for("admin").await?;
     let registry = RegistryStub::anonymous()?;
@@ -168,7 +168,7 @@ async fn a_run_that_ends_missing_marks_nothing(superuser: PgPool) -> TestResult 
 #[sqlx::test(migrations = false)]
 async fn a_tick_keeps_a_waiting_jobs_backoff(superuser: PgPool) -> TestResult {
     let mut store = Store::create(&superuser, "backoff").await?;
-    store.settings.serve_env.extend(every_two_seconds());
+    store.settings.serve_env.extend(every_ten_seconds());
     let server = store.settings.serve()?;
     let admin = store.session_for("admin").await?;
     let registry = RegistryStub::anonymous()?;

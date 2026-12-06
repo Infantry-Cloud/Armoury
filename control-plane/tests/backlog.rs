@@ -122,16 +122,22 @@ async fn the_backlog_counts_jobs_per_stage_and_estimates_completion(
 async fn a_short_window_rates_from_the_earliest_recent_attempt(superuser: PgPool) -> TestResult {
     let store = Store::create(&superuser, "window").await?;
     let mut sql = store.sql().await?;
+    let inserted = std::time::Instant::now();
     jobs(&mut sql, "inventory.sbom", "available", 3, None, None).await?;
     // The earliest of two completions started 5 min ago: 3 left at 2 per 300 s is 450 s.
     jobs(&mut sql, "inventory.sbom", "completed", 2, Some(5), Some(1)).await?;
     let mut app = store.database.application().await?;
     let rows = backlog(&mut app).await?;
+    // Each second until the query lengthens the window, so the estimate grows by 1.5 s.
+    let late = 1.5 * inserted.elapsed().as_secs_f64();
     let sbom = rows
         .iter()
         .find(|row| row.0 == "sbom")
         .ok_or("no sbom row")?;
     let estimate = sbom.5.ok_or("no sbom estimate")?;
-    assert!((estimate - 3.0 * 300.0 / 2.0).abs() < 5.0, "{estimate}");
+    assert!(
+        (449.0..=451.0 + late).contains(&estimate),
+        "{estimate}, {late} s late"
+    );
     Ok(())
 }

@@ -1,4 +1,4 @@
-//! Story 2.5 onboarding tests (`test-db` step, served binary with a 2 s re-enumeration interval, a
+//! Story 2.5 onboarding tests (`test-db` step, served binary with a 10 s re-enumeration interval, a
 //! stub registry, fake Syft and Grype): a pushed image is found, SBOM'd and scanned without a
 //! trigger, and a digest that leaves the registry is marked removed with its history and evidence.
 
@@ -9,7 +9,7 @@ use blackbox::{
     connections::{body, job_waits, run_jobs_now},
     database::Store,
     onboarding::{
-        NOTICED_WITHIN, artifact_appears, count, entries, every_two_seconds, is_removed,
+        NOTICED_WITHIN, artifact_appears, count, entries, every_ten_seconds, is_removed,
         more_enumerations, removal_becomes,
     },
     registry_image::Image,
@@ -27,7 +27,7 @@ async fn a_pushed_image_is_found_sbomd_and_scanned_without_a_trigger(
     let mut store = Store::create(&superuser, "onboard").await?;
     let (grype, syft) = (FakeGrype::new()?, fake_syft()?);
     let (server, registry, first) =
-        served_with_sbom(&mut store, &grype, &syft, every_two_seconds()).await?;
+        served_with_sbom(&mut store, &grype, &syft, every_ten_seconds()).await?;
     let mut sql = store.sql().await?;
 
     // Pushed after the connection's own enumeration: only the re-enumeration can find it.
@@ -82,7 +82,7 @@ async fn a_removed_digest_is_marked_and_keeps_its_history_and_evidence(
     let mut store = Store::create(&superuser, "untag").await?;
     let (grype, syft) = (FakeGrype::new()?, fake_syft()?);
     let (server, registry, first) =
-        served_with_sbom(&mut store, &grype, &syft, every_two_seconds()).await?;
+        served_with_sbom(&mut store, &grype, &syft, every_ten_seconds()).await?;
     let mut sql = store.sql().await?;
     assert!(
         scan_becomes(&mut sql, &first, "done").await?,
@@ -158,7 +158,7 @@ async fn a_removed_digest_is_marked_and_keeps_its_history_and_evidence(
 #[sqlx::test(migrations = false)]
 async fn a_deleted_repository_is_marked_at_the_end_of_the_run(superuser: PgPool) -> TestResult {
     let mut store = Store::create(&superuser, "unlist").await?;
-    store.settings.serve_env.extend(every_two_seconds());
+    store.settings.serve_env.extend(every_ten_seconds());
     let server = store.settings.serve()?;
     let admin = store.session_for("admin").await?;
     let registry = RegistryStub::anonymous()?;
@@ -203,7 +203,7 @@ async fn a_deleted_repository_is_marked_at_the_end_of_the_run(superuser: PgPool)
 #[sqlx::test(migrations = false)]
 async fn a_returned_digest_is_present_again(superuser: PgPool) -> TestResult {
     let mut store = Store::create(&superuser, "return").await?;
-    store.settings.serve_env.extend(every_two_seconds());
+    store.settings.serve_env.extend(every_ten_seconds());
     let server = store.settings.serve()?;
     let admin = store.session_for("admin").await?;
     let registry = RegistryStub::anonymous()?;
@@ -248,7 +248,7 @@ async fn the_sbom_job_of_a_removed_artifact_ends_without_syft(superuser: PgPool)
         FakeSyft::new(r#"echo "$*" >> "${0%/*}/calls"; echo "[0001] ERROR pull" >&2; exit 1"#)?;
     let calls = || std::fs::read_to_string(syft.path.with_file_name("calls")).unwrap_or_default();
     let program = syft.path.display().to_string();
-    store.settings.serve_env.extend(every_two_seconds());
+    store.settings.serve_env.extend(every_ten_seconds());
     store
         .settings
         .serve_env

@@ -15,7 +15,8 @@ spec:
     - name: age
       image: docker.io/apache/age:release_PG18_1.8.0@sha256:47a0b054c3663a3e64a25fc0c5a982f1b58348019274b326a691cdf77f78eb58
       # Throwaway data, so durability settings are off for speed.
-      args: [postgres, -c, shared_preload_libraries=age, -c, fsync=off, -c, synchronous_commit=off, -c, full_page_writes=off]
+      # Parallel served tests each open up to SBOM workers + 12 connections (DW-90), above the default 100.
+      args: [postgres, -c, shared_preload_libraries=age, -c, max_connections=400, -c, fsync=off, -c, synchronous_commit=off, -c, full_page_writes=off]
       env:
         # Reachable only inside the namespace and through the step's port-forward; holds no real data.
         - name: POSTGRES_HOST_AUTH_METHOD
@@ -31,7 +32,7 @@ spec:
           cpu: 250m
           memory: 256Mi
         limits:
-          memory: 1Gi
+          memory: 2Gi
       volumeMounts:
         - name: data
           mountPath: /var/lib/postgresql

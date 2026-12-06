@@ -117,7 +117,9 @@ pub async fn run_sbom_jobs_now(sql: &mut PgConnection) -> TestResult {
 }
 
 /// Polls until the artifact's SBOM job is `retryable` after `attempt` attempts; gives the seconds
-/// from that attempt's start to its next run.
+/// from when it is first seen waiting to its next run (the backoff, less at most one poll).
+/// NOTE: not from `attempted_at`: River schedules from the attempt's end, and a loaded attempt
+/// takes several seconds.
 pub async fn sbom_job_waits(
     sql: &mut PgConnection,
     artifact: &str,
@@ -125,7 +127,7 @@ pub async fn sbom_job_waits(
 ) -> TestResult<Option<f64>> {
     for _ in 0..240 {
         let wait: Option<f64> = query_scalar(
-            "SELECT extract(epoch FROM scheduled_at - attempted_at)::float8 FROM river.river_job \
+            "SELECT extract(epoch FROM scheduled_at - now())::float8 FROM river.river_job \
              WHERE kind = 'inventory.sbom' AND args->>'artifact_id' = $1 \
              AND state = 'retryable' AND attempt = $2",
         )
