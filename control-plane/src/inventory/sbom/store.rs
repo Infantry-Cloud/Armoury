@@ -17,13 +17,15 @@ pub struct Artifact {
     pub connection_id: Option<Uuid>,
     pub repository: String,
     pub digest: String,
+    /// A package's version; None for an image.
+    pub version: Option<String>,
     pub done: bool,
     pub removed: bool,
 }
 
 pub async fn artifact(pool: &PgPool, id: Uuid) -> Result<Option<Artifact>, Error> {
     Ok(sqlx::query_as(
-        "SELECT a.id, a.connection_id, a.repository, a.digest, \
+        "SELECT a.id, a.connection_id, a.repository, a.digest, a.version, \
          coalesce(s.status = 'done', false) AS done, a.removed_at IS NOT NULL AS removed \
          FROM inventory.artifacts a LEFT JOIN inventory.sboms s ON s.artifact_id = a.id \
          WHERE a.id = $1",
@@ -42,23 +44,25 @@ pub async fn done(
     key: &str,
     syft_version: &str,
     packages: &[Package],
+    caveats: &[String],
 ) -> Result<(), Error> {
     let digest = key.replacen("sha256/", "sha256:", 1);
     let count = i32::try_from(packages.len()).unwrap_or(i32::MAX);
     let mut transaction = begin_postgres(pool).await?;
     sqlx::query(
         "INSERT INTO inventory.sboms (artifact_id, status, object_key, sbom_digest, syft_version, \
-         package_count, generated_at) VALUES ($1, 'done', $2, $3, $4, $5, now()) \
+         package_count, caveats, generated_at) VALUES ($1, 'done', $2, $3, $4, $5, $6, now()) \
          ON CONFLICT (artifact_id) DO UPDATE SET status = 'done', object_key = EXCLUDED.object_key, \
          sbom_digest = EXCLUDED.sbom_digest, syft_version = EXCLUDED.syft_version, \
-         package_count = EXCLUDED.package_count, generated_at = EXCLUDED.generated_at, \
-         failure_reason = NULL, failed_at = NULL",
+         package_count = EXCLUDED.package_count, caveats = EXCLUDED.caveats, \
+         generated_at = EXCLUDED.generated_at, failure_reason = NULL, failed_at = NULL",
     )
     .bind(artifact.id)
     .bind(key)
     .bind(&digest)
     .bind(syft_version)
     .bind(count)
+    .bind(caveats)
     .execute(&mut *transaction)
     .await?;
     sqlx::query("DELETE FROM inventory.sbom_packages WHERE artifact_id = $1")
@@ -87,6 +91,7 @@ pub async fn done(
             "digest": artifact.digest,
             "object_key": key,
             "package_count": count,
+            "caveats": caveats,
         }),
         payload_digest: Some(digest),
         tool_versions: json!({ "syft": syft_version }),

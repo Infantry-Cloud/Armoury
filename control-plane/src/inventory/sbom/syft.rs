@@ -1,4 +1,5 @@
-//! Syft's call for one image (argv and its whole environment) and what Armoury reads of its output.
+//! Syft's call for one image or unpacked package (argv and its whole environment) and what Armoury
+//! reads of its output.
 
 use std::path::Path;
 
@@ -81,6 +82,38 @@ pub fn syft_call(
         .into_iter()
         .map(|(name, value)| (name.to_owned(), value))
         .collect();
+    (args, env)
+}
+
+/// The one Syft call of every unpacked package: the JavaScript cataloger added, since Syft's
+/// directory defaults find nothing in an npm tarball; no credential reaches Syft.
+pub fn package_call(
+    source: &Path,
+    name: &str,
+    version: &str,
+    workdir: &Path,
+) -> (Vec<String>, Vec<(String, String)>) {
+    let args = [
+        &format!("dir:{}", source.display()),
+        "-o",
+        "syft-json",
+        "--select-catalogers",
+        "+javascript-package-cataloger",
+        "--source-name",
+        name,
+        "--source-version",
+        version,
+    ]
+    .map(|arg| (*arg).to_owned())
+    .to_vec();
+    let folder = workdir.display().to_string();
+    let env = [
+        ("HOME", folder.clone()),
+        ("TMPDIR", folder),
+        ("SYFT_CHECK_FOR_APP_UPDATE", "false".to_owned()),
+    ]
+    .map(|(name, value)| (name.to_owned(), value))
+    .to_vec();
     (args, env)
 }
 

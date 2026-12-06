@@ -314,7 +314,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<AuthConfig> 
 
 
 
-/// `basic` (user name and password or token), `aws` (ECR access key), `google` (Artifact Registry service-account key).
+/// `basic` (user name and password or token), `aws` (ECR access key), `google` (Artifact Registry service-account key). A package feed takes `anonymous` or `basic`.
 /// Enumeration of values.
 /// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
 /// which helps with FFI.
@@ -625,12 +625,16 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<BrokenEntry>
 
 
 
-/// A registry connection; it never holds a credential.
+/// A registry or package feed connection; it never holds a credential.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct Connection {
     #[serde(rename = "id")]
     pub id: uuid::Uuid,
+
+    #[serde(rename = "kind")]
+          #[validate(nested)]
+    pub kind: models::ConnectionKind,
 
     #[serde(rename = "url")]
           #[validate(custom(function = "check_xss_string"))]
@@ -670,7 +674,7 @@ pub struct Connection {
     #[serde(skip_serializing_if="Option::is_none")]
     pub next_retry_at: Option<jiff::Timestamp>,
 
-    /// Images (a repository and a manifest digest) found under this connection and still listed by the registry; a digest that no tag points at any more is not counted.
+    /// Images (a repository and a manifest digest) found under this connection and still listed by the registry; a digest that no tag points at any more is not counted. A feed counts its present package versions.
     #[serde(rename = "images_found")]
     pub images_found: i64,
 
@@ -683,9 +687,10 @@ pub struct Connection {
 
 impl Connection {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(id: uuid::Uuid, url: String, auth_type: models::AuthType, discovery_mode: models::DiscoveryMode, repositories: Vec<String>, status: models::ConnectionStatus, images_found: i64, created_at: jiff::Timestamp, ) -> Connection {
+    pub fn new(id: uuid::Uuid, kind: models::ConnectionKind, url: String, auth_type: models::AuthType, discovery_mode: models::DiscoveryMode, repositories: Vec<String>, status: models::ConnectionStatus, images_found: i64, created_at: jiff::Timestamp, ) -> Connection {
         Connection {
  id,
+ kind,
  url,
  auth_type,
  discovery_mode,
@@ -708,6 +713,8 @@ impl std::fmt::Display for Connection {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let params: Vec<Option<String>> = vec![
             // Skipping id in query parameter serialization
+
+            // Skipping kind in query parameter serialization
 
 
             Some("url".to_string()),
@@ -755,6 +762,7 @@ impl std::str::FromStr for Connection {
         #[allow(dead_code)]
         struct IntermediateRep {
             pub id: Vec<uuid::Uuid>,
+            pub kind: Vec<models::ConnectionKind>,
             pub url: Vec<String>,
             pub auth_type: Vec<models::AuthType>,
             pub discovery_mode: Vec<models::DiscoveryMode>,
@@ -785,6 +793,8 @@ impl std::str::FromStr for Connection {
                 match key {
                     #[allow(clippy::redundant_clone)]
                     "id" => intermediate_rep.id.push(<uuid::Uuid as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "kind" => intermediate_rep.kind.push(<models::ConnectionKind as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "url" => intermediate_rep.url.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
@@ -817,6 +827,7 @@ impl std::str::FromStr for Connection {
         // Use the intermediate representation to return the struct
         std::result::Result::Ok(Connection {
             id: intermediate_rep.id.into_iter().next().ok_or_else(|| "id missing in Connection".to_string())?,
+            kind: intermediate_rep.kind.into_iter().next().ok_or_else(|| "kind missing in Connection".to_string())?,
             url: intermediate_rep.url.into_iter().next().ok_or_else(|| "url missing in Connection".to_string())?,
             auth_type: intermediate_rep.auth_type.into_iter().next().ok_or_else(|| "auth_type missing in Connection".to_string())?,
             discovery_mode: intermediate_rep.discovery_mode.into_iter().next().ok_or_else(|| "discovery_mode missing in Connection".to_string())?,
@@ -1007,7 +1018,13 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ConnectionEr
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct ConnectionInput {
-    /// The registry URL (http or https); Artifact Registry and Docker Hub include the repository or namespace path.
+    /// The connection kind; `registry` when omitted.
+    #[serde(rename = "kind")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub kind: Option<models::ConnectionKind>,
+
+    /// The registry URL (http or https); Artifact Registry and Docker Hub include the repository or namespace path. A feed: npm the registry URL, PyPI the simple index URL (pip `index-url`); both may have a path. There is no default.
     #[serde(rename = "url")]
     #[validate(
             length(max = 2048),
@@ -1023,7 +1040,7 @@ pub struct ConnectionInput {
           #[validate(nested)]
     pub discovery_mode: models::DiscoveryMode,
 
-    /// Repository list mode only; a name, or a prefix that ends with `/`.
+    /// Repository list mode only; a name, or a prefix that ends with `/`. A feed's package filter (1 to 1000 entries): npm a package name or a scope `@team/`; PyPI a project name.
     #[serde(rename = "repositories")]
     #[validate(
             length(max = 1000),
@@ -1045,6 +1062,7 @@ impl ConnectionInput {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
     pub fn new(url: String, auth_type: models::AuthType, discovery_mode: models::DiscoveryMode, ) -> ConnectionInput {
         ConnectionInput {
+ kind: None,
  url,
  auth_type,
  discovery_mode,
@@ -1060,6 +1078,8 @@ impl ConnectionInput {
 impl std::fmt::Display for ConnectionInput {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let params: Vec<Option<String>> = vec![
+            // Skipping kind in query parameter serialization
+
 
             Some("url".to_string()),
             Some(self.url.to_string()),
@@ -1095,6 +1115,7 @@ impl std::str::FromStr for ConnectionInput {
         #[derive(Default)]
         #[allow(dead_code)]
         struct IntermediateRep {
+            pub kind: Vec<models::ConnectionKind>,
             pub url: Vec<String>,
             pub auth_type: Vec<models::AuthType>,
             pub discovery_mode: Vec<models::DiscoveryMode>,
@@ -1118,6 +1139,8 @@ impl std::str::FromStr for ConnectionInput {
                 #[allow(clippy::match_single_binding)]
                 match key {
                     #[allow(clippy::redundant_clone)]
+                    "kind" => intermediate_rep.kind.push(<models::ConnectionKind as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
                     "url" => intermediate_rep.url.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "auth_type" => intermediate_rep.auth_type.push(<models::AuthType as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
@@ -1136,6 +1159,7 @@ impl std::str::FromStr for ConnectionInput {
 
         // Use the intermediate representation to return the struct
         std::result::Result::Ok(ConnectionInput {
+            kind: intermediate_rep.kind.into_iter().next(),
             url: intermediate_rep.url.into_iter().next().ok_or_else(|| "url missing in ConnectionInput".to_string())?,
             auth_type: intermediate_rep.auth_type.into_iter().next().ok_or_else(|| "auth_type missing in ConnectionInput".to_string())?,
             discovery_mode: intermediate_rep.discovery_mode.into_iter().next().ok_or_else(|| "discovery_mode missing in ConnectionInput".to_string())?,
@@ -1177,6 +1201,54 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ConnectionIn
     }
 }
 
+
+
+/// What the connection reads: a container `registry`, or an `npm` or `pypi` package feed. It never changes after the first save.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum ConnectionKind {
+    #[serde(rename = "registry")]
+    Registry,
+    #[serde(rename = "npm")]
+    Npm,
+    #[serde(rename = "pypi")]
+    Pypi,
+}
+
+impl validator::Validate for ConnectionKind
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for ConnectionKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            ConnectionKind::Registry => write!(f, "registry"),
+            ConnectionKind::Npm => write!(f, "npm"),
+            ConnectionKind::Pypi => write!(f, "pypi"),
+        }
+    }
+}
+
+impl std::str::FromStr for ConnectionKind {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "registry" => std::result::Result::Ok(ConnectionKind::Registry),
+            "npm" => std::result::Result::Ok(ConnectionKind::Npm),
+            "pypi" => std::result::Result::Ok(ConnectionKind::Pypi),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
 
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
@@ -1730,7 +1802,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Credentials>
 
 
 
-/// How enumeration finds repositories; `provider` needs an ECR, Artifact Registry or Docker Hub URL.
+/// How enumeration finds repositories; `provider` needs an ECR, Artifact Registry or Docker Hub URL. A package feed takes `repository_list` only.
 /// Enumeration of values.
 /// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
 /// which helps with FFI.

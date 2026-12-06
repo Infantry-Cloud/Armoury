@@ -7,11 +7,13 @@ type Role = components['schemas']['Role'];
 export {
 	AUTH_TYPES,
 	CONNECTION_FAILURES,
+	CONNECTION_KINDS,
 	CONNECTION_STATUSES,
 	DISCOVERY_MODES,
 	connections,
 	imagesFound,
-	useModeInstead
+	useModeInstead,
+	versionsFound
 } from './connections';
 
 /** The locked review-status enum (ARCH15), in enum order. */

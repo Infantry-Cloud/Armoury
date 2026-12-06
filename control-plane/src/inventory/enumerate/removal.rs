@@ -9,8 +9,8 @@ use uuid::Uuid;
 use super::{ACTOR, record::Run};
 use crate::{evidence, inventory::Error};
 
-/// A marked artifact: id, artifact type, repository and digest.
-type Removed = (Uuid, String, String, String);
+/// A marked artifact: id, artifact type, repository, digest, and a package's ecosystem and version.
+type Removed = (Uuid, String, String, String, Option<String>, Option<String>);
 
 /// The run saw `repository` with images.
 pub async fn visit(
@@ -40,7 +40,7 @@ pub async fn unlisted(
     let removed: Vec<Removed> = sqlx::query_as(
         "UPDATE inventory.artifacts SET removed_at = now() WHERE connection_id = $1 \
          AND repository = $2 AND removed_at IS NULL AND digest <> ALL($3) \
-         RETURNING id, artifact_type, repository, digest",
+         RETURNING id, artifact_type, repository, digest, ecosystem, version",
     )
     .bind(connection)
     .bind(repository)
@@ -57,7 +57,7 @@ pub async fn unvisited(transaction: &mut PgConnection, run: &Run<'_>) -> Result<
         "UPDATE inventory.artifacts a SET removed_at = now() WHERE a.connection_id = $1 \
          AND a.removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM inventory.repository_visits v \
          WHERE v.connection_id = $1 AND v.run = $2 AND v.repository = a.repository) \
-         RETURNING a.id, a.artifact_type, a.repository, a.digest",
+         RETURNING a.id, a.artifact_type, a.repository, a.digest, a.ecosystem, a.version",
     )
     .bind(run.connection)
     .bind(run.id)
@@ -81,7 +81,7 @@ async fn record(
     connection: Uuid,
     removed: Vec<Removed>,
 ) -> Result<(), Error> {
-    for (id, artifact_type, repository, digest) in removed {
+    for (id, artifact_type, repository, digest, ecosystem, version) in removed {
         let fact = evidence::Fact {
             entry_type: "artifact.removed",
             subject: format!("artifact:{id}"),
@@ -91,6 +91,8 @@ async fn record(
                 "artifact_type": artifact_type,
                 "repository": repository,
                 "digest": digest,
+                "ecosystem": ecosystem,
+                "version": version,
             }),
             payload_digest: None,
             tool_versions: json!({}),

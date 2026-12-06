@@ -1,4 +1,4 @@
-// Settings → Connections: the registry connection calls, the 422 test result, and the status rows in words.
+// Settings → Connections: the registry and feed connection calls, the 422 test result, the feed URL default, and the status rows in words.
 import createClient from 'openapi-fetch';
 import type { components, paths } from '$lib/api/schema';
 import { ApiError, apiError } from '$lib/envelope';
@@ -7,22 +7,107 @@ import {
 	CONNECTION_STATUSES,
 	connections as words,
 	imagesFound,
-	useModeInstead
+	useModeInstead,
+	versionsFound
 } from '$lib/messages/catalogue';
 
 type Schemas = components['schemas'];
 export type Connection = Schemas['Connection'];
 export type ConnectionInput = Schemas['ConnectionInput'];
+export type ConnectionKind = Schemas['ConnectionKind'];
 export type TestResult = Schemas['ConnectionTestResult'];
 export type Role = Schemas['Role'];
 
 const LIST = '/api/v1/connections';
 const TEST = '/api/v1/connections/test';
 const ONE = '/api/v1/connections/{id}';
+const INSTANCE = '/api/v1/instance';
 /** How often the list refreshes while a connection waits for, or retries, its enumeration. */
 export const REFRESH_MS = 10_000;
 
 export const connectionsKey = ['connections'] as const;
+export const instanceKey = ['instance'] as const;
+
+/** The public endpoints a new feed starts with; air-gapped mode has none (NFR4). */
+const PUBLIC_FEEDS: Record<Exclude<ConnectionKind, 'registry'>, string> = {
+	npm: 'https://registry.npmjs.org',
+	pypi: 'https://pypi.org/simple'
+};
+
+/** Whether this instance is air-gapped (`GET /api/v1/instance`). */
+export async function loadAirGapped(fetch: typeof globalThis.fetch): Promise<boolean> {
+	const { data, error, response } = await client(fetch).GET(INSTANCE);
+	if (!data) throw apiError('GET', INSTANCE, error, response);
+	return data.air_gapped;
+}
+
+/** The URL a new connection of `kind` starts with: a public feed only when the instance is known
+ * not to be air-gapped, else empty, so nothing reaches the internet implicitly. */
+export const defaultUrl = (kind: ConnectionKind, airGapped: boolean | undefined): string =>
+	kind === 'registry' || airGapped !== false ? '' : PUBLIC_FEEDS[kind];
+
+/** The URL after a kind change: a default replaces only an empty URL or another kind's default. */
+export function urlForKind(current: string, kind: ConnectionKind, airGapped: boolean | undefined) {
+	const untouched = current.trim() === '' || Object.values(PUBLIC_FEEDS).includes(current.trim());
+	return untouched ? defaultUrl(kind, airGapped) : current;
+}
+
+/** A package feed takes no credentials or a user name and password, and a package list. */
+export const isFeed = (kind: ConnectionKind | undefined): boolean =>
+	kind !== undefined && kind !== 'registry';
+
+/** What the connection form holds: the list is one entry per line, credentials as typed. */
+export type FormFields = {
+	kind: ConnectionKind;
+	url: string;
+	authType: ConnectionInput['auth_type'];
+	mode: ConnectionInput['discovery_mode'];
+	repositories: string;
+	username: string;
+	password: string;
+	accessKeyId: string;
+	secretAccessKey: string;
+	serviceAccountKey: string;
+};
+
+/** The request body of the form; empty credential fields are left out, so an edit keeps the stored ones. */
+export function connectionBody(form: FormFields): ConnectionInput {
+	const fields: Record<string, string> = {
+		username: form.username,
+		password: form.password,
+		access_key_id: form.accessKeyId,
+		secret_access_key: form.secretAccessKey,
+		service_account_key: form.serviceAccountKey
+	};
+	const credentials = Object.fromEntries(
+		Object.entries(fields).filter(([, value]) => value.trim() !== '')
+	);
+	const listed = form.repositories
+		.split('\n')
+		.map((line) => line.trim())
+		.filter((line) => line !== '');
+	const feed = isFeed(form.kind);
+	const listMode = feed || form.mode === 'repository_list';
+	return {
+		kind: form.kind,
+		url: form.url.trim(),
+		auth_type: form.authType,
+		discovery_mode: feed ? 'repository_list' : form.mode,
+		...(listMode ? { repositories: listed } : {}),
+		...(Object.keys(credentials).length > 0 ? { credentials } : {})
+	};
+}
+
+/** A kind change: its default URL (none unless the instance is known not air-gapped) and a sign-in it allows. */
+export function changedKind(
+	next: ConnectionKind,
+	url: string,
+	authType: ConnectionInput['auth_type'],
+	airGapped: boolean | undefined
+): { url: string; authType: ConnectionInput['auth_type'] } {
+	const allowed = !isFeed(next) || authType === 'anonymous' ? authType : 'basic';
+	return { url: urlForKind(url, next, airGapped), authType: allowed };
+}
 
 /** A save that the registry test refused: the result says why. */
 export class TestFailed extends Error {
@@ -122,7 +207,7 @@ const when = (iso: string | undefined, timeZone?: string): string =>
 /** A row's term and value, and the server's own words under the value when it has them. */
 export type StatusRow = [term: string, value: string, detail?: string];
 
-/** The status of one connection as rows: status, the last error, last success, next retry, images found. */
+/** The status of one connection as rows: status, the last error, last success, next retry, images or versions found. */
 export function statusRows(
 	connection: Connection,
 	timeZone?: string,
@@ -142,7 +227,11 @@ export function statusRows(
 			due ? words.retryingNow : when(connection.next_retry_at, timeZone)
 		]);
 	}
-	rows.push([words.imagesFound, imagesFound(connection.images_found)]);
+	rows.push(
+		isFeed(connection.kind)
+			? [words.versionsFound, versionsFound(connection.images_found)]
+			: [words.imagesFound, imagesFound(connection.images_found)]
+	);
 	return rows;
 }
 

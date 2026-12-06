@@ -1,11 +1,21 @@
-<!-- The add or edit form of one registry connection: URL, sign-in, discovery mode, credentials, Test connection and Save. -->
+<!-- The add or edit form of one registry or package feed connection: kind, URL, sign-in, discovery mode or package list, credentials, Test connection and Save. -->
 <script lang="ts">
-	import { createMutation, useQueryClient } from '@tanstack/svelte-query';
+	import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import InlineError from '$lib/design/InlineError.svelte';
 	import { errorMessage } from '$lib/envelope';
-	import { AUTH_TYPES, DISCOVERY_MODES, connections as words } from '$lib/messages/catalogue';
 	import {
+		AUTH_TYPES,
+		CONNECTION_KINDS,
+		DISCOVERY_MODES,
+		connections as words
+	} from '$lib/messages/catalogue';
+	import {
+		changedKind,
+		connectionBody,
 		connectionsKey,
+		instanceKey,
+		isFeed,
+		loadAirGapped,
 		saveConnection,
 		saveDetail,
 		saveError,
@@ -13,7 +23,8 @@
 		testDetail,
 		testWords,
 		type Connection,
-		type ConnectionInput
+		type ConnectionInput,
+		type ConnectionKind
 	} from './connections';
 
 	let { connection, onDone }: { connection?: Connection; onDone: () => void } = $props();
@@ -21,6 +32,13 @@
 	const queryClient = useQueryClient();
 	// svelte-ignore state_referenced_locally
 	const initial = connection;
+	// The kind of a saved connection never changes, so an edit shows it without a choice.
+	let kind = $state<ConnectionKind>(initial?.kind ?? 'registry');
+	const feed = $derived(isFeed(kind));
+	const instance = createQuery(() => ({
+		queryKey: instanceKey,
+		queryFn: () => loadAirGapped(globalThis.fetch)
+	}));
 	let url = $state(initial?.url ?? '');
 	let authType = $state<ConnectionInput['auth_type']>(initial?.auth_type ?? 'basic');
 	let mode = $state<ConnectionInput['discovery_mode']>(initial?.discovery_mode ?? 'catalog');
@@ -31,30 +49,19 @@
 	let secretAccessKey = $state('');
 	let serviceAccountKey = $state('');
 
-	/** The body; empty credential fields are left out, so an edit keeps the stored ones. */
-	function input(): ConnectionInput {
-		const fields: Record<string, string> = {
+	const input = (): ConnectionInput =>
+		connectionBody({
+			kind,
+			url,
+			authType,
+			mode,
+			repositories,
 			username,
 			password,
-			access_key_id: accessKeyId,
-			secret_access_key: secretAccessKey,
-			service_account_key: serviceAccountKey
-		};
-		const credentials = Object.fromEntries(
-			Object.entries(fields).filter(([, value]) => value.trim() !== '')
-		);
-		const listed = repositories
-			.split('\n')
-			.map((line) => line.trim())
-			.filter((line) => line !== '');
-		return {
-			url: url.trim(),
-			auth_type: authType,
-			discovery_mode: mode,
-			...(mode === 'repository_list' ? { repositories: listed } : {}),
-			...(Object.keys(credentials).length > 0 ? { credentials } : {})
-		};
-	}
+			accessKeyId,
+			secretAccessKey,
+			serviceAccountKey
+		});
 
 	const test = createMutation(() => ({
 		mutationFn: () => testConnection(input(), initial?.id)
@@ -66,6 +73,20 @@
 			onDone();
 		}
 	}));
+
+	function changeKind(next: ConnectionKind) {
+		kind = next;
+		const changed = changedKind(next, url, authType, instance.data);
+		url = changed.url;
+		authType = changed.authType;
+	}
+
+	const authTypes = $derived(
+		Object.entries(AUTH_TYPES).filter(([value]) => !feed || ['anonymous', 'basic'].includes(value))
+	);
+	const urlHint = $derived(
+		kind === 'npm' ? words.npmUrlHint : kind === 'pypi' ? words.pypiUrlHint : words.urlHint
+	);
 
 	const field = 'rounded-sm border border-input bg-background px-3 py-2 text-14';
 	const label = 'text-14 font-medium';
@@ -85,14 +106,31 @@
 	}}
 >
 	<div class="flex flex-col gap-1">
-		<label for="connection-url" class={label}>{words.url}</label>
+		<label for="connection-kind" class={label}>{words.kind}</label>
+		<select
+			id="connection-kind"
+			value={kind}
+			disabled={initial !== undefined}
+			class={field}
+			onchange={(event) => changeKind(event.currentTarget.value as ConnectionKind)}
+		>
+			{#each Object.entries(CONNECTION_KINDS) as [value, text] (value)}
+				<option {value}>{text}</option>
+			{/each}
+		</select>
+	</div>
+	<div class="flex flex-col gap-1">
+		<label for="connection-url" class={label}>{kind === 'pypi' ? words.indexUrl : words.url}</label>
 		<input id="connection-url" bind:value={url} required class={field} autocomplete="off" />
-		<p class="text-12 text-text-2">{words.urlHint}</p>
+		<p class="text-12 text-text-2">{urlHint}</p>
+		{#if feed && instance.data === true}
+			<p class="text-12 text-text-2">{words.airGappedUrlHint}</p>
+		{/if}
 	</div>
 	<div class="flex flex-col gap-1">
 		<label for="connection-auth" class={label}>{words.authType}</label>
 		<select id="connection-auth" bind:value={authType} class={field}>
-			{#each Object.entries(AUTH_TYPES) as [value, text] (value)}
+			{#each authTypes as [value, text] (value)}
 				<option {value}>{text}</option>
 			{/each}
 		</select>
@@ -141,15 +179,26 @@
 	{#if initial && authType !== 'anonymous'}
 		<p class="text-12 text-text-2">{words.keepCredentials}</p>
 	{/if}
-	<div class="flex flex-col gap-1">
-		<label for="connection-mode" class={label}>{words.discoveryMode}</label>
-		<select id="connection-mode" bind:value={mode} class={field}>
-			{#each Object.entries(DISCOVERY_MODES) as [value, text] (value)}
-				<option {value}>{text}</option>
-			{/each}
-		</select>
-	</div>
-	{#if mode === 'repository_list'}
+	{#if feed}
+		<div class="flex flex-col gap-1">
+			<label for="connection-packages" class={label}>{words.packages}</label>
+			<textarea id="connection-packages" bind:value={repositories} rows="4" class={field}
+			></textarea>
+			<p class="text-12 text-text-2">
+				{kind === 'npm' ? words.npmPackagesHint : words.pypiPackagesHint}
+			</p>
+		</div>
+	{:else}
+		<div class="flex flex-col gap-1">
+			<label for="connection-mode" class={label}>{words.discoveryMode}</label>
+			<select id="connection-mode" bind:value={mode} class={field}>
+				{#each Object.entries(DISCOVERY_MODES) as [value, text] (value)}
+					<option {value}>{text}</option>
+				{/each}
+			</select>
+		</div>
+	{/if}
+	{#if !feed && mode === 'repository_list'}
 		<div class="flex flex-col gap-1">
 			<label for="connection-repositories" class={label}>{words.repositories}</label>
 			<textarea id="connection-repositories" bind:value={repositories} rows="4" class={field}

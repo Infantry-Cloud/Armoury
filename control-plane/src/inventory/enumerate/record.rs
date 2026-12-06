@@ -11,7 +11,12 @@ use uuid::Uuid;
 use super::{ACTOR, removal};
 use crate::{
     evidence,
-    inventory::{Error, Failure, discovery::Cursor, registry::Image, sbom::Sbom},
+    inventory::{
+        Error, Failure,
+        connector::{ArtifactKind, Item},
+        discovery::Cursor,
+        sbom::Sbom,
+    },
 };
 
 /// A digest of what an attempt enumerates with: the target and the sealed credential.
@@ -37,6 +42,8 @@ pub struct Run<'a> {
     /// The settings digest that the attempt started with.
     pub expected: &'a [u8],
     pub id: Uuid,
+    /// What the connection's artifacts are, from its connector.
+    pub kind: ArtifactKind,
 }
 
 /// What a write found: written, the connection deleted, or its settings changed by an edit.
@@ -105,7 +112,7 @@ pub async fn repository(
     queue: &Client,
     run: &Run<'_>,
     repository: &str,
-    images: &[Image],
+    images: &[Item],
     after: After,
 ) -> Result<Written, Error> {
     // NOTE: most repositories of a large catalog have no image; one round trip each keeps it fast.
@@ -133,7 +140,7 @@ pub async fn repository(
         return Ok(found);
     }
     for image in images {
-        record_image(&mut transaction, queue, id, repository, image).await?;
+        record_image(&mut transaction, queue, run, repository, image).await?;
     }
     if !images.is_empty() {
         removal::visit(&mut transaction, run, repository).await?;
@@ -210,21 +217,22 @@ pub async fn failure(
     Ok(Written::Yes)
 }
 
-/// Upserts one image; a new or returned artifact gets an `artifact.discovered` entry, and one
+/// Upserts one image or package version; a new or returned artifact gets an `artifact.discovered` entry, and one
 /// without a `done` SBOM gets an SBOM job (unique per artifact while not finalised).
 async fn record_image(
     transaction: &mut Transaction<'static, Postgres>,
     queue: &Client,
-    connection_id: Uuid,
+    run: &Run<'_>,
     repository: &str,
-    image: &Image,
+    image: &Item,
 ) -> Result<(), Error> {
+    let connection_id = run.connection;
     // The CTE reads the row as it was before the upsert, so a returned digest is known.
     let inserted: Option<(Uuid, bool, bool)> = sqlx::query_as(
         "WITH previous AS (SELECT removed_at FROM inventory.artifacts WHERE connection_id = $2 \
          AND repository = $3 AND digest = $4) \
-         INSERT INTO inventory.artifacts (id, connection_id, artifact_type, repository, digest, \
-         tags, discovered_at) VALUES ($1, $2, 'image', $3, $4, $5, now()) \
+         INSERT INTO inventory.artifacts (id, connection_id, artifact_type, ecosystem, version, \
+         repository, digest, tags, discovered_at) VALUES ($1, $2, $6, $7, $8, $3, $4, $5, now()) \
          ON CONFLICT (connection_id, repository, digest) DO UPDATE SET tags = EXCLUDED.tags, \
          removed_at = NULL WHERE inventory.artifacts.tags IS DISTINCT FROM EXCLUDED.tags \
          OR inventory.artifacts.removed_at IS NOT NULL \
@@ -236,6 +244,9 @@ async fn record_image(
     .bind(repository)
     .bind(&image.digest)
     .bind(&image.tags)
+    .bind(run.kind.artifact_type)
+    .bind(run.kind.ecosystem)
+    .bind(&image.version)
     .fetch_optional(&mut **transaction)
     .await?;
     if let Some((id, inserted, returned)) = inserted
@@ -247,8 +258,10 @@ async fn record_image(
             payload: json!({
                 "id": id,
                 "connection_id": connection_id,
-                "artifact_type": "image",
+                "artifact_type": run.kind.artifact_type,
+                "ecosystem": run.kind.ecosystem,
                 "repository": repository,
+                "version": image.version,
                 "digest": image.digest,
                 "tags": image.tags,
             }),

@@ -68,6 +68,7 @@ impl Store {
             return Ok(None);
         };
         let input = models::ConnectionInput {
+            kind: Some(connection.kind),
             repositories: Some(connection.repositories),
             ..models::ConnectionInput::new(
                 connection.url,
@@ -108,10 +109,11 @@ impl Store {
     ) -> Result<models::Connection, Error> {
         let mut transaction = begin_postgres(&self.pool).await?;
         sqlx::query(
-            "INSERT INTO inventory.connections (id, url, auth_type, discovery_mode, provider, \
-             repositories, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+            "INSERT INTO inventory.connections (id, kind, url, auth_type, discovery_mode, provider, \
+             repositories, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
         )
         .bind(id)
+        .bind(target.kind.to_string())
         .bind(target.url.as_str())
         .bind(target.auth_type.to_string())
         .bind(target.mode.to_string())
@@ -139,7 +141,8 @@ impl Store {
         saved.ok_or(Error::Sql(sqlx::Error::RowNotFound))
     }
 
-    /// Replaces the row (status `pending`, progress cleared) and enqueues a fresh job; None when absent.
+    /// Replaces the row (status `pending`, progress cleared; never its kind) and enqueues a fresh
+    /// job; None when absent.
     pub async fn update(
         &self,
         queue: &Client,
@@ -275,6 +278,7 @@ async fn record(
         subject: format!("connection:{id}"),
         payload: json!({
             "id": id,
+            "kind": target.kind.to_string(),
             "url": target.url.as_str(),
             "auth_type": target.auth_type.to_string(),
             "discovery_mode": target.mode.to_string(),

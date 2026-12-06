@@ -1,9 +1,12 @@
-//! Inventory capability: registry connections, their sealed credentials and the images they enumerate.
+//! Inventory capability: registry and package feed connections, their sealed credentials and the
+//! artifacts they enumerate.
 
 mod api;
 mod connections;
+mod connector;
 mod discovery;
 mod enumerate;
+mod packages;
 mod providers;
 mod reenumerate;
 mod registry;
@@ -16,7 +19,7 @@ mod stub_server;
 
 use std::fmt;
 
-use armoury_httpapi::models::{AuthType, DiscoveryMode, FailureCode};
+use armoury_httpapi::models::{AuthType, ConnectionKind, DiscoveryMode, FailureCode};
 use base64::Engine;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
@@ -48,6 +51,9 @@ pub enum Error {
     UnknownValue { field: &'static str, value: String },
     #[error("{}: {}", .0.code, .0.message)]
     Registry(Failure),
+    /// A package archive that is not used: a checksum mismatch, a path or link out, too large.
+    #[error("package archive: {0}")]
+    Archive(String),
     #[error("Syft: {0}")]
     Tool(#[from] tools::Error),
     #[error("object store: {0}")]
@@ -164,9 +170,10 @@ fn basic_header_value(user: &str, password: &str) -> String {
     base64::engine::general_purpose::STANDARD.encode(format!("{user}:{password}"))
 }
 
-/// What enumeration needs to reach one registry: the checked input of a connection.
+/// What enumeration needs to reach one registry or feed: the checked input of a connection.
 #[derive(Clone, Debug)]
 pub struct Target {
+    pub kind: ConnectionKind,
     pub url: Url,
     pub auth_type: AuthType,
     pub mode: DiscoveryMode,

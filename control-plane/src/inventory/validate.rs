@@ -1,9 +1,10 @@
-//! Connection input checks at the trust boundary: the URL, the provider, the mode and the credentials.
+//! Connection input checks at the trust boundary: the kind, the URL, the provider, the mode and the
+//! credentials.
 
-use armoury_httpapi::models::{self, AuthType, DiscoveryMode};
+use armoury_httpapi::models::{self, AuthType, ConnectionKind, DiscoveryMode};
 use reqwest::Url;
 
-use super::{Credentials, Target, providers::ProviderTarget};
+use super::{Credentials, Target, packages, providers::ProviderTarget};
 
 /// At most this many repository-list entries per connection.
 pub const MAX_REPOSITORIES: usize = 1000;
@@ -27,6 +28,26 @@ pub fn target(input: &models::ConnectionInput) -> Result<Target, String> {
     }
     if url.query().is_some() || url.fragment().is_some() {
         return Err("the URL must not have a query or a fragment".to_owned());
+    }
+    let kind = input.kind.unwrap_or(ConnectionKind::Registry);
+    let repositories = input.repositories.clone().unwrap_or_default();
+    if kind != ConnectionKind::Registry {
+        if repositories.is_empty() || repositories.len() > MAX_REPOSITORIES {
+            return Err(format!(
+                "a package feed needs 1 to {MAX_REPOSITORIES} package entries"
+            ));
+        }
+        let repositories =
+            packages::check(kind, input.discovery_mode, input.auth_type, &repositories)?;
+        // A feed URL may have a path: a mirror serves a feed under its repository's path.
+        return Ok(Target {
+            kind,
+            url,
+            auth_type: input.auth_type,
+            mode: input.discovery_mode,
+            provider: None,
+            repositories,
+        });
     }
     let provider = ProviderTarget::detect(&url);
     let has_path = !url.path().trim_matches('/').is_empty();
@@ -58,7 +79,6 @@ pub fn target(input: &models::ConnectionInput) -> Result<Target, String> {
         }
         _ => {}
     }
-    let repositories = input.repositories.clone().unwrap_or_default();
     if input.discovery_mode == DiscoveryMode::RepositoryList {
         if repositories.is_empty() || repositories.len() > MAX_REPOSITORIES {
             return Err(format!(
@@ -72,6 +92,7 @@ pub fn target(input: &models::ConnectionInput) -> Result<Target, String> {
         return Err("only the repository-list mode takes repositories".to_owned());
     }
     Ok(Target {
+        kind,
         url,
         auth_type: input.auth_type,
         mode: input.discovery_mode,
@@ -167,104 +188,4 @@ fn component(part: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn input(url: &str, auth_type: AuthType, mode: DiscoveryMode) -> models::ConnectionInput {
-        models::ConnectionInput::new(url.to_owned(), auth_type, mode)
-    }
-
-    #[test]
-    fn repository_names_follow_the_distribution_spec() {
-        for good in ["a", "team/app", "a.b_c__d---e/x9", "stefanprodan/podinfo"] {
-            assert!(repository_name(good), "{good}");
-        }
-        for bad in [
-            "", "Team", "a//b", "-a", "a-", "a..b", "a._b", "a___b", "a b", "a/",
-        ] {
-            assert!(!repository_name(bad), "{bad}");
-        }
-        assert!(list_entry("team/") && !list_entry("/"));
-    }
-
-    #[test]
-    fn the_url_mode_and_auth_type_must_agree() {
-        let ok = |url, auth, mode| target(&input(url, auth, mode)).is_ok();
-        assert!(ok(
-            "https://registry.example",
-            AuthType::Basic,
-            DiscoveryMode::Catalog
-        ));
-        assert!(!ok(
-            "ftp://registry.example",
-            AuthType::Basic,
-            DiscoveryMode::Catalog
-        ));
-        assert!(!ok(
-            "https://user:pw@registry.example",
-            AuthType::Basic,
-            DiscoveryMode::Catalog
-        ));
-        assert!(!ok(
-            "https://registry.example/team",
-            AuthType::Basic,
-            DiscoveryMode::Catalog
-        ));
-        assert!(!ok(
-            "https://registry.example",
-            AuthType::Basic,
-            DiscoveryMode::Provider
-        ));
-        assert!(!ok(
-            "https://registry.example",
-            AuthType::Aws,
-            DiscoveryMode::Catalog
-        ));
-        let ecr = "https://123456789012.dkr.ecr.eu-west-1.amazonaws.com";
-        assert!(ok(ecr, AuthType::Aws, DiscoveryMode::Provider));
-        assert!(!ok(ecr, AuthType::Basic, DiscoveryMode::Provider));
-        let artifact_registry = "https://europe-docker.pkg.dev/project/images";
-        assert!(ok(
-            artifact_registry,
-            AuthType::Google,
-            DiscoveryMode::Provider
-        ));
-        assert!(ok(
-            "https://docker.io/library",
-            AuthType::Anonymous,
-            DiscoveryMode::Provider
-        ));
-        let mut list = input(
-            "https://registry.example",
-            AuthType::Anonymous,
-            DiscoveryMode::RepositoryList,
-        );
-        assert!(target(&list).is_err(), "an empty list");
-        list.repositories = Some(vec!["team/".to_owned(), "app".to_owned()]);
-        assert!(target(&list).is_ok());
-        list.repositories = Some(vec!["app".to_owned(); MAX_REPOSITORIES + 1]);
-        assert!(target(&list).is_err(), "too many entries");
-    }
-
-    #[test]
-    fn credentials_keep_only_the_fields_of_their_type() {
-        let mut basic = input(
-            "https://registry.example",
-            AuthType::Basic,
-            DiscoveryMode::Catalog,
-        );
-        assert_eq!(credentials(&basic), Ok(Supplied::Keep));
-        let mut given = models::Credentials::new();
-        given.username = Some("reader".to_owned());
-        given.access_key_id = Some("ignored".to_owned());
-        basic.credentials = Some(given.clone());
-        assert!(credentials(&basic).is_err(), "no password");
-        given.password = Some("token".to_owned());
-        basic.credentials = Some(given);
-        let Ok(Supplied::New(kept)) = credentials(&basic) else {
-            panic!("complete basic credentials");
-        };
-        assert_eq!(kept.access_key_id, None);
-        assert_eq!(format!("{kept:?}"), "Credentials { <redacted> }");
-    }
-}
+mod tests;

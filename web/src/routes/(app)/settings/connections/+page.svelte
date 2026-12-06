@@ -1,4 +1,4 @@
-<!-- Settings → Connections: the registries with their status; an admin adds, edits and deletes them. -->
+<!-- Settings → Connections: the registries and package feeds with their status; an admin adds, edits and deletes them. -->
 <script lang="ts">
 	import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -7,6 +7,7 @@
 	import { errorMessage } from '$lib/envelope';
 	import {
 		AUTH_TYPES,
+		CONNECTION_KINDS,
 		DISCOVERY_MODES,
 		connections as words,
 		settings
@@ -17,6 +18,7 @@
 		canManage,
 		connectionsKey,
 		deleteConnection,
+		isFeed,
 		loadConnections,
 		refreshInterval,
 		statusRows
@@ -83,7 +85,12 @@
 						<div class="flex flex-col gap-0.5">
 							<h3 class="text-17 font-semibold break-all">{connection.url}</h3>
 							<p class="text-12 text-text-2">
-								{AUTH_TYPES[connection.auth_type]} · {DISCOVERY_MODES[connection.discovery_mode]}
+								{#if isFeed(connection.kind)}
+									{CONNECTION_KINDS[connection.kind]} · {AUTH_TYPES[connection.auth_type]} ·
+									{connection.repositories.join(', ')}
+								{:else}
+									{AUTH_TYPES[connection.auth_type]} · {DISCOVERY_MODES[connection.discovery_mode]}
+								{/if}
 							</p>
 						</div>
 						{#if editing === connection.id}

@@ -521,6 +521,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 2.3 Build, 2026-12-05): no change to the listed parsers. `tests/blackbox/registry_stub.rs` gained manifests and blobs of a real image (`registry_image.rs`) and keeps its own request parser; `database.rs` only made `Store::object_store` public; the SBOM test helpers have one home (`tests/blackbox/sbom.rs`).
 - Progress (Story 2.4 Build, 2026-12-06): no listed parser changed. The scan test helpers (fake Grype, waits, rescan) have one home (`tests/blackbox/scan.rs`), and the Syft and Grype run folders and the stderr clean-up have one (`src/tools/folder.rs`).
 - Progress (Story 2.5 Build, 2026-12-06): no listed parser changed. `tests/blackbox/registry_stub.rs` gained `untag` and `remove_repository` and keeps its own request parser (405 lines, above the 300-line warning); the onboarding waits have one home (`tests/blackbox/onboarding.rs`).
+- Progress (Story 2.6 Build, 2026-12-06): no listed parser changed, and no new one was written: the feed stub (`tests/blackbox/feed_stub.rs`) is an axum router on its own thread and runtime, since the black-box tests make blocking HTTP calls; its archives are in `feed_archives.rs` and the feed test setup in `tests/blackbox/feeds.rs`.
 
 ## DW-60: Six hand-written files between 400 and 500 lines
 
@@ -757,6 +758,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 2.3, Build review, 2026-12-05): the default memory limit is now `3Gi`. Also open (medium, not reproduced): Syft's layer downloads use the `/tmp` emptyDir (`control-plane.sbom.scratchSizeLimit`, default `20Gi`); an image, or two concurrent images, above it makes the kubelet evict the whole Pod, and the job runs again after the restart. Settle at the scale anchor: measure the scratch use of the largest images, and either check layer sizes before Syft runs or set an `ephemeral-storage` request.
 - Progress (Story 2.4, Build, 2026-12-06): the scan job also holds data in memory. It reads the SBOM whole from the object store, writes it to the run folder, and holds Grype's whole JSON output (about 1 MB for 400 matches) while it parses, uploads and stores it; two scan workers. The findings go to Postgres as one JSON parameter. Grype opens the 3.5 GB DB from the `feeds` emptyDir; its page cache counts toward the container's memory cgroup but can be reclaimed. Measure at the scale anchor with the SBOM figures.
 - Progress (Story 2.4, Build review, 2026-12-06): each connected Pod start downloads the Grype DB again (190 MB, 3.5 GB unpacked) into the `feeds` emptyDir (`10Gi`), also in `ci:e2e` and previews; neither emptyDir has an `ephemeral-storage` request, so the scheduler does not count them. The peak memory of `grype db update` beside two Syft runs is not measured. Measure both at the scale anchor; upgrade paths: a volume claim (Stories 4.1, 4.6) and `ephemeral-storage` requests.
+- Progress (Story 2.6, Build, 2026-12-06): a package SBOM is held in memory the same way. Its archive (at most 1 GiB) and the unpacked source (at most 4 GiB, 200 000 entries) also sit in the run folder under `/tmp` while Syft runs, beside any image layers; every SBOM job of a feed reads the package's listing again to find its archive. Measure the scratch use with the image figures.
 
 ## DW-87: Signatures and attestations are enumerated as images and fail their SBOM for ever
 
@@ -831,3 +833,27 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: low
 - Detail: In repository-list mode a listed name that answers 404 (or 401, as GHCR does for a name it lacks) ends the run as `Missing`: the connection shows `failing` with `not_found` and names the repository, and by the spec rule nothing is marked removed (`enumerate/record.rs`, `removal::forget`). So the artifacts of a deleted listed repository stay present while the connection fails. This keeps a permission change from writing false `artifact.removed` evidence. Daniel decides whether AC 3 needs these marked; then a second-miss rule or a 404-only rule would do it.
 - Progress (Story 2.5 close, 2026-12-06): re-owned from "Story 2.12 or a Correct Course on Story 2.5 AC 3" to Story 2.12 alone, because Story 2.5 closes with the spec rule unchanged. Story 2.12 runs a real registry end to end and can show whether the rule matters; a change to AC 3 still needs a Correct Course.
+
+## DW-95: Package feeds that need a bearer token cannot be connected
+
+- Status: open
+- Owner: Story 2.7 (package feed connections: Maven, Cargo and Go modules)
+- Source: Story 2.6, plan (2026-12-06), Decisions
+- Severity: medium
+- Detail: A feed connection takes `anonymous` or `basic` only (`inventory/packages/mod.rs::check`). npmjs.com private packages and GitHub Packages (npm) ask for a bearer token (`Authorization: Bearer`, `_authToken`), so they cannot be connected yet; a mirror that accepts Basic (Nexus, Artifactory, Verdaccio) can. Add a `token` auth type with the same origin rule (credentials only to the connection URL's origin) and redaction.
+
+## DW-96: An sdist-only PyPI version without `egg-info` gets an SBOM with no package
+
+- Status: open
+- Owner: Story 2.11 (software list and detail: show an empty SBOM as a gap)
+- Source: Story 2.6, Build (2026-12-06)
+- Severity: low
+- Detail: Syft 1.57.2 reads a Python sdist's `<name>.egg-info/PKG-INFO` (setuptools) but not the root `PKG-INFO` alone (observed with `dir:` on an unpacked sdist: 0 packages; with `egg-info`: `pkg:pypi/six@1.15.0`). A version published only as an sdist by flit, hatch or poetry therefore gets a `done` SBOM with no package and no finding. Wheels, which PyPI prefers and the connector chooses first, are unaffected. Settle: show a zero-package package SBOM as a coverage gap, or add a caveat.
+
+## DW-97: npm scope paging over search may miss reordered names
+
+- Status: open
+- Owner: Story 2.12 (scripted install-to-posture run against real feeds)
+- Source: Story 2.6, Build review (2026-12-06), finding B11
+- Severity: medium (unverified)
+- Detail: `inventory/packages/npm.rs` lists a scope (`@team/`) through `/-/v1/search` with `from` offsets. If the registry reorders results between pages, a name can be skipped; it is then not visited and the run's end marks its versions removed (false `artifact.removed`). The stub's list is stable, so no test can show it. Settle: enumerate a large scope on `registry.npmjs.org` twice and compare the names; if they differ, confirm a scope-found package with its packument before removal, or page by a stable sort.

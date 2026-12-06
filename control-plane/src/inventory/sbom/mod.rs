@@ -2,7 +2,7 @@
 //! stored by digest, its packages are indexed and `sbom.generated` records it in the ledger.
 
 mod store;
-mod syft;
+pub(super) mod syft;
 
 use std::{
     path::{Path, PathBuf},
@@ -17,9 +17,13 @@ use riverqueue::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{Credentials, Error, Failure, Inventory, discovery::Session, enumerate::backoff};
+use super::{
+    Credentials, Error, Failure, Inventory,
+    connector::{Connector, Subject},
+    enumerate::backoff,
+};
 use crate::tools;
-use syft::{parse, platform, redact, syft_call};
+use syft::{parse, redact};
 
 /// The River queue of the SBOM jobs; its worker count bounds the concurrent Syft runs.
 pub const SBOM_QUEUE: &str = "sbom";
@@ -104,37 +108,38 @@ impl Generator {
                 .and_then(|plain| serde_json::from_slice(&plain).ok())
                 .ok_or_else(|| Error::Registry(unreadable()))?,
         };
-        let session = Session::open(&target, &credentials, &self.inventory.endpoints)
+        let connector = Connector::open(&target, &credentials, &self.inventory.endpoints)
             .await
             .map_err(|failure| Error::Registry(failure.redacted(&credentials.secrets())))?;
-        let mut secrets = credentials.secrets();
-        secrets.extend(session.secrets());
-        let manifest = session
-            .manifest(&artifact.repository, &artifact.digest)
-            .await
-            .map_err(|failure| Error::Registry(failure.redacted(&secrets)))?;
-        let platform = platform(&manifest);
-        let access = session.pull_access();
         let workdir = tools::RunFolder::create(&std::env::temp_dir(), RUN_FOLDER)?;
-        let (args, env) = syft_call(
-            &access,
-            &artifact.repository,
-            &artifact.digest,
-            platform.as_deref(),
-            workdir.path(),
-        );
+        let subject = Subject {
+            repository: &artifact.repository,
+            digest: &artifact.digest,
+            version: artifact.version.as_deref(),
+        };
+        let mut secrets = credentials.secrets();
+        secrets.extend(connector.secrets());
+        let input = connector
+            .syft_input(&subject, workdir.path())
+            .await
+            .map_err(|error| match error {
+                Error::Registry(failure) => Error::Registry(failure.redacted(&secrets)),
+                other => other,
+            })?;
+        secrets.extend(input.secrets);
         let output = tools::run(tools::Invocation {
             program: &self.syft,
-            args,
-            env,
+            args: input.args,
+            env: input.env,
             timeout: SYFT_TIMEOUT,
             workdir: workdir.path(),
         })
         .await
         .map_err(|error| Error::Tool(redact(error, &secrets, workdir.path())))?;
         drop(workdir);
-        // ponytail: the whole SBOM sits in memory, and a digest under two connections runs Syft
-        // twice (DW-86); upgrade path: stream it to the store and reuse a `done` SBOM of the digest.
+        // ponytail: the whole SBOM sits in memory (a package's too), and a digest under two
+        // connections runs Syft twice (DW-86); upgrade path: stream it to the store and reuse a
+        // `done` SBOM of the digest.
         let generated = parse(output.stdout)?;
         let packages = generated.packages.len();
         let key = self.inventory.blob.put_content(generated.bytes).await?;
@@ -145,9 +150,10 @@ impl Generator {
             &key,
             &generated.syft_version,
             &generated.packages,
+            &input.caveats,
         )
         .await?;
-        tracing::info!(artifact_id = %id, key, packages, syft = generated.syft_version, "SBOM generated");
+        tracing::info!(artifact_id = %id, key, packages, syft = generated.syft_version, caveats = ?input.caveats, "SBOM generated");
         Ok(WorkOutcome::Complete)
     }
 
@@ -202,7 +208,13 @@ fn reason(error: &Error) -> String {
         Error::Registry(failure) if failure.code == FailureCode::CredentialsUnreadable => {
             failure.message.clone()
         }
-        Error::Registry(failure) => format!("the registry refused or failed: {}", failure.message),
+        Error::Registry(failure) => {
+            format!(
+                "the registry or feed refused or failed: {}",
+                failure.message
+            )
+        }
+        Error::Archive(refusal) => format!("the package archive was refused: {refusal}"),
         Error::Tool(tools::Error::TimedOut(limit)) => {
             format!(
                 "Syft timed out after {} min and was killed",

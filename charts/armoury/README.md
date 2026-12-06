@@ -201,13 +201,16 @@ single-platform image is read as it is. No SBOM made elsewhere is accepted.
   large image can need about 1 GiB per run. Raise `resources.limits.memory` with the workers.
 - **Disk:** Syft downloads the image layers to the `/tmp` emptyDir (`control-plane.sbom.scratchSizeLimit`,
   default `20Gi`); each run removes its folder. Kubernetes evicts the Pod when the limit is passed.
+  A package SBOM uses up to about 5 GiB of it per worker: the archive (at most 1 GiB) and its
+  unpacked files (at most 4 GiB).
 - **Air-gapped:** Syft pulls from the registry of the image's connection, with that connection's
   credentials (passed in its environment, never in its arguments); it never checks for updates. It
   downloads the image layers, which some registries serve from other hosts: Docker Hub from its CDN
   (for example `production.cloudflare.docker.com`), Amazon ECR from an S3 bucket
   (`prod-<region>-starport-layer-bucket.s3.<region>.amazonaws.com`) and GHCR from
   `pkg-containers.githubusercontent.com`. Add those hosts to `networkPolicy.extraEgress` too, or
-  the SBOM jobs fail and retry.
+  the SBOM jobs fail and retry. A package feed can serve its archives from another host, like
+  `files.pythonhosted.org` for `pypi.org`: add that host as you add the feed's own.
 - A failed SBOM marks the image `sbom_failed` with the reason and retries after 1 min, doubling to
   at most 1 h; it is never dropped.
 

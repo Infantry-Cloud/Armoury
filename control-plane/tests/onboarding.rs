@@ -114,7 +114,7 @@ async fn a_removed_digest_is_marked_and_keeps_its_history_and_evidence(
     .fetch_all(&mut sql)
     .await?;
     let payload = json!({ "id": first, "connection_id": connection, "artifact_type": "image",
-        "repository": "team/app", "digest": digest });
+        "repository": "team/app", "digest": digest, "ecosystem": null, "version": null });
     assert_eq!(removed, [(payload, "system:inventory".to_owned())]);
 
     // History keeps the present version; the SBOM, scan, findings and ledger stay.

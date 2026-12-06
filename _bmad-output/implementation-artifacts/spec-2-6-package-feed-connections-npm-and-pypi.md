@@ -2,7 +2,8 @@
 title: 'Story 2.6: Package feed connections — npm and PyPI'
 type: 'feature'
 created: '2026-12-06'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: 'd9bd710336ecccb2bf3f633dba230b8c5084c4f1'
 route: 'dispatch'
 risk: 'normal'
 review_loop_iteration: 0
@@ -75,13 +76,13 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `control-plane/migrations/0014_package_feeds.sql` -- columns and CHECKs above -- AC 1, 2
-- [ ] T2 `api/openapi.yaml`, `mise run gen:api` -- the contract -- AC 1
-- [ ] T3 `inventory/packages/` (+ unit tests) -- npm and PyPI listing, archive fetch, checksum, safe unpack, lock files -- AC 2, 4
-- [ ] T4 `inventory/connector.rs`, `discovery.rs`, `validate.rs`, `connections.rs`, `store/`, `enumerate/`, `sbom/` -- the collection and its callers -- AC 1, 2, 4
-- [ ] T5 `web/` settings form, catalogue, unit tests, e2e labels -- AC 1, 5
-- [ ] T6 `control-plane/tests/feeds.rs`, `tests/blackbox/feed_stub.rs` -- served tests (AC-to-test)
-- [ ] T7 `AGENTS.md` layout line, `deferred-work.md` (bearer-token feeds)
+- [x] T1 `control-plane/migrations/0014_package_feeds.sql` -- columns and CHECKs above -- AC 1, 2
+- [x] T2 `api/openapi.yaml`, `mise run gen:api` -- the contract -- AC 1
+- [x] T3 `inventory/packages/` (+ unit tests) -- npm and PyPI listing, archive fetch, checksum, safe unpack, lock files -- AC 2, 4
+- [x] T4 `inventory/connector.rs`, `discovery.rs`, `validate.rs`, `connections.rs`, `store/`, `enumerate/`, `sbom/` -- the collection and its callers -- AC 1, 2, 4
+- [x] T5 `web/` settings form, catalogue, unit tests, e2e labels -- AC 1, 5
+- [x] T6 `control-plane/tests/feeds.rs`, `tests/blackbox/feed_stub.rs` -- served tests (AC-to-test)
+- [x] T7 `AGENTS.md` layout line, `deferred-work.md` (bearer-token feeds)
 
 **Deferred work this story owns or touches:** none owned. Touches DW-59 (test helpers: the feed stub uses axum, extend the Detail), DW-86 (`sbom/mod.rs`: a package SBOM is also held in memory, extend), DW-85 (connections page, unchanged).
 
@@ -96,11 +97,11 @@ context:
 
 | AC | Planned test (`path::name`) | Level | Result |
 |----|----|----|----|
-| 1 | `tests/feeds.rs::a_basic_npm_feed_is_tested_sealed_and_saved` (stub asks Basic; ciphertext and ledger hold no password; status `ok`; wrong password 422 `unauthorized`; kind change 400); `inventory/validate` unit `feed_inputs_follow_their_ecosystem` | served + unit | |
-| 2 | `tests/feeds.rs::{npm_versions_are_fetched_checked_unpacked_and_scanned, pypi_versions_are_fetched_checked_unpacked_and_scanned}` (real Syft, fake Grype: `sbom_packages` purl `pkg:npm/..`/`pkg:pypi/..`, caveat `no_lock_file`, scan `done`; stub request log has only filtered paths); `packages/archive/tests.rs::{traversal_is_refused, a_link_out_is_refused_and_none_is_created, a_wrong_checksum_is_refused, a_lock_file_drops_the_caveat}`; `packages/{npm,pypi}` parsing units; Syft output per ecosystem in Design Notes | served + unit | |
-| 3 | `tests/feeds.rs::{a_published_npm_version_is_found_sbomd_and_scanned_without_a_trigger, a_published_pypi_version_is_found_sbomd_and_scanned_without_a_trigger}` (10 s interval) | served | |
-| 4 | Manual: `rg -n 'Npm\|Pypi\|ecosystem' control-plane/src/{inventory/enumerate,inventory/sbom,scan}` shows no ecosystem branch; `Connector` is the one match | review | |
-| 5 | `connections.test.ts::the feed URL has no default in air-gapped mode`; `tests/feeds.rs` a feed without URL 400 | unit + served | |
+| 1 | `tests/feeds.rs::a_basic_npm_feed_is_tested_sealed_and_saved` (stub asks Basic; ciphertext and ledger hold no password; status `ok`; wrong password 422 `unauthorized`; kind change 400); `inventory/validate` unit `feed_inputs_follow_their_ecosystem` | served + unit | pass (`check:test-db` 112/112 after the review patches; unit); `tests/feed_runs.rs::an_archive_on_the_feeds_origin_gets_its_credentials` (review P7) pass |
+| 2 | `tests/feeds.rs::{npm_versions_are_fetched_checked_unpacked_and_scanned, pypi_versions_are_fetched_checked_unpacked_and_scanned}` (real Syft, fake Grype: `sbom_packages` purl `pkg:npm/..`/`pkg:pypi/..`, caveat `no_lock_file`, scan `done`; stub request log has only filtered paths); `packages/archive/tests.rs::{traversal_is_refused, a_link_out_is_refused_and_none_is_created, a_wrong_checksum_is_refused, a_lock_file_drops_the_caveat}`; `packages/{npm,pypi}` parsing units; Syft output per ecosystem in Design Notes | served + unit | pass; review P7 adds `tests/feed_runs.rs::an_archive_that_does_not_match_its_checksum_is_not_sbomd` and `archive/tests/limits.rs` (pass); dev: `left-pad` 15, `six` 29 and `idna` 43 versions SBOM'd and scanned |
+| 3 | `tests/feed_onboarding.rs::{a_published_npm_version_is_found_sbomd_and_scanned_without_a_trigger, a_published_pypi_version_is_found_sbomd_and_scanned_without_a_trigger}` (10 s interval) | served | pass; review P7 adds `tests/feed_runs.rs::a_feed_run_that_ends_missing_marks_nothing` (pass) |
+| 4 | Manual: `rg -n 'Npm\|Pypi\|ecosystem' control-plane/src/{inventory/enumerate,inventory/sbom,scan}` shows no ecosystem branch; `Connector` is the one match | review | pass: no `Npm`/`Pypi` match; `ecosystem` only in `enumerate/record.rs`, which writes `run.kind.ecosystem` from `Connector::artifact_kind` (no branch) |
+| 5 | `connections.test.ts::the feed URL has no default in air-gapped mode` (and the `changedKind` test, review P7); `tests/feeds.rs::a_basic_npm_feed_is_tested_sealed_and_saved` asserts a feed without URL 400 | unit + served | pass |
 
 ## Implementation Notes
 
@@ -110,8 +111,60 @@ context:
 - 2026-12-06 -- Unattended: intent gaps (filter field, PyPI file choice, Syft cataloger flag, URL default by `air_gapped`, kind immutable, Basic or anonymous only, the caveat's place) took the recommended option; recorded under Decisions and Always.
 - 2026-12-06 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"). Risk `normal`, so no ATDD stage. Spec about 3,450 tokens, inside the 4,000 target.
 - 2026-12-06 -- Linear: tasks T1-T7 published as INF-234 to INF-240 under INF-36 (Todo, Epic 2 milestone); INF-36 moved to In Progress; `plan --check` exit 0 before and after.
+- 2026-12-06 -- Build: the AC 3 tests live in `tests/feed_onboarding.rs`, not `tests/feeds.rs` (`feeds.rs` stays under 300 lines); the setup they share is `tests/blackbox/feeds.rs`.
+- 2026-12-06 -- Build: the `sbom.generated` payload always has `caveats` (`[]` for an image), so `tests/sbom.rs` expects it; `artifact.discovered` gains `ecosystem` and `version` (null for an image).
+- 2026-12-06 -- Build: the test sdist fixture has an `egg-info/PKG-INFO`, as setuptools writes it; Syft finds no package from a root `PKG-INFO` alone (DW-96, new). Bearer-token feeds are DW-95.
+- 2026-12-06 -- Build: `check` passed; `check:test-db` 109/109; `mise run e2e` 43/43 on the dev deployment at schema 14 (`dev:migrate`); there an npm (`left-pad`) and a PyPI (`six`) feed became `ok` and all 44 versions got SBOMs and scans.
+- 2026-12-06 -- Review P1: npm `Packument.name` and `versions` are required and a packument of another name is `invalid_response`; PyPI reads JSON only with `meta.api-version` and HTML only as `text/html` or `application/vnd.pypi.simple.v1+html`; a sha256 not of 64 hex and an empty or NUL npm version are skipped with a warn log; scope search names pass `npm::entry`; a search without `total` pages on while a page is full; the PEP 503 anchor parser (now `packages/pypi/html.rs`) takes either quote, any case and a quoted `>`.
+- 2026-12-06 -- Review P2: `packages::check` gives the entries as stored: PyPI names normalised (PEP 503), a duplicate after normalising is a 400 (`"six" is listed more than once`); unit `validate/tests.rs::pypi_entries_are_stored_normalised_and_once`.
+- 2026-12-06 -- Review P3: `archive::Limits` (production 1 GiB / 4 GiB / 200 000) is passed to `download` and `unpack`; a raw tar pass (`archive/limits.rs`) refuses an extension entry over 64 KiB and counts every entry and declared size before anything is written; a drop guard in `fetch` sets a stop flag that `unpack` checks per entry ("unpacking was stopped"); `Error::Archive` reasons are cut to 500 bytes through `Failure::redacted`; a non-success body is read to at most 4 KiB.
+- 2026-12-06 -- Review P4: `syft_input` failures and the Syft error are redacted with `credentials.secrets()` plus the connector's secrets.
+- 2026-12-06 -- Review P5: `artifact.removed` adds `ecosystem` and `version` (null for an image); `tests/onboarding.rs` expects them.
+- 2026-12-06 -- Review P6: the air-gapped URL hint shows only when `instance.data === true`; `CONNECTION_FAILURES` and `sbom::reason` speak of a registry or feed (`no_catalog` also names a feed scope); the chart README names the about 5 GiB `/tmp` per package SBOM worker and a feed's archive host egress rule; `packages::check` matches `Npm` and `Pypi` and refuses `Registry`.
+- 2026-12-06 -- Review P7: served `tests/feed_runs.rs` (checksum mismatch `sbom_failed` without Syft, an archive on the feed's origin gets Basic, a missing listed package marks nothing; stub switches `tamper`, `archives_on_feed`); units for `Npm::next_page` paging, the packument checks, page types, anchors, the limits (`archive/tests/limits.rs`), a correct `sha1:` download, zip refusal reasons and `reason(&Error::Archive)`; `connectionBody` and `changedKind` moved to `connections.ts` and tested; the PyPI test asserts the `sbom.generated` caveats; `npm_tarball` lost its unused `lock`.
+- 2026-12-06 -- Unattended: the review patches (P1 to P7) were applied by a fresh worker (the subagent tool has no resume action). 23 patch rows in 7 groups; B11 deferred as DW-97 (medium, unverified); 11 findings rejected (Review Triage Log). Known limit: a tar entry whose pax `size` differs from its header size is refused as unreadable by the raw pass.
+- 2026-12-06 -- Verification after the review patches: `mise run check` exit 0 (lob warnings only; new: `tests/blackbox/feed_stub.rs` 301 lines); `mise run check:test-db` 112/112; `mise run e2e` 43/43 on the dev deployment.
+- 2026-12-06 -- Dev after the review patches (`cargo watch` rebuilt the dev binary at 23:51 on the synced sources; `/api/v1/readyz` 200 at schema 14): the npm (`left-pad`, 15 versions) and PyPI (`six`, 29) feeds re-enumerated `ok` at 00:06 with no `artifact.removed`; a new PyPI feed added through the API with entry `Idna` was stored as `idna` and its 43 versions got SBOMs (`pkg:pypi/idna@…`, `no_lock_file`) and `done` scans; Test connection of an npm feed against `https://pypi.org/simple` answered `invalid_response` (P1). The feed form was exercised by unit tests and the API only, not in a browser.
+- 2026-12-07 -- `tests/blackbox/feed_stub.rs` trimmed to 300 lines (one blank doc line); `mise run check:fast` exit 0. Status `done` (Build complete); sprint status `review`. The close stage runs next.
+- 2026-12-07 -- Linear: INF-36 and its tasks INF-234 to INF-240 moved to In Review, each with an activity note (story comment `7c051eef`, marker `in-review:mywnmlsk`); `plan --check` exit 0 before and after.
 
 ## Review Triage Log
+
+Review iteration 1 (2026-12-06, model `anthropic/claude-fable-5-2`, diff `/tmp/story-2-6-review.patch` without `_bmad-output`, `Cargo.lock` and generated code, 165 kB). Layers: blind (B), edge case (E), verification gap (V), acceptance (A). Groups: P1 feed answers checked before use; P2 PyPI entries normalised; P3 archive hardening; P4 secret redaction; P5 removal payload; P6 words, README and the kind match; P7 tests.
+
+| # | Finding | Verdict | Evidence | Route |
+|---|---|---|---|---|
+| B1 | A PyPI version's chosen file, so its digest, changes when a wheel is added later | low | True by the spec rule, but only when a version first has only an sdist or a new wheel sorts first by name; cibuildwheel uploads all files together and new tags (`cp313`) sort after older ones. A fix needs stored digests in the connector | reject |
+| B2, E2, E8 | A 200 answer that is not a feed page gives no versions, the test passes and the run's end marks every version removed | medium | True: `Packument.versions` is `#[serde(default)]`; any non-JSON page is scraped as HTML; an empty list is never visited (`record.rs`) | patch P1 |
+| B3, E4, E5, E7 | Feed values reach the database CHECKs unchecked (sha256 form, empty npm version); scope search names skip `npm::entry` | low | True: one bad entry fails the connection's run on every retry; the filters are direct | patch P1 |
+| E6 | A search answer without `total` stops after one page | low | True (`from + read < total` with `total` 0); direct | patch P1 |
+| B14, E3 | The PEP 503 anchor parser drops single-quoted, upper-case or raw `>` anchors | low | True (`pypi.rs:110-121`); a dropped file is a missing or removed version | patch P1 |
+| B4, E13 | PyPI entries are stored as typed: `Six` and `six` are two repositories | low | True: `validate::target` keeps the text; an edit that changes case removes and rediscovers every version; normalising is direct | patch P2 |
+| B5, E9 | A non-success answer's body is read whole into memory | medium | True: `download` calls `response.text()` on an error status of a host the feed names | patch P3 |
+| E1 | A GNU long-name or pax entry of gigabytes is read into memory before the budget | medium | True: tar 0.4.46 `next_entry` calls `read_all()` on those entries without a limit (`archive.rs:416-440`); a published package can OOM-kill the control plane | patch P3 |
+| B8, E11 | Skipped tar entries inflate uncounted; the blocking unpack outlives the attempt and can recreate the run folder | medium | True: only written bytes count; `spawn_blocking` is not cancelled on drop | patch P3 |
+| B8 (timing), E10 | 15 min download + 20 min Syft exceed the 24 min deadline | low | The attempt still ends with a `Late` reason and retries; cosmetic | reject |
+| B9 | `Error::Archive` reasons are not cut | low | True: an archive path of any length goes to `failure_reason`; cutting is direct | patch P3 |
+| B6, E (deletion), A4 | The registry SBOM path redacts fewer secrets than before | low | True: the old code redacted with `credentials.secrets()` too; `Connector::secrets` omits the AWS secret key and service-account key | patch P4 |
+| B10 | `artifact.removed` does not name the package version | low | True (`removal.rs:43,60,84-95`); direct | patch P5 |
+| B7, E12 | The archive URL can name any host, also in air-gapped mode | low | The air-gapped egress policy admits only configured hosts; common mirrors rewrite tarball URLs to themselves; a host rule adds a parameter | reject |
+| B11 | Scope paging over search can miss names that reorder, so they are marked removed | maybe-false | Needs two scope runs against `registry.npmjs.org` compared; the stub list is stable | defer (DW-97, medium unverified) |
+| B12 | `artifacts_package_check` admits an image with one package column | low | True, but only `record.rs` writes the columns, always together; a fix needs a new migration | reject |
+| B13, V7, A2, E15, A7 | The feed form's body and air-gapped default are untested; the hint shows while the instance query loads; feed failures say "registry" | low | True (`ConnectionForm.svelte:138` uses `!== false`; `CONNECTION_FAILURES`, `sbom::reason`) | patch P6 (words), P7 (tests) |
+| B15 | A `PUT` without `kind` on a feed gets a registry rule error | low | The answer is still 400; the UI always sends `kind` | reject |
+| B16 | The chart README does not name a feed's scratch use or archive hosts | low | True; a direct doc line | patch P6 |
+| A6 | `packages::check` maps any other kind to PyPI rules | low | True (`_ => pypi::entry`); an explicit match is direct | patch P6 |
+| E14 | An sdist and a wheel can spell one version differently | low | Modern tools normalise file names; deduplicating needs PEP 440 normalisation | reject |
+| E16 | A kind chosen before the instance query answers gets no default URL | low | Convenience only; the admin types the URL | reject |
+| V1, A1 | No test shows a refused archive ending `sbom_failed` with its reason and no Syft run | medium | Gap filed with a mutation | patch P7 |
+| V2 | A correct `sha1:` download is untested | medium | Gap filed with a mutation | patch P7 |
+| V3 | Basic on an archive of the feed's own origin is untested | medium | Gap filed with a mutation | patch P7 |
+| V4, A3 | A listed feed package missing in a run is untested | medium | Gap filed with a mutation | patch P7 |
+| V5 | `Npm::next_page` paging is untested | medium | Gap filed with a mutation | patch P7 |
+| V6 | The download and unpack limits are never exercised | medium | Gap filed | patch P7 (limits passed in, so tests use small ones) |
+| A8 | Weak test assertions (zip reasons, PyPI ledger caveat, unused `lock` parameter) | low | True; direct | patch P7 |
+| A5, A9 | The AC-to-test table's AC 4 path and row 5 name | low | Fix edits this spec | reject |
+| A10 | An sdist-only version without `egg-info` gets an empty SBOM | low | Already DW-96 (Story 2.11) | reject (carried in DW-96) |
 
 ## Design Notes
 
@@ -124,6 +177,8 @@ Syft 1.57.2 output observed on 2026-12-06 (`syft dir:<unpacked> -o syft-json`), 
 | `requests-2.32.3.tar.gz` (sdist) | 2: `requests` (`PKG-INFO`), `pytest-httpbin@2.0.0` (`requirements-dev.txt`) | same |
 
 So a package SBOM holds the package itself, not its dependencies: the `no_lock_file` caveat is what makes that visible.
+
+Confirmed on the dev deployment (2026-12-06, the real feeds, the connector's call): npm `left-pad` gives 1 package per version (`pkg:npm/left-pad@1.3.0`, type `npm`); PyPI `six` wheels give 1 (`pkg:pypi/six@1.17.0`, type `python`). Old `six` versions published only as an sdist (0.9.0 to 1.4.1) give 0 packages: Syft reads an sdist's `<name>.egg-info/PKG-INFO`, not its root `PKG-INFO` alone (reproduced locally; DW-96). Every SBOM carries `no_lock_file`; all 44 package artifacts were scanned `done`.
 
 ## Verification
 

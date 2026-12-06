@@ -42,7 +42,7 @@ test('an admin tests an unreachable registry and nothing is saved', async ({
 	try {
 		const page = await context.newPage();
 		await page.goto('/settings/connections');
-		await page.getByRole('button', { name: 'Add a registry' }).click();
+		await page.getByRole('button', { name: 'Add a connection' }).click();
 		await page.getByLabel('Registry URL').fill(UNREACHABLE);
 		await page.getByLabel('Sign-in').selectOption('basic');
 		await page.getByLabel('User name').fill('reader');

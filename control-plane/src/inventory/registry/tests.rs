@@ -181,6 +181,7 @@ pub(super) fn target(
     repositories: &[&str],
 ) -> Target {
     Target {
+        kind: armoury_httpapi::models::ConnectionKind::Registry,
         url: url.clone(),
         auth_type: AuthType::Anonymous,
         mode,

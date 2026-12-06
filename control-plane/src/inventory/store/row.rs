@@ -1,4 +1,5 @@
-//! The connection row as the contract shows it: images found, and times in Unix microseconds.
+//! The connection row as the contract shows it: its kind, images (or versions) found, and times in
+//! Unix microseconds.
 
 use armoury_httpapi::models::{self, AuthType, DiscoveryMode};
 use sqlx::PgConnection;
@@ -7,7 +8,7 @@ use uuid::Uuid;
 use crate::inventory::Error;
 
 /// Columns of `Row`, read with the images found and the times in Unix microseconds.
-pub const SELECT: &str = "SELECT c.id, c.url, c.auth_type, c.discovery_mode, c.provider, c.repositories, \
+pub const SELECT: &str = "SELECT c.id, c.kind, c.url, c.auth_type, c.discovery_mode, c.provider, c.repositories, \
      c.status, c.last_error_code, c.last_error_message, \
      floor(extract(epoch FROM c.last_success_at) * 1000000)::bigint AS last_success_us, \
      floor(extract(epoch FROM c.last_error_at) * 1000000)::bigint AS last_error_us, \
@@ -20,6 +21,7 @@ pub const SELECT: &str = "SELECT c.id, c.url, c.auth_type, c.discovery_mode, c.p
 #[derive(sqlx::FromRow)]
 pub struct Row {
     id: Uuid,
+    kind: String,
     url: String,
     auth_type: String,
     discovery_mode: String,
@@ -64,6 +66,7 @@ pub fn connection(row: Row) -> Result<models::Connection, Error> {
     let mode: DiscoveryMode = parse("discovery_mode", row.discovery_mode)?;
     let mut connection = models::Connection::new(
         row.id,
+        parse("kind", row.kind)?,
         row.url,
         auth_type,
         mode,

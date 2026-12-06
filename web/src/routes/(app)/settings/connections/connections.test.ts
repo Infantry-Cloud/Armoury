@@ -1,4 +1,4 @@
-// Story 2.2 (AC 4, AC 5): a connection's status in words, the 422 test result, the refresh while it retries, and the admin-only actions.
+// Stories 2.2 and 2.6: a connection's status in words, the 422 test result, the refresh while it retries, the admin-only actions, and no default feed URL in air-gapped mode.
 import { QueryClient } from '@tanstack/svelte-query';
 import type { Component } from 'svelte';
 import { render } from 'svelte/server';
@@ -10,7 +10,10 @@ import {
 	REFRESH_MS,
 	TestFailed,
 	canManage,
+	changedKind,
+	connectionBody,
 	connectionsKey,
+	defaultUrl,
 	failedTest,
 	refreshInterval,
 	saveDetail,
@@ -18,11 +21,14 @@ import {
 	statusRows,
 	testDetail,
 	testWords,
-	type Connection
+	urlForKind,
+	type Connection,
+	type FormFields
 } from './connections';
 
 const failing: Connection = {
 	id: '01930000-0000-7000-8000-000000000001',
+	kind: 'registry',
 	url: 'https://registry.example',
 	auth_type: 'basic',
 	discovery_mode: 'catalog',
@@ -42,7 +48,7 @@ test('status shows the error, last success and next retry, with the server messa
 		['Status', 'Failing, retrying on its own'],
 		[
 			'Last error',
-			'Armoury cannot reach the registry. Check the URL, and in air-gapped mode that the egress policy admits it.',
+			'Armoury cannot reach the registry or feed. Check the URL, and in air-gapped mode that the egress policy admits it.',
 			'connection refused'
 		],
 		['Last success', '5 Dec 2026, 09:30'],
@@ -82,7 +88,7 @@ test('a refused test names its cause, and no catalogue names the mode to use', (
 	const result = failedTest(envelope);
 	expect(result?.code).toBe('no_catalog');
 	expect(saveError(new TestFailed(result!))).toBe(
-		'The registry does not list its repositories. Choose Provider API (Amazon ECR, Google Cloud, Docker Hub) instead.'
+		'The registry does not list its repositories, or the feed cannot search a scope. Choose Provider API (Amazon ECR, Google Cloud, Docker Hub) instead.'
 	);
 	expect(testWords({ ok: false, catalog: true, code: 'unauthorized' })).toContain(
 		'refused the credentials'
@@ -126,7 +132,7 @@ test('analysts and auditors see no add, edit or delete control', () => {
 		expect(canManage(role)).toBe(false);
 	}
 	expect(controls({ username: 'ada', role: 'admin' })).toEqual([
-		'Add a registry',
+		'Add a connection',
 		'Edit',
 		'Delete'
 	]);
@@ -143,4 +149,82 @@ test('a status row shows the server message in a details line', () => {
 		}
 	});
 	expect(body).toMatch(/<span[^>]*font-mono[^>]*text-text-3[^>]*>connection refused<\/span>/);
+});
+
+test('a feed counts versions, not images', () => {
+	const feed: Connection = { ...failing, kind: 'npm', status: 'ok', images_found: 2 };
+	expect(statusRows(feed, 'UTC')).toContainEqual(['Versions found', '2 versions']);
+	expect(statusRows({ ...feed, images_found: 1 }, 'UTC')).toContainEqual([
+		'Versions found',
+		'1 version'
+	]);
+});
+
+test('the feed URL has no default in air-gapped mode', () => {
+	expect(defaultUrl('npm', false)).toBe('https://registry.npmjs.org');
+	expect(defaultUrl('pypi', false)).toBe('https://pypi.org/simple');
+	for (const airGapped of [true, undefined]) {
+		expect(defaultUrl('npm', airGapped)).toBe('');
+		expect(defaultUrl('pypi', airGapped)).toBe('');
+	}
+	expect(defaultUrl('registry', false)).toBe('');
+	// A kind change replaces only an empty URL or another kind's default.
+	expect(urlForKind('', 'pypi', false)).toBe('https://pypi.org/simple');
+	expect(urlForKind('https://registry.npmjs.org', 'pypi', false)).toBe('https://pypi.org/simple');
+	expect(urlForKind('https://registry.npmjs.org', 'pypi', true)).toBe('');
+	expect(urlForKind('https://mirror.example/npm', 'pypi', false)).toBe(
+		'https://mirror.example/npm'
+	);
+	expect(urlForKind('https://pypi.org/simple', 'registry', false)).toBe('');
+});
+
+const form: FormFields = {
+	kind: 'npm',
+	url: ' https://registry.npmjs.org ',
+	authType: 'basic',
+	mode: 'catalog',
+	repositories: 'left-pad\n\n  @team/  \n',
+	username: 'ci',
+	password: 's3cr3t',
+	accessKeyId: '',
+	secretAccessKey: '',
+	serviceAccountKey: ''
+};
+
+test('a feed body takes the repository-list mode and its package list', () => {
+	expect(connectionBody(form)).toEqual({
+		kind: 'npm',
+		url: 'https://registry.npmjs.org',
+		auth_type: 'basic',
+		discovery_mode: 'repository_list',
+		repositories: ['left-pad', '@team/'],
+		credentials: { username: 'ci', password: 's3cr3t' }
+	});
+});
+
+test('a registry body keeps its mode, and a list only in the repository-list mode', () => {
+	const registry = { ...form, kind: 'registry', url: 'https://registry.example' } as const;
+	expect(connectionBody({ ...registry, username: '', password: '' })).toEqual({
+		kind: 'registry',
+		url: 'https://registry.example',
+		auth_type: 'basic',
+		discovery_mode: 'catalog'
+	});
+	expect(connectionBody({ ...registry, mode: 'repository_list' })).toMatchObject({
+		discovery_mode: 'repository_list',
+		repositories: ['left-pad', '@team/']
+	});
+});
+
+test("a kind change follows the instance's air_gapped value", () => {
+	expect(changedKind('pypi', '', 'aws', true)).toEqual({ url: '', authType: 'basic' });
+	expect(changedKind('pypi', '', 'anonymous', false)).toEqual({
+		url: 'https://pypi.org/simple',
+		authType: 'anonymous'
+	});
+	expect(changedKind('npm', '', 'basic', undefined).url).toBe('');
+	expect(changedKind('registry', 'https://pypi.org/simple', 'google', false)).toEqual({
+		url: '',
+		authType: 'google'
+	});
 });

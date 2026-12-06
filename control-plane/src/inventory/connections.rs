@@ -1,4 +1,4 @@
-//! The connection coordinator: check a body, test it against the registry, then seal and save it.
+//! The connection coordinator: check a body, test it against the registry or feed, then seal and save it.
 
 use armoury_httpapi::models::{self, AuthType, ConnectionTestResult, FailureCode};
 use reqwest::Url;
@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use super::{
     Credentials, Error, Failure, Inventory, Target,
-    discovery::Session,
+    connector::Connector,
     store::CredentialChange,
     validate::{self, Supplied},
 };
@@ -40,6 +40,18 @@ impl Inventory {
         stored: Option<Uuid>,
     ) -> Result<Checked, Refusal> {
         let target = validate::target(input).map_err(Refusal::Invalid)?;
+        let saved = match stored {
+            Some(id) => Some(self.store.target(id).await?.ok_or(Refusal::NotFound)?),
+            None => None,
+        };
+        if let Some((saved, _)) = &saved
+            && saved.kind != target.kind
+        {
+            return Err(Refusal::Invalid(format!(
+                "the connection is a {} connection; its kind never changes",
+                saved.kind
+            )));
+        }
         match validate::credentials(input).map_err(Refusal::Invalid)? {
             Supplied::New(credentials) => Ok(Checked {
                 target,
@@ -47,14 +59,11 @@ impl Inventory {
                 credentials,
             }),
             Supplied::Keep => {
-                let Some(id) = stored else {
+                let (Some(id), Some((saved, sealed))) = (stored, saved) else {
                     return Err(Refusal::Invalid(format!(
                         "auth type {} needs credentials",
                         input.auth_type
                     )));
-                };
-                let Some((saved, sealed)) = self.store.target(id).await? else {
-                    return Err(Refusal::NotFound);
                 };
                 if saved.auth_type != input.auth_type {
                     return Err(Refusal::Invalid(
@@ -64,7 +73,7 @@ impl Inventory {
                 // The stored secret goes only to the address it was given for.
                 if !same_origin(&saved.url, &target.url) {
                     return Err(Refusal::Invalid(
-                        "a new registry address needs new credentials".to_owned(),
+                        "a new address needs new credentials".to_owned(),
                     ));
                 }
                 let credentials = sealed
@@ -83,10 +92,10 @@ impl Inventory {
     pub async fn test(&self, checked: &Checked) -> ConnectionTestResult {
         let mut secrets = checked.credentials.secrets();
         let mut result =
-            match Session::open(&checked.target, &checked.credentials, &self.endpoints).await {
-                Ok(mut session) => {
-                    let result = session.test(&checked.target).await;
-                    secrets.extend(session.secrets());
+            match Connector::open(&checked.target, &checked.credentials, &self.endpoints).await {
+                Ok(mut connector) => {
+                    let result = connector.test(&checked.target).await;
+                    secrets.extend(connector.secrets());
                     result
                 }
                 Err(failure) => failed_test(&failure),
@@ -148,7 +157,7 @@ fn failed_test(failure: &Failure) -> ConnectionTestResult {
 }
 
 /// Scheme, host and port: what decides where a request, and its credentials, go.
-fn same_origin(stored: &Url, new: &Url) -> bool {
+pub(super) fn same_origin(stored: &Url, new: &Url) -> bool {
     stored.scheme() == new.scheme()
         && stored.host_str() == new.host_str()
         && stored.port_or_known_default() == new.port_or_known_default()

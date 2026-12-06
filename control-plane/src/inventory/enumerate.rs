@@ -1,4 +1,4 @@
-//! The enumeration job: one repository per transaction (artifacts, `artifact.discovered`,
+//! The enumeration job, through the connector of any kind: one repository (or package) per transaction (artifacts, `artifact.discovered`,
 //! `artifact.removed`, cursor), so a stopped, snoozed or late job resumes after its last recorded
 //! repository. A run that reaches its last page marks the artifacts it did not see as removed.
 
@@ -15,10 +15,7 @@ use riverqueue::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{
-    Credentials, Error, Failure, Inventory,
-    discovery::{Cursor, Session},
-};
+use super::{Credentials, Error, Failure, Inventory, connector::Connector, discovery::Cursor};
 use record::{After, Run, Written};
 
 /// The River queue of the inventory jobs.
@@ -91,7 +88,7 @@ impl Enumerator {
                 .and_then(|plain| serde_json::from_slice(&plain).ok())
                 .ok_or_else(|| Error::Registry(unreadable()))?,
         };
-        let mut session = Session::open(&target, &credentials, &self.inventory.endpoints)
+        let mut connector = Connector::open(&target, &credentials, &self.inventory.endpoints)
             .await
             .map_err(|failure| shown(failure, &credentials, None))?;
         let (mut cursor, run) = record::cursor(pool, id).await?;
@@ -99,12 +96,13 @@ impl Enumerator {
             connection: id,
             expected,
             id: run,
+            kind: connector.artifact_kind(),
         };
         loop {
-            let page = session
+            let page = connector
                 .next_page(&target, &cursor)
                 .await
-                .map_err(|failure| shown(failure, &credentials, Some(&session)))?;
+                .map_err(|failure| shown(failure, &credentials, Some(&connector)))?;
             let mut missing = cursor.missing.clone();
             let count = page.repositories.len();
             // An empty page still records its step, so the cursor moves past it.
@@ -114,20 +112,18 @@ impl Enumerator {
                 let repository = page.repositories.get(index);
                 let images = match repository {
                     None => Vec::new(),
-                    Some(name) => match session.images(name).await {
-                        Ok(images) => images,
+                    Some(name) => match connector.items(name, page.listed).await {
+                        Ok(Some(items)) => items,
                         // A listed name is reported after the last page; any other just went away.
-                        // NOTE: GHCR answers 401, not 404, for a name it does not have.
-                        Err(failure)
-                            if failure.code == FailureCode::NotFound
-                                || (page.listed && failure.code == FailureCode::Unauthorized) =>
-                        {
+                        Ok(None) => {
                             if page.listed {
                                 missing.push(name.clone());
                             }
                             Vec::new()
                         }
-                        Err(failure) => return Err(shown(failure, &credentials, Some(&session))),
+                        Err(failure) => {
+                            return Err(shown(failure, &credentials, Some(&connector)));
+                        }
                     },
                 };
                 index += 1;
@@ -170,14 +166,8 @@ impl Enumerator {
                 Some(next) => cursor = Cursor { missing, ..next },
                 None if missing.is_empty() => return Ok(WorkOutcome::Complete),
                 None => {
-                    let failure = Failure::new(
-                        FailureCode::NotFound,
-                        format!(
-                            "the registry has no repository {}, or refuses to read it",
-                            missing.join(", ")
-                        ),
-                    );
-                    return Err(shown(failure, &credentials, Some(&session)));
+                    let failure = connector.missing(&missing);
+                    return Err(shown(failure, &credentials, Some(&connector)));
                 }
             }
             if started.elapsed() >= BUDGET {
@@ -249,10 +239,10 @@ impl Worker<Enumerate> for Enumerator {
     }
 }
 
-/// A registry failure without any secret of the connection or of its session.
-fn shown(failure: Failure, credentials: &Credentials, session: Option<&Session>) -> Error {
+/// A registry or feed failure without any secret of the connection or of its connector.
+fn shown(failure: Failure, credentials: &Credentials, connector: Option<&Connector>) -> Error {
     let mut secrets = credentials.secrets();
-    secrets.extend(session.map(Session::secrets).unwrap_or_default());
+    secrets.extend(connector.map(Connector::secrets).unwrap_or_default());
     Error::Registry(failure.redacted(&secrets))
 }
 

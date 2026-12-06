@@ -4,7 +4,7 @@ use std::path::Path;
 
 use oci_client::secrets::RegistryAuth;
 
-use super::*;
+use super::{syft::syft_call, *};
 use crate::inventory::registry::PullAccess;
 
 const DIGEST: &str = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -280,5 +280,16 @@ fn unreadable_credentials_and_a_late_attempt_read_plainly() {
     assert_eq!(
         reason(&Error::Late(DEADLINE)),
         "SBOM generation did not finish within 24 min and was stopped"
+    );
+    let refused = Failure::new(FailureCode::NotFound, "the feed answered 404");
+    assert_eq!(
+        reason(&Error::Registry(refused)),
+        "the registry or feed refused or failed: the feed answered 404"
+    );
+    assert_eq!(
+        reason(&Error::Archive(
+            "its checksum does not match the feed's sha1:00".to_owned()
+        )),
+        "the package archive was refused: its checksum does not match the feed's sha1:00"
     );
 }

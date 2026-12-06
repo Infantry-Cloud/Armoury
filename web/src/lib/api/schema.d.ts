@@ -424,12 +424,17 @@ export interface components {
             total: number;
         };
         /**
-         * @description `basic` (user name and password or token), `aws` (ECR access key), `google` (Artifact Registry service-account key).
+         * @description `basic` (user name and password or token), `aws` (ECR access key), `google` (Artifact Registry service-account key). A package feed takes `anonymous` or `basic`.
          * @enum {string}
          */
         AuthType: "anonymous" | "basic" | "aws" | "google";
         /**
-         * @description How enumeration finds repositories; `provider` needs an ECR, Artifact Registry or Docker Hub URL.
+         * @description What the connection reads: a container `registry`, or an `npm` or `pypi` package feed. It never changes after the first save.
+         * @enum {string}
+         */
+        ConnectionKind: "registry" | "npm" | "pypi";
+        /**
+         * @description How enumeration finds repositories; `provider` needs an ECR, Artifact Registry or Docker Hub URL. A package feed takes `repository_list` only.
          * @enum {string}
          */
         DiscoveryMode: "catalog" | "provider" | "repository_list";
@@ -454,18 +459,21 @@ export interface components {
             service_account_key?: string;
         };
         ConnectionInput: {
-            /** @description The registry URL (http or https); Artifact Registry and Docker Hub include the repository or namespace path. */
+            /** @description The connection kind; `registry` when omitted. */
+            kind?: components["schemas"]["ConnectionKind"];
+            /** @description The registry URL (http or https); Artifact Registry and Docker Hub include the repository or namespace path. A feed: npm the registry URL, PyPI the simple index URL (pip `index-url`); both may have a path. There is no default. */
             url: string;
             auth_type: components["schemas"]["AuthType"];
             discovery_mode: components["schemas"]["DiscoveryMode"];
-            /** @description Repository list mode only; a name, or a prefix that ends with `/`. */
+            /** @description Repository list mode only; a name, or a prefix that ends with `/`. A feed's package filter (1 to 1000 entries): npm a package name or a scope `@team/`; PyPI a project name. */
             repositories?: string[];
             credentials?: components["schemas"]["Credentials"];
         };
-        /** @description A registry connection; it never holds a credential. */
+        /** @description A registry or package feed connection; it never holds a credential. */
         Connection: {
             /** Format: uuid */
             id: string;
+            kind: components["schemas"]["ConnectionKind"];
             url: string;
             auth_type: components["schemas"]["AuthType"];
             discovery_mode: components["schemas"]["DiscoveryMode"];
@@ -479,7 +487,7 @@ export interface components {
             next_retry_at?: string;
             /**
              * Format: int64
-             * @description Images (a repository and a manifest digest) found under this connection and still listed by the registry; a digest that no tag points at any more is not counted.
+             * @description Images (a repository and a manifest digest) found under this connection and still listed by the registry; a digest that no tag points at any more is not counted. A feed counts its present package versions.
              */
             images_found: number;
             /** Format: date-time */

@@ -209,7 +209,7 @@ pub fn transport(what: &str, error: &reqwest::Error) -> Failure {
 }
 
 /// The failure code of a provider API answer that is not a success.
-fn status_failure(what: &str, status: StatusCode, body: &str) -> Failure {
+pub fn status_failure(what: &str, status: StatusCode, body: &str) -> Failure {
     let code = match status {
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => FailureCode::Unauthorized,
         StatusCode::BAD_REQUEST if refused_credentials(body) => FailureCode::Unauthorized,

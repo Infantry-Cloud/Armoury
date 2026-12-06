@@ -127,7 +127,8 @@ async fn an_image_gets_an_sbom_from_the_pinned_syft(superuser: PgPool) -> TestRe
     assert_eq!(actor, "system:inventory");
     assert_eq!(
         payload,
-        &json!({ "artifact_id": artifact, "digest": image.digest, "object_key": key, "package_count": 1 })
+        &json!({ "artifact_id": artifact, "digest": image.digest, "object_key": key, "package_count": 1,
+            "caveats": [] })
     );
     assert_log_holds_none(&server, &[&password], "SBOM generation");
     Ok(())
