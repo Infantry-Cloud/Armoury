@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-06-2026 00:18
-last_updated: 12-05-2026 10:31
+last_updated: 12-06-2026 02:33
 project: Armoury
 project_key: NOKEY
 tracking_system: file-system
@@ -50,7 +50,7 @@ development_status:
   epic-2: in-progress
   2-1-tamper-evident-evidence-ledger: done
   2-2-connect-a-container-registry-and-enumerate-its-images: done
-  2-3-central-sbom-generation-with-syft: review
+  2-3-central-sbom-generation-with-syft: done
   2-4-uniform-vulnerability-scanning-of-stored-sboms: backlog
   2-5-continuous-onboarding-within-one-hour: backlog
   2-6-package-feed-connections-npm-and-pypi: backlog

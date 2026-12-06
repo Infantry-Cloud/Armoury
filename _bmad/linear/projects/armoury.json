@@ -1807,6 +1807,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "5f35ba53-ced6-4f35-ab7d-fdec4e15e6f3"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.3:done:94d6fc4b",
+          "kind": "comment",
+          "publication": "published",
+          "id": "c66e6a6c-db46-4db5-b293-3d110079706c"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -9859,6 +9865,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "32aecead-a394-4c25-ab87-7bd428a88ba0"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.3:t1:done:94d6fc4b",
+          "kind": "comment",
+          "publication": "published",
+          "id": "0389af5b-bedc-45bf-b3bc-b50a849a6b02"
         }
       ]
     },
@@ -9888,6 +9900,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "5da8e217-a032-434c-83ec-d987452bf04c"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.3:t2:done:94d6fc4b",
+          "kind": "comment",
+          "publication": "published",
+          "id": "f38e9be5-ad35-45e6-8a05-d66e6d9ba1fe"
         }
       ]
     },
@@ -9917,6 +9935,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "53941411-fb83-4930-841f-8d866add7aa3"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.3:t3:done:94d6fc4b",
+          "kind": "comment",
+          "publication": "published",
+          "id": "5963aa1a-a16c-4163-bbff-6f8ab47bede5"
         }
       ]
     },
@@ -9946,6 +9970,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "f76fd1f2-45a7-4d77-9dfb-03f9f203e112"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.3:t4:done:94d6fc4b",
+          "kind": "comment",
+          "publication": "published",
+          "id": "53425c7f-e9aa-4e72-b02d-4970d5df8dda"
         }
       ]
     },
@@ -9975,6 +10005,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "eb50ec20-fd65-4916-a136-baa44c6fa7ca"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.3:t5:done:94d6fc4b",
+          "kind": "comment",
+          "publication": "published",
+          "id": "90498d3c-ce89-47f9-9fd0-50ff0dcd024e"
         }
       ]
     },
@@ -10004,6 +10040,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "9c389b73-34a4-4f86-9898-41fc5d00b450"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.3:t6:done:94d6fc4b",
+          "kind": "comment",
+          "publication": "published",
+          "id": "d78d8d04-093b-416b-8bd2-cc1c6f72b849"
         }
       ]
     },
@@ -10033,6 +10075,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "a34ae6a5-90b9-4dd9-8f6a-61118d67bc8e"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.3:t7:done:94d6fc4b",
+          "kind": "comment",
+          "publication": "published",
+          "id": "47236eaa-d867-4764-9bdf-8f6c3a764c56"
         }
       ]
     },
@@ -10062,6 +10110,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "ec5abde2-1a58-4ddc-ba3c-874c2cc385b3"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.3:t8:done:94d6fc4b",
+          "kind": "comment",
+          "publication": "published",
+          "id": "1bd061e9-f851-4e87-94eb-466130795dec"
         }
       ]
     }

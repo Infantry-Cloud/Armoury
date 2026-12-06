@@ -148,6 +148,19 @@ context:
 - 2026-12-05 -- Unattended (continue message): checked again through the GitHub Actions MCP; no new run or rerun exists, and run 47512902105 is still red. The recommended option stays "stop and report": the agent has no write access to Actions and no permission to clear the devops/arc cache volume (AGENTS.md D3), and the rule never allows `done` on a red result.
 - 2026-12-05 -- Unattended (second continue message): no new run or rerun; run 47512902105 is still red (attempt 1). Same decision: the stage stays stopped at the DW-88 blocker.
 - 2026-12-06 -- Daniel grew the ARC cache PVC `arc-runners-cache` from 20Gi to 60Gi (GitOps `devops/arc/values.yaml`, his push); Argo CD `arc-ops-microcloud-k8s` Synced and Healthy; `/cache` 60G, 21G used. DW-88 lowered to medium (pruning still open). Unattended: the agent cannot rerun a job (read-only Actions access), so it pushed `develop` forward to this record change (`zwtslqut`) for a new `ci-gate` run (jj-vcs.md: after a red job, push `develop` again).
+- 2026-12-06 -- Close stage resumed on `94d6fc4bc4fa` (`develop`, change `zwtslqut`; `@` empty, so this is the final patch): `mise run check` exit 0 (`test-rust` 121/121, `check:web` 413/413, `api` generated code matches). `mise run dev` restarted the dev Pod on the new dev image (Syft 1.57.2 on `PATH`); `localhost:8080/readyz` and `/api/v1/readyz` 200 at schema 10; the dev Pod sources hash the same as the local tree, and the binary started after the newest source file; `mise run e2e` 43/43. Dev data unchanged: 75 SBOMs `done` (8,040 packages), 68 `sbom_failed` (DW-87). CI run 47595080138 on `94d6fc4bc4fa`: `fast`, `cluster`, `codeql`, `e2e` and `ci-gate` succeeded. No new push: `develop` already held the final patch.
+- 2026-12-06 -- Closed (closure record `tpnuzlly`): `sprint-status.yaml` `done`; Linear INF-33 and INF-210 to INF-217 Done with activity notes. No open deferred entry has Story 2.3 as owner; see "Closure".
+
+### Closure (2026-12-06)
+
+Closed under `_bmad/custom/story-lifecycle.md` step 6, in the unattended loop (fix change `xqssoqzk`, CI record change `zwtslqut`, closure record `tpnuzlly`).
+
+- Review: Build review layers (iteration 1, 46 findings: 4 deferred into existing entries, 4 rejected, the rest patched; one dev-check entry DW-87). Risk `normal`, so no Code Review or TEA test review stage. No required finding is open.
+- Local gate on the final patch `94d6fc4bc4fa`: `mise run check` exit 0. `mise run check:codeql` had no results on `9d45fc43d3b7`; the later change `zwtslqut` changes only `_bmad-output` files.
+- Dev environment: `localhost:8080/readyz` 200 at schema 10; the synced sources in the dev Pod have the same hash as the local tree, and the dev binary started after the newest source file. `mise run e2e` 43/43 passed.
+- Push: `jj push --bookmark develop` moved `develop` from `ada36c548e92` to `f76497c7b71b`, then to `9d45fc43d3b7`, then to `94d6fc4bc4fa`.
+- CI: run 47510768867 (`f76497c7b71b`) was red on `codeql` (fixed in `xqssoqzk`) and on `cluster` (full runner cache). Run 47512902105 (`9d45fc43d3b7`) was red because the ARC cache volume was full (DW-88). Run 47595080138 on `develop` commit `94d6fc4bc4fa`: `fast`, `cluster`, `codeql`, `e2e` and `ci-gate` succeeded (2026-12-06T02:10:37Z). https://github.com/Infantry-Cloud/Armoury/actions/runs/47595080138. The `build` run 47595080142 also succeeded.
+- Deferred work: no open entry has Story 2.3 as owner. Open from this story, each with another owner: DW-86 (low, Story 2.13), DW-87 (medium, Story 2.8) and DW-88 (medium, Daniel: runner cache pruning). Extended by this story: DW-40, DW-59, DW-80, DW-81, DW-82 (`accepted`).
 
 ## Review Triage Log
 
