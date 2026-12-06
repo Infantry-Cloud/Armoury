@@ -53,7 +53,7 @@ development_status:
   2-3-central-sbom-generation-with-syft: done
   2-4-uniform-vulnerability-scanning-of-stored-sboms: done
   2-5-continuous-onboarding-within-one-hour: done
-  2-6-package-feed-connections-npm-and-pypi: backlog
+  2-6-package-feed-connections-npm-and-pypi: in-progress
   2-7-package-feed-connections-maven-cargo-and-go-modules: backlog
   2-8-oci-artifacts-beyond-container-images: backlog
   2-9-home-summary-checking-coverage-and-freshness: backlog

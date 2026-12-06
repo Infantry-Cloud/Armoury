@@ -1979,7 +1979,7 @@
         "story:2:2.5"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "151a6f40-9344-439e-af1e-04113f7965b7",
@@ -10808,6 +10808,160 @@
         "record": "_bmad-output/implementation-artifacts/spec-2-5-continuous-onboarding-within-one-hour.md#closure-2026-12-06",
         "lifecycle": "_bmad/custom/story-lifecycle.md"
       }
+    },
+    {
+      "key": "task:story:2:2.6:t1",
+      "kind": "task",
+      "title": "Task T1: Package feed schema: connection kind, package artifacts and SBOM caveats",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-6-package-feed-connections-npm-and-pypi.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:2:2.6",
+      "after": [],
+      "done_when": "Story 2.6 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "a8d4b392-9e31-4aa3-aca0-8675ee4dceb6",
+        "identifier": "INF-234",
+        "url": "https://linear.app/infantry-cloud/issue/INF-234/task-t1-package-feed-schema-connection-kind-package-artifacts-and-sbom"
+      },
+      "milestone_key": "epic:2",
+      "notes": []
+    },
+    {
+      "key": "task:story:2:2.6:t2",
+      "kind": "task",
+      "title": "Task T2: Contract: connection kind for package feeds",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-6-package-feed-connections-npm-and-pypi.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:2:2.6",
+      "after": [],
+      "done_when": "Story 2.6 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "50ac4d80-5b21-4253-a952-5946222051e2",
+        "identifier": "INF-235",
+        "url": "https://linear.app/infantry-cloud/issue/INF-235/task-t2-contract-connection-kind-for-package-feeds"
+      },
+      "milestone_key": "epic:2",
+      "notes": []
+    },
+    {
+      "key": "task:story:2:2.6:t3",
+      "kind": "task",
+      "title": "Task T3: npm and PyPI connectors: listing, archive fetch, checksum and safe unpack",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-6-package-feed-connections-npm-and-pypi.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:2:2.6",
+      "after": [],
+      "done_when": "Story 2.6 AC-2, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "2d75f235-6b17-44e1-8db1-319f3a62b816",
+        "identifier": "INF-236",
+        "url": "https://linear.app/infantry-cloud/issue/INF-236/task-t3-npm-and-pypi-connectors-listing-archive-fetch-checksum-and"
+      },
+      "milestone_key": "epic:2",
+      "notes": []
+    },
+    {
+      "key": "task:story:2:2.6:t4",
+      "kind": "task",
+      "title": "Task T4: Connector collection and its callers in enumeration and the SBOM job",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-6-package-feed-connections-npm-and-pypi.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:2:2.6",
+      "after": [],
+      "done_when": "Story 2.6 AC-1, AC-2, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "9910537b-40e1-4e06-8383-f1f96990b70b",
+        "identifier": "INF-237",
+        "url": "https://linear.app/infantry-cloud/issue/INF-237/task-t4-connector-collection-and-its-callers-in-enumeration-and-the"
+      },
+      "milestone_key": "epic:2",
+      "notes": []
+    },
+    {
+      "key": "task:story:2:2.6:t5",
+      "kind": "task",
+      "title": "Task T5: Settings form for package feeds",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-6-package-feed-connections-npm-and-pypi.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:2:2.6",
+      "after": [],
+      "done_when": "Story 2.6 AC-1, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "037233f3-dc71-4a68-b8fb-d248e57d3b9a",
+        "identifier": "INF-238",
+        "url": "https://linear.app/infantry-cloud/issue/INF-238/task-t5-settings-form-for-package-feeds"
+      },
+      "milestone_key": "epic:2",
+      "notes": []
+    },
+    {
+      "key": "task:story:2:2.6:t6",
+      "kind": "task",
+      "title": "Task T6: Served tests for npm and PyPI feeds",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-6-package-feed-connections-npm-and-pypi.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:2:2.6",
+      "after": [],
+      "done_when": "Story 2.6 AC-1 to AC-3, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "318794c8-d983-40cc-be7b-478df48ca32b",
+        "identifier": "INF-239",
+        "url": "https://linear.app/infantry-cloud/issue/INF-239/task-t6-served-tests-for-npm-and-pypi-feeds"
+      },
+      "milestone_key": "epic:2",
+      "notes": []
+    },
+    {
+      "key": "task:story:2:2.6:t7",
+      "kind": "task",
+      "title": "Task T7: Layout docs and deferred-work ledger",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-6-package-feed-connections-npm-and-pypi.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:2:2.6",
+      "after": [],
+      "done_when": "Story 2.6 AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "094b87d3-1e0f-4dd5-ac72-d473412733d2",
+        "identifier": "INF-240",
+        "url": "https://linear.app/infantry-cloud/issue/INF-240/task-t7-layout-docs-and-deferred-work-ledger"
+      },
+      "milestone_key": "epic:2",
+      "notes": []
     }
   ],
   "workspace": {
