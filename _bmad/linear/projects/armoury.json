@@ -1919,14 +1919,19 @@
         "story:2:2.4"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "c4cc0eed-e2a6-4c92-8762-7582e6fee0a4",
         "identifier": "INF-35",
         "url": "https://linear.app/infantry-cloud/issue/INF-35"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47700674848,
+        "commit": "4fb56f4209f0cafa54394580f2811a6d98c14c84",
+        "record": "_bmad-output/implementation-artifacts/spec-2-5-continuous-onboarding-within-one-hour.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -1940,6 +1945,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "9d55c679-533b-48a8-9486-7db7e9c00375"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.5:done:4fb56f42",
+          "kind": "comment",
+          "publication": "published",
+          "id": "1875d6ea-adbe-4e3a-ba51-5cd2a139b5df"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -10523,7 +10534,7 @@
       "parent_key": "story:2:2.5",
       "after": [],
       "done_when": "Story 2.5 AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "f2c1c6bb-39cc-467b-942a-52eb40e7fc82",
@@ -10537,8 +10548,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "4615631e-5fe2-4c65-b651-d6fa50e9fe9e"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.5:t1:done:4fb56f42",
+          "kind": "comment",
+          "publication": "published",
+          "id": "c6518484-99bc-4a2d-baf5-e0995a21d13c"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47700674848,
+        "commit": "4fb56f4209f0cafa54394580f2811a6d98c14c84",
+        "record": "_bmad-output/implementation-artifacts/spec-2-5-continuous-onboarding-within-one-hour.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.5:t2",
@@ -10552,7 +10575,7 @@
       "parent_key": "story:2:2.5",
       "after": [],
       "done_when": "Story 2.5 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "86676c04-9f62-4b99-b793-b5a81bb74874",
@@ -10566,8 +10589,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "3ec0e52b-c5a4-40dc-86de-afd0c53b1b04"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.5:t2:done:4fb56f42",
+          "kind": "comment",
+          "publication": "published",
+          "id": "42307cb5-13ec-47af-b088-7b702fcba6e9"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47700674848,
+        "commit": "4fb56f4209f0cafa54394580f2811a6d98c14c84",
+        "record": "_bmad-output/implementation-artifacts/spec-2-5-continuous-onboarding-within-one-hour.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.5:t3",
@@ -10581,7 +10616,7 @@
       "parent_key": "story:2:2.5",
       "after": [],
       "done_when": "Story 2.5 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "29e1aa3e-ba35-49c5-8d0f-c342ce99881a",
@@ -10595,8 +10630,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "e7383c3a-63a8-454b-b4f4-b6b5b796ed15"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.5:t3:done:4fb56f42",
+          "kind": "comment",
+          "publication": "published",
+          "id": "7ce10216-c5d7-4026-b75a-8e7cf82ba75c"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47700674848,
+        "commit": "4fb56f4209f0cafa54394580f2811a6d98c14c84",
+        "record": "_bmad-output/implementation-artifacts/spec-2-5-continuous-onboarding-within-one-hour.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.5:t4",
@@ -10610,7 +10657,7 @@
       "parent_key": "story:2:2.5",
       "after": [],
       "done_when": "Story 2.5 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "f41c6840-d953-4841-ab76-4cb6d198bf70",
@@ -10624,8 +10671,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "eeb7436e-17f6-4923-9c91-f7cb92a7d84d"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.5:t4:done:4fb56f42",
+          "kind": "comment",
+          "publication": "published",
+          "id": "fd63fb72-13f2-45b0-a31a-e94c9a2fa6f2"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47700674848,
+        "commit": "4fb56f4209f0cafa54394580f2811a6d98c14c84",
+        "record": "_bmad-output/implementation-artifacts/spec-2-5-continuous-onboarding-within-one-hour.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.5:t5",
@@ -10639,7 +10698,7 @@
       "parent_key": "story:2:2.5",
       "after": [],
       "done_when": "Story 2.5 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "7debe8f4-00af-41c3-8228-3f80cb6d3c54",
@@ -10653,8 +10712,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "68888beb-9101-4ce9-8331-b5db04ea0947"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.5:t5:done:4fb56f42",
+          "kind": "comment",
+          "publication": "published",
+          "id": "17f21ef5-99a9-44a2-988d-1bc191252aaf"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47700674848,
+        "commit": "4fb56f4209f0cafa54394580f2811a6d98c14c84",
+        "record": "_bmad-output/implementation-artifacts/spec-2-5-continuous-onboarding-within-one-hour.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.5:t6",
@@ -10668,7 +10739,7 @@
       "parent_key": "story:2:2.5",
       "after": [],
       "done_when": "Story 2.5 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "2611f34b-7e7b-4e6e-a6b4-41f762c0b15f",
@@ -10682,8 +10753,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "b7e6f98f-dc28-4805-a836-9a6d63fff75b"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.5:t6:done:4fb56f42",
+          "kind": "comment",
+          "publication": "published",
+          "id": "aafdb186-120a-4421-acc5-c1cbaf865e78"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47700674848,
+        "commit": "4fb56f4209f0cafa54394580f2811a6d98c14c84",
+        "record": "_bmad-output/implementation-artifacts/spec-2-5-continuous-onboarding-within-one-hour.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.5:t7",
@@ -10697,7 +10780,7 @@
       "parent_key": "story:2:2.5",
       "after": [],
       "done_when": "Story 2.5 AC-1 to AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "dc140912-bab5-49b9-982d-0243754b55d0",
@@ -10711,8 +10794,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "5d7a5fa0-7f85-42c5-b485-94c65e7af33a"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.5:t7:done:4fb56f42",
+          "kind": "comment",
+          "publication": "published",
+          "id": "2932d5ec-978d-4a2f-8f43-b7660660fb4d"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47700674848,
+        "commit": "4fb56f4209f0cafa54394580f2811a6d98c14c84",
+        "record": "_bmad-output/implementation-artifacts/spec-2-5-continuous-onboarding-within-one-hour.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     }
   ],
   "workspace": {
