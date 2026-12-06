@@ -1919,7 +1919,7 @@
         "story:2:2.4"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-progress",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "c4cc0eed-e2a6-4c92-8762-7582e6fee0a4",
@@ -1934,6 +1934,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "95488935-2659-4f54-bd34-87300bbe6120"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.5:in-review:pvwvpylt",
+          "kind": "comment",
+          "publication": "published",
+          "id": "9d55c679-533b-48a8-9486-7db7e9c00375"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -10517,14 +10523,22 @@
       "parent_key": "story:2:2.5",
       "after": [],
       "done_when": "Story 2.5 AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "f2c1c6bb-39cc-467b-942a-52eb40e7fc82",
         "identifier": "INF-227",
         "url": "https://linear.app/infantry-cloud/issue/INF-227"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.5:t1:in-review:pvwvpylt",
+          "kind": "comment",
+          "publication": "published",
+          "id": "4615631e-5fe2-4c65-b651-d6fa50e9fe9e"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.5:t2",
@@ -10538,14 +10552,22 @@
       "parent_key": "story:2:2.5",
       "after": [],
       "done_when": "Story 2.5 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "86676c04-9f62-4b99-b793-b5a81bb74874",
         "identifier": "INF-228",
         "url": "https://linear.app/infantry-cloud/issue/INF-228"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.5:t2:in-review:pvwvpylt",
+          "kind": "comment",
+          "publication": "published",
+          "id": "3ec0e52b-c5a4-40dc-86de-afd0c53b1b04"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.5:t3",
@@ -10559,14 +10581,22 @@
       "parent_key": "story:2:2.5",
       "after": [],
       "done_when": "Story 2.5 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "29e1aa3e-ba35-49c5-8d0f-c342ce99881a",
         "identifier": "INF-229",
         "url": "https://linear.app/infantry-cloud/issue/INF-229"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.5:t3:in-review:pvwvpylt",
+          "kind": "comment",
+          "publication": "published",
+          "id": "e7383c3a-63a8-454b-b4f4-b6b5b796ed15"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.5:t4",
@@ -10580,14 +10610,22 @@
       "parent_key": "story:2:2.5",
       "after": [],
       "done_when": "Story 2.5 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "f41c6840-d953-4841-ab76-4cb6d198bf70",
         "identifier": "INF-230",
         "url": "https://linear.app/infantry-cloud/issue/INF-230"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.5:t4:in-review:pvwvpylt",
+          "kind": "comment",
+          "publication": "published",
+          "id": "eeb7436e-17f6-4923-9c91-f7cb92a7d84d"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.5:t5",
@@ -10601,14 +10639,22 @@
       "parent_key": "story:2:2.5",
       "after": [],
       "done_when": "Story 2.5 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "7debe8f4-00af-41c3-8228-3f80cb6d3c54",
         "identifier": "INF-231",
         "url": "https://linear.app/infantry-cloud/issue/INF-231"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.5:t5:in-review:pvwvpylt",
+          "kind": "comment",
+          "publication": "published",
+          "id": "68888beb-9101-4ce9-8331-b5db04ea0947"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.5:t6",
@@ -10622,14 +10668,22 @@
       "parent_key": "story:2:2.5",
       "after": [],
       "done_when": "Story 2.5 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "2611f34b-7e7b-4e6e-a6b4-41f762c0b15f",
         "identifier": "INF-232",
         "url": "https://linear.app/infantry-cloud/issue/INF-232"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.5:t6:in-review:pvwvpylt",
+          "kind": "comment",
+          "publication": "published",
+          "id": "b7e6f98f-dc28-4805-a836-9a6d63fff75b"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.5:t7",
@@ -10643,14 +10697,22 @@
       "parent_key": "story:2:2.5",
       "after": [],
       "done_when": "Story 2.5 AC-1 to AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "dc140912-bab5-49b9-982d-0243754b55d0",
         "identifier": "INF-233",
         "url": "https://linear.app/infantry-cloud/issue/INF-233"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.5:t7:in-review:pvwvpylt",
+          "kind": "comment",
+          "publication": "published",
+          "id": "5d7a5fa0-7f85-42c5-b485-94c65e7af33a"
+        }
+      ]
     }
   ],
   "workspace": {

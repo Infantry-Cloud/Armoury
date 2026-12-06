@@ -479,7 +479,7 @@ export interface components {
             next_retry_at?: string;
             /**
              * Format: int64
-             * @description Images (a repository and a manifest digest) found under this connection.
+             * @description Images (a repository and a manifest digest) found under this connection and still listed by the registry; a digest that no tag points at any more is not counted.
              */
             images_found: number;
             /** Format: date-time */

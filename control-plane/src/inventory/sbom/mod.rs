@@ -80,7 +80,9 @@ impl Generator {
         let Some(artifact) = store::artifact(pool, id).await? else {
             return Ok(WorkOutcome::Complete);
         };
-        if artifact.done {
+        // NOTE: a removed digest is no longer listed (no tag points at it); its job ends without
+        // Syft or a failure.
+        if artifact.done || artifact.removed {
             return Ok(WorkOutcome::Complete);
         }
         let found = match artifact.connection_id {

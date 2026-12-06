@@ -137,6 +137,22 @@ impl RegistryStub {
         }
     }
 
+    /// Removes `tag` from `repository`; a digest without a tag is no longer listed.
+    pub fn untag(&self, repository: &str, tag: &str) {
+        if let Some(tags) = lock(&self.state).tags.get_mut(repository) {
+            tags.retain(|(name, _)| name != tag);
+        }
+    }
+
+    /// Deletes `repository`: gone from the catalog, and its tags list answers 404.
+    pub fn remove_repository(&self, repository: &str) {
+        let mut state = lock(&self.state);
+        state.tags.remove(repository);
+        if let Some(catalog) = &mut state.catalog {
+            catalog.retain(|name| name != repository);
+        }
+    }
+
     /// Catalog names without tags, so a catalog has many pages cheaply.
     pub fn empty_repositories(&self, names: impl IntoIterator<Item = String>) {
         let mut state = lock(&self.state);

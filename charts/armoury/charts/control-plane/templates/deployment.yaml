@@ -38,6 +38,8 @@ spec:
                 name: {{ include "armoury.settingsName" . }}
           env:
             {{- include "armoury.secretEnv" (dict "context" . "owner" false) | nindent 12 }}
+            - name: ARMOURY_REENUMERATE_INTERVAL
+              value: {{ .Values.enumeration.interval | toString | quote }}
             {{- /* not `with`: it drops 0, which the binary must see to refuse it */}}
             {{- $workers := .Values.sbom.workers }}
             {{- if and (not (kindIs "invalid" $workers)) (ne (toString $workers) "") }}

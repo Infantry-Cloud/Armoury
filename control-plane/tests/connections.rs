@@ -79,7 +79,10 @@ async fn a_failing_test_saves_nothing(superuser: PgPool) -> TestResult {
             "SELECT count(*) FROM inventory.connection_credentials",
             "credentials",
         ),
-        ("SELECT count(*) FROM river.river_job", "jobs"),
+        (
+            "SELECT count(*) FROM river.river_job WHERE kind <> 'inventory.reenumerate'",
+            "jobs other than the leader's re-enumeration",
+        ),
         (
             "SELECT count(*) FROM evidence.ledger WHERE entry_type LIKE 'connection.%'",
             "ledger entries",

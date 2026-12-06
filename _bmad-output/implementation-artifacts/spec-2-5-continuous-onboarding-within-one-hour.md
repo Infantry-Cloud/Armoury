@@ -2,7 +2,8 @@
 title: 'Story 2.5: Continuous onboarding within one hour'
 type: 'feature'
 created: '2026-12-06'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: '1e71ae0c6ebd8eb548698c55f643c7f5ef6ab18e'
 route: 'dispatch'
 risk: 'normal'
 review_loop_iteration: 0
@@ -74,15 +75,15 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `control-plane/migrations/0013_onboarding.sql`, `postgres/migrate.rs` -- `removed_at` on artifacts and history; `enumeration_progress.run uuid`; `inventory.repository_visits (connection_id FK cascade, repository, run, PK)` marked not evidence; `scan.backlog()` with PUBLIC EXECUTE revoked; grants -- AC 2, 3
-- [ ] new `control-plane/src/inventory/reenumerate.rs` (+ tests) -- `Reenumerate` job, worker, `interval_from_env` -- AC 1
-- [ ] `inventory/enumerate.rs`, `enumerate/record.rs`, new `enumerate/removal.rs` -- run id, visits, removal (a) and (b), return of a digest, ledger entries -- AC 3
-- [ ] `inventory/sbom/{mod.rs,store.rs}`, `inventory/store/row.rs`, `api/openapi.yaml` + `mise run gen:api` -- removed artifact ends its SBOM job; `images_found` present only -- AC 3
-- [ ] `control-plane/src/main.rs`, `inventory/mod.rs` -- wiring -- AC 1
-- [ ] `charts/armoury/` -- value, env, README line; chart test -- AC 1
-- [ ] tests (AC-to-test), `AGENTS.md` layout line for `inventory/`
+- [x] `control-plane/migrations/0013_onboarding.sql`, `postgres/migrate.rs` -- `removed_at` on artifacts and history; `enumeration_progress.run uuid`; `inventory.repository_visits (connection_id FK cascade, repository, run, PK)` marked not evidence; `scan.backlog()` with PUBLIC EXECUTE revoked; grants -- AC 2, 3
+- [x] new `control-plane/src/inventory/reenumerate.rs` (+ tests) -- `Reenumerate` job, worker, `interval_from_env` -- AC 1
+- [x] `inventory/enumerate.rs`, `enumerate/record.rs`, new `enumerate/removal.rs` -- run id, visits, removal (a) and (b), return of a digest, ledger entries -- AC 3
+- [x] `inventory/sbom/{mod.rs,store.rs}`, `inventory/store/row.rs`, `api/openapi.yaml` + `mise run gen:api` -- removed artifact ends its SBOM job; `images_found` present only -- AC 3
+- [x] `control-plane/src/main.rs`, `inventory/mod.rs` -- wiring -- AC 1
+- [x] `charts/armoury/` -- value, env, README line; chart test -- AC 1
+- [x] tests (AC-to-test), `AGENTS.md` layout line for `inventory/`
 
-**Deferred work this story owns or touches:** none owned. Touches DW-59 (`tests/blackbox/registry_stub.rs`; its request parser stays: extend the Detail), DW-87 (signature digests fail their SBOM for ever, so they count in `failed`: extend), DW-90 (the periodic enqueuer adds pool load at start: extend if seen), DW-82 (`accepted`; `Reenumerate` keeps River's default attempts, so no change).
+**Deferred work this story owns or touches:** none owned. Touches DW-59 (`tests/blackbox/registry_stub.rs`; its request parser stays: extend the Detail), DW-87 (signature digests fail their SBOM for ever, so they count in `failed`: extend), DW-90 (the periodic enqueuer adds pool load at start: extend if seen), DW-82 (`accepted`; `Reenumerate` has one attempt, the next tick is its retry, so no change).
 
 **Acceptance Criteria:**
 - Given a connected registry, when a new image digest is pushed, then re-enumeration every 15 min (Helm value, PROC2) discovers it within 15 min, and it is SBOM'd and scanned within one hour of discovery, with no manual trigger (FR9), and an integration test against a test registry asserts the full discovery → findings path.
@@ -93,11 +94,16 @@ context:
 
 | AC | Planned test (`path::name`) | Level | Result |
 |----|----|----|----|
-| 1 | `tests/onboarding.rs::a_pushed_image_is_found_sbomd_and_scanned_without_a_trigger` (interval `2s`, stub registry, fake Syft and Grype: discovered, SBOM `done`, scan `done`, findings; after several ticks one `artifact.discovered` and one `sbom.generated` per artifact); `inventory/reenumerate/tests.rs::{the_interval_defaults_to_15_min_and_refuses_zero, the_job_is_unique_on_the_inventory_queue}`; `chart-sbom.test.mjs` interval test; dev: `inventory.reenumerate` completes each interval | served + unit + chart + manual | |
-| 2 | `tests/backlog.rs::the_backlog_counts_jobs_per_stage_and_estimates_completion` (River rows by SQL; app login); `tests/backlog.rs::an_idle_pipeline_has_zero_backlog` | DB | |
-| 3 | `tests/onboarding.rs::{a_removed_digest_is_marked_and_keeps_its_history_and_evidence, a_deleted_repository_is_marked_at_the_end_of_the_run, a_returned_digest_is_present_again}`; `tests/onboarding.rs::the_sbom_job_of_a_removed_artifact_ends_without_syft` | served + DB | |
+| 1 | `tests/onboarding.rs::a_pushed_image_is_found_sbomd_and_scanned_without_a_trigger` (interval `2s`, stub registry, fake Syft and Grype: discovered, SBOM `done`, scan `done`, findings; after several ticks one `artifact.discovered` and one `sbom.generated` per artifact); `inventory/reenumerate/tests.rs::{the_interval_defaults_to_15_min_and_refuses_zero, the_job_is_unique_on_the_inventory_queue}`; `tests/onboarding_runs.rs::{a_tick_keeps_a_waiting_jobs_backoff, the_leaders_start_runs_a_reenumeration, a_zero_interval_refuses_to_start}`; `chart-sbom.test.mjs` interval test; dev: `inventory.reenumerate` completes each interval | served + unit + chart + manual | pass: every named test passed in the final `check:test-db` (103/104; the one failure is DW-90, and it passed 19/19 in a re-run); `check:test-rust` and chart tests pass; dev: `inventory.reenumerate` completed at 15:12:31, 15:27:31 and 15:42:31, and the 15:42:31 run's `inventory.enumerate` completed 21 s later |
+| 2 | `tests/backlog.rs::the_backlog_counts_jobs_per_stage_and_estimates_completion` (River rows by SQL; app login); `tests/backlog.rs::an_idle_pipeline_has_zero_backlog`; `tests/backlog.rs::a_short_window_rates_from_the_earliest_recent_attempt` | DB | pass (`check:test-db`) |
+| 3 | `tests/onboarding.rs::{a_removed_digest_is_marked_and_keeps_its_history_and_evidence, a_deleted_repository_is_marked_at_the_end_of_the_run, a_returned_digest_is_present_again}`; `tests/onboarding.rs::the_sbom_job_of_a_removed_artifact_ends_without_syft`; `tests/onboarding_runs.rs::{visits_of_an_earlier_attempt_count_at_the_runs_end, a_cursor_without_a_run_restarts_from_the_first_page, a_run_that_ends_missing_marks_nothing}` | served + DB | pass (`check:test-db`) |
 
 ## Implementation Notes
+
+- A run's ID is generated when no progress row (or one without `run`) exists and is stored with every cursor write; visits are upserted only for repositories with images, and `forget` drops a connection's visits when a run ends (`Done` after the sweep, `Missing` without it).
+- `record_image` reads the old `removed_at` in a CTE, so a returned digest gets `removed_at` NULL and a new `artifact.discovered` in the one upsert; an unchanged present artifact still writes nothing.
+- `scan.backlog()` is `LANGUAGE sql` with a string body (no dependency on `river.river_job`), `STABLE`, `SET search_path`; the rate window is capped at 15 min.
+- `ARMOURY_REENUMERATE_INTERVAL` unset takes 15 min; an empty value is unreadable and refuses the start (the chart always sets it).
 
 ## Spec Change Log
 
@@ -105,8 +111,55 @@ context:
 - 2026-12-06 -- Unattended: the intent gaps (backlog as a SQL function, the estimate rule, scope changes mark artifacts removed, `images_found` counts present artifacts, a ledger entry per removal and return, a run at leader start) took the recommended option; recorded under Decisions and Always. Spec about 3,100 tokens, inside the 4,000 target.
 - 2026-12-06 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"). Risk `normal`, so no ATDD stage.
 - 2026-12-06 -- Linear: tasks T1-T7 published as INF-227 to INF-233 under INF-35 (Todo, Epic 2 milestone); INF-35 moved to In Progress; `plan --check` exit 0 before and after.
+- 2026-12-06 -- Build: tasks T1-T7 implemented. `tests/connections.rs` and `tests/enumeration.rs` count River jobs other than `inventory.reenumerate`, which the leader inserts at start (spec Code Map). `mise run check` exit 0; `check:test-db` 97/97 on the second full run. The first full run, made while `mise run dev:migrate` deployed, failed 3 start-up tests with 401/500 (pool timeouts, DW-90); the baseline commit failed the same way on the same subset, so DW-90 was extended, not fixed.
+- 2026-12-06 -- Dev: after `mise run dev:migrate`, `readyz` 200 at schema 13; `SELECT * FROM scan.backlog()` as `armoury_app` answers (sbom `failed` 68: DW-87); `inventory.reenumerate` completes every 15 min. A stale `running` enumeration left by a dev-container restart blocked re-enumeration of its connection until River rescued it (job timeout + 1 h), as the uniqueness rule intends.
+- 2026-12-06 -- Review fix P1: `Reenumerate` has `max_attempts = 1` (the next tick is the retry); River rescues a stuck `running` job after 26 min (`main.rs` `RESCUE_AFTER`, above the 25 min SBOM job timeout); `tests/onboarding.rs` pins 1 attempt.
+- 2026-12-06 -- Review fix P2: `ARMOURY_REENUMERATE_INTERVAL` without an `s`, `m` or `h` unit (for example `15`) refuses the start; the unit test lists `15`.
+- 2026-12-06 -- Review fix P3: README, OpenAPI `images_found` (`gen:api` run), SBOM and removal comments say "no longer listed by the registry (no tag points at it)"; `artifact.removed` carries `artifact_type`.
+- 2026-12-06 -- Review fix P4: new `tests/onboarding_runs.rs` (visits across attempts, a cursor without a run, a `Missing` run, a tick keeps a backoff, the start tick, a zero interval); `tests/backlog.rs` 5 min window case; the uniqueness unit test checks `Pending`. `check:test-db` 101/104: two new tests set the fault before the save's connection test, which reads a catalog page (fixed); `an_edit_during_an_attempt_restarts_it_with_the_new_settings` got a create 500 (DW-90 start-up flake). A filtered re-run of `onboarding_runs` and `enumeration_failures` passed 11/11.
+- 2026-12-06 -- Review fix P5: `tests/keyring_rotation.rs` makes only the newest `inventory.enumerate` job of the connection available.
+- 2026-12-06 -- Unattended: the review patches were applied by a fresh worker (the subagent tool has no resume action). Groups P1 to P5 patched (Review Triage Log); B4, A1 (rest) and E14 deferred as DW-92, DW-93 and DW-94; 15 findings rejected. E14 took the recommended option: keep the spec rule (a run that ends `Missing` marks nothing), so a permission change never writes false `artifact.removed` evidence; Daniel can reopen it through DW-94.
+- 2026-12-06 -- Verification after the review patches: `mise run check` exit 0 (lob warnings only; `main.rs` 318 lines, `tests/blackbox/registry_stub.rs` 405 lines); `mise run check:chart` exit 0. `mise run check:test-db` 103/104: every Story 2.5 test passed; `connections.rs::stored_credentials_go_only_to_their_registry` got a create 500 from the DW-90 start-up pool timeouts (16 servers started together); a run of `connections`, `onboarding`, `onboarding_runs`, `backlog` and `keyring_rotation` then passed 19/19. DW-90 extended. Not run: `check:codeql`, `mise run e2e` (close stage).
+- 2026-12-06 -- Dev environment after the review patches (`cargo watch` restarted the dev Pod's binary on the patched sources at 16:20; `readyz` 200 at schema 13): enumeration job 683, left `running` at 15:59:33 by a binary restart, was rescued by River at 16:25:48 (26 min, P1) and completed at 16:27:12 on its retry; ticks at 16:17:56 and 16:20:17 had skipped the connection while it was stuck. `SELECT * FROM scan.backlog()` as `armoury_app`: enumeration 0/0/0 with 1 recent completion, sbom `failed` 68 (DW-87), estimates 0. The dev registry (`ghcr.io/stefanprodan/podinfo`) gained or lost no tag, so no `artifact.removed` was written there (143 present); removal is shown by the served tests.
+- 2026-12-06 -- Status `done` (Build complete); sprint status `review`. Linear: INF-35 and its tasks INF-227 to INF-233 moved to In Review, each with an activity note (story comment `9d55c679`, marker `in-review:pvwvpylt`); `plan --check` exit 0 before and after. The close stage runs next.
 
 ## Review Triage Log
+
+Review iteration 1 (2026-12-06, model `anthropic/claude-fable-5-2`, diff `/tmp/story-2-5-review.patch` without `_bmad-output` and generated code, 61 kB). Layers: blind (B), edge case (E), verification gap (V), acceptance (A). Groups: P1 retries and stuck jobs; P2 interval parsing; P3 "removed" wording and payload; P4 untested rules; P5 a flaky existing test.
+
+| # | Finding | Verdict | Evidence | Route |
+|---|---|---|---|---|
+| B1 | An untagged digest is marked removed although it can still be pulled by digest | low | True: presence comes from tag listing (`registry/mod.rs:116`), as discovery in Story 2.2. The inventory holds tagged digests, so the rule stands, but README, OpenAPI and code comments say "gone from the registry" | patch P3 (wording) |
+| B2, E6 | One transient 404 or a short listing writes a permanent `artifact.removed` | low | Real only on a registry fault that answers 404 or 200 with a short list; the next run writes `artifact.discovered` again. A two-miss rule adds a column and branches | reject |
+| B3, E7 | A mass removal holds the ledger lock for the whole transaction | low | Each `evidence.append` is short; thousands of removals take seconds, far below the 14 min deadline. Batching adds commits and state | reject |
+| B4 | A deleted connection's artifacts never get `removed_at` | medium | Pre-existing: `ON DELETE SET NULL` keeps them (Story 2.2, `evidence_coverage.rs:208`); no run reaches them. Whether posture counts them is a Story 2.9 question | defer (DW-92) |
+| B5, E8 | A failing `Reenumerate` retries with `attempt^4` backoff and its `retryable` row skips later ticks | medium | True: River default 25 attempts, unique over `retryable` (`reenumerate.rs:22-28`) | patch P1 (one attempt) |
+| A1 | A job left `running` by a hard kill blocks its connection's re-enumeration for River's 1 h rescue age | medium | Seen on dev (Change Log); `main.rs` keeps `RESCUE_AFTER_DEFAULT` | patch P1 (rescue after 26 min, above the longest job timeout of 25 min); the rest deferred (DW-93) |
+| B6, E9 | A bare number (`15`) is read as seconds; no bound | medium | True: `parse_timeout` takes a bare number as seconds (`migrate.rs:90`), and the docs promise `30s`, `15m`, `1h` | patch P2 (refuse a value without unit) |
+| B7 | Each tick is a full crawl with no jitter or warning | low | Enhancement; the README row states the interval | reject |
+| B8 | One connection history version per run | low | Real and stated in Design Notes (96 small rows a day per connection); moving `last_success_at` to an operational table is not a direct fix | reject |
+| B9 | `scan.backlog()` copies the job kinds as strings; `pipeline_estimate` ignores enumeration | low | A renamed kind also breaks the tests that use the literals; enumeration has no estimate by the spec decision | reject |
+| B10 | `artifact.removed` has no `artifact_type`; a return looks like a first discovery | low | `artifact_type` is a direct addition; a return is told apart by the `artifact.removed` before it | patch P3 (payload) |
+| B11, V1 | Visits from an earlier attempt of the same run are untested (a new run ID per attempt passes) | medium | Gap filed with a mutation | patch P4 |
+| V2 | A stored cursor without `run` restarting from page 1 is untested | medium | Gap filed with a mutation | patch P4 |
+| V3, A2 | "A run ending `Missing` marks nothing" is untested | medium | Gap filed with a mutation | patch P4 |
+| E14, A2 | A listed repository that answers 404 never gets its artifacts marked | low | True by the spec rule: the run ends `Missing`, the connection shows `not_found` naming it, and nothing is removed (UX: an unreachable source removes nothing); GHCR answers 401 for a name it lacks | reject; Unattended decision, DW-94 |
+| V4, A5 | "A tick keeps a waiting job's backoff" is not asserted | medium | Gap filed | patch P4 |
+| V5, A3 | The estimate window below 15 min is untested | medium | Gap filed with a mutation | patch P4 |
+| V6, A4 | `run_on_start` is untested | medium | Gap filed with a mutation | patch P4 |
+| V7, A6 | "Zero refuses the start" is tested below `main` only | low | Gap filed; a served copy of `zero_sbom_workers_refuse_to_start` is direct | patch P4 |
+| A8 | The uniqueness unit test omits `Pending` | low | Direct addition | patch P4 |
+| A9 | The AC 1 test asserts canned findings | low | By design: fake Syft and Grype, as in Story 2.4; the chain per artifact is what AC 1 adds | reject |
+| E1 | A completed run that sees no repository marks every artifact removed | false | That is the spec decision: the inventory shows what the connection reaches now | reject |
+| E2 | A page that shrinks before a resumed `skip` hides a live repository | low | Needs a repository deletion while a run is paused mid-page; the next run restores it. The fix changes the cursor format | reject |
+| E3 | An old Pod in a rolling upgrade advances a cursor without visits | low | River runs a job on one Pod at a time and the old Pod writes `run` NULL, which restarts the run | reject |
+| E4 | An unreadable cursor with a run keeps that run's visits | low | Only repositories seen in this run count; the effect ends with the run | reject |
+| E5 | A connection edit marks still-present digests removed | false | Spec decision (scope change) | reject |
+| E10 | A null Helm interval renders `<nil>` | low | The binary refuses the start with the variable named; a null value is an explicit mistake | reject |
+| E11 | Retryable-only work gives estimate 0 | false | Spec decision: failed jobs are not remaining work; `failed` shows them | reject |
+| E12 | The deleted-repository test can fail on page 1 | low | Folded into the V1 test, which asserts the failing page | patch P4 |
+| E13 | `keyring_rotation.rs` sets every job of the connection `available`; the start run can add a second row and break the unique index | medium | True since `run_on_start`: the UPDATE matches all rows by `connection_id` (`keyring_rotation.rs:112-118`) | patch P5 |
+| A7 | The Code Map still says "first run after one interval" | low | Fix edits this spec | reject |
 
 ## Design Notes
 

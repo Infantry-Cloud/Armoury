@@ -109,10 +109,12 @@ async fn start_rewraps_the_previous_key(superuser: PgPool) -> TestResult {
         200,
         "the server keeps serving"
     );
-    // The connection shows the code at its next check.
+    // The connection shows the code at its next check. Only the newest job: the start run may have
+    // added a second row of the connection, and two `available` rows break River's unique index.
     query(
         "UPDATE river.river_job SET state = 'available', scheduled_at = now(), \
-         finalized_at = NULL, attempt = 0 WHERE args->>'connection_id' = $1",
+         finalized_at = NULL, attempt = 0 WHERE id = (SELECT max(id) FROM river.river_job \
+         WHERE kind = 'inventory.enumerate' AND args->>'connection_id' = $1)",
     )
     .bind(&ids[0])
     .execute(&mut sql)

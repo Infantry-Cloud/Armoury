@@ -1,5 +1,5 @@
-// Stories 2.3 and 2.4 chart render tests: SBOM workers, the Syft scratch volume, the control-plane
-// limits and the Grype DB volume.
+// Stories 2.3 to 2.5 chart render tests: SBOM workers, the Syft scratch volume, the control-plane
+// limits, the Grype DB volume and the re-enumeration interval.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { armouryContainer, controlPlane, environment, podSpec, render } from './chart-render.mjs';
@@ -44,4 +44,16 @@ test('the Grype DB lives in the feeds emptyDir', () => {
 
 	const set = render('--set', 'control-plane.feeds.sizeLimit=20Gi');
 	assert.deepEqual(podSpec(controlPlane(set.docs)).volumes.find((each) => each.name === mount.name).emptyDir, { sizeLimit: '20Gi' });
+});
+
+test('every connection is enumerated again at the interval', () => {
+	const { docs } = render();
+	assert.equal(environment(docs, armouryContainer(controlPlane(docs))).get('ARMOURY_REENUMERATE_INTERVAL'), '15m');
+
+	const set = render('--set', 'control-plane.enumeration.interval=1h');
+	assert.equal(environment(set.docs, armouryContainer(controlPlane(set.docs))).get('ARMOURY_REENUMERATE_INTERVAL'), '1h');
+
+	// 0 reaches the binary, which refuses it at start instead of taking the default.
+	const zero = render('--set', 'control-plane.enumeration.interval=0');
+	assert.equal(environment(zero.docs, armouryContainer(controlPlane(zero.docs))).get('ARMOURY_REENUMERATE_INTERVAL'), '0');
 });

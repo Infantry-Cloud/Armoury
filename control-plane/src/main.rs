@@ -29,6 +29,8 @@ const DEFAULT_LISTEN_ADDR: &str = "0.0.0.0:8080";
 const DEFAULT_WEB_ROOT: &str = "/usr/share/armoury/web";
 /// Worker slots of the inventory queue (enumeration).
 const INVENTORY_WORKERS: usize = 2;
+/// NOTE: must stay above every job timeout (SBOM 25 min, enumeration 15 min, scan 12 min).
+const RESCUE_AFTER: Duration = Duration::from_secs(26 * 60);
 /// How long a re-wrap after a master-key rotation waits before it tries again.
 const REWRAP_RETRY: Duration = Duration::from_secs(10);
 /// How long `armoury migrate` waits for the database to answer.
@@ -152,8 +154,11 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
             )
         })?;
     tracing::info!(feeds = %feeds_dir.display(), grype = %grype.display(), air_gapped, "scanning configured");
+    let reenumerate = inventory::interval_from_env().map_err(anyhow::Error::msg)?;
+    tracing::info!(interval = ?reenumerate, "re-enumeration configured");
     let mut workers = riverqueue::Workers::new();
     workers.add(inventory::Enumerator::new(inventory.clone()))?;
+    workers.add(inventory::Reenumerator::new(inventory.store.clone()))?;
     workers.add(inventory::Generator::new(inventory.clone(), syft))?;
     workers.add(scan::Scanner::new(
         pool.clone(),
@@ -172,6 +177,8 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
             riverqueue::QueueConfig::new(sbom_workers),
         )
         .queue(scan::QUEUE, riverqueue::QueueConfig::new(scan::WORKERS))
+        .periodic_job(inventory::periodic_job(reenumerate)?)
+        .maintenance(riverqueue::MaintenanceConfig::default().with_rescue_after(RESCUE_AFTER))
         .build()
         .context("job queue")?;
     inventory::sweep_run_folders(&std::env::temp_dir());

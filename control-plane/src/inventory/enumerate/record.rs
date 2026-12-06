@@ -8,7 +8,7 @@ use serde_json::json;
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
-use super::ACTOR;
+use super::{ACTOR, removal};
 use crate::{
     evidence,
     inventory::{Error, Failure, discovery::Cursor, registry::Image, sbom::Sbom},
@@ -24,11 +24,19 @@ const SETTINGS: &str = "SELECT sha256(convert_to(row(c.url, c.auth_type, c.disco
 fn advance() -> String {
     format!(
         "WITH current AS ({SETTINGS} FOR SHARE OF c) \
-         INSERT INTO inventory.enumeration_progress (connection_id, cursor) \
-         SELECT $1, $3 FROM current WHERE current.settings = $2 \
-         ON CONFLICT (connection_id) DO UPDATE SET cursor = EXCLUDED.cursor, updated_at = now() \
-         RETURNING 1"
+         INSERT INTO inventory.enumeration_progress (connection_id, cursor, run) \
+         SELECT $1, $3, $4 FROM current WHERE current.settings = $2 \
+         ON CONFLICT (connection_id) DO UPDATE SET cursor = EXCLUDED.cursor, run = EXCLUDED.run, \
+         updated_at = now() RETURNING 1"
     )
+}
+
+/// One enumeration run of a connection, from its first page to its last, across attempts.
+pub struct Run<'a> {
+    pub connection: Uuid,
+    /// The settings digest that the attempt started with.
+    pub expected: &'a [u8],
+    pub id: Uuid,
 }
 
 /// What a write found: written, the connection deleted, or its settings changed by an edit.
@@ -77,24 +85,25 @@ async fn current(
     })
 }
 
-pub async fn cursor(pool: &PgPool, id: Uuid) -> Result<Cursor, Error> {
-    let stored: Option<String> = sqlx::query_scalar(
-        "SELECT cursor FROM inventory.enumeration_progress WHERE connection_id = $1",
+/// The stored cursor and its run; a new run from the first page when there is none.
+pub async fn cursor(pool: &PgPool, id: Uuid) -> Result<(Cursor, Uuid), Error> {
+    let stored: Option<(String, Option<Uuid>)> = sqlx::query_as(
+        "SELECT cursor, run FROM inventory.enumeration_progress WHERE connection_id = $1",
     )
     .bind(id)
     .fetch_optional(pool)
     .await?;
-    Ok(stored
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default())
+    Ok(match stored {
+        Some((text, Some(run))) => (serde_json::from_str(&text).unwrap_or_default(), run),
+        _ => (Cursor::default(), Uuid::now_v7()),
+    })
 }
 
 /// Commits one repository's images, their SBOM jobs and where the enumeration goes on after it.
 pub async fn repository(
     pool: &PgPool,
     queue: &Client,
-    id: Uuid,
-    expected: &[u8],
+    run: &Run<'_>,
     repository: &str,
     images: &[Image],
     after: After,
@@ -105,35 +114,44 @@ pub async fn repository(
     {
         let text = serde_json::to_string(next).map_err(Error::Json)?;
         let written: Option<i32> = sqlx::query_scalar(sqlx::AssertSqlSafe(advance()))
-            .bind(id)
-            .bind(expected)
+            .bind(run.connection)
+            .bind(run.expected)
             .bind(text)
+            .bind(run.id)
             .fetch_optional(pool)
             .await?;
         return Ok(match written {
             Some(_) => Written::Yes,
-            None if settings(pool, id).await?.is_none() => Written::Gone,
+            None if settings(pool, run.connection).await?.is_none() => Written::Gone,
             None => Written::Changed,
         });
     }
+    let id = run.connection;
     let mut transaction = begin_postgres(pool).await?;
-    let found = current(&mut transaction, id, Some(expected)).await?;
+    let found = current(&mut transaction, id, Some(run.expected)).await?;
     if found != Written::Yes {
         return Ok(found);
     }
     for image in images {
         record_image(&mut transaction, queue, id, repository, image).await?;
     }
+    if !images.is_empty() {
+        removal::visit(&mut transaction, run, repository).await?;
+        let digests: Vec<&str> = images.iter().map(|image| image.digest.as_str()).collect();
+        removal::unlisted(&mut transaction, id, repository, &digests).await?;
+    }
     let done = matches!(after, After::Done);
     match after {
         After::Resume(next) => {
             let text = serde_json::to_string(&next).map_err(Error::Json)?;
             sqlx::query(
-                "INSERT INTO inventory.enumeration_progress (connection_id, cursor) VALUES ($1, $2) \
-                 ON CONFLICT (connection_id) DO UPDATE SET cursor = EXCLUDED.cursor, updated_at = now()",
+                "INSERT INTO inventory.enumeration_progress (connection_id, cursor, run) \
+                 VALUES ($1, $2, $3) ON CONFLICT (connection_id) DO UPDATE \
+                 SET cursor = EXCLUDED.cursor, run = EXCLUDED.run, updated_at = now()",
             )
             .bind(id)
             .bind(text)
+            .bind(run.id)
             .execute(&mut *transaction)
             .await?;
         }
@@ -142,6 +160,12 @@ pub async fn repository(
                 .bind(id)
                 .execute(&mut *transaction)
                 .await?;
+            // A run that reports missing listed repositories marks nothing by its visits.
+            if done {
+                removal::unvisited(&mut transaction, run).await?;
+            } else {
+                removal::forget(&mut transaction, id).await?;
+            }
         }
     }
     if done {
@@ -186,8 +210,8 @@ pub async fn failure(
     Ok(Written::Yes)
 }
 
-/// Upserts one image; only a new artifact gets an `artifact.discovered` entry, and one without a
-/// `done` SBOM gets an SBOM job (unique per artifact while not finalised).
+/// Upserts one image; a new or returned artifact gets an `artifact.discovered` entry, and one
+/// without a `done` SBOM gets an SBOM job (unique per artifact while not finalised).
 async fn record_image(
     transaction: &mut Transaction<'static, Postgres>,
     queue: &Client,
@@ -195,12 +219,17 @@ async fn record_image(
     repository: &str,
     image: &Image,
 ) -> Result<(), Error> {
-    let inserted: Option<(Uuid, bool)> = sqlx::query_as(
-        "INSERT INTO inventory.artifacts (id, connection_id, artifact_type, repository, digest, \
+    // The CTE reads the row as it was before the upsert, so a returned digest is known.
+    let inserted: Option<(Uuid, bool, bool)> = sqlx::query_as(
+        "WITH previous AS (SELECT removed_at FROM inventory.artifacts WHERE connection_id = $2 \
+         AND repository = $3 AND digest = $4) \
+         INSERT INTO inventory.artifacts (id, connection_id, artifact_type, repository, digest, \
          tags, discovered_at) VALUES ($1, $2, 'image', $3, $4, $5, now()) \
-         ON CONFLICT (connection_id, repository, digest) DO UPDATE SET tags = EXCLUDED.tags \
-         WHERE inventory.artifacts.tags IS DISTINCT FROM EXCLUDED.tags \
-         RETURNING id, (xmax = 0) AS inserted",
+         ON CONFLICT (connection_id, repository, digest) DO UPDATE SET tags = EXCLUDED.tags, \
+         removed_at = NULL WHERE inventory.artifacts.tags IS DISTINCT FROM EXCLUDED.tags \
+         OR inventory.artifacts.removed_at IS NOT NULL \
+         RETURNING id, (xmax = 0) AS inserted, \
+         coalesce((SELECT removed_at IS NOT NULL FROM previous), false) AS returned",
     )
     .bind(Uuid::now_v7())
     .bind(connection_id)
@@ -209,7 +238,9 @@ async fn record_image(
     .bind(&image.tags)
     .fetch_optional(&mut **transaction)
     .await?;
-    if let Some((id, true)) = inserted {
+    if let Some((id, inserted, returned)) = inserted
+        && (inserted || returned)
+    {
         let fact = evidence::Fact {
             entry_type: "artifact.discovered",
             subject: format!("artifact:{id}"),

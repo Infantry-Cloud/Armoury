@@ -9,7 +9,8 @@ use uuid::Uuid;
 use super::{ACTOR, syft::Package};
 use crate::{evidence, inventory::Error, scan::Scan};
 
-/// The artifact as the job needs it; `done` when it has a stored SBOM already.
+/// The artifact as the job needs it; `done` when it has a stored SBOM already, `removed` when the
+/// registry no longer lists its digest (no tag points at it).
 #[derive(sqlx::FromRow)]
 pub struct Artifact {
     pub id: Uuid,
@@ -17,12 +18,13 @@ pub struct Artifact {
     pub repository: String,
     pub digest: String,
     pub done: bool,
+    pub removed: bool,
 }
 
 pub async fn artifact(pool: &PgPool, id: Uuid) -> Result<Option<Artifact>, Error> {
     Ok(sqlx::query_as(
         "SELECT a.id, a.connection_id, a.repository, a.digest, \
-         coalesce(s.status = 'done', false) AS done \
+         coalesce(s.status = 'done', false) AS done, a.removed_at IS NOT NULL AS removed \
          FROM inventory.artifacts a LEFT JOIN inventory.sboms s ON s.artifact_id = a.id \
          WHERE a.id = $1",
     )

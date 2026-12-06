@@ -989,7 +989,7 @@ components:
           type: string
           format: date-time
         images_found:
-          description: Images (a repository and a manifest digest) found under this connection.
+          description: Images (a repository and a manifest digest) found under this connection and still listed by the registry; a digest that no tag points at any more is not counted.
           type: integer
           format: int64
         created_at:

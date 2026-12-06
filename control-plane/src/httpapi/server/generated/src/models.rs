@@ -670,7 +670,7 @@ pub struct Connection {
     #[serde(skip_serializing_if="Option::is_none")]
     pub next_retry_at: Option<jiff::Timestamp>,
 
-    /// Images (a repository and a manifest digest) found under this connection.
+    /// Images (a repository and a manifest digest) found under this connection and still listed by the registry; a digest that no tag points at any more is not counted.
     #[serde(rename = "images_found")]
     pub images_found: i64,
 

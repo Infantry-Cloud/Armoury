@@ -33,14 +33,17 @@ async fn save_enqueues_in_the_same_transaction(superuser: PgPool) -> TestResult 
     let refused = server.json_call(&admin, "POST", CONNECTIONS, &saved)?;
     query(AssertSqlSafe(restore)).execute(&mut sql).await?;
     assert_eq!(refused.status, 500, "{}", refused.body);
-    for table in [
-        "inventory.connections",
-        "inventory.connection_credentials",
-        "river.river_job",
+    // The leader's re-enumeration at start is not the save's job.
+    for (table, only) in [
+        ("inventory.connections", "true"),
+        ("inventory.connection_credentials", "true"),
+        ("river.river_job", "kind <> 'inventory.reenumerate'"),
     ] {
-        let rows: i64 = query_scalar(AssertSqlSafe(format!("SELECT count(*) FROM {table}")))
-            .fetch_one(&mut sql)
-            .await?;
+        let rows: i64 = query_scalar(AssertSqlSafe(format!(
+            "SELECT count(*) FROM {table} WHERE {only}"
+        )))
+        .fetch_one(&mut sql)
+        .await?;
         assert_eq!(rows, 0, "{table} after a save whose job failed");
     }
     let entries: i64 =

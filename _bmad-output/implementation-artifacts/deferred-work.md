@@ -519,6 +519,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 2.1 code review, 2026-12-04): the SQLSTATE helper of the database tests has one home (`tests/blackbox/database.rs::sqlstate`). Still open, found by the review: `chart-external.test.mjs:8-22` keeps its own `armoury`, `controlPlane`, `migrationJob` and `environment`, which differ from the shared ones, and `egressPolicies` is written in `chart.test.mjs`, `chart-external.test.mjs` and inline in `chart-evidence.test.mjs`; the "recent time" window is written in three evidence tests.
 - Progress (Story 2.3 Build, 2026-12-05): no change to the listed parsers. `tests/blackbox/registry_stub.rs` gained manifests and blobs of a real image (`registry_image.rs`) and keeps its own request parser; `database.rs` only made `Store::object_store` public; the SBOM test helpers have one home (`tests/blackbox/sbom.rs`).
 - Progress (Story 2.4 Build, 2026-12-06): no listed parser changed. The scan test helpers (fake Grype, waits, rescan) have one home (`tests/blackbox/scan.rs`), and the Syft and Grype run folders and the stderr clean-up have one (`src/tools/folder.rs`).
+- Progress (Story 2.5 Build, 2026-12-06): no listed parser changed. `tests/blackbox/registry_stub.rs` gained `untag` and `remove_repository` and keeps its own request parser (405 lines, above the 300-line warning); the onboarding waits have one home (`tests/blackbox/onboarding.rs`).
 
 ## DW-60: Six hand-written files between 400 and 500 lines
 
@@ -763,6 +764,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.3, Build dev check (2026-12-05)
 - Severity: medium
 - Detail: Enumeration (Story 2.2) records every tag's digest as an `image`, including cosign signatures (`sha256-<hex>.sig`) and attestation manifests (`sha256-<hex>` tags). Syft refuses them ("unsupported layer media type(s): … application/vnd.dev.cosign.simplesigning.v1+json", "missing architecture or OS from image config"), so they stay `sbom_failed` and retry hourly without end. Evidence: on the dev deployment, of the 143 `ghcr.io/stefanprodan/podinfo` artifacts, 43 failed as cosign signatures and 25 as attestation manifests, while the other 75 got SBOMs. Story 2.8 classifies OCI artifacts by media type (`oci_artifact`); until then these rows count as coverage gaps. Fix there: classify by manifest and config media type at enumeration, and enqueue SBOM jobs for images only.
+- Progress (Story 2.5 Build, 2026-12-06): `scan.backlog()` counts these jobs in the `sbom` stage's `failed` (state `retryable`); the dev deployment showed `failed` 66 with no completion. They are not remaining work, so they do not hold back the estimate.
 
 ## DW-88: The ARC runner cache volume fills up and nothing prunes it
 
@@ -789,6 +791,8 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.4, Build verification (2026-12-06)
 - Severity: medium
 - Detail: `mise run check:test-db` failed once with `tests/connections.rs::credentials_never_reach_responses_logs_or_plaintext_columns` (a 500 on the connection create, 55 s), then passed 90 of 90 on an unchanged tree. Served-test logs show "pool timed out while waiting for an open connection" in the first seconds after a start: River's notifier and leader election, and Story 2.4's scan backfill, wait for one of the 5 pool connections (3 s acquire timeout) while many test servers connect through one `kubectl port-forward`. A log from 2026-12-04 shows the same error, so it predates Story 2.4, but the third queue (`scan`) and the start backfill add load. Settle: count the connections River holds per queue, then raise `max_connections` or delay the backfill; check that `ci:cluster` stays green on the next pushes.
+- Progress (Story 2.5 Build, 2026-12-06): seen again. The periodic re-enumeration adds one insert and one `inventory.reenumerate` job at each leader start (`run_on_start`). One full `check:test-db`, run while an `okteto deploy` ran, failed 3 of 97 tests with a 401 or 500 in the first seconds of a served test; subsets of `connections`, `enumeration` and `enumeration_failures` (with `onboarding`) then failed one test in two of three runs, and the serve logs showed `River job fetch failed; retrying: pool timed out while waiting for an open connection`. The baseline commit `1e71ae0c` (no Story 2.5 code) failed the same subset the same way (`credentials_never_reach_responses_logs_or_plaintext_columns`, 401), so the flake predates the story; the next full run passed 97 of 97. The pool size is unchanged.
+- Progress (Story 2.5 Build verification, 2026-12-06): after the review patches the full `check:test-db` ran 103 of 104; `connections.rs::stored_credentials_go_only_to_their_registry` got a create 500. Its run started 16 served tests at once, and their logs show River's leader election and notifier failing with "pool timed out while waiting for an open connection" in the first 4 s, before any Story 2.5 job ran. A run of the `connections`, `onboarding`, `onboarding_runs`, `backlog` and `keyring_rotation` binaries passed 19 of 19 on the same tree. The flake now shows on most full runs (three of four this day), so it can turn `ci:cluster` red: settle it before Story 2.6 adds more served tests.
 
 ## DW-91: An e2e test fails when the CI test container cannot resolve the cluster API host
 
@@ -798,3 +802,27 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: low
 - Detail: CI run 47652201851 (`1b2f6ea248dc`), job `e2e` 146090580394: `a11y.spec.ts:297` ("at 900px an open panel shows alone with Back") failed in its first `kubectl` call (`get secret armoury-bootstrap-admin`, from `bootstrapAdmin`) with "Unable to connect to the server: dial tcp: lookup dev-vcluster-k8s.curlew-vibes.ts.net on 10.109.150.106:53: read udp ...: i/o timeout". The other 41 tests and `e2e-airgap` passed, and the same test passed in `mise run e2e` and in run 47595080138. So the cluster DNS of the test container failed for a short time, not the product. `kubectl` in `cluster.ts` has no retry. Settle if it repeats: retry a read-only `kubectl` call on "Unable to connect to the server", or read the bootstrap admin Secret once per run.
 - Progress (Story 2.4 close, 2026-12-06): the next run, 47655876152 on `2837faaef5df`, passed `e2e` with no change to the tests, so the failure did not repeat.
+
+## DW-92: A deleted connection's artifacts are never marked no longer present
+
+- Status: open
+- Owner: Story 2.9 (Home summary: which artifacts count as in scope)
+- Source: Story 2.5, Build review (2026-12-06), finding B4
+- Severity: medium
+- Detail: `inventory.artifacts.connection_id` is `ON DELETE SET NULL` (Story 2.2, `migrations/0009_inventory.sql`; `tests/evidence_coverage.rs` asserts the artifact stays), so no enumeration reaches those rows again: they keep `removed_at` NULL and get no `artifact.removed`. Posture counts that read "present" as `removed_at IS NULL` would count them. Settle in Story 2.9: count only artifacts with a connection, or mark a deleted connection's artifacts in the delete transaction.
+
+## DW-93: A job left running by a hard kill still delays its connection's re-enumeration
+
+- Status: open
+- Owner: `control-plane/src/main.rs` (`RESCUE_AFTER`), Story 2.12 (scripted install-to-posture run)
+- Source: Story 2.5, Build review (2026-12-06), finding A1
+- Severity: low
+- Detail: After an OOM kill or a node loss (not a SIGTERM, which cancels jobs and makes them available again), an `inventory.enumerate` job stays `running`, and its per-connection uniqueness skips every tick until River's rescuer frees it. Story 2.5 set `rescue_after` to 26 min (above the SBOM job's 25 min timeout), down from River's 1 h default; the dev deployment saw the 1 h case. So after a hard kill, discovery for that connection can take about 26 min plus one backoff, more than the 15 min of FR9. A shorter rescue age would rescue SBOM jobs that still run. Settle: per-queue rescue, or shorter SBOM jobs.
+
+## DW-94: A listed repository that answers 404 keeps its artifacts present
+
+- Status: open
+- Owner: Story 2.12 (scripted install-to-posture run) or a Correct Course on Story 2.5 AC 3
+- Source: Story 2.5, Build review (2026-12-06), findings E14 and A2
+- Severity: low
+- Detail: In repository-list mode a listed name that answers 404 (or 401, as GHCR does for a name it lacks) ends the run as `Missing`: the connection shows `failing` with `not_found` and names the repository, and by the spec rule nothing is marked removed (`enumerate/record.rs`, `removal::forget`). So the artifacts of a deleted listed repository stay present while the connection fails. This keeps a permission change from writing false `artifact.removed` evidence. Daniel decides whether AC 3 needs these marked; then a second-miss rule or a 404-only rule would do it.

@@ -13,7 +13,8 @@ pub const SELECT: &str = "SELECT c.id, c.url, c.auth_type, c.discovery_mode, c.p
      floor(extract(epoch FROM c.last_error_at) * 1000000)::bigint AS last_error_us, \
      floor(extract(epoch FROM c.next_retry_at) * 1000000)::bigint AS next_retry_us, \
      floor(extract(epoch FROM c.created_at) * 1000000)::bigint AS created_us, \
-     (SELECT count(*) FROM inventory.artifacts a WHERE a.connection_id = c.id) AS images_found \
+     (SELECT count(*) FROM inventory.artifacts a WHERE a.connection_id = c.id \
+     AND a.removed_at IS NULL) AS images_found \
      FROM inventory.connections c";
 
 #[derive(sqlx::FromRow)]

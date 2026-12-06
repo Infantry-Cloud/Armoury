@@ -1,7 +1,9 @@
 //! The enumeration job: one repository per transaction (artifacts, `artifact.discovered`,
-//! cursor), so a stopped, snoozed or late job resumes after its last recorded repository.
+//! `artifact.removed`, cursor), so a stopped, snoozed or late job resumes after its last recorded
+//! repository. A run that reaches its last page marks the artifacts it did not see as removed.
 
 mod record;
+mod removal;
 
 use std::time::{Duration, Instant};
 
@@ -17,7 +19,7 @@ use super::{
     Credentials, Error, Failure, Inventory,
     discovery::{Cursor, Session},
 };
-use record::{After, Written};
+use record::{After, Run, Written};
 
 /// The River queue of the inventory jobs.
 pub const QUEUE: &str = "inventory";
@@ -92,7 +94,12 @@ impl Enumerator {
         let mut session = Session::open(&target, &credentials, &self.inventory.endpoints)
             .await
             .map_err(|failure| shown(failure, &credentials, None))?;
-        let mut cursor = record::cursor(pool, id).await?;
+        let (mut cursor, run) = record::cursor(pool, id).await?;
+        let run = Run {
+            connection: id,
+            expected,
+            id: run,
+        };
         loop {
             let page = session
                 .next_page(&target, &cursor)
@@ -146,7 +153,7 @@ impl Enumerator {
                     None => After::Missing,
                 };
                 let name = repository.map_or("", String::as_str);
-                match record::repository(pool, queue, id, expected, name, &images, after).await? {
+                match record::repository(pool, queue, &run, name, &images, after).await? {
                     Written::Yes => {}
                     Written::Gone => return Ok(WorkOutcome::Complete),
                     Written::Changed => return Ok(WorkOutcome::Snooze(PAUSE)),

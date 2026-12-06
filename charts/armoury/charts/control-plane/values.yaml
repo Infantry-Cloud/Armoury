@@ -24,6 +24,11 @@ agentPort:
     host: ""
     annotations: {}
 
+# Continuous onboarding (Story 2.5).
+enumeration:
+  # How often every connection is enumerated again (`30s`, `15m`, `1h`); zero refuses the start.
+  interval: 15m
+
 # Central SBOM generation with Syft (Story 2.3).
 sbom:
   # Concurrent Syft runs. Empty: the CPU limit of the Pod (resources.limits.cpu), at least 2.
