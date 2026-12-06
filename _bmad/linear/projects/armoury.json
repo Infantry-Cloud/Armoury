@@ -1841,7 +1841,7 @@
         "story:2:2.3"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "d0af2731-7706-46d6-87a1-e05aa78487a3",
@@ -10118,6 +10118,204 @@
           "id": "1bd061e9-f851-4e87-94eb-466130795dec"
         }
       ]
+    },
+    {
+      "key": "task:story:2:2.4:t1",
+      "kind": "task",
+      "title": "Task T1: Feeds and scan schema, history and grants",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:2:2.4",
+      "after": [],
+      "done_when": "Story 2.4 AC-5, AC-7 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "43617aca-867f-4b30-ad62-3773dd0b5357",
+        "identifier": "INF-218",
+        "url": "https://linear.app/infantry-cloud/issue/INF-218"
+      },
+      "milestone_key": "epic:2",
+      "notes": []
+    },
+    {
+      "key": "task:story:2:2.4:t2",
+      "kind": "task",
+      "title": "Task T2: Shared run folders in tools",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:2:2.4",
+      "after": [],
+      "done_when": "Story 2.4 AC-7 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "2f10d0d4-8765-41df-a7b9-428203f322fd",
+        "identifier": "INF-219",
+        "url": "https://linear.app/infantry-cloud/issue/INF-219"
+      },
+      "milestone_key": "epic:2",
+      "notes": []
+    },
+    {
+      "key": "task:story:2:2.4:t3",
+      "kind": "task",
+      "title": "Task T3: feeds module: Grype DB fetch and current version",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:2:2.4",
+      "after": [],
+      "done_when": "Story 2.4 AC-5, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "07eae1c1-1154-469b-8221-dce9904645e4",
+        "identifier": "INF-220",
+        "url": "https://linear.app/infantry-cloud/issue/INF-220"
+      },
+      "milestone_key": "epic:2",
+      "notes": []
+    },
+    {
+      "key": "task:story:2:2.4:t4",
+      "kind": "task",
+      "title": "Task T4: scan module: Grype job, findings and ledger entry",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:2:2.4",
+      "after": [],
+      "done_when": "Story 2.4 AC-5 to AC-9 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "985a8f9f-e3fe-4cb1-b78e-0257e6dbe7b9",
+        "identifier": "INF-221",
+        "url": "https://linear.app/infantry-cloud/issue/INF-221"
+      },
+      "milestone_key": "epic:2",
+      "notes": []
+    },
+    {
+      "key": "task:story:2:2.4:t5",
+      "kind": "task",
+      "title": "Task T5: Enqueue the scan with a stored SBOM",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:2:2.4",
+      "after": [],
+      "done_when": "Story 2.4 AC-7 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "63c7f9b4-8e1b-461f-9051-20907159b782",
+        "identifier": "INF-222",
+        "url": "https://linear.app/infantry-cloud/issue/INF-222"
+      },
+      "milestone_key": "epic:2",
+      "notes": []
+    },
+    {
+      "key": "task:story:2:2.4:t6",
+      "kind": "task",
+      "title": "Task T6: Wiring: feeds, scan queue and backfill",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:2:2.4",
+      "after": [],
+      "done_when": "Story 2.4 AC-5, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "d683cb3c-c765-472a-bbac-b332fa8a0dbc",
+        "identifier": "INF-223",
+        "url": "https://linear.app/infantry-cloud/issue/INF-223"
+      },
+      "milestone_key": "epic:2",
+      "notes": []
+    },
+    {
+      "key": "task:story:2:2.4:t7",
+      "kind": "task",
+      "title": "Task T7: Pinned, checksum-verified Grype in the image and the gate",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:2:2.4",
+      "after": [],
+      "done_when": "Story 2.4 AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "f35f1535-92e5-42cd-857d-00de1b02e2c0",
+        "identifier": "INF-224",
+        "url": "https://linear.app/infantry-cloud/issue/INF-224"
+      },
+      "milestone_key": "epic:2",
+      "notes": []
+    },
+    {
+      "key": "task:story:2:2.4:t8",
+      "kind": "task",
+      "title": "Task T8: Chart: feeds volume and README",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:2:2.4",
+      "after": [],
+      "done_when": "Story 2.4 AC-5, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "50a3d271-7a71-48c7-b137-19d34f1d1a2a",
+        "identifier": "INF-225",
+        "url": "https://linear.app/infantry-cloud/issue/INF-225"
+      },
+      "milestone_key": "epic:2",
+      "notes": []
+    },
+    {
+      "key": "task:story:2:2.4:t9",
+      "kind": "task",
+      "title": "Task T9: Tests, fixture, layout docs and deferred-work ledger",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md",
+        "id": "task-t9"
+      },
+      "parent_key": "story:2:2.4",
+      "after": [],
+      "done_when": "Story 2.4 AC-1 to AC-9 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "693ab8b4-6c64-4b12-9174-0de3ca5caeb5",
+        "identifier": "INF-226",
+        "url": "https://linear.app/infantry-cloud/issue/INF-226"
+      },
+      "milestone_key": "epic:2",
+      "notes": []
     }
   ],
   "workspace": {
