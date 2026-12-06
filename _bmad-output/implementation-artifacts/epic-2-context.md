@@ -59,11 +59,15 @@ The SecOps engineer connects a container registry or package feed. Armoury then 
 - **Registry access:** use the `oci-client` crate. Discovery modes are catalog (default), provider API (ECR, Artifact Registry, Docker Hub) and repository list.
 - **Artifact types:** `image`, `package` (ecosystems `npm`, `pypi`, `maven`, `cargo`, `go`), `oci_artifact` (with its media type) and `filesystem`.
 - **Findings and issues:**
-  - A finding is one match on one artifact.
-  - Its vulnerability ID is the CVE ID when one exists, else the original ID (GHSA, OSV or distro). Every alias is stored.
-  - Severity uses typed groups: `critical`/`high`/`medium`/`low`/`negligible`/`unrated`. Grype's Unknown, or no severity, maps to `unrated`.
-  - Issues are finding groups keyed by vulnerability ID + package purl@version.
-  - Needs attention and all counts are computed on the server.
+  - A finding is one match on one artifact. Each scan replaces the findings of its artifact.
+  - **Key ID:** the `vulnerability.id` Grype gives under `--by-cve` (the first CVE among the matched record's related IDs, else the original GHSA, OSV or distro ID). Armoury never chooses a key itself.
+  - **Aliases:** the key ID plus every `relatedVulnerabilities[].id` of the match; Epic 2 adds no other source (OSV and CVE List aliases arrive with Story 4.4 and never change a key ID). Known limit: the second CVE of a two-CVE advisory is not an alias before 4.4.
+  - **Alias storage:** `scan.findings.aliases text[]`, sorted, deduplicated, key ID included, GIN-indexed; look up with `aliases @> ARRAY[<id>]`. No separate alias table; history keeps old aliases.
+  - **Key change:** when a new DB changes the key (e.g. GHSA → CVE), the next scan closes the old row in history and writes a new row whose aliases hold the old key. Decisions (Story 5.3) attach by vulnerability ID + purl@version to any group whose aliases contain that ID, so they never detach.
+  - **Severity and description:** taken from the record Grype reports for the match (under `--by-cve`, the matched advisory's own record). If its severity or description is Unknown or empty, use the first related record in Grype's output that has one, and name it in `severity_source`. Only a match with no rated record is `unrated`.
+  - Severity groups: `critical`/`high`/`medium`/`low`/`negligible`/`unrated`; `negligible` and `unrated` sort after `low` and are hidden at 0 in the UI.
+  - Issues are finding groups keyed by key ID + package purl@version. Needs attention and all counts are computed on the server. KEV, enrichment, Exposure and ⌘K search match on any alias; the UI shows the key ID, other aliases in technical details.
+  - The issue sentence is the first sentence of the record's description, unchanged, with its source and retrieval time; none when there is no description.
   - Use the locked enums (`untriaged`, …) in code and API. Plain labels appear only in the UI catalogue.
 - **API:**
   - Paths follow `/api/v1/<plural-noun>` with snake_case JSON.
@@ -100,8 +104,7 @@ The SecOps engineer connects a container registry or package feed. Armoury then 
 ## Cross-Story Dependencies
 
 - **Order inside the epic:** 2.1 (ledger and history pattern) comes before every evidence-writing story. Then 2.2 → 2.3 → 2.4 → 2.5 form the pipeline. 2.6, 2.7 and 2.8 extend the connector collection from 2.2 and 2.6, and inherit the one-hour onboarding test from 2.6. 2.9 → 2.10 → 2.11 read `posture` and the finding groups. 2.12 and 2.13 validate the whole epic.
-- **Decisions needed before Build:**
-  - **2.4:** the alias source, alias storage and indexing, which key ID wins when it changes, and which record's severity and description an issue shows under `--by-cve` (N1, N2, N3, N10). Record each in `architecture.md` and get user approval.
+- **Decisions still open before Build** (record and get user approval; the 2.4 alias, key ID and severity decisions N1, N2, N3, N10 are settled above):
   - **2.10:** the issue-sentence source label (Q2), and the Negligible and Not rated yet markers (Q4).
   - **2.11:** the minimum role for Check again (O4).
 - **Carried over from Epic 1 (deferred work):**
