@@ -1841,14 +1841,19 @@
         "story:2:2.3"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "d0af2731-7706-46d6-87a1-e05aa78487a3",
         "identifier": "INF-34",
         "url": "https://linear.app/infantry-cloud/issue/INF-34"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47655876152,
+        "commit": "2837faaef5df53124d7e064f85d93ba4e09963f6",
+        "record": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -1880,6 +1885,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "25e5e226-05bb-42b8-b240-39a307a797ad"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.4:done:2837faae",
+          "kind": "comment",
+          "publication": "published",
+          "id": "bd27498d-7d4a-4105-8cf9-61231c5dfc16"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -10137,7 +10148,7 @@
       "parent_key": "story:2:2.4",
       "after": [],
       "done_when": "Story 2.4 AC-5, AC-7 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "43617aca-867f-4b30-ad62-3773dd0b5357",
@@ -10151,8 +10162,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "452d17c1-8c3f-473b-820e-252fbb8e2cdd"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.4:t1:done:2837faae",
+          "kind": "comment",
+          "publication": "published",
+          "id": "25627501-7f2e-489a-a6cb-cb194ba2b46d"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47655876152,
+        "commit": "2837faaef5df53124d7e064f85d93ba4e09963f6",
+        "record": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.4:t2",
@@ -10166,7 +10189,7 @@
       "parent_key": "story:2:2.4",
       "after": [],
       "done_when": "Story 2.4 AC-7 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "2f10d0d4-8765-41df-a7b9-428203f322fd",
@@ -10180,8 +10203,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "ed074da8-eb1c-464e-9672-2a702f01dbde"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.4:t2:done:2837faae",
+          "kind": "comment",
+          "publication": "published",
+          "id": "54e02251-c511-4b4d-810f-5cd0de8c784a"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47655876152,
+        "commit": "2837faaef5df53124d7e064f85d93ba4e09963f6",
+        "record": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.4:t3",
@@ -10195,7 +10230,7 @@
       "parent_key": "story:2:2.4",
       "after": [],
       "done_when": "Story 2.4 AC-5, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "07eae1c1-1154-469b-8221-dce9904645e4",
@@ -10209,8 +10244,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "03fd7060-d17e-4465-b59b-56d038c1d3e2"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.4:t3:done:2837faae",
+          "kind": "comment",
+          "publication": "published",
+          "id": "84c69dce-26b3-414a-8ea4-0f75e21daa8a"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47655876152,
+        "commit": "2837faaef5df53124d7e064f85d93ba4e09963f6",
+        "record": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.4:t4",
@@ -10224,7 +10271,7 @@
       "parent_key": "story:2:2.4",
       "after": [],
       "done_when": "Story 2.4 AC-5 to AC-9 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "985a8f9f-e3fe-4cb1-b78e-0257e6dbe7b9",
@@ -10238,8 +10285,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "563e0ab9-42cd-42c6-be70-352d38333092"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.4:t4:done:2837faae",
+          "kind": "comment",
+          "publication": "published",
+          "id": "435c637a-0e42-4a3c-9380-b19e6407a7e4"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47655876152,
+        "commit": "2837faaef5df53124d7e064f85d93ba4e09963f6",
+        "record": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.4:t5",
@@ -10253,7 +10312,7 @@
       "parent_key": "story:2:2.4",
       "after": [],
       "done_when": "Story 2.4 AC-7 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "63c7f9b4-8e1b-461f-9051-20907159b782",
@@ -10267,8 +10326,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "97ae44fd-615e-4036-a929-dbd769e24556"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.4:t5:done:2837faae",
+          "kind": "comment",
+          "publication": "published",
+          "id": "f784cd42-bb3c-4017-a200-cc69d8b6f332"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47655876152,
+        "commit": "2837faaef5df53124d7e064f85d93ba4e09963f6",
+        "record": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.4:t6",
@@ -10282,7 +10353,7 @@
       "parent_key": "story:2:2.4",
       "after": [],
       "done_when": "Story 2.4 AC-5, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "d683cb3c-c765-472a-bbac-b332fa8a0dbc",
@@ -10296,8 +10367,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "065cea5c-786b-41cb-b941-3537534e5ae4"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.4:t6:done:2837faae",
+          "kind": "comment",
+          "publication": "published",
+          "id": "bb9308f6-4b5a-475f-b162-d6800b7a3d2b"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47655876152,
+        "commit": "2837faaef5df53124d7e064f85d93ba4e09963f6",
+        "record": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.4:t7",
@@ -10311,7 +10394,7 @@
       "parent_key": "story:2:2.4",
       "after": [],
       "done_when": "Story 2.4 AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "f35f1535-92e5-42cd-857d-00de1b02e2c0",
@@ -10325,8 +10408,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "3c63e298-8734-4c4b-916d-a3926d41b69c"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.4:t7:done:2837faae",
+          "kind": "comment",
+          "publication": "published",
+          "id": "e15fa906-8dc8-47dc-9fe7-f50bf59610ba"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47655876152,
+        "commit": "2837faaef5df53124d7e064f85d93ba4e09963f6",
+        "record": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.4:t8",
@@ -10340,7 +10435,7 @@
       "parent_key": "story:2:2.4",
       "after": [],
       "done_when": "Story 2.4 AC-5, AC-6 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "50a3d271-7a71-48c7-b137-19d34f1d1a2a",
@@ -10354,8 +10449,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "6c849117-1194-4c93-9b55-915a21257166"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.4:t8:done:2837faae",
+          "kind": "comment",
+          "publication": "published",
+          "id": "d7597e73-bdea-4351-8844-557400e1562c"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47655876152,
+        "commit": "2837faaef5df53124d7e064f85d93ba4e09963f6",
+        "record": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.4:t9",
@@ -10369,7 +10476,7 @@
       "parent_key": "story:2:2.4",
       "after": [],
       "done_when": "Story 2.4 AC-1 to AC-9 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "693ab8b4-6c64-4b12-9174-0de3ca5caeb5",
@@ -10383,8 +10490,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "754857a2-742c-43b3-a8d6-d6c428e5f212"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.4:t9:done:2837faae",
+          "kind": "comment",
+          "publication": "published",
+          "id": "d31afaf6-a27b-45f0-80bd-5e81a4dfba53"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47655876152,
+        "commit": "2837faaef5df53124d7e064f85d93ba4e09963f6",
+        "record": "_bmad-output/implementation-artifacts/spec-2-4-uniform-vulnerability-scanning-of-stored-sboms.md#closure-2026-12-06",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     }
   ],
   "workspace": {
