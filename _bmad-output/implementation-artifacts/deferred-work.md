@@ -789,3 +789,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.4, Build verification (2026-12-06)
 - Severity: medium
 - Detail: `mise run check:test-db` failed once with `tests/connections.rs::credentials_never_reach_responses_logs_or_plaintext_columns` (a 500 on the connection create, 55 s), then passed 90 of 90 on an unchanged tree. Served-test logs show "pool timed out while waiting for an open connection" in the first seconds after a start: River's notifier and leader election, and Story 2.4's scan backfill, wait for one of the 5 pool connections (3 s acquire timeout) while many test servers connect through one `kubectl port-forward`. A log from 2026-12-04 shows the same error, so it predates Story 2.4, but the third queue (`scan`) and the start backfill add load. Settle: count the connections River holds per queue, then raise `max_connections` or delay the backfill; check that `ci:cluster` stays green on the next pushes.
+
+## DW-91: An e2e test fails when the CI test container cannot resolve the cluster API host
+
+- Status: open
+- Owner: `web/e2e/cluster.ts` (`kubectl`), the next change that touches it
+- Source: Story 2.4, close stage (2026-12-06)
+- Severity: low
+- Detail: CI run 47652201851 (`1b2f6ea248dc`), job `e2e` 146090580394: `a11y.spec.ts:297` ("at 900px an open panel shows alone with Back") failed in its first `kubectl` call (`get secret armoury-bootstrap-admin`, from `bootstrapAdmin`) with "Unable to connect to the server: dial tcp: lookup dev-vcluster-k8s.curlew-vibes.ts.net on 10.109.150.106:53: read udp ...: i/o timeout". The other 41 tests and `e2e-airgap` passed, and the same test passed in `mise run e2e` and in run 47595080138. So the cluster DNS of the test container failed for a short time, not the product. `kubectl` in `cluster.ts` has no retry. Settle if it repeats: retry a read-only `kubectl` call on "Unable to connect to the server", or read the bootstrap admin Secret once per run.
