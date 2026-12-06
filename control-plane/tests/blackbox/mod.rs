@@ -1,4 +1,4 @@
-//! Runs the built `armoury` binary as a black box for the acceptance tests of Stories 1.2 to 2.3.
+//! Runs the built `armoury` binary as a black box for the acceptance tests of Stories 1.2 to 2.4.
 //!
 //! The tests set only the `ARMOURY_*` variables below, so these names are the binary's configuration.
 // NOTE: each test binary uses a different part of this module.
@@ -14,6 +14,7 @@ pub mod registry_image;
 pub mod registry_stub;
 pub mod s3_stub;
 pub mod sbom;
+pub mod scan;
 
 use std::{
     error::Error,
@@ -123,16 +124,20 @@ impl Settings {
     /// Runs `armoury serve` and expects it to exit by itself within `limit`, for a start-up refusal.
     pub fn serve_to_exit(&self, limit: Duration) -> TestResult<Finished> {
         let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, closed_port()?));
-        run_to_exit(self.serve_command(addr), "serve", limit)
+        let feeds = std::env::temp_dir().join(format!("armoury-serve-feeds-{}", nanos()));
+        let finished = run_to_exit(self.serve_command(addr, &feeds), "serve", limit);
+        let _ = std::fs::remove_dir_all(feeds);
+        finished
     }
 
-    /// `armoury serve` on `addr`, with the bootstrap admin and `serve_env`; other auth settings take
-    /// the binary's defaults, which must equal the Helm defaults.
-    fn serve_command(&self, addr: SocketAddr) -> Command {
+    /// `armoury serve` on `addr`, with the bootstrap admin, the feeds folder `feeds` and `serve_env`;
+    /// other auth settings take the binary's defaults, which must equal the Helm defaults.
+    fn serve_command(&self, addr: SocketAddr, feeds: &std::path::Path) -> Command {
         let mut command = self.command();
         command
             .arg("serve")
             .env("ARMOURY_LISTEN_ADDR", addr.to_string())
+            .env("ARMOURY_FEEDS_DIR", feeds)
             .env("ARMOURY_WEB_ROOT", std::env::temp_dir())
             .env("ARMOURY_BOOTSTRAP_ADMIN_USERNAME", &self.admin_username)
             .env("ARMOURY_BOOTSTRAP_ADMIN_PASSWORD", &self.admin_password)
@@ -155,7 +160,8 @@ impl Settings {
         // Its own TMPDIR, so the Syft folder sweep at its start never touches another server's run.
         let temp = std::env::temp_dir().join(format!("armoury-serve-tmp-{}", nanos()));
         std::fs::create_dir_all(&temp)?;
-        let mut command = self.serve_command(addr);
+        let feeds = temp.join("feeds");
+        let mut command = self.serve_command(addr, &feeds);
         if !self.serve_env.iter().any(|(name, _)| *name == "TMPDIR") {
             command.env("TMPDIR", &temp);
         }
@@ -169,6 +175,7 @@ impl Settings {
             log,
             addr,
             temp,
+            feeds,
         };
         let started = Instant::now();
         while TcpStream::connect_timeout(&addr, Duration::from_secs(1)).is_err() {
@@ -204,8 +211,10 @@ pub struct Server {
     child: Child,
     log: PathBuf,
     pub addr: SocketAddr,
-    /// The server's TMPDIR, where its Syft runs keep their folders.
+    /// The server's TMPDIR, where its Syft and Grype runs keep their folders.
     pub temp: PathBuf,
+    /// The server's `ARMOURY_FEEDS_DIR` (in `temp`), unless `serve_env` sets another.
+    pub feeds: PathBuf,
 }
 
 impl Server {

@@ -1,4 +1,8 @@
-//! Tools capability: runs a pinned CLI (Syft) with a cleared environment, a timeout and stderr capture.
+//! Tools capability: runs a pinned CLI (Syft, Grype) with a cleared environment, a timeout and stderr capture.
+
+mod folder;
+
+pub use folder::{RunFolder, steady, sweep};
 
 use std::{
     ffi::OsString,
@@ -77,6 +81,25 @@ pub async fn run(invocation: Invocation<'_>) -> Result<Output, Error> {
         });
     }
     Ok(Output { stdout })
+}
+
+/// The image's `name` on PATH, or `test_variable` (tests only); a missing tool fails each of its
+/// jobs, not the start.
+pub fn program_from_env(name: &str, test_variable: &str) -> PathBuf {
+    let set = std::env::var(test_variable).unwrap_or_default();
+    if !set.is_empty() {
+        tracing::warn!(
+            program = set,
+            variable = test_variable,
+            "a test-only tool is set"
+        );
+    }
+    let program = if set.is_empty() { name } else { &set };
+    let path = locate(program, std::env::var_os("PATH"));
+    if !path.is_file() {
+        tracing::warn!(tool = name, program = %path.display(), "the tool is not a file: its jobs fail until it is installed");
+    }
+    path
 }
 
 /// The full path of `program` on the control plane's own `PATH`, since the tool's cleared

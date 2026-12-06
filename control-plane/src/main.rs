@@ -3,6 +3,7 @@
 mod auth;
 mod blob;
 mod evidence;
+mod feeds;
 mod health;
 mod httpapi;
 mod instance;
@@ -10,6 +11,7 @@ mod inventory;
 mod keyring;
 mod postgres;
 mod preferences;
+mod scan;
 mod tools;
 
 use std::{
@@ -137,11 +139,28 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     let sbom_workers = inventory::sbom_workers(sbom_setting.as_deref(), cpus)
         .map_err(anyhow::Error::msg)
         .context("ARMOURY_SBOM_WORKERS")?;
-    let syft = syft_program();
+    let syft = tools::program_from_env("syft", "ARMOURY_TEST_SYFT");
     tracing::info!(sbom_workers, syft = %syft.display(), "SBOM generation configured");
+    let air_gapped = instance::air_gapped_from_env()?;
+    let feeds_dir = feeds::dir_from_env();
+    let grype = tools::program_from_env("grype", "ARMOURY_TEST_GRYPE");
+    let feeds = feeds::Feeds::open(&feeds_dir, grype.clone(), air_gapped, pool.clone())
+        .with_context(|| {
+            format!(
+                "the feeds folder {} (ARMOURY_FEEDS_DIR)",
+                feeds_dir.display()
+            )
+        })?;
+    tracing::info!(feeds = %feeds_dir.display(), grype = %grype.display(), air_gapped, "scanning configured");
     let mut workers = riverqueue::Workers::new();
     workers.add(inventory::Enumerator::new(inventory.clone()))?;
     workers.add(inventory::Generator::new(inventory.clone(), syft))?;
+    workers.add(scan::Scanner::new(
+        pool.clone(),
+        store.clone(),
+        feeds.clone(),
+        grype,
+    ))?;
     let queue = riverqueue::Client::builder(postgres::queue_database(pool.clone())?)
         .workers(workers)
         .queue(
@@ -152,10 +171,16 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
             inventory::SBOM_QUEUE,
             riverqueue::QueueConfig::new(sbom_workers),
         )
+        .queue(scan::QUEUE, riverqueue::QueueConfig::new(scan::WORKERS))
         .build()
         .context("job queue")?;
     inventory::sweep_run_folders(&std::env::temp_dir());
+    tools::sweep(&std::env::temp_dir(), scan::RUN_FOLDER);
     let mut jobs = queue.start().context("starting the job queue")?;
+    tokio::spawn(scan::enqueue_missing(pool.clone(), queue.clone()));
+    if !air_gapped {
+        tokio::spawn(feeds.fetch_until_done());
+    }
     let api = httpapi::Api {
         readiness: health::Readiness::new(
             pool.clone(),
@@ -163,7 +188,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
             format!("{}:{}", database.host, database.port),
             postgres::compiled_schema_version(),
         ),
-        air_gapped: instance::air_gapped_from_env()?,
+        air_gapped,
         auth: auth::Auth::new(auth_config, pool.clone()).context("OIDC client")?,
         preferences: preferences::Store::new(pool.clone()),
         ledger: evidence::Ledger::new(pool.clone()),
@@ -190,20 +215,6 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         .await
         .context("stopping the job queue")?;
     served
-}
-
-/// The image's Syft on PATH, or `ARMOURY_TEST_SYFT` (tests); a missing Syft fails each job, not the start.
-fn syft_program() -> PathBuf {
-    let set = std::env::var("ARMOURY_TEST_SYFT").unwrap_or_default();
-    if !set.is_empty() {
-        tracing::warn!(program = set, "a test-only Syft is set (ARMOURY_TEST_SYFT)");
-    }
-    let program = if set.is_empty() { "syft" } else { &set };
-    let syft = tools::locate(program, std::env::var_os("PATH"));
-    if !syft.is_file() {
-        tracing::warn!(syft = %syft.display(), "Syft is not a file: every SBOM job will fail until it is installed");
-    }
-    syft
 }
 
 /// After a master-key rotation, moves every data key under the current key; waits for the database.

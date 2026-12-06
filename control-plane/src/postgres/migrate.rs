@@ -219,6 +219,10 @@ async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Erro
              inventory.connection_credentials, inventory.enumeration_progress, inventory.artifacts, \
              inventory.sboms, inventory.sbom_packages TO {app}"
         ),
+        // Feeds and scans: an activated DB is recorded once and never changed; scans replace findings.
+        format!("GRANT USAGE ON SCHEMA feeds, scan TO {app}"),
+        format!("GRANT SELECT, INSERT ON feeds.grype_databases TO {app}"),
+        format!("GRANT SELECT, INSERT, UPDATE, DELETE ON scan.scans, scan.findings TO {app}"),
     ];
     let month_tables: Vec<String> =
         sqlx::query_scalar("SELECT t::text FROM evidence.month_partitioned_tables() AS t")

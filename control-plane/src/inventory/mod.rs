@@ -20,7 +20,7 @@ use base64::Engine;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 
-pub use enumerate::{Enumerator, QUEUE};
+pub use enumerate::{Enumerator, QUEUE, backoff};
 pub use providers::Endpoints;
 pub use sbom::{Generator, SBOM_QUEUE, sweep_run_folders, workers as sbom_workers};
 pub use store::Store;

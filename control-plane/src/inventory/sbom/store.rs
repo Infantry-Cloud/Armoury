@@ -1,12 +1,13 @@
 //! The SBOM job's rows: the artifact it reads, a `done` SBOM with its packages and ledger entry in
 //! one transaction, and the `sbom_failed` reason.
 
+use riverqueue::{Client, database::begin_postgres};
 use serde_json::json;
 use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::{ACTOR, syft::Package};
-use crate::{evidence, inventory::Error};
+use crate::{evidence, inventory::Error, scan::Scan};
 
 /// The artifact as the job needs it; `done` when it has a stored SBOM already.
 #[derive(sqlx::FromRow)]
@@ -30,9 +31,11 @@ pub async fn artifact(pool: &PgPool, id: Uuid) -> Result<Option<Artifact>, Error
     .await?)
 }
 
-/// The SBOM `done` (a failure reason cleared), its packages replaced and `sbom.generated`.
+/// The SBOM `done` (a failure reason cleared), its packages replaced, `sbom.generated` and the
+/// artifact's scan job (unique while not finalised).
 pub async fn done(
     pool: &PgPool,
+    queue: &Client,
     artifact: &Artifact,
     key: &str,
     syft_version: &str,
@@ -40,7 +43,7 @@ pub async fn done(
 ) -> Result<(), Error> {
     let digest = key.replacen("sha256/", "sha256:", 1);
     let count = i32::try_from(packages.len()).unwrap_or(i32::MAX);
-    let mut transaction = pool.begin().await?;
+    let mut transaction = begin_postgres(pool).await?;
     sqlx::query(
         "INSERT INTO inventory.sboms (artifact_id, status, object_key, sbom_digest, syft_version, \
          package_count, generated_at) VALUES ($1, 'done', $2, $3, $4, $5, now()) \
@@ -88,6 +91,12 @@ pub async fn done(
         actor: ACTOR,
     };
     evidence::append(&mut transaction, &fact).await?;
+    queue
+        .insert(Scan {
+            artifact_id: artifact.id,
+        })
+        .tx(&mut transaction)
+        .await?;
     transaction.commit().await?;
     Ok(())
 }

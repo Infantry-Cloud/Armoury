@@ -54,11 +54,32 @@ RUN set -eu; \
   tar -xzf "/tmp/$archive" -C /usr/local/bin syft; \
   /usr/local/bin/syft version
 
+# Grype for uniform vulnerability scanning (ARCH7): the release archive of the target architecture,
+# checked against the SHA-256 of `grype_<version>_checksums.txt`. mise.toml pins the same version.
+FROM docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS grype
+ARG TARGETARCH
+ARG GRYPE_VERSION=0.122.1
+ARG GRYPE_SHA256_AMD64=f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538
+ARG GRYPE_SHA256_ARM64=819e5be3d9516432fedb7b6b56df7306c3a16607606dfc05826eefbb00e471da
+RUN set -eu; \
+  case "$TARGETARCH" in \
+    amd64) sum="$GRYPE_SHA256_AMD64" ;; \
+    arm64) sum="$GRYPE_SHA256_ARM64" ;; \
+    *) echo "no pinned Grype for $TARGETARCH" >&2; exit 1 ;; \
+  esac; \
+  archive="grype_${GRYPE_VERSION}_linux_${TARGETARCH}.tar.gz"; \
+  curl -fsSLo "/tmp/$archive" "https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/$archive"; \
+  echo "$sum  /tmp/$archive" >/tmp/grype.sha256; \
+  sha256sum -c /tmp/grype.sha256; \
+  tar -xzf "/tmp/$archive" -C /usr/local/bin grype; \
+  /usr/local/bin/grype version
+
 # Dev container for `mise run dev`: debug profile, `cargo watch`, source synced to /usr/src/armoury.
 FROM chef AS dev
 RUN cargo install cargo-watch --version 8.5.3 --locked
 COPY --from=web-build /src/web/build /usr/share/armoury/web
 COPY --from=syft /usr/local/bin/syft /usr/local/bin/syft
+COPY --from=grype /usr/local/bin/grype /usr/local/bin/grype
 ENV CARGO_TARGET_DIR=/var/cache/armoury/target
 WORKDIR /usr/src/armoury
 EXPOSE 8080
@@ -67,6 +88,7 @@ CMD ["cargo", "watch", "--why", "--watch", "control-plane", "--watch", "Cargo.to
 FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
 COPY --from=rust-build /armoury /usr/local/bin/armoury
 COPY --from=syft /usr/local/bin/syft /usr/local/bin/syft
+COPY --from=grype /usr/local/bin/grype /usr/local/bin/grype
 COPY --from=web-build /src/web/build /usr/share/armoury/web
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/armoury"]

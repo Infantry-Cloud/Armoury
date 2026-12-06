@@ -165,30 +165,12 @@ pub fn redact(error: tools::Error, secrets: &[String], workdir: &Path) -> tools:
     match error {
         tools::Error::Exit { code, stderr } => tools::Error::Exit {
             code,
-            stderr: Failure::new(FailureCode::ProviderError, steady(&stderr, workdir))
+            stderr: Failure::new(FailureCode::ProviderError, tools::steady(&stderr, workdir))
                 .redacted_tail(secrets)
                 .message,
         },
         other => other,
     }
-}
-
-/// Stderr without what changes per run: Syft's elapsed-seconds prefix (`[0001] `) and the run folder.
-fn steady(stderr: &str, workdir: &Path) -> String {
-    let unprefixed: Vec<&str> = stderr
-        .split('\n')
-        .map(|line| {
-            line.strip_prefix('[')
-                .and_then(|rest| rest.split_once("] "))
-                .filter(|(seconds, _)| {
-                    !seconds.is_empty() && seconds.bytes().all(|byte| byte.is_ascii_digit())
-                })
-                .map_or(line, |(_, rest)| rest)
-        })
-        .collect();
-    unprefixed
-        .join("\n")
-        .replace(&workdir.display().to_string(), "<run folder>")
 }
 
 #[cfg(test)]

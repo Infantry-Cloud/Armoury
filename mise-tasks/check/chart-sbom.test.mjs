@@ -1,4 +1,5 @@
-// Story 2.3 chart render tests: SBOM workers, the Syft scratch volume and the control-plane limits (AC 4).
+// Stories 2.3 and 2.4 chart render tests: SBOM workers, the Syft scratch volume, the control-plane
+// limits and the Grype DB volume.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { armouryContainer, controlPlane, environment, podSpec, render } from './chart-render.mjs';
@@ -28,4 +29,19 @@ test('sbom workers, scratch volume and limits', () => {
 	// 0 reaches the binary, which refuses it at start instead of taking the default.
 	const zero = render('--set', 'control-plane.sbom.workers=0');
 	assert.equal(environment(zero.docs, armouryContainer(controlPlane(zero.docs))).get('ARMOURY_SBOM_WORKERS'), '0');
+});
+
+test('the Grype DB lives in the feeds emptyDir', () => {
+	const { docs } = render();
+	const plane = controlPlane(docs);
+	const container = armouryContainer(plane);
+	// The binary's default ARMOURY_FEEDS_DIR; a Pod restart downloads the DB again (Stories 4.1, 4.6).
+	assert.equal(environment(docs, container).has('ARMOURY_FEEDS_DIR'), false);
+	const mount = container.volumeMounts.find((each) => each.mountPath === '/var/lib/armoury/feeds');
+	assert.ok(mount, 'the container mounts a volume at /var/lib/armoury/feeds');
+	const volume = podSpec(plane).volumes.find((each) => each.name === mount.name);
+	assert.deepEqual(volume.emptyDir, { sizeLimit: '10Gi' });
+
+	const set = render('--set', 'control-plane.feeds.sizeLimit=20Gi');
+	assert.deepEqual(podSpec(controlPlane(set.docs)).volumes.find((each) => each.name === mount.name).emptyDir, { sizeLimit: '20Gi' });
 });

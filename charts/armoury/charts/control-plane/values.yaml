@@ -31,8 +31,13 @@ sbom:
   # The `/tmp` emptyDir where Syft downloads image layers; the root file system stays read-only.
   scratchSizeLimit: 20Gi
 
-# Syft runs in this container and shares its memory: a large image needs about 1 GiB per run, so
-# 3Gi fits the default 2 workers and the server.
+# The Grype vulnerability DB (Story 2.4), at /var/lib/armoury/feeds.
+feeds:
+  # The emptyDir of the DB folders: the v6 DB is about 3.5 GB unpacked, and its download needs room too.
+  sizeLimit: 10Gi
+
+# Syft and Grype run in this container and share its memory: a large image needs about 1 GiB per
+# Syft run and a Grype run about 100 MB, so 3Gi fits the default workers and the server.
 resources:
   requests:
     cpu: 100m

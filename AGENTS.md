@@ -18,12 +18,18 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
   src/inventory/           registry connections, the provider APIs, discovery and the River
                            enumeration job that records artifacts (Story 2.2); sbom/: the Syft SBOM
                            job, its stored SBOM, package index and ledger entry (Story 2.3)
-  src/tools/               runs pinned CLIs (Syft) with a cleared environment, a timeout and stderr capture
+  src/feeds/               the Grype DB: fetched at a connected start into `<feeds-dir>/grype/<version>/`,
+                           recorded once per version; the current DB (Story 2.4)
+  src/scan/                the scan job: Grype's one fixed call on a stored SBOM, typed findings with
+                           their aliases, `scan.completed` (Story 2.4)
+  src/tools/               runs pinned CLIs (Syft, Grype) with a cleared environment, a timeout, stderr
+                           capture and a run folder
   src/keyring/             envelope encryption of stored credentials under the master key
   src/auth/                sign-in, OIDC, sessions, RBAC and the auth middleware; generated/operations.json
                            is gen:api output
   migrations/              forward-only sqlx migrations (`armoury migrate`, Helm hook Job); the
-                           `evidence` schema: ledger, `enable_history`, month partitions; `inventory`
+                           `evidence` schema: ledger, `enable_history`, month partitions; `inventory`,
+                           `feeds`, `scan`
   src/main.rs              wiring only
   src/httpapi/             router mount; server/generated/ is gen:api output (never edit)
 agent/                     `armoury-agent` binary: read-only cluster watcher

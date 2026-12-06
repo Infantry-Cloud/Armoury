@@ -105,7 +105,8 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `control-plane.agentPort.ingress.annotations` | `{}` | Annotations that turn on passthrough, for example `nginx.ingress.kubernetes.io/ssl-passthrough: "true"`. |
 | `control-plane.sbom.workers` | `""` | Concurrent Syft runs (SBOM jobs); empty: the CPU limit of the Pod, at least 2. See "SBOM generation". |
 | `control-plane.sbom.scratchSizeLimit` | `20Gi` | Size limit of the `/tmp` emptyDir where Syft downloads image layers. |
-| `control-plane.resources` | requests `100m`/`128Mi`, limits `2` CPU/`3Gi` | The control-plane container; Syft runs inside it and shares its CPU and memory. |
+| `control-plane.feeds.sizeLimit` | `10Gi` | Size limit of the `feeds` emptyDir (`/var/lib/armoury/feeds`) that holds the Grype vulnerability DB. See "Vulnerability scanning". |
+| `control-plane.resources` | requests `100m`/`128Mi`, limits `2` CPU/`3Gi` | The control-plane container; Syft and Grype run inside it and share its CPU and memory. |
 | `postgres-age.persistence.size` | `20Gi` | Bundled Postgres volume. |
 | `postgres-age.persistence.storageClass` | `""` | Empty: the cluster default StorageClass. |
 | `seaweedfs.persistence.size` | `50Gi` | Bundled SeaweedFS volume. |
@@ -205,6 +206,29 @@ single-platform image is read as it is. No SBOM made elsewhere is accepted.
   the SBOM jobs fail and retry.
 - A failed SBOM marks the image `sbom_failed` with the reason and retries after 1 min, doubling to
   at most 1 h; it is never dropped.
+
+## Vulnerability scanning
+
+The control plane scans each stored SBOM with the pinned Grype of its image (checked against its
+published SHA-256), with one fleet-wide configuration: `grype sbom:<file> -o json --by-cve`, no
+configuration file, no automatic DB update and no per-artifact or API setting. No finding made
+elsewhere is accepted.
+
+- **Vulnerability DB:** the `feeds` emptyDir at `/var/lib/armoury/feeds`
+  (`control-plane.feeds.sizeLimit`, default `10Gi`; the DB is about 3.5 GB unpacked) holds each DB
+  in its own version folder. A Pod restart empties it, so the DB downloads again.
+- **Connected mode:** at start, when no DB is present, the control plane downloads the DB from
+  `grype.anchore.io` (Grype checks the listing checksum and the schema) and retries after 1 min,
+  doubling to at most 1 h. Grype connects directly, with the image's CA certificates, and gets no
+  proxy settings. With `networkPolicy.enabled: true` in connected mode, admit
+  `grype.anchore.io` in `networkPolicy.extraEgress`. Until the download ends, each artifact reports
+  "no vulnerability database yet — the download has not finished".
+- **Air-gapped mode:** nothing is downloaded, so there is no DB and no scan runs; each artifact
+  reports "no vulnerability database — import a feed bundle", a coverage gap, never zero issues.
+  Feed bundle import comes with Story 4.6.
+- **Workers:** two Grype runs at once (about 100 MB of memory each).
+- A failed scan marks the image `scan_failed` with the reason and retries after 1 min, doubling to
+  at most 1 h; an earlier finished scan and its findings stay.
 
 ## Registry credentials and the master key
 

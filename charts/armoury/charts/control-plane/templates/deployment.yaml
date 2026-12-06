@@ -70,10 +70,17 @@ spec:
           volumeMounts:
             - name: scratch
               mountPath: /tmp
+            - name: feeds
+              mountPath: /var/lib/armoury/feeds
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
       volumes:
-        # Syft's working folders and layer downloads, one per run, removed after it.
+        # Syft's and Grype's working folders and layer downloads, one per run, removed after it.
         - name: scratch
           emptyDir:
             sizeLimit: {{ .Values.sbom.scratchSizeLimit | quote }}
+        # The Grype DB, one folder per version (ARMOURY_FEEDS_DIR default).
+        # ponytail: a Pod restart downloads the DB again; upgrade path: a volume claim (Stories 4.1, 4.6).
+        - name: feeds
+          emptyDir:
+            sizeLimit: {{ .Values.feeds.sizeLimit | quote }}

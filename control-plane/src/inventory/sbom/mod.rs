@@ -11,8 +11,8 @@ use std::{
 
 use armoury_httpapi::models::FailureCode;
 use riverqueue::{
-    Job, JobArgs, WorkCancelled, WorkContext, WorkError, WorkOutcome, Worker, WorkerTimeout,
-    jiff::Timestamp,
+    Client, Job, JobArgs, WorkCancelled, WorkContext, WorkError, WorkOutcome, Worker,
+    WorkerTimeout, jiff::Timestamp,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -59,55 +59,9 @@ pub fn workers(setting: Option<&str>, cpus: Option<usize>) -> Result<usize, Stri
     }
 }
 
-/// One private folder per Syft run (its HOME, TMPDIR and layer downloads), removed on drop.
-struct Workdir(PathBuf);
-
-impl Workdir {
-    fn create() -> Result<Self, Error> {
-        use std::os::unix::fs::DirBuilderExt;
-        let path = std::env::temp_dir().join(format!("{RUN_FOLDER}{}", Uuid::now_v7()));
-        std::fs::DirBuilder::new()
-            .mode(0o700)
-            .create(&path)
-            .map_err(|error| Error::Tool(tools::Error::Io(error)))?;
-        Ok(Self(path))
-    }
-}
-
-impl Drop for Workdir {
-    fn drop(&mut self) {
-        if let Err(error) = std::fs::remove_dir_all(&self.0) {
-            tracing::warn!(folder = %self.0.display(), %error, "removing the Syft folder failed");
-        }
-    }
-}
-
-/// Removes the run folders under `temp` that a killed process left behind (SIGKILL, OOM kill);
-/// call before the queue starts, so no run of this process is removed.
+/// Removes the Syft run folders that a killed process left under `temp`; call before the queue starts.
 pub fn sweep_run_folders(temp: &Path) -> usize {
-    let entries = match std::fs::read_dir(temp) {
-        Ok(entries) => entries,
-        Err(error) => {
-            tracing::warn!(folder = %temp.display(), %error, "listing old Syft folders failed");
-            return 0;
-        }
-    };
-    let mut removed = 0;
-    for entry in entries.flatten() {
-        if !entry.file_name().to_string_lossy().starts_with(RUN_FOLDER) {
-            continue;
-        }
-        match std::fs::remove_dir_all(entry.path()) {
-            Ok(()) => removed += 1,
-            Err(error) => {
-                tracing::warn!(folder = %entry.path().display(), %error, "removing an old Syft folder failed");
-            }
-        }
-    }
-    if removed > 0 {
-        tracing::info!(removed, folder = %temp.display(), "removed Syft folders that a killed process left");
-    }
-    removed
+    tools::sweep(temp, RUN_FOLDER)
 }
 
 #[derive(Clone, Debug)]
@@ -121,7 +75,7 @@ impl Generator {
         Self { inventory, syft }
     }
 
-    async fn generate(&self, id: Uuid) -> Result<WorkOutcome, Error> {
+    async fn generate(&self, queue: &Client, id: Uuid) -> Result<WorkOutcome, Error> {
         let pool = self.inventory.store.pool();
         let Some(artifact) = store::artifact(pool, id).await? else {
             return Ok(WorkOutcome::Complete);
@@ -159,23 +113,23 @@ impl Generator {
             .map_err(|failure| Error::Registry(failure.redacted(&secrets)))?;
         let platform = platform(&manifest);
         let access = session.pull_access();
-        let workdir = Workdir::create()?;
+        let workdir = tools::RunFolder::create(&std::env::temp_dir(), RUN_FOLDER)?;
         let (args, env) = syft_call(
             &access,
             &artifact.repository,
             &artifact.digest,
             platform.as_deref(),
-            &workdir.0,
+            workdir.path(),
         );
         let output = tools::run(tools::Invocation {
             program: &self.syft,
             args,
             env,
             timeout: SYFT_TIMEOUT,
-            workdir: &workdir.0,
+            workdir: workdir.path(),
         })
         .await
-        .map_err(|error| Error::Tool(redact(error, &secrets, &workdir.0)))?;
+        .map_err(|error| Error::Tool(redact(error, &secrets, workdir.path())))?;
         drop(workdir);
         // ponytail: the whole SBOM sits in memory, and a digest under two connections runs Syft
         // twice (DW-86); upgrade path: stream it to the store and reuse a `done` SBOM of the digest.
@@ -184,6 +138,7 @@ impl Generator {
         let key = self.inventory.blob.put_content(generated.bytes).await?;
         store::done(
             pool,
+            queue,
             &artifact,
             &key,
             &generated.syft_version,
@@ -223,7 +178,10 @@ impl Worker<Sbom> for Generator {
     }
 
     async fn work(&self, context: WorkContext, job: Job<Sbom>) -> Result<WorkOutcome, Error> {
-        let attempt = tokio::time::timeout(DEADLINE, self.generate(job.args.artifact_id));
+        let Some(queue) = context.client() else {
+            return self.failed(&job, Error::Detached).await;
+        };
+        let attempt = tokio::time::timeout(DEADLINE, self.generate(queue, job.args.artifact_id));
         // At shutdown the attempt stops at once: dropping it kills Syft and removes its folder.
         let result = tokio::select! {
             () = context.cancellation_token().cancelled() => return Err(WorkCancelled.into()),
