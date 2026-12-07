@@ -1979,14 +1979,19 @@
         "story:2:2.5"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "151a6f40-9344-439e-af1e-04113f7965b7",
         "identifier": "INF-36",
         "url": "https://linear.app/infantry-cloud/issue/INF-36"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47734025293,
+        "commit": "3660cc8fbfefbb7e3dfdf22105edc8c646584439",
+        "record": "_bmad-output/implementation-artifacts/spec-2-6-package-feed-connections-npm-and-pypi.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -2006,6 +2011,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "7c051eef-bb82-452c-a50a-c907be46c2a0"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.6:done:3660cc8f",
+          "kind": "comment",
+          "publication": "published",
+          "id": "7fe9f5dd-53ea-4430-9b68-05cf15861bc6"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -10827,7 +10838,7 @@
       "parent_key": "story:2:2.6",
       "after": [],
       "done_when": "Story 2.6 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "a8d4b392-9e31-4aa3-aca0-8675ee4dceb6",
@@ -10841,8 +10852,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "49830368-7f8b-4b86-8c71-252776838285"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.6:t1:done:3660cc8f",
+          "kind": "comment",
+          "publication": "published",
+          "id": "5e417af3-0652-407e-9670-bc10c592e0ce"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47734025293,
+        "commit": "3660cc8fbfefbb7e3dfdf22105edc8c646584439",
+        "record": "_bmad-output/implementation-artifacts/spec-2-6-package-feed-connections-npm-and-pypi.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.6:t2",
@@ -10856,7 +10879,7 @@
       "parent_key": "story:2:2.6",
       "after": [],
       "done_when": "Story 2.6 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "50ac4d80-5b21-4253-a952-5946222051e2",
@@ -10870,8 +10893,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "8a012cc6-6b3d-4016-a7cc-8cd6b7c93f59"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.6:t2:done:3660cc8f",
+          "kind": "comment",
+          "publication": "published",
+          "id": "853b8452-55b0-4d93-a8cd-d61649720531"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47734025293,
+        "commit": "3660cc8fbfefbb7e3dfdf22105edc8c646584439",
+        "record": "_bmad-output/implementation-artifacts/spec-2-6-package-feed-connections-npm-and-pypi.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.6:t3",
@@ -10885,7 +10920,7 @@
       "parent_key": "story:2:2.6",
       "after": [],
       "done_when": "Story 2.6 AC-2, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "2d75f235-6b17-44e1-8db1-319f3a62b816",
@@ -10899,8 +10934,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "3a58b883-e63d-4704-b207-1254af1f8a64"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.6:t3:done:3660cc8f",
+          "kind": "comment",
+          "publication": "published",
+          "id": "64958012-815d-463f-800b-37be124c53e9"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47734025293,
+        "commit": "3660cc8fbfefbb7e3dfdf22105edc8c646584439",
+        "record": "_bmad-output/implementation-artifacts/spec-2-6-package-feed-connections-npm-and-pypi.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.6:t4",
@@ -10914,7 +10961,7 @@
       "parent_key": "story:2:2.6",
       "after": [],
       "done_when": "Story 2.6 AC-1, AC-2, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "9910537b-40e1-4e06-8383-f1f96990b70b",
@@ -10928,8 +10975,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "7bcbc320-139a-46c7-970a-b5ca58783684"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.6:t4:done:3660cc8f",
+          "kind": "comment",
+          "publication": "published",
+          "id": "98228171-d685-498d-a045-e85231c04fae"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47734025293,
+        "commit": "3660cc8fbfefbb7e3dfdf22105edc8c646584439",
+        "record": "_bmad-output/implementation-artifacts/spec-2-6-package-feed-connections-npm-and-pypi.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.6:t5",
@@ -10943,7 +11002,7 @@
       "parent_key": "story:2:2.6",
       "after": [],
       "done_when": "Story 2.6 AC-1, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "037233f3-dc71-4a68-b8fb-d248e57d3b9a",
@@ -10957,8 +11016,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "42681a4f-4d2f-4f31-8348-212f58e094f4"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.6:t5:done:3660cc8f",
+          "kind": "comment",
+          "publication": "published",
+          "id": "0cdfa60b-d68b-41db-85be-2faee52ed10f"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47734025293,
+        "commit": "3660cc8fbfefbb7e3dfdf22105edc8c646584439",
+        "record": "_bmad-output/implementation-artifacts/spec-2-6-package-feed-connections-npm-and-pypi.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.6:t6",
@@ -10972,7 +11043,7 @@
       "parent_key": "story:2:2.6",
       "after": [],
       "done_when": "Story 2.6 AC-1 to AC-3, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "318794c8-d983-40cc-be7b-478df48ca32b",
@@ -10986,8 +11057,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "26ff237c-eb9b-4be9-9660-843f455506f4"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.6:t6:done:3660cc8f",
+          "kind": "comment",
+          "publication": "published",
+          "id": "24c254bf-73ef-4883-bdbb-d463ad6cddd7"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47734025293,
+        "commit": "3660cc8fbfefbb7e3dfdf22105edc8c646584439",
+        "record": "_bmad-output/implementation-artifacts/spec-2-6-package-feed-connections-npm-and-pypi.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.6:t7",
@@ -11001,7 +11084,7 @@
       "parent_key": "story:2:2.6",
       "after": [],
       "done_when": "Story 2.6 AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "094b87d3-1e0f-4dd5-ac72-d473412733d2",
@@ -11015,8 +11098,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "57f69861-ddfa-4123-b4e5-e0d8646e2dd8"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.6:t7:done:3660cc8f",
+          "kind": "comment",
+          "publication": "published",
+          "id": "3fbb81c8-bb51-45cc-8f8d-3da15e27c2d9"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47734025293,
+        "commit": "3660cc8fbfefbb7e3dfdf22105edc8c646584439",
+        "record": "_bmad-output/implementation-artifacts/spec-2-6-package-feed-connections-npm-and-pypi.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     }
   ],
   "workspace": {

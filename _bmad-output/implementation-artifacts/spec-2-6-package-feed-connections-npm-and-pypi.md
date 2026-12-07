@@ -131,6 +131,20 @@ context:
 - 2026-12-07 -- Push: `jj push --bookmark develop` (fast checks passed) moved `develop` from `4fb56f4209f0` to `d1f4b9d508d0`.
 - 2026-12-07 -- CI run 47726001814 on `d1f4b9d508d0` is red: `fast`, `codeql` and `e2e` succeeded; `cluster` failed at `test-db` (110/112): `onboarding::a_pushed_image_is_found_sbomd_and_scanned_without_a_trigger` (fewer than 3 more enumerate jobs within 60 s) and `scan_feeds::a_start_enqueues_one_scan_for_an_sbom_without_one` (no start-up "scans enqueued" line within 5 s). Both are earlier stories' tests. The whole test step ran 1.8 times slower than run 47700674848 (1521 s against 848 s), beside `e2e` and `codeql` jobs with a cold Cargo cache; the server log shows slow River statements and pool acquires. Locally `check:test-db` on the same commit passed 112/112 (1083 s). Recorded as DW-98 (medium). The `build` run 47726001851 succeeded. Story not done.
 - 2026-12-07 -- Unattended: the agent cannot rerun a job (read-only Actions access), so it pushes `develop` forward to this record change for one new `ci-gate` run, as in the Story 2.3 and 2.4 closes. Rejected: a longer wait in the two tests in this stage (they belong to Stories 2.4 and 2.5, and the slowdown was the runner, not this story); `done` on a red result.
+- 2026-12-07 -- Push: `jj push --bookmark develop` (fast checks passed) moved `develop` from `d1f4b9d508d0` to `3660cc8fbfef` (record change `qrzuypxn`, docs only).
+- 2026-12-07 -- CI run 47734025293 on `3660cc8fbfef`: `fast`, `cluster` (`check:test-db` 112/112, 976 s), `codeql`, `e2e` and `ci-gate` succeeded; the `build` run 47734025321 succeeded.
+- 2026-12-07 -- Closed (closure record `kmooyllx`): `sprint-status.yaml` `done`; Linear INF-36 and INF-234 to INF-240 Done with activity notes (story comment `7fe9f5dd`, marker `done:3660cc8f`). No open deferred entry has Story 2.6 as owner; DW-98 extended.
+
+### Closure (2026-12-07)
+
+Closed under `_bmad/custom/story-lifecycle.md` step 6, in the unattended BMAD loop (implementation `mywnmlsk`, close record `qrzuypxn`, closure record `kmooyllx`).
+
+- Review: Build review layers (iteration 1: groups P1 to P7 patched, B11 deferred as DW-97, 11 findings rejected). Risk `normal`, so no Code Review or TEA test review stage. No required finding is open.
+- Local gate on the final patch `d1f4b9d508d0`: `mise run check` exit 0; `check:test-db` 112/112 (1083 s).
+- Dev environment: the Pod's synced sources and `web/build` equal the local tree, and the dev binary was built after the last product edit; `/api/v1/readyz` 200 at schema 14; `mise run e2e` 43/43 passed.
+- Push: `jj push --bookmark develop` moved `develop` from `4fb56f4209f0` to `d1f4b9d508d0`, then to `3660cc8fbfef`.
+- CI: run 47726001814 (`d1f4b9d508d0`) was red on `cluster` (two timing tests of Stories 2.4 and 2.5 on a slow runner, DW-98). Run 47734025293 on `develop` commit `3660cc8fbfef` (no product change after `d1f4b9d508d0`): `fast`, `cluster`, `codeql`, `e2e` and `ci-gate` succeeded. https://github.com/Infantry-Cloud/Armoury/actions/runs/47734025293
+- Deferred work: no open entry has Story 2.6 as owner. Open from this story with other owners: DW-95 (medium, Story 2.7), DW-96 (low, Story 2.11), DW-97 (medium, unverified, Story 2.12), DW-98 (medium, the served-test helpers). Extended by this story: DW-59, DW-86.
 
 ## Review Triage Log
 
