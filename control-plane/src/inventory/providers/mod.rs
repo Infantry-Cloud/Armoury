@@ -213,7 +213,8 @@ pub fn status_failure(what: &str, status: StatusCode, body: &str) -> Failure {
     let code = match status {
         StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => FailureCode::Unauthorized,
         StatusCode::BAD_REQUEST if refused_credentials(body) => FailureCode::Unauthorized,
-        StatusCode::NOT_FOUND => FailureCode::NotFound,
+        // A Go module proxy answers 410 for a module it does not have.
+        StatusCode::NOT_FOUND | StatusCode::GONE => FailureCode::NotFound,
         _ => FailureCode::ProviderError,
     };
     Failure::new(code, format!("{what} answered {status}: {}", body.trim()))

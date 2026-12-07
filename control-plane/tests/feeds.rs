@@ -11,7 +11,7 @@ use blackbox::{
     database::Store,
     feed_archives::{sdist, wheel},
     feed_stub::FeedStub,
-    feeds::{feed, sbomd_and_scanned, served},
+    feeds::{artifact, feed, sbom_of, sbomd_and_scanned, served},
     onboarding::artifact_appears,
     sbom::{sbom_becomes, syft_binary},
     scan::{FakeGrype, fake_syft},
@@ -28,43 +28,6 @@ async fn rows_holding(sql: &mut PgConnection, table: &str, value: &str) -> TestR
         .bind(value)
         .fetch_one(sql)
         .await?)
-}
-
-/// The artifact's type, ecosystem, package name and version, space-separated.
-async fn artifact(sql: &mut PgConnection, id: &str) -> TestResult<String> {
-    Ok(query_scalar(
-        "SELECT concat_ws(' ', artifact_type, ecosystem, repository, version) \
-         FROM inventory.artifacts WHERE id = $1::uuid",
-    )
-    .bind(id)
-    .fetch_one(sql)
-    .await?)
-}
-
-/// The SBOM's caveats, its purls and the caveats of its `sbom.generated` entry.
-async fn sbom_of(
-    sql: &mut PgConnection,
-    id: &str,
-) -> TestResult<(Vec<String>, Vec<String>, Value)> {
-    let caveats: Vec<String> =
-        query_scalar("SELECT caveats FROM inventory.sboms WHERE artifact_id = $1::uuid")
-            .bind(id)
-            .fetch_one(&mut *sql)
-            .await?;
-    let purls: Vec<String> = query_scalar(
-        "SELECT coalesce(purl, '') FROM inventory.sbom_packages WHERE artifact_id = $1::uuid ORDER BY 1",
-    )
-    .bind(id)
-    .fetch_all(&mut *sql)
-    .await?;
-    let entry: Value = query_scalar(
-        "SELECT payload->'caveats' FROM evidence.ledger WHERE entry_type = 'sbom.generated' \
-         AND subject = 'artifact:' || $1",
-    )
-    .bind(id)
-    .fetch_one(sql)
-    .await?;
-    Ok((caveats, purls, entry))
 }
 
 #[sqlx::test(migrations = false)]

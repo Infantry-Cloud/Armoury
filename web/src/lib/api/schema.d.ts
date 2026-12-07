@@ -429,10 +429,10 @@ export interface components {
          */
         AuthType: "anonymous" | "basic" | "aws" | "google";
         /**
-         * @description What the connection reads: a container `registry`, or an `npm` or `pypi` package feed. It never changes after the first save.
+         * @description What the connection reads: a container `registry`, or an `npm`, `pypi`, `maven`, `cargo` or `go` package feed. It never changes after the first save.
          * @enum {string}
          */
-        ConnectionKind: "registry" | "npm" | "pypi";
+        ConnectionKind: "registry" | "npm" | "pypi" | "maven" | "cargo" | "go";
         /**
          * @description How enumeration finds repositories; `provider` needs an ECR, Artifact Registry or Docker Hub URL. A package feed takes `repository_list` only.
          * @enum {string}
@@ -461,11 +461,11 @@ export interface components {
         ConnectionInput: {
             /** @description The connection kind; `registry` when omitted. */
             kind?: components["schemas"]["ConnectionKind"];
-            /** @description The registry URL (http or https); Artifact Registry and Docker Hub include the repository or namespace path. A feed: npm the registry URL, PyPI the simple index URL (pip `index-url`); both may have a path. There is no default. */
+            /** @description The registry URL (http or https); Artifact Registry and Docker Hub include the repository or namespace path. A feed: npm the registry URL, PyPI the simple index URL (pip `index-url`), Maven the repository root, Cargo the sparse index root (its `config.json`), Go the `GOPROXY` root; each may have a path. There is no default. */
             url: string;
             auth_type: components["schemas"]["AuthType"];
             discovery_mode: components["schemas"]["DiscoveryMode"];
-            /** @description Repository list mode only; a name, or a prefix that ends with `/`. A feed's package filter (1 to 1000 entries): npm a package name or a scope `@team/`; PyPI a project name. */
+            /** @description Repository list mode only; a name, or a prefix that ends with `/`. A feed's package filter (1 to 1000 entries): npm a package name or a scope `@team/`; PyPI a project name; Maven `groupId:artifactId`, or a `groupId` for every artifact the repository lists in that group; Cargo a crate name (stored lower case); Go one module path (no prefix). */
             repositories?: string[];
             credentials?: components["schemas"]["Credentials"];
         };

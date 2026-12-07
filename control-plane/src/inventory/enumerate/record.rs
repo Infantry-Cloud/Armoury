@@ -15,6 +15,7 @@ use crate::{
         Error, Failure,
         connector::{ArtifactKind, Item},
         discovery::Cursor,
+        packages::Known,
         sbom::Sbom,
     },
 };
@@ -104,6 +105,20 @@ pub async fn cursor(pool: &PgPool, id: Uuid) -> Result<(Cursor, Uuid), Error> {
         Some((text, Some(run))) => (serde_json::from_str(&text).unwrap_or_default(), run),
         _ => (Cursor::default(), Uuid::now_v7()),
     })
+}
+
+/// Version -> digest of the present artifacts of one package, so a connector that measures digests
+/// measures only new versions.
+pub async fn known(pool: &PgPool, connection: Uuid, repository: &str) -> Result<Known, Error> {
+    let rows: Vec<(String, String)> = sqlx::query_as(
+        "SELECT version, digest FROM inventory.artifacts WHERE connection_id = $1 \
+         AND repository = $2 AND removed_at IS NULL AND version IS NOT NULL",
+    )
+    .bind(connection)
+    .bind(repository)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().collect())
 }
 
 /// Commits one repository's images, their SBOM jobs and where the enumeration goes on after it.

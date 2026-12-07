@@ -6,6 +6,8 @@
 	import {
 		AUTH_TYPES,
 		CONNECTION_KINDS,
+		FEED_PACKAGE_HINTS,
+		FEED_URL_HINTS,
 		DISCOVERY_MODES,
 		connections as words
 	} from '$lib/messages/catalogue';
@@ -84,9 +86,7 @@
 	const authTypes = $derived(
 		Object.entries(AUTH_TYPES).filter(([value]) => !feed || ['anonymous', 'basic'].includes(value))
 	);
-	const urlHint = $derived(
-		kind === 'npm' ? words.npmUrlHint : kind === 'pypi' ? words.pypiUrlHint : words.urlHint
-	);
+	const urlHint = $derived(kind === 'registry' ? words.urlHint : FEED_URL_HINTS[kind]);
 
 	const field = 'rounded-sm border border-input bg-background px-3 py-2 text-14';
 	const label = 'text-14 font-medium';
@@ -120,7 +120,9 @@
 		</select>
 	</div>
 	<div class="flex flex-col gap-1">
-		<label for="connection-url" class={label}>{kind === 'pypi' ? words.indexUrl : words.url}</label>
+		<label for="connection-url" class={label}>
+			{kind === 'pypi' || kind === 'cargo' ? words.indexUrl : words.url}
+		</label>
 		<input id="connection-url" bind:value={url} required class={field} autocomplete="off" />
 		<p class="text-12 text-text-2">{urlHint}</p>
 		{#if feed && instance.data === true}
@@ -185,7 +187,7 @@
 			<textarea id="connection-packages" bind:value={repositories} rows="4" class={field}
 			></textarea>
 			<p class="text-12 text-text-2">
-				{kind === 'npm' ? words.npmPackagesHint : words.pypiPackagesHint}
+				{kind === 'registry' ? '' : FEED_PACKAGE_HINTS[kind]}
 			</p>
 		</div>
 	{:else}

@@ -210,7 +210,11 @@ single-platform image is read as it is. No SBOM made elsewhere is accepted.
   (`prod-<region>-starport-layer-bucket.s3.<region>.amazonaws.com`) and GHCR from
   `pkg-containers.githubusercontent.com`. Add those hosts to `networkPolicy.extraEgress` too, or
   the SBOM jobs fail and retry. A package feed can serve its archives from another host, like
-  `files.pythonhosted.org` for `pypi.org`: add that host as you add the feed's own.
+  `files.pythonhosted.org` for `pypi.org` or `static.crates.io` (the `dl` of its `config.json`) for
+  `index.crates.io`: add that host as you add the feed's own. Maven Central and `proxy.golang.org`
+  serve their files from their own host. A Go proxy has no checksums, so each new version's zip is
+  downloaded once to measure its digest (a run starts these downloads for up to 60 s per module;
+  the rest in the next run).
 - A failed SBOM marks the image `sbom_failed` with the reason and retries after 1 min, doubling to
   at most 1 h; it is never dropped.
 

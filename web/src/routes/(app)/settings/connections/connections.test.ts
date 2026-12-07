@@ -88,7 +88,7 @@ test('a refused test names its cause, and no catalogue names the mode to use', (
 	const result = failedTest(envelope);
 	expect(result?.code).toBe('no_catalog');
 	expect(saveError(new TestFailed(result!))).toBe(
-		'The registry does not list its repositories, or the feed cannot search a scope. Choose Provider API (Amazon ECR, Google Cloud, Docker Hub) instead.'
+		'The registry does not list its repositories, or the feed cannot search a scope or list a group. Choose Provider API (Amazon ECR, Google Cloud, Docker Hub) instead.'
 	);
 	expect(testWords({ ok: false, catalog: true, code: 'unauthorized' })).toContain(
 		'refused the credentials'
@@ -163,9 +163,13 @@ test('a feed counts versions, not images', () => {
 test('the feed URL has no default in air-gapped mode', () => {
 	expect(defaultUrl('npm', false)).toBe('https://registry.npmjs.org');
 	expect(defaultUrl('pypi', false)).toBe('https://pypi.org/simple');
+	expect(defaultUrl('maven', false)).toBe('https://repo1.maven.org/maven2');
+	expect(defaultUrl('cargo', false)).toBe('https://index.crates.io');
+	expect(defaultUrl('go', false)).toBe('https://proxy.golang.org');
 	for (const airGapped of [true, undefined]) {
-		expect(defaultUrl('npm', airGapped)).toBe('');
-		expect(defaultUrl('pypi', airGapped)).toBe('');
+		for (const kind of ['npm', 'pypi', 'maven', 'cargo', 'go'] as const) {
+			expect(defaultUrl(kind, airGapped)).toBe('');
+		}
 	}
 	expect(defaultUrl('registry', false)).toBe('');
 	// A kind change replaces only an empty URL or another kind's default.
@@ -176,6 +180,7 @@ test('the feed URL has no default in air-gapped mode', () => {
 		'https://mirror.example/npm'
 	);
 	expect(urlForKind('https://pypi.org/simple', 'registry', false)).toBe('');
+	expect(urlForKind('https://index.crates.io', 'go', false)).toBe('https://proxy.golang.org');
 });
 
 const form: FormFields = {

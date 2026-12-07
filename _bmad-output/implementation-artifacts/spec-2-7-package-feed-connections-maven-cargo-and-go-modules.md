@@ -2,7 +2,8 @@
 title: 'Story 2.7: Package feed connections — Maven, Cargo and Go modules'
 type: 'feature'
 created: '2026-12-07'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: 'fc55c74a5d477e489705661a7c0db2bef37b7432'
 route: 'dispatch'
 risk: 'normal'
 review_loop_iteration: 0
@@ -78,12 +79,12 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `migrations/0015_more_package_feeds.sql`, `api/openapi.yaml`, `mise run gen:api` -- kinds -- AC 1, 2
-- [ ] T2 `inventory/packages/{maven,cargo,go,html}.rs` + unit tests -- entries, listing, versions, digests, URLs, escaping -- AC 1, 2
-- [ ] T3 `inventory/{connector.rs,packages/mod.rs,packages/archive.rs,enumerate/,sbom/syft.rs,providers/mod.rs}` -- the collection, known versions, measuring, JAR/POM, lock files -- AC 2
-- [ ] T4 `web/` kinds, URLs, hints, tests -- AC 1
-- [ ] T5 `tests/blackbox/file_feed.rs`, `tests/fixtures/grype-db/`, `tests/feed_kinds.rs`, `tests/feed_onboarding.rs`, `tests/feed_findings.rs` -- served tests -- AC 1, 2, 3
-- [ ] T6 `AGENTS.md` layout line, chart README egress line, `deferred-work.md` (DW-95 owner, new limits)
+- [x] T1 `migrations/0015_more_package_feeds.sql`, `api/openapi.yaml`, `mise run gen:api` -- kinds -- AC 1, 2
+- [x] T2 `inventory/packages/{maven,cargo,go,html}.rs` + unit tests -- entries, listing, versions, digests, URLs, escaping -- AC 1, 2
+- [x] T3 `inventory/{connector.rs,packages/mod.rs,packages/archive.rs,enumerate/,sbom/syft.rs,providers/mod.rs}` -- the collection, known versions, measuring, JAR/POM, lock files -- AC 2
+- [x] T4 `web/` kinds, URLs, hints, tests -- AC 1
+- [x] T5 `tests/blackbox/file_feed.rs`, `tests/fixtures/grype-db/`, `tests/feed_kinds.rs`, `tests/feed_onboarding.rs`, `tests/feed_findings.rs` -- served tests -- AC 1, 2, 3
+- [x] T6 `AGENTS.md` layout line, chart README egress line, `deferred-work.md` (DW-95 owner, new limits)
 
 **Deferred work this story owns or touches:** owns DW-95 (token auth; moved, see Decisions). Touches DW-59 (the file stub is axum, extend), DW-96 (an old crate without `Cargo.lock` gives 0 packages, like the sdist; extend), DW-86 (unchanged).
 
@@ -96,11 +97,13 @@ context:
 
 | AC | Planned test (`path::name`) | Level | Result |
 |----|----|----|----|
-| 1 | `tests/feed_kinds.rs::maven_cargo_and_go_feeds_are_tested_and_saved` (status `ok`, `kind` in ledger, bad entry 400, Maven group without listing 422 `no_catalog`); `inventory/validate/tests.rs::{maven,cargo,go}_entries_follow_their_rules` | served + unit | |
-| 2 | `tests/feed_kinds.rs::{maven,cargo,go}_versions_are_fetched_checked_and_scanned` (real Syft, fake Grype; ecosystem, digest, purl, caveats; a known version is not measured again); `tests/feed_onboarding.rs::a_published_{maven,cargo,go}_version_is_found_sbomd_and_scanned_without_a_trigger`; units for index paths, `dl`, escaping, metadata, the 60 s measure limit | served + unit | |
-| 3 | `tests/feed_findings.rs::each_ecosystem_finds_its_known_vulnerability` (real Syft and Grype, pruned DB: log4j-core 2.14.1 CVE-2021-44228, lodash 4.17.20 CVE-2021-23337, requests 2.31.0 CVE-2024-35195, time 0.1.43 CVE-2020-26235, a module requiring golang.org/x/text v0.3.5 CVE-2021-38561) | served | |
+| 1 | `tests/feed_kinds.rs::maven_cargo_and_go_feeds_are_tested_and_saved` (status `ok`, `kind` in ledger, bad entry 400, Maven group without listing 422 `no_catalog`); `inventory/validate/tests.rs::{maven,cargo,go}_entries_follow_their_rules` | served + unit | pass: served 2026-12-07 `check:test-db`; unit `check:test-rust` 182/182 |
+| 2 | `tests/feed_kinds.rs::{maven,cargo,go}_versions_are_fetched_checked_and_scanned` (real Syft, fake Grype; ecosystem, digest, purl, caveats; a known version is not measured again); `tests/feed_onboarding.rs::a_published_{maven,cargo,go}_version_is_found_sbomd_and_scanned_without_a_trigger`; units for index paths, `dl`, escaping, metadata, the 60 s measure limit (`packages/measure.rs`), the sha256 checksum refusal (`archive/tests.rs::a_wrong_checksum_is_refused`) | served + unit | pass: the 3 served kind tests and 5 onboarding tests (npm, PyPI included) in `check:test-db`; units in `check:test-rust` |
+| 3 | `tests/feed_findings.rs::each_ecosystem_finds_its_known_vulnerability` (real Syft and Grype, pruned DB: log4j-core 2.14.1 CVE-2021-44228, lodash 4.17.20 CVE-2021-23337, requests 2.31.0 CVE-2024-35195, `app 1.0.0` whose `Cargo.lock` pins time 0.1.43 CVE-2020-26235, a module requiring golang.org/x/text v0.3.5 CVE-2021-38561; the crate or module itself is not matched, DW-100) | served | pass (153 s) in `check:test-db` 2026-12-07 |
 
 ## Implementation Notes
+
+- The fixture `control-plane/tests/fixtures/grype-db/` is in place (planning): `prune.sql` run on the local DB, gzip -9; `import.json` carries the pruned DB's xxh64 (`grype db status` checks it). A test unpacks it to `<feeds-dir>/grype/v6.1.10_2026-12-05T06:20:24Z/6/` and inserts the `feeds.grype_databases` row (the scan's FK) before the server starts. Real Grype is `grype` on `PATH` (mise pin 0.122.1), found as `real_syft` finds Syft.
 
 ## Spec Change Log
 
@@ -108,28 +111,10 @@ context:
 - 2026-12-07 -- Unattended: intent gaps (Maven group listing, Go digest, known-version reuse, DW-95 out of scope) took the recommended option; recorded under Decisions.
 - 2026-12-07 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"). Risk `normal`, so no ATDD stage. Spec about 3,500 tokens, inside the 4,000 target.
 - 2026-12-07 -- Linear: tasks T1-T6 published as INF-241 to INF-246 under INF-37 (Todo, Epic 2 milestone); INF-37 moved to In Progress; `plan --check` exit 0 before and after.
-
-## Review Triage Log
-
-## Design Notes
-
-Syft 1.57.2 output observed on 2026-12-07 (local, real archives):
-
-| Archive | Packages |
-|---|---|
-| `log4j-core-2.14.1.jar` (`file:`) | `pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1` (java-archive-cataloger) |
-| `log4j-bom-2.14.1.pom` as `pom.xml` (`dir:`) | `pkg:maven/org.apache.logging.log4j/log4j-bom@2.14.1` (java-pom-cataloger) |
-| `anyhow-1.0.98.crate` (has `Cargo.lock`) | 65, the crate itself without a purl (rust-cargo-lock-cataloger) |
-| `time-0.1.43.crate` (no `Cargo.lock`) | 0 |
-| `golang.org/x/text@v0.3.5` zip | the module, version `UNKNOWN`; its `go.mod` requirements with versions |
-
-So a Go module's SBOM shows its dependencies, not its own version, and an old crate without `Cargo.lock` gives an empty SBOM (its caveat `no_lock_file` shows why). Real Grype 0.122.1 on the pruned DB matched all five test SBOMs (`--by-cve`).
-
-## Verification
-
-**Commands:**
-- `mise run check` -- exit 0
-- `mise run check:test-db` -- the Story 2.7 tests pass
-
-**Manual checks:**
-- Dev (`mise run dev`, `mise run dev:migrate` for 0015): `readyz` 200 at schema 15; Maven `https://repo1.maven.org/maven2` with `org.apache.logging.log4j:log4j-core`, Cargo `https://index.crates.io` with `anyhow`, Go `https://proxy.golang.org` with `golang.org/x/text` become `ok`; their artifacts get SBOMs and scans; log4j-core 2.14.1 shows CVE-2021-44228.
+- 2026-12-07 -- Build resumed in the existing implementation stage (`zwpoqtqlnsym`, baseline kept). `serde_json` moved to `=1.0.157` in both manifests: `cargo deny` fails on RUSTSEC-2026-0649 and RUSTSEC-2026-0650 (patched `>= 1.0.157`).
+- 2026-12-07 -- Matrix audit: the "checksum mismatch" row had no sha256 case (Cargo `cksum`, Go zip); `archive/tests.rs::a_wrong_checksum_is_refused` now checks sha256 too. The served `sbom_failed` path is shared (`tests/feed_runs.rs`).
+- 2026-12-07 -- `check:test-db`: 119/120; the story's 9 served tests pass. `sbom_failures::a_failing_syft_marks_sbom_failed_and_retries` failed on timing (first wait 51.7 s, bound 55 s) under load and passed alone (3/3, filtered copy of the task). Recorded in DW-98.
+- 2026-12-07 -- Review patches applied by Build itself (no implementation subagent in this resumed session): triage rows 1-3 and 14-20. A started Go or Maven measurement now finishes past the 60 s budget, so the budget bounds when measurements start (Boundaries "at most 60 s per package per run" read this way; a cut measurement never progressed). Unit tests: 57/57 in `packages`, `validate`, `providers`.
+- 2026-12-07 -- Unattended: triage row 4 (the Cargo crate or Go module itself is not in its SBOM) is decision-needed with no recommended fix inside the ACs; deferred as DW-100 (high, Daniel's decision at the Epic 2 end). AC-to-test row 3 now names the seeded dependents.
+- 2026-12-07 -- After the review patches: `check:test-db` 120/120 (1184 s, 87 slow); `mise run check` exit 0 (pins, workflows, lob, secrets, rust, test-rust 185/185, web, chart, api; one Prettier wrap fixed first).
+- 2026-12-07 -- Dev (`mise run dev`, schema 15, rebuilt 10:46:44 after the last Rust edit): `POST /connections/test` gave Maven group `org.apache.logging.log4j` on Maven Central `ok` (listing), Go `golang.org/x/nonexistent-module-xyz` `not_found`, Cargo `a.b` 400. Created Maven `log4j-core` (79 versions), Cargo `anyhow` on `index.crates.io` (107), Go `golang.org/x/text` (52, measured in 13 s): all `ok`; 238/238 SBOMs `done`; scans done for Maven 79/79, Cargo 107/107, Go 39/52 (still running); log4j-core 2.14.1 has CVE-2021-44228; `x/text v0.3.5` has no finding on itself (DW-100).

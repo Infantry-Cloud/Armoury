@@ -2060,6 +2060,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "5705ec38-fec2-4eed-ba04-00f9e3cc28aa"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.7:in-review:zwpoqtql",
+          "kind": "comment",
+          "publication": "published",
+          "id": "7a6087aa-046b-4961-83af-8ca864860912"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -11133,7 +11139,14 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-241/task-t1-schema-and-contract-maven-cargo-and-go-connection-kinds"
       },
       "milestone_key": "epic:2",
-      "notes": [],
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.7:t1:in-review:zwpoqtql",
+          "kind": "comment",
+          "publication": "published",
+          "id": "c4a2f85b-9f2e-4497-bf1e-4f95475b4fbb"
+        }
+      ],
       "evidence": null
     },
     {
@@ -11156,7 +11169,14 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-242/task-t2-maven-cargo-and-go-connectors-entries-listing-versions-digests"
       },
       "milestone_key": "epic:2",
-      "notes": [],
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.7:t2:in-review:zwpoqtql",
+          "kind": "comment",
+          "publication": "published",
+          "id": "ec432fe5-2659-4e07-b426-4d648f291eee"
+        }
+      ],
       "evidence": null
     },
     {
@@ -11179,7 +11199,14 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-243/task-t3-connector-collection-known-versions-jarpom-and-lock-files"
       },
       "milestone_key": "epic:2",
-      "notes": [],
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.7:t3:in-review:zwpoqtql",
+          "kind": "comment",
+          "publication": "published",
+          "id": "762d8fe1-9b49-47bb-b5ae-72890ad5cab5"
+        }
+      ],
       "evidence": null
     },
     {
@@ -11202,7 +11229,14 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-244/task-t4-settings-form-for-maven-cargo-and-go-feeds"
       },
       "milestone_key": "epic:2",
-      "notes": [],
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.7:t4:in-review:zwpoqtql",
+          "kind": "comment",
+          "publication": "published",
+          "id": "43fa6251-72d4-485e-a309-d1b99b3136ef"
+        }
+      ],
       "evidence": null
     },
     {
@@ -11225,7 +11259,14 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-245/task-t5-served-tests-kinds-onboarding-and-per-ecosystem-findings"
       },
       "milestone_key": "epic:2",
-      "notes": [],
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.7:t5:in-review:zwpoqtql",
+          "kind": "comment",
+          "publication": "published",
+          "id": "7d37d124-a20f-48d3-92db-e785afc25482"
+        }
+      ],
       "evidence": null
     },
     {
@@ -11248,7 +11289,14 @@
         "url": "https://linear.app/infantry-cloud/issue/INF-246/task-t6-layout-docs-chart-readme-and-deferred-work-ledger"
       },
       "milestone_key": "epic:2",
-      "notes": [],
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.7:t6:in-review:zwpoqtql",
+          "kind": "comment",
+          "publication": "published",
+          "id": "2382fc3b-45cd-40d4-b97c-f82c8ec200f1"
+        }
+      ],
       "evidence": null
     }
   ],

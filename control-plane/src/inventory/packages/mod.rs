@@ -1,13 +1,18 @@
-//! Package feeds (npm, PyPI): feed HTTP with Basic only to the connection's origin, the filter
-//! entries, and the archive a package SBOM is made from (downloaded, checked and unpacked).
+//! Package feeds (npm, PyPI, Maven, Cargo, Go): feed HTTP with Basic only to the connection's
+//! origin, the filter entries, and the archive a package SBOM is made from (fetched and checked).
 
 pub mod archive;
+mod cargo;
+mod go;
+mod html;
+mod maven;
+mod measure;
 mod npm;
 mod pypi;
 
 use std::{
     io::Write,
-    path::{Path, PathBuf},
+    path::Path,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -18,6 +23,10 @@ use std::{
 use armoury_httpapi::models::{AuthType, ConnectionKind, DiscoveryMode, FailureCode};
 use reqwest::{RequestBuilder, Response, Url, header};
 
+pub use cargo::Cargo;
+pub use go::Go;
+pub use maven::Maven;
+pub use measure::Known;
 pub use npm::Npm;
 pub use pypi::Pypi;
 
@@ -59,6 +68,9 @@ pub fn check(
     let (valid, stored): Rules = match kind {
         ConnectionKind::Npm => (npm::entry, str::to_owned),
         ConnectionKind::Pypi => (pypi::entry, pypi::normalise),
+        ConnectionKind::Maven => (maven::entry, str::to_owned),
+        ConnectionKind::Cargo => (cargo::entry, str::to_ascii_lowercase),
+        ConnectionKind::Go => (go::entry, str::to_owned),
         ConnectionKind::Registry => return Err("a registry is not a package feed".to_owned()),
     };
     if let Some(bad) = entries.iter().find(|entry| !valid(entry)) {
@@ -124,11 +136,9 @@ impl Feed {
         }
     }
 
-    /// The body of a listing, its content type and its final URL (relative links resolve there).
-    async fn read(&self, url: Url, accept: &str) -> Result<(String, String, Url), Failure> {
-        let mut response = self
-            .request(url)
-            .header(header::ACCEPT, accept)
+    /// A successful answer to `request`; any other status is its failure.
+    async fn answer(request: RequestBuilder) -> Result<Response, Failure> {
+        let mut response = request
             .send()
             .await
             .map_err(|error| transport(WHAT, &error))?;
@@ -140,6 +150,12 @@ impl Feed {
                 &error_body(&mut response).await,
             ));
         }
+        Ok(response)
+    }
+
+    /// The body of a listing, its content type and its final URL (relative links resolve there).
+    async fn read(&self, url: Url, accept: &str) -> Result<(String, String, Url), Failure> {
+        let response = Self::answer(self.request(url).header(header::ACCEPT, accept)).await?;
         let final_url = response.url().clone();
         let content_type = response
             .headers()
@@ -165,17 +181,9 @@ impl Feed {
     ) -> Result<(), Error> {
         let mut checksum = Checksum::new(digest)
             .ok_or_else(|| refused(format!("the digest {digest} is in no known form")))?;
-        let mut response = self
-            .request(url)
-            .timeout(DOWNLOAD_TIMEOUT)
-            .send()
+        let mut response = Self::answer(self.request(url).timeout(DOWNLOAD_TIMEOUT))
             .await
-            .map_err(|error| Error::Registry(transport(WHAT, &error)))?;
-        let status = response.status();
-        if !status.is_success() {
-            let body = error_body(&mut response).await;
-            return Err(Error::Registry(status_failure(WHAT, status, &body)));
-        }
+            .map_err(Error::Registry)?;
         let too_large = || refused(format!("it is larger than {}", archive::bytes(limit)));
         if response
             .content_length()
@@ -218,17 +226,44 @@ impl Drop for StopOnDrop {
     }
 }
 
-/// Fetches the located archive into `run`, checks it and unpacks it into `<run>/source`; gives
-/// that folder and the SBOM caveats.
+/// Fetches the located archive into `run` and checks it; gives Syft's reference and the SBOM
+/// caveats. A JAR stays whole (`file:`), a POM is `<run>/source/pom.xml`, an archive is unpacked
+/// into `<run>/source`.
 pub async fn fetch(
     feed: &Feed,
     located: Located,
     digest: &str,
     run: &Path,
-) -> Result<(PathBuf, Vec<String>), Error> {
+) -> Result<(String, Vec<String>), Error> {
     let limits = Limits::PRODUCTION;
     let archive = run.join("archive");
     let source = run.join("source");
+    let folder = |source: &Path| format!("dir:{}", source.display());
+    match located.format {
+        Format::Jar => {
+            let jar = run.join(jar_name(&located.url));
+            feed.download(located.url, digest, &jar, limits.download)
+                .await?;
+            return Ok((
+                format!("file:{}", jar.display()),
+                vec![archive::NO_LOCK_FILE.to_owned()],
+            ));
+        }
+        Format::Pom => {
+            std::fs::create_dir(&source)
+                .map_err(|error| refused(format!("the folder was not created: {error}")))?;
+            feed.download(
+                located.url,
+                digest,
+                &source.join("pom.xml"),
+                limits.download,
+            )
+            .await?;
+            let caveats = archive::caveats(&source);
+            return Ok((folder(&source), caveats));
+        }
+        Format::TarGz | Format::Zip => {}
+    }
     feed.download(located.url, digest, &archive, limits.download)
         .await?;
     let stop = Arc::new(AtomicBool::new(false));
@@ -243,7 +278,26 @@ pub async fn fetch(
     // The archive is not part of the package; Syft reads only the source folder.
     let _ = std::fs::remove_file(&archive);
     let caveats = archive::caveats(&source);
-    Ok((source, caveats))
+    Ok((folder(&source), caveats))
+}
+
+/// The JAR's own file name from its URL (Syft reads it when the JAR has no `pom.properties`).
+fn jar_name(url: &Url) -> String {
+    url.path_segments()
+        .and_then(|mut segments| segments.next_back())
+        .filter(|name| name.ends_with(".jar") && path_segment(name))
+        .unwrap_or("package.jar")
+        .to_owned()
+}
+
+/// A version or name that is one URL path segment: printable ASCII, no `/`, `\`, `?`, `#` or
+/// `%`, and not `.` or `..`.
+fn path_segment(text: &str) -> bool {
+    !matches!(text, "" | "." | "..")
+        && text.len() <= 255
+        && text.bytes().all(|byte| {
+            byte.is_ascii_graphic() && !matches!(byte, b'/' | b'\\' | b'?' | b'#' | b'%')
+        })
 }
 
 /// An archive refusal, cut as a stored failure message is (an entry path can be of any length).

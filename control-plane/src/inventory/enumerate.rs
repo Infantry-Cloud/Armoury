@@ -15,7 +15,12 @@ use riverqueue::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::{Credentials, Error, Failure, Inventory, connector::Connector, discovery::Cursor};
+use super::{
+    Credentials, Error, Failure, Inventory,
+    connector::{Connector, Item},
+    discovery::Cursor,
+    packages::Known,
+};
 use record::{After, Run, Written};
 
 /// The River queue of the inventory jobs.
@@ -112,7 +117,7 @@ impl Enumerator {
                 let repository = page.repositories.get(index);
                 let images = match repository {
                     None => Vec::new(),
-                    Some(name) => match connector.items(name, page.listed).await {
+                    Some(name) => match items(pool, &connector, id, name, page.listed).await? {
                         Ok(Some(items)) => items,
                         // A listed name is reported after the last page; any other just went away.
                         Ok(None) => {
@@ -237,6 +242,23 @@ impl Worker<Enumerate> for Enumerator {
             outcome => outcome,
         }
     }
+}
+
+/// The artifacts of `name`, with the recorded versions' digests for a connector that measures;
+/// the outer Err is Armoury's own (the database), the inner the source's.
+async fn items(
+    pool: &sqlx::PgPool,
+    connector: &Connector,
+    connection: Uuid,
+    name: &str,
+    listed: bool,
+) -> Result<Result<Option<Vec<Item>>, Failure>, Error> {
+    let known = if connector.measures() {
+        record::known(pool, connection, name).await?
+    } else {
+        Known::new()
+    };
+    Ok(connector.items(name, listed, &known).await)
 }
 
 /// A registry or feed failure without any secret of the connection or of its connector.

@@ -15,7 +15,7 @@ pub use limits::{Limits, bytes};
 /// A zip link's target is its content; a longer one is no path.
 const MAX_LINK: u64 = 4096;
 /// Lock files that pin a package's dependency versions, in its root folder.
-const LOCK_FILES: [&str; 8] = [
+const LOCK_FILES: [&str; 10] = [
     "package-lock.json",
     "npm-shrinkwrap.json",
     "yarn.lock",
@@ -24,15 +24,19 @@ const LOCK_FILES: [&str; 8] = [
     "Pipfile.lock",
     "uv.lock",
     "pdm.lock",
+    "Cargo.lock",
+    "go.mod",
 ];
 /// The caveat of an SBOM whose dependency versions are not exact.
 pub const NO_LOCK_FILE: &str = "no_lock_file";
 
-/// How an archive is packed.
+/// How an archive is packed; a JAR (SBOM'd whole) and a POM are not unpacked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
     TarGz,
     Zip,
+    Jar,
+    Pom,
 }
 
 /// A feed checksum (`sha512:`, `sha1:` or `sha256:` and hex) and the hash that checks it.
@@ -75,6 +79,10 @@ pub fn unpack(
     limits: &Limits,
     stop: &AtomicBool,
 ) -> Result<(), String> {
+    let refused = |format: Format| Err(format!("a {format:?} file is not unpacked"));
+    if matches!(format, Format::Jar | Format::Pom) {
+        return refused(format);
+    }
     let open = || File::open(archive).map_err(|error| format!("the archive did not open: {error}"));
     if format == Format::TarGz {
         declared(open()?, limits, stop)?;
@@ -101,6 +109,7 @@ pub fn unpack(
                 }
             }
         }
+        Format::Jar | Format::Pom => return refused(format),
         Format::Zip => {
             let mut zip = zip::ZipArchive::new(file).map_err(unreadable)?;
             if zip.len() > limits.entries {
@@ -129,14 +138,18 @@ pub fn unpack(
     Ok(())
 }
 
-/// The unpacked root: the archive's one top folder (npm `package/`, an sdist's), else the folder.
+/// The unpacked root: the end of the archive's chain of single top folders (npm `package/`, an
+/// sdist's, a Go zip's `<host>/<path>@<version>/`), else the folder.
 pub fn package_root(source: &Path) -> PathBuf {
-    let entries: Vec<_> = std::fs::read_dir(source)
-        .map(|entries| entries.flatten().collect())
-        .unwrap_or_default();
-    match entries.as_slice() {
-        [only] if only.file_type().is_ok_and(|kind| kind.is_dir()) => only.path(),
-        _ => source.to_owned(),
+    let mut root = source.to_owned();
+    loop {
+        let entries: Vec<_> = std::fs::read_dir(&root)
+            .map(|entries| entries.flatten().collect())
+            .unwrap_or_default();
+        match entries.as_slice() {
+            [only] if only.file_type().is_ok_and(|kind| kind.is_dir()) => root = only.path(),
+            _ => return root,
+        }
     }
 }
 

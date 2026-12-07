@@ -62,8 +62,8 @@ fn lock(state: &Mutex<Feed>) -> MutexGuard<'_, Feed> {
 }
 
 /// Serves `router` on `listener` from its own thread: the tests' blocking HTTP calls would stall a
-/// stub on their own runtime.
-fn serve(listener: TcpListener, router: Router) -> TestResult {
+/// stub on their own runtime. `file_feed.rs` serves with it too.
+pub fn serve(listener: TcpListener, router: Router) -> TestResult {
     listener.set_nonblocking(true)?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()

@@ -85,16 +85,17 @@ pub fn syft_call(
     (args, env)
 }
 
-/// The one Syft call of every unpacked package: the JavaScript cataloger added, since Syft's
-/// directory defaults find nothing in an npm tarball; no credential reaches Syft.
+/// The one Syft call of every package (`reference` is `dir:<folder>` or `file:<jar>`): the
+/// JavaScript cataloger added, since Syft's directory defaults find nothing in an npm tarball; no
+/// credential reaches Syft.
 pub fn package_call(
-    source: &Path,
+    reference: &str,
     name: &str,
     version: &str,
     workdir: &Path,
 ) -> (Vec<String>, Vec<(String, String)>) {
     let args = [
-        &format!("dir:{}", source.display()),
+        reference,
         "-o",
         "syft-json",
         "--select-catalogers",

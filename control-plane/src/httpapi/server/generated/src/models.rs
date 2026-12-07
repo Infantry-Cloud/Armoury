@@ -1024,7 +1024,7 @@ pub struct ConnectionInput {
     #[serde(skip_serializing_if="Option::is_none")]
     pub kind: Option<models::ConnectionKind>,
 
-    /// The registry URL (http or https); Artifact Registry and Docker Hub include the repository or namespace path. A feed: npm the registry URL, PyPI the simple index URL (pip `index-url`); both may have a path. There is no default.
+    /// The registry URL (http or https); Artifact Registry and Docker Hub include the repository or namespace path. A feed: npm the registry URL, PyPI the simple index URL (pip `index-url`), Maven the repository root, Cargo the sparse index root (its `config.json`), Go the `GOPROXY` root; each may have a path. There is no default.
     #[serde(rename = "url")]
     #[validate(
             length(max = 2048),
@@ -1040,7 +1040,7 @@ pub struct ConnectionInput {
           #[validate(nested)]
     pub discovery_mode: models::DiscoveryMode,
 
-    /// Repository list mode only; a name, or a prefix that ends with `/`. A feed's package filter (1 to 1000 entries): npm a package name or a scope `@team/`; PyPI a project name.
+    /// Repository list mode only; a name, or a prefix that ends with `/`. A feed's package filter (1 to 1000 entries): npm a package name or a scope `@team/`; PyPI a project name; Maven `groupId:artifactId`, or a `groupId` for every artifact the repository lists in that group; Cargo a crate name (stored lower case); Go one module path (no prefix).
     #[serde(rename = "repositories")]
     #[validate(
             length(max = 1000),
@@ -1203,7 +1203,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ConnectionIn
 
 
 
-/// What the connection reads: a container `registry`, or an `npm` or `pypi` package feed. It never changes after the first save.
+/// What the connection reads: a container `registry`, or an `npm`, `pypi`, `maven`, `cargo` or `go` package feed. It never changes after the first save.
 /// Enumeration of values.
 /// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
 /// which helps with FFI.
@@ -1218,6 +1218,12 @@ pub enum ConnectionKind {
     Npm,
     #[serde(rename = "pypi")]
     Pypi,
+    #[serde(rename = "maven")]
+    Maven,
+    #[serde(rename = "cargo")]
+    Cargo,
+    #[serde(rename = "go")]
+    Go,
 }
 
 impl validator::Validate for ConnectionKind
@@ -1233,6 +1239,9 @@ impl std::fmt::Display for ConnectionKind {
             ConnectionKind::Registry => write!(f, "registry"),
             ConnectionKind::Npm => write!(f, "npm"),
             ConnectionKind::Pypi => write!(f, "pypi"),
+            ConnectionKind::Maven => write!(f, "maven"),
+            ConnectionKind::Cargo => write!(f, "cargo"),
+            ConnectionKind::Go => write!(f, "go"),
         }
     }
 }
@@ -1245,6 +1254,9 @@ impl std::str::FromStr for ConnectionKind {
             "registry" => std::result::Result::Ok(ConnectionKind::Registry),
             "npm" => std::result::Result::Ok(ConnectionKind::Npm),
             "pypi" => std::result::Result::Ok(ConnectionKind::Pypi),
+            "maven" => std::result::Result::Ok(ConnectionKind::Maven),
+            "cargo" => std::result::Result::Ok(ConnectionKind::Cargo),
+            "go" => std::result::Result::Ok(ConnectionKind::Go),
             _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
         }
     }

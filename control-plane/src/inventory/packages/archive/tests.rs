@@ -174,9 +174,36 @@ fn a_lock_file_drops_the_caveat() {
     assert_eq!(result, Ok(()));
     assert!(caveats(&folder.path().join("source")).is_empty());
     // A lock file deeper down pins nothing of the package itself.
-    let nested = tar_gz(&[("package/test/yarn.lock", "")], &[]);
+    let nested = tar_gz(
+        &[
+            ("package/package.json", "{}"),
+            ("package/test/yarn.lock", ""),
+        ],
+        &[],
+    );
     let (_, folder) = unpacked(&nested, Format::TarGz);
     assert_eq!(caveats(&folder.path().join("source")), [NO_LOCK_FILE]);
+    // A Go zip's root is the end of `<host>/<path>@<version>/`; `go.mod` and `Cargo.lock` count.
+    let module = zip_of(
+        &[
+            ("example.com/app@v1.0.0/go.mod", "module example.com/app\n"),
+            ("example.com/app@v1.0.0/main.go", ""),
+        ],
+        &[],
+    );
+    let (result, folder) = unpacked(&module, Format::Zip);
+    assert_eq!(result, Ok(()));
+    let source = folder.path().join("source");
+    assert_eq!(package_root(&source), source.join("example.com/app@v1.0.0"));
+    assert!(caveats(&source).is_empty());
+    let krate = tar_gz(
+        &[("app-1.0.0/Cargo.toml", ""), ("app-1.0.0/Cargo.lock", "")],
+        &[],
+    );
+    let (_, folder) = unpacked(&krate, Format::TarGz);
+    assert!(caveats(&folder.path().join("source")).is_empty());
+    let (result, _) = unpacked(&krate, Format::Jar);
+    assert!(result.is_err(), "a JAR is never unpacked");
 }
 
 /// An anonymous npm feed at `base`.
@@ -214,9 +241,15 @@ async fn a_wrong_checksum_is_refused() {
     feed.download(url.clone(), &format!("sha1:{sha1}"), &into, limit)
         .await
         .unwrap();
+    // Cargo's `cksum` and a measured Go zip are sha256.
+    let sha256 = hex_digest(&aws_lc_rs::digest::SHA256, &body);
+    feed.download(url.clone(), &format!("sha256:{sha256}"), &into, limit)
+        .await
+        .unwrap();
     for wrong in [
         format!("sha512:{}", "0".repeat(128)),
         format!("sha1:{}", "0".repeat(40)),
+        format!("sha256:{}", "0".repeat(64)),
     ] {
         match feed.download(url.clone(), &wrong, &into, limit).await {
             Err(Error::Archive(refusal)) => {

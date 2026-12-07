@@ -20,8 +20,8 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
                            job, its stored SBOM, package index and ledger entry (Story 2.3);
                            reenumerate.rs: the periodic re-enumeration; enumerate/removal.rs: digests
                            no longer present (Story 2.5); connector.rs: the connector collection (registry,
-                           npm, PyPI) that enumeration and the SBOM job use; packages/: the npm and PyPI feeds,
-                           archive checksum and safe unpack (Story 2.6)
+                           npm, PyPI, Maven, Cargo, Go) that enumeration and the SBOM job use; packages/: the
+                           feeds, archive checksum and safe unpack (Story 2.6), measured digests (Story 2.7)
   src/feeds/               the Grype DB: fetched at a connected start into `<feeds-dir>/grype/<version>/`,
                            recorded once per version; the current DB (Story 2.4)
   src/scan/                the scan job: Grype's one fixed call on a stored SBOM, typed findings with

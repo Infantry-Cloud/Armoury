@@ -10,6 +10,8 @@ export {
 	CONNECTION_KINDS,
 	CONNECTION_STATUSES,
 	DISCOVERY_MODES,
+	FEED_PACKAGE_HINTS,
+	FEED_URL_HINTS,
 	connections,
 	imagesFound,
 	useModeInstead,

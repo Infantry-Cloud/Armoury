@@ -238,3 +238,71 @@ fn pypi_entries_are_stored_normalised_and_once() {
         "npm names are kept as typed"
     );
 }
+
+/// The stored entries of a feed of `kind` at `url`, or the reason for a 400.
+fn feed_entries(kind: ConnectionKind, url: &str, entries: &[&str]) -> Result<Vec<String>, String> {
+    let mut body = input(url, AuthType::Basic, DiscoveryMode::RepositoryList);
+    body.kind = Some(kind);
+    body.repositories = Some(entries.iter().map(|entry| (*entry).to_owned()).collect());
+    target(&body).map(|target| target.repositories)
+}
+
+#[test]
+fn maven_entries_follow_their_rules() {
+    let url = "https://repo1.maven.org/maven2";
+    let kept = feed_entries(
+        ConnectionKind::Maven,
+        url,
+        &["org.apache.logging.log4j:log4j-core", "org.example"],
+    );
+    assert_eq!(
+        kept.unwrap(),
+        ["org.apache.logging.log4j:log4j-core", "org.example"]
+    );
+    for bad in ["org.example:", "org/example", "left-pad@1", "@team/"] {
+        assert!(
+            feed_entries(ConnectionKind::Maven, url, &[bad]).is_err(),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn cargo_entries_follow_their_rules() {
+    let url = "https://index.crates.io";
+    let kept = feed_entries(ConnectionKind::Cargo, url, &["Inflector", "time"]);
+    assert_eq!(kept.unwrap(), ["inflector", "time"], "stored lower case");
+    let twice = feed_entries(ConnectionKind::Cargo, url, &["Time", "time"]).unwrap_err();
+    assert!(twice.contains("more than once"), "{twice}");
+    for bad in ["1abc", "a.b", "@team/"] {
+        assert!(
+            feed_entries(ConnectionKind::Cargo, url, &[bad]).is_err(),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn go_entries_follow_their_rules() {
+    let url = "https://proxy.golang.org";
+    let kept = feed_entries(
+        ConnectionKind::Go,
+        url,
+        &["example.com/App", "golang.org/x/text"],
+    );
+    assert_eq!(
+        kept.unwrap(),
+        ["example.com/App", "golang.org/x/text"],
+        "kept as typed"
+    );
+    for bad in ["golang.org/x/", "text", "golang.org/x/text@v0.3.5"] {
+        assert!(
+            feed_entries(ConnectionKind::Go, url, &[bad]).is_err(),
+            "no prefix: {bad}"
+        );
+    }
+    let mut catalog = input(url, AuthType::Anonymous, DiscoveryMode::Catalog);
+    catalog.kind = Some(ConnectionKind::Go);
+    catalog.repositories = Some(vec!["golang.org/x/text".to_owned()]);
+    assert!(target(&catalog).is_err(), "repository-list mode only");
+}

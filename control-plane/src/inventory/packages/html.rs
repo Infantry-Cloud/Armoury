@@ -1,6 +1,6 @@
-//! The PEP 503 HTML project page: its anchors, read without an HTML parser dependency.
+//! HTML pages without a parser dependency: the anchors of a PEP 503 page or a directory listing.
 
-/// Each `<a href=…>text</a>` of a PEP 503 page, with `&amp;` decoded; tag and attribute names in
+/// Each `<a href=…>text</a>` of a PEP 503 page or a listing, with `&amp;` decoded; tag and attribute names in
 /// any case, values in either quote, and a `>` inside a quoted value.
 pub fn anchors(html: &str) -> Vec<(String, String)> {
     let decode = |text: &str| text.replace("&amp;", "&").trim().to_owned();

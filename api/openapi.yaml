@@ -877,13 +877,16 @@ components:
         - google
     ConnectionKind:
       description: >-
-        What the connection reads: a container `registry`, or an `npm` or `pypi` package feed. It
-        never changes after the first save.
+        What the connection reads: a container `registry`, or an `npm`, `pypi`, `maven`, `cargo` or
+        `go` package feed. It never changes after the first save.
       type: string
       enum:
         - registry
         - npm
         - pypi
+        - maven
+        - cargo
+        - go
     DiscoveryMode:
       description: >-
         How enumeration finds repositories; `provider` needs an ECR, Artifact Registry or Docker Hub
@@ -954,7 +957,8 @@ components:
           description: >-
             The registry URL (http or https); Artifact Registry and Docker Hub include the repository
             or namespace path. A feed: npm the registry URL, PyPI the simple index URL (pip
-            `index-url`); both may have a path. There is no default.
+            `index-url`), Maven the repository root, Cargo the sparse index root (its `config.json`),
+            Go the `GOPROXY` root; each may have a path. There is no default.
           type: string
           maxLength: 2048
         auth_type:
@@ -964,7 +968,9 @@ components:
         repositories:
           description: >-
             Repository list mode only; a name, or a prefix that ends with `/`. A feed's package
-            filter (1 to 1000 entries): npm a package name or a scope `@team/`; PyPI a project name.
+            filter (1 to 1000 entries): npm a package name or a scope `@team/`; PyPI a project name;
+            Maven `groupId:artifactId`, or a `groupId` for every artifact the repository lists in that
+            group; Cargo a crate name (stored lower case); Go one module path (no prefix).
           type: array
           maxItems: 1000
           items:

@@ -339,4 +339,9 @@ async fn ecr_and_google_refusals_with_400_are_unauthorized() {
         FailureCode::ProviderError,
         "another 400 stays a provider error"
     );
+    assert_eq!(
+        status_failure("the feed", StatusCode::GONE, "gone").code,
+        FailureCode::NotFound,
+        "a Go proxy's 410 is not found"
+    );
 }

@@ -31,7 +31,10 @@ export const instanceKey = ['instance'] as const;
 /** The public endpoints a new feed starts with; air-gapped mode has none (NFR4). */
 const PUBLIC_FEEDS: Record<Exclude<ConnectionKind, 'registry'>, string> = {
 	npm: 'https://registry.npmjs.org',
-	pypi: 'https://pypi.org/simple'
+	pypi: 'https://pypi.org/simple',
+	maven: 'https://repo1.maven.org/maven2',
+	cargo: 'https://index.crates.io',
+	go: 'https://proxy.golang.org'
 };
 
 /** Whether this instance is air-gapped (`GET /api/v1/instance`). */

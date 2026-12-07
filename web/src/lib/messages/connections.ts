@@ -21,15 +21,8 @@ export const connections = {
 	urlHint:
 		'For example https://registry.example.com, https://europe-docker.pkg.dev/project/repository or https://docker.io/namespace.',
 	indexUrl: 'Index URL',
-	npmUrlHint:
-		'The npm registry, or a mirror of it, for example https://nexus.example.com/repository/npm.',
-	pypiUrlHint:
-		'The simple index that pip uses as its index URL, for example https://pypi.org/simple.',
 	airGappedUrlHint: 'Air-gapped mode: enter the address of your internal mirror.',
 	packages: 'Packages',
-	npmPackagesHint:
-		'One per line: a package name, or a scope such as @team/ to take every package in it.',
-	pypiPackagesHint: 'One project name per line.',
 	authType: 'Sign-in',
 	discoveryMode: 'How to find repositories',
 	repositories: 'Repositories',
@@ -62,7 +55,31 @@ export const CONNECTION_STATUSES: Record<Schemas['ConnectionStatus'], string> = 
 export const CONNECTION_KINDS: Record<Schemas['ConnectionKind'], string> = {
 	registry: 'Container registry',
 	npm: 'npm package feed',
-	pypi: 'PyPI package feed'
+	pypi: 'PyPI package feed',
+	maven: 'Maven repository',
+	cargo: 'Cargo registry',
+	go: 'Go module proxy'
+};
+
+type FeedKind = Exclude<Schemas['ConnectionKind'], 'registry'>;
+
+/** What a feed's URL is, under the URL field. */
+export const FEED_URL_HINTS: Record<FeedKind, string> = {
+	npm: 'The npm registry, or a mirror of it, for example https://nexus.example.com/repository/npm.',
+	pypi: 'The simple index that pip uses as its index URL, for example https://pypi.org/simple.',
+	maven: 'The repository root, for example https://repo1.maven.org/maven2.',
+	cargo: 'The sparse index root, where its config.json is, for example https://index.crates.io.',
+	go: 'The module proxy that GOPROXY names, for example https://proxy.golang.org.'
+};
+
+/** What a feed's package list takes, under the list. */
+export const FEED_PACKAGE_HINTS: Record<FeedKind, string> = {
+	npm: 'One per line: a package name, or a scope such as @team/ to take every package in it.',
+	pypi: 'One project name per line.',
+	maven:
+		'One per line: groupId:artifactId, or a groupId alone to take everything the repository lists in that group.',
+	cargo: 'One crate name per line.',
+	go: 'One module path per line, such as golang.org/x/text; a path takes only that module.'
 };
 
 export const AUTH_TYPES: Record<Schemas['AuthType'], string> = {
@@ -84,7 +101,8 @@ export const CONNECTION_FAILURES: Record<Schemas['FailureCode'], string> = {
 		'Armoury cannot reach the registry or feed. Check the URL, and in air-gapped mode that the egress policy admits it.',
 	unauthorized:
 		'The registry or feed refused the credentials. Check them, and that they may read the repositories or packages.',
-	no_catalog: 'The registry does not list its repositories, or the feed cannot search a scope.',
+	no_catalog:
+		'The registry does not list its repositories, or the feed cannot search a scope or list a group.',
 	not_found: 'The registry or feed has no such repository or package.',
 	provider_error: 'The registry, feed or provider answered with an error. Armoury tries again.',
 	credentials_unreadable:

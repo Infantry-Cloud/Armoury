@@ -21,12 +21,17 @@ pub fn pinned_syft() -> TestResult<String> {
 
 /// The real Syft binary on `PATH` (not a mise shim, which needs an environment Syft never gets).
 pub fn syft_binary() -> TestResult<PathBuf> {
+    real_binary("syft")
+}
+
+/// The real `program` on `PATH`, as `syft_binary` finds Syft (Grype too, Story 2.7).
+pub fn real_binary(program: &str) -> TestResult<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     std::env::split_paths(&path)
-        .map(|folder| folder.join("syft"))
+        .map(|folder| folder.join(program))
         .filter_map(|candidate| candidate.canonicalize().ok())
-        .find(|real| real.file_name().is_some_and(|name| name == "syft"))
-        .ok_or_else(|| "no Syft binary on PATH; run `mise install`".into())
+        .find(|real| real.file_name().is_some_and(|name| name == program))
+        .ok_or_else(|| format!("no {program} binary on PATH; run `mise install`").into())
 }
 
 /// An executable script that stands in for Syft; `replace` changes what it does.

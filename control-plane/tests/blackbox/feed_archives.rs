@@ -1,5 +1,6 @@
-//! Real, minimal package archives for the feed stub: an npm tarball, a PyPI wheel and an sdist,
-//! each with the metadata Syft reads, and their feed checksums.
+//! Real, minimal package archives for the feed stubs: an npm tarball, a PyPI wheel and an sdist, a
+//! Maven JAR and POM, a `.crate` and a Go module zip, each with the metadata Syft reads, and their
+//! feed checksums.
 
 use std::io::Write;
 
@@ -21,7 +22,7 @@ pub fn tar_gz(files: &[(String, String)]) -> TestResult<Vec<u8>> {
     Ok(builder.into_inner()?.finish()?)
 }
 
-fn zip_of(files: &[(String, String)]) -> TestResult<Vec<u8>> {
+pub fn zip_of(files: &[(String, String)]) -> TestResult<Vec<u8>> {
     let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     let options = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated);
@@ -88,6 +89,79 @@ pub fn sdist(project: &str, version: &str) -> TestResult<(String, Vec<u8>)> {
         ),
     ];
     Ok((format!("{root}.tar.gz"), tar_gz(&files)?))
+}
+
+/// A Maven JAR with its manifest and `pom.properties`, as Maven builds it.
+pub fn jar(group: &str, artifact: &str, version: &str) -> TestResult<Vec<u8>> {
+    zip_of(&[
+        (
+            "META-INF/MANIFEST.MF".to_owned(),
+            format!("Manifest-Version: 1.0\nImplementation-Version: {version}\n"),
+        ),
+        (
+            format!("META-INF/maven/{group}/{artifact}/pom.properties"),
+            format!("groupId={group}\nartifactId={artifact}\nversion={version}\n"),
+        ),
+    ])
+}
+
+/// A POM-only version's `pom.xml` (a BOM).
+pub fn pom(group: &str, artifact: &str, version: &str) -> Vec<u8> {
+    format!(
+        "<?xml version=\"1.0\"?>\n<project xmlns=\"http://maven.apache.org/POM/4.0.0\"><modelVersion>4.0.0</modelVersion>\
+         <groupId>{group}</groupId><artifactId>{artifact}</artifactId><version>{version}</version>\
+         <packaging>pom</packaging></project>\n"
+    )
+    .into_bytes()
+}
+
+/// A `.crate` (`<name>-<version>/Cargo.toml`), with a `Cargo.lock` of the crate and `locked`
+/// crates.io dependencies when `locked` is Some.
+pub fn crate_file(
+    name: &str,
+    version: &str,
+    locked: Option<&[(&str, &str)]>,
+) -> TestResult<Vec<u8>> {
+    let root = format!("{name}-{version}");
+    let mut files = vec![(
+        format!("{root}/Cargo.toml"),
+        format!("[package]\nname = \"{name}\"\nversion = \"{version}\"\n"),
+    )];
+    if let Some(locked) = locked {
+        let mut lock =
+            format!("version = 3\n\n[[package]]\nname = \"{name}\"\nversion = \"{version}\"\n");
+        for (dependency, pinned) in locked {
+            lock.push_str(&format!(
+                "\n[[package]]\nname = \"{dependency}\"\nversion = \"{pinned}\"\n\
+                 source = \"registry+https://github.com/rust-lang/crates.io-index\"\n"
+            ));
+        }
+        files.push((format!("{root}/Cargo.lock"), lock));
+    }
+    tar_gz(&files)
+}
+
+/// A Go module zip (`<module>@<version>/go.mod` and `main.go`) that requires `requires`.
+pub fn go_zip(module: &str, version: &str, requires: &[(&str, &str)]) -> TestResult<Vec<u8>> {
+    let root = format!("{module}@{version}");
+    let mut go_mod = format!("module {module}\n\ngo 1.16\n");
+    for (path, pinned) in requires {
+        go_mod.push_str(&format!("\nrequire {path} {pinned}\n"));
+    }
+    zip_of(&[
+        (format!("{root}/go.mod"), go_mod),
+        (
+            format!("{root}/main.go"),
+            "package main\n\nfunc main() {}\n".to_owned(),
+        ),
+    ])
+}
+
+pub fn sha1_hex(bytes: &[u8]) -> String {
+    hex::encode(aws_lc_rs::digest::digest(
+        &aws_lc_rs::digest::SHA1_FOR_LEGACY_USE_ONLY,
+        bytes,
+    ))
 }
 
 pub fn sha512_hex(bytes: &[u8]) -> String {

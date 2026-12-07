@@ -522,6 +522,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 2.4 Build, 2026-12-06): no listed parser changed. The scan test helpers (fake Grype, waits, rescan) have one home (`tests/blackbox/scan.rs`), and the Syft and Grype run folders and the stderr clean-up have one (`src/tools/folder.rs`).
 - Progress (Story 2.5 Build, 2026-12-06): no listed parser changed. `tests/blackbox/registry_stub.rs` gained `untag` and `remove_repository` and keeps its own request parser (405 lines, above the 300-line warning); the onboarding waits have one home (`tests/blackbox/onboarding.rs`).
 - Progress (Story 2.6 Build, 2026-12-06): no listed parser changed, and no new one was written: the feed stub (`tests/blackbox/feed_stub.rs`) is an axum router on its own thread and runtime, since the black-box tests make blocking HTTP calls; its archives are in `feed_archives.rs` and the feed test setup in `tests/blackbox/feeds.rs`.
+- Progress (Story 2.7, Build, 2026-12-07): the file feed stub (`tests/blackbox/file_feed.rs`) serves with `feed_stub.rs::serve` instead of a copy, and the feed test helpers `artifact` and `sbom_of` moved from `tests/feeds.rs` to `tests/blackbox/feeds.rs` at their second user. `real_binary` finds Syft and Grype with one function.
 
 ## DW-60: Six hand-written files between 400 and 500 lines
 
@@ -837,10 +838,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-95: Package feeds that need a bearer token cannot be connected
 
 - Status: open
-- Owner: Story 2.7 (package feed connections: Maven, Cargo and Go modules)
+- Owner: `control-plane/src/inventory/packages/mod.rs` (the next change to feed auth)
 - Source: Story 2.6, plan (2026-12-06), Decisions
 - Severity: medium
 - Detail: A feed connection takes `anonymous` or `basic` only (`inventory/packages/mod.rs::check`). npmjs.com private packages and GitHub Packages (npm) ask for a bearer token (`Authorization: Bearer`, `_authToken`), so they cannot be connected yet; a mirror that accepts Basic (Nexus, Artifactory, Verdaccio) can. Add a `token` auth type with the same origin rule (credentials only to the connection URL's origin) and redaction.
+- Progress (Story 2.7, Build, 2026-12-07): not in scope (spec Decisions: the 2.7 ACs ask for the npm/PyPI auth set); the owner moved from Story 2.7 to `inventory/packages/mod.rs`. Also needs a token: a Cargo sparse registry whose `config.json` has `"auth-required": true` (crates.io alternatives such as Cloudsmith, Artifactory, Kellnr) sends `Authorization: <token>` without a scheme, so it answers `unauthorized` to Basic.
 
 ## DW-96: An sdist-only PyPI version without `egg-info` gets an SBOM with no package
 
@@ -849,6 +851,8 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.6, Build (2026-12-06)
 - Severity: low
 - Detail: Syft 1.57.2 reads a Python sdist's `<name>.egg-info/PKG-INFO` (setuptools) but not the root `PKG-INFO` alone (observed with `dir:` on an unpacked sdist: 0 packages; with `egg-info`: `pkg:pypi/six@1.15.0`). A version published only as an sdist by flit, hatch or poetry therefore gets a `done` SBOM with no package and no finding. Wheels, which PyPI prefers and the connector chooses first, are unaffected. Settle: show a zero-package package SBOM as a coverage gap, or add a caveat.
+- Progress (Story 2.7, Build, 2026-12-07): the same holds for a `.crate` without `Cargo.lock` (most library crates, for example `time-0.1.43.crate`): 0 packages, caveat `no_lock_file` (`tests/feed_kinds.rs::cargo_versions_are_fetched_checked_and_scanned` asserts it). A Go module zip lists its `go.mod` requirements but not the module's own version.
+- Progress (Story 2.7, Build review, 2026-12-07): two lock-file caveat limits. `go.mod` counts as a lock file (spec), but a module with a `go` directive below 1.17 does not list its indirect requirements, so its SBOM misses them without the `no_lock_file` caveat. `archive::LOCK_FILES` is one list for all ecosystems, so a PyPI sdist built by maturin (a `Cargo.lock` in its root) loses the caveat although its Python requirements are not pinned. Settle with the caveat rule: keep the caveat for `go` below 1.17, and check only the ecosystem's own lock files.
 
 ## DW-97: npm scope paging over search may miss reordered names
 
@@ -866,3 +870,21 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: medium
 - Detail: CI run 47726001814 (`d1f4b9d508d0`), job `cluster` 146324327874, failed 2 of 112 `check:test-db` tests: `onboarding::a_pushed_image_is_found_sbomd_and_scanned_without_a_trigger` ("fewer than 3 more inventory.enumerate jobs within 60s", 240.6 s) and `scan_feeds::a_start_enqueues_one_scan_for_an_sbom_without_one` (`tests/scan_feeds.rs:175`: no "scans enqueued" line within the 5 s of `logged_line`; the server log shows 1.0 to 1.6 s River statements, 2.1 to 2.3 s pool acquires and "River leader election timed out" in its first 5 s). The whole run was slow: the test step took 1521 s (78 slow tests) against 848 s (42 slow) in run 47700674848 for 104 tests; most tests that the story did not change took 1.5 to 2.5 times longer. The `e2e` (32 min, was 19) and `codeql` (25 min, was 18) jobs ran at the same time with a cold Cargo cache (new crates), and the test build itself took 8.5 min (was 2.5). Locally, `check:test-db` on the same commit passed 112/112 in 1083 s (104 tests took 950 to 990 s before the story), with these tests at 140 s and 87 s. Settle: give start-up log waits a bound that is measured from the server's "listening" line, or a larger fixed bound, and make the 60 s tick count wait from the first completed enumeration, without a weaker assertion.
 - Progress (Story 2.6 close, 2026-12-07): the next run, 47734025293 on `3660cc8fbfef` (a docs-only change on top), passed `cluster` with `check:test-db` 112/112 in 976 s (48 slow), so both tests pass when the runner is not loaded. The margins stay thin.
+- Progress (Story 2.7, Build, 2026-12-07): a third test has the same thin margin. A local `check:test-db` (120 tests, 98 slow, 1307 s; the story adds 9 served tests with real Syft, 1 with real Grype) failed `sbom_failures::a_failing_syft_marks_sbom_failed_and_retries`: "1 min, then 2 min: [51.707437, 119.172264]" (`tests/sbom_failures.rs:101`, bound 55 to 65 s). `tests/blackbox/sbom.rs::sbom_job_waits` measures `scheduled_at - now()`, so a late read under load shortens the first wait. The same test passed alone (58 s). Settle as above: measure the wait from the failed attempt, not from the read.
+
+## DW-99: A Maven or Go version without a measurable digest is left out with only a warning
+
+- Status: open
+- Owner: Story 2.11 (software list and detail: coverage gaps of a feed)
+- Source: Story 2.7, Build (2026-12-07)
+- Severity: low
+- Detail: `inventory/packages/{maven,go}.rs` record a version only with a digest. A Maven version with neither `.jar.sha1` nor `.pom.sha1`, a Go version whose zip answers 404 or 410, and versions not measured within the 60 s budget per package and run (`packages/measure.rs::BUDGET`; they come in the next run) are absent with a `warn` or `info` log line, not a coverage gap. Known versions keep their recorded digest (spec Decisions), so a Maven version whose `.sha1` changes after it was recorded keeps the old digest, and its next SBOM attempt fails `not_found` ("no longer has ... with this checksum") until the artifact is removed. Settle: count the left-out versions per connection and show them with the feed's status, and re-measure a known version whose SBOM fails `not_found`.
+- Progress (Story 2.7, Build review, 2026-12-07): a started measurement now finishes (bounded by the download timeout), so one slow zip no longer blocks its package; a Maven `.sha1` that holds no SHA-1 and a Go zip over the 1 GiB limit now leave out the version (`warn`), not the package. More left-out cases with no coverage gap: a Go module whose `@v/list` is empty (only pseudo-versions, for example `golang.org/x/exp`) connects `ok` with 0 versions; a Maven `war`, `ear` or `aar` version is recorded by its POM, so its bundled libraries are not in its SBOM; a Go zip URL that answers 200 with a page that is no zip records the page's digest, and its SBOM then fails on every retry; a Maven or Go connection whose URL changes keeps the old feed's recorded digests (`record::known`), so a different file under the same name and version fails its SBOM with `not_found` or a checksum mismatch until the artifact is removed.
+
+## DW-100: A Cargo crate or Go module version is not itself in its SBOM, so its own vulnerabilities are not found
+
+- Status: open
+- Owner: `control-plane/src/inventory/sbom/` (the package SBOM), for Daniel's decision at the Epic 2 end
+- Source: Story 2.7, Build review (2026-12-07)
+- Severity: high
+- Detail: Syft 1.57.2 lists a `.crate`'s own crate without a purl (from `Cargo.lock`) or not at all (no `Cargo.lock`: 0 packages), and a Go module zip's own module with version `UNKNOWN` (spec Design Notes). Grype then cannot match the published version itself: a feed that publishes `time 0.1.43` (CVE-2020-26235) or `golang.org/x/text v0.3.5` (CVE-2021-38561) gets no finding on that artifact. Only the dependencies are matched: `tests/feed_findings.rs` seeds `app 1.0.0` whose `Cargo.lock` pins `time 0.1.43`, and `example.com/app` that requires `x/text v0.3.5`. npm, PyPI and Maven find the package itself. Settle: add the artifact's own package (`pkg:cargo/<name>@<version>`, `pkg:golang/<module>@<version>`) to its package SBOM, or record that the feed's own versions are not matched, through Correct Course (the AC says "SBOM'd by Syft as in Story 2.6").

@@ -1,5 +1,5 @@
-//! The connector collection: one opened connection of any kind (registry, npm, PyPI), so
-//! enumeration and the SBOM job never branch on the ecosystem themselves.
+//! The connector collection: one opened connection of any kind (registry, npm, PyPI, Maven, Cargo,
+//! Go), so enumeration and the SBOM job never branch on the ecosystem themselves.
 
 use std::path::Path;
 
@@ -8,7 +8,7 @@ use armoury_httpapi::models::{ConnectionKind, ConnectionTestResult, FailureCode}
 use super::{
     Credentials, Error, Failure, Target,
     discovery::{Cursor, Page, Session},
-    packages::{self, Feed, Npm, Pypi},
+    packages::{self, Cargo, Feed, Go, Known, Maven, Npm, Pypi},
     providers::Endpoints,
     sbom::syft::{package_call, platform, syft_call},
 };
@@ -48,6 +48,9 @@ pub enum Connector {
     Registry(Box<Session>),
     Npm(Npm),
     Pypi(Pypi),
+    Maven(Maven),
+    Cargo(Cargo),
+    Go(Go),
 }
 
 impl Connector {
@@ -63,6 +66,9 @@ impl Connector {
             )),
             ConnectionKind::Npm => Self::Npm(Npm::new(feed())),
             ConnectionKind::Pypi => Self::Pypi(Pypi::new(feed())),
+            ConnectionKind::Maven => Self::Maven(Maven::new(feed())),
+            ConnectionKind::Cargo => Self::Cargo(Cargo::new(feed())),
+            ConnectionKind::Go => Self::Go(Go::new(feed())),
         })
     }
 
@@ -72,6 +78,9 @@ impl Connector {
             Self::Registry(session) => session.secrets(),
             Self::Npm(npm) => npm.feed().secrets(),
             Self::Pypi(pypi) => pypi.feed().secrets(),
+            Self::Maven(maven) => maven.feed().secrets(),
+            Self::Cargo(cargo) => cargo.feed().secrets(),
+            Self::Go(go) => go.feed().secrets(),
         }
     }
 
@@ -87,7 +96,15 @@ impl Connector {
             },
             Self::Npm(_) => package("npm"),
             Self::Pypi(_) => package("pypi"),
+            Self::Maven(_) => package("maven"),
+            Self::Cargo(_) => package("cargo"),
+            Self::Go(_) => package("go"),
         }
+    }
+
+    /// Whether `items` measures new versions, so enumeration passes the recorded ones (`Known`).
+    pub fn measures(&self) -> bool {
+        matches!(self, Self::Maven(_) | Self::Go(_))
     }
 
     /// "Test connection": reach and authenticate, then check what the filter or mode needs.
@@ -96,6 +113,9 @@ impl Connector {
             Self::Registry(session) => return session.test(target).await,
             Self::Npm(npm) => npm.test(&target.repositories).await,
             Self::Pypi(pypi) => pypi.test(&target.repositories).await,
+            Self::Maven(maven) => maven.test(&target.repositories).await,
+            Self::Cargo(cargo) => cargo.test(&target.repositories).await,
+            Self::Go(go) => go.test(&target.repositories).await,
         };
         let mut result = ConnectionTestResult::new(outcome.is_ok(), false);
         if let Err(failure) = outcome {
@@ -111,12 +131,21 @@ impl Connector {
             Self::Registry(session) => session.next_page(target, cursor).await,
             Self::Npm(npm) => npm.next_page(&target.repositories, cursor).await,
             Self::Pypi(_) => Ok(Pypi::next_page(&target.repositories, cursor)),
+            Self::Maven(maven) => maven.next_page(&target.repositories, cursor).await,
+            Self::Cargo(_) => Ok(Cargo::next_page(&target.repositories, cursor)),
+            Self::Go(_) => Ok(Go::next_page(&target.repositories, cursor)),
         }
     }
 
     /// The artifacts of `name`; None when the source does not have it (a `listed` name the
     /// registry refuses counts too: GHCR answers 401, not 404, for a name it does not have).
-    pub async fn items(&self, name: &str, listed: bool) -> Result<Option<Vec<Item>>, Failure> {
+    /// `known` holds the recorded versions' digests when the connector `measures`.
+    pub async fn items(
+        &self,
+        name: &str,
+        listed: bool,
+        known: &Known,
+    ) -> Result<Option<Vec<Item>>, Failure> {
         match self {
             Self::Registry(session) => match session.images(name).await {
                 Ok(images) => Ok(Some(
@@ -139,6 +168,9 @@ impl Connector {
             },
             Self::Npm(npm) => npm.items(name).await,
             Self::Pypi(pypi) => pypi.items(name).await,
+            Self::Maven(maven) => maven.items(name, known).await,
+            Self::Cargo(cargo) => cargo.items(name).await,
+            Self::Go(go) => go.items(name, known).await,
         }
     }
 
@@ -146,7 +178,9 @@ impl Connector {
     pub fn missing(&self, names: &[String]) -> Failure {
         let (source, what) = match self {
             Self::Registry(_) => ("registry", "repository"),
-            Self::Npm(_) | Self::Pypi(_) => ("feed", "package"),
+            Self::Npm(_) | Self::Pypi(_) | Self::Maven(_) | Self::Cargo(_) | Self::Go(_) => {
+                ("feed", "package")
+            }
         };
         Failure::new(
             FailureCode::NotFound,
@@ -158,7 +192,7 @@ impl Connector {
     }
 
     /// Syft's input for `subject` in the run folder `run`: an image is pulled by Syft, a package
-    /// archive is fetched, checked and unpacked here first.
+    /// archive is fetched and checked here first (and unpacked, except a JAR or POM).
     pub async fn syft_input(&self, subject: &Subject<'_>, run: &Path) -> Result<SyftInput, Error> {
         let secrets = self.secrets();
         let refused = |failure: Failure| Error::Registry(failure.redacted(&secrets));
@@ -195,15 +229,33 @@ impl Connector {
                 let located = pypi.locate(subject.repository, subject.digest).await;
                 (pypi.feed(), located.map_err(refused)?)
             }
+            Self::Maven(maven) => {
+                let version = subject.version.unwrap_or_default();
+                let located = maven
+                    .locate(subject.repository, version, subject.digest)
+                    .await;
+                (maven.feed(), located.map_err(refused)?)
+            }
+            Self::Cargo(cargo) => {
+                let version = subject.version.unwrap_or_default();
+                let located = cargo
+                    .locate(subject.repository, version, subject.digest)
+                    .await;
+                (cargo.feed(), located.map_err(refused)?)
+            }
+            Self::Go(go) => {
+                let version = subject.version.unwrap_or_default();
+                (go.feed(), go.locate(subject.repository, version))
+            }
         };
-        let (source, caveats) = packages::fetch(feed, located, subject.digest, run)
+        let (reference, caveats) = packages::fetch(feed, located, subject.digest, run)
             .await
             .map_err(|error| match error {
                 Error::Registry(failure) => refused(failure),
                 other => other,
             })?;
         let version = subject.version.unwrap_or_default();
-        let (args, env) = package_call(&source, subject.repository, version, run);
+        let (args, env) = package_call(&reference, subject.repository, version, run);
         Ok(SyftInput {
             args,
             env,

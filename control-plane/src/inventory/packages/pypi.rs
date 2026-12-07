@@ -1,15 +1,13 @@
 //! PyPI feeds: project names, the simple index page per project (PEP 691 JSON, else PEP 503 HTML)
 //! and the one file per version: the first wheel by file name, else the first sdist.
 
-mod html;
-
 use std::collections::BTreeMap;
 
 use armoury_httpapi::models::FailureCode;
 use reqwest::Url;
 use serde::Deserialize;
 
-use super::{Feed, Located, archive::Format, invalid, name_page};
+use super::{Feed, Located, archive::Format, html, invalid, name_page};
 use crate::inventory::{
     Failure,
     connector::Item,

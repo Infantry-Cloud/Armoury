@@ -1,4 +1,4 @@
-//! Runs the built `armoury` binary as a black box for the acceptance tests of Stories 1.2 to 2.6.
+//! Runs the built `armoury` binary as a black box for the acceptance tests of Stories 1.2 to 2.7.
 //!
 //! The tests set only the `ARMOURY_*` variables below, so these names are the binary's configuration.
 // NOTE: each test binary uses a different part of this module.
@@ -11,6 +11,7 @@ pub mod evidence;
 pub mod feed_archives;
 pub mod feed_stub;
 pub mod feeds;
+pub mod file_feed;
 pub mod form;
 pub mod idp;
 pub mod onboarding;
