@@ -2166,7 +2166,7 @@
         "story:2:2.8"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "49a0b504-599d-4794-8b82-1b36b26cf57c",
@@ -11638,6 +11638,132 @@
         "record": "_bmad-output/implementation-artifacts/spec-2-8-oci-artifacts-beyond-container-images.md#closure-2026-12-07",
         "lifecycle": "_bmad/custom/story-lifecycle.md"
       }
+    },
+    {
+      "key": "task:story:2:2.9:t1",
+      "kind": "task",
+      "title": "Task T1: Posture contract and the provenance contract test",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-9-home-summary-checking-coverage-and-freshness.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:2:2.9",
+      "after": [],
+      "done_when": "Story 2.9 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "cb771067-10ab-4a5b-9be3-bc1921f39d6a",
+        "identifier": "INF-253",
+        "url": "https://linear.app/infantry-cloud/issue/INF-253/task-t1-posture-contract-and-the-provenance-contract-test"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.9:t2",
+      "kind": "task",
+      "title": "Task T2: Posture capability: counts, gaps, freshness and sources",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-9-home-summary-checking-coverage-and-freshness.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:2:2.9",
+      "after": [],
+      "done_when": "Story 2.9 AC-1, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "a18f527d-6f8a-4cfd-88cf-29a0e58199f0",
+        "identifier": "INF-254",
+        "url": "https://linear.app/infantry-cloud/issue/INF-254/task-t2-posture-capability-counts-gaps-freshness-and-sources"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.9:t3",
+      "kind": "task",
+      "title": "Task T3: Served test of the posture answer",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-9-home-summary-checking-coverage-and-freshness.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:2:2.9",
+      "after": [],
+      "done_when": "Story 2.9 AC-1, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "e5c6140b-ea1a-49cb-b3e7-5be09ca2925b",
+        "identifier": "INF-255",
+        "url": "https://linear.app/infantry-cloud/issue/INF-255/task-t3-served-test-of-the-posture-answer"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.9:t4",
+      "kind": "task",
+      "title": "Task T4: Posture words, Checking band, gap row and freshness strip",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-9-home-summary-checking-coverage-and-freshness.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:2:2.9",
+      "after": [],
+      "done_when": "Story 2.9 AC-2, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "d2f93943-e905-47e2-9662-959e4aa1c117",
+        "identifier": "INF-256",
+        "url": "https://linear.app/infantry-cloud/issue/INF-256/task-t4-posture-words-checking-band-gap-row-and-freshness-strip"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.9:t5",
+      "kind": "task",
+      "title": "Task T5: Home and Software show the posture; surfaces test split",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-9-home-summary-checking-coverage-and-freshness.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:2:2.9",
+      "after": [],
+      "done_when": "Story 2.9 AC-2, AC-3, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "e6fe8b2a-5b01-4864-9bfb-921e2b07c4f5",
+        "identifier": "INF-257",
+        "url": "https://linear.app/infantry-cloud/issue/INF-257/task-t5-home-and-software-show-the-posture-surfaces-test-split"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.9:t6",
+      "kind": "task",
+      "title": "Task T6: Lime count with the palette, O18 record, layout docs and deferred-work ledger",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-9-home-summary-checking-coverage-and-freshness.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:2:2.9",
+      "after": [],
+      "done_when": "Story 2.9 AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "bea1c9c8-602e-4f72-b036-51134729151e",
+        "identifier": "INF-258",
+        "url": "https://linear.app/infantry-cloud/issue/INF-258/task-t6-lime-count-with-the-palette-o18-record-layout-docs-and"
+      },
+      "milestone_key": "epic:2"
     }
   ],
   "workspace": {
