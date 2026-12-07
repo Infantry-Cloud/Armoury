@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+#MISE description="CI, ARC jobs before jdx/mise-action: put the pinned mise binary in the shared MISE_DATA_DIR by an atomic rename"
+# NOTE: mise-action copies its download across filesystems into the shared cache, so a parallel job
+# can run a half-copied binary (CI run 47826114114). A valid binary here makes the action skip that copy.
+# The pins match the `version:` of jdx/mise-action in the workflows; change them together.
+set -euo pipefail
+version="${ARMOURY_MISE_VERSION:-2026.11.8}"
+binary_sha256="${ARMOURY_MISE_SHA256:-32b6abe844efa43d37d7ac4ed21d2ec41e9479d66feb19b0db8d2c548cd6e36d}"
+url="${ARMOURY_MISE_URL:-https://github.com/jdx/mise/releases/download/v$version/mise-v$version-linux-x64.tar.gz}"
+: "${MISE_DATA_DIR:?is not set; the ARC runner sets it to the shared cache}"
+bin="$MISE_DATA_DIR/bin"
+
+sha256() {
+  if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1
+}
+
+if [ -f "$bin/mise" ] && [ "$(sha256 "$bin/mise")" = "$binary_sha256" ]; then
+  echo "mise-binary: $bin/mise is mise $version"
+  exit 0
+fi
+
+mkdir -p "$bin"
+# In the same folder as the target, so the final mv is a rename(2), never a copy.
+work="$(mktemp -d "$bin/.install.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
+curl -fsSL --retry 3 -o "$work/mise.tar.gz" "$url"
+tar -xzf "$work/mise.tar.gz" -C "$work" mise/bin/mise
+got="$(sha256 "$work/mise/bin/mise")"
+if [ "$got" != "$binary_sha256" ]; then
+  echo "mise-binary: the downloaded mise $version has sha256 $got, not $binary_sha256" >&2
+  exit 1
+fi
+chmod 755 "$work/mise/bin/mise"
+mv -f "$work/mise/bin/mise" "$bin/mise"
+echo "mise-binary: installed mise $version in $bin"
