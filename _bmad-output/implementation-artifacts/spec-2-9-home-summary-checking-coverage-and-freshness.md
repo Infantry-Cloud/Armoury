@@ -2,7 +2,8 @@
 title: 'Story 2.9: Home summary — checking, coverage and freshness'
 type: 'feature'
 created: '2026-12-07'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: '21bf6a5218661f7bb5849707db458b53406c0f33'
 route: 'dispatch'
 risk: 'normal'
 review_loop_iteration: 0
@@ -70,12 +71,12 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `api/openapi.yaml`, generated code, `mise-tasks/check/api.test.mjs` -- posture contract and the provenance contract test -- AC 1
-- [ ] T2 `control-plane/src/posture/*`, `httpapi/mod.rs`, `main.rs` -- the posture answer -- AC 1, 3, 4
-- [ ] T3 `control-plane/tests/posture.rs` -- served test of every matrix row's data -- AC 1, 3, 4
-- [ ] T4 `web/src/lib/posture/*`, `lib/messages/home.ts`, `lib/design/{CheckingBand,GapRow,FreshnessStrip}.svelte` (+ tests) -- AC 2, 3, 4
-- [ ] T5 `web/src/routes/(app)/+page.svelte`, `AcrossAllSoftware.svelte`, `software/+page.svelte`, the surfaces test split, `home.test.ts`, Connections label -- AC 2, 3, 4, 5
-- [ ] T6 `web/e2e/palette.spec.ts`, EXPERIENCE.md O18, `AGENTS.md`, `deferred-work.md` -- DW-63, O18, DW entries
+- [x] T1 `api/openapi.yaml`, generated code, `mise-tasks/check/api.test.mjs` -- posture contract and the provenance contract test -- AC 1
+- [x] T2 `control-plane/src/posture/*`, `httpapi/mod.rs`, `main.rs` -- the posture answer -- AC 1, 3, 4
+- [x] T3 `control-plane/tests/posture.rs` -- served test of every matrix row's data -- AC 1, 3, 4
+- [x] T4 `web/src/lib/posture/*`, `lib/messages/home.ts`, `lib/design/{CheckingBand,GapRow,FreshnessStrip}.svelte` (+ tests) -- AC 2, 3, 4
+- [x] T5 `web/src/routes/(app)/+page.svelte`, `AcrossAllSoftware.svelte`, `software/+page.svelte`, the surfaces test split, `home.test.ts`, Connections label -- AC 2, 3, 4, 5
+- [x] T6 `web/e2e/palette.spec.ts`, EXPERIENCE.md O18, `AGENTS.md`, `deferred-work.md` -- DW-63, O18, DW entries
 
 **Deferred work this story owns or touches:** owns DW-58 (split `surfaces.test.ts`), DW-63 (lime count with the palette), DW-92 (in-scope rule), DW-103 (unsupported gap row, Connections label). Touches DW-104 (posture counts states, not jobs), DW-89 (alerts stay with 4.9), DW-93 (`main.rs`, unchanged).
 
@@ -89,13 +90,19 @@ context:
 ## AC-to-test
 
 | AC | Planned test (`path::name`) | Level | Result |
-| 1 | `control-plane/tests/posture.rs::the_posture_counts_states_gaps_and_sources`; `posture/freshness.rs` tests; `mise-tasks/check/api.test.mjs` provenance contract | served + unit + contract | |
-| 2 | `web/src/routes/(app)/home.test.ts` (summary, last checked, band, `role="status"`, gauge, reduced motion, no spinner); `lib/posture/posture.test.ts` (estimate, percent) | unit (SSR) | |
-| 3 | `home.test.ts` gap rows (copy, links, no dismiss control) and Software; `tests/posture.rs` gap data and DW-92 | unit + served | |
-| 4 | `home.test.ts` freshness strip (amber, dot, `text-3` term, Sources link) and claim; `posture.test.ts` claim and ages | unit | |
-| 5 | `home.test.ts` empty Home (title, admin link, no illustration); one-liner code block: deferred (DW) | unit | |
+| 1 | `control-plane/tests/posture.rs::the_posture_counts_states_gaps_and_sources`; `posture/freshness.rs` tests; `mise-tasks/check/api.test.mjs` provenance contract | served + unit + contract | pass (test-db 124/124 after the review patches; posture unit 6/6; `check:test-tasks` 77/77) |
+| 2 | `web/src/routes/(app)/home.test.ts` (summary, last checked, band, `role="status"`, gauge, reduced motion, no spinner); `lib/posture/posture.test.ts` (estimate, percent, polling); `web/e2e/home.spec.ts` (polls while checking, not when idle) | unit (SSR) + e2e | pass (`check:web` 439 unit; `home.spec.ts` and `palette.spec.ts` 22/22 on dev) |
+| 3 | `home.test.ts` gap rows (copy, links, no dismiss control) and Software; `tests/posture.rs` gap data and DW-92 | unit + served | pass |
+| 4 | `home.test.ts` freshness strip (amber, dot, `text-3` term, Sources link) and claim; `posture.test.ts` claim and ages | unit | pass |
+| 5 | `home.test.ts` empty Home (title, admin link, no illustration); one-liner code block: deferred (DW) | unit | pass; one-liner deferred to DW-107 (Story 3.2) |
 
 ## Implementation Notes
+
+- `Coverage` also carries `no_database`, so the six states add up to `in_scope`; `Checking.estimate_seconds` is absent when idle or when `scan.backlog()` has no estimate or 0.
+- `provenance.sources[].at`: the latest SBOM (syft) or scan (grype), or the DB's `activated_at` (grype_db, its retrieval time); the current DB is listed with count 0 when no checked artifact used it.
+- The posture reads run in one `REPEATABLE READ, READ ONLY` transaction; `as_of` is the database `now()`.
+- `sbom_index` with no `last_success_at` anywhere is not stale (nothing read yet); the gap rows and caveats carry the failing connections.
+- `lib/design` components take app-root paths, as `Sidebar.svelte` does; `lib/design/rendered.ts` holds the HTML test helpers (third use, DW-58 split).
 
 ## Spec Change Log
 
@@ -104,7 +111,52 @@ context:
 - 2026-12-07 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"). Risk `normal` (no auth, crypto or tamper-evidence change; `flow.json` does not list 2.9), so no ATDD stage. Spec about 3,100 tokens, inside the 4,000 target.
 - 2026-12-07 -- Linear: tasks T1-T6 published as INF-253 to INF-258 under INF-39 (Todo, Epic 2 milestone); INF-39 moved to In Progress; `plan --check` exit 0 before and after.
 
+- 2026-12-07 -- Build: dev deployment (7 connections) answers `GET /api/v1/posture` with 472 in scope, 401 checked, 71 `unsupported` (ghcr.io: cosign, notary, referrers index); SQL on `armoury-postgres-age-0` gives 472 / 401 / 71 and 7 connections, and 121 artifacts without a connection that posture leaves out (DW-92). Home shows the summary, last check, gauge 84 %, the claim, the gap row and the strip; Software shows the gap row. `mise run e2e` 44 passed (with the DW-63 lime count). Gate: `mise run check` exit 0, `check:test-db` 124/124, `check:web` exit 0.
+- 2026-12-07 -- Implementation note: `Coverage` gained `no_database`, so the states add up to `in_scope` (additive to the Always list).
+- 2026-12-07 -- Process note: the implementation subagent started its own `mise run dev`, which deactivated the dev loop that Build had started ("deactivated by another 'okteto up' command"); the deployment kept serving on `localhost:8080`.
+- 2026-12-07 -- Review 1: 34 findings (triage log). Patched rows 1-3, 5-9, 11-14, 16, 18, 19, 23, 25-30, 34 (a second worker, since the first cannot be resumed). Deferred: row 4 (new DW-108), row 15 (DW-59). DW-107 raised to medium. Row 1 reads the frozen `no_database` state as "no current DB" (with a DB present the scan only waits for its snooze); row 7 follows AC 2 ("while backlog exists") over the narrower Always line; row 6 changed a unit test's expectation (an older-DB scan now has a caveat).
+- 2026-12-07 -- After the review patches: `mise run check` exit 0 (api in sync); `check:test-tasks` 77/77; `check:test-db` 124/124 (585 s, 10 slow). Dev (`localhost:8080/api/v1/readyz` 200): the served web chunk holds the patched copy ("Checking progress", "last tried"); `GET /api/v1/posture` as the admin gave 7 connections, 472 in scope, 401 checked, 71 `unsupported` (ghcr.io; cosign, notary, empty media types as the top 3), no `waiting`, both sources fresh, and the new caveat "162 artifacts were scanned with an older vulnerability database than the current one."
+- 2026-12-07 -- Build done: spec `done`, sprint status `review`. Linear: INF-39 and INF-253 to INF-258 to In Review with activity notes. Not pushed: the loop's close stage runs `mise run e2e`, pushes `develop` and closes the story.
+
 ## Review Triage Log
+
+Review 1 (2026-12-07, `anthropic/claude-fable-5-2`: Blind Hunter (BH), Edge Case Hunter (ECH), Verification Gap (VG), Acceptance Auditor (AA)) on `21bf6a52..@`. No intent gap or bad spec, so no loopback. The implementation subagent cannot be resumed, so a second worker applied the patch rows.
+
+| # | Finding (layers) | Verdict | Route and evidence |
+| 1 | With a current DB, `no_database` scans (connected scans snooze up to 1 h) still show the "no vulnerability data" gap and caveat (BH, ECH) | medium | patch: with a current DB they count as `waiting` (`posture/mod.rs`); served test before and after the DB folder exists |
+| 2 | "Failing for X" uses `last_error_at`, which each retry resets (BH, ECH) | medium | patch: "last tried <age>" (`enumerate/record.rs:228` sets `now()` on every failure) |
+| 3 | Every failure code reads "cannot reach" (BH) | low | patch: "cannot read from <host>" |
+| 4 | The `unreachable` gap counts checked software under "Not checked yet … unknown, not absent" and overlaps the state gaps (BH, ECH) | medium | defer: the frozen rule sets every gap row's heading and ending; DW-108 (Story 2.11, with UX) |
+| 5 | A failing connection with no artifacts reads "Not checked yet 0 … its 0 pieces" (ECH, VG) | low | patch: no count at 0; "cannot read from <host> yet, so what it holds is not known" |
+| 6 | Checked artifacts scanned with an older DB give no caveat (BH) | medium | patch: one caveat when a non-current `grype_db` source has a count; unit tests both ways |
+| 7 | Home stops polling during a first enumeration (connections, nothing in scope); idle ages freeze (BH, ECH) | medium | patch for the first enumeration (AC 2: "while backlog exists"); idle part rejected: the architecture polls only while work exists, and focus refetches |
+| 8 | A stale source is signalled by colour only (BH) | medium | patch: clock icon and `sr-only` "out of date" (UX-DR34 g) |
+| 9 | The progressbar has no name; `role="status"` on the whole band re-reads it each poll (BH) | low | patch: `aria-label` "Checking progress"; `role="status"` on the progress line |
+| 10 | `PostureGap.source` is optional, and the client breaks without it (BH, ECH) | false | the server sets `source` on every gap: state gaps come from at least one part, `unreachable` from its connection (`posture/mod.rs` `gaps`) |
+| 11 | On Software, rows link to Software (BH) | low | patch: `Gaps` `here` prop drops the self-link |
+| 12 | The DW-63 lime test passes vacuously (BH) | low | patch: positive control and the count on Settings → Connections (exactly 1) |
+| 13 | Home's polling wiring and the page-to-API path have no test (BH, VG, AA) | medium | patch: `web/e2e/home.spec.ts` (stubbed posture: a second request while checking, none when idle) |
+| 14 | Served test misses a done SBOM without a scan, a non-current DB, connected staleness (BH) | low | patch for the first; the other two are unit tests (`posture/tests.rs`, `freshness.rs`) |
+| 15 | Rust tests leave feeds folders behind; the lazy `Feeds` test constructor is in three places (BH) | low | defer: DW-59 progress |
+| 16 | `surfaces.homeConnected` is unused (BH, ECH, VG, AA) | low | patch: deleted |
+| 17 | `softwareFound` duplicates `pieces()` (BH) | low | reject: two per-surface catalogue files, two uses |
+| 18 | `estimateWords` gives "about 60 min left" and "about 48 h left" (BH, ECH) | low | patch: round, then pick the unit |
+| 19 | `tests/posture.rs` is 302 lines (BH, AA) | low | patch: row helpers to `tests/blackbox/posture.rs` |
+| 20 | Sprint status `in-progress` beside spec `in-review` (BH) | false | Build step 5 sets the sprint status with the spec's final status |
+| 21 | DW-92 and DW-103 resolved with residue (BH) | low | reject: DW-103's resolution names its residue; orphan rows are out of every posture count |
+| 22 | The AC 5 one-liner needs Daniel's sign-off (BH, ECH, AA) | low | reject as a code change: unattended decision; DW-107 (now medium) goes to the epic decision report |
+| 23 | A connection save or delete does not invalidate the posture query (ECH) | low | patch: also invalidate `postureKey` |
+| 24 | The contract test finds answer-bearing operations by tag only (ECH) | low | reject: the spec defines answer-bearing by those tags (Code Map) |
+| 25 | The served test never reads a positive estimate (VG, AA) | low | patch: River rows in queue `test`; `estimate_seconds` 899-901 |
+| 26 | "Up to 3 media types, most common first" tested with one type (VG) | low | patch: four types with distinct counts |
+| 27 | Removed artifacts under a failing connection not tested (VG) | low | patch |
+| 28 | `last_checked_at`, `since`, `sources[].at`, `sbom_index.as_of` asserted only as strings (VG, AA) | low | patch: each against `as_of` within 30 s, `activated_at` exactly |
+| 29 | The contract's "shared Provenance schema" branch has no failing case (VG) | low | patch: an inline `provenance` case |
+| 30 | The stale-source unit test only renders the no-DB case (AA) | low | patch: stale `sbom_index` "2 h ago" in the amber item |
+| 31 | The reduced-motion test reads `theme.css` text (AA) | low | reject: the `guards.test.ts` pattern; a browser check adds cost for one CSS rule |
+| 32 | A failed background poll keeps old numbers (AA) | low | reject: `Loaded` keeps data on a failed refetch by the Story 1.9 rule |
+| 33 | `Coverage.no_database` has no Change Log line (AA) | low | reject as a code change: Change Log line added |
+| 34 | The gap source tie-break can flip between polls (ECH) | low | patch: then by `connection_id` |
 
 ## Verification
 

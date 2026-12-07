@@ -38,7 +38,8 @@ export const connections = {
 	lastSuccess: 'Last success',
 	nextRetry: 'Next retry',
 	retryingNow: 'Retrying now',
-	imagesFound: 'Images found',
+	// NOTE: OCI artifacts such as signatures and Helm charts are not images (DW-103).
+	softwareFound: 'Software found',
 	versionsFound: 'Versions found',
 	lastError: 'Last error',
 	never: 'Never',
@@ -114,8 +115,9 @@ export const CONNECTION_FAILURES: Record<Schemas['FailureCode'], string> = {
 export const useModeInstead = (mode: Schemas['DiscoveryMode']): string =>
 	`${CONNECTION_FAILURES.no_catalog} Choose ${DISCOVERY_MODES[mode]} instead.`;
 
-/** The number of images found under a connection. */
-export const imagesFound = (count: number): string => (count === 1 ? '1 image' : `${count} images`);
+/** The software (images and other OCI artifacts) found under a registry connection. */
+export const softwareFound = (count: number): string =>
+	count === 1 ? '1 piece of software' : `${count.toLocaleString('en-GB')} pieces of software`;
 
 /** The number of package versions found under a feed. */
 export const versionsFound = (count: number): string =>

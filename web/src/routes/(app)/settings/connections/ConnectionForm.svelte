@@ -11,6 +11,7 @@
 		DISCOVERY_MODES,
 		connections as words
 	} from '$lib/messages/catalogue';
+	import { postureKey } from '$lib/posture/posture';
 	import {
 		changedKind,
 		connectionBody,
@@ -71,7 +72,10 @@
 	const save = createMutation(() => ({
 		mutationFn: () => saveConnection(input(), initial?.id),
 		onSuccess: async () => {
-			await queryClient.invalidateQueries({ queryKey: connectionsKey });
+			await Promise.all([
+				queryClient.invalidateQueries({ queryKey: connectionsKey }),
+				queryClient.invalidateQueries({ queryKey: postureKey })
+			]);
 			onDone();
 		}
 	}));

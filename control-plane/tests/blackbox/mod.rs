@@ -15,6 +15,7 @@ pub mod file_feed;
 pub mod form;
 pub mod idp;
 pub mod onboarding;
+pub mod posture;
 pub mod registry_image;
 pub mod registry_stub;
 pub mod s3_stub;

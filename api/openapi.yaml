@@ -548,6 +548,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/posture:
+    get:
+      operationId: getPosture
+      x-armoury-role: auditor
+      tags:
+        - posture
+      summary: Report what is checked, what is not and why, and how old the data is
+      responses:
+        '200':
+          description: The fleet counts, the checking state, the coverage gaps and their provenance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Posture'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     session:
@@ -1098,3 +1118,212 @@ components:
           description: Optional structured context.
           type: object
           additionalProperties: true
+    Posture:
+      description: >-
+        The Home summary (FR16). In scope: every artifact still present under a connection; each is
+        in one state, first match wins: checked (scan done), failed (SBOM or scan failed),
+        unsupported (Syft cannot catalogue its type), no_database (no vulnerability DB), else waiting.
+      type: object
+      required:
+        - as_of
+        - connections
+        - checking
+        - gaps
+        - provenance
+      properties:
+        as_of:
+          description: The server time of this answer; every age is measured from it.
+          type: string
+          format: date-time
+        connections:
+          description: Registry and package feed connections.
+          type: integer
+          format: int64
+        last_checked_at:
+          description: The latest finished scan of a checked artifact; absent before the first.
+          type: string
+          format: date-time
+        checking:
+          $ref: '#/components/schemas/Checking'
+        gaps:
+          description: >-
+            One per kind with a count above 0, and one `unreachable` per failing connection, in the
+            order waiting, failed, unsupported, no_database, unreachable.
+          type: array
+          items:
+            $ref: '#/components/schemas/PostureGap'
+        provenance:
+          $ref: '#/components/schemas/Provenance'
+    Checking:
+      description: The pipeline's work while artifacts wait their turn.
+      type: object
+      required:
+        - active
+      properties:
+        active:
+          description: True while any artifact in scope is waiting (`provenance.coverage.waiting` above 0).
+          type: boolean
+        estimate_seconds:
+          description: The pipeline estimate of `scan.backlog()`; absent when idle or unknown.
+          type: integer
+          format: int64
+    GapKind:
+      description: >-
+        Why software is not checked: `waiting` its turn, `failed` (SBOM or scan), `unsupported` (a type
+        Syft cannot catalogue), `no_database` (no vulnerability DB), `unreachable` (a failing connection).
+      type: string
+      enum:
+        - waiting
+        - failed
+        - unsupported
+        - no_database
+        - unreachable
+    PostureGap:
+      description: A coverage gap; its software is counted but its issues are unknown, not absent.
+      type: object
+      required:
+        - kind
+        - count
+      properties:
+        kind:
+          $ref: '#/components/schemas/GapKind'
+        count:
+          description: The artifacts in scope with this gap.
+          type: integer
+          format: int64
+        source:
+          $ref: '#/components/schemas/GapSource'
+        media_types:
+          description: '`unsupported` only: up to 3 media types, the most common first.'
+          type: array
+          items:
+            type: string
+        since:
+          description: '`unreachable` only: the connection''s last failure.'
+          type: string
+          format: date-time
+    GapSource:
+      description: 'The connection with most of the gap''s artifacts (`unreachable`: the failing connection).'
+      type: object
+      required:
+        - connection_id
+        - url
+        - count
+      properties:
+        connection_id:
+          type: string
+          format: uuid
+        url:
+          type: string
+        count:
+          description: The gap's artifacts under this connection.
+          type: integer
+          format: int64
+    Provenance:
+      description: >-
+        How an answer was made (ARCH14): every answer-bearing response carries it. `caveats` is
+        empty when the answer is complete.
+      type: object
+      required:
+        - sources
+        - coverage
+        - freshness
+        - caveats
+      properties:
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProvenanceSource'
+        coverage:
+          $ref: '#/components/schemas/Coverage'
+        freshness:
+          type: array
+          items:
+            $ref: '#/components/schemas/FreshnessFeed'
+        caveats:
+          description: Plain technical sentences on what the answer does not cover.
+          type: array
+          items:
+            type: string
+    ProvenanceSource:
+      description: >-
+        One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan
+        (grype) with it, or when the DB was retrieved (grype_db).
+      type: object
+      required:
+        - name
+        - version
+        - count
+      properties:
+        name:
+          type: string
+          enum:
+            - syft
+            - grype
+            - grype_db
+        version:
+          type: string
+        count:
+          description: The checked artifacts made with this version.
+          type: integer
+          format: int64
+        at:
+          type: string
+          format: date-time
+        current:
+          description: '`grype_db` only: true for the DB that new scans use.'
+          type: boolean
+    Coverage:
+      description: The artifacts in scope by state; `sbomd` counts those with a stored SBOM.
+      type: object
+      required:
+        - in_scope
+        - sbomd
+        - scanned
+        - failed
+        - unsupported
+        - no_database
+        - waiting
+      properties:
+        in_scope:
+          type: integer
+          format: int64
+        sbomd:
+          type: integer
+          format: int64
+        scanned:
+          type: integer
+          format: int64
+        failed:
+          type: integer
+          format: int64
+        unsupported:
+          type: integer
+          format: int64
+        no_database:
+          type: integer
+          format: int64
+        waiting:
+          type: integer
+          format: int64
+    FreshnessFeed:
+      description: >-
+        The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days
+        air-gapped) or when there is none. `sbom_index`: the oldest connection's last enumeration,
+        stale after 4 re-enumeration intervals.
+      type: object
+      required:
+        - feed
+        - stale
+      properties:
+        feed:
+          type: string
+          enum:
+            - vulnerability_db
+            - sbom_index
+        as_of:
+          description: Absent when the source has no data yet.
+          type: string
+          format: date-time
+        stale:
+          type: boolean

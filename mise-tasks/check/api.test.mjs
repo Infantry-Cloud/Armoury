@@ -155,3 +155,49 @@ test('the generated policy table matches the contract', () => {
 	const byId = (left, right) => left.operation_id.localeCompare(right.operation_id);
 	assert.deepEqual([...table].sort(byId), expected.sort(byId));
 });
+
+// Story 2.9 (ARCH14): an answer-bearing operation is tagged posture, software, exposure or reports.
+const ANSWER_TAGS = ['posture', 'software', 'exposure', 'reports'];
+
+// The answer-bearing operations whose 2xx JSON schema does not require `provenance` ($ref resolved).
+function provenanceProblems(spec) {
+	const resolve = (schema) => (schema?.$ref ? spec.components.schemas[schema.$ref.replace('#/components/schemas/', '')] : schema);
+	const problems = [];
+	for (const operation of operations(spec)) {
+		if (!(operation.tags ?? []).some((tag) => ANSWER_TAGS.includes(tag))) continue;
+		const answers = Object.entries(operation.responses ?? {}).filter(([status]) => status.startsWith('2'));
+		if (answers.length === 0) problems.push(`${operation.operationId}: no 2xx answer`);
+		for (const [status, answer] of answers) {
+			const body = resolve(answer.content?.['application/json']?.schema);
+			const provenance = resolve(body?.properties?.provenance);
+			if (!body?.required?.includes('provenance') || !provenance) problems.push(`${operation.operationId} ${status}: provenance is not required`);
+			else if (provenance !== spec.components.schemas.Provenance) problems.push(`${operation.operationId} ${status}: provenance is not the shared Provenance schema`);
+		}
+	}
+	return problems;
+}
+
+test('every answer-bearing operation declares the shared provenance block', () => {
+	const spec = contract();
+	assert.equal(spec.paths['/api/v1/posture']?.get?.operationId, 'getPosture');
+	assert.equal(spec.paths['/api/v1/posture'].get['x-armoury-role'], 'auditor');
+	assert.deepEqual(provenanceProblems(spec), []);
+	assert.deepEqual([...spec.components.schemas.Provenance.required].sort(), ['caveats', 'coverage', 'freshness', 'sources']);
+
+	// The check fails on an answer without provenance, on one whose provenance is optional, and on an inline copy.
+	const broken = structuredClone(spec);
+	broken.components.schemas.Posture.required = broken.components.schemas.Posture.required.filter((name) => name !== 'provenance');
+	broken.paths['/api/v1/software'] = {
+		get: { operationId: 'listSoftware', tags: ['software'], responses: { 200: { content: { 'application/json': { schema: { type: 'object', properties: {} } } } } } }
+	};
+	broken.paths['/api/v1/exposure'] = {
+		get: {
+			operationId: 'getExposure',
+			tags: ['exposure'],
+			responses: { 200: { content: { 'application/json': { schema: { type: 'object', required: ['provenance'], properties: { provenance: { type: 'object' } } } } } } }
+		}
+	};
+	const found = provenanceProblems(broken);
+	assert.equal(found.length, 3, found.join('\n'));
+	assert.match(found.join('\n'), /getExposure 200: provenance is not the shared Provenance schema/);
+});

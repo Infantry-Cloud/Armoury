@@ -262,6 +262,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/posture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Report what is checked, what is not and why, and how old the data is */
+        get: operations["getPosture"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -526,6 +543,122 @@ export interface components {
             details?: {
                 [key: string]: unknown;
             };
+        };
+        /** @description The Home summary (FR16). In scope: every artifact still present under a connection; each is in one state, first match wins: checked (scan done), failed (SBOM or scan failed), unsupported (Syft cannot catalogue its type), no_database (no vulnerability DB), else waiting. */
+        Posture: {
+            /**
+             * Format: date-time
+             * @description The server time of this answer; every age is measured from it.
+             */
+            as_of: string;
+            /**
+             * Format: int64
+             * @description Registry and package feed connections.
+             */
+            connections: number;
+            /**
+             * Format: date-time
+             * @description The latest finished scan of a checked artifact; absent before the first.
+             */
+            last_checked_at?: string;
+            checking: components["schemas"]["Checking"];
+            /** @description One per kind with a count above 0, and one `unreachable` per failing connection, in the order waiting, failed, unsupported, no_database, unreachable. */
+            gaps: components["schemas"]["PostureGap"][];
+            provenance: components["schemas"]["Provenance"];
+        };
+        /** @description The pipeline's work while artifacts wait their turn. */
+        Checking: {
+            /** @description True while any artifact in scope is waiting (`provenance.coverage.waiting` above 0). */
+            active: boolean;
+            /**
+             * Format: int64
+             * @description The pipeline estimate of `scan.backlog()`; absent when idle or unknown.
+             */
+            estimate_seconds?: number;
+        };
+        /**
+         * @description Why software is not checked: `waiting` its turn, `failed` (SBOM or scan), `unsupported` (a type Syft cannot catalogue), `no_database` (no vulnerability DB), `unreachable` (a failing connection).
+         * @enum {string}
+         */
+        GapKind: "waiting" | "failed" | "unsupported" | "no_database" | "unreachable";
+        /** @description A coverage gap; its software is counted but its issues are unknown, not absent. */
+        PostureGap: {
+            kind: components["schemas"]["GapKind"];
+            /**
+             * Format: int64
+             * @description The artifacts in scope with this gap.
+             */
+            count: number;
+            source?: components["schemas"]["GapSource"];
+            /** @description `unsupported` only: up to 3 media types, the most common first. */
+            media_types?: string[];
+            /**
+             * Format: date-time
+             * @description `unreachable` only: the connection's last failure.
+             */
+            since?: string;
+        };
+        /** @description The connection with most of the gap's artifacts (`unreachable`: the failing connection). */
+        GapSource: {
+            /** Format: uuid */
+            connection_id: string;
+            url: string;
+            /**
+             * Format: int64
+             * @description The gap's artifacts under this connection.
+             */
+            count: number;
+        };
+        /** @description How an answer was made (ARCH14): every answer-bearing response carries it. `caveats` is empty when the answer is complete. */
+        Provenance: {
+            sources: components["schemas"]["ProvenanceSource"][];
+            coverage: components["schemas"]["Coverage"];
+            freshness: components["schemas"]["FreshnessFeed"][];
+            /** @description Plain technical sentences on what the answer does not cover. */
+            caveats: string[];
+        };
+        /** @description One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan (grype) with it, or when the DB was retrieved (grype_db). */
+        ProvenanceSource: {
+            /** @enum {string} */
+            name: "syft" | "grype" | "grype_db";
+            version: string;
+            /**
+             * Format: int64
+             * @description The checked artifacts made with this version.
+             */
+            count: number;
+            /** Format: date-time */
+            at?: string;
+            /** @description `grype_db` only: true for the DB that new scans use. */
+            current?: boolean;
+        };
+        /** @description The artifacts in scope by state; `sbomd` counts those with a stored SBOM. */
+        Coverage: {
+            /** Format: int64 */
+            in_scope: number;
+            /** Format: int64 */
+            sbomd: number;
+            /** Format: int64 */
+            scanned: number;
+            /** Format: int64 */
+            failed: number;
+            /** Format: int64 */
+            unsupported: number;
+            /** Format: int64 */
+            no_database: number;
+            /** Format: int64 */
+            waiting: number;
+        };
+        /** @description The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped) or when there is none. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. */
+        FreshnessFeed: {
+            /** @enum {string} */
+            feed: "vulnerability_db" | "sbom_index";
+            /**
+             * Format: date-time
+             * @description Absent when the source has no data yet.
+             */
+            as_of?: string;
+            stale: boolean;
         };
     };
     responses: never;
@@ -1187,6 +1320,35 @@ export interface operations {
             };
             /** @description No connection has this ID (code `not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getPosture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The fleet counts, the checking state, the coverage gaps and their provenance. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Posture"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -167,6 +167,7 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
 
 
 
+
 /// The resolved auth configuration from the Helm values; it never holds a secret value.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
@@ -616,6 +617,141 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<BrokenEntry>
                     match <BrokenEntry as std::str::FromStr>::from_str(value) {
                         std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
                         std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into BrokenEntry - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// The pipeline's work while artifacts wait their turn.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct Checking {
+    /// True while any artifact in scope is waiting (`provenance.coverage.waiting` above 0).
+    #[serde(rename = "active")]
+    pub active: bool,
+
+    /// The pipeline estimate of `scan.backlog()`; absent when idle or unknown.
+    #[serde(rename = "estimate_seconds")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub estimate_seconds: Option<i64>,
+
+}
+
+
+
+impl Checking {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(active: bool, ) -> Checking {
+        Checking {
+ active,
+ estimate_seconds: None,
+        }
+    }
+}
+
+/// Converts the Checking value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for Checking {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("active".to_string()),
+            Some(self.active.to_string()),
+
+
+            self.estimate_seconds.as_ref().map(|estimate_seconds| {
+                [
+                    "estimate_seconds".to_string(),
+                    estimate_seconds.to_string(),
+                ].join(",")
+            }),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a Checking value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for Checking {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub active: Vec<bool>,
+            pub estimate_seconds: Vec<i64>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing Checking".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "active" => intermediate_rep.active.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "estimate_seconds" => intermediate_rep.estimate_seconds.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing Checking".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(Checking {
+            active: intermediate_rep.active.into_iter().next().ok_or_else(|| "active missing in Checking".to_string())?,
+            estimate_seconds: intermediate_rep.estimate_seconds.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<Checking> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<Checking>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<Checking>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for Checking - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Checking> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <Checking as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into Checking - {err}"#))
                     }
              },
              std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
@@ -1605,6 +1741,194 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ConnectionTe
 
 
 
+/// The artifacts in scope by state; `sbomd` counts those with a stored SBOM.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct Coverage {
+    #[serde(rename = "in_scope")]
+    pub in_scope: i64,
+
+    #[serde(rename = "sbomd")]
+    pub sbomd: i64,
+
+    #[serde(rename = "scanned")]
+    pub scanned: i64,
+
+    #[serde(rename = "failed")]
+    pub failed: i64,
+
+    #[serde(rename = "unsupported")]
+    pub unsupported: i64,
+
+    #[serde(rename = "no_database")]
+    pub no_database: i64,
+
+    #[serde(rename = "waiting")]
+    pub waiting: i64,
+
+}
+
+
+
+impl Coverage {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(in_scope: i64, sbomd: i64, scanned: i64, failed: i64, unsupported: i64, no_database: i64, waiting: i64, ) -> Coverage {
+        Coverage {
+ in_scope,
+ sbomd,
+ scanned,
+ failed,
+ unsupported,
+ no_database,
+ waiting,
+        }
+    }
+}
+
+/// Converts the Coverage value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for Coverage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("in_scope".to_string()),
+            Some(self.in_scope.to_string()),
+
+
+            Some("sbomd".to_string()),
+            Some(self.sbomd.to_string()),
+
+
+            Some("scanned".to_string()),
+            Some(self.scanned.to_string()),
+
+
+            Some("failed".to_string()),
+            Some(self.failed.to_string()),
+
+
+            Some("unsupported".to_string()),
+            Some(self.unsupported.to_string()),
+
+
+            Some("no_database".to_string()),
+            Some(self.no_database.to_string()),
+
+
+            Some("waiting".to_string()),
+            Some(self.waiting.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a Coverage value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for Coverage {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub in_scope: Vec<i64>,
+            pub sbomd: Vec<i64>,
+            pub scanned: Vec<i64>,
+            pub failed: Vec<i64>,
+            pub unsupported: Vec<i64>,
+            pub no_database: Vec<i64>,
+            pub waiting: Vec<i64>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing Coverage".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "in_scope" => intermediate_rep.in_scope.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "sbomd" => intermediate_rep.sbomd.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "scanned" => intermediate_rep.scanned.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "failed" => intermediate_rep.failed.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "unsupported" => intermediate_rep.unsupported.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "no_database" => intermediate_rep.no_database.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "waiting" => intermediate_rep.waiting.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing Coverage".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(Coverage {
+            in_scope: intermediate_rep.in_scope.into_iter().next().ok_or_else(|| "in_scope missing in Coverage".to_string())?,
+            sbomd: intermediate_rep.sbomd.into_iter().next().ok_or_else(|| "sbomd missing in Coverage".to_string())?,
+            scanned: intermediate_rep.scanned.into_iter().next().ok_or_else(|| "scanned missing in Coverage".to_string())?,
+            failed: intermediate_rep.failed.into_iter().next().ok_or_else(|| "failed missing in Coverage".to_string())?,
+            unsupported: intermediate_rep.unsupported.into_iter().next().ok_or_else(|| "unsupported missing in Coverage".to_string())?,
+            no_database: intermediate_rep.no_database.into_iter().next().ok_or_else(|| "no_database missing in Coverage".to_string())?,
+            waiting: intermediate_rep.waiting.into_iter().next().ok_or_else(|| "waiting missing in Coverage".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<Coverage> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<Coverage>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<Coverage>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for Coverage - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Coverage> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <Coverage as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into Coverage - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
 /// Read-only registry credentials; write-only, never in an answer. `basic`: `username` and `password`; `aws`: `access_key_id` and `secret_access_key`; `google`: `service_account_key` (JSON).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
@@ -2325,6 +2649,344 @@ impl std::str::FromStr for FailureCode {
         }
     }
 }
+
+
+/// The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped) or when there is none. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct FreshnessFeed {
+    /// Note: inline enums are not fully supported by openapi-generator
+    #[serde(rename = "feed")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub feed: String,
+
+    /// Absent when the source has no data yet.
+    #[serde(rename = "as_of")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub as_of: Option<jiff::Timestamp>,
+
+    #[serde(rename = "stale")]
+    pub stale: bool,
+
+}
+
+
+
+impl FreshnessFeed {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(feed: String, stale: bool, ) -> FreshnessFeed {
+        FreshnessFeed {
+ feed,
+ as_of: None,
+ stale,
+        }
+    }
+}
+
+/// Converts the FreshnessFeed value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for FreshnessFeed {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("feed".to_string()),
+            Some(self.feed.to_string()),
+
+            // Skipping as_of in query parameter serialization
+
+
+            Some("stale".to_string()),
+            Some(self.stale.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a FreshnessFeed value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for FreshnessFeed {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub feed: Vec<String>,
+            pub as_of: Vec<jiff::Timestamp>,
+            pub stale: Vec<bool>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing FreshnessFeed".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "feed" => intermediate_rep.feed.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "as_of" => intermediate_rep.as_of.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "stale" => intermediate_rep.stale.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing FreshnessFeed".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(FreshnessFeed {
+            feed: intermediate_rep.feed.into_iter().next().ok_or_else(|| "feed missing in FreshnessFeed".to_string())?,
+            as_of: intermediate_rep.as_of.into_iter().next(),
+            stale: intermediate_rep.stale.into_iter().next().ok_or_else(|| "stale missing in FreshnessFeed".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<FreshnessFeed> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<FreshnessFeed>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<FreshnessFeed>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for FreshnessFeed - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FreshnessFeed> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <FreshnessFeed as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into FreshnessFeed - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// Why software is not checked: `waiting` its turn, `failed` (SBOM or scan), `unsupported` (a type Syft cannot catalogue), `no_database` (no vulnerability DB), `unreachable` (a failing connection).
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum GapKind {
+    #[serde(rename = "waiting")]
+    Waiting,
+    #[serde(rename = "failed")]
+    Failed,
+    #[serde(rename = "unsupported")]
+    Unsupported,
+    #[serde(rename = "no_database")]
+    NoDatabase,
+    #[serde(rename = "unreachable")]
+    Unreachable,
+}
+
+impl validator::Validate for GapKind
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for GapKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            GapKind::Waiting => write!(f, "waiting"),
+            GapKind::Failed => write!(f, "failed"),
+            GapKind::Unsupported => write!(f, "unsupported"),
+            GapKind::NoDatabase => write!(f, "no_database"),
+            GapKind::Unreachable => write!(f, "unreachable"),
+        }
+    }
+}
+
+impl std::str::FromStr for GapKind {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "waiting" => std::result::Result::Ok(GapKind::Waiting),
+            "failed" => std::result::Result::Ok(GapKind::Failed),
+            "unsupported" => std::result::Result::Ok(GapKind::Unsupported),
+            "no_database" => std::result::Result::Ok(GapKind::NoDatabase),
+            "unreachable" => std::result::Result::Ok(GapKind::Unreachable),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
+
+
+/// The connection with most of the gap's artifacts (`unreachable`: the failing connection).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct GapSource {
+    #[serde(rename = "connection_id")]
+    pub connection_id: uuid::Uuid,
+
+    #[serde(rename = "url")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub url: String,
+
+    /// The gap's artifacts under this connection.
+    #[serde(rename = "count")]
+    pub count: i64,
+
+}
+
+
+
+impl GapSource {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(connection_id: uuid::Uuid, url: String, count: i64, ) -> GapSource {
+        GapSource {
+ connection_id,
+ url,
+ count,
+        }
+    }
+}
+
+/// Converts the GapSource value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for GapSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping connection_id in query parameter serialization
+
+
+            Some("url".to_string()),
+            Some(self.url.to_string()),
+
+
+            Some("count".to_string()),
+            Some(self.count.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a GapSource value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for GapSource {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub connection_id: Vec<uuid::Uuid>,
+            pub url: Vec<String>,
+            pub count: Vec<i64>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing GapSource".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "connection_id" => intermediate_rep.connection_id.push(<uuid::Uuid as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "url" => intermediate_rep.url.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "count" => intermediate_rep.count.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing GapSource".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(GapSource {
+            connection_id: intermediate_rep.connection_id.into_iter().next().ok_or_else(|| "connection_id missing in GapSource".to_string())?,
+            url: intermediate_rep.url.into_iter().next().ok_or_else(|| "url missing in GapSource".to_string())?,
+            count: intermediate_rep.count.into_iter().next().ok_or_else(|| "count missing in GapSource".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<GapSource> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<GapSource>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<GapSource>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for GapSource - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<GapSource> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <GapSource as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into GapSource - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
 
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
@@ -3188,6 +3850,349 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Page> {
 
 
 
+/// The Home summary (FR16). In scope: every artifact still present under a connection; each is in one state, first match wins: checked (scan done), failed (SBOM or scan failed), unsupported (Syft cannot catalogue its type), no_database (no vulnerability DB), else waiting.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct Posture {
+    /// The server time of this answer; every age is measured from it.
+    #[serde(rename = "as_of")]
+    pub as_of: jiff::Timestamp,
+
+    /// Registry and package feed connections.
+    #[serde(rename = "connections")]
+    pub connections: i64,
+
+    /// The latest finished scan of a checked artifact; absent before the first.
+    #[serde(rename = "last_checked_at")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub last_checked_at: Option<jiff::Timestamp>,
+
+    #[serde(rename = "checking")]
+          #[validate(nested)]
+    pub checking: models::Checking,
+
+    /// One per kind with a count above 0, and one `unreachable` per failing connection, in the order waiting, failed, unsupported, no_database, unreachable.
+    #[serde(rename = "gaps")]
+          #[validate(nested)]
+    pub gaps: Vec<models::PostureGap>,
+
+    #[serde(rename = "provenance")]
+          #[validate(nested)]
+    pub provenance: models::Provenance,
+
+}
+
+
+
+impl Posture {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(as_of: jiff::Timestamp, connections: i64, checking: models::Checking, gaps: Vec<models::PostureGap>, provenance: models::Provenance, ) -> Posture {
+        Posture {
+ as_of,
+ connections,
+ last_checked_at: None,
+ checking,
+ gaps,
+ provenance,
+        }
+    }
+}
+
+/// Converts the Posture value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for Posture {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping as_of in query parameter serialization
+
+
+            Some("connections".to_string()),
+            Some(self.connections.to_string()),
+
+            // Skipping last_checked_at in query parameter serialization
+
+            // Skipping checking in query parameter serialization
+
+            // Skipping gaps in query parameter serialization
+
+            // Skipping provenance in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a Posture value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for Posture {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub as_of: Vec<jiff::Timestamp>,
+            pub connections: Vec<i64>,
+            pub last_checked_at: Vec<jiff::Timestamp>,
+            pub checking: Vec<models::Checking>,
+            pub gaps: Vec<Vec<models::PostureGap>>,
+            pub provenance: Vec<models::Provenance>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing Posture".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "as_of" => intermediate_rep.as_of.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "connections" => intermediate_rep.connections.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "last_checked_at" => intermediate_rep.last_checked_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "checking" => intermediate_rep.checking.push(<models::Checking as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "gaps" => return std::result::Result::Err("Parsing a container in this style is not supported in Posture".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "provenance" => intermediate_rep.provenance.push(<models::Provenance as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing Posture".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(Posture {
+            as_of: intermediate_rep.as_of.into_iter().next().ok_or_else(|| "as_of missing in Posture".to_string())?,
+            connections: intermediate_rep.connections.into_iter().next().ok_or_else(|| "connections missing in Posture".to_string())?,
+            last_checked_at: intermediate_rep.last_checked_at.into_iter().next(),
+            checking: intermediate_rep.checking.into_iter().next().ok_or_else(|| "checking missing in Posture".to_string())?,
+            gaps: intermediate_rep.gaps.into_iter().next().ok_or_else(|| "gaps missing in Posture".to_string())?,
+            provenance: intermediate_rep.provenance.into_iter().next().ok_or_else(|| "provenance missing in Posture".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<Posture> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<Posture>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<Posture>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for Posture - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Posture> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <Posture as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into Posture - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// A coverage gap; its software is counted but its issues are unknown, not absent.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct PostureGap {
+    #[serde(rename = "kind")]
+          #[validate(nested)]
+    pub kind: models::GapKind,
+
+    /// The artifacts in scope with this gap.
+    #[serde(rename = "count")]
+    pub count: i64,
+
+    #[serde(rename = "source")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub source: Option<models::GapSource>,
+
+    /// `unsupported` only: up to 3 media types, the most common first.
+    #[serde(rename = "media_types")]
+          #[validate(custom(function = "check_xss_vec_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub media_types: Option<Vec<String>>,
+
+    /// `unreachable` only: the connection's last failure.
+    #[serde(rename = "since")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub since: Option<jiff::Timestamp>,
+
+}
+
+
+
+impl PostureGap {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(kind: models::GapKind, count: i64, ) -> PostureGap {
+        PostureGap {
+ kind,
+ count,
+ source: None,
+ media_types: None,
+ since: None,
+        }
+    }
+}
+
+/// Converts the PostureGap value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for PostureGap {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping kind in query parameter serialization
+
+
+            Some("count".to_string()),
+            Some(self.count.to_string()),
+
+            // Skipping source in query parameter serialization
+
+
+            self.media_types.as_ref().map(|media_types| {
+                [
+                    "media_types".to_string(),
+                    media_types.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(","),
+                ].join(",")
+            }),
+
+            // Skipping since in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a PostureGap value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for PostureGap {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub kind: Vec<models::GapKind>,
+            pub count: Vec<i64>,
+            pub source: Vec<models::GapSource>,
+            pub media_types: Vec<Vec<String>>,
+            pub since: Vec<jiff::Timestamp>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing PostureGap".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "kind" => intermediate_rep.kind.push(<models::GapKind as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "count" => intermediate_rep.count.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "source" => intermediate_rep.source.push(<models::GapSource as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "media_types" => return std::result::Result::Err("Parsing a container in this style is not supported in PostureGap".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "since" => intermediate_rep.since.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing PostureGap".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(PostureGap {
+            kind: intermediate_rep.kind.into_iter().next().ok_or_else(|| "kind missing in PostureGap".to_string())?,
+            count: intermediate_rep.count.into_iter().next().ok_or_else(|| "count missing in PostureGap".to_string())?,
+            source: intermediate_rep.source.into_iter().next(),
+            media_types: intermediate_rep.media_types.into_iter().next(),
+            since: intermediate_rep.since.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<PostureGap> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<PostureGap>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<PostureGap>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for PostureGap - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<PostureGap> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <PostureGap as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into PostureGap - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
 /// The per-user preferences; each user reads and writes only their own.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
@@ -3307,6 +4312,327 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Preferences>
                     match <Preferences as std::str::FromStr>::from_str(value) {
                         std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
                         std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into Preferences - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// How an answer was made (ARCH14): every answer-bearing response carries it. `caveats` is empty when the answer is complete.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct Provenance {
+    #[serde(rename = "sources")]
+          #[validate(nested)]
+    pub sources: Vec<models::ProvenanceSource>,
+
+    #[serde(rename = "coverage")]
+          #[validate(nested)]
+    pub coverage: models::Coverage,
+
+    #[serde(rename = "freshness")]
+          #[validate(nested)]
+    pub freshness: Vec<models::FreshnessFeed>,
+
+    /// Plain technical sentences on what the answer does not cover.
+    #[serde(rename = "caveats")]
+          #[validate(custom(function = "check_xss_vec_string"))]
+    pub caveats: Vec<String>,
+
+}
+
+
+
+impl Provenance {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(sources: Vec<models::ProvenanceSource>, coverage: models::Coverage, freshness: Vec<models::FreshnessFeed>, caveats: Vec<String>, ) -> Provenance {
+        Provenance {
+ sources,
+ coverage,
+ freshness,
+ caveats,
+        }
+    }
+}
+
+/// Converts the Provenance value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for Provenance {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping sources in query parameter serialization
+
+            // Skipping coverage in query parameter serialization
+
+            // Skipping freshness in query parameter serialization
+
+
+            Some("caveats".to_string()),
+            Some(self.caveats.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a Provenance value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for Provenance {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub sources: Vec<Vec<models::ProvenanceSource>>,
+            pub coverage: Vec<models::Coverage>,
+            pub freshness: Vec<Vec<models::FreshnessFeed>>,
+            pub caveats: Vec<Vec<String>>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing Provenance".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    "sources" => return std::result::Result::Err("Parsing a container in this style is not supported in Provenance".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "coverage" => intermediate_rep.coverage.push(<models::Coverage as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "freshness" => return std::result::Result::Err("Parsing a container in this style is not supported in Provenance".to_string()),
+                    "caveats" => return std::result::Result::Err("Parsing a container in this style is not supported in Provenance".to_string()),
+                    _ => return std::result::Result::Err("Unexpected key while parsing Provenance".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(Provenance {
+            sources: intermediate_rep.sources.into_iter().next().ok_or_else(|| "sources missing in Provenance".to_string())?,
+            coverage: intermediate_rep.coverage.into_iter().next().ok_or_else(|| "coverage missing in Provenance".to_string())?,
+            freshness: intermediate_rep.freshness.into_iter().next().ok_or_else(|| "freshness missing in Provenance".to_string())?,
+            caveats: intermediate_rep.caveats.into_iter().next().ok_or_else(|| "caveats missing in Provenance".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<Provenance> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<Provenance>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<Provenance>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for Provenance - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Provenance> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <Provenance as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into Provenance - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan (grype) with it, or when the DB was retrieved (grype_db).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct ProvenanceSource {
+    /// Note: inline enums are not fully supported by openapi-generator
+    #[serde(rename = "name")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub name: String,
+
+    #[serde(rename = "version")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub version: String,
+
+    /// The checked artifacts made with this version.
+    #[serde(rename = "count")]
+    pub count: i64,
+
+    #[serde(rename = "at")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub at: Option<jiff::Timestamp>,
+
+    /// `grype_db` only: true for the DB that new scans use.
+    #[serde(rename = "current")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub current: Option<bool>,
+
+}
+
+
+
+impl ProvenanceSource {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(name: String, version: String, count: i64, ) -> ProvenanceSource {
+        ProvenanceSource {
+ name,
+ version,
+ count,
+ at: None,
+ current: None,
+        }
+    }
+}
+
+/// Converts the ProvenanceSource value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for ProvenanceSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("name".to_string()),
+            Some(self.name.to_string()),
+
+
+            Some("version".to_string()),
+            Some(self.version.to_string()),
+
+
+            Some("count".to_string()),
+            Some(self.count.to_string()),
+
+            // Skipping at in query parameter serialization
+
+
+            self.current.as_ref().map(|current| {
+                [
+                    "current".to_string(),
+                    current.to_string(),
+                ].join(",")
+            }),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a ProvenanceSource value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for ProvenanceSource {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub name: Vec<String>,
+            pub version: Vec<String>,
+            pub count: Vec<i64>,
+            pub at: Vec<jiff::Timestamp>,
+            pub current: Vec<bool>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing ProvenanceSource".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "name" => intermediate_rep.name.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "version" => intermediate_rep.version.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "count" => intermediate_rep.count.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "at" => intermediate_rep.at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "current" => intermediate_rep.current.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing ProvenanceSource".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(ProvenanceSource {
+            name: intermediate_rep.name.into_iter().next().ok_or_else(|| "name missing in ProvenanceSource".to_string())?,
+            version: intermediate_rep.version.into_iter().next().ok_or_else(|| "version missing in ProvenanceSource".to_string())?,
+            count: intermediate_rep.count.into_iter().next().ok_or_else(|| "count missing in ProvenanceSource".to_string())?,
+            at: intermediate_rep.at.into_iter().next(),
+            current: intermediate_rep.current.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<ProvenanceSource> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<ProvenanceSource>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<ProvenanceSource>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for ProvenanceSource - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ProvenanceSource> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <ProvenanceSource as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into ProvenanceSource - {err}"#))
                     }
              },
              std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))

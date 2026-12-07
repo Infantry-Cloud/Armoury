@@ -506,11 +506,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-58: `surfaces.test.ts` tests every surface in one file
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.9
 - Source: Epic 1 retrospective, finding C4 (2026-12-04)
 - Severity: medium
 - Detail: `web/src/routes/(app)/surfaces.test.ts` (397 lines, 27 imports) tests every surface plus the `Sidebar`, `Surface` and `Loaded` components, and every UI story appended to it. Split it by surface before the first Epic 2 surface adds to it.
+- Resolution: Story 2.9 (2026-12-07): `surfaces.test.ts` keeps only the counted-cases table; Home tests moved to `routes/(app)/home.test.ts`, Settings tests to `settings/settings.test.ts`, and the `Loaded`, `Surface` and `Sidebar` tests to `lib/design/*.test.ts`, with the HTML helpers in `lib/design/rendered.ts`.
 
 ## DW-59: Test helpers copied instead of shared
 
@@ -527,6 +528,8 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 2.6 Build, 2026-12-06): no listed parser changed, and no new one was written: the feed stub (`tests/blackbox/feed_stub.rs`) is an axum router on its own thread and runtime, since the black-box tests make blocking HTTP calls; its archives are in `feed_archives.rs` and the feed test setup in `tests/blackbox/feeds.rs`.
 - Progress (Story 2.7, Build, 2026-12-07): the file feed stub (`tests/blackbox/file_feed.rs`) serves with `feed_stub.rs::serve` instead of a copy, and the feed test helpers `artifact` and `sbom_of` moved from `tests/feeds.rs` to `tests/blackbox/feeds.rs` at their second user. `real_binary` finds Syft and Grype with one function.
 - Progress (Story 2.8 Build, 2026-12-07): no listed parser changed. `registry_image.rs` gained the OCI artifact builders (Helm chart, cosign signature, referrers index, GGUF model) and serves any added manifest by digest with its own content type; `registry_stub.rs` keeps its own request parser.
+
+- Progress (Story 2.9 Build review, 2026-12-07): the posture row helpers have one home (`tests/blackbox/posture.rs`) and the e2e sign-in has one (`web/e2e/session.ts`, used by `palette.spec.ts` and `home.spec.ts`; `a11y`, `theme`, `sign-in` and `evidence` keep their own copy). Still open, found by the review: the lazy-pool `feeds::Feeds` test constructor is written three times (`src/feeds/tests.rs`, `src/posture/tests.rs`, `src/httpapi/tests.rs`), and the last two leave their temporary feeds folders behind; give it one constructor that removes its folder.
 
 ## DW-60: Six hand-written files between 400 and 500 lines
 
@@ -558,11 +561,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-63: The one-lime count never runs on the palette
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.9
 - Source: Epic 1 retrospective, finding F5 (2026-12-04)
 - Severity: low
 - Detail: `web/src/lib/theme/lime.ts:12` counts lime fills per view, but no test runs the count with the palette open. Add it with the first surface whose primary action can show beside the palette.
+- Resolution: Story 2.9 (2026-12-07): `web/e2e/palette.spec.ts` counts the lime fills outside the sidebar with the palette open on Home (at most 1).
 
 ## DW-64: Server envelope messages are copy outside the catalogue
 
@@ -821,11 +825,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-92: A deleted connection's artifacts are never marked no longer present
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.9 (Home summary: which artifacts count as in scope)
 - Source: Story 2.5, Build review (2026-12-06), finding B4
 - Severity: medium
 - Detail: `inventory.artifacts.connection_id` is `ON DELETE SET NULL` (Story 2.2, `migrations/0009_inventory.sql`; `tests/evidence_coverage.rs` asserts the artifact stays), so no enumeration reaches those rows again: they keep `removed_at` NULL and get no `artifact.removed`. Posture counts that read "present" as `removed_at IS NULL` would count them. Settle in Story 2.9: count only artifacts with a connection, or mark a deleted connection's artifacts in the delete transaction.
+- Resolution: Story 2.9 (2026-12-07): posture counts only artifacts with a connection and `removed_at` NULL (`control-plane/src/posture/store.rs` `SCOPE`); `tests/posture.rs` deletes a connection and checks that its artifact counts nowhere. The rows keep `removed_at` NULL; nothing else reads them as present yet.
 
 ## DW-93: A job left running by a hard kill still delays its connection's re-enumeration
 
@@ -921,12 +926,13 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-103: Home shows no row for OCI artifacts that Armoury cannot check
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.9 (Home summary, coverage)
 - Source: Story 2.8, Build (2026-12-07)
 - Severity: medium
 - Detail: Story 2.8 records an OCI artifact type that Syft cannot catalogue (Helm charts, cosign signatures and attestations, referrers indexes) as `inventory.sboms` status `unsupported`, with a reason that names the media type; it is a data state only (as `no_database` in 2.4). Home must show it as a coverage gap, never as clean or skipped: "N pieces of software of a type we can't check yet", with the media type small as the technical term (copy to confirm with UX, epics AC 3 of Story 2.8). Whether signatures and attestations show apart from other types is for 2.9 and UX.
 - Detail (Story 2.8 Build review, 2026-12-07): Settings → Connections shows `images_found` (`inventory/store/row.rs`, every present artifact) as "N images" (`web/src/lib/messages/connections.ts`), so podinfo's 71 signatures and referrers indexes count as images there; count or label them apart. A referrers index takes its first entry's type (podinfo: `application/vnd.oci.empty.v1+json`), and `classify` ignores the manifest's `subject`; 2.9 may want the subject or the entries' types to group signatures and attestations.
+- Resolution: Story 2.9 (2026-12-07): the `unsupported` state is a Home and Software gap row ("N are of a type we can’t check yet", up to 3 media types small in `text-3`), and Settings → Connections reads "Software found" (N pieces of software). Signatures and attestations are not grouped apart, and the referrers-index `subject` is not read: a later story can, when UX asks for it.
 
 ## DW-104: `unsupported` SBOM jobs wait in the Syft queue and count in the backlog
 
@@ -935,6 +941,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.8, Build review (2026-12-07)
 - Severity: low
 - Detail: an OCI artifact that Syft cannot catalogue gets an ordinary `inventory.sbom` job, which writes `unsupported` in milliseconds. Until it reaches the front of the Syft-bounded `sbom` queue the artifact looks like any pending image, and `scan.backlog()` counts it as SBOM work and as a coming scan; its instant completion then raises the rate behind both estimates. On podinfo that is 71 of 147 jobs. Settle: write `unsupported` at enumeration in the same transaction (no job), or leave such jobs out of `scan.backlog()`.
+- Detail (Story 2.9, 2026-12-07): posture counts artifact states, not jobs, so an `unsupported` artifact waiting for its instant job counts as `waiting` until the job runs; only `checking.estimate_seconds` (from `scan.backlog()`) carries the rate effect.
 
 ## DW-105: Story 2.8 rules without a test
 
@@ -951,3 +958,20 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.8, Build review (2026-12-07), moved from DW-87 at the Story 2.8 close
 - Severity: low
 - Detail: two manifest shapes stay `image` and fail their SBOM with backoff, as DW-87 described: an index with `"manifests": []` and no `artifactType` (classified by the index type, the spec's index rule; triage row 16), and a manifest that cannot be read (digest mismatch or no manifest body: `image` with no media type, read again in every run, DW-84). Neither shape was seen on the dev registries (podinfo, the podinfo charts). Settle: classify an empty index as `oci_artifact`, and give a manifest that stays unreadable a bounded retry or a gap state.
+
+## DW-107: Empty Home has no copy-paste one-liner to connect a registry
+
+- Status: open
+- Owner: Story 3.2 (agent install one-liner)
+- Source: Story 2.9, spec Decisions (2026-12-07)
+- Severity: medium
+- Detail: Epic 2 AC 5 asks for "Connect a registry" with a copy-paste one-liner in a code block with Copy. No non-browser way to connect a registry exists yet (the API needs a browser session; no CLI, Helm-declared connections or CI tokens), so empty Home keeps only the admin's lime "Connect a registry" link to Settings → Connections. Add the code block, with Copy, with Story 3.2's agent one-liner, or when a non-browser connection path exists.
+
+## DW-108: An unreachable registry's gap row says its checked software is "Not checked yet"
+
+- Status: open
+- Owner: Story 2.11 (Software list: the registry error band and "As of" rows, UX-DR29)
+- Source: Story 2.9, Build review (2026-12-07), triage row 4
+- Severity: medium
+- Detail: the `unreachable` gap counts every present artifact of a failing connection, checked ones included (`control-plane/src/posture/store.rs` `failing()`), and the frozen Story 2.9 rule gives every gap row the heading "Not checked yet N" and the ending "Their issues are unknown, not absent." So Home can say "All N checked" beside "Not checked yet N" for the same software, and the unreachable count overlaps the state gaps (in the served test, B's waiting artifacts are in `waiting` and in `unreachable`). The row should say the software is as of the last check, and only what changed since is unknown. Settle the heading and sentence with UX (the gap copy awaits UX confirmation, Story 2.9 Decisions), then document the overlap in `PostureGap.count`.
+

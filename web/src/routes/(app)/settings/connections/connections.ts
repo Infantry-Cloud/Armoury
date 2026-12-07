@@ -6,7 +6,7 @@ import {
 	CONNECTION_FAILURES,
 	CONNECTION_STATUSES,
 	connections as words,
-	imagesFound,
+	softwareFound,
 	useModeInstead,
 	versionsFound
 } from '$lib/messages/catalogue';
@@ -210,7 +210,7 @@ const when = (iso: string | undefined, timeZone?: string): string =>
 /** A row's term and value, and the server's own words under the value when it has them. */
 export type StatusRow = [term: string, value: string, detail?: string];
 
-/** The status of one connection as rows: status, the last error, last success, next retry, images or versions found. */
+/** The status of one connection as rows: status, the last error, last success, next retry, software or versions found. */
 export function statusRows(
 	connection: Connection,
 	timeZone?: string,
@@ -233,7 +233,7 @@ export function statusRows(
 	rows.push(
 		isFeed(connection.kind)
 			? [words.versionsFound, versionsFound(connection.images_found)]
-			: [words.imagesFound, imagesFound(connection.images_found)]
+			: [words.softwareFound, softwareFound(connection.images_found)]
 	);
 	return rows;
 }

@@ -1,0 +1,188 @@
+//! Unit tests of the posture answer: gap order and sources, the current DB, caveats and the estimate.
+
+use std::path::PathBuf;
+
+use super::*;
+use store::{Counts, Failing, Version};
+
+fn feeds(air_gapped: bool) -> feeds::Feeds {
+    let dir = std::env::temp_dir().join(format!("armoury-posture-{}", uuid::Uuid::now_v7()));
+    let pool = PgPool::connect_lazy("postgres://localhost/none").unwrap();
+    feeds::Feeds::open(&dir, PathBuf::from("grype"), air_gapped, pool).unwrap()
+}
+
+fn part(state: &str, url: &str, count: i64) -> GapPart {
+    GapPart {
+        state: state.to_owned(),
+        connection_id: uuid::Uuid::now_v7(),
+        url: url.to_owned(),
+        count,
+    }
+}
+
+const NOW_US: i64 = 1_796_644_800_000_000;
+
+#[tokio::test]
+async fn gaps_name_the_biggest_source_and_follow_the_state_order() {
+    let facts = Facts {
+        counts: Counts {
+            now_us: NOW_US,
+            connections: 2,
+            in_scope: 10,
+            waiting: 4,
+            unsupported: 3,
+            ..Counts::default()
+        },
+        gaps: vec![
+            part("unsupported", "https://b.example", 1),
+            part("waiting", "https://a.example", 1),
+            part("unsupported", "https://a.example", 2),
+            part("waiting", "https://b.example", 3),
+        ],
+        media_types: vec!["application/vnd.cncf.helm.config.v1+json".to_owned()],
+        failing: vec![Failing {
+            connection_id: uuid::Uuid::now_v7(),
+            url: "https://down.example".to_owned(),
+            since_us: Some(NOW_US - 3_600_000_000),
+            count: 5,
+        }],
+        estimate_seconds: Some(7_199.6),
+        ..Facts::default()
+    };
+    let posture = answer(&facts, None, None, &feeds(true), Duration::from_secs(900)).unwrap();
+    let kinds: Vec<_> = posture
+        .gaps
+        .iter()
+        .map(|gap| (gap.kind, gap.count))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            (GapKind::Waiting, 4),
+            (GapKind::Unsupported, 3),
+            (GapKind::Unreachable, 5)
+        ]
+    );
+    let source = |index: usize| {
+        posture.gaps[index]
+            .source
+            .as_ref()
+            .map(|source| (source.url.as_str(), source.count))
+    };
+    assert_eq!(source(0), Some(("https://b.example", 3)));
+    assert_eq!(source(1), Some(("https://a.example", 2)));
+    assert_eq!(posture.gaps[1].media_types.as_ref().map(Vec::len), Some(1));
+    assert!(posture.gaps[2].since.is_some());
+    assert!(posture.checking.active);
+    assert_eq!(posture.checking.estimate_seconds, Some(7_200));
+    // No DB: vulnerability data is stale and named; one caveat per gap too.
+    assert!(posture.provenance.freshness[0].stale);
+    assert_eq!(
+        posture.provenance.caveats.len(),
+        4,
+        "{:?}",
+        posture.provenance.caveats
+    );
+    assert!(posture.provenance.caveats[3].contains("import a feed bundle"));
+}
+
+fn checked(db_version: &str, count: i64) -> Facts {
+    Facts {
+        counts: Counts {
+            now_us: NOW_US,
+            connections: 1,
+            oldest_success_us: Some(NOW_US - 60_000_000),
+            in_scope: count,
+            sbomd: count,
+            scanned: count,
+            ..Counts::default()
+        },
+        versions: vec![Version {
+            name: "grype_db".to_owned(),
+            version: db_version.to_owned(),
+            count,
+            at_us: Some(NOW_US),
+        }],
+        current_db_at_us: Some(NOW_US),
+        estimate_seconds: Some(60.0),
+        ..Facts::default()
+    }
+}
+
+const DB: &str = "v6.1.10_2026-12-07T06:20:24Z";
+
+fn connected(facts: &Facts) -> models::Posture {
+    answer(
+        facts,
+        Some(DB),
+        feeds::built(DB),
+        &feeds(false),
+        Duration::from_secs(900),
+    )
+    .unwrap()
+}
+
+#[tokio::test]
+async fn scans_on_an_older_db_give_one_caveat_and_the_current_db_is_listed() {
+    let posture = connected(&checked("v6.1.10_2026-12-06T06:20:24Z", 2));
+    assert_eq!(
+        posture.provenance.caveats,
+        ["2 artifacts were scanned with an older vulnerability database than the current one."]
+    );
+    assert!(posture.gaps.is_empty());
+    assert!(!posture.checking.active);
+    assert_eq!(
+        posture.checking.estimate_seconds, None,
+        "no estimate when idle"
+    );
+    let dbs: Vec<_> = posture
+        .provenance
+        .sources
+        .iter()
+        .map(|source| (source.version.as_str(), source.count, source.current))
+        .collect();
+    assert_eq!(
+        dbs,
+        [
+            ("v6.1.10_2026-12-06T06:20:24Z", 2, Some(false)),
+            (DB, 0, Some(true))
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_complete_answer_on_the_current_db_has_no_caveats() {
+    let posture = connected(&checked(DB, 2));
+    assert_eq!(posture.provenance.caveats, Vec::<String>::new());
+    assert_eq!(posture.provenance.sources.len(), 1);
+    assert_eq!(posture.provenance.sources[0].current, Some(true));
+}
+
+#[tokio::test]
+async fn with_a_current_db_no_database_scans_are_waiting() {
+    let connection_id = uuid::Uuid::now_v7();
+    let mut facts = checked(DB, 1);
+    facts.counts.in_scope = 4;
+    facts.counts.no_database = 2;
+    facts.counts.waiting = 1;
+    facts.gaps = ["no_database", "waiting", "no_database"]
+        .iter()
+        .zip([2, 1, 0])
+        .map(|(state, count)| GapPart {
+            state: (*state).to_owned(),
+            connection_id,
+            url: "https://a.example".to_owned(),
+            count,
+        })
+        .collect();
+    let posture = connected(&facts);
+    assert_eq!(posture.provenance.coverage.no_database, 0);
+    assert_eq!(posture.provenance.coverage.waiting, 3);
+    assert!(posture.checking.active);
+    let gaps: Vec<_> = posture
+        .gaps
+        .iter()
+        .map(|gap| (gap.kind, gap.count, gap.source.as_ref().map(|s| s.count)))
+        .collect();
+    assert_eq!(gaps, [(GapKind::Waiting, 3, Some(3))]);
+}

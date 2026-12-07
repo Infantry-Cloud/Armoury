@@ -30,6 +30,7 @@ use crate::{
     evidence,
     health::{Readiness, Storage},
     inventory::Inventory,
+    posture::Posture,
     preferences,
 };
 
@@ -44,6 +45,7 @@ pub struct Api {
     pub ledger: evidence::Ledger,
     pub storage: Storage,
     pub inventory: Inventory,
+    pub posture: Posture,
     /// Inserts jobs; the client that works them runs beside the server.
     pub queue: riverqueue::Client,
 }

@@ -71,6 +71,17 @@ pub(super) fn api(address_attempts: usize) -> Api {
         preferences: crate::preferences::Store::new(pool.clone()),
         ledger: crate::evidence::Ledger::new(pool.clone()),
         storage: crate::health::Storage::new(pool.clone(), crate::health::Capacity::Unknown, 80.0),
+        posture: crate::posture::Posture::new(
+            pool.clone(),
+            crate::feeds::Feeds::open(
+                &std::env::temp_dir().join(format!("armoury-httpapi-feeds-{}", std::process::id())),
+                "grype".into(),
+                false,
+                pool.clone(),
+            )
+            .unwrap(),
+            minutes,
+        ),
         inventory: crate::inventory::Inventory::new(
             crate::inventory::Store::new(pool.clone()),
             crate::keyring::MasterKeys::new(&hex::encode(password), None).unwrap(),

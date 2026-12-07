@@ -13,7 +13,7 @@ export {
 	FEED_PACKAGE_HINTS,
 	FEED_URL_HINTS,
 	connections,
-	imagesFound,
+	softwareFound,
 	useModeInstead,
 	versionsFound
 } from './connections';
@@ -119,7 +119,6 @@ export const failures = {
 export const surfaces = {
 	nothingYet: 'Nothing here yet.',
 	homeNoSources: 'No sources are connected yet.',
-	homeConnected: 'Registries are connected.',
 	helpComing: 'Help is coming.',
 	settingsSummary: 'How Armoury is set up, and your own preferences.'
 } as const;

@@ -2,8 +2,8 @@
 // no-match answer and the theme; `g` navigation, its timeout and the switch; J and K in Settings; axe on the palette.
 // NOTE: it signs in 1 time per run, through the API; the address limit allows 20 attempts in 15 minutes.
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { SESSION_COOKIE as COOKIE, bootstrapAdmin } from './cluster';
+import { expect, test, type Page } from '@playwright/test';
+import { signInAdmin, signOut, type AdminSession } from './session';
 
 // NOTE: reading the credential through kubectl can take 10-20 s against a remote cluster.
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
@@ -12,7 +12,7 @@ const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const PREFERENCES = '/api/v1/me/preferences';
 type Preferences = { theme: 'light' | 'dark'; single_key_shortcuts: boolean };
 
-let context: BrowserContext;
+let session: AdminSession;
 let page: Page;
 let headers: Record<string, string>;
 let before: Preferences;
@@ -28,30 +28,8 @@ const read = async (): Promise<Preferences> => {
 };
 
 test.beforeAll(async ({ browser, baseURL, request }) => {
-	const admin = bootstrapAdmin();
-	const signedIn = await request.post('/api/v1/sessions', {
-		data: { username: admin.username, password: admin.password }
-	});
-	expect(signedIn.status()).toBe(201);
-	const session = new RegExp(`${COOKIE}=([0-9a-f]{64})`).exec(
-		signedIn.headers()['set-cookie'] ?? ''
-	)?.[1];
-	expect(session).toBeDefined();
-	headers = { cookie: `${COOKIE}=${session}` };
-	context = await browser.newContext();
-	const url = new URL(baseURL ?? '');
-	await context.addCookies([
-		{
-			name: COOKIE,
-			value: session ?? '',
-			url: url.origin,
-			httpOnly: true,
-			secure: url.protocol === 'https:',
-			sameSite: 'Strict'
-		}
-	]);
-	page = await context.newPage();
-	await page.setViewportSize({ width: 1280, height: 800 });
+	session = await signInAdmin(browser, baseURL, request);
+	({ page, headers } = session);
 	// The shared admin may hold any saved preferences: start from Light with the shortcuts on.
 	before = await read();
 	await save({ theme: 'light', single_key_shortcuts: true });
@@ -59,8 +37,7 @@ test.beforeAll(async ({ browser, baseURL, request }) => {
 
 test.afterAll(async () => {
 	if (before) await save(before);
-	await page?.request.delete('/api/v1/sessions/current', { headers });
-	await context?.close();
+	await signOut(session);
 });
 
 /** Opens a route and waits for its surface and the preferences, which turn the single keys on. */
@@ -85,6 +62,35 @@ const commandK = () => page.keyboard.press('Control+k');
 /** True while focus is inside the open palette. */
 const focusInDialog = () =>
 	page.evaluate(() => document.activeElement?.closest('[data-slot="dialog-content"]') !== null);
+
+// DW-63 (UX-DR36): the palette adds no second lime action beside the view's own; the sidebar's active item is its own job.
+test('with the palette open on Connections, the view keeps its one lime action', async () => {
+	await visit('/settings/connections');
+	await expect(page.getByRole('button', { name: 'Add a connection' })).toBeVisible();
+	await opened(commandK);
+	const { active, lime, fills } = await page.evaluate(() => {
+		const probe = document.createElement('div');
+		probe.style.background = 'var(--lime)';
+		document.body.append(probe);
+		const lime = getComputedStyle(probe).backgroundColor;
+		probe.remove();
+		const current = document.querySelector('nav[aria-label="Main"] [aria-current="page"]');
+		return {
+			active: current ? getComputedStyle(current).backgroundColor : '',
+			lime,
+			fills: [...document.querySelectorAll('body *')].filter(
+				(element) =>
+					!element.closest('nav[aria-label="Main"]') &&
+					getComputedStyle(element).backgroundColor === lime
+			).length
+		};
+	});
+	// The control: the active nav item reads as the probe's lime, so a count of 0 cannot pass by mismatch.
+	expect(active).toBe(lime);
+	expect(fills).toBe(1);
+	await page.keyboard.press('Escape');
+	await expect(dialog()).toBeHidden();
+});
 
 test('Ctrl+K opens the palette from a text field, and Esc returns focus there', async () => {
 	await visit('/');

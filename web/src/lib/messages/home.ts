@@ -1,0 +1,88 @@
+// The message catalogue, Home part (UX-DR33): the summary line, Checking band, coverage-gap rows, freshness strip and the uniformity claim.
+
+/** A count as read: "3,176". */
+export const number = (count: number): string => count.toLocaleString('en-GB');
+
+/** "1 piece of software", "3,176 pieces of software". */
+export const pieces = (count: number): string =>
+	count === 1 ? '1 piece of software' : `${number(count)} pieces of software`;
+
+/** A short duration in words: "41 min", "2 h", "3 days". */
+function shortDuration(seconds: number): string {
+	if (seconds < 3_600) return `${Math.max(1, Math.floor(seconds / 60))} min`;
+	if (seconds < 48 * 3_600) return `${Math.floor(seconds / 3_600)} h`;
+	return `${Math.floor(seconds / 86_400)} days`;
+}
+
+/** An age in words: "just now", "41 min ago". */
+export const ageWords = (seconds: number): string =>
+	seconds < 60 ? 'just now' : `${shortDuration(seconds)} ago`;
+
+/** The pipeline estimate in words: "about 2 h left"; rounded before the unit is picked. */
+export function estimateWords(seconds: number): string {
+	if (seconds < 60) return 'less than a minute left';
+	const minutes = Math.round(seconds / 60);
+	if (minutes < 60) return `about ${minutes} min left`;
+	const hours = Math.round(seconds / 3_600);
+	if (hours < 48) return `about ${hours} h left`;
+	return `about ${Math.round(seconds / 86_400)} days left`;
+}
+
+/** Where most of a gap is: all of it in one place, or the biggest share. */
+export const whereWords = (inSource: number, total: number, host: string): string =>
+	inSource === total ? `all in ${host}` : `including ${number(inSource)} in ${host}`;
+
+const plural = (count: number, one: string, many: string) =>
+	`${number(count)} ${count === 1 ? one : many}`;
+
+/** Home copy (EXPERIENCE Home; the gap and summary wording awaits UX confirmation, spec Decisions). */
+export const home = {
+	noSoftware: 'No software found yet.',
+	allChecked: (count: number): string =>
+		count === 1 ? '1 piece of software checked.' : `All ${pieces(count)} checked.`,
+	someChecked: (checked: number, total: number): string =>
+		`${number(checked)} of ${pieces(total)} checked.`,
+	lastChecked: (age: string): string => `Last checked ${age}`,
+	checking: (waiting: number): string =>
+		waiting === 1
+			? 'Checking 1 more piece of software…'
+			: `Checking ${number(waiting)} more pieces of software…`,
+	progress: (checked: number, total: number, percent: number): string =>
+		`${number(checked)} of ${number(total)} checked (${percent}%)`,
+	keepWorking: 'You can keep working: numbers update as each one finishes.',
+	checkingProgress: 'Checking progress',
+	acrossAll: 'Across all software',
+	checked: 'Checked',
+	checkedPercent: (percent: number): string => `${percent}% checked`,
+	waitingTurn: (count: number): string =>
+		count === 1 ? '1 is waiting its turn' : `${number(count)} are waiting their turn`,
+	notCheckedYet: 'Not checked yet',
+	unknownNotAbsent: 'Their issues are unknown, not absent.',
+	gapWaiting: (count: number, where: string): string =>
+		`${plural(count, 'is waiting its turn', 'are waiting their turn')}, ${where}.`,
+	gapFailed: (count: number, where: string): string =>
+		`${plural(count, 'could not be read', 'could not be read')}, ${where}.`,
+	gapUnsupported: (count: number, where: string): string =>
+		`${plural(count, 'is of a type we can’t check yet', 'are of a type we can’t check yet')}, ${where}.`,
+	gapNoDatabase: (count: number, where: string): string =>
+		`${plural(count, 'waits', 'wait')} for vulnerability data, which is not here yet, ${where}.`,
+	gapUnreachable: (host: string, lastTried: string | undefined, count: number): string =>
+		count === 0
+			? `Armoury cannot read from ${host} yet, so what it holds is not known.`
+			: `Armoury cannot read from ${host}${lastTried ? ` (last tried ${lastTried})` : ''}; its ${pieces(count)} ${count === 1 ? 'is' : 'are'} as of the last check.`,
+	seeInSoftware: 'See them in Software',
+	openConnections: 'Open connection settings',
+	openSources: 'Open Sources',
+	sources: 'Sources',
+	vulnerabilityData: 'Vulnerability data',
+	vulnerabilityTerm: 'Grype DB',
+	packages: 'Packages',
+	packagesTerm: 'SBOM index',
+	notHereYet: 'not here yet',
+	notReadYet: 'not read yet',
+	stale: 'out of date',
+	claimSame: (count: number, syft: string, grype: string): string =>
+		`All ${pieces(count)} checked the same way — Syft ${syft} · Grype ${grype}`,
+	claimMixed: (count: number, syft: string[], grype: string[]): string =>
+		`${pieces(count)} checked with Syft ${syft.join(', ')} · Grype ${grype.join(', ')}`
+} as const;

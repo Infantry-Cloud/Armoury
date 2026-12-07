@@ -12,6 +12,7 @@
 		connections as words,
 		settings
 	} from '$lib/messages/catalogue';
+	import { postureKey } from '$lib/posture/posture';
 	import Panel from '../Panel.svelte';
 	import ConnectionForm from './ConnectionForm.svelte';
 	import {
@@ -41,7 +42,10 @@
 		mutationFn: deleteConnection,
 		onSuccess: async () => {
 			confirming = null;
-			await queryClient.invalidateQueries({ queryKey: connectionsKey });
+			await Promise.all([
+				queryClient.invalidateQueries({ queryKey: connectionsKey }),
+				queryClient.invalidateQueries({ queryKey: postureKey })
+			]);
 		}
 	}));
 

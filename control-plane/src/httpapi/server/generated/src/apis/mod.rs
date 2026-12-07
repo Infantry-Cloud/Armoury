@@ -3,6 +3,7 @@ pub mod connections;
 pub mod evidence;
 pub mod health;
 pub mod instance;
+pub mod posture;
 pub mod preferences;
 
 

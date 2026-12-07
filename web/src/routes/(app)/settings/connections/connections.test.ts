@@ -53,7 +53,7 @@ test('status shows the error, last success and next retry, with the server messa
 		],
 		['Last success', '5 Dec 2026, 09:30'],
 		['Next retry', '5 Dec 2026, 10:01'],
-		['Images found', '12 images']
+		['Software found', '12 pieces of software']
 	]);
 	const due = statusRows(failing, 'UTC', Date.parse('2026-12-05T10:05:00Z'));
 	expect(due).toContainEqual(['Next retry', 'Retrying now']);
@@ -64,7 +64,7 @@ test('status shows the error, last success and next retry, with the server messa
 	expect(statusRows(waiting, 'UTC')).toEqual([
 		['Status', 'Waiting for its first check'],
 		['Last success', 'Never'],
-		['Images found', '1 image']
+		['Software found', '1 piece of software']
 	]);
 });
 

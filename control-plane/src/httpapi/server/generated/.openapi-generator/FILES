@@ -8,6 +8,7 @@ src/apis/evidence.rs
 src/apis/health.rs
 src/apis/instance.rs
 src/apis/mod.rs
+src/apis/posture.rs
 src/apis/preferences.rs
 src/header.rs
 src/lib.rs

@@ -8,6 +8,7 @@
 	let {
 		title,
 		summary,
+		meta,
 		open = false,
 		current,
 		navigation = 0,
@@ -17,6 +18,8 @@
 		title: string;
 		/** Absent while the summary is not known yet (its data is loading or failed). */
 		summary?: string;
+		/** A quieter line under the summary, such as "Last checked 38 min ago". */
+		meta?: string;
 		/** An item is open in the detail column (a Settings panel); stacked, only the detail shows. */
 		open?: boolean;
 		/** The open item's label, announced in place of the summary when it changes. */
@@ -83,6 +86,9 @@
 		<h1 tabindex="-1" class="text-30 font-semibold tracking-[-0.025em] text-text">{title}</h1>
 		{#if summary}
 			<p class="mt-2 text-15 text-text-2" data-summary>{summary}</p>
+		{/if}
+		{#if meta}
+			<p class="mt-1 text-14 text-text-3" data-meta>{meta}</p>
 		{/if}
 	</div>
 	{@render list?.()}

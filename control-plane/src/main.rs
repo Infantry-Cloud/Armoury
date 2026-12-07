@@ -10,6 +10,7 @@ mod instance;
 mod inventory;
 mod keyring;
 mod postgres;
+mod posture;
 mod preferences;
 mod scan;
 mod tools;
@@ -186,7 +187,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     let mut jobs = queue.start().context("starting the job queue")?;
     tokio::spawn(scan::enqueue_missing(pool.clone(), queue.clone()));
     if !air_gapped {
-        tokio::spawn(feeds.fetch_until_done());
+        tokio::spawn(feeds.clone().fetch_until_done());
     }
     let api = httpapi::Api {
         readiness: health::Readiness::new(
@@ -199,6 +200,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         auth: auth::Auth::new(auth_config, pool.clone()).context("OIDC client")?,
         preferences: preferences::Store::new(pool.clone()),
         ledger: evidence::Ledger::new(pool.clone()),
+        posture: posture::Posture::new(pool.clone(), feeds.clone(), reenumerate),
         storage: health::Storage::new(pool, capacity, storage.warn_percent),
         inventory,
         queue,

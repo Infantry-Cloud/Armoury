@@ -160,5 +160,14 @@
     "public": false,
     "role_setting": null,
     "ci_token": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/posture",
+    "operation_id": "getPosture",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
   }
 ]

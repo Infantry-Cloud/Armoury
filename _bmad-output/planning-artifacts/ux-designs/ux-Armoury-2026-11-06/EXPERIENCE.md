@@ -62,6 +62,7 @@ One layout and one density serve both. Plain words lead; the technical term stay
   - Overview: title, the first sentence of the advisory description, as is, with its source (FR12) — no plain-language rewrite, and no sentence when there is no description (the mock's sentence is placeholder copy; the mock is not changed), severity, Actively exploited pill + KEV tag; Vulnerability (the key ID: the CVE ID, else the original ID such as a GHSA ID), Found in, The fix, Review status; grey Review and See exposure; an Exposure cell (All / Deployed / Not deployed) listing the first places and "See all 14 on the map".
   - **Exposure tab:** a reduced summary of the Exposure page so people can scan it quickly, with a button that opens the full Exposure page for that query.
 - **"Across all software" band** under the issue, clearly separate from it: Checked (82% gauge, "671 are waiting their turn"), Open issues (last 30 days, sparkline, "247 fewer"), Audit report (last 12 months, signed, coverage, Download / Preview).
+  - **Uniformity claim** (O18, decided 2026-12-07, Story 2.9): under the Checked gauge, "All N pieces of software checked the same way — Syft vX · Grype vY", N the checked count; with more than one version it names them and drops "All". The coverage-gap rows follow it in the band.
 - **No data-quality reading on Home** (decided 2026-11-07). The fleet-wide reading and its five parts live in Reports. It may be added to the Home Details tab later (Open items).
 - **Freshness strip** at the bottom.
 
