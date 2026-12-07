@@ -1,7 +1,7 @@
 //! Auth middleware of the API routes: the sign-in address limit and the cookies that sign-out and
 //! the OIDC callback clear (moved from `httpapi`, DW-57).
 
-use std::net::SocketAddr;
+use std::{net::SocketAddr, time::Duration};
 
 use axum::{
     extract::{ConnectInfo, FromRequestParts, Request, State},
@@ -22,6 +22,20 @@ pub const OIDC_AUTHORIZE_PATH: &str = "/api/v1/auth/oidc/authorize";
 pub const OIDC_CALLBACK_PATH: &str = "/api/v1/auth/oidc/callback";
 /// The sign-out operation (`deleteCurrentSession`).
 pub const SIGN_OUT_PATH: &str = "/api/v1/sessions/current";
+
+/// How much of a refused request's body `refuse` reads, and for how long.
+const DRAIN_LIMIT: usize = 64 * 1024;
+const DRAIN_WAIT: Duration = Duration::from_secs(2);
+
+/// Reads and drops the unread body of a refused request before the answer goes out.
+/// NOTE: a close with unread bytes resets the connection, and the client loses the answer (DW-52).
+pub(super) async fn refuse(request: Request, answer: Response) -> Response {
+    let body = axum::body::to_bytes(request.into_body(), DRAIN_LIMIT);
+    if tokio::time::timeout(DRAIN_WAIT, body).await.is_err() {
+        tracing::debug!("the body of a refused request did not arrive in time");
+    }
+    answer
+}
 
 /// A sign-out that cannot check its session (401, also on a store error) still removes the cookie.
 pub async fn sign_out_clears_the_cookie(request: Request, next: Next) -> Response {
@@ -74,11 +88,12 @@ pub async fn track_peer_address(
     let address = peer.ip().to_canonical();
     if sign_in && !auth.admit_address(address) {
         tracing::warn!(%address, outcome = "too_many_attempts", "sign-in refused: the address limit is reached");
-        return envelope(
+        let answer = envelope(
             StatusCode::TOO_MANY_REQUESTS,
             "too_many_attempts",
             TOO_MANY_ATTEMPTS,
         );
+        return refuse(request, answer).await;
     }
     next.run(request)
         .instrument(tracing::info_span!("api", %address))

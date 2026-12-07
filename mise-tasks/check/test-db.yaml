@@ -27,11 +27,14 @@ spec:
         exec:
           command: [pg_isready, -h, 127.0.0.1, -U, postgres]
         periodSeconds: 2
+      # The namespace LimitRange caps a container without a CPU limit at 2 CPUs; under CI load a
+      # 250m request made each statement take 1 to 2.5 s (DW-98, CI run 47813050011).
       resources:
         requests:
-          cpu: 250m
+          cpu: "1"
           memory: 256Mi
         limits:
+          cpu: "4"
           memory: 2Gi
       volumeMounts:
         - name: data

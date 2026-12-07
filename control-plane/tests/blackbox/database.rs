@@ -7,8 +7,9 @@ use sqlx::{
 
 use super::{Settings, TestResult, nanos, s3_stub::S3Stub, secret};
 
-/// How long `armoury migrate` may run in a test.
-const MIGRATE_LIMIT: std::time::Duration = std::time::Duration::from_secs(120);
+/// How long `armoury migrate` may run in a test before it is killed as hung; not an assertion.
+/// NOTE: a CI test database under load runs one statement per 1 to 2.5 s, so a migration took over 120 s.
+pub const MIGRATE_LIMIT: std::time::Duration = std::time::Duration::from_secs(300);
 
 /// A migrated database and the settings of a control plane that uses it (Stories 1.3 and 1.4).
 pub struct Store {

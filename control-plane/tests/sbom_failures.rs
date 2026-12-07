@@ -10,7 +10,10 @@ use blackbox::{
     database::Store,
     registry_image::Image,
     registry_stub::{Auth, RegistryStub},
-    sbom::{FakeSyft, only_artifact, run_sbom_jobs_now, sbom_becomes, sbom_job_waits, syft_binary},
+    sbom::{
+        ATTEMPT_RUNS_WITHIN, FakeSyft, only_artifact, run_sbom_jobs_now, sbom_becomes,
+        sbom_job_waits, syft_binary,
+    },
     secret,
 };
 use serde_json::Value;
@@ -98,8 +101,11 @@ async fn a_failing_syft_marks_sbom_failed_and_retries(superuser: PgPool) -> Test
         );
         run_sbom_jobs_now(&mut sql).await?;
     }
+    // At least the backoff (microsecond timestamps), at most the backoff and one attempt's run.
+    let within =
+        |wait: f64, backoff: f64| (backoff - 0.001..=backoff + ATTEMPT_RUNS_WITHIN).contains(&wait);
     assert!(
-        (55.0..=65.0).contains(&waits[0]) && (115.0..=125.0).contains(&waits[1]),
+        within(waits[0], 60.0) && within(waits[1], 120.0),
         "1 min, then 2 min: {waits:?}"
     );
     assert!(sbom_job_waits(&mut sql, &artifact, 3).await?.is_some());

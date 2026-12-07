@@ -9,13 +9,12 @@ use std::time::Duration;
 
 use blackbox::{
     Settings, TestResult,
-    database::{Database, Missing, sqlstate},
+    database::{Database, MIGRATE_LIMIT, Missing, sqlstate},
     s3_stub::S3Stub,
 };
 use sqlx::{AssertSqlSafe, PgConnection, PgPool, query_scalar};
 
 /// A run with a reachable database must end long before the 10-minute retry budget.
-const RUN_LIMIT: Duration = Duration::from_secs(120);
 const INSUFFICIENT_PRIVILEGE: &str = "42501";
 
 async fn count(connection: &mut PgConnection, query: &'static str, name: &str) -> TestResult<i64> {
@@ -55,7 +54,7 @@ async fn migrate_prepares_the_database_once(superuser: PgPool) -> TestResult {
     let store = S3Stub::start(false)?;
     let settings = database.owner_settings(&store.endpoint());
 
-    let first = settings.migrate("30s", RUN_LIMIT)?;
+    let first = settings.migrate("30s", MIGRATE_LIMIT)?;
     assert_eq!(first.code, Some(0), "first run:\n{}", first.output);
 
     let mut admin = database.superuser().await?;
@@ -123,7 +122,7 @@ async fn migrate_prepares_the_database_once(superuser: PgPool) -> TestResult {
         rows(&mut admin, "_sqlx_migrations").await?,
         rows(&mut admin, "river_migration").await?,
     );
-    let second = settings.migrate("30s", RUN_LIMIT)?;
+    let second = settings.migrate("30s", MIGRATE_LIMIT)?;
     assert_eq!(second.code, Some(0), "second run:\n{}", second.output);
     let after = (
         rows(&mut admin, "_sqlx_migrations").await?,
@@ -205,7 +204,7 @@ async fn external_owner_needs_exactly_the_documented_rights(superuser: PgPool) -
     let documented = Database::create(&superuser, "rights_ok", Missing::Nothing).await?;
     let run = documented
         .owner_settings(&store.endpoint())
-        .migrate("30s", RUN_LIMIT)?;
+        .migrate("30s", MIGRATE_LIMIT)?;
     assert_eq!(
         run.code,
         Some(0),
@@ -231,7 +230,7 @@ async fn external_owner_needs_exactly_the_documented_rights(superuser: PgPool) -
         let database = Database::create(&superuser, "rights", missing).await?;
         let run = database
             .owner_settings(&store.endpoint())
-            .migrate("30s", RUN_LIMIT)?;
+            .migrate("30s", MIGRATE_LIMIT)?;
 
         assert!(
             run.code.is_some_and(|code| code != 0),

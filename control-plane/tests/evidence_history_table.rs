@@ -4,11 +4,9 @@
 
 mod blackbox;
 
-use std::time::Duration;
-
 use blackbox::{
     TestResult,
-    database::{Store, sqlstate},
+    database::{MIGRATE_LIMIT, Store, sqlstate},
 };
 use sqlx::{AssertSqlSafe, PgConnection, PgPool, query, query_as, query_scalar, raw_sql};
 
@@ -125,7 +123,7 @@ async fn migrate_gives_the_application_login_only_reads_of_a_new_history_table(
     let run = store
         .database
         .owner_settings(&store.settings.s3_endpoint)
-        .migrate("30s", Duration::from_secs(120))?;
+        .migrate("30s", MIGRATE_LIMIT)?;
     assert_eq!(run.code, Some(0), "migrate:\n{}", run.output);
     assert_eq!(
         rights(&mut sql, app).await?,

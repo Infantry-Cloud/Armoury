@@ -203,3 +203,34 @@ async fn a_route_without_a_policy_is_refused() {
     assert_eq!(parts.status, StatusCode::FORBIDDEN, "{body}");
     assert_eq!(code(&body), "forbidden");
 }
+
+/// A refusal reads the request body first: a close with unread bytes resets the connection (DW-52).
+#[tokio::test]
+async fn a_refusal_waits_for_the_request_body() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let root = web_root("refusal-body");
+    let app = app(&root.0, RoleSettings::default());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let body = "{}";
+    let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+    let head = format!(
+        "POST /api/v1/connections HTTP/1.1\r\nHost: localhost\r\n{CALLER}: auditor\r\n\
+         Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    stream.write_all(head.as_bytes()).await.unwrap();
+    let mut first = [0_u8; 1];
+    let early = tokio::time::timeout(
+        std::time::Duration::from_millis(300),
+        stream.read(&mut first),
+    )
+    .await;
+    assert!(early.is_err(), "the answer came before the body: {early:?}");
+    stream.write_all(body.as_bytes()).await.unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).await.unwrap();
+    assert!(answer.starts_with("HTTP/1.1 403"), "{answer}");
+}

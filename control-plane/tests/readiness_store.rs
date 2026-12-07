@@ -6,8 +6,8 @@ mod blackbox;
 use std::time::Duration;
 
 use blackbox::{
-    Server, Settings, TestResult, closed_port,
-    database::{Database, Missing},
+    Server, Settings, TestResult, becomes_true, closed_port,
+    database::{Database, MIGRATE_LIMIT, Missing},
     s3_stub::S3Stub,
 };
 use sqlx::PgPool;
@@ -19,6 +19,21 @@ fn not_ready_message(server: &Server) -> TestResult<String> {
     let (code, message) = response.error()?;
     assert_eq!(code, "not_ready", "readyz body: {}", response.body);
     Ok(message.to_lowercase())
+}
+
+/// How long the database check of `readyz` may take to pass on a loaded test database.
+const DATABASE_ANSWERS_WITHIN: Duration = Duration::from_secs(60);
+
+/// The `readyz` message once the database check passes.
+/// NOTE: a loaded test database can exceed the 3 s check, which then names the database (CI run 47813050011).
+fn message_past_the_database(server: &Server) -> TestResult<String> {
+    let mut message = String::new();
+    let passed = becomes_true(DATABASE_ANSWERS_WITHIN, || {
+        message = not_ready_message(server)?;
+        Ok(!message.contains("database"))
+    })?;
+    assert!(passed, "the database check never passed: {message}");
+    Ok(message)
 }
 
 fn assert_no_address(message: &str, settings: &Settings) {
@@ -42,12 +57,12 @@ async fn readyz_is_not_ready_while_the_object_store_does_not_answer(
     let store = S3Stub::start(true)?;
     let migrate = database
         .owner_settings(&store.endpoint())
-        .migrate("30s", Duration::from_secs(120))?;
+        .migrate("30s", MIGRATE_LIMIT)?;
     assert_eq!(migrate.code, Some(0), "migrate:\n{}", migrate.output);
 
     let silent_store = database.app_settings(&format!("http://127.0.0.1:{}", closed_port()?));
     let server = silent_store.serve()?;
-    let message = not_ready_message(&server)?;
+    let message = message_past_the_database(&server)?;
     assert!(
         message.contains("object store") && !message.contains("database"),
         "the message names the object store and not the database: {message}"

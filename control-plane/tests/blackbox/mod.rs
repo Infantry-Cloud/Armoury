@@ -343,9 +343,13 @@ pub fn becomes_true(
     }
 }
 
+/// How long a log line may take to show; start-up lines wait for the first pool connections.
+/// NOTE: 5 s was too short on a loaded runner (DW-98); every caller expects the line, so a pass is not slower.
+pub const LOGGED_WITHIN: Duration = Duration::from_secs(60);
+
 /// True when one log line holds every part; a line can appear a moment after its response.
 pub fn logged_line(server: &Server, parts: &[&str]) -> TestResult<bool> {
-    becomes_true(Duration::from_secs(5), || {
+    becomes_true(LOGGED_WITHIN, || {
         Ok(server
             .log()
             .lines()

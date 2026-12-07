@@ -5,16 +5,12 @@
 
 mod blackbox;
 
-use std::time::Duration;
-
 use blackbox::{
     TestResult,
-    database::{Database, Missing},
+    database::{Database, MIGRATE_LIMIT, Missing},
     s3_stub::S3Stub,
 };
 use sqlx::{AssertSqlSafe, PgPool, query, query_scalar};
-
-const RUN_LIMIT: Duration = Duration::from_secs(120);
 
 #[sqlx::test(migrations = false)]
 async fn migrate_grants_the_application_login_the_queue_and_graph(superuser: PgPool) -> TestResult {
@@ -22,7 +18,7 @@ async fn migrate_grants_the_application_login_the_queue_and_graph(superuser: PgP
     let store = S3Stub::start(true)?;
     let run = database
         .owner_settings(&store.endpoint())
-        .migrate("30s", RUN_LIMIT)?;
+        .migrate("30s", MIGRATE_LIMIT)?;
     assert_eq!(run.code, Some(0), "migrate:\n{}", run.output);
 
     let mut app = database.application().await?;
@@ -88,7 +84,7 @@ async fn migrate_grants_the_application_login_the_operational_tables(
     let store = S3Stub::start(true)?;
     let run = database
         .owner_settings(&store.endpoint())
-        .migrate("30s", RUN_LIMIT)?;
+        .migrate("30s", MIGRATE_LIMIT)?;
     assert_eq!(run.code, Some(0), "migrate:\n{}", run.output);
 
     let mut app = database.application().await?;
@@ -126,7 +122,7 @@ async fn migrate_fails_after(superuser: &PgPool, label: &str, revoke: &str) -> T
     let store = S3Stub::start(true)?;
     let run = database
         .owner_settings(&store.endpoint())
-        .migrate("30s", RUN_LIMIT)?;
+        .migrate("30s", MIGRATE_LIMIT)?;
     assert!(
         run.code.is_some_and(|code| code != 0),
         "{label}: exit {:?}:\n{}",

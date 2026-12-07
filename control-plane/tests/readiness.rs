@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use blackbox::{
     Server, Settings, TestResult, becomes_true,
-    database::{Database, Missing},
+    database::{Database, MIGRATE_LIMIT, Missing},
     s3_stub::S3Stub,
 };
 use sqlx::{AssertSqlSafe, PgPool, query_scalar};
@@ -50,7 +50,7 @@ async fn val_4_readyz_follows_the_schema_version(superuser: PgPool) -> TestResul
     // After `migrate`: the same process becomes ready and reports the applied version.
     let migrate = database
         .owner_settings(&store.endpoint())
-        .migrate("30s", Duration::from_secs(120))?;
+        .migrate("30s", MIGRATE_LIMIT)?;
     assert_eq!(migrate.code, Some(0), "migrate:\n{}", migrate.output);
     assert!(
         becomes_true(FOLLOWS_WITHIN, || Ok(

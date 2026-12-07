@@ -88,17 +88,26 @@ pub async fn completed_jobs(sql: &mut PgConnection, kind: &str) -> TestResult<i6
     )
 }
 
-/// Waits until `runs` more jobs of `kind` have completed.
+/// Waits until `runs` more jobs of `kind` have completed, each within `NOTICED_WITHIN` of the last.
+/// NOTE: one bound for all runs failed on a loaded runner (DW-98); each run must still follow in time.
 async fn more_completed(sql: &mut PgConnection, kind: &str, runs: i64) -> TestResult {
-    let target = completed_jobs(&mut *sql, kind).await? + runs;
-    let started = Instant::now();
-    while completed_jobs(&mut *sql, kind).await? < target {
-        if started.elapsed() > NOTICED_WITHIN {
-            return Err(
-                format!("fewer than {runs} more {kind} jobs within {NOTICED_WITHIN:?}").into(),
-            );
+    let mut done = completed_jobs(&mut *sql, kind).await?;
+    let target = done + runs;
+    let mut since = Instant::now();
+    while done < target {
+        if since.elapsed() > NOTICED_WITHIN {
+            let missing = target - done;
+            return Err(format!(
+                "{missing} of {runs} more {kind} jobs missing: none within {NOTICED_WITHIN:?}"
+            )
+            .into());
         }
         tokio::time::sleep(Duration::from_millis(250)).await;
+        let now = completed_jobs(&mut *sql, kind).await?;
+        if now > done {
+            done = now;
+            since = Instant::now();
+        }
     }
     Ok(())
 }
