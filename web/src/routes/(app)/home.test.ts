@@ -2,73 +2,18 @@
 // the gap rows (also on Software), the freshness strip, the empty Home and a failed answer.
 import { readFileSync } from 'node:fs';
 import { QueryClient } from '@tanstack/svelte-query';
-import type { Component } from 'svelte';
 import { render } from 'svelte/server';
 import { describe, expect, test } from 'vitest';
-import type { User } from '$lib/auth/session';
 import { controls, text } from '$lib/design/rendered';
 import { ApiError } from '$lib/envelope';
-import { postureKey, type Posture } from '$lib/posture/posture';
+import { postureKey } from '$lib/posture/posture';
 import { limeFills } from '$lib/theme/lime';
+import { admin, answer, asPage, auditor, section, summary, view } from './home-fixtures';
 import Harness from './query-harness.svelte';
 import Home from './+page.svelte';
 import Software from './software/+page.svelte';
 
-const admin: User = { username: 'ada', role: 'admin' };
-const auditor: User = { username: 'ada', role: 'auditor' };
-const AS_OF = '2026-12-07T12:00:00Z';
 const HELM = 'application/vnd.cncf.helm.config.v1+json';
-
-type Coverage = Posture['provenance']['coverage'];
-
-/** One connection's answer with `coverage` over zero counts, and `more` on top. */
-function answer(coverage: Partial<Coverage> = {}, more: Partial<Posture> = {}): Posture {
-	const counts = {
-		in_scope: 0,
-		sbomd: 0,
-		scanned: 0,
-		failed: 0,
-		unsupported: 0,
-		no_database: 0,
-		waiting: 0
-	};
-	return {
-		as_of: AS_OF,
-		connections: 1,
-		last_checked_at: '2026-12-07T11:55:00Z',
-		checking: { active: (coverage.waiting ?? 0) > 0 },
-		gaps: [],
-		provenance: {
-			sources: [
-				{ name: 'syft', version: '1.57.2', count: coverage.scanned ?? 0 },
-				{ name: 'grype', version: '0.122.1', count: coverage.scanned ?? 0 }
-			],
-			coverage: { ...counts, ...coverage },
-			freshness: [
-				{ feed: 'vulnerability_db', as_of: '2026-12-07T11:19:00Z', stale: false },
-				{ feed: 'sbom_index', as_of: '2026-12-07T11:22:00Z', stale: false }
-			],
-			caveats: []
-		},
-		...more
-	};
-}
-
-const asPage = (component: unknown) => component as Component<{ data: unknown }>;
-
-/** Server-renders `page` for `user` with `posture` in the cache (none: a cold load). */
-function view(posture: Posture | undefined, user: User = admin, page: unknown = Home): string {
-	const client = new QueryClient();
-	if (posture) client.setQueryData(postureKey, posture);
-	return render(Harness, { props: { client, page: asPage(page), data: { user } } }).body;
-}
-
-const summary = (html: string) =>
-	[...html.matchAll(/<p\b[^>]*data-summary[^>]*>([\s\S]*?)<\/p>/g)].map((match) => text(match[1]));
-const section = (html: string, marker: string) => {
-	const start = html.indexOf(marker);
-	return start < 0 ? '' : html.slice(html.lastIndexOf('<', start));
-};
 
 describe('while software waits its turn', () => {
 	const checking = answer(
@@ -78,7 +23,8 @@ describe('while software waits its turn', () => {
 
 	test('the summary and last check, the band with progress, estimate and the keep-working line', () => {
 		const body = view(checking);
-		expect(summary(body)).toEqual(['6 of 10 pieces of software checked.']);
+		// Story 2.10: once software is checked, the line speaks of issues (needs-attention.test.ts).
+		expect(summary(body)).toEqual(['Nothing needs you today.']);
 		expect(text(body)).toContain('Last checked 5 min ago');
 		const band = section(body, 'data-checking-band');
 		expect(band).toMatch(/^<div class="[^"]*" data-checking-band="">/);
@@ -125,9 +71,10 @@ describe('while software waits its turn', () => {
 	});
 });
 
-test('all checked: no band, no waiting line, and the summary says all', () => {
-	const body = view(answer({ in_scope: 3, sbomd: 3, scanned: 3 }));
-	expect(summary(body)).toEqual(['All 3 pieces of software checked.']);
+test('all checked: no band, no waiting line, and no summary until the issues answer', () => {
+	const body = view(answer({ in_scope: 3, sbomd: 3, scanned: 3 }), admin, Home, null);
+	// Story 2.10: one line once the issue counts answer, not the Story 2.9 line before it.
+	expect(summary(body)).toEqual([]);
 	expect(body).not.toContain('data-checking-band');
 	expect(text(body)).not.toContain('waiting their turn');
 });
@@ -256,7 +203,7 @@ test('the empty Home has the title and, for an admin, Connect a registry; no ill
 	expect(limeFills(body)).toBe(1);
 });
 
-test('a loaded Home has no lime action before Story 2.10', () => {
+test('a loaded Home has no lime action before Story 5.4', () => {
 	expect(limeFills(view(answer({ in_scope: 2, scanned: 1, waiting: 1 })))).toBe(0);
 });
 

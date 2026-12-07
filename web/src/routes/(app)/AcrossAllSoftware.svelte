@@ -1,14 +1,21 @@
-<!-- Home's "Across all software" band: the Checked gauge, the uniformity claim under it (O18) and the coverage-gap rows. -->
+<!-- Home's "Across all software" band: the Checked gauge, the uniformity claim under it (O18), Open issues over 30 days and the coverage-gap rows. -->
 <script lang="ts">
-	import { home } from '$lib/messages/home';
+	import Sparkline from '$lib/design/Sparkline.svelte';
+	import { deltaWords, trendDays } from '$lib/issues/issues';
+	import { home, number } from '$lib/messages/home';
+	import { issues } from '$lib/messages/issues';
 	import Gaps from '$lib/posture/Gaps.svelte';
 	import { claim, percent, type Posture } from '$lib/posture/posture';
 
-	let { posture }: { posture: Posture } = $props();
+	/** `open` is the findings count; absent until the findings answer, or while nothing is checked. */
+	let { posture, open }: { posture: Posture; open?: number } = $props();
 
 	const coverage = $derived(posture.provenance.coverage);
 	const checked = $derived(percent(coverage.scanned, coverage.in_scope));
 	const uniformity = $derived(claim(posture));
+	const trend = $derived(posture.issues_trend);
+	const values = $derived(trend.map((point) => point.open));
+	const delta = $derived(deltaWords(trend));
 	// The ring's circumference at r = 15.9155 is 100, so the dash length is the percent.
 	const RADIUS = 15.9155;
 </script>
@@ -52,6 +59,27 @@
 		{#if uniformity}
 			<p class="px-detail-cell-x pb-detail-cell-y text-14 text-text-2" data-claim>{uniformity}</p>
 		{/if}
+	{/if}
+	{#if open !== undefined}
+		<div class="flex flex-col gap-2 px-detail-cell-x py-detail-cell-y" data-open-trend>
+			<p class="text-14 text-text-2">{issues.openIssues}</p>
+			<p class="flex items-center gap-3">
+				<span class="text-24 font-semibold text-text">{number(open)}</span>
+				{#if delta}
+					<span class="rounded-sm bg-forest-wash px-2 py-0.5 text-13 font-medium text-forest-ink">
+						{delta}
+					</span>
+				{/if}
+			</p>
+			{#if values.length > 1}
+				<div class="max-w-80">
+					<Sparkline
+						{values}
+						label={issues.trendLabel(values[0], values[values.length - 1], trendDays(trend))}
+					/>
+				</div>
+			{/if}
+		</div>
 	{/if}
 	<Gaps {posture} />
 </section>

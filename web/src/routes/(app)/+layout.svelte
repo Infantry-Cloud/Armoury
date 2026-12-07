@@ -20,6 +20,7 @@
 	import LiveRegion from '$lib/design/LiveRegion.svelte';
 	import { provideModalSlot } from '$lib/design/overlay';
 	import Sidebar from '$lib/design/Sidebar.svelte';
+	import { loadFindings, needsAttentionKey } from '$lib/issues/issues';
 	import { loadPreferences, preferencesKey } from '$lib/theme/preferences';
 
 	let { data, children } = $props();
@@ -36,6 +37,14 @@
 		queryFn: () => loadPreferences(globalThis.fetch),
 		enabled: Boolean(data.user)
 	}));
+
+	// Home's entry: its poll while checking refreshes the badge; a failed refetch keeps the last count.
+	const findings = createQuery(() => ({
+		queryKey: needsAttentionKey,
+		queryFn: () => loadFindings(globalThis.fetch),
+		enabled: Boolean(data.user)
+	}));
+	const needsAttention = $derived(findings.data?.page.counts.needs_attention);
 
 	let paletteOpen = $state(false);
 	let palettePage = $state<PalettePage>('search');
@@ -94,6 +103,7 @@
 			user={data.user}
 			{signOutError}
 			{keyHints}
+			{needsAttention}
 			onSignOut={leave}
 			onSearch={() => showPalette('search')}
 		/>

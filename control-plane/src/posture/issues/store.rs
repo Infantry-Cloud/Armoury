@@ -1,0 +1,180 @@
+//! The finding-group reads (ARCH38): one page and the fleet-wide counts, in one read-only snapshot.
+
+use sqlx::{AssertSqlSafe, PgPool};
+
+use super::super::Error;
+
+/// The issues of the software in scope (the Story 2.9 rule): one row per key ID and package version.
+/// Rank 0 is reserved for licence groups (Epic 7); 1-6 are critical to unrated. A place is one
+/// artifact; an issue matches a status when any place has it.
+/// NOTE: no KEV list before Epic 4 and no decision before Story 5.3, so `kev` and `status` are fixed.
+fn listed() -> String {
+    format!(
+        "WITH places AS (SELECT f.artifact_id, f.vulnerability_id, f.package_type, \
+     f.package_name, f.package_version, min({RANK}) AS rank, 'vulnerability'::text AS kind, \
+     false AS kev, 'untriaged'::text AS status \
+     FROM scan.findings f JOIN inventory.artifacts a ON a.id = f.artifact_id \
+     WHERE a.removed_at IS NULL AND a.connection_id IS NOT NULL \
+     GROUP BY f.artifact_id, f.vulnerability_id, f.package_type, f.package_name, f.package_version), \
+     grouped AS (SELECT vulnerability_id, package_type, package_name, package_version, \
+     min(kind) AS kind, min(rank)::int4 AS rank, bool_or(kev) AS kev, count(*) AS places, \
+     bool_or(status = 'untriaged') AS untriaged, bool_or(status = 'not_affected') AS not_affected, \
+     bool_or(status = 'mitigated') AS mitigated, bool_or(status = 'accepted') AS accepted, \
+     bool_or(status = 'fix_planned') AS fix_planned \
+     FROM places GROUP BY vulnerability_id, package_type, package_name, package_version), \
+     listed AS (SELECT *, (CASE WHEN kev THEN 0 ELSE 1 END)::int4 AS kev_rank, \
+     'untriaged'::text AS triage_status, untriaged AND (kind = 'license_violation' \
+     OR (kind = 'vulnerability' AND (kev OR rank = 1))) AS needs_attention FROM grouped) "
+    )
+}
+
+/// A finding's severity as its rank: 1 critical to 6 unrated.
+const RANK: &str = "CASE f.severity WHEN 'critical' THEN 1 WHEN 'high' THEN 2 \
+     WHEN 'medium' THEN 3 WHEN 'low' THEN 4 WHEN 'negligible' THEN 5 ELSE 6 END";
+
+/// The places in scope of the page's issue `g`, for the two lookups below.
+const PLACES_OF: &str = "f.vulnerability_id = g.vulnerability_id AND f.package_type = g.package_type \
+     AND f.package_name = g.package_name AND f.package_version = g.package_version \
+     AND a.removed_at IS NULL AND a.connection_id IS NOT NULL";
+
+/// Where a page starts: the sort key of the last issue of the previous page.
+#[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct After {
+    pub rank: i32,
+    pub kev_rank: i32,
+    pub places: i64,
+    pub vulnerability_id: String,
+    pub name: String,
+    pub version: String,
+    pub package_type: String,
+}
+
+/// One issue as the list reads it.
+#[derive(Debug, sqlx::FromRow)]
+pub struct Row {
+    pub vulnerability_id: String,
+    pub package_type: String,
+    pub package_name: String,
+    pub package_version: String,
+    pub rank: i32,
+    pub kev: bool,
+    pub kev_rank: i32,
+    pub places: i64,
+    pub triage_status: String,
+    pub needs_attention: bool,
+    pub purl: Option<String>,
+    pub description: Option<String>,
+    pub fix_state: String,
+    pub fix_versions: Vec<String>,
+    pub retrieved_us: Option<i64>,
+    pub place_name: String,
+    pub place_version: Option<String>,
+}
+
+impl Row {
+    pub fn after(&self) -> After {
+        After {
+            rank: self.rank,
+            kev_rank: self.kev_rank,
+            places: self.places,
+            vulnerability_id: self.vulnerability_id.clone(),
+            name: self.package_name.clone(),
+            version: self.package_version.clone(),
+            package_type: self.package_type.clone(),
+        }
+    }
+}
+
+/// The fleet-wide counts, and the total of the list as filtered.
+#[derive(Debug, Default, sqlx::FromRow)]
+pub struct Counts {
+    pub licence: i64,
+    pub critical: i64,
+    pub high: i64,
+    pub medium: i64,
+    pub low: i64,
+    pub negligible: i64,
+    pub unrated: i64,
+    pub exploited: i64,
+    pub untriaged: i64,
+    pub not_affected: i64,
+    pub mitigated: i64,
+    pub accepted: i64,
+    pub fix_planned: i64,
+    pub open: i64,
+    pub reviewed: i64,
+    pub needs_attention: i64,
+    pub total: i64,
+}
+
+const COUNTS: &str = "SELECT count(*) FILTER (WHERE rank = 0) AS licence, \
+     count(*) FILTER (WHERE rank = 1) AS critical, count(*) FILTER (WHERE rank = 2) AS high, \
+     count(*) FILTER (WHERE rank = 3) AS medium, count(*) FILTER (WHERE rank = 4) AS low, \
+     count(*) FILTER (WHERE rank = 5) AS negligible, count(*) FILTER (WHERE rank = 6) AS unrated, \
+     count(*) FILTER (WHERE kev AND rank = 1) AS exploited, \
+     count(*) FILTER (WHERE untriaged) AS untriaged, \
+     count(*) FILTER (WHERE not_affected) AS not_affected, \
+     count(*) FILTER (WHERE mitigated) AS mitigated, count(*) FILTER (WHERE accepted) AS accepted, \
+     count(*) FILTER (WHERE fix_planned) AS fix_planned, \
+     count(*) AS open, count(*) FILTER (WHERE NOT untriaged) AS reviewed, \
+     count(*) FILTER (WHERE needs_attention) AS needs_attention, \
+     count(*) FILTER (WHERE NOT $1 OR needs_attention) AS total FROM listed";
+
+/// Keyset, never offset: the row comparison follows the `ORDER BY` column for column. The record
+/// facts come per page row from one representative place, and the first place by name.
+fn page() -> String {
+    format!(
+        "page AS (SELECT * FROM listed WHERE (NOT $1 OR needs_attention) \
+         AND ($2::int4 IS NULL OR (rank, kev_rank, -places, vulnerability_id, package_name, \
+         package_version, package_type) > ($2, $3, $4, $5, $6, $7, $8)) \
+         ORDER BY rank, kev_rank, -places, vulnerability_id, package_name, package_version, \
+         package_type LIMIT $9) \
+         SELECT g.*, r.*, p.* FROM page g \
+         CROSS JOIN LATERAL (SELECT split_part(split_part(f.purl, '?', 1), '#', 1) AS purl, \
+         f.description, f.fix_state, f.fix_versions, \
+         floor(extract(epoch FROM d.activated_at) * 1000000)::bigint AS retrieved_us \
+         FROM scan.findings f JOIN inventory.artifacts a ON a.id = f.artifact_id \
+         JOIN scan.scans sc ON sc.artifact_id = f.artifact_id \
+         LEFT JOIN feeds.grype_databases d ON d.version = sc.db_version WHERE {PLACES_OF} \
+         ORDER BY {RANK}, sc.evaluated_at DESC, \
+         f.artifact_id, f.package_id LIMIT 1) r \
+         CROSS JOIN LATERAL (SELECT a.repository AS place_name, \
+         coalesce(a.version, (SELECT min(tag) FROM unnest(a.tags) AS tag)) AS place_version \
+         FROM scan.findings f JOIN inventory.artifacts a ON a.id = f.artifact_id \
+         WHERE {PLACES_OF} ORDER BY 1, 2 NULLS LAST, a.id LIMIT 1) p \
+         ORDER BY g.rank, g.kev_rank, -g.places, g.vulnerability_id, g.package_name, \
+         g.package_version, g.package_type"
+    )
+}
+
+/// One page after `after` (the first without one) and the counts, read in one snapshot.
+/// ponytail: groups are computed per request; a materialised read model is the upgrade if Story 2.13 misses p95.
+pub async fn read(
+    pool: &PgPool,
+    after: Option<&After>,
+    limit: i64,
+    needs_attention: bool,
+) -> Result<(Vec<Row>, Counts), Error> {
+    let mut transaction = pool.begin().await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        .execute(&mut *transaction)
+        .await?;
+    let counts = sqlx::query_as(AssertSqlSafe(format!("{}{COUNTS}", listed())))
+        .bind(needs_attention)
+        .fetch_one(&mut *transaction)
+        .await?;
+    let rows = sqlx::query_as(AssertSqlSafe(format!("{}, {}", listed(), page())))
+        .bind(needs_attention)
+        .bind(after.map(|after| after.rank))
+        .bind(after.map(|after| after.kev_rank))
+        .bind(after.map(|after| -after.places))
+        .bind(after.map(|after| after.vulnerability_id.as_str()))
+        .bind(after.map(|after| after.name.as_str()))
+        .bind(after.map(|after| after.version.as_str()))
+        .bind(after.map(|after| after.package_type.as_str()))
+        .bind(limit)
+        .fetch_all(&mut *transaction)
+        .await?;
+    transaction.commit().await?;
+    Ok((rows, counts))
+}

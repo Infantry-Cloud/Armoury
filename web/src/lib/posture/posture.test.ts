@@ -25,6 +25,7 @@ function posture(
 		connections: 1,
 		checking: { active: (coverage.waiting ?? 0) > 0 },
 		gaps: [],
+		issues_trend: [],
 		provenance: {
 			sources: [],
 			coverage: {

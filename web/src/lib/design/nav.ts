@@ -10,13 +10,20 @@ import Target from '@lucide/svelte/icons/target';
 import { shell } from '$lib/messages/catalogue';
 
 /** `key` is the letter after `g` that opens the surface (EXPERIENCE Interaction Primitives). */
-export type NavItem = { label: string; href: string; icon: Component; key: string };
+export type NavItem = {
+	label: string;
+	href: string;
+	icon: Component;
+	key: string;
+	/** Carries the Needs-attention badge: a count of decisions due, never of new findings. */
+	badge?: true;
+};
 
 /** The surfaces above the divider. */
 export const MAIN_NAV: NavItem[] = [
 	{ label: shell.home, href: '/', icon: House, key: 'h' },
 	{ label: shell.software, href: '/software', icon: Box, key: 's' },
-	{ label: shell.issues, href: '/issues', icon: Eye, key: 'i' },
+	{ label: shell.issues, href: '/issues', icon: Eye, key: 'i', badge: true },
 	{ label: shell.exposure, href: '/exposure', icon: Target, key: 'e' },
 	{ label: shell.reports, href: '/reports', icon: FileText, key: 'r' }
 ];

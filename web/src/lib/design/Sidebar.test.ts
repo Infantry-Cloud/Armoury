@@ -54,3 +54,28 @@ test('a failed sign-out shows an alert in the sidebar foot', () => {
 	};
 	expect(render(Sidebar, { props }).body).toMatch(/role="alert"[\s\S]*Sign-out did not work\./);
 });
+
+// Story 2.10 (UX-DR22): the Issues item carries the Needs-attention count; none at 0 or while unknown.
+test.each([
+	[3, 'Issues, 3 need attention'],
+	[1, 'Issues, 1 needs attention']
+])('the Issues badge shows %i with the accessible name %j', (count, name) => {
+	const props = { pathname: '/', user: admin, onSignOut: () => {}, needsAttention: count };
+	const body = render(Sidebar, { props }).body;
+	const issues = body.match(/<a href="\/issues"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
+	expect(issues).toContain(`aria-label="${name}"`);
+	const badge = issues.match(/<span class="([^"]*)" aria-hidden="true" data-badge="">([^<]*)</);
+	expect(badge?.[2].trim()).toBe(String(count));
+	// Split, as in guards.test.ts: the badge count is one of lime's agreed jobs.
+	expect(badge?.[1]).toContain(`text-${'lime'}`);
+	expect(body.match(/data-badge/g)).toHaveLength(1);
+	// The badge is a count, not a fill: the active item stays the sidebar's one lime fill.
+	expect(limeFills(body)).toBe(1);
+});
+
+test.each([0, undefined])('no badge when the count is %s', (count) => {
+	const props = { pathname: '/', user: admin, onSignOut: () => {}, needsAttention: count };
+	const body = render(Sidebar, { props }).body;
+	expect(body).not.toContain('data-badge');
+	expect(body).not.toContain('need attention');
+});

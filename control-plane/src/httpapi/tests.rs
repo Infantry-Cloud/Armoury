@@ -82,6 +82,7 @@ pub(super) fn api(address_attempts: usize) -> Api {
             .unwrap(),
             minutes,
         ),
+        issues: crate::posture::Issues::new(pool.clone()),
         inventory: crate::inventory::Inventory::new(
             crate::inventory::Store::new(pool.clone()),
             crate::keyring::MasterKeys::new(&hex::encode(password), None).unwrap(),

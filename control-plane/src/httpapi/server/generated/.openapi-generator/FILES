@@ -5,6 +5,7 @@ README.md
 src/apis/auth.rs
 src/apis/connections.rs
 src/apis/evidence.rs
+src/apis/findings.rs
 src/apis/health.rs
 src/apis/instance.rs
 src/apis/mod.rs

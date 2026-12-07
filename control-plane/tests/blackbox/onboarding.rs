@@ -88,6 +88,18 @@ pub async fn completed_jobs(sql: &mut PgConnection, kind: &str) -> TestResult<i6
     )
 }
 
+/// Polls until the leader's start tick of re-enumeration has completed; false after `NOTICED_WITHIN`.
+pub async fn reenumerated_at_start(sql: &mut PgConnection) -> TestResult<bool> {
+    let started = Instant::now();
+    while started.elapsed() < NOTICED_WITHIN {
+        if completed_jobs(&mut *sql, "inventory.reenumerate").await? > 0 {
+            return Ok(true);
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    Ok(false)
+}
+
 /// Waits until `runs` more jobs of `kind` have completed, each within `NOTICED_WITHIN` of the last.
 /// NOTE: one bound for all runs failed on a loaded runner (DW-98); each run must still follow in time.
 async fn more_completed(sql: &mut PgConnection, kind: &str, runs: i64) -> TestResult {

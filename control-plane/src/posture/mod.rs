@@ -1,8 +1,12 @@
-//! Posture capability: the read-only Home summary — fleet counts, checking, coverage gaps and provenance.
+//! Posture capability: the read-only Home summary — fleet counts, checking, coverage gaps, provenance and issues.
 
 mod api;
 mod freshness;
+mod issues;
 mod store;
+mod trend;
+
+pub use issues::Issues;
 
 use std::time::Duration;
 
@@ -22,6 +26,10 @@ pub enum Error {
     Feeds(#[from] feeds::Error),
     #[error("a stored time {0} is out of range")]
     Time(i64),
+    #[error("an issue rank {0} has no group")]
+    Rank(i32),
+    #[error("a review status: {0}")]
+    Status(String),
 }
 
 /// The gap kinds that come from artifact states, in answer order; `unreachable` follows them.
@@ -109,7 +117,13 @@ fn answer(
         .estimate_seconds
         .filter(|seconds| checking.active && *seconds > 0.0)
         .map(|seconds| seconds.round() as i64);
-    let mut posture = models::Posture::new(now, counts.connections, checking, gaps, provenance);
+    let trend = facts
+        .trend
+        .iter()
+        .map(|point| Ok(models::TrendPoint::new(time(point.at_us)?, point.open)))
+        .collect::<Result<_, Error>>()?;
+    let mut posture =
+        models::Posture::new(now, counts.connections, checking, gaps, trend, provenance);
     posture.last_checked_at = optional_time(counts.last_checked_us)?;
     Ok(posture)
 }

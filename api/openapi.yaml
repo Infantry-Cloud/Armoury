@@ -568,6 +568,57 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/findings:
+    get:
+      operationId: listFindings
+      x-armoury-role: auditor
+      tags:
+        - findings
+      summary: List the issues (finding groups) of the software in scope, with fleet-wide counts
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: The `next_cursor` of the previous page.
+          schema:
+            type: string
+            maxLength: 2048
+        - name: limit
+          in: query
+          required: false
+          description: Issues per page; 25 when omitted.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+        - name: needs_attention
+          in: query
+          required: false
+          description: True returns only the issues that need attention, in the same order.
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: >-
+            One page of issues: group rank, actively exploited first, most places first, then key ID,
+            package name, version and type.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FindingGroupList'
+        '400':
+          description: The cursor or limit is not valid (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     session:
@@ -1129,6 +1180,7 @@ components:
         - connections
         - checking
         - gaps
+        - issues_trend
         - provenance
       properties:
         as_of:
@@ -1152,6 +1204,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PostureGap'
+        issues_trend:
+          description: >-
+            Open issues once a day from `as_of` minus 30 days to `as_of`, oldest first, counted from
+            the findings and their history on the software in scope at each point. Points before the
+            first recorded finding are left out; the last point is `as_of`.
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendPoint'
         provenance:
           $ref: '#/components/schemas/Provenance'
     Checking:
@@ -1327,3 +1387,267 @@ components:
           format: date-time
         stale:
           type: boolean
+    TrendPoint:
+      description: The open issues at one point in time.
+      type: object
+      required:
+        - at
+        - open
+      properties:
+        at:
+          type: string
+          format: date-time
+        open:
+          description: The issues (finding groups) open at `at`.
+          type: integer
+          format: int64
+    SeverityGroup:
+      description: >-
+        An issue's group: `licence`, or the highest severity among its places; `negligible` is Grype's
+        Negligible and `unrated` Grype's Unknown or no severity (UI "Not rated yet").
+      type: string
+      enum:
+        - licence
+        - critical
+        - high
+        - medium
+        - low
+        - negligible
+        - unrated
+    TriageStatus:
+      description: A review status; `untriaged` until a person records a decision (Epic 5).
+      type: string
+      enum:
+        - untriaged
+        - not_affected
+        - mitigated
+        - accepted
+        - fix_planned
+    FindingPackage:
+      description: The package version of an issue; purl qualifiers (arch, distro) never split an issue.
+      type: object
+      required:
+        - name
+        - version
+        - type
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+        type:
+          description: The package type that Syft reports, for example `java-archive` or `npm`.
+          type: string
+        purl:
+          description: The package URL without qualifiers; absent when Syft gave none.
+          type: string
+    FindingPlace:
+      description: One piece of software that has the issue.
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          description: The repository or package name.
+          type: string
+        version:
+          description: The package version, else the lowest tag; absent when there is neither.
+          type: string
+    IssueSentence:
+      description: >-
+        The first sentence of the vulnerability record's description, unchanged: up to and including
+        the first `.`, `!` or `?` that whitespace or the end follows, else the whole description.
+      type: object
+      required:
+        - text
+        - source
+        - retrieved_at
+      properties:
+        text:
+          type: string
+        source:
+          type: string
+          enum:
+            - grype_db
+        retrieved_at:
+          description: When the Grype DB that gave the record was retrieved (`activated_at`).
+          type: string
+          format: date-time
+    FindingFix:
+      description: >-
+        The fix from the vulnerability record: `state` as Grype reports it (`fixed`, `not-fixed`,
+        `wont-fix` or `unknown`) and the fixed versions.
+      type: object
+      required:
+        - state
+        - versions
+      properties:
+        state:
+          type: string
+        versions:
+          type: array
+          items:
+            type: string
+    FindingGroup:
+      description: >-
+        An issue: one vulnerability (its key ID) in one package version, across all its places (the
+        artifacts in scope with it). Severity, sentence and fix come from one representative place:
+        the highest severity, then the latest scan, then the artifact ID.
+      type: object
+      required:
+        - id
+        - vulnerability_id
+        - package
+        - group
+        - kev
+        - places
+        - first_place
+        - triage_status
+        - needs_attention
+        - fix
+      properties:
+        id:
+          description: Opaque and stable while the key ID and package version stay the same.
+          type: string
+        vulnerability_id:
+          description: The key ID (the CVE ID when the vulnerability has one, else the original ID).
+          type: string
+        package:
+          $ref: '#/components/schemas/FindingPackage'
+        group:
+          $ref: '#/components/schemas/SeverityGroup'
+        kev:
+          description: Actively exploited (on the KEV list); false until Epic 4 loads the list.
+          type: boolean
+        places:
+          description: The artifacts in scope that have this issue.
+          type: integer
+          format: int64
+        first_place:
+          $ref: '#/components/schemas/FindingPlace'
+        triage_status:
+          $ref: '#/components/schemas/TriageStatus'
+        needs_attention:
+          description: >-
+            Any place Not reviewed yet AND (actively exploited OR critical); or a licence violation
+            with any place Not reviewed yet.
+          type: boolean
+        sentence:
+          $ref: '#/components/schemas/IssueSentence'
+        fix:
+          $ref: '#/components/schemas/FindingFix'
+    SeverityGroupCounts:
+      description: The issues in each group.
+      type: object
+      required:
+        - licence
+        - critical
+        - high
+        - medium
+        - low
+        - negligible
+        - unrated
+      properties:
+        licence:
+          type: integer
+          format: int64
+        critical:
+          type: integer
+          format: int64
+        high:
+          type: integer
+          format: int64
+        medium:
+          type: integer
+          format: int64
+        low:
+          type: integer
+          format: int64
+        negligible:
+          type: integer
+          format: int64
+        unrated:
+          type: integer
+          format: int64
+    TriageStatusCounts:
+      description: The issues with any place in each status, so an issue can count in more than one.
+      type: object
+      required:
+        - untriaged
+        - not_affected
+        - mitigated
+        - accepted
+        - fix_planned
+      properties:
+        untriaged:
+          type: integer
+          format: int64
+        not_affected:
+          type: integer
+          format: int64
+        mitigated:
+          type: integer
+          format: int64
+        accepted:
+          type: integer
+          format: int64
+        fix_planned:
+          type: integer
+          format: int64
+    FindingCounts:
+      description: Fleet-wide issue counts; the `needs_attention` filter never changes them.
+      type: object
+      required:
+        - groups
+        - exploited
+        - statuses
+        - open
+        - reviewed
+        - needs_attention
+      properties:
+        groups:
+          $ref: '#/components/schemas/SeverityGroupCounts'
+        exploited:
+          description: The critical issues that are actively exploited.
+          type: integer
+          format: int64
+        statuses:
+          $ref: '#/components/schemas/TriageStatusCounts'
+        open:
+          description: All issues.
+          type: integer
+          format: int64
+        reviewed:
+          description: The issues with no place Not reviewed yet.
+          type: integer
+          format: int64
+        needs_attention:
+          type: integer
+          format: int64
+    FindingGroupPage:
+      description: The cursor page of the issues, with the fleet-wide counts.
+      type: object
+      required:
+        - total
+        - counts
+      properties:
+        next_cursor:
+          type: string
+        total:
+          description: The issues of the list as filtered, on every page.
+          type: integer
+          format: int64
+        counts:
+          $ref: '#/components/schemas/FindingCounts'
+    FindingGroupList:
+      type: object
+      required:
+        - items
+        - page
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FindingGroup'
+        page:
+          $ref: '#/components/schemas/FindingGroupPage'

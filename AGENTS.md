@@ -28,7 +28,9 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
   src/scan/                the scan job: Grype's one fixed call on a stored SBOM, typed findings with
                            their aliases, `scan.completed` (Story 2.4)
   src/posture/             `GET /api/v1/posture`, read-only: fleet counts by state, coverage gaps,
-                           provenance and the freshness rule (Story 2.9)
+                           provenance and the freshness rule (Story 2.9); trend.rs: the 30-day open-issue
+                           trend from history; issues/: `GET /api/v1/findings`, the finding groups with
+                           fleet-wide counts, keyset pages and the issue sentence (Story 2.10)
   src/tools/               runs pinned CLIs (Syft, Grype) with a cleared environment, a timeout, stderr
                            capture and a run folder
   src/keyring/             envelope encryption of stored credentials under the master key
@@ -47,6 +49,7 @@ web/                       SvelteKit SPA (adapter-static, SSR off), Tailwind v4,
   src/lib/{auth,command,design,messages,theme}/  session and sign-in calls, palette, brand-layer
                            components, the message catalogue and its copy guard, tokens and fonts
   src/lib/posture/         the posture call, its words and the gap rows that Home and Software share
+  src/lib/issues/          the findings call that Home and the Issues badge share, and its words
   src/routes/              each surface owns its components, loaders and tests
   e2e/                     Playwright specs (durability, airgap, object-store: destructive, ci:e2e only)
   README.md                frontend guide: banned patterns and the guards that enforce them

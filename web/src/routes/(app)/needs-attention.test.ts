@@ -1,0 +1,252 @@
+// Story 2.10 (FR12, UX-DR9, UX-DR22, UX-DR38, UX-DR45): Home's Needs attention rows, the Open issues summary, the selected
+// issue's Overview, the Open issues trend, All clear and a failed findings call.
+import { QueryClient } from '@tanstack/svelte-query';
+import type { Component } from 'svelte';
+import { render } from 'svelte/server';
+import { describe, expect, test, vi } from 'vitest';
+import { controls, text } from '$lib/design/rendered';
+import { ApiError } from '$lib/envelope';
+import { needsAttentionKey, type FindingGroup, type FindingList } from '$lib/issues/issues';
+import { postureKey } from '$lib/posture/posture';
+import { limeFills } from '$lib/theme/lime';
+import { admin, answer, asPage, counts, NO_ISSUES, section, summary, view } from './home-fixtures';
+import Harness from './query-harness.svelte';
+import AppLayout from './+layout.svelte';
+import Home from './+page.svelte';
+
+// The shell layout reads the route for the sidebar.
+vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/') } }));
+
+const checked = answer({ in_scope: 8, sbomd: 6, scanned: 6, waiting: 2 });
+
+function issue(id: string, more: Partial<FindingGroup> = {}): FindingGroup {
+	return {
+		id,
+		vulnerability_id: `CVE-2021-${id}`,
+		package: { name: `pkg-${id}`, version: '2.17.0', type: 'java-archive' },
+		group: 'critical',
+		kev: false,
+		places: 3,
+		first_place: { name: 'payments-api', version: '3.4.1' },
+		triage_status: 'untriaged',
+		needs_attention: true,
+		fix: { state: 'fixed', versions: ['2.17.1'] },
+		...more
+	};
+}
+
+const COUNTS = counts({
+	groups: { licence: 0, critical: 12, high: 3, medium: 0, low: 5, negligible: 0, unrated: 1 },
+	statuses: { untriaged: 21, not_affected: 0, mitigated: 0, accepted: 0, fix_planned: 0 },
+	open: 21,
+	needs_attention: 12
+});
+const log4j = issue('a', {
+	package: { name: 'log4j-core', version: '2.17.0', type: 'java-archive' },
+	vulnerability_id: 'CVE-2021-44228',
+	sentence: {
+		text: 'Apache Log4j2 JNDI features do not protect against attacker-controlled LDAP endpoints.',
+		source: 'grype_db',
+		retrieved_at: '2026-12-06T08:00:00Z'
+	}
+});
+const ROWS = [log4j, ...'bcdefghij'.split('').map((id) => issue(id, { places: 1 }))];
+const LIST: FindingList = { items: ROWS, page: { total: 12, counts: COUNTS } };
+
+/** One `<section>` of the page, from its marker to its end. */
+const part = (html: string, marker: string) => {
+	const found = section(html, marker);
+	return found.slice(0, found.indexOf('</section>'));
+};
+const rows = (html: string) =>
+	[...html.matchAll(/<a [^>]*data-issue-row[^>]*>([\s\S]*?)<\/a>/g)].map((match) => match[0]);
+
+describe('with issues that need attention', () => {
+	test('the summary line counts what needs attention and what is not reviewed yet', () => {
+		expect(summary(view(checked, admin, Home, LIST))).toEqual([
+			'12 need attention today. 21 not reviewed yet.'
+		]);
+	});
+
+	test('the first 10 rows: name and version, severity and where, places on the right; then "2 more"', () => {
+		const list = section(view(checked, admin, Home, LIST), 'data-needs-attention');
+		expect(text(list.split('<a ')[0])).toBe('Needs attention 12');
+		const found = rows(list);
+		expect(found).toHaveLength(10);
+		expect(text(found[0])).toBe('log4j-core 2.17.0 Critical · payments-api 3.4.1 3 places');
+		expect(text(found[1])).toBe('pkg-b 2.17.0 Critical · payments-api 3.4.1 1 place');
+		expect(found[0]).toMatch(/^<a href="\/\?issue=a"/);
+		// Until Epic 4 loads the exploited list, no row says Actively exploited.
+		expect(text(list)).not.toContain('Actively exploited');
+		expect(list).toMatch(/<a href="\/issues"[^>]*data-more[^>]*>\s*2 more need attention/);
+	});
+
+	test('the first row is selected without ?issue= and with an unknown one; ?issue= selects its row', () => {
+		const selectedRow = (issue: string | null) =>
+			rows(view(checked, admin, Home, LIST, issue)).findIndex((row) =>
+				row.includes('aria-current="true"')
+			);
+		expect(selectedRow(null)).toBe(0);
+		expect(selectedRow('unknown')).toBe(0);
+		expect(selectedRow('c')).toBe(2);
+		const body = view(checked, admin, Home, LIST, 'c');
+		expect(body.match(/aria-current="true"/g)).toHaveLength(1);
+		expect(text(section(body, 'data-issue-overview'))).toContain('pkg-c 2.17.0');
+	});
+
+	test('?issue= opens the stacked detail with Back; without it the list stands alone', () => {
+		expect(controls(view(checked, admin, Home, LIST, 'c'))).toContain('button:Back');
+		expect(controls(view(checked, admin, Home, LIST))).not.toContain('button:Back');
+	});
+
+	test('Open issues: summary rows in order, hidden at 0 where allowed, then the review line and See all', () => {
+		const open = part(view(checked, admin, Home, LIST), 'data-open-issues');
+		const groups = [...open.matchAll(/data-group="(\w+)"/g)].map((match) => match[1]);
+		expect(groups).toEqual(['critical', 'high', 'medium', 'low', 'unrated']);
+		expect(text(open)).toBe(
+			'Open issues 21 Critical 12 High 3 Medium 0 Low 5 Not rated yet 1 21 not reviewed yet · 0 reviewed · See all'
+		);
+		// The summary rows are not links (Open item 18); See all opens Issues.
+		expect(controls(open)).toEqual(['a:See all']);
+		expect(open).toMatch(/<a href="\/issues"[^>]*>\s*See all/);
+		const exploited = view(checked, admin, Home, {
+			...LIST,
+			page: { ...LIST.page, counts: { ...COUNTS, exploited: 1 } }
+		});
+		expect(text(section(exploited, 'data-group="critical"'))).toMatch(
+			/^Critical 1 actively exploited 12/
+		);
+	});
+
+	test('the Overview: one tab, the title, the sentence and its source, severity and the facts', () => {
+		const overview = part(view(checked, admin, Home, LIST), 'data-issue-overview');
+		const tabs = [...overview.matchAll(/role="tab"[^>]*>([\s\S]*?)<\/button>/g)];
+		expect(tabs.map((tab) => text(tab[1]))).toEqual(['Overview']);
+		expect(overview).toMatch(/role="tab"[^>]*aria-selected="true"/);
+		expect(text(overview)).toBe(
+			'Overview log4j-core 2.17.0 ' +
+				'Apache Log4j2 JNDI features do not protect against attacker-controlled LDAP endpoints. ' +
+				'Vulnerability data · Grype DB · retrieved 6 Dec Critical ' +
+				'Vulnerability CVE-2021-44228 Found in 3 pieces of software The fix Fixed in 2.17.1 ' +
+				'Review status Not reviewed yet'
+		);
+		expect(overview).toMatch(/<dd class="font-mono[^"]*">CVE-2021-44228<\/dd>/);
+		expect(overview).not.toMatch(/Exposure|How to fix|Details/);
+		const quiet = section(view(checked, admin, Home, LIST, 'b'), 'data-issue-overview');
+		expect(quiet).not.toContain('data-sentence');
+	});
+
+	test('Across all software adds Open issues with the sparkline, its label and the delta chip', () => {
+		const trend = [
+			{ at: '2026-12-05T12:00:00Z', open: 24 },
+			{ at: '2026-12-06T12:00:00Z', open: 30 },
+			{ at: '2026-12-07T12:00:00Z', open: 21 }
+		];
+		const band = section(
+			view({ ...checked, issues_trend: trend }, admin, Home, LIST),
+			'data-open-trend'
+		);
+		expect(text(band.split('<svg')[0])).toBe('Open issues 21 3 fewer');
+		expect(band).toContain('aria-label="Open issues went from 24 to 21 over 2 days"');
+		expect(band).toContain('bg-forest-wash');
+		const one = section(
+			view({ ...checked, issues_trend: [trend[2]] }, admin, Home, LIST),
+			'data-open-trend'
+		);
+		expect(one).not.toMatch(/<svg|fewer|more|No change/);
+		expect(text(one).startsWith('Open issues 21')).toBe(true);
+	});
+
+	test('no lime action on Home before Story 5.4, and no spinner', () => {
+		const body = view(checked, admin, Home, LIST);
+		expect(limeFills(body)).toBe(0);
+		expect(body).not.toMatch(/animate-|spinner/);
+	});
+});
+
+test('All clear: nothing needs you, scoped to what is checked; stats, severity line and a grey See open issues', () => {
+	const clean: FindingList = {
+		items: [],
+		page: {
+			total: 0,
+			counts: counts({
+				groups: { licence: 0, critical: 0, high: 2, medium: 0, low: 1, negligible: 0, unrated: 0 },
+				statuses: { untriaged: 3, not_affected: 0, mitigated: 0, accepted: 0, fix_planned: 0 },
+				open: 3
+			})
+		}
+	};
+	const body = view(checked, admin, Home, clean);
+	expect(summary(body)).toEqual(['Nothing needs you today.']);
+	expect(body).not.toContain('data-needs-attention');
+	const clear = section(body, 'data-all-clear');
+	expect(text(clear)).toContain(
+		'Nothing needs you today. That covers the 6 pieces of software we’ve checked; 2 are still waiting their turn.'
+	);
+	expect(text(clear)).toContain(
+		'Need attention 0 Open 3 Checked 75% High 2 · Low 1 See open issues'
+	);
+	expect(clear).toMatch(/<a href="\/issues" class="[^"]*bg-chip[^"]*">\s*See open issues/);
+	expect(limeFills(body)).toBe(0);
+	const all = answer({ in_scope: 6, sbomd: 6, scanned: 6 });
+	expect(text(section(view(all, admin, Home, clean), 'data-all-clear'))).toContain(
+		'That covers the 6 pieces of software we’ve checked. Need attention 0'
+	);
+});
+
+test('before anything is checked, the Story 2.9 line stands and no issue count is claimed', () => {
+	const body = view(answer({ in_scope: 4, waiting: 4 }), admin, Home, LIST);
+	expect(summary(body)).toEqual(['0 of 4 pieces of software checked.']);
+	expect(body).not.toMatch(/data-needs-attention|data-open-issues|data-all-clear|data-open-trend/);
+});
+
+test('a failed findings call shows the inline error with Try again and claims no issue', () => {
+	const client = new QueryClient();
+	client.setQueryData(postureKey, checked);
+	client.setQueryDefaults(needsAttentionKey, { retryOnMount: false });
+	const error = new ApiError(500, 'Armoury cannot reach its database.', 'GET /api/v1/findings');
+	client.getQueryCache().build(client, { queryKey: needsAttentionKey }).setState({
+		status: 'error',
+		error,
+		fetchStatus: 'idle'
+	});
+	const body = render(Harness, {
+		props: { client, page: asPage(Home), data: { user: admin, issue: null } }
+	}).body;
+	expect(body).toContain('role="alert"');
+	expect(text(body)).toContain('Armoury cannot reach its database. Try again');
+	expect(summary(body)).toEqual(['6 of 8 pieces of software checked.']);
+	expect(body).not.toMatch(/data-needs-attention|data-open-issues|data-all-clear|data-open-trend/);
+});
+
+test('a failed refetch keeps the last answer: the rows, All clear and the badge stay', () => {
+	const failedRefetch = (findings: FindingList) => {
+		const client = new QueryClient();
+		client.setQueryData(postureKey, checked);
+		client.setQueryData(needsAttentionKey, findings);
+		const error = new ApiError(500, 'Armoury cannot reach its database.', 'GET /api/v1/findings');
+		client
+			.getQueryCache()
+			.find({ queryKey: needsAttentionKey })
+			?.setState({ status: 'error', error });
+		const layout = AppLayout as unknown as Component<{ data: unknown; children: () => unknown }>;
+		return render(Harness, {
+			props: {
+				client,
+				page: asPage(Home),
+				data: { user: admin, issue: null },
+				layout,
+				layoutData: { user: admin }
+			}
+		}).body;
+	};
+	const listed = failedRefetch(LIST);
+	expect(rows(section(listed, 'data-needs-attention'))).toHaveLength(10);
+	expect(listed).toContain('aria-label="Issues, 12 need attention"');
+	expect(listed).toContain('data-badge');
+	expect(listed).not.toContain('role="alert"');
+	const clear = failedRefetch(NO_ISSUES);
+	expect(summary(clear)).toEqual(['Nothing needs you today.']);
+	expect(clear).toContain('data-all-clear');
+	expect(text(section(clear, 'data-across-all'))).toContain('Open issues 0');
+});

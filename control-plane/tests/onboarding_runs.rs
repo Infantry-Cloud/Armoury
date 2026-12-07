@@ -11,26 +11,14 @@ use blackbox::{
     connections::{body, job_waits, run_jobs_now},
     database::Store,
     onboarding::{
-        NOTICED_WITHIN, artifact_appears, completed_jobs, entries, every_ten_seconds, is_removed,
-        more_reenumerations,
+        NOTICED_WITHIN, artifact_appears, entries, every_ten_seconds, is_removed,
+        more_reenumerations, reenumerated_at_start,
     },
     registry_stub::{Fault, RegistryStub, digest},
     s3_stub::S3Stub,
 };
 use serde_json::Value;
-use sqlx::{PgConnection, PgPool, query, query_as, query_scalar};
-
-/// Polls until the leader's start tick has completed; false after `NOTICED_WITHIN`.
-async fn reenumerated_at_start(sql: &mut PgConnection) -> TestResult<bool> {
-    let started = Instant::now();
-    while started.elapsed() < NOTICED_WITHIN {
-        if completed_jobs(&mut *sql, "inventory.reenumerate").await? > 0 {
-            return Ok(true);
-        }
-        tokio::time::sleep(Duration::from_millis(250)).await;
-    }
-    Ok(false)
-}
+use sqlx::{PgPool, query, query_as, query_scalar};
 
 /// A stub whose `aaa/app` sorts onto catalog page 1, before 150 empty names on two pages.
 fn two_pages() -> std::io::Result<RegistryStub> {

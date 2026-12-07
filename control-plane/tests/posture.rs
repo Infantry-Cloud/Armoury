@@ -5,12 +5,10 @@
 
 mod blackbox;
 
-use std::time::{Duration, Instant};
-
 use blackbox::{
     Server, TestResult,
     database::Store,
-    onboarding::completed_jobs,
+    onboarding::reenumerated_at_start,
     posture::{artifact, assert_ago, connection, jobs, sbom, scan, timestamp},
 };
 use jiff::SignedDuration;
@@ -30,18 +28,6 @@ fn posture(server: &Server, session: &str) -> TestResult<Value> {
     let response = server.with_session("GET", POSTURE, session)?;
     assert_eq!(response.status, 200, "{}", response.body);
     response.json()
-}
-
-/// Waits for the start tick of re-enumeration, so no enumeration runs against the rows below.
-async fn start_tick_done(sql: &mut PgConnection) -> TestResult<bool> {
-    let started = Instant::now();
-    while started.elapsed() < Duration::from_secs(60) {
-        if completed_jobs(&mut *sql, "inventory.reenumerate").await? > 0 {
-            return Ok(true);
-        }
-        tokio::time::sleep(Duration::from_millis(250)).await;
-    }
-    Ok(false)
 }
 
 fn gap(kind: &str, count: u64, url: &str, in_source: u64) -> Value {
@@ -122,7 +108,7 @@ async fn the_posture_counts_states_gaps_and_sources(superuser: PgPool) -> TestRe
         .push(("ARMOURY_REENUMERATE_INTERVAL", Some("20m".to_owned())));
     let server = store.settings.serve()?;
     let mut sql = store.sql().await?;
-    assert!(start_tick_done(&mut sql).await?, "{}", server.log());
+    assert!(reenumerated_at_start(&mut sql).await?, "{}", server.log());
     let auditor = store.session_for("auditor").await?;
 
     // An empty instance: nothing in scope, and no DB is stale with no age.

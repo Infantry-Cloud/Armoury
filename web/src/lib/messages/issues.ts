@@ -1,0 +1,78 @@
+// The message catalogue, issues part (UX-DR33): Needs attention, Open issues, the issue Overview, the trend and All clear.
+import type { components } from '$lib/api/schema';
+import { number, pieces } from './home';
+
+type Schemas = components['schemas'];
+export type SeverityGroup = Schemas['SeverityGroup'];
+type SentenceSource = Schemas['IssueSentence']['source'];
+
+const plural = (count: number, one: string, many: string) =>
+	`${number(count)} ${count === 1 ? one : many}`;
+
+/** The group words, in the order Home lists them (EXPERIENCE Severity groups). */
+export const GROUP_WORDS: Record<SeverityGroup, string> = {
+	licence: 'Licences',
+	critical: 'Critical',
+	high: 'High',
+	medium: 'Medium',
+	low: 'Low',
+	negligible: 'Negligible',
+	unrated: 'Not rated yet'
+};
+
+/** Where an issue's sentence came from, as its source term. */
+export const SOURCE_TERMS: Record<SentenceSource, string> = {
+	grype_db: 'Grype DB'
+};
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "6 Dec", in UTC so that every reader sees the same day. */
+export const dayWords = (at: string): string => {
+	const date = new Date(at);
+	return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
+};
+
+export const issues = {
+	needsAttention: 'Needs attention',
+	openIssues: 'Open issues',
+	exploited: 'Actively exploited',
+	exploitedCount: (count: number): string => `${number(count)} actively exploited`,
+	places: (count: number): string => plural(count, 'place', 'places'),
+	moreNeedAttention: (count: number): string =>
+		`${plural(count, 'more needs', 'more need')} attention`,
+	notReviewed: (count: number): string => `${number(count)} not reviewed yet`,
+	reviewed: (count: number): string => `${number(count)} reviewed`,
+	seeAll: 'See all',
+	summary: (attention: number, notReviewed: number): string =>
+		`${plural(attention, 'needs', 'need')} attention today. ${number(notReviewed)} not reviewed yet.`,
+	nothingNeedsYou: 'Nothing needs you today.',
+	scope: (checked: number, waiting: number): string =>
+		waiting === 0
+			? `That covers the ${pieces(checked)} we’ve checked.`
+			: `That covers the ${pieces(checked)} we’ve checked; ${plural(waiting, 'is still waiting its turn', 'are still waiting their turn')}.`,
+	statNeedAttention: 'Need attention',
+	statOpen: 'Open',
+	statChecked: 'Checked',
+	seeOpenIssues: 'See open issues',
+	tabs: 'Issue details',
+	overview: 'Overview',
+	vulnerability: 'Vulnerability',
+	foundIn: 'Found in',
+	theFix: 'The fix',
+	reviewStatus: 'Review status',
+	severity: 'Severity',
+	source: 'Vulnerability data',
+	retrieved: (at: string): string => `retrieved ${dayWords(at)}`,
+	fixed: (versions: string[]): string => `Fixed in ${versions.join(' or ')}`,
+	noFixYet: 'No fix yet',
+	willNotBeFixed: 'Will not be fixed',
+	fixNotKnown: 'Not known',
+	trendLabel: (from: number, to: number, days: number): string =>
+		`Open issues went from ${number(from)} to ${number(to)} over ${plural(days, 'day', 'days')}`,
+	fewer: (count: number): string => `${number(count)} fewer`,
+	more: (count: number): string => `${number(count)} more`,
+	noChange: 'No change',
+	badge: (label: string, count: number): string =>
+		`${label}, ${plural(count, 'needs', 'need')} attention`
+} as const;

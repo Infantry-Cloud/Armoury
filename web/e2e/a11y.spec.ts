@@ -259,7 +259,8 @@ test('at 1100px the icon rail names each item, with a tooltip on focus that Esc 
 	const nav = page.getByRole('navigation', { name: 'Main' });
 	expect(await nav.evaluate((element) => element.parentElement?.offsetWidth)).toBe(72);
 	await expect(nav.locator('[aria-current="page"]')).toHaveAccessibleName('Home');
-	const issues = nav.getByRole('link', { name: 'Issues', exact: true });
+	// Story 2.10: with issues that need attention, the name also gives the badge count.
+	const issues = nav.getByRole('link', { name: /^Issues(?:, [\d,]+ needs? attention)?$/ });
 	await issues.focus();
 	const tooltip = page.getByRole('tooltip');
 	await expect(tooltip).toHaveText('Issues');

@@ -169,5 +169,14 @@
     "public": false,
     "role_setting": null,
     "ci_token": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/findings",
+    "operation_id": "listFindings",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
   }
 ]

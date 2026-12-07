@@ -89,7 +89,7 @@ function glossaryTerms(declaration: ts.VariableDeclaration): ts.Node[] {
 
 /** Every string and template fragment of the catalogue files, except the glossary's technical terms (kept verbatim, as exports use them). */
 function catalogueStrings(): string[] {
-	return ['catalogue.ts', 'connections.ts', 'home.ts'].flatMap(fileStrings);
+	return ['catalogue.ts', 'connections.ts', 'home.ts', 'issues.ts'].flatMap(fileStrings);
 }
 
 function fileStrings(file: string): string[] {

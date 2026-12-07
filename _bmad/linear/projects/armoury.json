@@ -2234,7 +2234,7 @@
         "story:2:2.9"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "published",
       "remote": {
         "id": "152cd59b-73e7-4745-addd-f3e1ff34c2ca",
@@ -2271,6 +2271,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "099fa3cb-78ae-4249-9c1f-54092f2f2bb5"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.10:in-review:txlmxsqs",
+          "kind": "comment",
+          "publication": "published",
+          "id": "a174d9c6-8e8c-443f-b674-5639005fa19c"
         }
       ]
     },
@@ -11914,14 +11920,22 @@
       "parent_key": "story:2:2.10",
       "after": [],
       "done_when": "Story 2.10 AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "dc40a172-2cdc-4928-957b-348b0dacf7c4",
         "identifier": "INF-259",
         "url": "https://linear.app/infantry-cloud/issue/INF-259/task-t1-findings-contract-and-the-open-issue-trend-in-posture"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.10:t1:in-review:txlmxsqs",
+          "kind": "comment",
+          "publication": "published",
+          "id": "09fa5045-2697-4148-bbaf-91a7f0f8c8f6"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.10:t2",
@@ -11935,14 +11949,22 @@
       "parent_key": "story:2:2.10",
       "after": [],
       "done_when": "Story 2.10 AC-1, AC-3, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "40fe167c-1afe-4f40-beec-8676188b9b8f",
         "identifier": "INF-260",
         "url": "https://linear.app/infantry-cloud/issue/INF-260/task-t2-finding-groups-counts-cursor-issue-sentence-and-trend"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.10:t2:in-review:txlmxsqs",
+          "kind": "comment",
+          "publication": "published",
+          "id": "1be8b1cf-4927-40aa-a3a9-ec2fa4393a60"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.10:t3",
@@ -11956,14 +11978,22 @@
       "parent_key": "story:2:2.10",
       "after": [],
       "done_when": "Story 2.10 AC-3, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "947a51fa-a658-4303-964e-0f8f8b49340c",
         "identifier": "INF-261",
         "url": "https://linear.app/infantry-cloud/issue/INF-261/task-t3-served-test-of-the-findings-list-and-the-trend"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.10:t3:in-review:txlmxsqs",
+          "kind": "comment",
+          "publication": "published",
+          "id": "6f7d80f3-c38a-4d46-9685-a1664d321bf9"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.10:t4",
@@ -11977,14 +12007,22 @@
       "parent_key": "story:2:2.10",
       "after": [],
       "done_when": "Story 2.10 AC-2, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "934fa878-2bfe-4d9b-9d30-aa5f231a9974",
         "identifier": "INF-262",
         "url": "https://linear.app/infantry-cloud/issue/INF-262/task-t4-issue-words-severity-marker-and-sparkline"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.10:t4:in-review:txlmxsqs",
+          "kind": "comment",
+          "publication": "published",
+          "id": "95a6f67b-aa44-46a4-878b-75d7827f8b4d"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.10:t5",
@@ -11998,14 +12036,22 @@
       "parent_key": "story:2:2.10",
       "after": [],
       "done_when": "Story 2.10 AC-3, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "5187dcaf-6dce-4264-a55f-5ae93fc2b4c7",
         "identifier": "INF-263",
         "url": "https://linear.app/infantry-cloud/issue/INF-263/task-t5-home-needs-attention-open-issues-overview-all-clear-and-the"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.10:t5:in-review:txlmxsqs",
+          "kind": "comment",
+          "publication": "published",
+          "id": "30c721db-6db5-443f-a7b6-29fc7c2854b4"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.10:t6",
@@ -12019,14 +12065,22 @@
       "parent_key": "story:2:2.10",
       "after": [],
       "done_when": "Story 2.10 AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "8296301e-6752-4ccb-a6e8-08c766c5c6ce",
         "identifier": "INF-264",
         "url": "https://linear.app/infantry-cloud/issue/INF-264/task-t6-e2e-layout-docs-and-deferred-work-ledger"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.10:t6:in-review:txlmxsqs",
+          "kind": "comment",
+          "publication": "published",
+          "id": "8ab099b7-4f1d-4caf-83b9-69f8fe9d7714"
+        }
+      ]
     }
   ],
   "workspace": {

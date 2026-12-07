@@ -114,6 +114,7 @@ const NOTHING_CONNECTED: Posture = {
 	connections: 0,
 	checking: { active: false },
 	gaps: [],
+	issues_trend: [],
 	provenance: {
 		sources: [],
 		coverage: {

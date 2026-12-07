@@ -5,6 +5,8 @@
 	import * as Tooltip from '$lib/components/ui/tooltip';
 	import type { User } from '$lib/auth/session';
 	import { brand, shell } from '$lib/messages/catalogue';
+	import { number } from '$lib/messages/home';
+	import { issues } from '$lib/messages/issues';
 	import InlineError from './InlineError.svelte';
 	import Kbd from './Kbd.svelte';
 	import UserMenu from './UserMenu.svelte';
@@ -15,6 +17,7 @@
 		user,
 		signOutError = '',
 		keyHints = false,
+		needsAttention,
 		onSignOut,
 		onSearch
 	}: {
@@ -23,12 +26,16 @@
 		signOutError?: string;
 		/** The `g` window is open: each item shows its letter. */
 		keyHints?: boolean;
+		/** The Issues badge; none at 0 or while unknown. */
+		needsAttention?: number;
 		onSignOut: () => void;
 		onSearch?: () => void;
 	} = $props();
 
 	// 80rem is 1280px at the default text size; in rem, 200% text reaches the rail as well. Server-rendered tests get the full sidebar.
 	const rail = new MediaQuery('(width < 80rem)', false);
+	const badgeCount = (item: NavItem) =>
+		item.badge && needsAttention !== undefined && needsAttention > 0 ? needsAttention : undefined;
 	const linkClass = (active: boolean) =>
 		active ? 'bg-lime font-semibold text-ink' : 'text-side-text hover:bg-ink-2 hover:text-on-ink';
 </script>
@@ -42,21 +49,37 @@
 	{/if}
 {/snippet}
 
-{#snippet item({ label, href, icon: Icon, key }: NavItem)}
+{#snippet badge(count: number, extra = '')}
+	<span
+		class={['rounded-pill bg-ink-2 px-2 text-13 font-semibold text-lime', extra]}
+		aria-hidden="true"
+		data-badge
+	>
+		{number(count)}
+	</span>
+{/snippet}
+
+{#snippet item(entry: NavItem)}
+	{@const { label, href, icon: Icon, key } = entry}
 	{@const active = isActive(href, pathname)}
+	{@const count = badgeCount(entry)}
 	<a
 		{href}
 		aria-current={active ? 'page' : undefined}
+		aria-label={count ? issues.badge(label, count) : undefined}
 		class={['flex h-nav-item-height items-center gap-3.5 pr-6 pl-7 text-15', linkClass(active)]}
 	>
 		<Icon class="size-5 shrink-0" />
 		<span class="flex-1">{label}</span>
+		{#if count}{@render badge(count)}{/if}
 		{@render letter(key)}
 	</a>
 {/snippet}
 
-{#snippet railItem({ label, href, icon: Icon, key }: NavItem)}
+{#snippet railItem(entry: NavItem)}
+	{@const { label, href, icon: Icon, key } = entry}
 	{@const active = isActive(href, pathname)}
+	{@const count = badgeCount(entry)}
 	<Tooltip.Root>
 		<Tooltip.Trigger>
 			{#snippet child({ props })}
@@ -70,7 +93,13 @@
 					class={['relative flex h-nav-item-height items-center justify-center', linkClass(active)]}
 				>
 					<Icon class="size-5 shrink-0" />
-					<span class="sr-only">{label}</span>
+					<span class="sr-only">{count ? issues.badge(label, count) : label}</span>
+					{#if count}
+						{@render badge(
+							count,
+							'absolute bottom-1 left-1/2 -translate-x-1/2 px-1.5 text-12 leading-4'
+						)}
+					{/if}
 					{@render letter(key, 'absolute top-1 right-1.5')}
 				</a>
 			{/snippet}

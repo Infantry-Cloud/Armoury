@@ -12,6 +12,7 @@ pub mod feed_archives;
 pub mod feed_stub;
 pub mod feeds;
 pub mod file_feed;
+pub mod findings;
 pub mod form;
 pub mod idp;
 pub mod onboarding;

@@ -1,11 +1,15 @@
-// Story 2.9 (FR16, UX-DR13): Home asks for the posture again every 10 s while software waits its turn,
-// and not when all is checked; the answer is a stub through `page.route`, so the cluster's state does not matter.
+// Stories 2.9 and 2.10 (FR16, UX-DR13, UX-DR22): Home asks for the posture and findings again every 10 s while software
+// waits its turn, and not when all is checked; a Needs attention row selects its issue, the sidebar and its rail count
+// them, and the stubbed Home passes axe. Both answers are stubs through `page.route`, so the cluster's state does not matter.
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { signInAdmin, signOut, type AdminSession } from './session';
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 const POSTURE = '**/api/v1/posture';
+const FINDINGS = '**/api/v1/findings?*';
+const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 let session: AdminSession;
 let page: Page;
@@ -27,6 +31,7 @@ function answer(active: boolean) {
 		connections: 1,
 		checking: { active },
 		gaps: [],
+		issues_trend: [],
 		provenance: {
 			sources: [],
 			coverage: {
@@ -44,15 +49,34 @@ function answer(active: boolean) {
 	};
 }
 
-/** Serves `answer(active)` for every posture call and counts the calls. */
-async function stub(active: boolean): Promise<() => number> {
-	let calls = 0;
+/** No issue found: every count 0. */
+function noIssues() {
+	const groups = { licence: 0, critical: 0, high: 0, medium: 0, low: 0, negligible: 0, unrated: 0 };
+	const statuses = { untriaged: 0, not_affected: 0, mitigated: 0, accepted: 0, fix_planned: 0 };
+	return {
+		items: [],
+		page: {
+			total: 0,
+			counts: { groups, exploited: 0, statuses, open: 0, reviewed: 0, needs_attention: 0 }
+		}
+	};
+}
+
+/** Serves `answer(active)` for every posture call and `findings` for every findings call; counts each. */
+async function stub(active: boolean, findings: object = noIssues()) {
+	let posture = 0;
+	let found = 0;
 	await page.unroute(POSTURE);
 	await page.route(POSTURE, (route) => {
-		calls += 1;
+		posture += 1;
 		return route.fulfill({ json: answer(active) });
 	});
-	return () => calls;
+	await page.unroute(FINDINGS);
+	await page.route(FINDINGS, (route) => {
+		found += 1;
+		return route.fulfill({ json: findings });
+	});
+	return { posture: () => posture, findings: () => found };
 }
 
 test('while software waits its turn, Home shows the Checking band and asks again within 15 s', async () => {
@@ -61,16 +85,73 @@ test('while software waits its turn, Home shows the Checking band and asks again
 	await expect(page.locator('[data-checking-band]')).toContainText(
 		'Checking 4 more pieces of software…'
 	);
-	await expect.poll(calls, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+	await expect.poll(calls.posture, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+	await expect.poll(calls.findings, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
 });
 
 test('with everything checked, Home asks one time and then waits', async () => {
-	const calls = await stub(false);
+	const { posture: calls } = await stub(false);
 	await page.goto('/');
-	await expect(page.locator('[data-summary]')).toHaveText('All 3 pieces of software checked.');
+	await expect(page.locator('[data-summary]')).toHaveText('Nothing needs you today.');
 	expect(calls()).toBe(1);
 	// Longer than one 10 s poll.
 	await page.waitForTimeout(12_000);
 	expect(calls()).toBe(1);
 	await expect(page.locator('[data-checking-band]')).toHaveCount(0);
+});
+
+/** Two critical issues that need attention, `a` on 3 places and `b` on 1. */
+function needsAttention() {
+	const issue = (id: string, places: number) => ({
+		id,
+		vulnerability_id: `CVE-2026-000${places}`,
+		package: { name: `pkg-${id}`, version: '1.0.0', type: 'npm' },
+		group: 'critical',
+		kev: false,
+		places,
+		first_place: { name: 'payments-api' },
+		triage_status: 'untriaged',
+		needs_attention: true,
+		fix: { state: 'not-fixed', versions: [] }
+	});
+	const groups = { licence: 0, critical: 2, high: 0, medium: 0, low: 0, negligible: 0, unrated: 0 };
+	const statuses = { untriaged: 2, not_affected: 0, mitigated: 0, accepted: 0, fix_planned: 0 };
+	return {
+		items: [issue('a', 3), issue('b', 1)],
+		page: {
+			total: 2,
+			counts: { groups, exploited: 0, statuses, open: 2, reviewed: 0, needs_attention: 2 }
+		}
+	};
+}
+
+test('a Needs attention row selects its issue: the detail and the URL follow, and the badge counts them', async () => {
+	await stub(false, needsAttention());
+	await page.goto('/');
+	const rows = page.locator('[data-issue-row]');
+	await expect(rows).toHaveCount(2);
+	await expect(rows.first()).toHaveAttribute('aria-current', 'true');
+	await expect(page.locator('[data-issue-overview] h2')).toHaveText('pkg-a 1.0.0');
+	await rows.nth(1).click();
+	await expect(page).toHaveURL(/\/\?issue=b$/);
+	await expect(rows.nth(1)).toHaveAttribute('aria-current', 'true');
+	await expect(page.locator('[data-issue-overview] h2')).toHaveText('pkg-b 1.0.0');
+	const issues = page.getByRole('link', { name: 'Issues, 2 need attention' });
+	await expect(issues).toBeVisible();
+	await expect(issues.locator('[data-badge]')).toHaveText('2');
+	// The rail keeps the count in the link's name and its badge.
+	await page.setViewportSize({ width: 1100, height: 800 });
+	await expect(issues).toBeVisible();
+	await expect(issues.locator('[data-badge]')).toBeVisible();
+	await page.waitForFunction(() =>
+		document.getAnimations().every((animation) => !(animation instanceof CSSTransition))
+	);
+	const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+	expect(
+		violations.map(
+			(violation) => `${violation.id}: ${violation.nodes.map((node) => node.target).join(' | ')}`
+		)
+	).toEqual([]);
+	await page.setViewportSize({ width: 1280, height: 720 });
+	await page.unroute(FINDINGS);
 });

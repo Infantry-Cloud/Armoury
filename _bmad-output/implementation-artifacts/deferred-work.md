@@ -530,6 +530,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 2.8 Build, 2026-12-07): no listed parser changed. `registry_image.rs` gained the OCI artifact builders (Helm chart, cosign signature, referrers index, GGUF model) and serves any added manifest by digest with its own content type; `registry_stub.rs` keeps its own request parser.
 
 - Progress (Story 2.9 Build review, 2026-12-07): the posture row helpers have one home (`tests/blackbox/posture.rs`) and the e2e sign-in has one (`web/e2e/session.ts`, used by `palette.spec.ts` and `home.spec.ts`; `a11y`, `theme`, `sign-in` and `evidence` keep their own copy). Still open, found by the review: the lazy-pool `feeds::Feeds` test constructor is written three times (`src/feeds/tests.rs`, `src/posture/tests.rs`, `src/httpapi/tests.rs`), and the last two leave their temporary feeds folders behind; give it one constructor that removes its folder.
+- Progress (Story 2.10 Build, 2026-12-07): the wait for the leader's start tick of re-enumeration was written in `tests/posture.rs` and `tests/onboarding_runs.rs`, and Story 2.10 needed it a third time. It now has one home, `tests/blackbox/onboarding.rs::reenumerated_at_start`. The issues tests share their served store and row helpers through `tests/blackbox/findings.rs`.
 
 ## DW-60: Six hand-written files between 400 and 500 lines
 
@@ -650,6 +651,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.1 Build (2026-12-04)
 - Severity: low
 - Detail: `evidence.enable_history` makes `<table>_history` without an index, because the key columns of each table differ. Point-in-time queries (Story 9.1) need an index on the table's key and `valid_from`/`valid_to`; a table that later gains a column also needs the same column in its history table (the trigger copies by column name; since migration 0007 a missing column fails the write loudly).
+- Progress (Story 2.10 Build, 2026-12-07): the first point-in-time read is the posture's 30-day open-issue trend (`control-plane/src/posture/trend.rs`). It reads `scan.findings_history` and `inventory.artifacts_history` in full on every posture call, then folds each issue's covered days into a 31-bit mask, so it sorts no keys. On the `mise run dev` database (38,005 findings, no history yet) the trend query took about 0.75 s with JIT off and 1.1 s with it on; that Postgres is slow (a sequential scan of `scan.findings` takes about 0.19 s there). The indexes stay with Story 9.1; Story 2.13 measures the posture p95 (DW-109).
 
 ## DW-74: The credential test of AC 6 uses only a fixture connection type
 
@@ -974,4 +976,20 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.9, Build review (2026-12-07), triage row 4
 - Severity: medium
 - Detail: the `unreachable` gap counts every present artifact of a failing connection, checked ones included (`control-plane/src/posture/store.rs` `failing()`), and the frozen Story 2.9 rule gives every gap row the heading "Not checked yet N" and the ending "Their issues are unknown, not absent." So Home can say "All N checked" beside "Not checked yet N" for the same software, and the unreachable count overlaps the state gaps (in the served test, B's waiting artifacts are in `waiting` and in `unreachable`). The row should say the software is as of the last check, and only what changed since is unknown. Settle the heading and sentence with UX (the gap copy awaits UX confirmation, Story 2.9 Decisions), then document the overlap in `PostureGap.count`.
+
+## DW-109: The issue reads compute every finding group on each request
+
+- Status: open
+- Owner: Story 2.13 (scale anchor load test: posture and findings-page p95 ≤ 500 ms)
+- Source: Story 2.10, Build (2026-12-07)
+- Severity: medium
+- Detail: `GET /api/v1/findings` groups every in-scope finding twice per request, once for the counts and once for the page (`control-plane/src/posture/issues/store.rs`), and `GET /api/v1/posture` rebuilds the 30-day trend from history (`posture/trend.rs`, DW-73). Home calls both, and polls both every 10 s while software waits. The `(app)` layout's badge query (`web/src/routes/(app)/+layout.svelte`) runs the same full findings read on every `(app)` page load and window focus, on any surface. The first version joined the representative and first place over every group and took more than 30 s on the `mise run dev` data (38,005 findings, 12,543 issues). The Build moved those lookups to the page rows only, and grouped by place before issue so that hash aggregation is used. On the dev database, which is slow, the findings call now takes about 1.5 s and the posture call about 1 s. If Story 2.13 misses the p95, the upgrades are: a materialised issue read model kept by the scan job, one query for the counts and the page, a daily snapshot of open issues for the trend, and `jit = off` for these reads.
+
+## DW-110: Below 1024 px Home never shows its detail column without a selected issue
+
+- Status: open
+- Owner: Story 2.11 (with UX: the stacked layout of Home)
+- Source: Story 2.10, Build review (2026-12-07), triage row 21
+- Severity: medium
+- Detail: `web/src/lib/design/Surface.svelte` hides the detail column below `lg` unless an item is open (`list && (!open || listShown) && 'max-lg:hidden'`). Home opens its detail only with `?issue=`, so on a narrow screen All clear (the scope sentence, stats and "See open issues") and the Story 2.9 "Across all software" band (Checked gauge, claim, gap rows, the Open issues trend) never show; the freshness strip is hidden too. The list column keeps the summary line ("Nothing needs you today.") and the Open issues summary. Settle with UX: show the fleet readings under the list when stacked, or give Home a way to open them.
 

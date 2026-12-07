@@ -3,7 +3,7 @@
 use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 use uuid::Uuid;
 
-use super::Error;
+use super::{Error, trend};
 
 /// In scope: present (`removed_at` NULL) under a connection (DW-92); one state each, first match wins.
 const SCOPE: &str = "WITH scope AS (SELECT a.id, a.connection_id, a.media_type, \
@@ -75,6 +75,7 @@ pub struct Facts {
     /// When the current DB was retrieved (`activated_at`); None without a current DB or its row.
     pub current_db_at_us: Option<i64>,
     pub estimate_seconds: Option<f64>,
+    pub trend: Vec<trend::Point>,
 }
 
 /// Reads the facts in one repeatable-read, read-only transaction, so the parts agree.
@@ -110,6 +111,7 @@ pub async fn read(pool: &PgPool, current_db: Option<&str>) -> Result<Facts, Erro
         .fetch_optional(&mut *transaction)
         .await?
         .flatten(),
+        trend: trend::read(&mut transaction).await?,
     };
     transaction.commit().await?;
     Ok(facts)

@@ -201,6 +201,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         preferences: preferences::Store::new(pool.clone()),
         ledger: evidence::Ledger::new(pool.clone()),
         posture: posture::Posture::new(pool.clone(), feeds.clone(), reenumerate),
+        issues: posture::Issues::new(pool.clone()),
         storage: health::Storage::new(pool, capacity, storage.warn_percent),
         inventory,
         queue,

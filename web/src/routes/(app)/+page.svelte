@@ -1,4 +1,4 @@
-<!-- Home (FR16, UX-DR29): the summary line and last check, the Checking band while software waits, "Across all software" and the freshness strip. -->
+<!-- Home (FR16, UX-DR29, UX-DR22): the summary line and last check, the Checking band, Needs attention and Open issues; the selected issue or All clear, "Across all software" and the freshness strip. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { createQuery } from '@tanstack/svelte-query';
@@ -7,6 +7,7 @@
 	import FreshnessStrip from '$lib/design/FreshnessStrip.svelte';
 	import Loaded from '$lib/design/Loaded.svelte';
 	import Surface from '$lib/design/Surface.svelte';
+	import { issuesLine, loadFindings, needsAttentionKey, selected } from '$lib/issues/issues';
 	import { connections, shell } from '$lib/messages/catalogue';
 	import { home } from '$lib/messages/home';
 	import {
@@ -20,6 +21,10 @@
 		summaryLine
 	} from '$lib/posture/posture';
 	import AcrossAllSoftware from './AcrossAllSoftware.svelte';
+	import AllClear from './AllClear.svelte';
+	import IssueOverview from './IssueOverview.svelte';
+	import NeedsAttention from './NeedsAttention.svelte';
+	import OpenIssues from './OpenIssues.svelte';
 	import { canManage } from './settings/connections/connections';
 
 	let { data } = $props();
@@ -29,19 +34,41 @@
 		queryFn: () => loadPosture(globalThis.fetch),
 		refetchInterval: (query) => pollInterval(query.state.data)
 	}));
+	// The layout reads the same entry for the Issues badge, so this poll refreshes the badge too.
+	// Read in the options, not a callback, so the poll starts when the posture answers after the findings.
+	const findings = createQuery(() => ({
+		queryKey: needsAttentionKey,
+		queryFn: () => loadFindings(globalThis.fetch),
+		refetchInterval: pollInterval(posture.data)
+	}));
 	const answer = $derived(posture.data);
 	const connected = $derived((answer?.connections ?? 0) > 0);
+	const checked = $derived(answer?.provenance.coverage.scanned ?? 0);
 	const showConnect = $derived(canManage(data.user?.role) && answer !== undefined && !connected);
-	// Nothing is claimed until the posture has answered.
-	const summary = $derived(answer ? summaryLine(answer) : undefined);
+	// Nothing is claimed until the posture answers; with software checked, until the issue counts do,
+	// so the line is announced once. A failed first findings call keeps the Story 2.9 line.
+	const summary = $derived.by(() => {
+		if (!answer) return undefined;
+		const counts = findings.data?.page.counts;
+		if (!counts && checked > 0 && findings.isPending) return undefined;
+		return (counts && issuesLine(answer, counts)) ?? summaryLine(answer);
+	});
 	const lastChecked = $derived(
 		answer?.last_checked_at
 			? home.lastChecked(age(answer.last_checked_at, answer.as_of))
 			: undefined
 	);
+	const issue = $derived(findings.data ? selected(findings.data.items, data.issue) : undefined);
+	const allClear = $derived(checked > 0 && findings.data?.page.counts.needs_attention === 0);
 </script>
 
-<Surface title={shell.home} {summary} meta={lastChecked}>
+<Surface
+	title={shell.home}
+	{summary}
+	meta={lastChecked}
+	open={Boolean(data.issue)}
+	current={data.issue && issue ? `${issue.package.name} ${issue.package.version}` : undefined}
+>
 	{#snippet list()}
 		<Loaded query={posture}>
 			{#snippet skeleton()}
@@ -71,11 +98,47 @@
 						estimate={estimate(loaded.checking.estimate_seconds)}
 					/>
 				{/if}
+				<!-- Before anything is checked, zero issues would claim what is unknown. -->
+				{#if coverage.scanned > 0}
+					<div class="pt-6 pb-8">
+						<Loaded query={findings}>
+							{#snippet skeleton()}
+								<div class="flex flex-col gap-3 px-list-gutter">
+									<Skeleton class="h-5 w-40" />
+									<Skeleton class="h-12 w-full" />
+								</div>
+							{/snippet}
+							{#snippet children(list)}
+								{#if list.page.counts.needs_attention > 0}
+									<NeedsAttention
+										rows={list.items}
+										total={list.page.counts.needs_attention}
+										selectedId={issue?.id}
+									/>
+								{/if}
+								<OpenIssues counts={list.page.counts} />
+							{/snippet}
+						</Loaded>
+					</div>
+				{/if}
 			{/snippet}
 		</Loaded>
 	{/snippet}
 	{#if answer && connected}
-		<AcrossAllSoftware posture={answer} />
+		{#if issue && checked > 0}
+			<IssueOverview {issue} />
+		{:else if allClear && findings.data}
+			<AllClear
+				counts={findings.data.page.counts}
+				{checked}
+				waiting={answer.provenance.coverage.waiting}
+				percent={percent(checked, answer.provenance.coverage.in_scope)}
+			/>
+		{/if}
+		<AcrossAllSoftware
+			posture={answer}
+			open={checked > 0 ? findings.data?.page.counts.open : undefined}
+		/>
 		<FreshnessStrip items={freshnessItems(answer)} sourcesHref={resolve('/settings/sources')} />
 	{:else if posture.isPending}
 		<div class="flex flex-col gap-3 px-detail-cell-x pt-6" aria-busy="true">

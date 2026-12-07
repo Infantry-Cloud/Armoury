@@ -40,7 +40,24 @@ async function preferencesApi(page: Page) {
 const isDark = (page: Page) =>
 	page.evaluate(() => document.documentElement.classList.contains('dark'));
 
+/** No issue needs attention, so each nav item has its plain name; home.spec.ts covers the Issues badge. */
+const NO_ISSUES = {
+	items: [],
+	page: {
+		total: 0,
+		counts: {
+			groups: { licence: 0, critical: 0, high: 0, medium: 0, low: 0, negligible: 0, unrated: 0 },
+			exploited: 0,
+			statuses: { untriaged: 0, not_affected: 0, mitigated: 0, accepted: 0, fix_planned: 0 },
+			open: 0,
+			reviewed: 0,
+			needs_attention: 0
+		}
+	}
+};
+
 test('the shell, Settings, the auditor view and sign-out', async ({ page }) => {
+	await page.route('**/api/v1/findings?*', (route) => route.fulfill({ json: NO_ISSUES }));
 	const admin = bootstrapAdmin();
 	await page.goto('/sign-in');
 	await page.getByLabel('Username').fill(admin.username);

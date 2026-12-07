@@ -279,6 +279,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the issues (finding groups) of the software in scope, with fleet-wide counts */
+        get: operations["listFindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -564,6 +581,8 @@ export interface components {
             checking: components["schemas"]["Checking"];
             /** @description One per kind with a count above 0, and one `unreachable` per failing connection, in the order waiting, failed, unsupported, no_database, unreachable. */
             gaps: components["schemas"]["PostureGap"][];
+            /** @description Open issues once a day from `as_of` minus 30 days to `as_of`, oldest first, counted from the findings and their history on the software in scope at each point. Points before the first recorded finding are left out; the last point is `as_of`. */
+            issues_trend: components["schemas"]["TrendPoint"][];
             provenance: components["schemas"]["Provenance"];
         };
         /** @description The pipeline's work while artifacts wait their turn. */
@@ -659,6 +678,146 @@ export interface components {
              */
             as_of?: string;
             stale: boolean;
+        };
+        /** @description The open issues at one point in time. */
+        TrendPoint: {
+            /** Format: date-time */
+            at: string;
+            /**
+             * Format: int64
+             * @description The issues (finding groups) open at `at`.
+             */
+            open: number;
+        };
+        /**
+         * @description An issue's group: `licence`, or the highest severity among its places; `negligible` is Grype's Negligible and `unrated` Grype's Unknown or no severity (UI "Not rated yet").
+         * @enum {string}
+         */
+        SeverityGroup: "licence" | "critical" | "high" | "medium" | "low" | "negligible" | "unrated";
+        /**
+         * @description A review status; `untriaged` until a person records a decision (Epic 5).
+         * @enum {string}
+         */
+        TriageStatus: "untriaged" | "not_affected" | "mitigated" | "accepted" | "fix_planned";
+        /** @description The package version of an issue; purl qualifiers (arch, distro) never split an issue. */
+        FindingPackage: {
+            name: string;
+            version: string;
+            /** @description The package type that Syft reports, for example `java-archive` or `npm`. */
+            type: string;
+            /** @description The package URL without qualifiers; absent when Syft gave none. */
+            purl?: string;
+        };
+        /** @description One piece of software that has the issue. */
+        FindingPlace: {
+            /** @description The repository or package name. */
+            name: string;
+            /** @description The package version, else the lowest tag; absent when there is neither. */
+            version?: string;
+        };
+        /** @description The first sentence of the vulnerability record's description, unchanged: up to and including the first `.`, `!` or `?` that whitespace or the end follows, else the whole description. */
+        IssueSentence: {
+            text: string;
+            /** @enum {string} */
+            source: "grype_db";
+            /**
+             * Format: date-time
+             * @description When the Grype DB that gave the record was retrieved (`activated_at`).
+             */
+            retrieved_at: string;
+        };
+        /** @description The fix from the vulnerability record: `state` as Grype reports it (`fixed`, `not-fixed`, `wont-fix` or `unknown`) and the fixed versions. */
+        FindingFix: {
+            state: string;
+            versions: string[];
+        };
+        /** @description An issue: one vulnerability (its key ID) in one package version, across all its places (the artifacts in scope with it). Severity, sentence and fix come from one representative place: the highest severity, then the latest scan, then the artifact ID. */
+        FindingGroup: {
+            /** @description Opaque and stable while the key ID and package version stay the same. */
+            id: string;
+            /** @description The key ID (the CVE ID when the vulnerability has one, else the original ID). */
+            vulnerability_id: string;
+            package: components["schemas"]["FindingPackage"];
+            group: components["schemas"]["SeverityGroup"];
+            /** @description Actively exploited (on the KEV list); false until Epic 4 loads the list. */
+            kev: boolean;
+            /**
+             * Format: int64
+             * @description The artifacts in scope that have this issue.
+             */
+            places: number;
+            first_place: components["schemas"]["FindingPlace"];
+            triage_status: components["schemas"]["TriageStatus"];
+            /** @description Any place Not reviewed yet AND (actively exploited OR critical); or a licence violation with any place Not reviewed yet. */
+            needs_attention: boolean;
+            sentence?: components["schemas"]["IssueSentence"];
+            fix: components["schemas"]["FindingFix"];
+        };
+        /** @description The issues in each group. */
+        SeverityGroupCounts: {
+            /** Format: int64 */
+            licence: number;
+            /** Format: int64 */
+            critical: number;
+            /** Format: int64 */
+            high: number;
+            /** Format: int64 */
+            medium: number;
+            /** Format: int64 */
+            low: number;
+            /** Format: int64 */
+            negligible: number;
+            /** Format: int64 */
+            unrated: number;
+        };
+        /** @description The issues with any place in each status, so an issue can count in more than one. */
+        TriageStatusCounts: {
+            /** Format: int64 */
+            untriaged: number;
+            /** Format: int64 */
+            not_affected: number;
+            /** Format: int64 */
+            mitigated: number;
+            /** Format: int64 */
+            accepted: number;
+            /** Format: int64 */
+            fix_planned: number;
+        };
+        /** @description Fleet-wide issue counts; the `needs_attention` filter never changes them. */
+        FindingCounts: {
+            groups: components["schemas"]["SeverityGroupCounts"];
+            /**
+             * Format: int64
+             * @description The critical issues that are actively exploited.
+             */
+            exploited: number;
+            statuses: components["schemas"]["TriageStatusCounts"];
+            /**
+             * Format: int64
+             * @description All issues.
+             */
+            open: number;
+            /**
+             * Format: int64
+             * @description The issues with no place Not reviewed yet.
+             */
+            reviewed: number;
+            /** Format: int64 */
+            needs_attention: number;
+        };
+        /** @description The cursor page of the issues, with the fleet-wide counts. */
+        FindingGroupPage: {
+            next_cursor?: string;
+            /**
+             * Format: int64
+             * @description The issues of the list as filtered, on every page.
+             */
+            total: number;
+            counts: components["schemas"]["FindingCounts"];
+        };
+        FindingGroupList: {
+            items: components["schemas"]["FindingGroup"][];
+            page: components["schemas"]["FindingGroupPage"];
         };
     };
     responses: never;
@@ -1345,6 +1504,51 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Posture"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listFindings: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: string;
+                /** @description Issues per page; 25 when omitted. */
+                limit?: number;
+                /** @description True returns only the issues that need attention, in the same order. */
+                needs_attention?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of issues: group rank, actively exploited first, most places first, then key ID, package name, version and type. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingGroupList"];
+                };
+            };
+            /** @description The cursor or limit is not valid (code `invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description No valid session (code `unauthenticated`). */

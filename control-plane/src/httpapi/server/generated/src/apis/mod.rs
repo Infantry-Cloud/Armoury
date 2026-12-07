@@ -1,6 +1,7 @@
 pub mod auth;
 pub mod connections;
 pub mod evidence;
+pub mod findings;
 pub mod health;
 pub mod instance;
 pub mod posture;
