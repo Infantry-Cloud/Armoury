@@ -857,3 +857,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.6, Build review (2026-12-06), finding B11
 - Severity: medium (unverified)
 - Detail: `inventory/packages/npm.rs` lists a scope (`@team/`) through `/-/v1/search` with `from` offsets. If the registry reorders results between pages, a name can be skipped; it is then not visited and the run's end marks its versions removed (false `artifact.removed`). The stub's list is stable, so no test can show it. Settle: enumerate a large scope on `registry.npmjs.org` twice and compare the names; if they differ, confirm a scope-found package with its packument before removal, or page by a stable sort.
+
+## DW-98: Two served tests have thin timing margins on a loaded CI runner
+
+- Status: open
+- Owner: `control-plane/tests/blackbox/mod.rs` (`logged_line`) and `tests/blackbox/onboarding.rs` (`NOTICED_WITHIN`), the next change that touches them
+- Source: Story 2.6, close stage (2026-12-07)
+- Severity: medium
+- Detail: CI run 47726001814 (`d1f4b9d508d0`), job `cluster` 146324327874, failed 2 of 112 `check:test-db` tests: `onboarding::a_pushed_image_is_found_sbomd_and_scanned_without_a_trigger` ("fewer than 3 more inventory.enumerate jobs within 60s", 240.6 s) and `scan_feeds::a_start_enqueues_one_scan_for_an_sbom_without_one` (`tests/scan_feeds.rs:175`: no "scans enqueued" line within the 5 s of `logged_line`; the server log shows 1.0 to 1.6 s River statements, 2.1 to 2.3 s pool acquires and "River leader election timed out" in its first 5 s). The whole run was slow: the test step took 1521 s (78 slow tests) against 848 s (42 slow) in run 47700674848 for 104 tests; most tests that the story did not change took 1.5 to 2.5 times longer. The `e2e` (32 min, was 19) and `codeql` (25 min, was 18) jobs ran at the same time with a cold Cargo cache (new crates), and the test build itself took 8.5 min (was 2.5). Locally, `check:test-db` on the same commit passed 112/112 in 1083 s (104 tests took 950 to 990 s before the story), with these tests at 140 s and 87 s. Settle: give start-up log waits a bound that is measured from the server's "listening" line, or a larger fixed bound, and make the 60 s tick count wait from the first completed enumeration, without a weaker assertion.
