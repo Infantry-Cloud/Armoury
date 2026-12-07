@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     Credentials, Failure, Target,
+    packages::Known,
     providers::{Endpoints, ProviderSession},
     registry::{Image, PullAccess, Registry},
 };
@@ -108,8 +109,8 @@ impl Session {
         self.registry.manifest(repository, digest).await
     }
 
-    pub async fn images(&self, repository: &str) -> Result<Vec<Image>, Failure> {
-        self.registry.images(repository).await
+    pub async fn images(&self, repository: &str, known: &Known) -> Result<Vec<Image>, Failure> {
+        self.registry.images(repository, known).await
     }
 
     /// The page at `cursor` in the connection's discovery mode.

@@ -159,6 +159,7 @@ impl Cargo {
                     digest: format!("sha256:{}", line.cksum),
                     tags: Vec::new(),
                     version: Some(line.vers),
+                    media_type: None,
                 })
                 .collect(),
         ))

@@ -232,6 +232,7 @@ impl Pypi {
                         digest: format!("sha256:{}", file.sha256?),
                         tags: Vec::new(),
                         version: Some(version),
+                        media_type: None,
                     })
                 })
                 .collect(),

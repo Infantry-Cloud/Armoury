@@ -244,8 +244,8 @@ impl Worker<Enumerate> for Enumerator {
     }
 }
 
-/// The artifacts of `name`, with the recorded versions' digests for a connector that measures;
-/// the outer Err is Armoury's own (the database), the inner the source's.
+/// The artifacts of `name`, with what enumeration recorded for a connector that reads it; the
+/// outer Err is Armoury's own (the database), the inner the source's.
 async fn items(
     pool: &sqlx::PgPool,
     connector: &Connector,
@@ -253,8 +253,8 @@ async fn items(
     name: &str,
     listed: bool,
 ) -> Result<Result<Option<Vec<Item>>, Failure>, Error> {
-    let known = if connector.measures() {
-        record::known(pool, connection, name).await?
+    let known = if connector.reads_known() {
+        record::known(pool, connection, name, connector.artifact_kind()).await?
     } else {
         Known::new()
     };

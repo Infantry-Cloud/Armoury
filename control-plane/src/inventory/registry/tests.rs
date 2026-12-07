@@ -145,6 +145,35 @@ async fn registry(State(stub): State<Arc<Stub>>, request: Request) -> Response {
             String::new(),
         );
     }
+    // A GET by digest: `c` vanished after its HEAD, `d` is rate-limited, and any other answers a
+    // valid Helm manifest that fails its digest (an unreadable manifest).
+    if let Some((repository, reference)) = rest.split_once("/manifests/")
+        && request.method() == Method::GET
+        && stub
+            .tags
+            .iter()
+            .any(|(name, _, digest)| *name == repository && digest == reference)
+    {
+        let errors =
+            |code: &str| format!(r#"{{"errors":[{{"code":"{code}","message":"{code}"}}]}}"#);
+        if reference == digest('c') {
+            return respond(StatusCode::NOT_FOUND, &[], errors("MANIFEST_UNKNOWN"));
+        }
+        if reference == digest('d') {
+            return respond(
+                StatusCode::TOO_MANY_REQUESTS,
+                &[],
+                errors("TOOMANYREQUESTS"),
+            );
+        }
+        let chart = r#"{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json",
+            "config":{"mediaType":"application/vnd.cncf.helm.config.v1+json"},"layers":[]}"#;
+        return respond(
+            StatusCode::OK,
+            &[("docker-content-digest", reference.to_owned())],
+            chart.to_owned(),
+        );
+    }
     respond(StatusCode::NOT_FOUND, &[], String::new())
 }
 
@@ -157,6 +186,9 @@ pub(super) async fn start(catalog: Option<Vec<&'static str>>, authenticated: boo
         ("team/app", "1", digest('a')),
         ("team/app", "latest", digest('a')),
         ("team/app", "2", digest('b')),
+        ("team/odd", "gone", digest('c')),
+        ("team/odd", "kept", digest('a')),
+        ("team/limited", "1", digest('d')),
     ];
     let stub = Arc::new(Stub {
         base: base.clone(),
@@ -194,22 +226,54 @@ pub(super) fn target(
 async fn one_digest_under_two_tags_is_one_image() {
     let base = start(None, false).await;
     let registry = Registry::new(base, RegistryAuth::Anonymous, reqwest::Client::new()).unwrap();
-    let images = registry.images("team/app").await.unwrap();
+    let index = "application/vnd.oci.image.index.v1+json";
+    let known = Known::from([(digest('a'), index.to_owned())]);
+    let images = registry.images("team/app", &known).await.unwrap();
     assert_eq!(
         images,
         [
             Image {
                 digest: digest('a'),
-                tags: vec!["1".to_owned(), "latest".to_owned()]
+                tags: vec!["1".to_owned(), "latest".to_owned()],
+                media_type: Some(index.to_owned()),
             },
+            // Its manifest fails its digest: an image without a media type, read again next run.
             Image {
                 digest: digest('b'),
-                tags: vec!["2".to_owned()]
+                tags: vec!["2".to_owned()],
+                media_type: None,
             },
         ]
     );
-    let failure = registry.images("team/gone").await.unwrap_err();
+    let failure = registry
+        .images("team/gone", &Known::new())
+        .await
+        .unwrap_err();
     assert_eq!(failure.code, FailureCode::NotFound);
+}
+
+#[tokio::test]
+async fn a_manifest_get_skips_a_vanished_digest_and_fails_on_a_refusal() {
+    let base = start(None, false).await;
+    let registry = Registry::new(base, RegistryAuth::Anonymous, reqwest::Client::new()).unwrap();
+    let helm = "application/vnd.cncf.helm.config.v1+json";
+    let known = Known::from([(digest('a'), helm.to_owned())]);
+    let images = registry.images("team/odd", &known).await.unwrap();
+    let digests: Vec<&str> = images.iter().map(|image| image.digest.as_str()).collect();
+    assert_eq!(
+        digests,
+        [digest('a')],
+        "a 404 on the GET skips only that digest"
+    );
+    let failure = registry
+        .images("team/limited", &Known::new())
+        .await
+        .unwrap_err();
+    assert_ne!(
+        failure.code,
+        FailureCode::InvalidResponse,
+        "a 429 fails the run, never an image without a media type"
+    );
 }
 
 #[tokio::test]
@@ -251,7 +315,9 @@ async fn tag_registry(tags: Vec<String>, cap: usize, pages: bool) -> (Url, Arc<A
         async move {
             let path = request.uri().path().to_owned();
             if path.contains("/manifests/") {
-                heads.fetch_add(1, Ordering::SeqCst);
+                if request.method() == Method::HEAD {
+                    heads.fetch_add(1, Ordering::SeqCst);
+                }
                 return respond(
                     StatusCode::OK,
                     &[("docker-content-digest", digest('a'))],
@@ -284,7 +350,7 @@ async fn tags_page_on_while_a_page_adds_a_tag() {
     let many: Vec<String> = (0..130).map(|index| format!("t{index:03}")).collect();
     let (base, heads) = tag_registry(many.clone(), 50, true).await;
     let registry = Registry::new(base, RegistryAuth::Anonymous, reqwest::Client::new()).unwrap();
-    let images = registry.images("team/app").await.unwrap();
+    let images = registry.images("team/app", &Known::new()).await.unwrap();
     assert_eq!(images.len(), 1);
     assert_eq!(
         images[0].tags, many,
@@ -296,7 +362,7 @@ async fn tags_page_on_while_a_page_adds_a_tag() {
     let few: Vec<String> = ["1", "2", "latest"].map(str::to_owned).to_vec();
     let (base, heads) = tag_registry(few.clone(), 100, false).await;
     let registry = Registry::new(base, RegistryAuth::Anonymous, reqwest::Client::new()).unwrap();
-    let images = registry.images("team/app").await.unwrap();
+    let images = registry.images("team/app", &Known::new()).await.unwrap();
     assert_eq!(images[0].tags, few);
     assert_eq!(heads.load(Ordering::SeqCst), 3, "no duplicate HEAD");
 }

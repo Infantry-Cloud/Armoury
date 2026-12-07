@@ -2105,7 +2105,7 @@
         "story:2:2.7"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-progress",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "f2b3033b-d1f8-4d6d-a63a-1ed58c490e0e",
@@ -2130,6 +2130,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "d6f3eb27-4115-4941-a2de-4a067f67f9db"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.8:in-review:sppoqrxq",
+          "kind": "comment",
+          "publication": "published",
+          "id": "a10e70d1-1722-4b41-bace-50bab5ee6ad4"
         }
       ]
     },
@@ -11388,14 +11394,22 @@
       "parent_key": "story:2:2.8",
       "after": [],
       "done_when": "Story 2.8 AC-1, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "40928e56-94ec-44ad-b466-84d56083f405",
         "identifier": "INF-247",
         "url": "https://linear.app/infantry-cloud/issue/INF-247/task-t1-schema-oci-artifact-media-type-and-the-unsupported-sbom-state"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.8:t1:in-review:sppoqrxq",
+          "kind": "comment",
+          "publication": "published",
+          "id": "af983aba-b113-498c-8bdf-c9557e707011"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.8:t2",
@@ -11409,14 +11423,22 @@
       "parent_key": "story:2:2.8",
       "after": [],
       "done_when": "Story 2.8 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "7c54d2a3-0c08-44df-90d2-ea988e829277",
         "identifier": "INF-248",
         "url": "https://linear.app/infantry-cloud/issue/INF-248/task-t2-classify-registry-manifests-by-media-type"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.8:t2:in-review:sppoqrxq",
+          "kind": "comment",
+          "publication": "published",
+          "id": "628273dc-33f7-4029-adc5-de8979002cdd"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.8:t3",
@@ -11430,14 +11452,22 @@
       "parent_key": "story:2:2.8",
       "after": [],
       "done_when": "Story 2.8 AC-1, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "569eae51-accb-42c7-98bb-2cf89f844320",
         "identifier": "INF-249",
         "url": "https://linear.app/infantry-cloud/issue/INF-249/task-t3-record-oci-artifacts-in-enumeration"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.8:t3:in-review:sppoqrxq",
+          "kind": "comment",
+          "publication": "published",
+          "id": "37473460-a97b-4b98-b2cc-162a5a97a4c9"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.8:t4",
@@ -11451,14 +11481,22 @@
       "parent_key": "story:2:2.8",
       "after": [],
       "done_when": "Story 2.8 AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "838e86e4-8cc4-468b-a8c2-66901efa02b1",
         "identifier": "INF-250",
         "url": "https://linear.app/infantry-cloud/issue/INF-250/task-t4-sbom-job-unsupported-types-and-the-syft-model-call"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.8:t4:in-review:sppoqrxq",
+          "kind": "comment",
+          "publication": "published",
+          "id": "6e3d72db-646c-4a4b-a6c5-cb0850fda5e1"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.8:t5",
@@ -11472,14 +11510,22 @@
       "parent_key": "story:2:2.8",
       "after": [],
       "done_when": "Story 2.8 AC-1, AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "cd210138-2caf-4cb9-91e6-d39f96dcf679",
         "identifier": "INF-251",
         "url": "https://linear.app/infantry-cloud/issue/INF-251/task-t5-served-tests-for-oci-artifacts"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.8:t5:in-review:sppoqrxq",
+          "kind": "comment",
+          "publication": "published",
+          "id": "b3aeb9de-d854-4577-a40f-ccd7b7c96668"
+        }
+      ]
     },
     {
       "key": "task:story:2:2.8:t6",
@@ -11493,14 +11539,22 @@
       "parent_key": "story:2:2.8",
       "after": [],
       "done_when": "Story 2.8 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "47918786-b07c-498f-b2ac-3f1a3df58a4a",
         "identifier": "INF-252",
         "url": "https://linear.app/infantry-cloud/issue/INF-252/task-t6-layout-docs-and-deferred-work-ledger"
       },
-      "milestone_key": "epic:2"
+      "milestone_key": "epic:2",
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.8:t6:in-review:sppoqrxq",
+          "kind": "comment",
+          "publication": "published",
+          "id": "ac4b3bec-01e7-4c73-8ddc-80f2b4f42285"
+        }
+      ]
     }
   ],
   "workspace": {

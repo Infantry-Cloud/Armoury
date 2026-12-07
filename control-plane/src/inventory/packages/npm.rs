@@ -135,6 +135,7 @@ fn items(name: &str, packument: &Packument) -> Vec<Item> {
                 digest,
                 tags,
                 version: Some(version.clone()),
+                media_type: None,
             })
         })
         .collect()

@@ -1,5 +1,5 @@
 //! The SBOM job's rows: the artifact it reads, a `done` SBOM with its packages and ledger entry in
-//! one transaction, and the `sbom_failed` reason.
+//! one transaction, the `sbom_failed` reason and the `unsupported` gap.
 
 use riverqueue::{Client, database::begin_postgres};
 use serde_json::json;
@@ -17,15 +17,19 @@ pub struct Artifact {
     pub connection_id: Option<Uuid>,
     pub repository: String,
     pub digest: String,
+    pub artifact_type: String,
     /// A package's version; None for an image.
     pub version: Option<String>,
+    /// A registry artifact's media type; None for a package or an unread manifest.
+    pub media_type: Option<String>,
     pub done: bool,
     pub removed: bool,
 }
 
 pub async fn artifact(pool: &PgPool, id: Uuid) -> Result<Option<Artifact>, Error> {
     Ok(sqlx::query_as(
-        "SELECT a.id, a.connection_id, a.repository, a.digest, a.version, \
+        "SELECT a.id, a.connection_id, a.repository, a.digest, a.artifact_type, a.version, \
+         a.media_type, \
          coalesce(s.status = 'done', false) AS done, a.removed_at IS NOT NULL AS removed \
          FROM inventory.artifacts a LEFT JOIN inventory.sboms s ON s.artifact_id = a.id \
          WHERE a.id = $1",
@@ -117,6 +121,25 @@ pub async fn failed(pool: &PgPool, id: Uuid, reason: &str) -> Result<(), Error> 
          SET status = 'sbom_failed', failure_reason = EXCLUDED.failure_reason, \
          failed_at = EXCLUDED.failed_at WHERE inventory.sboms.status <> 'done' \
          AND inventory.sboms.failure_reason IS DISTINCT FROM EXCLUDED.failure_reason",
+    )
+    .bind(id)
+    .bind(reason)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Marks the artifact `unsupported`: Syft cannot catalogue `media_type`, so it is a coverage gap
+/// that no retry closes. `failed_at` is when it first showed.
+pub async fn unsupported(pool: &PgPool, id: Uuid, media_type: &str) -> Result<(), Error> {
+    let reason = format!("Armoury cannot check this type of software yet ({media_type})");
+    sqlx::query(
+        "INSERT INTO inventory.sboms (artifact_id, status, failure_reason, failed_at) \
+         VALUES ($1, 'unsupported', $2, now()) ON CONFLICT (artifact_id) DO UPDATE \
+         SET status = 'unsupported', failure_reason = EXCLUDED.failure_reason, \
+         failed_at = EXCLUDED.failed_at WHERE inventory.sboms.status <> 'done' \
+         AND (inventory.sboms.status, inventory.sboms.failure_reason) \
+         IS DISTINCT FROM (EXCLUDED.status, EXCLUDED.failure_reason)",
     )
     .bind(id)
     .bind(reason)

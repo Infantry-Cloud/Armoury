@@ -70,6 +70,7 @@ where
         digest,
         tags: Vec::new(),
         version: Some(version),
+        media_type: None,
     };
     let mut items = Vec::with_capacity(versions.len());
     let mut later = 0_usize;

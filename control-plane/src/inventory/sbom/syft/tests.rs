@@ -121,3 +121,46 @@ fn package_values_fit_the_database_and_its_indexes() {
         "NUL removed, an over-long purl dropped, an over-long or empty name skipped"
     );
 }
+
+#[test]
+fn a_model_is_pulled_from_oci_model_with_the_image_credentials() {
+    let model = "application/vnd.docker.ai.model.config.v0.1+json";
+    assert_eq!(artifact_source(model), Some("oci-model"));
+    for uncatalogued in [
+        "application/vnd.cncf.helm.config.v1+json",
+        "application/vnd.dev.cosign.simplesigning.v1+json",
+        "application/vnd.oci.image.config.v1+json",
+    ] {
+        assert_eq!(artifact_source(uncatalogued), None, "{uncatalogued}");
+    }
+    let digest = format!("sha256:{}", "a".repeat(64));
+    let token = format!("token-{}", "t".repeat(8));
+    let access = PullAccess {
+        authority: "127.0.0.1:5000".to_owned(),
+        http: true,
+        auth: RegistryAuth::Bearer(token.clone()),
+    };
+    let workdir = Path::new("/tmp/armoury-syft-run");
+    let model_call = syft_call(
+        &access,
+        "ai/tiny",
+        &digest,
+        None,
+        Some("oci-model"),
+        workdir,
+    );
+    let (args, env) = model_call;
+    assert_eq!(
+        args,
+        [
+            format!("127.0.0.1:5000/ai/tiny@{digest}").as_str(),
+            "--from",
+            "oci-model",
+            "-o",
+            "syft-json"
+        ]
+    );
+    let (_, image_env) = syft_call(&access, "ai/tiny", &digest, None, None, workdir);
+    assert_eq!(env, image_env, "the same environment as an image");
+    assert!(env.contains(&("SYFT_REGISTRY_AUTH_TOKEN".to_owned(), token)));
+}

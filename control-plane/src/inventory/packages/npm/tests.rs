@@ -85,11 +85,13 @@ fn a_version_is_its_sha512_integrity_else_its_sha1_shasum() {
                 digest: format!("sha1:{}", "ab".repeat(20)),
                 tags: vec!["old".to_owned()],
                 version: Some("1.0.0".to_owned()),
+                media_type: None,
             },
             Item {
                 digest: format!("sha512:{}", hex::encode(sha512)),
                 tags: vec!["latest".to_owned(), "next".to_owned()],
                 version: Some("1.3.0".to_owned()),
+                media_type: None,
             },
         ],
         "a version without a checksum, an empty or a NUL version is not recorded"

@@ -1,10 +1,10 @@
 //! A real, minimal OCI image for the registry stub: one uncompressed tar layer with an Alpine
-//! `os-release` and an apk database of one package, so Syft finds exactly that package; and the
-//! stub's answers to its manifest and blob requests.
+//! `os-release` and an apk database of one package, so Syft finds exactly that package; the OCI
+//! artifacts beyond images (Story 2.8); and the stub's answers to manifest and blob requests.
 
 use std::collections::BTreeMap;
 
-use serde_json::json;
+use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use super::registry_stub::{Reply, errors, reply};
@@ -12,11 +12,20 @@ use super::registry_stub::{Reply, errors, reply};
 /// The one package of the image, as its apk database names it.
 pub const PACKAGE: (&str, &str) = ("musl", "1.2.5-r0");
 pub const MANIFEST_TYPE: &str = "application/vnd.oci.image.manifest.v1+json";
+pub const INDEX_TYPE: &str = "application/vnd.oci.image.index.v1+json";
+const IMAGE_CONFIG: &str = "application/vnd.oci.image.config.v1+json";
+pub const HELM_CONFIG: &str = "application/vnd.cncf.helm.config.v1+json";
+pub const SIGNATURE_LAYER: &str = "application/vnd.dev.cosign.simplesigning.v1+json";
+pub const MODEL_CONFIG: &str = "application/vnd.docker.ai.model.config.v0.1+json";
+/// The model's name and version in its GGUF header, as Syft reports its package.
+pub const MODEL: (&str, &str) = ("tinymodel", "1.0");
 
-/// An image: its manifest, the manifest digest and its blobs (config and layer) by digest.
+/// An image or OCI artifact: its manifest and its type, the manifest digest and its blobs (config
+/// and layers) by digest.
 pub struct Image {
     pub digest: String,
     pub manifest: Vec<u8>,
+    pub content_type: &'static str,
     pub blobs: BTreeMap<String, Vec<u8>>,
 }
 
@@ -51,47 +60,126 @@ impl Image {
         })
         .to_string()
         .into_bytes();
-        let config_digest = sha256(&config);
+        Self::manifest(
+            (IMAGE_CONFIG, config),
+            &[("application/vnd.oci.image.layer.v1.tar", layer)],
+        )
+    }
+
+    /// A Helm chart: its config and a (not real) chart archive.
+    pub fn helm_chart(name: &str) -> Self {
+        let config = json!({ "name": name, "version": "1.0.0", "apiVersion": "v2" });
+        let chart = format!("not a real chart: {name}").into_bytes();
+        Self::manifest(
+            (HELM_CONFIG, config.to_string().into_bytes()),
+            &[("application/vnd.cncf.helm.chart.content.v1.tar+gzip", chart)],
+        )
+    }
+
+    /// A cosign signature of `signed`: an image config and a simple-signing layer.
+    pub fn signature(signed: &Self) -> Self {
+        let payload = json!({ "critical": { "image": { "docker-manifest-digest": signed.digest },
+            "type": "cosign container image signature" } });
+        let config =
+            json!({ "architecture": "", "os": "", "rootfs": { "type": "layers", "diff_ids": [] } });
+        Self::manifest(
+            (IMAGE_CONFIG, config.to_string().into_bytes()),
+            &[(SIGNATURE_LAYER, payload.to_string().into_bytes())],
+        )
+    }
+
+    /// A referrers index: every entry an artifact of `artifact_type`.
+    pub fn referrers(artifact_type: &str, entries: &[&Self]) -> Self {
+        let manifests: Vec<Value> = entries
+            .iter()
+            .map(|entry| {
+                json!({ "mediaType": MANIFEST_TYPE, "digest": entry.digest,
+                    "size": entry.manifest.len(), "artifactType": artifact_type })
+            })
+            .collect();
+        let index = json!({ "schemaVersion": 2, "mediaType": INDEX_TYPE, "manifests": manifests });
+        Self::document(index, INDEX_TYPE, BTreeMap::new())
+    }
+
+    /// A Docker AI model: its config and a GGUF v3 weight layer whose header names `MODEL`.
+    pub fn model() -> Self {
+        let (name, version) = MODEL;
+        let gguf_string = |text: &str| {
+            let mut bytes = (text.len() as u64).to_le_bytes().to_vec();
+            bytes.extend_from_slice(text.as_bytes());
+            bytes
+        };
+        let mut gguf = b"GGUF".to_vec();
+        gguf.extend_from_slice(&3_u32.to_le_bytes());
+        gguf.extend_from_slice(&0_u64.to_le_bytes());
+        gguf.extend_from_slice(&2_u64.to_le_bytes());
+        for (key, value) in [("general.name", name), ("general.version", version)] {
+            gguf.extend(gguf_string(key));
+            // GGUF value type 8: a string.
+            gguf.extend_from_slice(&8_u32.to_le_bytes());
+            gguf.extend(gguf_string(value));
+        }
+        let config = json!({ "config": { "format": "gguf" },
+            "rootfs": { "type": "rootfs", "diff_ids": [sha256(&gguf)] } });
+        Self::manifest(
+            (MODEL_CONFIG, config.to_string().into_bytes()),
+            &[("application/vnd.docker.ai.gguf.v3", gguf)],
+        )
+    }
+
+    /// An OCI image manifest of `config` and `layers`, each (media type, bytes).
+    fn manifest(config: (&str, Vec<u8>), layers: &[(&str, Vec<u8>)]) -> Self {
+        let descriptor = |media_type: &str, bytes: &[u8]| json!({ "mediaType": media_type, "digest": sha256(bytes), "size": bytes.len() });
         let manifest = json!({
             "schemaVersion": 2,
             "mediaType": MANIFEST_TYPE,
-            "config": {
-                "mediaType": "application/vnd.oci.image.config.v1+json",
-                "digest": config_digest,
-                "size": config.len(),
-            },
-            "layers": [{
-                "mediaType": "application/vnd.oci.image.layer.v1.tar",
-                "digest": layer_digest,
-                "size": layer.len(),
-            }],
-        })
-        .to_string()
-        .into_bytes();
+            "config": descriptor(config.0, &config.1),
+            "layers": layers.iter().map(|(kind, bytes)| descriptor(kind, bytes)).collect::<Vec<_>>(),
+        });
+        let mut blobs = BTreeMap::from([(sha256(&config.1), config.1)]);
+        blobs.extend(
+            layers
+                .iter()
+                .map(|(_, bytes)| (sha256(bytes), bytes.clone())),
+        );
+        Self::document(manifest, MANIFEST_TYPE, blobs)
+    }
+
+    fn document(
+        manifest: Value,
+        content_type: &'static str,
+        blobs: BTreeMap<String, Vec<u8>>,
+    ) -> Self {
+        let manifest = manifest.to_string().into_bytes();
         Self {
             digest: sha256(&manifest),
             manifest,
-            blobs: BTreeMap::from([(config_digest, config), (layer_digest, layer)]),
+            content_type,
+            blobs,
         }
     }
 }
 
-/// The real images a registry stub serves: manifests and blobs by digest.
+/// The real images and artifacts a registry stub serves: manifests (with their type) and blobs by
+/// digest.
 #[derive(Default)]
 pub struct Served {
-    manifests: BTreeMap<String, Vec<u8>>,
+    manifests: BTreeMap<String, (Vec<u8>, &'static str)>,
     blobs: BTreeMap<String, Vec<u8>>,
 }
 
 impl Served {
     pub fn add(&mut self, image: &Image) {
-        self.manifests
-            .insert(image.digest.clone(), image.manifest.clone());
+        self.manifests.insert(
+            image.digest.clone(),
+            (image.manifest.clone(), image.content_type),
+        );
         self.blobs.extend(image.blobs.clone());
     }
 
     /// The answer to a blob or manifest request (`rest` is the path after `/v2/`), with the
-    /// repositories' tags as (tag, digest); None for any other request.
+    /// repositories' tags as (tag, digest); None for any other request. Any added manifest is
+    /// served by its digest; a tagged digest without one answers `{}`.
     pub(super) fn answer(
         &self,
         rest: &str,
@@ -110,6 +198,7 @@ impl Served {
         let (repository, reference) = rest.split_once("/manifests/")?;
         let tags = tags.get(repository);
         let digest = match reference.strip_prefix("sha256:") {
+            Some(_) if self.manifests.contains_key(reference) => Some(reference.to_owned()),
             Some(_) => tags
                 .filter(|tags| tags.iter().any(|(_, digest)| digest == reference))
                 .map(|_| reference.to_owned()),
@@ -119,11 +208,11 @@ impl Served {
         };
         Some(match digest {
             Some(digest) => match self.manifests.get(&digest) {
-                Some(manifest) => Reply {
+                Some((manifest, content_type)) => Reply {
                     status: "200 OK",
                     headers: vec![
                         ("Docker-Content-Digest", digest.clone()),
-                        ("Content-Type", MANIFEST_TYPE.to_owned()),
+                        ("Content-Type", (*content_type).to_owned()),
                     ],
                     body: manifest.clone(),
                 },

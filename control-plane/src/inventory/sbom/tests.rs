@@ -36,7 +36,14 @@ fn syft_gets_credentials_in_env_never_in_argv() {
         RegistryAuth::Basic("reader".to_owned(), password.clone()),
         false,
     );
-    let (args, env) = syft_call(&basic, "team/app", DIGEST, Some("linux/amd64"), workdir);
+    let (args, env) = syft_call(
+        &basic,
+        "team/app",
+        DIGEST,
+        Some("linux/amd64"),
+        None,
+        workdir,
+    );
     assert_eq!(
         args,
         [
@@ -79,6 +86,7 @@ fn syft_gets_credentials_in_env_never_in_argv() {
         "a",
         DIGEST,
         None,
+        None,
         workdir,
     );
     assert!(!args.iter().any(|arg| arg.contains(&token)));
@@ -94,6 +102,7 @@ fn syft_gets_credentials_in_env_never_in_argv() {
         &access(RegistryAuth::Anonymous, false),
         "a",
         DIGEST,
+        None,
         None,
         workdir,
     );

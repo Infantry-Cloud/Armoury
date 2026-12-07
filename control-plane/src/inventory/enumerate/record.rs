@@ -1,23 +1,20 @@
 //! The enumeration's writes: one repository per transaction, each only while the connection keeps
 //! the settings that its attempt started with.
 
+mod artifact;
+
 use std::time::Duration;
 
 use riverqueue::{Client, database::begin_postgres};
-use serde_json::json;
-use sqlx::{PgConnection, PgPool, Postgres, Transaction};
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-use super::{ACTOR, removal};
-use crate::{
-    evidence,
-    inventory::{
-        Error, Failure,
-        connector::{ArtifactKind, Item},
-        discovery::Cursor,
-        packages::Known,
-        sbom::Sbom,
-    },
+use super::removal;
+use crate::inventory::{
+    Error, Failure,
+    connector::{ArtifactKind, Item},
+    discovery::Cursor,
+    packages::Known,
 };
 
 /// A digest of what an attempt enumerates with: the target and the sealed credential.
@@ -107,17 +104,26 @@ pub async fn cursor(pool: &PgPool, id: Uuid) -> Result<(Cursor, Uuid), Error> {
     })
 }
 
-/// Version -> digest of the present artifacts of one package, so a connector that measures digests
-/// measures only new versions.
-pub async fn known(pool: &PgPool, connection: Uuid, repository: &str) -> Result<Known, Error> {
-    let rows: Vec<(String, String)> = sqlx::query_as(
+/// One name's present artifacts as a connector reads them: a registry's digest -> media type (only
+/// new manifests are read), a package's version -> digest (only new versions are measured).
+pub async fn known(
+    pool: &PgPool,
+    connection: Uuid,
+    repository: &str,
+    kind: ArtifactKind,
+) -> Result<Known, Error> {
+    let query = if kind.ecosystem.is_none() {
+        "SELECT digest, media_type FROM inventory.artifacts WHERE connection_id = $1 \
+         AND repository = $2 AND removed_at IS NULL AND media_type IS NOT NULL"
+    } else {
         "SELECT version, digest FROM inventory.artifacts WHERE connection_id = $1 \
-         AND repository = $2 AND removed_at IS NULL AND version IS NOT NULL",
-    )
-    .bind(connection)
-    .bind(repository)
-    .fetch_all(pool)
-    .await?;
+         AND repository = $2 AND removed_at IS NULL AND version IS NOT NULL"
+    };
+    let rows: Vec<(String, String)> = sqlx::query_as(query)
+        .bind(connection)
+        .bind(repository)
+        .fetch_all(pool)
+        .await?;
     Ok(rows.into_iter().collect())
 }
 
@@ -155,7 +161,7 @@ pub async fn repository(
         return Ok(found);
     }
     for image in images {
-        record_image(&mut transaction, queue, run, repository, image).await?;
+        artifact::record(&mut transaction, queue, run, repository, image).await?;
     }
     if !images.is_empty() {
         removal::visit(&mut transaction, run, repository).await?;
@@ -230,77 +236,4 @@ pub async fn failure(
     .await?;
     transaction.commit().await?;
     Ok(Written::Yes)
-}
-
-/// Upserts one image or package version; a new or returned artifact gets an `artifact.discovered` entry, and one
-/// without a `done` SBOM gets an SBOM job (unique per artifact while not finalised).
-async fn record_image(
-    transaction: &mut Transaction<'static, Postgres>,
-    queue: &Client,
-    run: &Run<'_>,
-    repository: &str,
-    image: &Item,
-) -> Result<(), Error> {
-    let connection_id = run.connection;
-    // The CTE reads the row as it was before the upsert, so a returned digest is known.
-    let inserted: Option<(Uuid, bool, bool)> = sqlx::query_as(
-        "WITH previous AS (SELECT removed_at FROM inventory.artifacts WHERE connection_id = $2 \
-         AND repository = $3 AND digest = $4) \
-         INSERT INTO inventory.artifacts (id, connection_id, artifact_type, ecosystem, version, \
-         repository, digest, tags, discovered_at) VALUES ($1, $2, $6, $7, $8, $3, $4, $5, now()) \
-         ON CONFLICT (connection_id, repository, digest) DO UPDATE SET tags = EXCLUDED.tags, \
-         removed_at = NULL WHERE inventory.artifacts.tags IS DISTINCT FROM EXCLUDED.tags \
-         OR inventory.artifacts.removed_at IS NOT NULL \
-         RETURNING id, (xmax = 0) AS inserted, \
-         coalesce((SELECT removed_at IS NOT NULL FROM previous), false) AS returned",
-    )
-    .bind(Uuid::now_v7())
-    .bind(connection_id)
-    .bind(repository)
-    .bind(&image.digest)
-    .bind(&image.tags)
-    .bind(run.kind.artifact_type)
-    .bind(run.kind.ecosystem)
-    .bind(&image.version)
-    .fetch_optional(&mut **transaction)
-    .await?;
-    if let Some((id, inserted, returned)) = inserted
-        && (inserted || returned)
-    {
-        let fact = evidence::Fact {
-            entry_type: "artifact.discovered",
-            subject: format!("artifact:{id}"),
-            payload: json!({
-                "id": id,
-                "connection_id": connection_id,
-                "artifact_type": run.kind.artifact_type,
-                "ecosystem": run.kind.ecosystem,
-                "repository": repository,
-                "version": image.version,
-                "digest": image.digest,
-                "tags": image.tags,
-            }),
-            payload_digest: None,
-            tool_versions: json!({}),
-            actor: ACTOR,
-        };
-        evidence::append(transaction, &fact).await?;
-    }
-    let without_sbom: Option<Uuid> = sqlx::query_scalar(
-        "SELECT a.id FROM inventory.artifacts a WHERE a.connection_id = $1 AND a.repository = $2 \
-         AND a.digest = $3 AND NOT EXISTS (SELECT 1 FROM inventory.sboms s \
-         WHERE s.artifact_id = a.id AND s.status = 'done')",
-    )
-    .bind(connection_id)
-    .bind(repository)
-    .bind(&image.digest)
-    .fetch_optional(&mut **transaction)
-    .await?;
-    if let Some(artifact_id) = without_sbom {
-        queue
-            .insert(Sbom { artifact_id })
-            .tx(&mut *transaction)
-            .await?;
-    }
-    Ok(())
 }

@@ -2,7 +2,8 @@
 title: 'Story 2.8: OCI artifacts beyond container images'
 type: 'feature'
 created: '2026-12-07'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: '17615a7f6b77a1cd1204cc75b8c6508b676af9a8'
 route: 'dispatch'
 risk: 'normal'
 review_loop_iteration: 0
@@ -71,12 +72,12 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `migrations/0016_oci_artifacts.sql` -- types, media type, `unsupported` -- AC 1, 3
-- [ ] T2 `inventory/registry/{media.rs,media/tests.rs,mod.rs}` -- classification and the `GET` for unknown digests; unit table for every matrix row and Docker v2 forms -- AC 1
-- [ ] T3 `inventory/{connector.rs,enumerate.rs,enumerate/record.rs}` -- known media types, `oci_artifact` rows, reclassification, ledger field, SBOM job rule -- AC 1, 3
-- [ ] T4 `inventory/sbom/{mod.rs,store.rs,syft.rs}` (+ unit tests) -- `unsupported`, the model Syft call -- AC 2, 3
-- [ ] T5 `tests/blackbox/`, `tests/oci_artifacts.rs` -- served tests -- AC 1, 2, 3
-- [ ] T6 `AGENTS.md`, `deferred-work.md` (DW-87 progress, new 2.9 gap-row entry)
+- [x] T1 `migrations/0016_oci_artifacts.sql` -- types, media type, `unsupported` -- AC 1, 3
+- [x] T2 `inventory/registry/{media.rs,media/tests.rs,mod.rs}` -- classification and the `GET` for unknown digests; unit table for every matrix row and Docker v2 forms -- AC 1
+- [x] T3 `inventory/{connector.rs,enumerate.rs,enumerate/record.rs}` -- known media types, `oci_artifact` rows, reclassification, ledger field, SBOM job rule -- AC 1, 3
+- [x] T4 `inventory/sbom/{mod.rs,store.rs,syft.rs}` (+ unit tests) -- `unsupported`, the model Syft call -- AC 2, 3
+- [x] T5 `tests/blackbox/`, `tests/oci_artifacts.rs` -- served tests -- AC 1, 2, 3
+- [x] T6 `AGENTS.md`, `deferred-work.md` (DW-87 progress, new 2.9 gap-row entry)
 
 **Deferred work this story owns or touches:** owns DW-87 (signatures and attestations fail for ever; fixed here). Touches DW-84 (one `HEAD` per tag; adds one `GET` per new digest, extend), DW-86 (SBOM memory, unchanged), DW-59 (`registry_stub.rs` keeps its parser, extend).
 
@@ -89,11 +90,15 @@ context:
 
 | AC | Planned test (`path::name`) | Level | Result |
 |----|----|----|----|
-| 1 | `tests/oci_artifacts.rs::non_image_artifacts_are_recorded_with_their_media_type` (Bearer stub with an image, a Helm chart, a signature and a referrers index: types, media types, ledger `media_type`, one `GET` per digest over two runs; a pre-2.8 NULL row reclassified); `registry/media/tests.rs` classification table | served + unit | |
-| 2 | `tests/oci_artifacts.rs::a_model_is_pulled_sbomd_and_scanned` (real Syft with the stub's credentials, fake Grype: SBOM `done` with package `tinymodel`, scan `done`); `sbom/syft/tests.rs` model argv and env | served + unit | |
-| 3 | `tests/oci_artifacts.rs::an_uncatalogued_type_is_unsupported_not_skipped` (chart and signature: SBOM `unsupported` with the media type in the reason, no Syft call, no open SBOM job after a second run); gap row copy: Story 2.9 (deferred entry) | served | |
+| 1 | `tests/oci_artifacts.rs::non_image_artifacts_are_recorded_with_their_media_type` (Bearer stub with an image, a Helm chart, a signature and a referrers index: types, media types, ledger `media_type`, one `GET` per digest over two runs; a pre-2.8 NULL row reclassified); `registry/media/tests.rs` classification table and unusable types; `registry/tests.rs` (unreadable, vanished and refused `GET`) | served + unit | pass (`check:test-db` 123/123; unit `media::tests` 2/2) |
+| 2 | `tests/oci_artifacts.rs::a_model_is_pulled_sbomd_and_scanned` (real Syft with the stub's credentials, fake Grype: SBOM `done` with package `tinymodel`, scan `done`); `sbom/syft/tests.rs` model argv and env | served + unit | pass (real Syft 1.57.2: `tinymodel 1.0`, type `model`; scan `done`) |
+| 3 | `tests/oci_artifacts.rs::an_uncatalogued_type_is_unsupported_not_skipped` (chart and signature: SBOM `unsupported` with the media type in the reason, no Syft call, no open SBOM job after a second run); gap row copy: Story 2.9 (DW-103) | served | pass for the data state (`unsupported` with the media type); the Home row that shows it is Story 2.9 (DW-103) |
 
 ## Implementation Notes
+
+- `record_image` moved to `enumerate/record/artifact.rs` (`artifact::record`): with the reclassification it would pass 330 lines. Its upsert returns the stored `artifact_type` and `media_type`, so the `artifact.discovered` entry of a returned digest whose manifest is now unreadable records the row as stored.
+- An unreadable manifest (`invalid_response` on the `GET`: digest mismatch or a body that is no manifest) records `image` with no media type; a later read reclassifies it. `store::unsupported` overwrites `sbom_failed` (a pre-2.8 row) but never `done`; the reason reads "Armoury cannot check this type of software yet (<media type>)".
+- The model call skips the manifest read for a platform (only an image index needs one): `syft <host>/<repo>@<digest> --from oci-model -o syft-json`.
 
 ## Spec Change Log
 
@@ -101,6 +106,45 @@ context:
 - 2026-12-07 -- Unattended: intent gaps (gap shown as data until 2.9, signatures as gaps, one `GET` per new digest) took the recommended option; recorded under Decisions.
 - 2026-12-07 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"). Risk `normal`, so no ATDD stage. Spec about 2,800 tokens, inside the 4,000 target.
 - 2026-12-07 -- Linear: tasks T1-T6 published as INF-247 to INF-252 under INF-38 (Todo, Epic 2 milestone); INF-38 moved to In Progress; `plan --check` exit 0 before and after.
+- 2026-12-07 -- Build: `record_image` moved to `enumerate/record/artifact.rs` (inside the Code Map rule: it would pass 330 lines). New deferred entry DW-103 (Home gap row, Story 2.9); progress on DW-87, DW-84, DW-59.
+- 2026-12-07 -- Build verification: `mise run check:test-db` 123 passed (3 new in `oci_artifacts.rs`); `mise run check` exit 0. Dev (`mise run dev:migrate`, migration 16): `ghcr.io/stefanprodan/podinfo` reclassified in place to 76 `image` (SBOM `done`) and 71 `oci_artifact` (43 cosign signatures, 15 notary signatures, 3 sigstore bundles, 10 referrers indexes typed `application/vnd.oci.empty.v1+json` by their first entry), all SBOM `unsupported` with no open SBOM job; `ghcr.io/stefanprodan/charts/podinfo` gave 53 Helm charts as `oci_artifact`, SBOM `unsupported`, ledger `media_type` set (test connection deleted afterwards).
+- 2026-12-07 -- Process note: the implementation subagent ran `jj restore` (an operation that stays with the user, `jj-vcs.md`) to undo its own `cargo fmt --all` edits of the generated API crate inside `@` (op 19:01:01). Nothing else changed: the story diff holds no generated file. Matrix audit: every row has a covering test (`registry/media/tests.rs`, `registry/tests.rs` for the unreadable manifest, `tests/oci_artifacts.rs`); the model's Syft failure uses the shared `sbom_failed` path (`tests/sbom_failures.rs`).
+- 2026-12-07 -- Review 1 (four layers on `anthropic/claude-fable-5-2`): 26 findings, no loopback. Build applied rows 1-10 itself (the subagent tool cannot resume the implementation session). Deferred: rows 11-15 (DW-84, DW-103, DW-96, DW-104, DW-105). Correction to the matrix audit line above: the unreadable-manifest unit test did not tell a digest failure from `{}` until row 4's patch; it does now. New unit tests ran and passed: `cargo test -- inventory::registry inventory::sbom inventory::enumerate` 31/31.
+- 2026-12-07 -- After the review patches: `mise run check` exit 0 (test-rust 193/193, web 418/418, api in sync); `mise run check:test-db` 123/123 (565 s, 9 slow; the three `oci_artifacts` tests pass). Dev: the deployment rebuilt at 19:51:37 after the last Rust edit; its re-enumeration left all 7 connections `ok` (ghcr.io at 19:52:44); present artifacts: 76 `image` (SBOM `done`), 192 `oci_artifact` (`unsupported`, the deleted chart connection's rows included), 325 `package`; no registry artifact without a media type; schema version 16.
+- 2026-12-07 -- Build done: spec `done`, sprint status `review`. Linear: INF-38 and INF-247 to INF-252 moved to In Review with activity notes (marker cycle `sppoqrxq`); `plan --check` exit 0. Not pushed: the loop's close stage pushes `develop` and closes the story.
+
+## Review Triage Log
+
+Review 1 (2026-12-07, `anthropic/claude-fable-5-2`: Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor) on `17615a7f..@`. No intent gap or bad spec, so no loopback.
+
+| # | Finding (layers) | Verdict | Route and evidence |
+|----|----|----|----|
+| 1 | Empty, NUL or over-long media type violates `media_type <> ''`: the repository fails every run (BH, ECH, AA) | medium | patch: `media.rs::usable` treats such a value as absent; `a_type_that_cannot_be_stored_counts_as_absent` |
+| 2 | `"layers": null` fails the parse, so the artifact stays an image (ECH) | low | patch: `layers: Option<Vec<_>>`; covered by the same test |
+| 3 | `GET` 404 skip and the failure of other codes have no test (VG, AA) | medium | patch: `registry/tests.rs::a_manifest_get_skips_a_vanished_digest_and_fails_on_a_refusal` |
+| 4 | The unreadable-manifest test passes even without digest checking: `{}` already classifies to None (AA) | low | patch: the stub now serves a valid Helm manifest under the wrong digest |
+| 5 | Matrix row 1 asserted with the module's own constants (AA) | low | patch: literal media types in `media/tests.rs` |
+| 6 | Test 1's wait loop falls through on timeout; test 3 re-enumerates before jobs finalise, so "no retry" can pass vacuously (ECH, AA, BH) | low | patch: the loop asserts; `sbom_jobs_finalised` before the second run |
+| 7 | The unreadable-manifest warning logs the raw message, without `redacted` or its length cut (BH, ECH, AA) | low | patch: `failure.redacted(&self.secrets())` |
+| 8 | `unsupported` is final with no re-check path; no log line (BH) | low | patch: `ponytail:` note in `record/artifact.rs`, `tracing::info!` in `sbom/mod.rs` |
+| 9 | Chart README "SBOM generation" says images only (BH) | low | patch: the OCI artifact paragraph and "artifact `sbom_failed`" |
+| 10 | Three-line doc comments; `mod artifact;` between `use` groups (BH) | low | patch: trimmed to 2 lines, `mod` first |
+| 11 | 429 or 5xx on a `GET` fails the repository; a large Docker Hub repository may never converge after the upgrade (BH, ECH) | medium | defer: the spec rule says "other failures fail the run as now"; recorded in DW-84 (Story 2.13) |
+| 12 | Settings → Connections counts `oci_artifact`s as "N images" (VG, AA) | medium | defer: the spec allows no UI or API change; recorded in DW-103 (Story 2.9) |
+| 13 | A model scan is `done` with no finding, since no Grype matcher covers `model` (BH) | maybe-false | defer: DW-96 (Story 2.11); settle by a real Grype run on a model SBOM |
+| 14 | `unsupported` jobs wait behind Syft jobs and count in `scan.backlog()` (BH) | low | defer: DW-104 (Story 2.13) |
+| 15 | Rules without a test: a returned digest that is now unreadable keeps its type; `unsupported` never overwrites `done`; the new CHECKs (VG, AA) | low | defer: DW-105 |
+| 16 | An empty index (`"manifests": []`) still goes to Syft as an image (BH, ECH) | low | reject: rare, and the fix adds a branch against the spec's index rule; noted in DW-87 |
+| 17 | A model with an `artifactType` becomes `unsupported` (BH, ECH, AA) | false | `ai/smollm2:latest` on Docker Hub (checked 2026-12-07) has no `artifactType`; its config type decides, as the test model's does |
+| 18 | `NotFound` on the `GET` marks a still-tagged row removed (BH, ECH) | false | the spec rule: the same skip as a `HEAD` 404 (a digest untagged between the two reads) |
+| 19 | An image with one extra non-image layer becomes `oci_artifact` (ECH) | maybe-false | reject: the spec's layer rule; no real image with such a layer seen (podinfo: 76 images stay images) |
+| 20 | A pre-2.8 image with a `done` SBOM reclassified as `oci_artifact` keeps its SBOM and scan (ECH) | low | reject: Syft did catalogue it, so its SBOM and scan are true |
+| 21 | A model whose Syft run fails retries for ever (ECH) | false | the matrix row says "Syft failure: `sbom_failed`, backoff", as for images |
+| 22 | Reclassification writes no ledger entry; `unsupported` writes none (BH) | false | `inventory.artifacts_history` records the change; `sbom_failed` has no ledger entry either |
+| 23 | `failure_reason` holds English copy; `failed_at` for a non-failure; `unwrap_or_default` gives "()" (BH) | false | the `sbom_failed` pattern; `artifacts_oci_artifact_check` guarantees a media type |
+| 24 | `Known` has two meanings; `record::known` and `reads_known` decide twice (BH) | low | reject: one call site, typed by the connector's `ArtifactKind` |
+| 25 | `Served::answer` serves a manifest in any repository (BH, VG) | low | reject: a test double; no assertion depends on it |
+| 26 | Record keeping: AC 3 "pass" is data only; the Change Log overstated the unreadable-row test (BH, AA) | low | reject as a code change: Build fixes the AC table and Change Log text below |
 
 ## Verification
 

@@ -1,5 +1,5 @@
-//! Syft's call for one image or unpacked package (argv and its whole environment) and what Armoury
-//! reads of its output.
+//! Syft's call for one image, OCI artifact or unpacked package (argv and its whole environment) and
+//! what Armoury reads of its output.
 
 use std::path::Path;
 
@@ -12,6 +12,8 @@ use crate::tools;
 
 /// The platform taken from a multi-platform index that has it, so every node gets the same SBOM.
 const PLATFORM: &str = "linux/amd64";
+/// Syft's own rule for a Docker AI model (`--from oci-model`): its config media type prefix.
+const MODEL_CONFIG_PREFIX: &str = "application/vnd.docker.ai.model.config.";
 /// Longer values do not fit the btree indexes on name and purl (about 2.7 kB per entry).
 const INDEXED_LIMIT: usize = 2000;
 
@@ -46,17 +48,29 @@ struct Descriptor {
     version: String,
 }
 
-/// Syft's argv and its whole environment: the credentials go in the environment, never in argv,
-/// and `HOME` in the run's own folder keeps every configuration file of the host out.
+/// Syft's `--from` source for an OCI artifact's media type; None when Syft cannot catalogue it.
+pub fn artifact_source(media_type: &str) -> Option<&'static str> {
+    media_type
+        .starts_with(MODEL_CONFIG_PREFIX)
+        .then_some("oci-model")
+}
+
+/// Syft's argv and environment for an image or an OCI artifact `source`: credentials only in the
+/// environment, never argv; `HOME` in the run's folder keeps the host's configuration out.
 pub fn syft_call(
     access: &PullAccess,
     repository: &str,
     digest: &str,
     platform: Option<&str>,
+    source: Option<&str>,
     workdir: &Path,
 ) -> (Vec<String>, Vec<(String, String)>) {
-    let reference = format!("registry:{}/{repository}@{digest}", access.authority);
-    let mut args = vec![reference, "-o".to_owned(), "syft-json".to_owned()];
+    let reference = format!("{}/{repository}@{digest}", access.authority);
+    let mut args = match source {
+        Some(source) => vec![reference, "--from".to_owned(), source.to_owned()],
+        None => vec![format!("registry:{reference}")],
+    };
+    args.extend(["-o".to_owned(), "syft-json".to_owned()]);
     if let Some(platform) = platform {
         args.extend(["--platform".to_owned(), platform.to_owned()]);
     }

@@ -10,18 +10,22 @@ use super::{
     discovery::{Cursor, Page, Session},
     packages::{self, Cargo, Feed, Go, Known, Maven, Npm, Pypi},
     providers::Endpoints,
-    sbom::syft::{package_call, platform, syft_call},
+    sbom::syft::{artifact_source, package_call, platform, syft_call},
 };
 
-/// One artifact of a listed name: an image digest and its tags, or a package version.
+/// One artifact of a listed name: a registry digest with its tags and media type, or a package
+/// version.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Item {
     pub digest: String,
     pub tags: Vec<String>,
     pub version: Option<String>,
+    /// None for a package, and for a registry manifest that was not readable.
+    pub media_type: Option<String>,
 }
 
-/// What a connection's artifacts are: the type and, for a package, its ecosystem.
+/// What a connection's artifacts are: the type (a registry's `oci_artifact`s come from their media
+/// type) and, for a package, its ecosystem.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ArtifactKind {
     pub artifact_type: &'static str,
@@ -42,6 +46,7 @@ pub struct Subject<'a> {
     pub repository: &'a str,
     pub digest: &'a str,
     pub version: Option<&'a str>,
+    pub media_type: Option<&'a str>,
 }
 
 pub enum Connector {
@@ -102,9 +107,10 @@ impl Connector {
         }
     }
 
-    /// Whether `items` measures new versions, so enumeration passes the recorded ones (`Known`).
-    pub fn measures(&self) -> bool {
-        matches!(self, Self::Maven(_) | Self::Go(_))
+    /// Whether `items` reads what enumeration recorded (`Known`): a registry's media types by
+    /// digest, or a measuring feed's digests by version.
+    pub fn reads_known(&self) -> bool {
+        matches!(self, Self::Registry(_) | Self::Maven(_) | Self::Go(_))
     }
 
     /// "Test connection": reach and authenticate, then check what the filter or mode needs.
@@ -139,7 +145,7 @@ impl Connector {
 
     /// The artifacts of `name`; None when the source does not have it (a `listed` name the
     /// registry refuses counts too: GHCR answers 401, not 404, for a name it does not have).
-    /// `known` holds the recorded versions' digests when the connector `measures`.
+    /// `known` holds what enumeration recorded when the connector `reads_known`.
     pub async fn items(
         &self,
         name: &str,
@@ -147,7 +153,7 @@ impl Connector {
         known: &Known,
     ) -> Result<Option<Vec<Item>>, Failure> {
         match self {
-            Self::Registry(session) => match session.images(name).await {
+            Self::Registry(session) => match session.images(name, known).await {
                 Ok(images) => Ok(Some(
                     images
                         .into_iter()
@@ -155,6 +161,7 @@ impl Connector {
                             digest: image.digest,
                             tags: image.tags,
                             version: None,
+                            media_type: image.media_type,
                         })
                         .collect(),
                 )),
@@ -191,24 +198,32 @@ impl Connector {
         )
     }
 
-    /// Syft's input for `subject` in the run folder `run`: an image is pulled by Syft, a package
-    /// archive is fetched and checked here first (and unpacked, except a JAR or POM).
+    /// Syft's input for `subject` in the run folder `run`: Syft pulls an image or OCI artifact; a
+    /// package archive is fetched, checked and (except a JAR or POM) unpacked here first.
     pub async fn syft_input(&self, subject: &Subject<'_>, run: &Path) -> Result<SyftInput, Error> {
         let secrets = self.secrets();
         let refused = |failure: Failure| Error::Registry(failure.redacted(&secrets));
         let (feed, located) = match self {
             Self::Registry(session) => {
-                let manifest = session
-                    .manifest(subject.repository, subject.digest)
-                    .await
-                    .map_err(refused)?;
+                let source = subject.media_type.and_then(artifact_source);
+                // Only an image index needs a platform; an OCI artifact source has none.
+                let platform = match source {
+                    Some(_) => None,
+                    None => {
+                        let manifest = session
+                            .manifest(subject.repository, subject.digest)
+                            .await
+                            .map_err(refused)?;
+                        platform(&manifest)
+                    }
+                };
                 let access = session.pull_access();
-                let platform = platform(&manifest);
                 let (args, env) = syft_call(
                     &access,
                     subject.repository,
                     subject.digest,
                     platform.as_deref(),
+                    source,
                     run,
                 );
                 return Ok(SyftInput {

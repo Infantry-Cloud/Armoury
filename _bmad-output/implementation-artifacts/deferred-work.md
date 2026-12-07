@@ -526,6 +526,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 2.5 Build, 2026-12-06): no listed parser changed. `tests/blackbox/registry_stub.rs` gained `untag` and `remove_repository` and keeps its own request parser (405 lines, above the 300-line warning); the onboarding waits have one home (`tests/blackbox/onboarding.rs`).
 - Progress (Story 2.6 Build, 2026-12-06): no listed parser changed, and no new one was written: the feed stub (`tests/blackbox/feed_stub.rs`) is an axum router on its own thread and runtime, since the black-box tests make blocking HTTP calls; its archives are in `feed_archives.rs` and the feed test setup in `tests/blackbox/feeds.rs`.
 - Progress (Story 2.7, Build, 2026-12-07): the file feed stub (`tests/blackbox/file_feed.rs`) serves with `feed_stub.rs::serve` instead of a copy, and the feed test helpers `artifact` and `sbom_of` moved from `tests/feeds.rs` to `tests/blackbox/feeds.rs` at their second user. `real_binary` finds Syft and Grype with one function.
+- Progress (Story 2.8 Build, 2026-12-07): no listed parser changed. `registry_image.rs` gained the OCI artifact builders (Helm chart, cosign signature, referrers index, GGUF model) and serves any added manifest by digest with its own content type; `registry_stub.rs` keeps its own request parser.
 
 ## DW-60: Six hand-written files between 400 and 500 lines
 
@@ -743,6 +744,8 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.2, Build (2026-12-05)
 - Severity: medium
 - Detail: `Registry::images` sends one manifest `HEAD` per tag, one after another, and a page of 100 repositories commits only when all of their tags are read. A repository with thousands of tags can make one page outlast the 5-minute budget and approach the 15-minute job timeout. Measure at the scale anchor; bounded concurrency per page, or a smaller page for large repositories, are the upgrade paths (`ponytail:` note in `registry/mod.rs`). Since the Story 2.2 review, progress commits after each repository (`Cursor.skip`; image-less repositories at most once a second) and the budget is checked after each, so a page no longer restarts from its start; but one repository with thousands of tags can still reach the in-job deadline (14 min), and the attempt then fails visibly with `unreachable` and resumes at that repository.
+- Progress (Story 2.8 Build, 2026-12-07): enumeration also sends one manifest `GET` per digest that the repository does not have with a media type yet, one at a time (on Docker Hub a `GET` counts as a pull); a known digest costs nothing more. A digest whose manifest stays unreadable is read again in every run. Measure with the `HEAD`s at the scale anchor.
+- Progress (Story 2.8 Build review, 2026-12-07, medium): a `GET` that fails with a code other than `not_found` or `invalid_response` (429, 5xx, a timeout) fails the run, as a `HEAD` does (spec rule), and media types commit only with their repository. The first run after migration 16 reads every present registry digest once, and a new connection reads each digest besides Syft's pull; so a Docker Hub repository with more unread digests than the pull quota (or than the 14-minute deadline allows) restarts from its first digest in every attempt and its connection stays `failing`. Settle at the scale anchor: commit media types inside a repository, cap the `GET`s per run, or record a throttled digest as unread (read next run).
 
 ## DW-85: Settings → Connections shows the first 100 connections
 
@@ -772,6 +775,8 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: medium
 - Detail: Enumeration (Story 2.2) records every tag's digest as an `image`, including cosign signatures (`sha256-<hex>.sig`) and attestation manifests (`sha256-<hex>` tags). Syft refuses them ("unsupported layer media type(s): … application/vnd.dev.cosign.simplesigning.v1+json", "missing architecture or OS from image config"), so they stay `sbom_failed` and retry hourly without end. Evidence: on the dev deployment, of the 143 `ghcr.io/stefanprodan/podinfo` artifacts, 43 failed as cosign signatures and 25 as attestation manifests, while the other 75 got SBOMs. Story 2.8 classifies OCI artifacts by media type (`oci_artifact`); until then these rows count as coverage gaps. Fix there: classify by manifest and config media type at enumeration, and enqueue SBOM jobs for images only.
 - Progress (Story 2.5 Build, 2026-12-06): `scan.backlog()` counts these jobs in the `sbom` stage's `failed` (state `retryable`); the dev deployment showed `failed` 66 with no completion. They are not remaining work, so they do not hold back the estimate.
+- Progress (Story 2.8 Build, 2026-12-07): enumeration reads each new digest's manifest once (`registry/media.rs`) and records signatures, attestations, referrers indexes and charts as `oci_artifact` with their media type; a pre-2.8 row is read once and reclassified in place. Their SBOM job writes `unsupported` (reason with the media type) without Syft and completes, and enumeration enqueues no job for a `done` or `unsupported` SBOM, so nothing retries. Served tests: `tests/oci_artifacts.rs`. Resolve at the story close after the dev check on podinfo.
+- Progress (Story 2.8 Build review, 2026-12-07): two shapes still go to Syft as images and retry: an index with `"manifests": []` and no `artifactType` (classified by the index type, as the spec rule says), and an unreadable manifest (no media type, read again in every run). Low and not seen on the dev registries.
 
 ## DW-88: The ARC runner cache volume fills up and nothing prunes it
 
@@ -854,6 +859,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.6, Build (2026-12-06)
 - Severity: low
 - Detail: Syft 1.57.2 reads a Python sdist's `<name>.egg-info/PKG-INFO` (setuptools) but not the root `PKG-INFO` alone (observed with `dir:` on an unpacked sdist: 0 packages; with `egg-info`: `pkg:pypi/six@1.15.0`). A version published only as an sdist by flit, hatch or poetry therefore gets a `done` SBOM with no package and no finding. Wheels, which PyPI prefers and the connector chooses first, are unaffected. Settle: show a zero-package package SBOM as a coverage gap, or add a caveat.
+- Detail (Story 2.8 Build review, 2026-12-07): the same holds for a Docker AI model: its SBOM has one package of type `model` (no purl), which no Grype matcher covers, so its scan is `done` with no finding. Show a model's scan as "no vulnerability data for this type", not as clean.
 - Progress (Story 2.7, Build, 2026-12-07): the same holds for a `.crate` without `Cargo.lock` (most library crates, for example `time-0.1.43.crate`): 0 packages, caveat `no_lock_file` (`tests/feed_kinds.rs::cargo_versions_are_fetched_checked_and_scanned` asserts it). A Go module zip lists its `go.mod` requirements but not the module's own version.
 - Progress (Story 2.7, Build review, 2026-12-07): two lock-file caveat limits. `go.mod` counts as a lock file (spec), but a module with a `go` directive below 1.17 does not list its indirect requirements, so its SBOM misses them without the `no_lock_file` caveat. `archive::LOCK_FILES` is one list for all ecosystems, so a PyPI sdist built by maturin (a `Cargo.lock` in its root) loses the caveat although its Python requirements are not pinned. Settle with the caveat rule: keep the caveat for `go` below 1.17, and check only the ecosystem's own lock files.
 
@@ -911,3 +917,28 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.7, close stage (2026-12-07)
 - Severity: low
 - Detail: `mise run e2e` against the `mise run dev` deployment failed `sign-in.spec.ts:28` ("the bootstrap admin signs in and signs out") in two of five full runs on 2026-12-07 (a third run failed only on the sign-in address limit, after repeated runs): `page.goto('/')` stayed at `/` and did not reach `/sign-in` within the 5 s `toHaveURL` timeout. It failed on `604eb31c` (with `smoke`, `shell` and `a11y`, right after the Pod started; `/api/v1/me` then took 3 s) and on the close-fix patch, and passed alone 3 of 3 times on that patch. `GET /api/v1/me` answers 401 in 0.2 to 0.5 s, so the delay is in the first app load through the Okteto port-forward, not in the API. CI `e2e` (in-cluster URL) has not shown it. Settle: find what the blank page waits for (a trace of a failing run), then fix the app start or give the first navigation an explicit, measured bound.
+
+## DW-103: Home shows no row for OCI artifacts that Armoury cannot check
+
+- Status: open
+- Owner: Story 2.9 (Home summary, coverage)
+- Source: Story 2.8, Build (2026-12-07)
+- Severity: medium
+- Detail: Story 2.8 records an OCI artifact type that Syft cannot catalogue (Helm charts, cosign signatures and attestations, referrers indexes) as `inventory.sboms` status `unsupported`, with a reason that names the media type; it is a data state only (as `no_database` in 2.4). Home must show it as a coverage gap, never as clean or skipped: "N pieces of software of a type we can't check yet", with the media type small as the technical term (copy to confirm with UX, epics AC 3 of Story 2.8). Whether signatures and attestations show apart from other types is for 2.9 and UX.
+- Detail (Story 2.8 Build review, 2026-12-07): Settings → Connections shows `images_found` (`inventory/store/row.rs`, every present artifact) as "N images" (`web/src/lib/messages/connections.ts`), so podinfo's 71 signatures and referrers indexes count as images there; count or label them apart. A referrers index takes its first entry's type (podinfo: `application/vnd.oci.empty.v1+json`), and `classify` ignores the manifest's `subject`; 2.9 may want the subject or the entries' types to group signatures and attestations.
+
+## DW-104: `unsupported` SBOM jobs wait in the Syft queue and count in the backlog
+
+- Status: open
+- Owner: Story 2.13 (scale anchor: the estimate within ±25 %)
+- Source: Story 2.8, Build review (2026-12-07)
+- Severity: low
+- Detail: an OCI artifact that Syft cannot catalogue gets an ordinary `inventory.sbom` job, which writes `unsupported` in milliseconds. Until it reaches the front of the Syft-bounded `sbom` queue the artifact looks like any pending image, and `scan.backlog()` counts it as SBOM work and as a coming scan; its instant completion then raises the rate behind both estimates. On podinfo that is 71 of 147 jobs. Settle: write `unsupported` at enumeration in the same transaction (no job), or leave such jobs out of `scan.backlog()`.
+
+## DW-105: Story 2.8 rules without a test
+
+- Status: open
+- Owner: `control-plane/tests/oci_artifacts.rs` (the next change that touches it)
+- Source: Story 2.8, Build review (2026-12-07)
+- Severity: low
+- Detail: no test pins (1) a returned `oci_artifact` digest whose manifest is now unreadable keeps its type and media type (the `CASE` and `coalesce` in `enumerate/record/artifact.rs`; `Served::answer` serves an added manifest for ever, so the stub needs a corrupt-body mode); (2) `store::unsupported` never overwrites a `done` SBOM; (3) the CHECKs `artifacts_oci_artifact_check` and `artifacts_package_media_type_check` of migration 16.

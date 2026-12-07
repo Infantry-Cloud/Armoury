@@ -23,7 +23,7 @@ use super::{
     enumerate::backoff,
 };
 use crate::tools;
-use syft::{parse, redact};
+use syft::{artifact_source, parse, redact};
 
 /// The River queue of the SBOM jobs; its worker count bounds the concurrent Syft runs.
 pub const SBOM_QUEUE: &str = "sbom";
@@ -89,6 +89,15 @@ impl Generator {
         if artifact.done || artifact.removed {
             return Ok(WorkOutcome::Complete);
         }
+        // NOTE: an OCI artifact type that Syft cannot catalogue is a gap without a pull or a retry.
+        if artifact.artifact_type == "oci_artifact" {
+            let media_type = artifact.media_type.as_deref().unwrap_or_default();
+            if artifact_source(media_type).is_none() {
+                store::unsupported(pool, id, media_type).await?;
+                tracing::info!(artifact_id = %id, media_type, "SBOM unsupported: Syft cannot catalogue this type");
+                return Ok(WorkOutcome::Complete);
+            }
+        }
         let found = match artifact.connection_id {
             Some(connection) => self.inventory.store.target(connection).await?,
             None => None,
@@ -116,6 +125,7 @@ impl Generator {
             repository: &artifact.repository,
             digest: &artifact.digest,
             version: artifact.version.as_deref(),
+            media_type: artifact.media_type.as_deref(),
         };
         let mut secrets = credentials.secrets();
         secrets.extend(connector.secrets());

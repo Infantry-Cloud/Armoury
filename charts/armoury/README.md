@@ -193,6 +193,12 @@ each image it enumerates, one SBOM per image digest. For a multi-platform index 
 `linux/amd64` image, or the first image of the index when it has no `linux/amd64` one; a
 single-platform image is read as it is. No SBOM made elsewhere is accepted.
 
+Enumeration reads the manifest of each new digest once (one `GET`, which Docker Hub counts as a
+pull) and records anything that is not an image as an `oci_artifact` with its media type: Helm
+charts, signatures, attestations, AI models. Syft reads Docker AI models (`--from oci-model`, only
+the GGUF headers); every other type gets the SBOM state `unsupported`, a coverage gap without Syft
+or a retry.
+
 - **Workers:** at most `control-plane.sbom.workers` Syft runs at once. Empty, the count is the CPU
   limit of the Pod (`resources.limits.cpu`, default 2), at least 2. Without a CPU limit the count
   is the node's CPU count, so keep a CPU limit or set `control-plane.sbom.workers`. More workers
@@ -215,8 +221,8 @@ single-platform image is read as it is. No SBOM made elsewhere is accepted.
   serve their files from their own host. A Go proxy has no checksums, so each new version's zip is
   downloaded once to measure its digest (a run starts these downloads for up to 60 s per module;
   the rest in the next run).
-- A failed SBOM marks the image `sbom_failed` with the reason and retries after 1 min, doubling to
-  at most 1 h; it is never dropped.
+- A failed SBOM marks the artifact `sbom_failed` with the reason and retries after 1 min, doubling
+  to at most 1 h; it is never dropped.
 
 ## Vulnerability scanning
 

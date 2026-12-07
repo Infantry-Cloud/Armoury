@@ -1,6 +1,7 @@
 //! Registry access: tags, manifests and their digests through oci-client; the catalog lives in `catalog`.
 
 mod catalog;
+pub mod media;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -14,7 +15,7 @@ use oci_client::{
 };
 use reqwest::Url;
 
-use super::{Failure, providers::transport};
+use super::{Failure, packages::Known, providers::transport};
 
 /// Tags read per `tags/list` call.
 const TAG_PAGE: usize = 100;
@@ -27,11 +28,13 @@ pub struct CatalogPage {
     pub next: Option<String>,
 }
 
-/// One image of a repository: its manifest digest and every tag that names it.
+/// One artifact of a repository: its manifest digest, every tag that names it and its media type
+/// (None when the manifest was not readable).
 #[derive(Debug, PartialEq, Eq)]
 pub struct Image {
     pub digest: String,
     pub tags: Vec<String>,
+    pub media_type: Option<String>,
 }
 
 /// What a pull by another client (Syft) needs: `host[:port]`, plain http or not, and the auth.
@@ -112,11 +115,13 @@ impl Registry {
         secrets
     }
 
-    /// Every tag of `repository`, grouped by manifest digest; a tag that vanished meanwhile is skipped.
-    pub async fn images(&self, repository: &str) -> Result<Vec<Image>, Failure> {
+    /// Every tag of `repository` by manifest digest, with its media type from `known` or else the
+    /// manifest; a tag or digest that vanished meanwhile is skipped.
+    pub async fn images(&self, repository: &str, known: &Known) -> Result<Vec<Image>, Failure> {
         let tags = self.tags(repository).await?;
         let mut by_digest: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        // ponytail: one HEAD per tag, one at a time; a repository with thousands of tags is slow.
+        // ponytail: one HEAD per tag and one GET per new digest, one at a time; a repository with
+        // thousands of tags is slow (DW-84).
         for tag in tags {
             let reference = self.reference(repository, &tag);
             match self.oci.fetch_manifest_digest(&reference, &self.auth).await {
@@ -130,13 +135,46 @@ impl Registry {
                 Err(error) => return Err(oci_failure(&error)),
             }
         }
-        Ok(by_digest
-            .into_iter()
-            .map(|(digest, tags)| Image {
+        let mut images = Vec::with_capacity(by_digest.len());
+        for (digest, tags) in by_digest {
+            let media_type = match known.get(&digest) {
+                Some(media_type) => Some(media_type.clone()),
+                None => match self.media_type(repository, &digest).await {
+                    Ok(media_type) => media_type,
+                    Err(failure) if failure.code == FailureCode::NotFound => continue,
+                    Err(failure) => return Err(failure),
+                },
+            };
+            images.push(Image {
                 digest,
                 tags: tags.into_iter().collect(),
-            })
-            .collect())
+                media_type,
+            });
+        }
+        Ok(images)
+    }
+
+    /// The media type of the manifest `digest` names; None for a body that fails its digest or
+    /// is no manifest, so the artifact counts as an image and is read again in the next run.
+    async fn media_type(&self, repository: &str, digest: &str) -> Result<Option<String>, Failure> {
+        let reference =
+            Reference::with_digest(self.host(), repository.to_owned(), digest.to_owned());
+        match self
+            .oci
+            .pull_manifest_raw(&reference, &self.auth, &media::ACCEPTED)
+            .await
+        {
+            Ok((body, _)) => Ok(media::classify(&body)),
+            Err(error) => {
+                let failure = oci_failure(&error);
+                if failure.code != FailureCode::InvalidResponse {
+                    return Err(failure);
+                }
+                let failure = failure.redacted(&self.secrets());
+                tracing::warn!(repository, digest, %failure.message, "a manifest is unreadable");
+                Ok(None)
+            }
+        }
     }
 
     /// Every tag once: pages continue while one adds a new tag, so a registry that caps its pages
