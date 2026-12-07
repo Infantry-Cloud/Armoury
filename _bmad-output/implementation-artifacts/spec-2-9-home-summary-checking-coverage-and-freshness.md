@@ -117,6 +117,21 @@ context:
 - 2026-12-07 -- Review 1: 34 findings (triage log). Patched rows 1-3, 5-9, 11-14, 16, 18, 19, 23, 25-30, 34 (a second worker, since the first cannot be resumed). Deferred: row 4 (new DW-108), row 15 (DW-59). DW-107 raised to medium. Row 1 reads the frozen `no_database` state as "no current DB" (with a DB present the scan only waits for its snooze); row 7 follows AC 2 ("while backlog exists") over the narrower Always line; row 6 changed a unit test's expectation (an older-DB scan now has a caveat).
 - 2026-12-07 -- After the review patches: `mise run check` exit 0 (api in sync); `check:test-tasks` 77/77; `check:test-db` 124/124 (585 s, 10 slow). Dev (`localhost:8080/api/v1/readyz` 200): the served web chunk holds the patched copy ("Checking progress", "last tried"); `GET /api/v1/posture` as the admin gave 7 connections, 472 in scope, 401 checked, 71 `unsupported` (ghcr.io; cosign, notary, empty media types as the top 3), no `waiting`, both sources fresh, and the new caveat "162 artifacts were scanned with an older vulnerability database than the current one."
 - 2026-12-07 -- Build done: spec `done`, sprint status `review`. Linear: INF-39 and INF-253 to INF-258 to In Review with activity notes. Not pushed: the loop's close stage runs `mise run e2e`, pushes `develop` and closes the story.
+- 2026-12-07 -- Close stage: the dev loop was running (`/readyz` and `/api/v1/readyz` 200). The served `index.html` equals `web/build/index.html` (no web source newer than the build), the pod holds the synced `posture/*.rs`, and `target/debug/armoury` (22:01:18 UTC) is newer than the last Rust edit (22:01:04), so the deployment serves the final patch.
+- 2026-12-07 -- Close checks on the final code (`zvxotxnz`, `dd6a1f0225ca`): `mise run check` exit 0 (test-rust 199/199, web 439/439, api in sync); `mise run e2e` 46/46 (6.9 min), including both `home.spec.ts` cases.
+- 2026-12-07 -- Push: `jj push --bookmark develop` (fast checks, test-tasks 77/77) moved `develop` from `d644dd736d42` to `dd6a1f0225ca`.
+- 2026-12-07 -- CI run 47935698322 on `dd6a1f0225ca`, attempt 1: `fast`, `cluster`, `codeql`, `e2e` and `ci-gate` succeeded. https://github.com/Infantry-Cloud/Armoury/actions/runs/47935698322
+- 2026-12-07 -- Closed (closure record `nkkyptxk`): `sprint-status.yaml` `done`; Linear INF-39 and INF-253 to INF-258 Done with activity notes (marker `done:dd6a1f02`); `plan --check` exit 0. DW-58, DW-63, DW-92 and DW-103 were resolved at Build; no open entry has Story 2.9 as owner. Not pushed: the closure record goes out with the next push.
+
+### Closure (2026-12-07)
+
+Closed under `_bmad/custom/story-lifecycle.md` step 6 (plan `xylttomy`, implementation `zvxotxnz`, closure record `nkkyptxk`).
+
+- Review: Build review layers (four layers on `anthropic/claude-fable-5-2`; 34 findings: 23 patched, rows 4 and 15 deferred, 9 rejected or false). Risk `normal`, so no Code Review or TEA test review stage. No required finding is open.
+- Local gate on the final code (`dd6a1f0225ca`): `mise run check` exit 0; `check:test-db` 124/124 (Build); `mise run e2e` 46/46 on the dev deployment (`/readyz` 200).
+- Push: `develop` moved from `d644dd736d42` to `dd6a1f0225ca`.
+- CI: run 47935698322 (`dd6a1f0225ca`) green on attempt 1, `ci-gate` with CodeQL. https://github.com/Infantry-Cloud/Armoury/actions/runs/47935698322
+- Deferred work: DW-58, DW-63, DW-92 and DW-103 resolved. No open entry has Story 2.9 as owner. Open from this story with other owners: DW-107 (medium, Story 3.2, the empty-Home one-liner, an unattended decision), DW-108 (medium, Story 2.11, the unreachable gap row wording); extended: DW-59.
 
 ## Review Triage Log
 
