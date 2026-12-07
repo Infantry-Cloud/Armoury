@@ -449,7 +449,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-52: Flaky sign-in address-limit test (connection reset)
 
-- Status: open
+- Status: resolved
 - Owner: `control-plane/tests/sign_in.rs`
 - Source: Story 1.7, Build review (2026-12-04)
 - Severity: low
@@ -457,6 +457,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 2.5 close, 2026-12-06): seen again in `check:test-db` (`tests/blackbox/mod.rs::Server::send`): `roles::every_route_admits_its_role_and_above_and_refuses_every_other_caller` failed with os error 54 after 186 s, 1 of 4 full runs; the server log shows it answered every request up to `listConnections` (CI token, `forbidden`) and did not stop. The next request has a body, so a refusal that closes before the body is read can reset the connection. Settle: drain the request body on refusal, or retry a refused call in the test client on a reset.
 - Progress (Story 2.7 close, 2026-12-07): seen again. A local `check:test-db` on `604eb31c80d0` failed only this `roles` test with os error 54 (139 s, 119/120); the same test then passed alone (103 s, filtered copy of the task). Story 2.7 does not change `roles.rs` or the refusal path.
 - Progress (Story 2.7 close, 2026-12-07): fixed on the server, in change `rxkopmyq` (review fixes in `xrqurlmr`). `auth/middleware.rs::refuse` reads up to 64 KiB of a refused request's body for at most 2 s before the answer, in `rbac::authorize` (401, 403, 405) and the sign-in address limit (429); a request with `Expect` gets the answer at once. Tests: `httpapi::route_test::a_refusal_waits_for_the_request_body` (fails without the drain), `a_refusal_waits_for_a_missing_body_only_up_to_its_bound`, `a_refusal_answers_an_expect_continue_request_at_once` (fails without the `Expect` guard). A refused body over 64 KiB can still reset; no API operation takes one. Resolve when `ci-gate` is green.
+- Resolution (Story 2.7 close, 2026-12-07): the server-side drain (change `rxkopmyq`, review fixes `xrqurlmr`). CI run 47845062946 on `7a97b0830819` passed `cluster` (`check:test-db` 120/120, `roles` included) and `ci-gate`. A refused body over 64 KiB can still reset; no API operation takes one.
 
 ## DW-53: CodeQL red on `develop` (Story 1.7 closure)
 
@@ -866,7 +867,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-98: Two served tests have thin timing margins on a loaded CI runner
 
-- Status: open
+- Status: resolved
 - Owner: `control-plane/tests/blackbox/mod.rs` (`logged_line`) and `tests/blackbox/onboarding.rs` (`NOTICED_WITHIN`), the next change that touches them
 - Source: Story 2.6, close stage (2026-12-07)
 - Severity: medium
@@ -875,6 +876,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 2.7, Build, 2026-12-07): a third test has the same thin margin. A local `check:test-db` (120 tests, 98 slow, 1307 s; the story adds 9 served tests with real Syft, 1 with real Grype) failed `sbom_failures::a_failing_syft_marks_sbom_failed_and_retries`: "1 min, then 2 min: [51.707437, 119.172264]" (`tests/sbom_failures.rs:101`, bound 55 to 65 s). `tests/blackbox/sbom.rs::sbom_job_waits` measures `scheduled_at - now()`, so a late read under load shortens the first wait. The same test passed alone (58 s). Settle as above: measure the wait from the failed attempt, not from the read.
 - Progress (Story 2.7 close, 2026-12-07): CI run 47813050011 (`604eb31c80d0`), job `cluster` 146608145537, failed 4 of 120 `check:test-db` tests in a 1968 s test step (84 slow; run 47734025293 took 976 s for 112): `readiness_store::readyz_is_not_ready_while_the_object_store_does_not_answer` (`tests/readiness_store.rs:51`, the message named the database, not the object store), `sbom_failures::a_failing_syft_marks_sbom_failed_and_retries` ("[54.431394, 118.41489]", `tests/sbom_failures.rs:101`), `sbom_runs::syft_on_path_makes_the_sbom` ("`armoury migrate` did not exit within 120s") and `scan::a_key_change_keeps_the_old_key_as_an_alias` (133 to 180 s each). The test database ran slow: plain `GRANT` and `REVOKE` statements took 1.0 to 2.5 s. The `armoury-arc` runner shares the cluster with the dev namespace, and the run overlapped an Okteto image build and two `mise run e2e` runs of the close stage. Locally, on a quiet cluster, `check:test-db` passed all four (65 s, 88 s, 81 s, 85 s). Do not run cluster work during a CI run; the margins stay thin.
 - Progress (Story 2.7 close, 2026-12-07): fixed in change `rxkopmyq`. Cause: the test database Pod requested 250m CPU, and the namespace LimitRange gave it a default limit of 2 CPUs, so under CI load each statement took 1 to 2.5 s. `mise-tasks/check/test-db.yaml` now requests 1 CPU (limit 4). Test changes, none weaker on what each test proves: `blackbox::database::MIGRATE_LIMIT` (300 s kill limit of `armoury migrate`, was 120 s in six places); `sbom_job_waits` measures from the failed attempt's start (River's stored error `at`) to `scheduled_at`, so the lower bound is now the exact backoff (was 5 s under) and the upper bound allows the attempt's run time (`ATTEMPT_RUNS_WITHIN`, 30 s); `logged_line` waits up to 60 s (every caller expects the line); `more_completed` needs each further run within 60 s of the last; the readyz object-store test polls until the 3 s database check passes, then asserts the same message. Reviewed in a fresh session (nothing blocking). Run 47826114114 on `5a3cae08`, with the cluster quiet, passed `cluster` (`test-db` green) before these changes. Resolve when `ci-gate` is green.
+- Resolution (Story 2.7 close, 2026-12-07): the test database CPU and served-test timing fixes (change `rxkopmyq`). CI run 47845062946 on `7a97b0830819`, attempt 2, passed `cluster` (`check:test-db` 120/120) on a runner that ran beside a cluster recovery; attempt 3 passed `ci-gate`. The ARC lab outage of 2026-12-07 (a Ceph OSD stopped by host memory pressure) failed attempt 1; that cause is in the IaC repository runbook `docs/microceph-host.md`, not in these tests.
 
 ## DW-99: A Maven or Go version without a measurable digest is left out with only a warning
 
@@ -895,11 +897,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-101: Parallel ARC jobs can run a half-copied shared mise binary
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.7
 - Source: Story 2.7, close stage (2026-12-07)
 - Severity: medium
 - Detail: CI run 47826114114 (`5a3cae0818f8`), job `codeql`, failed in `jdx/mise-action`: the shared `/cache/armoury/mise/bin/mise` failed the action's hash check ("expected 32b6abe8…, got 144e9d71…"), the action reinstalled it with a copy from `_temp` to the shared cache (another filesystem), and the job then ran a half-written file ("ELF: not found", exit 2). Every ARC job of a push (ci: `cluster`, `e2e`, `codeql`; build: `build`) sets up mise from the same path at the same time, so one bad binary makes them all copy at once. Fix in change `oppspwsu` (review fixes in `xrqurlmr`): `mise-tasks/ci/mise-binary` runs before the action in every ARC job and keeps a binary with the pinned sha256, or puts a verified download in place by a rename in the same folder; the action then skips its copy. `mise-binary.test.mjs` fails when a workflow pins another mise version than the script, or an ARC job lacks the step. Resolve when `ci-gate` is green.
+- Resolution (Story 2.7 close, 2026-12-07): `ci:mise-binary` (change `oppspwsu`, review fixes `xrqurlmr`). In CI run 47845062946 and build run 47845062802 on `7a97b0830819`, the `mise-binary` step and `jdx/mise-action` passed in every ARC job.
 
 ## DW-102: The first page load of an e2e test sometimes does not render within 5 s on the dev deployment
 

@@ -2045,14 +2045,19 @@
         "story:2:2.6"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-progress",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "e046e29b-36b5-4b55-922f-8e1d490960c3",
         "identifier": "INF-37",
         "url": "https://linear.app/infantry-cloud/issue/INF-37"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47845062946,
+        "commit": "7a97b0830819f6ed4376c93be76c6f9aeb06b36d",
+        "record": "_bmad-output/implementation-artifacts/spec-2-7-package-feed-connections-maven-cargo-and-go-modules.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -2066,6 +2071,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "7a6087aa-046b-4961-83af-8ca864860912"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.7:done:7a97b083",
+          "kind": "comment",
+          "publication": "published",
+          "id": "693a2852-a1c2-4dc9-a86c-0becd88e5024"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -11131,7 +11142,7 @@
       "parent_key": "story:2:2.7",
       "after": [],
       "done_when": "Story 2.7 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "b983787e-0a1b-4947-a5b8-6b30a5beeaf5",
@@ -11145,9 +11156,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "c4a2f85b-9f2e-4497-bf1e-4f95475b4fbb"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.7:t1:done:7a97b083",
+          "kind": "comment",
+          "publication": "published",
+          "id": "a5965065-f971-4122-981c-479e1f2310a8"
         }
       ],
-      "evidence": null
+      "evidence": {
+        "ci_run": 47845062946,
+        "commit": "7a97b0830819f6ed4376c93be76c6f9aeb06b36d",
+        "record": "_bmad-output/implementation-artifacts/spec-2-7-package-feed-connections-maven-cargo-and-go-modules.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.7:t2",
@@ -11161,7 +11183,7 @@
       "parent_key": "story:2:2.7",
       "after": [],
       "done_when": "Story 2.7 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "7ceb1222-d8f2-4e74-9adf-657400a827d1",
@@ -11175,9 +11197,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "ec432fe5-2659-4e07-b426-4d648f291eee"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.7:t2:done:7a97b083",
+          "kind": "comment",
+          "publication": "published",
+          "id": "c2423f60-e4fb-45cf-904d-dd1128a314bc"
         }
       ],
-      "evidence": null
+      "evidence": {
+        "ci_run": 47845062946,
+        "commit": "7a97b0830819f6ed4376c93be76c6f9aeb06b36d",
+        "record": "_bmad-output/implementation-artifacts/spec-2-7-package-feed-connections-maven-cargo-and-go-modules.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.7:t3",
@@ -11191,7 +11224,7 @@
       "parent_key": "story:2:2.7",
       "after": [],
       "done_when": "Story 2.7 AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "4d92bca0-10e4-4419-88f1-68f020be0961",
@@ -11205,9 +11238,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "762d8fe1-9b49-47bb-b5ae-72890ad5cab5"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.7:t3:done:7a97b083",
+          "kind": "comment",
+          "publication": "published",
+          "id": "13c3687f-e2f7-4d5f-84bc-df9d273fe900"
         }
       ],
-      "evidence": null
+      "evidence": {
+        "ci_run": 47845062946,
+        "commit": "7a97b0830819f6ed4376c93be76c6f9aeb06b36d",
+        "record": "_bmad-output/implementation-artifacts/spec-2-7-package-feed-connections-maven-cargo-and-go-modules.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.7:t4",
@@ -11221,7 +11265,7 @@
       "parent_key": "story:2:2.7",
       "after": [],
       "done_when": "Story 2.7 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "d716d134-271d-4eef-a9d9-6da47702a3ac",
@@ -11235,9 +11279,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "43fa6251-72d4-485e-a309-d1b99b3136ef"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.7:t4:done:7a97b083",
+          "kind": "comment",
+          "publication": "published",
+          "id": "74a6af2e-2134-40b6-8be5-d11b70f4b4fc"
         }
       ],
-      "evidence": null
+      "evidence": {
+        "ci_run": 47845062946,
+        "commit": "7a97b0830819f6ed4376c93be76c6f9aeb06b36d",
+        "record": "_bmad-output/implementation-artifacts/spec-2-7-package-feed-connections-maven-cargo-and-go-modules.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.7:t5",
@@ -11251,7 +11306,7 @@
       "parent_key": "story:2:2.7",
       "after": [],
       "done_when": "Story 2.7 AC-1, AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "2b61e8e1-1745-4377-ab89-884297222703",
@@ -11265,9 +11320,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "7d37d124-a20f-48d3-92db-e785afc25482"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.7:t5:done:7a97b083",
+          "kind": "comment",
+          "publication": "published",
+          "id": "9b88e0cd-67df-4786-a4f8-bcd41790943b"
         }
       ],
-      "evidence": null
+      "evidence": {
+        "ci_run": 47845062946,
+        "commit": "7a97b0830819f6ed4376c93be76c6f9aeb06b36d",
+        "record": "_bmad-output/implementation-artifacts/spec-2-7-package-feed-connections-maven-cargo-and-go-modules.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.7:t6",
@@ -11281,7 +11347,7 @@
       "parent_key": "story:2:2.7",
       "after": [],
       "done_when": "Story 2.7 AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "b3757a8b-e6f1-4862-9706-3a91de08ba75",
@@ -11295,9 +11361,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "2382fc3b-45cd-40d4-b97c-f82c8ec200f1"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.7:t6:done:7a97b083",
+          "kind": "comment",
+          "publication": "published",
+          "id": "3271924a-39c5-466a-b732-0854f9892eb1"
         }
       ],
-      "evidence": null
+      "evidence": {
+        "ci_run": 47845062946,
+        "commit": "7a97b0830819f6ed4376c93be76c6f9aeb06b36d",
+        "record": "_bmad-output/implementation-artifacts/spec-2-7-package-feed-connections-maven-cargo-and-go-modules.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     }
   ],
   "workspace": {
