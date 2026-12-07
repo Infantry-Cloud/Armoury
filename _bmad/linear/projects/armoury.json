@@ -2045,7 +2045,7 @@
         "story:2:2.6"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "e046e29b-36b5-4b55-922f-8e1d490960c3",
@@ -11112,6 +11112,144 @@
         "record": "_bmad-output/implementation-artifacts/spec-2-6-package-feed-connections-npm-and-pypi.md#closure-2026-12-07",
         "lifecycle": "_bmad/custom/story-lifecycle.md"
       }
+    },
+    {
+      "key": "task:story:2:2.7:t1",
+      "kind": "task",
+      "title": "Task T1: Schema and contract: Maven, Cargo and Go connection kinds",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-7-package-feed-connections-maven-cargo-and-go-modules.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:2:2.7",
+      "after": [],
+      "done_when": "Story 2.7 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "b983787e-0a1b-4947-a5b8-6b30a5beeaf5",
+        "identifier": "INF-241",
+        "url": "https://linear.app/infantry-cloud/issue/INF-241/task-t1-schema-and-contract-maven-cargo-and-go-connection-kinds"
+      },
+      "milestone_key": "epic:2",
+      "notes": [],
+      "evidence": null
+    },
+    {
+      "key": "task:story:2:2.7:t2",
+      "kind": "task",
+      "title": "Task T2: Maven, Cargo and Go connectors: entries, listing, versions, digests",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-7-package-feed-connections-maven-cargo-and-go-modules.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:2:2.7",
+      "after": [],
+      "done_when": "Story 2.7 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "7ceb1222-d8f2-4e74-9adf-657400a827d1",
+        "identifier": "INF-242",
+        "url": "https://linear.app/infantry-cloud/issue/INF-242/task-t2-maven-cargo-and-go-connectors-entries-listing-versions-digests"
+      },
+      "milestone_key": "epic:2",
+      "notes": [],
+      "evidence": null
+    },
+    {
+      "key": "task:story:2:2.7:t3",
+      "kind": "task",
+      "title": "Task T3: Connector collection, known versions, JAR/POM and lock files",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-7-package-feed-connections-maven-cargo-and-go-modules.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:2:2.7",
+      "after": [],
+      "done_when": "Story 2.7 AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "4d92bca0-10e4-4419-88f1-68f020be0961",
+        "identifier": "INF-243",
+        "url": "https://linear.app/infantry-cloud/issue/INF-243/task-t3-connector-collection-known-versions-jarpom-and-lock-files"
+      },
+      "milestone_key": "epic:2",
+      "notes": [],
+      "evidence": null
+    },
+    {
+      "key": "task:story:2:2.7:t4",
+      "kind": "task",
+      "title": "Task T4: Settings form for Maven, Cargo and Go feeds",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-7-package-feed-connections-maven-cargo-and-go-modules.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:2:2.7",
+      "after": [],
+      "done_when": "Story 2.7 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "d716d134-271d-4eef-a9d9-6da47702a3ac",
+        "identifier": "INF-244",
+        "url": "https://linear.app/infantry-cloud/issue/INF-244/task-t4-settings-form-for-maven-cargo-and-go-feeds"
+      },
+      "milestone_key": "epic:2",
+      "notes": [],
+      "evidence": null
+    },
+    {
+      "key": "task:story:2:2.7:t5",
+      "kind": "task",
+      "title": "Task T5: Served tests: kinds, onboarding and per-ecosystem findings",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-7-package-feed-connections-maven-cargo-and-go-modules.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:2:2.7",
+      "after": [],
+      "done_when": "Story 2.7 AC-1, AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "2b61e8e1-1745-4377-ab89-884297222703",
+        "identifier": "INF-245",
+        "url": "https://linear.app/infantry-cloud/issue/INF-245/task-t5-served-tests-kinds-onboarding-and-per-ecosystem-findings"
+      },
+      "milestone_key": "epic:2",
+      "notes": [],
+      "evidence": null
+    },
+    {
+      "key": "task:story:2:2.7:t6",
+      "kind": "task",
+      "title": "Task T6: Layout docs, chart README and deferred-work ledger",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-7-package-feed-connections-maven-cargo-and-go-modules.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:2:2.7",
+      "after": [],
+      "done_when": "Story 2.7 AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "b3757a8b-e6f1-4862-9706-3a91de08ba75",
+        "identifier": "INF-246",
+        "url": "https://linear.app/infantry-cloud/issue/INF-246/task-t6-layout-docs-chart-readme-and-deferred-work-ledger"
+      },
+      "milestone_key": "epic:2",
+      "notes": [],
+      "evidence": null
     }
   ],
   "workspace": {
