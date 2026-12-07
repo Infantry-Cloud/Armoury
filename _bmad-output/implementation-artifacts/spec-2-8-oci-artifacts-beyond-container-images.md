@@ -1,0 +1,113 @@
+---
+title: 'Story 2.8: OCI artifacts beyond container images'
+type: 'feature'
+created: '2026-12-07'
+status: 'ready-for-dev'
+route: 'dispatch'
+risk: 'normal'
+review_loop_iteration: 0
+story_key: '2-8-oci-artifacts-beyond-container-images'
+context:
+  - '{project-root}/project-context.md'
+  - '{project-root}/_bmad/custom/story-lifecycle.md'
+  - '{project-root}/_bmad-output/implementation-artifacts/epic-2-context.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** Registry enumeration records every tag's digest as an `image`. Helm charts, AI models, cosign signatures and attestations then go to Syft as images and fail their SBOM for ever (DW-87), or are not known as what they are.
+
+**Approach:** Enumeration reads the manifest of each new digest once and classifies it by media type: an image stays `image`, anything else becomes `oci_artifact` with its media type, through the same connection. A type that Syft can catalogue (Docker AI models, `--from oci-model`) is SBOM'd and scanned by the same pipeline; any other type gets the SBOM state `unsupported`, a coverage gap, and no retry.
+
+## Boundaries & Constraints
+
+**Always:**
+- Classification (pure function, `registry/media.rs`) gives the artifact's media type:
+  - image manifest (has `config`): `artifactType`, else `config.mediaType` when it is not an image config type, else the first layer type that is not an image layer type (`application/vnd.oci.image.layer.`*, `application/vnd.docker.image.rootfs.`*), else `config.mediaType`;
+  - index (has `manifests`): `artifactType`, else the first entry's `artifactType` when every entry has one (a referrers index), else the index `mediaType` (or the OCI index type when absent);
+  - neither, or a body that does not parse: no media type.
+- An artifact is an `image` when its media type is one of the OCI or Docker image config types, the OCI index or the Docker manifest list; else `oci_artifact`. No media type is an `image` (the pre-2.8 rule), read again in the next run.
+- `HEAD` per tag stays. A `GET` by digest happens only for a digest that the repository does not have with a media type yet (`Known`: present artifacts, digest -> media type). A digest recorded before 2.8 (no media type) is read once and reclassified in place. `not_found` on the `GET` skips the digest as on `HEAD`; `invalid_response` (a body that fails its digest or does not parse) records an `image` without a media type; other failures fail the run as now.
+- `artifact.discovered` gains `media_type` (additive; old entries unchanged).
+- The SBOM job: an `oci_artifact` whose media type Syft cannot catalogue gets `inventory.sboms` status `unsupported` (reason in plain words with the media type), without a connector or Syft; the job completes. Enumeration enqueues SBOM jobs only for artifacts without a `done` or `unsupported` SBOM.
+- Docker AI models (config media type prefix `application/vnd.docker.ai.model.config.`, Syft's own rule) run `syft <host>/<repo>@<digest> --from oci-model -o syft-json` with the same credential environment as images.
+
+**Never:** No new connection kind or API field, no referrers API call, no blob pull by Armoury, no change to image classification or the image Syft call, no UI (Home and Software render gaps in 2.9 and 2.11), no edit of existing ledger entries.
+
+**Decisions (unattended, 2026-12-07):**
+- Kept all goals at the scope check: one user goal (everything in a registry under management).
+- The gap is a data state here (`unsupported`, like `no_database` in 2.4); the gap row and its copy go to Story 2.9 (new deferred entry), as 2.6 and 2.7 left artifact UI to 2.11.
+- Signatures and attestations follow AC 3 as `oci_artifact` gaps (DW-87); whether 2.9 shows them apart is for 2.9 and UX.
+- One `GET` per new digest is the cost of the media type (on Docker Hub a `GET` counts as a pull); known digests cost nothing more.
+- Risk `normal`: no auth, crypto or tamper-evidence change; `flow.json` does not list 2.8.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Multi-arch image | OCI index, entries with `platform` | `image`, media type the index type; SBOM as before | N/A |
+| Helm chart | config `application/vnd.cncf.helm.config.v1+json` | `oci_artifact`, that media type; SBOM `unsupported` | no retry |
+| Cosign signature | image config, layer `…cosign.simplesigning.v1+json` | `oci_artifact`, the layer type; `unsupported` | no retry |
+| AI model | config `application/vnd.docker.ai.model.config.v0.1+json` | `oci_artifact`; Syft `--from oci-model`; SBOM `done`, scan | Syft failure: `sbom_failed`, backoff |
+| Pre-2.8 row | `image`, `media_type` NULL, chart digest | read once, set `oci_artifact`; job writes `unsupported` | N/A |
+| Unreadable manifest | `GET` body fails digest check | `image`, no media type; read again next run | Syft decides; gap visible |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `control-plane/migrations/0016_oci_artifacts.sql` -- new: `artifacts.artifact_type` CHECK adds `oci_artifact`; `media_type text CHECK (media_type <> '')` on artifacts and history; `oci_artifact` needs a media type, `package` has none; `artifacts_image_digest_check` becomes "not `package` -> sha256". `sboms.status` adds `unsupported`; the reason CHECK (`sboms_check1`, verify in `pg_constraint`) covers `sbom_failed` and `unsupported`. History tables have no CHECKs.
+- `control-plane/src/inventory/registry/media.rs` (+ `media/tests.rs`) -- new: the manifest fields read with serde (`mediaType`, `artifactType`, `config.mediaType`, `layers[].mediaType`, `manifests[].artifactType`), `classify(&[u8]) -> Option<String>`, `is_image(&str)`.
+- `control-plane/src/inventory/registry/mod.rs` -- `images(repository, known)`: after the tag `HEAD`s, `pull_manifest_raw` by digest (accept OCI manifest and index, Docker v2 manifest and list) for unknown digests; `Image` gains `media_type`. Keep the ponytail note (DW-84).
+- `control-plane/src/inventory/connector.rs` -- `Item` gains `media_type` (None for packages); `measures()` also true for `Registry` (rename to say "reads known"); the Registry `syft_input` arm takes the model call for a model media type; `Subject` gains `media_type`.
+- `control-plane/src/inventory/enumerate.rs`, `enumerate/record.rs` -- `known` reads digest -> media type for a registry connection; `record_image` writes `oci_artifact` when `!is_image`, updates `artifact_type`/`media_type` when the new media type is set and differs, adds `media_type` to the ledger payload, and skips the SBOM job for `done` or `unsupported`. `record.rs` is 306 lines: move `record_image` to `enumerate/record/artifact.rs` if it passes 330.
+- `control-plane/src/inventory/sbom/{mod.rs,store.rs,syft.rs}` -- `store::Artifact` gains `artifact_type`, `media_type`; `store::unsupported(pool, id, media_type)`; `generate` checks before the connector; `syft::artifact_source(media_type) -> Option<&str>` and the `--from` argument on `syft_call`.
+- `control-plane/tests/blackbox/{registry_image.rs,registry_stub.rs}` -- builders for a Helm chart, a cosign signature, a referrers index and a model (GGUF v3 header with `general.name`, `general.version`; Syft 1.57.2 reads it: spike 2026-12-07 gave package `tinymodel 1.0`, type `model`). The stub serves any added manifest; `{}` stays for fake digests.
+- `control-plane/tests/oci_artifacts.rs` -- new served tests.
+- `AGENTS.md` -- `src/inventory/` layout line: `registry/media.rs` (Story 2.8).
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] T1 `migrations/0016_oci_artifacts.sql` -- types, media type, `unsupported` -- AC 1, 3
+- [ ] T2 `inventory/registry/{media.rs,media/tests.rs,mod.rs}` -- classification and the `GET` for unknown digests; unit table for every matrix row and Docker v2 forms -- AC 1
+- [ ] T3 `inventory/{connector.rs,enumerate.rs,enumerate/record.rs}` -- known media types, `oci_artifact` rows, reclassification, ledger field, SBOM job rule -- AC 1, 3
+- [ ] T4 `inventory/sbom/{mod.rs,store.rs,syft.rs}` (+ unit tests) -- `unsupported`, the model Syft call -- AC 2, 3
+- [ ] T5 `tests/blackbox/`, `tests/oci_artifacts.rs` -- served tests -- AC 1, 2, 3
+- [ ] T6 `AGENTS.md`, `deferred-work.md` (DW-87 progress, new 2.9 gap-row entry)
+
+**Deferred work this story owns or touches:** owns DW-87 (signatures and attestations fail for ever; fixed here). Touches DW-84 (one `HEAD` per tag; adds one `GET` per new digest, extend), DW-86 (SBOM memory, unchanged), DW-59 (`registry_stub.rs` keeps its parser, extend).
+
+**Acceptance Criteria:**
+- Given a registry connected in Story 2.2, when enumeration finds OCI artifacts that are not container images (identified by artifact/media type), then they are recorded as artifacts of type `oci_artifact` with their media type, using the existing registry credentials — no second connection (FR1, FR29).
+- Given an OCI artifact whose content Syft can catalogue, when the SBOM job runs, then it is pulled, SBOM'd and scanned through the same pipeline.
+- Given an OCI artifact type Syft cannot catalogue, when it is discovered, then it appears as a coverage gap ("N pieces of software of a type we can't check yet", with `<media type>` small as the technical term — copy to confirm with UX) rather than being skipped or shown as clean (FR5, NFR8).
+
+## AC-to-test
+
+| AC | Planned test (`path::name`) | Level | Result |
+|----|----|----|----|
+| 1 | `tests/oci_artifacts.rs::non_image_artifacts_are_recorded_with_their_media_type` (Bearer stub with an image, a Helm chart, a signature and a referrers index: types, media types, ledger `media_type`, one `GET` per digest over two runs; a pre-2.8 NULL row reclassified); `registry/media/tests.rs` classification table | served + unit | |
+| 2 | `tests/oci_artifacts.rs::a_model_is_pulled_sbomd_and_scanned` (real Syft with the stub's credentials, fake Grype: SBOM `done` with package `tinymodel`, scan `done`); `sbom/syft/tests.rs` model argv and env | served + unit | |
+| 3 | `tests/oci_artifacts.rs::an_uncatalogued_type_is_unsupported_not_skipped` (chart and signature: SBOM `unsupported` with the media type in the reason, no Syft call, no open SBOM job after a second run); gap row copy: Story 2.9 (deferred entry) | served | |
+
+## Implementation Notes
+
+## Spec Change Log
+
+- 2026-12-07 -- Unattended: kept all goals at the step-1 scope check (one user goal).
+- 2026-12-07 -- Unattended: intent gaps (gap shown as data until 2.9, signatures as gaps, one `GET` per new digest) took the recommended option; recorded under Decisions.
+- 2026-12-07 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"). Risk `normal`, so no ATDD stage. Spec about 2,800 tokens, inside the 4,000 target.
+- 2026-12-07 -- Linear: tasks T1-T6 published as INF-247 to INF-252 under INF-38 (Todo, Epic 2 milestone); INF-38 moved to In Progress; `plan --check` exit 0 before and after.
+
+## Verification
+
+**Commands:**
+- `mise run check:test-rust` -- unit tests pass
+- `mise run check:test-db` -- served tests pass, existing enumeration and SBOM tests unchanged
+- `mise run check` -- exit 0
+
+**Manual checks:**
+- Dev: connect `ghcr.io/stefanprodan/podinfo` (DW-87 evidence: 43 signatures, 25 attestations) and a Helm chart repository; the signatures and charts are `oci_artifact` with SBOM `unsupported`, the images `done`.
