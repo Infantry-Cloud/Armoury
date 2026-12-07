@@ -2105,14 +2105,19 @@
         "story:2:2.7"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "f2b3033b-d1f8-4d6d-a63a-1ed58c490e0e",
         "identifier": "INF-38",
         "url": "https://linear.app/infantry-cloud/issue/INF-38"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47910273391,
+        "commit": "d644dd736d428ebfee6d34a815b8ca6ebc2245e2",
+        "record": "_bmad-output/implementation-artifacts/spec-2-8-oci-artifacts-beyond-container-images.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "synced": {
         "title": "Story 2.8: OCI artifacts beyond container images",
@@ -2136,6 +2141,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "a10e70d1-1722-4b41-bace-50bab5ee6ad4"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.8:done:d644dd73",
+          "kind": "comment",
+          "publication": "published",
+          "id": "e187bc93-6eb1-4809-b202-8bc7b32f8287"
         }
       ]
     },
@@ -11394,7 +11405,7 @@
       "parent_key": "story:2:2.8",
       "after": [],
       "done_when": "Story 2.8 AC-1, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "40928e56-94ec-44ad-b466-84d56083f405",
@@ -11408,8 +11419,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "af983aba-b113-498c-8bdf-c9557e707011"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.8:t1:done:d644dd73",
+          "kind": "comment",
+          "publication": "published",
+          "id": "3b00a444-0363-446d-9a4f-4dfb8c2ff059"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47910273391,
+        "commit": "d644dd736d428ebfee6d34a815b8ca6ebc2245e2",
+        "record": "_bmad-output/implementation-artifacts/spec-2-8-oci-artifacts-beyond-container-images.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.8:t2",
@@ -11423,7 +11446,7 @@
       "parent_key": "story:2:2.8",
       "after": [],
       "done_when": "Story 2.8 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "7c54d2a3-0c08-44df-90d2-ea988e829277",
@@ -11437,8 +11460,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "628273dc-33f7-4029-adc5-de8979002cdd"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.8:t2:done:d644dd73",
+          "kind": "comment",
+          "publication": "published",
+          "id": "30f48f7c-288f-4ef5-8162-26c9fa0bfee7"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47910273391,
+        "commit": "d644dd736d428ebfee6d34a815b8ca6ebc2245e2",
+        "record": "_bmad-output/implementation-artifacts/spec-2-8-oci-artifacts-beyond-container-images.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.8:t3",
@@ -11452,7 +11487,7 @@
       "parent_key": "story:2:2.8",
       "after": [],
       "done_when": "Story 2.8 AC-1, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "569eae51-accb-42c7-98bb-2cf89f844320",
@@ -11466,8 +11501,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "37473460-a97b-4b98-b2cc-162a5a97a4c9"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.8:t3:done:d644dd73",
+          "kind": "comment",
+          "publication": "published",
+          "id": "97e2d87b-6e34-4d39-8a5d-a34d339b727b"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47910273391,
+        "commit": "d644dd736d428ebfee6d34a815b8ca6ebc2245e2",
+        "record": "_bmad-output/implementation-artifacts/spec-2-8-oci-artifacts-beyond-container-images.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.8:t4",
@@ -11481,7 +11528,7 @@
       "parent_key": "story:2:2.8",
       "after": [],
       "done_when": "Story 2.8 AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "838e86e4-8cc4-468b-a8c2-66901efa02b1",
@@ -11495,8 +11542,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "6e3d72db-646c-4a4b-a6c5-cb0850fda5e1"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.8:t4:done:d644dd73",
+          "kind": "comment",
+          "publication": "published",
+          "id": "4a3d404a-a64b-4ad7-8eb9-135dc34180c7"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47910273391,
+        "commit": "d644dd736d428ebfee6d34a815b8ca6ebc2245e2",
+        "record": "_bmad-output/implementation-artifacts/spec-2-8-oci-artifacts-beyond-container-images.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.8:t5",
@@ -11510,7 +11569,7 @@
       "parent_key": "story:2:2.8",
       "after": [],
       "done_when": "Story 2.8 AC-1, AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "cd210138-2caf-4cb9-91e6-d39f96dcf679",
@@ -11524,8 +11583,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "b3aeb9de-d854-4577-a40f-ccd7b7c96668"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.8:t5:done:d644dd73",
+          "kind": "comment",
+          "publication": "published",
+          "id": "7c17ef0b-b90e-4ca4-8d85-1e72704f34bd"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47910273391,
+        "commit": "d644dd736d428ebfee6d34a815b8ca6ebc2245e2",
+        "record": "_bmad-output/implementation-artifacts/spec-2-8-oci-artifacts-beyond-container-images.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.8:t6",
@@ -11539,7 +11610,7 @@
       "parent_key": "story:2:2.8",
       "after": [],
       "done_when": "Story 2.8 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "47918786-b07c-498f-b2ac-3f1a3df58a4a",
@@ -11553,8 +11624,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "ac4b3bec-01e7-4c73-8ddc-80f2b4f42285"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.8:t6:done:d644dd73",
+          "kind": "comment",
+          "publication": "published",
+          "id": "69f971f1-86a4-40e1-b314-b46f39bcad23"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47910273391,
+        "commit": "d644dd736d428ebfee6d34a815b8ca6ebc2245e2",
+        "record": "_bmad-output/implementation-artifacts/spec-2-8-oci-artifacts-beyond-container-images.md#closure-2026-12-07",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     }
   ],
   "workspace": {

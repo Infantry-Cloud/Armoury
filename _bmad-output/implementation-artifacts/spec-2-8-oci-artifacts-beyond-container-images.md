@@ -112,6 +112,21 @@ context:
 - 2026-12-07 -- Review 1 (four layers on `anthropic/claude-fable-5-2`): 26 findings, no loopback. Build applied rows 1-10 itself (the subagent tool cannot resume the implementation session). Deferred: rows 11-15 (DW-84, DW-103, DW-96, DW-104, DW-105). Correction to the matrix audit line above: the unreadable-manifest unit test did not tell a digest failure from `{}` until row 4's patch; it does now. New unit tests ran and passed: `cargo test -- inventory::registry inventory::sbom inventory::enumerate` 31/31.
 - 2026-12-07 -- After the review patches: `mise run check` exit 0 (test-rust 193/193, web 418/418, api in sync); `mise run check:test-db` 123/123 (565 s, 9 slow; the three `oci_artifacts` tests pass). Dev: the deployment rebuilt at 19:51:37 after the last Rust edit; its re-enumeration left all 7 connections `ok` (ghcr.io at 19:52:44); present artifacts: 76 `image` (SBOM `done`), 192 `oci_artifact` (`unsupported`, the deleted chart connection's rows included), 325 `package`; no registry artifact without a media type; schema version 16.
 - 2026-12-07 -- Build done: spec `done`, sprint status `review`. Linear: INF-38 and INF-247 to INF-252 moved to In Review with activity notes (marker cycle `sppoqrxq`); `plan --check` exit 0. Not pushed: the loop's close stage pushes `develop` and closes the story.
+- 2026-12-07 -- Close stage: the dev loop was not running (`localhost:8080` refused), so `mise run dev` started it again. Unattended: the stage started the stopped dev loop instead of a stop, because AGENTS.md says to fix an unhealthy loop first. Then `/api/v1/readyz` 200 (schema 16); the files synchronised and `cargo run` found the build fresh, so the deployment serves `d644dd73`.
+- 2026-12-07 -- Close checks on the final code (`sppoqrxq`, `d644dd736d42`): `mise run check` exit 0 (test-rust 193/193, web 418/418, api in sync); `mise run e2e` 43/43 (6.4 min, no DW-102 first-load failure). Dev data after the restart's re-enumeration: 76 `image` (SBOM `done`), 192 `oci_artifact` (`unsupported`), 325 `package` (`done`); no registry row without a media type; no failed or retryable River job, so DW-87 holds.
+- 2026-12-07 -- Push: `jj push --bookmark develop` (fast checks 76/76) moved `develop` from `7a97b0830819` to `d644dd736d42`.
+- 2026-12-07 -- CI run 47910273391 on `d644dd736d42`, attempt 1: `fast`, `cluster`, `codeql`, `e2e` and `ci-gate` succeeded. https://github.com/Infantry-Cloud/Armoury/actions/runs/47910273391
+- 2026-12-07 -- Closed (closure record `xymzkotl`): `sprint-status.yaml` `done`; Linear INF-38 and INF-247 to INF-252 Done with activity notes (marker `done:d644dd73`); `plan --check` exit 0. DW-87 resolved; new DW-106 for its low residual shapes. Not pushed: the closure record goes out with the next push.
+
+### Closure (2026-12-07)
+
+Closed under `_bmad/custom/story-lifecycle.md` step 6 (plan `umumornv`, implementation `sppoqrxq`, closure record `xymzkotl`).
+
+- Review: Build review layers (four layers on `anthropic/claude-fable-5-2`; triage rows 1 to 10 patched, rows 11 to 15 deferred, rows 16 to 26 rejected or false). Risk `normal`, so no Code Review or TEA test review stage. No required finding is open.
+- Local gate on the final code (`d644dd736d42`): `mise run check` exit 0; `check:test-db` 123/123 (Build); `mise run e2e` 43/43 on the dev deployment (`/api/v1/readyz` 200, schema 16).
+- Push: `develop` moved from `7a97b0830819` to `d644dd736d42`.
+- CI: run 47910273391 (`d644dd736d42`) green on attempt 1, `ci-gate` with CodeQL. https://github.com/Infantry-Cloud/Armoury/actions/runs/47910273391
+- Deferred work: DW-87 resolved. Its two low residual shapes (an empty index, an unreadable manifest) moved to the new DW-106 (`inventory/registry/media.rs`). No open entry has Story 2.8 as owner. Open from this story with other owners: DW-103 (medium, Story 2.9), DW-104 (low, Story 2.13), DW-105 (low, `tests/oci_artifacts.rs`); extended: DW-84 (Story 2.13), DW-96 (Story 2.11), DW-59.
 
 ## Review Triage Log
 

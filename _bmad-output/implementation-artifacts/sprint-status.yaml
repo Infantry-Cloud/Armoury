@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-06-2026 00:18
-last_updated: 12-07-2026 20:04
+last_updated: 12-07-2026 20:53
 project: Armoury
 project_key: NOKEY
 tracking_system: file-system
@@ -55,7 +55,7 @@ development_status:
   2-5-continuous-onboarding-within-one-hour: done
   2-6-package-feed-connections-npm-and-pypi: done
   2-7-package-feed-connections-maven-cargo-and-go-modules: done
-  2-8-oci-artifacts-beyond-container-images: review
+  2-8-oci-artifacts-beyond-container-images: done
   2-9-home-summary-checking-coverage-and-freshness: backlog
   2-10-home-needs-attention-and-open-issues-by-severity: backlog
   2-11-software-list-and-software-detail: backlog

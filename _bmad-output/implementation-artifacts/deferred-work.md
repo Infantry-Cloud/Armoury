@@ -769,7 +769,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-87: Signatures and attestations are enumerated as images and fail their SBOM for ever
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.8 (OCI artifacts beyond container images)
 - Source: Story 2.3, Build dev check (2026-12-05)
 - Severity: medium
@@ -777,6 +777,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 2.5 Build, 2026-12-06): `scan.backlog()` counts these jobs in the `sbom` stage's `failed` (state `retryable`); the dev deployment showed `failed` 66 with no completion. They are not remaining work, so they do not hold back the estimate.
 - Progress (Story 2.8 Build, 2026-12-07): enumeration reads each new digest's manifest once (`registry/media.rs`) and records signatures, attestations, referrers indexes and charts as `oci_artifact` with their media type; a pre-2.8 row is read once and reclassified in place. Their SBOM job writes `unsupported` (reason with the media type) without Syft and completes, and enumeration enqueues no job for a `done` or `unsupported` SBOM, so nothing retries. Served tests: `tests/oci_artifacts.rs`. Resolve at the story close after the dev check on podinfo.
 - Progress (Story 2.8 Build review, 2026-12-07): two shapes still go to Syft as images and retry: an index with `"manifests": []` and no `artifactType` (classified by the index type, as the spec rule says), and an unreadable manifest (no media type, read again in every run). Low and not seen on the dev registries.
+- Resolution (Story 2.8 close, 2026-12-07): media-type classification and the `unsupported` SBOM state (change `sppoqrxq`, `d644dd736d42`; CI run 47910273391 green). On the dev deployment after the close-stage restart: 76 podinfo images with SBOM `done`, 192 OCI artifacts with SBOM `unsupported`, no registry row without a media type, and no failed or retryable SBOM job. The two low residual shapes moved to DW-106.
 
 ## DW-88: The ARC runner cache volume fills up and nothing prunes it
 
@@ -942,3 +943,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.8, Build review (2026-12-07)
 - Severity: low
 - Detail: no test pins (1) a returned `oci_artifact` digest whose manifest is now unreadable keeps its type and media type (the `CASE` and `coalesce` in `enumerate/record/artifact.rs`; `Served::answer` serves an added manifest for ever, so the stub needs a corrupt-body mode); (2) `store::unsupported` never overwrites a `done` SBOM; (3) the CHECKs `artifacts_oci_artifact_check` and `artifacts_package_media_type_check` of migration 16.
+
+## DW-106: An empty index or an unreadable manifest still goes to Syft as an image
+
+- Status: open
+- Owner: `control-plane/src/inventory/registry/media.rs` (the next change that touches it)
+- Source: Story 2.8, Build review (2026-12-07), moved from DW-87 at the Story 2.8 close
+- Severity: low
+- Detail: two manifest shapes stay `image` and fail their SBOM with backoff, as DW-87 described: an index with `"manifests": []` and no `artifactType` (classified by the index type, the spec's index rule; triage row 16), and a manifest that cannot be read (digest mismatch or no manifest body: `image` with no media type, read again in every run, DW-84). Neither shape was seen on the dev registries (podinfo, the podinfo charts). Settle: classify an empty index as `oci_artifact`, and give a manifest that stays unreadable a bounded retry or a gap state.
