@@ -2234,7 +2234,7 @@
         "story:2:2.9"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "152cd59b-73e7-4745-addd-f3e1ff34c2ca",
@@ -11901,6 +11901,132 @@
         "record": "_bmad-output/implementation-artifacts/spec-2-9-home-summary-checking-coverage-and-freshness.md#closure-2026-12-07",
         "lifecycle": "_bmad/custom/story-lifecycle.md"
       }
+    },
+    {
+      "key": "task:story:2:2.10:t1",
+      "kind": "task",
+      "title": "Task T1: Findings contract and the open-issue trend in posture",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-10-home-needs-attention-and-open-issues-by-severity.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:2:2.10",
+      "after": [],
+      "done_when": "Story 2.10 AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "dc40a172-2cdc-4928-957b-348b0dacf7c4",
+        "identifier": "INF-259",
+        "url": "https://linear.app/infantry-cloud/issue/INF-259/task-t1-findings-contract-and-the-open-issue-trend-in-posture"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.10:t2",
+      "kind": "task",
+      "title": "Task T2: Finding groups, counts, cursor, issue sentence and trend",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-10-home-needs-attention-and-open-issues-by-severity.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:2:2.10",
+      "after": [],
+      "done_when": "Story 2.10 AC-1, AC-3, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "40fe167c-1afe-4f40-beec-8676188b9b8f",
+        "identifier": "INF-260",
+        "url": "https://linear.app/infantry-cloud/issue/INF-260/task-t2-finding-groups-counts-cursor-issue-sentence-and-trend"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.10:t3",
+      "kind": "task",
+      "title": "Task T3: Served test of the findings list and the trend",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-10-home-needs-attention-and-open-issues-by-severity.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:2:2.10",
+      "after": [],
+      "done_when": "Story 2.10 AC-3, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "947a51fa-a658-4303-964e-0f8f8b49340c",
+        "identifier": "INF-261",
+        "url": "https://linear.app/infantry-cloud/issue/INF-261/task-t3-served-test-of-the-findings-list-and-the-trend"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.10:t4",
+      "kind": "task",
+      "title": "Task T4: Issue words, severity marker and sparkline",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-10-home-needs-attention-and-open-issues-by-severity.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:2:2.10",
+      "after": [],
+      "done_when": "Story 2.10 AC-2, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "934fa878-2bfe-4d9b-9d30-aa5f231a9974",
+        "identifier": "INF-262",
+        "url": "https://linear.app/infantry-cloud/issue/INF-262/task-t4-issue-words-severity-marker-and-sparkline"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.10:t5",
+      "kind": "task",
+      "title": "Task T5: Home needs attention, open issues, overview, all clear and the Issues badge",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-10-home-needs-attention-and-open-issues-by-severity.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:2:2.10",
+      "after": [],
+      "done_when": "Story 2.10 AC-3, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "5187dcaf-6dce-4264-a55f-5ae93fc2b4c7",
+        "identifier": "INF-263",
+        "url": "https://linear.app/infantry-cloud/issue/INF-263/task-t5-home-needs-attention-open-issues-overview-all-clear-and-the"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.10:t6",
+      "kind": "task",
+      "title": "Task T6: e2e, layout docs and deferred-work ledger",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-10-home-needs-attention-and-open-issues-by-severity.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:2:2.10",
+      "after": [],
+      "done_when": "Story 2.10 AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "8296301e-6752-4ccb-a6e8-08c766c5c6ce",
+        "identifier": "INF-264",
+        "url": "https://linear.app/infantry-cloud/issue/INF-264/task-t6-e2e-layout-docs-and-deferred-work-ledger"
+      },
+      "milestone_key": "epic:2"
     }
   ],
   "workspace": {
