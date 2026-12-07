@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SCRIPT = fileURLToPath(new URL('./mise-binary', import.meta.url));
+const WORKFLOWS = fileURLToPath(new URL('../../.github/workflows', import.meta.url));
 const BINARY = '#!/bin/sh\necho mise 2026.11.8\n';
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
@@ -49,6 +50,25 @@ test('a valid binary is kept without a download', () => {
 	const outcome = run({ ...setup, url: `${setup.url}.missing` });
 	assert.equal(outcome.status, 0, outcome.output);
 	assert.match(outcome.output, /is mise 2026\.11\.8/);
+});
+
+// A Renovate bump of one pin alone brings the race back: the action replaces the script's binary.
+test('every ARC job runs mise-binary before mise-action, and both pin one mise version', () => {
+	const pinned = readFileSync(SCRIPT, 'utf8').match(/ARMOURY_MISE_VERSION:-([0-9.]+)/)?.[1];
+	assert.ok(pinned, 'the script pins a mise version');
+	for (const file of readdirSync(WORKFLOWS).filter((name) => name.endsWith('.yml'))) {
+		const parsed = spawnSync('yq', ['-o=json', '.', join(WORKFLOWS, file)], { encoding: 'utf8' });
+		assert.equal(parsed.status, 0, parsed.stderr);
+		for (const [name, job] of Object.entries(JSON.parse(parsed.stdout).jobs ?? {})) {
+			const steps = job.steps ?? [];
+			const action = steps.findIndex((step) => String(step.uses ?? '').startsWith('jdx/mise-action@'));
+			if (action === -1) continue;
+			assert.equal(String(steps[action].with?.version), pinned, `${file} job ${name}: mise-action version`);
+			if (![job['runs-on']].flat().includes('armoury-arc')) continue;
+			const binary = steps.findIndex((step) => String(step.run ?? '').includes('mise-tasks/ci/mise-binary'));
+			assert.ok(binary !== -1 && binary < action, `${file} job ${name}: run mise-tasks/ci/mise-binary before mise-action`);
+		}
+	}
 });
 
 test('a download with another hash fails and leaves the old binary', () => {

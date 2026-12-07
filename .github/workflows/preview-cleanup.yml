@@ -20,7 +20,8 @@ jobs:
           ref: ${{ github.event.pull_request.base.ref }}
           persist-credentials: false
       # A valid shared binary first, so mise-action never copies one under a parallel job (ci:mise-binary).
-      - run: mise-tasks/ci/mise-binary
+      # The base branch may predate the script; then the action installs the binary as before.
+      - run: '[ ! -x mise-tasks/ci/mise-binary ] || mise-tasks/ci/mise-binary'
       - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
         with:
           version: 2026.11.8

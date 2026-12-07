@@ -124,10 +124,8 @@ pub async fn run_sbom_jobs_now(sql: &mut PgConnection) -> TestResult {
 /// How long one failing attempt of a fake Syft may run on a loaded runner.
 pub const ATTEMPT_RUNS_WITHIN: f64 = 30.0;
 
-/// Polls until the artifact's SBOM job is `retryable` after `attempt` attempts; gives the seconds
-/// from that attempt's start (its stored error's `at`) to its next run.
-/// NOTE: River schedules from the attempt's end, so this is the backoff plus the attempt's run
-/// time, up to `ATTEMPT_RUNS_WITHIN`; one server clock gives both values, so no read lag counts.
+/// Polls until the SBOM job is `retryable` after `attempt` attempts; gives the seconds from that
+/// attempt's start (its error's `at`) to its next run: the backoff plus the attempt's run time.
 pub async fn sbom_job_waits(
     sql: &mut PgConnection,
     artifact: &str,

@@ -1,5 +1,5 @@
-//! Auth middleware of the API routes: the sign-in address limit and the cookies that sign-out and
-//! the OIDC callback clear (moved from `httpapi`, DW-57).
+//! Auth middleware of the API routes: the sign-in address limit, the cookies that sign-out and the
+//! OIDC callback clear (moved from `httpapi`, DW-57), and `refuse` for every refused request.
 
 use std::{net::SocketAddr, time::Duration};
 
@@ -8,7 +8,10 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
-use http::{HeaderValue, Method, StatusCode, header::SET_COOKIE};
+use http::{
+    HeaderValue, Method, StatusCode,
+    header::{EXPECT, SET_COOKIE},
+};
 use tracing::Instrument;
 
 use super::{Auth, TOO_MANY_ATTEMPTS, clear_cookie, clear_flow_cookie};
@@ -23,13 +26,18 @@ pub const OIDC_CALLBACK_PATH: &str = "/api/v1/auth/oidc/callback";
 /// The sign-out operation (`deleteCurrentSession`).
 pub const SIGN_OUT_PATH: &str = "/api/v1/sessions/current";
 
-/// How much of a refused request's body `refuse` reads, and for how long.
+/// How much of a refused request's body `refuse` reads; a larger body can still reset (no API body is).
 const DRAIN_LIMIT: usize = 64 * 1024;
-const DRAIN_WAIT: Duration = Duration::from_secs(2);
+/// How long `refuse` waits for that body.
+pub(crate) const DRAIN_WAIT: Duration = Duration::from_secs(2);
 
 /// Reads and drops the unread body of a refused request before the answer goes out.
 /// NOTE: a close with unread bytes resets the connection, and the client loses the answer (DW-52).
 pub(super) async fn refuse(request: Request, answer: Response) -> Response {
+    // A client that waits for `100 Continue` sends no body; reading it would make hyper ask for one.
+    if request.headers().contains_key(EXPECT) {
+        return answer;
+    }
     let body = axum::body::to_bytes(request.into_body(), DRAIN_LIMIT);
     if tokio::time::timeout(DRAIN_WAIT, body).await.is_err() {
         tracing::debug!("the body of a refused request did not arrive in time");

@@ -14,7 +14,6 @@ use blackbox::{
 };
 use sqlx::{AssertSqlSafe, PgConnection, PgPool, query_scalar};
 
-/// A run with a reachable database must end long before the 10-minute retry budget.
 const INSUFFICIENT_PRIVILEGE: &str = "42501";
 
 async fn count(connection: &mut PgConnection, query: &'static str, name: &str) -> TestResult<i64> {

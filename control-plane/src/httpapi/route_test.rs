@@ -1,5 +1,7 @@
 //! The RBAC route test: every route, plus test-only routes, with every caller (no database).
 
+use std::time::Duration;
+
 use armoury_httpapi::models::Role;
 use axum::{
     Router,
@@ -14,7 +16,10 @@ use super::{
     finish, guarded,
     tests::{PEER, api, code, respond, web_root},
 };
-use crate::auth::rbac::{Caller, Policies, Policy, RoleSettings};
+use crate::auth::{
+    middleware::DRAIN_WAIT,
+    rbac::{Caller, Policies, Policy, RoleSettings},
+};
 
 const CALLER: &str = "x-test-caller";
 const SETTING: &str = "test_lower_role";
@@ -204,33 +209,66 @@ async fn a_route_without_a_policy_is_refused() {
     assert_eq!(code(&body), "forbidden");
 }
 
+/// The served test app, and a refused POST as an auditor with `extra` headers and a 2-byte body,
+/// of which only the head is sent.
+async fn refused_post_head(test: &str, extra: &str) -> tokio::net::TcpStream {
+    use tokio::io::AsyncWriteExt;
+
+    let root = web_root(test);
+    let app = app(&root.0, RoleSettings::default());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+    let head = format!(
+        "POST /api/v1/connections HTTP/1.1\r\nHost: localhost\r\n{CALLER}: auditor\r\n{extra}\
+         Content-Type: application/json\r\nContent-Length: 2\r\nConnection: close\r\n\r\n"
+    );
+    stream.write_all(head.as_bytes()).await.unwrap();
+    stream
+}
+
+async fn answer_of(stream: &mut tokio::net::TcpStream) -> String {
+    use tokio::io::AsyncReadExt;
+
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).await.unwrap();
+    answer
+}
+
 /// A refusal reads the request body first: a close with unread bytes resets the connection (DW-52).
 #[tokio::test]
 async fn a_refusal_waits_for_the_request_body() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
-    let root = web_root("refusal-body");
-    let app = app(&root.0, RoleSettings::default());
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let addr = listener.local_addr().unwrap();
-    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    let body = "{}";
-    let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
-    let head = format!(
-        "POST /api/v1/connections HTTP/1.1\r\nHost: localhost\r\n{CALLER}: auditor\r\n\
-         Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-        body.len()
-    );
-    stream.write_all(head.as_bytes()).await.unwrap();
+    let mut stream = refused_post_head("refusal-body", "").await;
     let mut first = [0_u8; 1];
-    let early = tokio::time::timeout(
-        std::time::Duration::from_millis(300),
-        stream.read(&mut first),
-    )
-    .await;
+    let early = tokio::time::timeout(Duration::from_millis(300), stream.read(&mut first)).await;
     assert!(early.is_err(), "the answer came before the body: {early:?}");
-    stream.write_all(body.as_bytes()).await.unwrap();
-    let mut answer = String::new();
-    stream.read_to_string(&mut answer).await.unwrap();
+    stream.write_all(b"{}").await.unwrap();
+    let answer = answer_of(&mut stream).await;
+    assert!(answer.starts_with("HTTP/1.1 403"), "{answer}");
+}
+
+#[tokio::test]
+async fn a_refusal_waits_for_a_missing_body_only_up_to_its_bound() {
+    let mut stream = refused_post_head("refusal-no-body", "").await;
+    let started = std::time::Instant::now();
+    let answer = answer_of(&mut stream).await;
+    assert!(answer.starts_with("HTTP/1.1 403"), "{answer}");
+    let waited = started.elapsed();
+    assert!(
+        (DRAIN_WAIT..DRAIN_WAIT + Duration::from_secs(2)).contains(&waited),
+        "{waited:?}"
+    );
+}
+
+/// A client that waits for `100 Continue` gets the refusal at once and is never asked for its body.
+#[tokio::test]
+async fn a_refusal_answers_an_expect_continue_request_at_once() {
+    let mut stream = refused_post_head("refusal-expect", "Expect: 100-continue\r\n").await;
+    let answer = tokio::time::timeout(Duration::from_secs(1), answer_of(&mut stream))
+        .await
+        .unwrap();
     assert!(answer.starts_with("HTTP/1.1 403"), "{answer}");
 }
