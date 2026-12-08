@@ -84,128 +84,9 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
 }
 
 
-
-
-    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
-    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
-    pub struct FinishOidcSignInQueryParams {
-                #[serde(rename = "code")]
-                #[validate(
-                        length(max = 4096),
-              )]
-                    #[serde(skip_serializing_if="Option::is_none")]
-                    pub code: Option<String>,
-                #[serde(rename = "state")]
-                #[validate(
-                        length(max = 1024),
-              )]
-                    #[serde(skip_serializing_if="Option::is_none")]
-                    pub state: Option<String>,
-                #[serde(rename = "error")]
-                #[validate(
-                        length(max = 1024),
-              )]
-                    #[serde(skip_serializing_if="Option::is_none")]
-                    pub error: Option<String>,
-    }
-
-
-
-
-
-
-    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
-    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
-    pub struct DeleteConnectionPathParams {
-                pub id: uuid::Uuid,
-    }
-
-
-
-    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
-    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
-    pub struct ListConnectionsQueryParams {
-            /// The `next_cursor` of the previous page.
-                #[serde(rename = "cursor")]
-                #[validate(
-                        length(max = 256),
-              )]
-                    #[serde(skip_serializing_if="Option::is_none")]
-                    pub cursor: Option<String>,
-                #[serde(rename = "limit")]
-                #[validate(
-                        range(min = 1u32, max = 100u32),
-              )]
-                    #[serde(skip_serializing_if="Option::is_none")]
-                    pub limit: Option<u32>,
-    }
-
-
-    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
-    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
-    pub struct TestConnectionQueryParams {
-            /// Use the stored credentials of this connection when the body has none (an edit).
-                #[serde(rename = "connection_id")]
-                    #[serde(skip_serializing_if="Option::is_none")]
-                    pub connection_id: Option<uuid::Uuid>,
-    }
-
-
-    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
-    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
-    pub struct UpdateConnectionPathParams {
-                pub id: uuid::Uuid,
-    }
-
-
-
-
-    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
-    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
-    pub struct ListFindingsQueryParams {
-            /// The `next_cursor` of the previous page.
-                #[serde(rename = "cursor")]
-                #[validate(
-                        length(max = 2048),
-              )]
-                    #[serde(skip_serializing_if="Option::is_none")]
-                    pub cursor: Option<String>,
-            /// Issues per page; 25 when omitted.
-                #[serde(rename = "limit")]
-                #[validate(
-                        range(min = 1u32, max = 100u32),
-              )]
-                    #[serde(skip_serializing_if="Option::is_none")]
-                    pub limit: Option<u32>,
-            /// True returns only the issues that need attention, in the same order.
-                #[serde(rename = "needs_attention")]
-                    #[serde(skip_serializing_if="Option::is_none")]
-                    pub needs_attention: Option<bool>,
-            /// Only the issues with a place on this artifact; `page.total` counts them, the counts stay fleet-wide.
-                #[serde(rename = "artifact_id")]
-                    #[serde(skip_serializing_if="Option::is_none")]
-                    pub artifact_id: Option<uuid::Uuid>,
-    }
-
-
-
-
-
-
-
-
-
     #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
     #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
     pub struct CheckArtifactPathParams {
-                pub id: uuid::Uuid,
-    }
-
-
-
-    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
-    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
-    pub struct GetArtifactPathParams {
                 pub id: uuid::Uuid,
     }
 
@@ -285,9 +166,128 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
     }
 
 
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct FinishOidcSignInQueryParams {
+                #[serde(rename = "code")]
+                #[validate(
+                        length(max = 4096),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub code: Option<String>,
+                #[serde(rename = "state")]
+                #[validate(
+                        length(max = 1024),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub state: Option<String>,
+                #[serde(rename = "error")]
+                #[validate(
+                        length(max = 1024),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub error: Option<String>,
+    }
+
+
+
+
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct DeleteConnectionPathParams {
+                pub id: uuid::Uuid,
+    }
+
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct ListConnectionsQueryParams {
+            /// The `next_cursor` of the previous page.
+                #[serde(rename = "cursor")]
+                #[validate(
+                        length(max = 256),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub cursor: Option<String>,
+                #[serde(rename = "limit")]
+                #[validate(
+                        range(min = 1u32, max = 100u32),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub limit: Option<u32>,
+    }
+
+
     #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
     #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
     pub struct RetryConnectionPathParams {
+                pub id: uuid::Uuid,
+    }
+
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct TestConnectionQueryParams {
+            /// Use the stored credentials of this connection when the body has none (an edit).
+                #[serde(rename = "connection_id")]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub connection_id: Option<uuid::Uuid>,
+    }
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct UpdateConnectionPathParams {
+                pub id: uuid::Uuid,
+    }
+
+
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct ListFindingsQueryParams {
+            /// The `next_cursor` of the previous page.
+                #[serde(rename = "cursor")]
+                #[validate(
+                        length(max = 2048),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub cursor: Option<String>,
+            /// Issues per page; 25 when omitted.
+                #[serde(rename = "limit")]
+                #[validate(
+                        range(min = 1u32, max = 100u32),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub limit: Option<u32>,
+            /// True returns only the issues that need attention, in the same order.
+                #[serde(rename = "needs_attention")]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub needs_attention: Option<bool>,
+            /// Only the issues with a place on this artifact; `page.total` counts them, the counts stay fleet-wide.
+                #[serde(rename = "artifact_id")]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub artifact_id: Option<uuid::Uuid>,
+    }
+
+
+
+
+
+
+
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct GetArtifactPathParams {
                 pub id: uuid::Uuid,
     }
 

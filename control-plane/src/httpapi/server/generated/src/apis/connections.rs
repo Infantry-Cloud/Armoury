@@ -65,6 +65,22 @@ pub enum ListConnectionsResponse {
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 #[must_use]
 #[allow(clippy::large_enum_variant)]
+pub enum RetryConnectionResponse {
+    /// Queued. The connection's enumeration is due now.
+    Status202_Queued
+    ,
+    /// No valid session (code `unauthenticated`).
+    Status401_NoValidSession
+    (models::Error)
+    ,
+    /// No connection has this ID (code `not_found`).
+    Status404_NoConnectionHasThisID
+    (models::Error)
+}
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[must_use]
+#[allow(clippy::large_enum_variant)]
 pub enum TestConnectionResponse {
     /// The test result; `ok` is false when the registry refused or did not answer.
     Status200_TheTestResult
@@ -155,6 +171,19 @@ pub trait Connections<E: std::fmt::Debug + Send + Sync + 'static = ()>: super::E
         claims: &Self::Claims,
       query_params: &models::ListConnectionsQueryParams,
     ) -> Result<ListConnectionsResponse, E>;
+
+    /// Enumerate a connection again now, after a failure.
+    ///
+    /// RetryConnection - POST /api/v1/connections/{id}/retries
+    async fn retry_connection(
+    &self,
+    
+    method: &Method,
+    host: &Host,
+    cookies: &CookieJar,
+        claims: &Self::Claims,
+      path_params: &models::RetryConnectionPathParams,
+    ) -> Result<RetryConnectionResponse, E>;
 
     /// Test a registry connection without saving it.
     ///

@@ -1,10 +1,13 @@
 //! HTTP entrypoint of Software: the list, detail, packages and audit trail (auditor and above), and
-//! Check again and Try again (analyst and above).
+//! Check again (analyst and above). Only the detail is an answer, so only it carries provenance.
 
 use armoury_httpapi::{
-    apis::software::{
-        CheckArtifactResponse, GetArtifactResponse, ListArtifactAuditTrailResponse,
-        ListArtifactPackagesResponse, ListArtifactsResponse, RetryConnectionResponse, Software,
+    apis::{
+        artifacts::{
+            Artifacts, CheckArtifactResponse, ListArtifactAuditTrailResponse,
+            ListArtifactPackagesResponse, ListArtifactsResponse,
+        },
+        software::{GetArtifactResponse, Software},
     },
     models,
 };
@@ -40,6 +43,33 @@ fn not_found() -> models::Error {
 impl Software for Api {
     type Claims = Claims;
 
+    async fn get_artifact(
+        &self,
+        _method: &Method,
+        _host: &Host,
+        _cookies: &CookieJar,
+        claims: &Claims,
+        path: &models::GetArtifactPathParams,
+    ) -> Result<GetArtifactResponse, ()> {
+        match self.software.detail(path.id).await {
+            Ok(Read::Found(detail)) => {
+                Ok(GetArtifactResponse::Status200_TheSoftwareAndHowItsAnswerWasMade(detail))
+            }
+            Ok(_) => Ok(GetArtifactResponse::Status404_NoSoftwareInScopeHasThisID(
+                not_found(),
+            )),
+            Err(error) => {
+                tracing::error!(%error, artifact_id = %path.id, user_id = claims.user_id, "reading the software failed");
+                Err(())
+            }
+        }
+    }
+}
+
+#[async_trait]
+impl Artifacts for Api {
+    type Claims = Claims;
+
     async fn list_artifacts(
         &self,
         _method: &Method,
@@ -59,28 +89,6 @@ impl Software for Api {
             )),
             Err(error) => {
                 tracing::error!(%error, user_id = claims.user_id, "listing the software failed");
-                Err(())
-            }
-        }
-    }
-
-    async fn get_artifact(
-        &self,
-        _method: &Method,
-        _host: &Host,
-        _cookies: &CookieJar,
-        claims: &Claims,
-        path: &models::GetArtifactPathParams,
-    ) -> Result<GetArtifactResponse, ()> {
-        match self.software.detail(path.id).await {
-            Ok(Read::Found(detail)) => {
-                Ok(GetArtifactResponse::Status200_TheSoftwareAndHowItsAnswerWasMade(detail))
-            }
-            Ok(_) => Ok(GetArtifactResponse::Status404_NoSoftwareInScopeHasThisID(
-                not_found(),
-            )),
-            Err(error) => {
-                tracing::error!(%error, artifact_id = %path.id, user_id = claims.user_id, "reading the software failed");
                 Err(())
             }
         }
@@ -168,29 +176,6 @@ impl Software for Api {
             )),
             Err(error) => {
                 tracing::error!(%error, artifact_id = %path.id, user_id = claims.user_id, "queueing a check again failed");
-                Err(())
-            }
-        }
-    }
-
-    async fn retry_connection(
-        &self,
-        _method: &Method,
-        _host: &Host,
-        _cookies: &CookieJar,
-        claims: &Claims,
-        path: &models::RetryConnectionPathParams,
-    ) -> Result<RetryConnectionResponse, ()> {
-        match self.software.retry(path.id).await {
-            Ok(true) => {
-                tracing::info!(connection_id = %path.id, user_id = claims.user_id, "enumeration retried");
-                Ok(RetryConnectionResponse::Status202_Queued)
-            }
-            Ok(false) => Ok(RetryConnectionResponse::Status404_NoConnectionHasThisID(
-                error_body("not_found", "No connection has this ID."),
-            )),
-            Err(error) => {
-                tracing::error!(%error, connection_id = %path.id, user_id = claims.user_id, "retrying the enumeration failed");
                 Err(())
             }
         }

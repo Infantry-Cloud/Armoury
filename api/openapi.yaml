@@ -633,7 +633,7 @@ paths:
       operationId: listArtifacts
       x-armoury-role: auditor
       tags:
-        - software
+        - artifacts
       summary: List the software in scope with its state, step and issue count
       parameters:
         - name: cursor
@@ -709,7 +709,7 @@ paths:
       operationId: listArtifactPackages
       x-armoury-role: auditor
       tags:
-        - software
+        - artifacts
       summary: List the packages of one piece of software's SBOM
       parameters:
         - name: id
@@ -764,7 +764,7 @@ paths:
       operationId: listArtifactAuditTrail
       x-armoury-role: auditor
       tags:
-        - software
+        - artifacts
       summary: List the evidence ledger entries of one piece of software, newest first
       parameters:
         - name: id
@@ -819,7 +819,7 @@ paths:
       operationId: checkArtifact
       x-armoury-role: analyst
       tags:
-        - software
+        - artifacts
       summary: Check one piece of software again through the same SBOM and scan jobs
       parameters:
         - name: id
@@ -850,7 +850,7 @@ paths:
       operationId: retryConnection
       x-armoury-role: analyst
       tags:
-        - software
+        - connections
       summary: Enumerate a connection again now, after a failure
       parameters:
         - name: id

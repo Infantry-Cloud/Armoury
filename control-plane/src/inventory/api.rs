@@ -1,9 +1,10 @@
-//! HTTP entrypoint of the connections: list, test, create, update and delete (admin for writes).
+//! HTTP entrypoint of the connections: list, test, create, update and delete (admin for writes),
+//! and Try again after a failed enumeration (analyst).
 
 use armoury_httpapi::{
     apis::connections::{
         Connections, CreateConnectionResponse, DeleteConnectionResponse, ListConnectionsResponse,
-        TestConnectionResponse, UpdateConnectionResponse,
+        RetryConnectionResponse, TestConnectionResponse, UpdateConnectionResponse,
     },
     models::{self, ConnectionTestResult},
     types::Object,
@@ -217,6 +218,29 @@ impl Connections for Api {
             )),
             Err(error) => {
                 tracing::error!(%error, connection_id = %path.id, "deleting a connection failed");
+                Err(())
+            }
+        }
+    }
+
+    async fn retry_connection(
+        &self,
+        _method: &Method,
+        _host: &Host,
+        _cookies: &CookieJar,
+        claims: &Claims,
+        path: &models::RetryConnectionPathParams,
+    ) -> Result<RetryConnectionResponse, ()> {
+        match self.software.retry(path.id).await {
+            Ok(true) => {
+                tracing::info!(connection_id = %path.id, user_id = claims.user_id, "enumeration retried");
+                Ok(RetryConnectionResponse::Status202_Queued)
+            }
+            Ok(false) => Ok(RetryConnectionResponse::Status404_NoConnectionHasThisID(
+                not_found(),
+            )),
+            Err(error) => {
+                tracing::error!(%error, connection_id = %path.id, user_id = claims.user_id, "retrying the enumeration failed");
                 Err(())
             }
         }
