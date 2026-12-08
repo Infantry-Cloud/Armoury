@@ -2,7 +2,8 @@
 title: 'Story 3.1: Agent enrollment and mTLS identity'
 type: 'feature'
 created: '2026-12-08'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: 'f0ca5c0b4c50c5a613e8611611afb9a9f52a6ba2'
 route: 'dispatch'
 risk: 'high'
 review_loop_iteration: 0

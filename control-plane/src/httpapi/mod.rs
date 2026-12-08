@@ -20,6 +20,7 @@ use http::{
 use tower_http::services::{ServeDir, ServeFile};
 
 use crate::{
+    agentgw,
     auth::{
         Auth,
         middleware::{
@@ -48,6 +49,8 @@ pub struct Api {
     pub posture: Posture,
     pub issues: Issues,
     pub software: Software,
+    /// Clusters and their enrollment tokens; the agent port shares it.
+    pub agents: agentgw::Gateway,
     /// Inserts jobs; the client that works them runs beside the server.
     pub queue: riverqueue::Client,
 }

@@ -15,6 +15,7 @@
 	} from '$lib/messages/catalogue';
 	import { postureKey } from '$lib/posture/posture';
 	import Panel from '../Panel.svelte';
+	import Clusters from './Clusters.svelte';
 	import ConnectionForm from './ConnectionForm.svelte';
 	import {
 		CONNECTIONS_PAGE,
@@ -173,4 +174,5 @@
 			/>
 		{/snippet}
 	</Loaded>
+	<Clusters {admin} />
 </Panel>

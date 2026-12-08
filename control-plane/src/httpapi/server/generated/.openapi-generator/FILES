@@ -4,6 +4,7 @@ Cargo.toml
 README.md
 src/apis/artifacts.rs
 src/apis/auth.rs
+src/apis/clusters.rs
 src/apis/connections.rs
 src/apis/evidence.rs
 src/apis/findings.rs

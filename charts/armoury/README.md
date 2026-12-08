@@ -96,6 +96,8 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `global.auth.oidc.roles` | `{admin: [], analyst: [], auditor: []}` | Claim values per role; the highest mapped role wins. A user with no mapped value is denied, never given a default role. A change of the role at the IdP or of this mapping applies at the next sign-in; a session keeps its role up to `session.maxLifetime`. |
 | `control-plane.image.ref` / `agent.image.ref` | `""` | Images by digest (`repository@sha256:<digest>`); a tag-only reference does not render. |
 | `control-plane.agentPort.port` | `8443` | The agent port (container port `agent`). |
+| `control-plane.agentPort.certificateLifetime` | `720h` | Lifetime of an agent's client certificate, `1h` to `2160h` (90 days); the agent renews at half of it. A value out of range refuses the start. |
+| `control-plane.agentPort.tokenLifetime` | `1h` | Lifetime of a single-use enrollment token, above `0s` and at most `24h`. |
 | `control-plane.agentPort.service.type` | `LoadBalancer` | `LoadBalancer` or `NodePort`; the Service is `ClusterIP` when the Ingress is enabled. |
 | `control-plane.agentPort.service.nodePort` | `""` | Fixed node port for `NodePort`; empty lets Kubernetes choose. |
 | `control-plane.agentPort.service.annotations` | `{}` | Annotations of the agent Service. |
@@ -103,6 +105,8 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `control-plane.agentPort.ingress.className` | `""` | Ingress class that supports TLS passthrough. |
 | `control-plane.agentPort.ingress.host` | `""` | Host name of the agent endpoint (required with the Ingress). |
 | `control-plane.agentPort.ingress.annotations` | `{}` | Annotations that turn on passthrough, for example `nginx.ingress.kubernetes.io/ssl-passthrough: "true"`. |
+| `agent.controlPlane.address` | `""` | `host:port` of the control plane's agent port, for example `agents.armoury.example:8443`. Empty: the agent starts and waits, with one log line. |
+| `agent.enrollment.token` | `""` | The single-use enrollment token from Settings → Connections. It goes into the Secret `<release>-agent-enrollment`, which only the agent reads. |
 | `control-plane.enumeration.interval` | `15m` | How often every connection is enumerated again (`30s`, `15m`, `1h`); new digests are then SBOM'd and scanned without a trigger, and digests the registry no longer lists (no tag points at them) are marked no longer present. Zero refuses the start. |
 | `control-plane.sbom.workers` | `""` | Concurrent Syft runs (SBOM jobs); empty: the CPU limit of the Pod, at least 2. See "SBOM generation". |
 | `control-plane.sbom.scratchSizeLimit` | `20Gi` | Size limit of the `/tmp` emptyDir where Syft downloads image layers. |
@@ -121,8 +125,28 @@ the Postgres Pod reads it), `armoury_owner` and `armoury_app`.
 ## Agent port
 
 Cluster agents connect to a separate port, 8443, through its own Service. The control plane ends
-the agents' mutual TLS itself (the listener arrives in Story 3.1), so an Ingress must pass TLS
-through unchanged. **An Ingress that ends TLS is not supported for the agent port.**
+the agents' mutual TLS itself with its own built-in certificate authority (CA), so an Ingress must
+pass TLS through unchanged. **An Ingress that ends TLS is not supported for the agent port.** The
+agent opens every connection; the control plane never connects to an agent.
+
+- **Enrolment.** An admin adds a cluster in Settings → Connections and copies its enrollment token
+  (shown one time; single use; valid for `control-plane.agentPort.tokenLifetime`). Install the agent
+  with `agent.controlPlane.address` and `agent.enrollment.token`. The token carries the fingerprint
+  of the CA, so the agent checks the server before it sends the token. The agent makes its own key,
+  which never leaves its cluster, and gets a client certificate for that cluster.
+- **The agent's rights.** The agent is read-only on your workloads; it writes one Secret of its own:
+  `<release>-agent-identity` in its namespace, with its key, its certificate and the CA, so a Pod
+  restart keeps the identity. Its namespaced Role allows `create` on Secrets and `get` and `update`
+  on that one Secret only. `helm uninstall` keeps it; delete it to enrol again from the start.
+- **Renewal and revocation.** The agent renews its certificate at half its lifetime. An admin can
+  revoke a cluster, or issue a new token for it (also after a revocation): every earlier certificate
+  of that cluster is then refused at once, and the cluster keeps its ID and its history. When a
+  certificate has expired, the admin issues a new token and the agent is upgraded with it.
+- **Proxies.** A proxy that tunnels (`CONNECT`) carries the mutual TLS. A proxy that opens TLS (TLS
+  inspection) cannot: exempt the agent port from TLS inspection.
+- **Limits.** A stolen agent key works until its certificate expires or an admin revokes the
+  cluster. The control plane's CA key is sealed under the master key (see "Registry credentials and
+  the master key"), and a master-key rotation re-wraps it.
 
 ## External database
 
@@ -253,9 +277,10 @@ Registry connections store their read-only credentials encrypted (AES-256-GCM, o
 credential, wrapped under the master key). The control plane reads the master key from the key
 `master-key` of the Secret `<release>-master-key`, which the chart generates (64 random characters)
 and keeps across `helm upgrade` and `helm uninstall`, or from `global.credentials.existingSecret`.
-Only the control plane reads it. Back the Secret up with the database: without it, no stored
-credential opens, and each connection shows `credentials_unreadable` at its next check (its next
-test, edit or enumeration).
+Only the control plane reads it. The key of the agents' CA (see "Agent port") is sealed the same
+way. Back the Secret up with the database: without it, no stored credential opens, and each
+connection shows `credentials_unreadable` at its next check (its next test, edit or enumeration),
+and the agents' CA does not open, so the agent port accepts no agent.
 
 GitOps tools that render the chart without a cluster (Argo CD, Flux with `helm template`) cannot run
 `lookup`, so they would generate a new key on every sync: create the Secret yourself and set
@@ -266,8 +291,8 @@ To rotate the master key:
 1. Copy the current `master-key` value to the key `previous-master-key` of the same Secret.
 2. Set `master-key` to a new value of at least 32 characters, then restart the control plane
    (`kubectl rollout restart deployment/<release>-control-plane`).
-3. At start the control plane re-wraps every data key of the previous key under the new key, in one
-   transaction, and logs `credentials re-wrapped under the current master key` with the count
+3. At start the control plane re-wraps every data key of the previous key under the new key (the
+   agent CA key included), in one transaction, and logs `credentials re-wrapped under the current master key` with the count
    (also 0).
 4. Remove `previous-master-key` only after the rollout has finished and that log line appeared.
    During a rolling update the old Pod can still seal a saved connection under the old key; if a

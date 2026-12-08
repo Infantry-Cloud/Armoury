@@ -398,6 +398,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the clusters whose agents enrol, with their state; never a token */
+        get: operations["listClusters"];
+        put?: never;
+        /** Add a pending cluster and issue its first enrollment token */
+        post: operations["createCluster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clusters/{id}/enrollments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue a new enrollment token for a cluster; it replaces an unused one */
+        post: operations["createClusterEnrollment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clusters/{id}/revocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a cluster; its agent is refused at once and the cluster keeps its row and data */
+        post: operations["revokeCluster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1064,6 +1116,40 @@ export interface components {
         AuditEntryList: {
             items: components["schemas"]["AuditEntry"][];
             page: components["schemas"]["Page"];
+        };
+        /**
+         * @description `pending` (no agent has enrolled with a token yet), `enrolled` (an agent holds a valid certificate) or `revoked` (every certificate of the cluster is refused).
+         * @enum {string}
+         */
+        ClusterState: "pending" | "enrolled" | "revoked";
+        /** @description A cluster whose agent enrols at the agent port; it never holds a token or a key. */
+        Cluster: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            state: components["schemas"]["ClusterState"];
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Present only while the cluster is `revoked`.
+             */
+            revoked_at?: string;
+        };
+        ClusterList: {
+            items: components["schemas"]["Cluster"][];
+        };
+        ClusterInput: {
+            /** @description Unique, for example `prod-eu-west`; outer spaces are removed. */
+            name: string;
+        };
+        /** @description A cluster with a single-use enrollment token; shown one time. */
+        ClusterEnrollment: {
+            cluster: components["schemas"]["Cluster"];
+            /** @description `armoury-enroll-v1.<32 random bytes>.<SHA-256 of the CA public key>`, both base64url without padding. Only its hash is stored, so no later answer shows it. */
+            token: string;
+            /** Format: date-time */
+            expires_at: string;
         };
     };
     responses: never;
@@ -2067,6 +2153,166 @@ export interface operations {
                 };
             };
             /** @description No connection has this ID (code `not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listClusters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every cluster, oldest first (ten at most at the scale anchor, so no pages). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterList"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterInput"];
+            };
+        };
+        responses: {
+            /** @description The pending cluster and its token; this is the only answer that shows the token. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterEnrollment"];
+                };
+            };
+            /** @description The name is blank or not valid (code `invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Another cluster has this name (code `name_in_use`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createClusterEnrollment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cluster and its new token. Enrolling with it keeps the cluster's ID and ends every earlier certificate, also after a revocation. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterEnrollment"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No cluster has this ID (code `not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    revokeCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The revoked cluster with its revocation time. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cluster"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No cluster has this ID (code `not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;

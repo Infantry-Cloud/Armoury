@@ -874,6 +874,131 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/clusters:
+    get:
+      operationId: listClusters
+      x-armoury-role: auditor
+      tags:
+        - clusters
+      summary: List the clusters whose agents enrol, with their state; never a token
+      responses:
+        '200':
+          description: Every cluster, oldest first (ten at most at the scale anchor, so no pages).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterList'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createCluster
+      x-armoury-role: admin
+      tags:
+        - clusters
+      summary: Add a pending cluster and issue its first enrollment token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClusterInput'
+      responses:
+        '201':
+          description: The pending cluster and its token; this is the only answer that shows the token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterEnrollment'
+        '400':
+          description: The name is blank or not valid (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Another cluster has this name (code `name_in_use`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/clusters/{id}/enrollments:
+    post:
+      operationId: createClusterEnrollment
+      x-armoury-role: admin
+      tags:
+        - clusters
+      summary: Issue a new enrollment token for a cluster; it replaces an unused one
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '201':
+          description: >-
+            The cluster and its new token. Enrolling with it keeps the cluster's ID and ends every
+            earlier certificate, also after a revocation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterEnrollment'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No cluster has this ID (code `not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/clusters/{id}/revocations:
+    post:
+      operationId: revokeCluster
+      x-armoury-role: admin
+      tags:
+        - clusters
+      summary: Revoke a cluster; its agent is refused at once and the cluster keeps its row and data
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The revoked cluster with its revocation time.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cluster'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No cluster has this ID (code `not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     session:
@@ -2175,3 +2300,71 @@ components:
             $ref: '#/components/schemas/AuditEntry'
         page:
           $ref: '#/components/schemas/Page'
+    ClusterState:
+      description: >-
+        `pending` (no agent has enrolled with a token yet), `enrolled` (an agent holds a valid
+        certificate) or `revoked` (every certificate of the cluster is refused).
+      type: string
+      enum:
+        - pending
+        - enrolled
+        - revoked
+    Cluster:
+      description: A cluster whose agent enrols at the agent port; it never holds a token or a key.
+      type: object
+      required:
+        - id
+        - name
+        - state
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        state:
+          $ref: '#/components/schemas/ClusterState'
+        created_at:
+          type: string
+          format: date-time
+        revoked_at:
+          description: Present only while the cluster is `revoked`.
+          type: string
+          format: date-time
+    ClusterList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cluster'
+    ClusterInput:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          description: Unique, for example `prod-eu-west`; outer spaces are removed.
+          type: string
+          maxLength: 63
+    ClusterEnrollment:
+      description: A cluster with a single-use enrollment token; shown one time.
+      type: object
+      required:
+        - cluster
+        - token
+        - expires_at
+      properties:
+        cluster:
+          $ref: '#/components/schemas/Cluster'
+        token:
+          description: >-
+            `armoury-enroll-v1.<32 random bytes>.<SHA-256 of the CA public key>`, both base64url
+            without padding. Only its hash is stored, so no later answer shows it.
+          type: string
+        expires_at:
+          type: string
+          format: date-time
