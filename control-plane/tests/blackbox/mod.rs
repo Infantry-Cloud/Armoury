@@ -1,10 +1,14 @@
-//! Runs the built `armoury` binary as a black box for the acceptance tests of Stories 1.2 to 2.7.
+//! Runs the built `armoury` binary as a black box for the acceptance tests of Stories 1.2 to 3.1.
 //!
 //! The tests set only the `ARMOURY_*` variables below, so these names are the binary's configuration.
 // NOTE: each test binary uses a different part of this module.
 #![allow(dead_code)]
 
+pub mod agent_identity;
+pub mod agent_messages;
+pub mod agent_port;
 pub mod auth;
+pub mod clusters;
 pub mod connections;
 pub mod database;
 pub mod evidence;
@@ -23,6 +27,7 @@ pub mod s3_stub;
 pub mod sbom;
 pub mod scan;
 pub mod software;
+pub mod tls_capture;
 
 use std::{
     error::Error,
@@ -145,6 +150,8 @@ impl Settings {
         command
             .arg("serve")
             .env("ARMOURY_LISTEN_ADDR", addr.to_string())
+            // NOTE: port 0, so parallel servers never share the default agent port; `serve_env` sets a known one.
+            .env(agent_port::LISTEN_ADDR, "127.0.0.1:0")
             .env("ARMOURY_FEEDS_DIR", feeds)
             .env("ARMOURY_WEB_ROOT", std::env::temp_dir())
             .env("ARMOURY_BOOTSTRAP_ADMIN_USERNAME", &self.admin_username)

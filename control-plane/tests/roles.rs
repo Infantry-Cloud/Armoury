@@ -134,8 +134,26 @@ async fn every_route_admits_its_role_and_above_and_refuses_every_other_caller(
         "testConnection",
         "updateConnection",
         "deleteConnection",
+        "listClusters",
+        "createCluster",
+        "createClusterEnrollment",
+        "revokeCluster",
     ] {
         assert!(ids.contains(id), "the policy table has {id}: {ids:?}");
+    }
+    // Story 3.1: every role reads the clusters; only an admin creates, re-issues or revokes.
+    for (id, role) in [
+        ("listClusters", "auditor"),
+        ("createCluster", "admin"),
+        ("createClusterEnrollment", "admin"),
+        ("revokeCluster", "admin"),
+    ] {
+        let declared: Vec<&str> = operations
+            .iter()
+            .filter(|operation| operation.operation_id == id)
+            .map(|operation| operation.role.as_str())
+            .collect();
+        assert_eq!(declared, [role], "the role of {id}");
     }
 
     let callers = [
