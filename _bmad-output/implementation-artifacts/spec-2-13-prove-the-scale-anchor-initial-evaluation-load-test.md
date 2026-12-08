@@ -112,6 +112,23 @@ context:
 - 2026-12-08 -- Build: T8 full run (3,030 images, default values): `miss: throughput, estimate`, exit 1, namespace deleted. Window 10 min–1.2 h: 88/h, projected 34.6 h; stopped at the window end (D2), so the estimate was not measured. p95 posture 280 ms, findings 242 ms, artifacts 172 ms (2,067 reads, 0 errors, 93 checked). Grype 79.0 s p50 with 67.2 s fixed cost per run; the control plane at its 2-CPU limit; 0 restarts, 0 OOM. Raised DW-111 (high, blocking, owner Daniel) with the R11 evaluation (sidecar: about 461/h, about 6.6 h). Progress added to DW-76, DW-84, DW-86, DW-104 and DW-109.
 - 2026-12-08 -- Unattended: the throughput miss is recorded and raised, not tuned (D6). The story's ACs are met as measure-and-raise: the record holds the miss and DW-111 blocks it.
 - 2026-12-08 -- Build done: spec `done`, sprint status `review`. Linear: INF-43 moved to In Review with its activity note (marker cycle `snkyynsr`); the T1-T8 task issues and their notes stay `pending` (free issue limit); `plan --check` exit 0. Not pushed: the loop's close stage pushes `develop` and closes the story.
+- 2026-12-08 -- Close stage: the dev loop was running (`/readyz` 200). In the dev pod, `main.rs`, `tools/mod.rs`, `tools/tests.rs`, `scan/mod.rs` and `inventory/sbom/mod.rs` equal the local files (md5). The binary `target/debug/armoury` was built at 09:44:23Z, after the last Rust change (09:43:59Z), and runs since 10:47:46Z. The story changes no web files, so the deployment serves the final patch.
+- 2026-12-08 -- Close checks on `snkyynsr` (`04b2cb38`): `mise run check` exit 0 (only the earlier lob R7 warnings; api in sync); `mise run e2e` 53/53 (8.6 min).
+- 2026-12-08 -- Push: `jj push --bookmark develop` (fast checks, test-tasks 81/81) moved `develop` from `27f4fb4302dc` to `04b2cb38832d`.
+- 2026-12-08 -- CI run 48049777039 on `04b2cb38832d`, attempt 1: `fast`, `cluster`, `codeql`, `e2e` and `ci-gate` succeeded. https://github.com/Infantry-Cloud/Armoury/actions/runs/48049777039
+- 2026-12-08 -- Closed (closure record `mqxyqqns`): `sprint-status.yaml` `done`; Linear INF-43 Done with its activity note (marker `done:04b2cb38`); the T1-T8 task issues stay `pending` (free issue limit); `plan --check` exit 0. DW-76, DW-84, DW-86, DW-104 and DW-109 move to new owners (Closure). Not pushed: the closure record goes out with the next push.
+- 2026-12-08 -- Unattended: the story closes with the throughput miss open as DW-111 (high, blocking, owner Daniel), because the ACs ask for a miss to be recorded and raised, not fixed (AC 3, D6). Each other deferred entry that the story owned moved to the owner that can settle it, because the stopped run could not (Closure).
+
+### Closure (2026-12-08)
+
+Closed under `_bmad/custom/story-lifecycle.md` step 6 (plan `ptxrtltr`, implementation `snkyynsr`, closure record `mqxyqqns`).
+
+- Review: Build review layers (four layers on the session model after `anthropic/claude-fable-5-2` answered HTTP 429; 22 findings: 16 patched, 6 rejected, none deferred). Risk `normal`, so no Code Review or TEA test review stage. No required finding is open.
+- Local gate on the final patch (`04b2cb38832d`): `mise run check` exit 0; `check:test-tasks` 81/81; `mise run e2e` 53/53 on the dev deployment; the smoke and full `perf:scale-anchor` runs are in `perf/scale-anchor/record.md`.
+- Push: `develop` moved from `27f4fb4302dc` to `04b2cb38832d`.
+- CI: run 48049777039 (`04b2cb38832d`) green on attempt 1, `ci-gate` with CodeQL. https://github.com/Infantry-Cloud/Armoury/actions/runs/48049777039
+- Measured result: `miss: throughput, estimate`. DW-111 (high, blocking) stays open with owner Daniel: decide the fix through Correct Course before `main` moves at the Epic 2 end, then run `mise run perf:scale-anchor` again to completion.
+- Deferred work: none resolved, because the stopped run settles none of the five. DW-76 (low) and DW-109 (medium) move to Story 4.8, the next scale-anchor run on a fully evaluated fleet. DW-86 (low) moves to Story 4.1 (the Grype DB download and its storage); its memory part is settled. DW-84 (medium) moves to `control-plane/src/inventory/registry/`; its scale-anchor part is settled. DW-104 (low) moves to `control-plane/src/inventory/sbom/`.
 
 ## Review Triage Log
 

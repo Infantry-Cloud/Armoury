@@ -678,11 +678,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-76: Ledger verification reads the ledger three times and queues its callers
 
 - Status: open
-- Owner: Story 2.13
+- Owner: Story 4.8 (the next scale-anchor run, on a fully evaluated fleet)
 - Source: Story 2.1, code review (2026-12-04)
 - Severity: low
 - Detail: `control-plane/src/evidence/verify.rs` reads every entry in pages, then runs a window count over the whole ledger for stray `seq` values (a full sort) and a `count(*)`. Each call holds one pooled connection and a `REPEATABLE READ` snapshot. A semaphore runs one verification at a time, but the waiters have no limit, and every signed-in user may call the endpoint. A page key of `(seq, id)` from the lowest `seq` would find the stray rows and the count in the one pass; `try_acquire` with a "busy" answer would limit the queue. Story 2.13 (scale anchor) measures the verification on a large ledger and decides.
 - Progress (Story 2.13 Build, 2026-12-08): the full scale-anchor run (`perf/scale-anchor/record.md` row 2026-12-08T11:10Z) verified 3,866 ledger entries in 146 ms (intact), one call at the end. The run stopped at 1.2 h (DW-111), so the ledger of a fully evaluated fleet (about 6,000+ entries) was not measured. Not settled.
+- Progress (Story 2.13 close, 2026-12-08): owner moved from Story 2.13 to Story 4.8. Story 4.8 reuses the scale-anchor fixtures on a fully evaluated fleet, so it can time the verification on the full ledger and decide.
 
 ## DW-77: Limits of `evidence.enable_history` for later evidence tables
 
@@ -750,13 +751,14 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-84: Enumeration reads one digest at a time
 
 - Status: open
-- Owner: Story 2.13 (scale anchor load test)
+- Owner: `control-plane/src/inventory/registry/` (the next change that touches it)
 - Source: Story 2.2, Build (2026-12-05)
 - Severity: medium
 - Detail: `Registry::images` sends one manifest `HEAD` per tag, one after another, and a page of 100 repositories commits only when all of their tags are read. A repository with thousands of tags can make one page outlast the 5-minute budget and approach the 15-minute job timeout. Measure at the scale anchor; bounded concurrency per page, or a smaller page for large repositories, are the upgrade paths (`ponytail:` note in `registry/mod.rs`). Since the Story 2.2 review, progress commits after each repository (`Cursor.skip`; image-less repositories at most once a second) and the budget is checked after each, so a page no longer restarts from its start; but one repository with thousands of tags can still reach the in-job deadline (14 min), and the attempt then fails visibly with `unreachable` and resumes at that repository.
 - Progress (Story 2.8 Build, 2026-12-07): enumeration also sends one manifest `GET` per digest that the repository does not have with a media type yet, one at a time (on Docker Hub a `GET` counts as a pull); a known digest costs nothing more. A digest whose manifest stays unreadable is read again in every run. Measure with the `HEAD`s at the scale anchor.
 - Progress (Story 2.8 Build review, 2026-12-07, medium): a `GET` that fails with a code other than `not_found` or `invalid_response` (429, 5xx, a timeout) fails the run, as a `HEAD` does (spec rule), and media types commit only with their repository. The first run after migration 16 reads every present registry digest once, and a new connection reads each digest besides Syft's pull; so a Docker Hub repository with more unread digests than the pull quota (or than the 14-minute deadline allows) restarts from its first digest in every attempt and its connection stays `failing`. Settle at the scale anchor: commit media types inside a repository, cap the `GET`s per run, or record a throttled digest as unread (read next run).
 - Progress (Story 2.13 Build, 2026-12-08): the in-cluster fleet registry (330 repositories, 3,030 tags, catalog mode) was fully in scope 1m 20s after connect (`perf/scale-anchor/record.md` row 2026-12-08T11:10Z). The one-digest-at-a-time path is not a bottleneck at the scale anchor on a near registry; a slow remote registry is not measured.
+- Progress (Story 2.13 close, 2026-12-08): the scale-anchor part is settled: enumeration is not a bottleneck there. Owner moved from Story 2.13 to the registry code, because the open part (Docker Hub pull quota, a slow remote registry, `GET`s per run) needs a change in `inventory/registry/`, which no remaining Epic 2 story changes.
 
 ## DW-85: Settings → Connections shows the first 100 connections
 
@@ -770,7 +772,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-86: One SBOM run holds the whole SBOM in memory, per connection
 
 - Status: open
-- Owner: Story 2.13 (scale anchor load test)
+- Owner: Story 4.1 (the Grype DB download, staging and its storage)
 - Source: Story 2.3, Build (2026-12-05)
 - Severity: low
 - Detail: `tools::run` reads Syft's whole stdout into memory, and the worker parses it and uploads it in one PUT, so each worker holds up to about twice the SBOM size besides Syft itself (default limit 2 workers, `2Gi`). An image digest under two connections gets two Syft runs (spec decision, `ponytail:`); reusing a `done` SBOM of the same digest is the upgrade path. Each job also opens its own registry session (an ECR or Google token exchange per artifact). Measure memory and provider call rates at the scale anchor.
@@ -779,6 +781,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 2.4, Build review, 2026-12-06): each connected Pod start downloads the Grype DB again (190 MB, 3.5 GB unpacked) into the `feeds` emptyDir (`10Gi`), also in `ci:e2e` and previews; neither emptyDir has an `ephemeral-storage` request, so the scheduler does not count them. The peak memory of `grype db update` beside two Syft runs is not measured. Measure both at the scale anchor; upgrade paths: a volume claim (Stories 4.1, 4.6) and `ephemeral-storage` requests.
 - Progress (Story 2.6, Build, 2026-12-06): a package SBOM is held in memory the same way. Its archive (at most 1 GiB) and the unpacked source (at most 4 GiB, 200 000 entries) also sit in the run folder under `/tmp` while Syft runs, beside any image layers; every SBOM job of a feed reads the package's listing again to find its archive. Measure the scratch use with the image figures.
 - Progress (Story 2.13 Build, 2026-12-08): during the full run (`perf/scale-anchor/record.md` row 2026-12-08T11:10Z) the control plane had 0 restarts and 0 OOM kills; `kubectl top` read 1,993m CPU (the 2-CPU limit) and 373 Mi working set at 37 min. Memory is not the limit at default values; CPU is (DW-111).
+- Progress (Story 2.13 close, 2026-12-08): the memory part is settled at default values. Owner moved from Story 2.13 to Story 4.1, because the open part (the scratch use of the largest images, the peak of a Grype DB download, `ephemeral-storage` requests or a volume claim) belongs with the DB download and staging that Story 4.1 changes.
 
 ## DW-87: Signatures and attestations are enumerated as images and fail their SBOM for ever
 
@@ -952,12 +955,13 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-104: `unsupported` SBOM jobs wait in the Syft queue and count in the backlog
 
 - Status: open
-- Owner: Story 2.13 (scale anchor: the estimate within ±25 %)
+- Owner: `control-plane/src/inventory/sbom/` (the next change that touches it)
 - Source: Story 2.8, Build review (2026-12-07)
 - Severity: low
 - Detail: an OCI artifact that Syft cannot catalogue gets an ordinary `inventory.sbom` job, which writes `unsupported` in milliseconds. Until it reaches the front of the Syft-bounded `sbom` queue the artifact looks like any pending image, and `scan.backlog()` counts it as SBOM work and as a coming scan; its instant completion then raises the rate behind both estimates. On podinfo that is 71 of 147 jobs. Settle: write `unsupported` at enumeration in the same transaction (no job), or leave such jobs out of `scan.backlog()`.
 - Detail (Story 2.9, 2026-12-07): posture counts artifact states, not jobs, so an `unsupported` artifact waiting for its instant job counts as `waiting` until the job runs; only `checking.estimate_seconds` (from `scan.backlog()`) carries the rate effect.
 - Progress (Story 2.13 Build, 2026-12-08): not exercised: the scale-anchor fleet has only images, so no `unsupported` jobs ran.
+- Progress (Story 2.13 close, 2026-12-08): owner moved from Story 2.13 to the SBOM job code. A load test with an images-only fleet cannot show the effect; the fix (`unsupported` at enumeration, or out of `scan.backlog()`) is a code change. Low severity, so a path owner is enough.
 
 ## DW-105: Story 2.8 rules without a test
 
@@ -995,12 +999,13 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-109: The issue reads compute every finding group on each request
 
 - Status: open
-- Owner: Story 2.13 (scale anchor load test: posture and findings-page p95 ≤ 500 ms)
+- Owner: Story 4.8 (the next scale-anchor run: the read p95 on a fully evaluated fleet)
 - Source: Story 2.10, Build (2026-12-07)
 - Severity: medium
 - Detail: `GET /api/v1/findings` groups every in-scope finding twice per request, once for the counts and once for the page (`control-plane/src/posture/issues/store.rs`), and `GET /api/v1/posture` rebuilds the 30-day trend from history (`posture/trend.rs`, DW-73). Home calls both, and polls both every 10 s while software waits. The `(app)` layout's badge query (`web/src/routes/(app)/+layout.svelte`) runs the same full findings read on every `(app)` page load and window focus, on any surface. The first version joined the representative and first place over every group and took more than 30 s on the `mise run dev` data (38,005 findings, 12,543 issues). The Build moved those lookups to the page rows only, and grouped by place before issue so that hash aggregation is used. On the dev database, which is slow, the findings call now takes about 1.5 s and the posture call about 1 s. If Story 2.13 misses the p95, the upgrades are: a materialised issue read model kept by the scan job, one query for the counts and the page, a daily snapshot of open issues for the trend, and `jit = off` for these reads.
 - Progress (Story 2.11 Build, 2026-12-08): `GET /api/v1/artifacts` computes each row's state and version over every artifact in scope per page (`ponytail:` in `inventory/software/store.rs`); on the `mise run dev` data (472 in scope) a 100-row page took about 0.6 s end to end. `GET /api/v1/findings?artifact_id=` groups the fleet as before and filters the groups. The step lookup of each list page (`store::jobs`, on every list poll while software is checked) and the Check again lookup (`check.rs`) filter `river.river_job` by `args->>'artifact_id'`, which no index serves. Story 2.13 measures all three.
 - Progress (Story 2.13 Build, 2026-12-08): the full run (`perf/scale-anchor/record.md` row 2026-12-08T11:10Z) read p95 posture 280 ms, findings 242 ms, artifacts 172 ms over 2,067 reads with 0 errors, but it stopped at 1.2 h with only 93 artifacts checked (DW-111). So the p95 at a fully evaluated fleet (about 3,000 artifacts of findings) is still not measured, and this entry stays open.
+- Progress (Story 2.13 close, 2026-12-08): owner moved from Story 2.13 to Story 4.8. Story 4.8 reuses the scale-anchor fixtures and first needs a fully evaluated fleet (after the DW-111 fix), so it can measure the three p95s on full data.
 
 ## DW-110: Below 1024 px Home never shows its detail column without a selected issue
 

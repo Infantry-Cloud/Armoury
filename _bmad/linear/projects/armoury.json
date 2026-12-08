@@ -2445,14 +2445,19 @@
         "story:2:2.12"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "986ef1ab-6743-487b-9eef-bf22373f56d9",
         "identifier": "INF-43",
         "url": "https://linear.app/infantry-cloud/issue/INF-43"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 48049777039,
+        "commit": "04b2cb38832d2b5a6f3d8ecad41e36fc3e1b153c",
+        "record": "_bmad-output/implementation-artifacts/spec-2-13-prove-the-scale-anchor-initial-evaluation-load-test.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -2472,6 +2477,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "486683a6-3206-4274-bc81-e1a55b4c79dd"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.13:done:04b2cb38",
+          "kind": "comment",
+          "publication": "published",
+          "id": "92058ca6-23d1-46ff-8a8a-eb4e1dcfb27c"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
