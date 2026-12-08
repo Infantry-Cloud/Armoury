@@ -8,6 +8,7 @@
 	import { clusters as words } from '$lib/messages/catalogue';
 	import EnrollmentToken from './EnrollmentToken.svelte';
 	import {
+		type Cluster,
 		type ClusterEnrollment,
 		clusterState,
 		clustersKey,
@@ -47,9 +48,10 @@
 	const token = createMutation(() => ({ mutationFn: newClusterToken, onSuccess: showToken }));
 	const revoke = createMutation(() => ({
 		mutationFn: revokeCluster,
-		onSuccess: async () => {
+		onSuccess: async (revoked: Cluster) => {
 			confirming = null;
-			issued = null;
+			// Only the revoked cluster's token goes; another cluster's token may not be copied yet.
+			if (issued?.cluster.id === revoked.id) issued = null;
 			await refresh();
 		}
 	}));
@@ -81,7 +83,15 @@
 				<p id="cluster-name-hint" class="text-12 text-text-2">{words.nameHint}</p>
 				<div class="flex gap-3">
 					<button type="submit" class={quiet} disabled={add.isPending}>{words.save}</button>
-					<button type="button" class={quiet} onclick={() => (adding = false)}>
+					<button
+						type="button"
+						class={quiet}
+						onclick={() => {
+							adding = false;
+							name = '';
+							add.reset();
+						}}
+					>
 						{words.cancel}
 					</button>
 				</div>
@@ -96,7 +106,11 @@
 		{/if}
 	{/if}
 	{#if issued}
-		<EnrollmentToken token={issued.token} expiresAt={issued.expires_at} />
+		<EnrollmentToken
+			token={issued.token}
+			expiresAt={issued.expires_at}
+			cluster={issued.cluster.name}
+		/>
 	{/if}
 	<Loaded query={list}>
 		{#snippet skeleton()}

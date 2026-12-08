@@ -29,11 +29,7 @@ async fn main() -> anyhow::Result<()> {
     let settings = identity::Settings::from_env();
     let store = identity::Store::new(client, settings.secret.clone());
     // The identity task ends only when it needs an admin; the agent then waits without an error.
-    let identity = tokio::spawn(async move {
-        if let Err(error) = identity::run(settings, store).await {
-            tracing::error!(%error, "the agent identity stopped; restart the agent to try again");
-        }
-    });
+    let identity = tokio::spawn(identity::run(settings, store));
 
     let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
     tokio::select! {

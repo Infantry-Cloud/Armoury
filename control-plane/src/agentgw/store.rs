@@ -209,7 +209,7 @@ fn rfc3339(microseconds: i64) -> Option<String> {
         .map(|at| at.to_string())
 }
 
-async fn remove_unused_tokens(sql: &mut PgConnection, cluster: Uuid) -> Result<(), Error> {
+pub async fn remove_unused_tokens(sql: &mut PgConnection, cluster: Uuid) -> Result<(), Error> {
     sqlx::query(
         "DELETE FROM agentgw.enrollment_tokens WHERE cluster_id = $1 AND consumed_at IS NULL",
     )

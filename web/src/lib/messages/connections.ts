@@ -79,6 +79,9 @@ export const CLUSTER_STATES: Record<Schemas['ClusterState'], string> = {
 /** A revoked cluster's state with its revocation time. */
 export const revokedAt = (when: string): string => `Revoked ${when}`;
 
+/** Over the token: the cluster that it enrols. */
+export const tokenFor = (cluster: string): string => `Enrolment token for ${cluster}`;
+
 /** Under the token: until when it works. */
 export const tokenValidUntil = (when: string): string => `Valid until ${when}, for one enrolment.`;
 

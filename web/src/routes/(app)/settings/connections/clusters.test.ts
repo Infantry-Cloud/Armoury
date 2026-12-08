@@ -21,7 +21,7 @@ type ClustersModule = {
 	/** A cluster's state in words; a revoked cluster with its revocation time. */
 	clusterState(cluster: Cluster, timeZone?: string): string;
 };
-type TokenBlock = Component<{ token: string; expiresAt: string }>;
+type TokenBlock = Component<{ token: string; expiresAt: string; cluster?: string }>;
 
 // Story 3.1 files, found by glob so that this file compiles before they exist; each test fails without them.
 const modules = import.meta.glob<ClustersModule>('./clusters.ts', { eager: true });
@@ -80,17 +80,22 @@ const buttons = (html: string) =>
 test('each cluster state has its own words, and a revoked cluster shows when', () => {
 	const { clusterState } = clusters();
 	const words = [pending, enrolled, revoked].map((cluster) => clusterState(cluster, 'UTC'));
-	for (const text of words) expect(text).toMatch(/\S/);
-	expect(new Set(words).size).toBe(3);
-	expect(words[2]).toContain('8 Dec 2026, 10:00');
+	expect(words).toEqual([
+		'Waiting for its agent to enrol',
+		'Enrolled',
+		'Revoked 8 Dec 2026, 10:00'
+	]);
 });
 
 test('the list shows each cluster with its state, to every role', () => {
-	const { clusterState } = clusters();
 	const body = withoutTags(page({ username: 'ada', role: 'auditor' }));
-	for (const cluster of [pending, enrolled, revoked]) {
+	for (const [cluster, state] of [
+		[pending, 'Waiting for its agent to enrol'],
+		[enrolled, 'Enrolled'],
+		[revoked, 'Revoked 8 Dec 2026']
+	] as const) {
 		expect(body).toContain(cluster.name);
-		expect(body).toContain(clusterState(cluster));
+		expect(body).toContain(state);
 	}
 });
 
@@ -113,6 +118,10 @@ test('the token block shows the token one time, in a code block with a Copy cont
 	expect(body).toMatch(new RegExp(`<code[^>]*>\\s*${TOKEN.replaceAll('.', '\\.')}\\s*</code>`));
 	expect(body).toMatch(/<button[^>]*aria-label="[^"]*[Cc]opy[^"]*"/);
 	expect(withoutTags(body)).toMatch(/one time/i);
+	const named = render(Block, {
+		props: { token: TOKEN, expiresAt: '2026-12-08T11:00:00Z', cluster: 'prod-eu-west' }
+	});
+	expect(withoutTags(named.body)).toContain('prod-eu-west');
 	// The page itself never renders a token from the list.
 	expect(page({ username: 'ada', role: 'admin' })).not.toContain('armoury-enroll-v1');
 });

@@ -46,28 +46,25 @@ async fn an_agent_enrols_with_its_own_key_and_the_token_is_consumed(
     let (cluster, generation) = certificate.cluster()?;
     assert_eq!(
         cluster, created.id,
-        "the certificate names the token's cluster: {certificate:?}"
+        "the certificate names the token's cluster"
     );
-    assert!(generation >= 1, "{certificate:?}");
+    assert!(generation >= 1, "the first generation is at least 1");
     assert_eq!(
         certificate.spki_der,
         key.spki_der(),
         "the certificate holds the agent's own public key"
     );
-    assert!(
-        certificate.client_auth_only,
-        "client authentication only: {certificate:?}"
-    );
+    assert!(certificate.client_auth_only, "client authentication only");
     assert!(
         !certificate.is_ca && certificate.dns.is_empty(),
-        "{certificate:?}"
+        "no CA flag and no DNS name"
     );
-    assert!(certificate.not_before <= now(), "{certificate:?}");
+    assert!(certificate.not_before <= now(), "valid from now");
     // 30 days is the default lifetime.
     let lifetime = certificate.not_after - before;
     assert!(
         (lifetime - 30 * DAY).abs() < SLACK,
-        "the lifetime is {lifetime} s"
+        "the lifetime is 30 days"
     );
     assert_eq!(
         identity.not_after, certificate.not_after,
@@ -162,6 +159,23 @@ async fn a_reused_or_expired_token_is_refused(superuser: PgPool) -> TestResult {
         );
     }
 
+    // A CSR that does not verify is a bad request, and the token stays usable.
+    let fresh = plane.server.create_cluster(&plane.admin, "bad-csr")?;
+    let answer = plane
+        .port
+        .enrol(&trust, &fresh.token.text, b"not a csr")
+        .await?;
+    answer.assert_code("REQUEST_INVALID", "a CSR that does not verify");
+    assert!(
+        matches!(answer, Answer::Refused { status: 400, .. }),
+        "{answer:?}"
+    );
+    plane
+        .port
+        .enrol(&trust, &fresh.token.text, &key.csr()?)
+        .await?
+        .identity()?;
+
     // An expired token gives its own code, and the cluster stays as it was.
     let plane = plane.restart(|store| {
         store
@@ -197,7 +211,7 @@ async fn a_certificate_renews_without_a_token(superuser: PgPool) -> TestResult {
     let lifetime = agent.certificate.not_after - before;
     assert!(
         (lifetime - 60 * 60).abs() < SLACK,
-        "the lifetime is {lifetime} s"
+        "the lifetime is one hour"
     );
 
     // The agent makes a new key for each renewal and sends no token.

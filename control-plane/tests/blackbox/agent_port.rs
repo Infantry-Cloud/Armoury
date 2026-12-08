@@ -174,6 +174,29 @@ impl AgentPort {
         self.post(trust, identity, RENEW, body).await
     }
 
+    /// A client that presents `identity` and keeps its connection open between calls.
+    pub fn connection(
+        &self,
+        trust: &Trust,
+        identity: Option<(&[u8], &AgentKey)>,
+    ) -> TestResult<reqwest::Client> {
+        http(self.strict(trust, identity)?, &trust.server_name, self.addr)
+    }
+
+    /// Renews over `client`, so a connection it holds open carries the call.
+    pub async fn renew_on(
+        &self,
+        client: &reqwest::Client,
+        trust: &Trust,
+        csr_der: &[u8],
+    ) -> TestResult<Answer> {
+        let body = encode(
+            "RenewRequest",
+            &[("csr_der", Value::Bytes(csr_der.to_vec().into()))],
+        )?;
+        self.send(client, trust, RENEW, body).await
+    }
+
     /// The status of a `GET` on the agent port with the session cookie `cookie`.
     pub async fn get_status(&self, trust: &Trust, path: &str, cookie: &str) -> TestResult<u16> {
         let client = http(self.strict(trust, None)?, &trust.server_name, self.addr)?;
@@ -214,7 +237,17 @@ impl AgentPort {
         path: &str,
         body: Vec<u8>,
     ) -> TestResult<Answer> {
-        let client = http(self.strict(trust, identity)?, &trust.server_name, self.addr)?;
+        let client = self.connection(trust, identity)?;
+        self.send(&client, trust, path, body).await
+    }
+
+    async fn send(
+        &self,
+        client: &reqwest::Client,
+        trust: &Trust,
+        path: &str,
+        body: Vec<u8>,
+    ) -> TestResult<Answer> {
         let sent = client
             .post(self.url(trust, path))
             .header("Content-Type", PROTOBUF)

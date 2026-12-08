@@ -17,6 +17,7 @@ export {
 	connections,
 	revokedAt,
 	softwareFound,
+	tokenFor,
 	tokenValidUntil,
 	useModeInstead,
 	versionsFound

@@ -12,6 +12,11 @@ spec:
       {{- include "agent.selectorLabels" . | nindent 6 }}
   template:
     metadata:
+      {{- with .Values.enrollment.token }}
+      annotations:
+        # The token is read once at the start, so a new one restarts the Pod.
+        checksum/enrollment: {{ . | sha256sum | quote }}
+      {{- end }}
       labels:
         {{- include "agent.labels" . | nindent 8 }}
     spec:

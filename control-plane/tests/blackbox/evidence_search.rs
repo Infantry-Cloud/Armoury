@@ -24,13 +24,11 @@ pub async fn evidence_holding(sql: &mut PgConnection, value: &str) -> TestResult
             "the search reads {searched}: {tables:?}"
         );
     }
-    // The name is `format('%I.%I')` text; hexadecimal and base64 have no wildcard, so LIKE reads them literally.
-    assert!(!value.contains(['%', '_', '\\']), "a LIKE wildcard");
+    // The name is `format('%I.%I')` text; `strpos` matches literally, so base64url `_` is no wildcard.
     let mut holding = Vec::new();
     for table in tables {
-        let statement = format!(
-            "SELECT count(*) FROM {table} AS stored WHERE stored::text LIKE '%' || $1 || '%'"
-        );
+        let statement =
+            format!("SELECT count(*) FROM {table} AS stored WHERE strpos(stored::text, $1) > 0");
         let rows: i64 = query_scalar(AssertSqlSafe(statement))
             .bind(value)
             .fetch_one(&mut *sql)

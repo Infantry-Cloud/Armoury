@@ -164,7 +164,12 @@ const CASES: Case[] = [
 	settings('Settings → Access', Access, 'access'),
 	{
 		...settings('Settings → Connections', Connections, 'connections', (user) => ({ user })),
-		adminControls: [...PANEL_LINKS, 'button:Back', 'button:Add a connection']
+		adminControls: [
+			...PANEL_LINKS,
+			'button:Back',
+			'button:Add a connection',
+			'button:Add a cluster'
+		]
 	}
 ];
 

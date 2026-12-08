@@ -620,6 +620,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Epic 1 retro AI-7 to AI-11 cleanup, Build review (2026-12-04); the rest of DW-12
 - Severity: low
 - Detail: R2 matches one line, so a rustfmt-wrapped `#[allow(\n clippy::unwrap_used,\n reason = ...)]` and the group `#[allow(clippy::restriction)]` outside `main.rs` pass (review fixture, exit 0). R8 reads `cargo metadata --no-deps` direct dependencies of `agent`, so a dependency on the control plane through another workspace crate passes. Fix: match R2 on the whole file text; walk workspace dependencies for R8.
+- Progress (Story 3.1, Build, 2026-12-08): the agent gained `agent-proto`, `rustls`, `reqwest`, `rcgen`, `x509-parser`, `sha2`, `base64`, `hex` and `prost`; none reaches the control-plane crate, so R8 still holds. The R2 and R8 gaps are unchanged.
 
 ## DW-70: A cancelled pull request run may leave its `pr-<n>` preview deploy running
 
@@ -723,6 +724,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: low
 - Detail: Found by reading; no mutation was run. (1) AC 7: a verification that checks each page alone passes the page test (`evidence_verification.rs:237-254`); fix: remove `seq` 1001, expect `first_broken.seq` 1002, put it back. (2) AC 7: no case has a stray row and a chain break together, so the condition `seq <= broken.seq` (`src/evidence/verify.rs:148-152`) has no assertion; fix: in the stray loop (`:266`) also change the subject of `seq` 3 and expect the lower `seq`. (3) AC 9: `ports()` (`mise-tasks/check/chart-render.mjs:83`) drops `endPort`, and the ingress test (`chart-evidence.test.mjs:48-54`) does not pin the list of sources; fix: `assert.deepEqual(rule.ports, [{ protocol: 'TCP', port: 8333 }])` and `only(rule.from, ...)`. (4) AC 3: a CronJob with `suspend: true` passes (`chart-evidence.test.mjs:84-88`); fix: one assertion on `cron.spec.suspend`. (5) `serve()` takes its port by bind and release (`tests/blackbox/mod.rs:143`, `:363`), and nextest runs each test in its own process, so another test can take the port before the child binds it; the chance is small and was not measured; partial fix: after the connect succeeds, fail when the child has exited. Story 2.2 (2026-12-05) applied this partial fix in `serve()`; items (1) to (4) stay open. Story 2.3 (2026-12-05) touched `tests/blackbox/mod.rs` (module list only) and left items (1) to (5) as they were. Story 2.4 (2026-12-06) touched it as well (the module list and a per-server `ARMOURY_FEEDS_DIR`) and left items (1) to (5) as they were.
 - Accepted, no fix: a partition warning limit below one month (`src/health/storage.rs:25-26`) passes `warns_when_less_than_one_month_of_partitions_remains` on the last days of a month, because the query reads `now()` in an application session and the test clock is for a superuser only. A longer limit fails on every date.
+- Progress (Story 3.1, Build, 2026-12-08): `tests/blackbox/mod.rs` gained the agent port address and its readiness wait (ATDD); the five gaps are not in that file's changed lines and stay open.
 
 ## DW-81: Provider APIs are proven against stubs only
 
@@ -856,6 +858,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: low
 - Detail: After an OOM kill or a node loss (not a SIGTERM, which cancels jobs and makes them available again), an `inventory.enumerate` job stays `running`, and its per-connection uniqueness skips every tick until River's rescuer frees it. Story 2.5 set `rescue_after` to 26 min (above the SBOM job's 25 min timeout), down from River's 1 h default; the dev deployment saw the 1 h case. So after a hard kill, discovery for that connection can take about 26 min plus one backoff, more than the 15 min of FR9. A shorter rescue age would rescue SBOM jobs that still run. Settle: per-queue rescue, or shorter SBOM jobs.
 - Progress (Story 2.12 close, 2026-12-08): Story 2.12 removed from the owners. The minute-29 run has no hard kill (each run is a fresh namespace that ends in under 3 min), so it cannot show the delay; the path owner stays.
+- Progress (Story 3.1, Build, 2026-12-08): `main.rs` gained the agent port wiring only; `RESCUE_AFTER` is unchanged, so the path owner stays.
 
 ## DW-94: A listed repository that answers 404 keeps its artifacts present
 
@@ -1099,3 +1102,19 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: high (no `main` move and no `done` on a red `ci-gate`)
 - Detail: `fast`, `cluster` and `codeql` succeeded; `e2e` failed, so `ci-gate` failed. https://github.com/Infantry-Cloud/Armoury/actions/runs/48165010130. Two failures: (1) `web/e2e/a11y.spec.ts:101` (every route, axe, Light and Dark) found one `[aria-busy="true"]` element after 5 s on one route (line 67); 47 other tests passed, and the three specs that DW-112 added ran and passed (`connections`, `home`, `software`). (2) The air-gapped redeploy failed: the `pre-upgrade` migration Job `armoury-migrate` failed (1/1), so the air-gap spec did not run; `ci:e2e` deleted the namespace, so the Job log is lost. Neither failure follows from the pushed code: the push changed no migration, no umbrella template and not the `migrate` path of `main.rs`; the only control-plane template change adds `ARMOURY_SBOM_TIMEOUT`, which the chart leaves unset. The likely cause is CPU load: the CI Pods ran on `prod-microcloud-k8s-worker-4`, where the scale-anchor run of DW-111 used about 3 CPUs at the time, with the Okteto Resource Manager in Manual mode. (1) matches DW-102 (a first page load over 5 s). Settle: the next `develop` push runs CI again, after the scale-anchor run ends (about 03:30Z on 2026-12-09) and its namespace is deleted. If (2) fails again, read the Job log before `ci:e2e` deletes the namespace (for example a `kubectl logs job/armoury-migrate` step in its failure path), and fix the cause; never mark a story `done` on this red result.
 
+
+## DW-118: A lost enrolment answer spends the token, and the agent port does not drain at shutdown
+
+- Status: open
+- Owner: Story 3.3 (reconnect rules)
+- Source: Story 3.1, Build review (2026-12-08)
+- Severity: medium
+- Detail: `Gateway::enrol` (`control-plane/src/agentgw/enrol.rs`) commits the token use, the new generation and the certificate before it answers. When the answer does not reach the agent (a control-plane rollout, a reset, the agent's 30 s timeout), the agent tries again with a new key, gets `TOKEN_USED` and stops (`agent/src/identity/mod.rs` `enrol_until_done`); on an enrolment again, the earlier certificate is already refused. An admin then issues a new token. The REST server drains its connections at shutdown (`main.rs`), but the agent port is a bare `tokio::spawn` (`AgentPort::serve`). Options: drain the agent port on the shutdown signal; let the same token and the same CSR public key repeat for a short window; or show the lost answer in the agent's log. Settle with Story 3.3, which owns how the agent reconnects.
+
+## DW-119: `enumeration::a_stopped_enumeration_resumes_at_its_cursor` failed once under load
+
+- Status: open
+- Owner: `control-plane/tests/enumeration.rs`
+- Source: Story 3.1, Build verification (2026-12-08)
+- Severity: low
+- Detail: One full `mise run check:test-db` (148 of 149, 753 s, 24 slow tests) failed this test after 98 s with "connection … is not failing" (the connection was still `pending`). The run before it (on the tree before the review patches) and the run after it on the same tree passed 149 of 149; Story 3.1 changes nothing in enumeration. The likely cause is the wait of the test under the load of more served tests (Story 3.1 adds three files). Settle: run the `enumeration` binary in a loop under a full `check:test-db` and lengthen the wait, or poll on the job state, if it fails again.

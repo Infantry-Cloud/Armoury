@@ -113,13 +113,15 @@ impl Gateway {
         )))
     }
 
-    /// Revokes the cluster `id`; a revoked cluster stays as it is.
+    /// Revokes the cluster `id`; a revoked cluster keeps its revocation and loses an unused token.
     async fn revoke(&self, id: Uuid, actor: &str) -> Result<Option<models::Cluster>, Error> {
         let mut transaction = self.pool.begin().await?;
         let Some(cluster) = store::lock(&mut transaction, id).await? else {
             return Ok(None);
         };
         let revoked = if cluster.state == "revoked" {
+            // A token issued after the revocation is withdrawn; the revocation itself stays as it was.
+            store::remove_unused_tokens(&mut transaction, cluster.id).await?;
             cluster
         } else {
             store::revoke(&mut transaction, &cluster, actor).await?

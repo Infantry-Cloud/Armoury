@@ -22,6 +22,8 @@ async fn enrolment_is_the_only_call_without_a_client_certificate(superuser: PgPo
     let plane = Plane::start(&superuser, "nocert", &[]).await?;
     let created = plane.server.create_cluster(&plane.admin, "edge")?;
     let trust = plane.port.trust(&created.token.ca_fingerprint).await?;
+    // NOTE: `agent/src/identity/client.rs` SERVER_NAME verifies this name; change both together.
+    assert_eq!(trust.server_name, "agents.armoury.internal");
     let key = AgentKey::generate()?;
 
     // A renewal without a client certificate is refused on that route.
@@ -101,18 +103,29 @@ async fn a_revoked_or_invalid_client_certificate_is_refused(superuser: PgPool) -
     assert_eq!(cluster, first.id, "the cluster keeps its ID");
     assert!(
         generation > first.certificate.cluster()?.1,
-        "the generation rises: {generation}"
+        "the generation rises"
     );
     let answer = renew(first.identity()).await?;
     assert!(
         answer.is_refusal(),
         "a certificate of an earlier generation: {answer:?}"
     );
-    renew(second.identity()).await?.identity()?;
+    // A connection held open across the revocation gets the refusal on its next request.
+    let open = plane.port.connection(&first.trust, second.identity())?;
+    plane
+        .port
+        .renew_on(&open, &first.trust, &csr)
+        .await?
+        .identity()?;
 
     // A revocation refuses the next connection of the current certificate.
     let response = plane.server.revoke_cluster(&plane.admin, &first.id)?;
     assert_eq!(response.status, 200, "{}", response.body);
+    let answer = plane.port.renew_on(&open, &first.trust, &csr).await?;
+    answer.assert_code(
+        "CERTIFICATE_REFUSED",
+        "the open connection of a revoked cluster",
+    );
     for (what, identity) in [
         ("current", second.identity()),
         ("earlier", first.identity()),

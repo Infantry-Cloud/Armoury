@@ -11,7 +11,7 @@ use agent_proto::v1::{
 };
 use prost::Message;
 use rustls::{
-    ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme,
+    CertificateError, ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme,
     client::{
         WebPkiServerVerifier,
         danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
@@ -121,19 +121,23 @@ async fn post(
         .await;
     let response = match sent {
         Ok(response) => response,
-        Err(_) if verifier.refused.load(Ordering::SeqCst) => return Err(Error::WrongServer),
+        Err(_) if verifier.is_wrong_server() => return Err(Error::WrongServer),
         Err(error) => return Err(error.into()),
     };
-    let status = response.status();
-    let body = response.bytes().await?;
-    if status.is_success() {
-        return Ok(Outcome::Issued(IdentityResponse::decode(body.as_ref())?));
+    let status = response.status().as_u16();
+    outcome(status, &response.bytes().await?)
+}
+
+/// A certificate, a refusal that another try repeats, or an error (5xx, no code) to try again.
+pub fn outcome(status: u16, body: &[u8]) -> Result<Outcome, Error> {
+    if (200..300).contains(&status) {
+        return Ok(Outcome::Issued(IdentityResponse::decode(body)?));
     }
-    let code = IdentityError::decode(body.as_ref())
+    let code = IdentityError::decode(body)
         .map(|error| error.code())
         .unwrap_or_default();
-    if status.is_server_error() || code == IdentityErrorCode::Unspecified {
-        return Err(Error::Status(status.as_u16()));
+    if status >= 500 || code == IdentityErrorCode::Unspecified {
+        return Err(Error::Status(status));
     }
     Ok(Outcome::Refused(code))
 }
@@ -149,8 +153,8 @@ pub fn spki_sha256(certificate: &[u8]) -> Option<[u8; 32]> {
 pub struct Gateway {
     anchor: Anchor,
     provider: Arc<CryptoProvider>,
-    /// Set when the server's chain failed the check, so the caller reports a wrong server.
-    refused: AtomicBool,
+    /// Set when the server's chain is not from the anchor or not for the name; not for a clock error.
+    wrong_server: AtomicBool,
 }
 
 impl Gateway {
@@ -158,8 +162,13 @@ impl Gateway {
         Self {
             anchor,
             provider: provider(),
-            refused: AtomicBool::new(false),
+            wrong_server: AtomicBool::new(false),
         }
+    }
+
+    /// True after a chain from another CA or for another name; a final refusal of the token.
+    pub fn is_wrong_server(&self) -> bool {
+        self.wrong_server.load(Ordering::SeqCst)
     }
 
     fn check(
@@ -199,8 +208,16 @@ impl ServerCertVerifier for Gateway {
         now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
         let checked = self.check(end_entity, intermediates, now);
-        if checked.is_err() {
-            self.refused.store(true, Ordering::SeqCst);
+        // A validity error (a clock behind or ahead) is tried again; only issuer or name are final.
+        if matches!(
+            checked,
+            Err(rustls::Error::InvalidCertificate(
+                CertificateError::UnknownIssuer
+                    | CertificateError::NotValidForName
+                    | CertificateError::NotValidForNameContext { .. }
+            ))
+        ) {
+            self.wrong_server.store(true, Ordering::SeqCst);
         }
         checked
     }

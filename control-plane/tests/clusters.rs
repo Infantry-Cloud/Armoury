@@ -139,6 +139,8 @@ async fn a_revoked_cluster_is_refused_and_keeps_its_row(superuser: PgPool) -> Te
     let unknown = server.revoke_cluster(admin, "00000000-0000-7000-8000-000000000000")?;
     assert_eq!(unknown.status, 404, "{}", unknown.body);
 
+    // A token from before the revocation must not undo it.
+    let early = server.new_token(admin, &agent.id)?;
     let before = jiff::Timestamp::now().as_second();
     let response = server.revoke_cluster(admin, &agent.id)?;
     assert_eq!(response.status, 200, "{}", response.body);
@@ -173,6 +175,24 @@ async fn a_revoked_cluster_is_refused_and_keeps_its_row(superuser: PgPool) -> Te
         count(&mut sql, versions, &agent.id).await? >= 2,
         "pending and enrolled are in history"
     );
+    let key = AgentKey::generate()?;
+    plane
+        .port
+        .enrol(&agent.trust, &early.token.text, &key.csr()?)
+        .await?
+        .assert_code("TOKEN_INVALID", "a token from before the revocation");
+
+    // A second revocation keeps the first time and withdraws a token issued since.
+    let late = server.new_token(admin, &agent.id)?;
+    let response = server.revoke_cluster(admin, &agent.id)?;
+    assert_eq!(response.status, 200, "{}", response.body);
+    assert_eq!(response.json()?["revoked_at"], revoked["revoked_at"]);
+    plane
+        .port
+        .enrol(&agent.trust, &late.token.text, &key.csr()?)
+        .await?
+        .assert_code("TOKEN_INVALID", "a token withdrawn by a second revocation");
+    assert_eq!(server.cluster(admin, &agent.id)?["state"], "revoked");
 
     // The admin enrols the same cluster again: it keeps its ID, and the old certificate stays refused.
     let again = plane.enrol(&server.new_token(admin, &agent.id)?).await?;
@@ -280,5 +300,11 @@ async fn each_enrollment_renewal_and_revocation_has_one_entry(superuser: PgPool)
             .map(String::as_str),
         Some(events[0])
     );
+
+    // A second revocation adds no entry.
+    let entries = ledger_types(&mut sql, &created.id).await?.len();
+    let response = server.revoke_cluster(admin, &created.id)?;
+    assert_eq!(response.status, 200, "{}", response.body);
+    assert_eq!(ledger_types(&mut sql, &created.id).await?.len(), entries);
     Ok(())
 }

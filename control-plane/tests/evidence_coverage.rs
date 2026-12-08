@@ -252,19 +252,22 @@ async fn no_cluster_secret_reaches_ledger_or_history(superuser: PgPool) -> TestR
     )
     .await?;
     assert_eq!(history, [CLUSTERS_HISTORY], "the search reads it");
-    let entries: Vec<String> = query_scalar("SELECT entry_type FROM evidence.ledger ORDER BY seq")
+    // Each cluster entry holds these keys only, so no secret joins a payload unnoticed.
+    let certificate = "certificate_sha256,generation,id,not_after";
+    for (entry_type, keys) in [
+        ("cluster.enrollment_created", "expires_at,id,name"),
+        ("cluster.enrolled", certificate),
+        ("cluster.certificate_renewed", certificate),
+        ("cluster.revoked", "generation,id,name,revoked_at"),
+    ] {
+        let found: Vec<String> = query_scalar(
+            "SELECT DISTINCT string_agg(key, ',' ORDER BY key) FROM evidence.ledger, \
+             jsonb_object_keys(payload) AS key WHERE entry_type = $1 GROUP BY seq",
+        )
+        .bind(entry_type)
         .fetch_all(&mut sql)
         .await?;
-    for entry_type in [
-        "cluster.enrollment_created",
-        "cluster.enrolled",
-        "cluster.certificate_renewed",
-        "cluster.revoked",
-    ] {
-        assert!(
-            entries.iter().any(|entry| entry == entry_type),
-            "{entry_type} in {entries:?}"
-        );
+        assert_eq!(found, [keys], "{entry_type}");
     }
     // A used token and an unused one: neither the random part nor its hash is evidence.
     let mut secrets = Vec::new();

@@ -140,8 +140,9 @@ agent opens every connection; the control plane never connects to an agent.
   restart keeps the identity. Its namespaced Role allows `create` on Secrets and `get` and `update`
   on that one Secret only. `helm uninstall` keeps it; delete it to enrol again from the start.
 - **Renewal and revocation.** The agent renews its certificate at half its lifetime. An admin can
-  revoke a cluster, or issue a new token for it (also after a revocation): every earlier certificate
-  of that cluster is then refused at once, and the cluster keeps its ID and its history. When a
+  revoke a cluster: its certificates are then refused at once. An admin can also issue a new token
+  for it (also after a revocation): when an agent enrols with that token, every earlier certificate
+  of that cluster is refused, and the cluster keeps its ID and its history. When a
   certificate has expired, the admin issues a new token and the agent is upgraded with it.
 - **Proxies.** A proxy that tunnels (`CONNECT`) carries the mutual TLS. A proxy that opens TLS (TLS
   inspection) cannot: exempt the agent port from TLS inspection.

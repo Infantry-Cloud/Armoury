@@ -21,16 +21,17 @@ test('agent gets the control-plane address as a value and the token from a Secre
 		env.filter(([, value]) => value === ADDRESS),
 		'agent variable with the control-plane address'
 	);
-	assert.match(name, /^ARMOURY_/);
+	assert.equal(name, 'ARMOURY_CONTROL_PLANE_ADDRESS', 'the name that agent/src/identity reads');
 
 	const holder = only(
 		ofKind(docs, 'Secret').filter((secret) => secretValues(secret).includes(TOKEN)),
 		'Secret with the enrollment token'
 	);
-	only(
+	const [tokenName] = only(
 		env.filter(([, value]) => value === `secret:${holder.metadata.name}`),
 		'agent variable from the token Secret'
 	);
+	assert.equal(tokenName, 'ARMOURY_ENROLLMENT_TOKEN', 'the name that agent/src/identity reads');
 	// The token is in that Secret only: not in the Pod template, a ConfigMap or an annotation.
 	const others = docs.filter((doc) => doc !== holder).filter((doc) => JSON.stringify(doc).includes(TOKEN));
 	assert.deepEqual(
@@ -70,6 +71,7 @@ test('agent may write one Secret of its own, in its namespace only', () => {
 	assert.deepEqual([...verbs].filter((verb) => !['get', 'create', 'update', 'patch'].includes(verb)), [], 'no list, watch or delete');
 	assert.ok(verbs.has('get') && (verbs.has('update') || verbs.has('patch')), 'the agent reads and writes its identity');
 	const identity = only([...named], 'identity Secret name');
+	assert.equal(environment(docs, agentContainer(docs)).get('ARMOURY_IDENTITY_SECRET'), identity, 'the agent stores its identity in the Secret that its Role names');
 	// With both in one namespace, the agent must not reach the master key or a database password.
 	for (const workload of [controlPlane(docs), migrationJob(docs)]) {
 		assert.ok(!secretNames(podSpec(workload)).has(identity), `${identity} is not a Secret of ${workload.kind} ${workload.metadata.name}`);
@@ -85,6 +87,13 @@ test('agent may write one Secret of its own, in its namespace only', () => {
 		);
 	}
 	assert.equal(agentContainer(docs).securityContext.readOnlyRootFilesystem, true, 'the identity is in the Secret, not on disk');
+});
+
+test('a new enrollment token rolls the agent Pod, so the agent reads it', () => {
+	const annotations = (token) => agent(render('--set', `agent.controlPlane.address=${ADDRESS}`, '--set', `agent.enrollment.token=${token}`).docs).spec.template.metadata.annotations ?? {};
+	const first = annotations(TOKEN);
+	assert.notDeepEqual(annotations(TOKEN.replace('A.', 'C.')), first);
+	assert.deepEqual(annotations(TOKEN), first, 'the same token keeps the Pod');
 });
 
 test('control plane gets the agent listener address and the lifetimes', () => {

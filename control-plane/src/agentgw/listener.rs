@@ -8,7 +8,10 @@ use std::{
 };
 
 use axum::{Extension, Router};
-use hyper_util::{rt::TokioIo, service::TowerToHyperService};
+use hyper_util::{
+    rt::{TokioIo, TokioTimer},
+    service::TowerToHyperService,
+};
 use rustls::{
     RootCertStore, ServerConfig,
     crypto::CryptoProvider,
@@ -28,8 +31,12 @@ use super::{
 
 /// A client that does not finish its handshake in this time is dropped.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
+/// A connection needs no certificate, so one that sends no request headers in this time is dropped.
+const HEADER_TIMEOUT: Duration = Duration::from_secs(30);
 /// How long the port waits before it tries to open the CA again (the database may be starting).
 const AUTHORITY_RETRY: Duration = Duration::from_secs(5);
+/// A failed accept (for example no file descriptors left) waits this long, so the loop never spins.
+const ACCEPT_RETRY: Duration = Duration::from_millis(500);
 
 /// The bound agent port; it accepts once the CA is open.
 #[derive(Debug)]
@@ -80,7 +87,10 @@ impl AgentPort {
                         routes,
                     ));
                 }
-                Err(error) => tracing::warn!(%error, "accepting an agent connection failed"),
+                Err(error) => {
+                    tracing::warn!(%error, "accepting an agent connection failed");
+                    tokio::time::sleep(ACCEPT_RETRY).await;
+                }
             }
         }
     }
@@ -115,6 +125,8 @@ async fn connection(
     };
     let service = TowerToHyperService::new(routes.layer(Extension(peer)));
     let served = hyper::server::conn::http1::Builder::new()
+        .timer(TokioTimer::new())
+        .header_read_timeout(HEADER_TIMEOUT)
         .serve_connection(TokioIo::new(tls), service)
         .await;
     if let Err(error) = served {
@@ -191,8 +203,27 @@ fn issue(
     provider: &CryptoProvider,
 ) -> Result<(Arc<CertifiedKey>, i64), Error> {
     let (issued, key) = authority.issue_server()?;
-    let due = issued.not_after - i64::try_from(SERVER_LIFETIME.as_secs() / 2).unwrap_or(0);
+    let due = reissue_at(issued.not_after);
     let chain = vec![CertificateDer::from(issued.der), authority.ca_der().clone()];
     let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key));
     Ok((Arc::new(CertifiedKey::from_der(chain, key, provider)?), due))
+}
+
+/// When the server certificate is issued again: at half its lifetime, in Unix seconds.
+fn reissue_at(not_after: i64) -> i64 {
+    not_after - i64::try_from(SERVER_LIFETIME.as_secs() / 2).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_server_certificate_is_issued_again_at_half_its_lifetime() {
+        let not_after = 1_000_000_000;
+        let half = i64::try_from(SERVER_LIFETIME.as_secs() / 2).unwrap_or(0);
+        assert!(half > 0);
+        assert_eq!(reissue_at(not_after), not_after - half);
+        assert!(reissue_at(not_after) < not_after);
+    }
 }

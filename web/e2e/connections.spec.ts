@@ -1,5 +1,6 @@
 // Story 2.2 (AC 1, AC 2): in Settings → Connections an admin tests a registry that does not answer;
 // the form names the failure, Save stores nothing, and no credential reaches the page.
+// Story 3.1 (AC 3, AC 5): the admin adds a cluster, sees its token one time and revokes it.
 // NOTE: it signs in once per run; the address limit allows 20 attempts in 15 minutes.
 import { expect, test } from '@playwright/test';
 import { SESSION_COOKIE as COOKIE, bootstrapAdmin } from './cluster';
@@ -11,7 +12,7 @@ const CONNECTIONS = '/api/v1/connections';
 // `.invalid` never resolves (RFC 2606), so the test fails the same way with or without egress.
 const UNREACHABLE = 'https://registry.invalid';
 
-test('an admin tests an unreachable registry and nothing is saved', async ({
+test('an admin tests an unreachable registry, then adds and revokes a cluster', async ({
 	browser,
 	baseURL,
 	request
@@ -63,6 +64,27 @@ test('an admin tests an unreachable registry and nothing is saved', async ({
 		);
 		const host = new URL(UNREACHABLE).host;
 		expect(urls.some((saved) => new URL(saved).host === host)).toBe(false);
+
+		// NOTE: a cluster row is never deleted, so each run adds one with its own name.
+		const cluster = `e2e-${Date.now()}`;
+		await page.getByRole('button', { name: 'Add a cluster' }).click();
+		await page.getByLabel('Cluster name').fill(cluster);
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
+		await expect(page.getByText(`Enrolment token for ${cluster}`)).toBeVisible();
+		await expect(page.locator('code').filter({ hasText: 'armoury-enroll-v1.' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Copy the enrolment token' })).toBeVisible();
+		const row = page.getByRole('listitem', { name: cluster });
+		await expect(row).toContainText('Waiting for its agent to enrol');
+
+		await row.getByRole('button', { name: 'Revoke' }).click();
+		await expect(row).toContainText('Revoke this cluster?');
+		await row.getByRole('button', { name: 'Revoke' }).click();
+		await expect(row).toContainText('Revoked');
+		await expect(page.getByText(`Enrolment token for ${cluster}`)).toHaveCount(0);
+		// The token shows one time: after a reload it is gone.
+		await page.reload();
+		await expect(page.getByRole('listitem', { name: cluster })).toContainText('Revoked');
+		await expect(page.locator('body')).not.toContainText('armoury-enroll-v1.');
 	} finally {
 		await request.delete('/api/v1/sessions/current', { headers });
 		await context.close();

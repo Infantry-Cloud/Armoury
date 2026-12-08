@@ -94,45 +94,68 @@ impl std::fmt::Debug for Identity {
     }
 }
 
+/// What the agent does at its start, from its stored identity and its token setting.
+#[derive(Debug, PartialEq, Eq)]
+enum Start<'t> {
+    /// A token that did not make the stored identity: enrol with it.
+    Enrol(&'t str),
+    /// The stored identity, renewed when due.
+    Keep,
+    /// Nothing to work with until an admin sets a token.
+    Wait,
+}
+
+fn start<'t>(stored: Option<&Identity>, token: Option<&'t str>) -> Start<'t> {
+    let used = stored.and_then(|identity| identity.token_sha256.as_deref());
+    match token {
+        Some(token) if used != Some(token_sha256(token).as_str()) => Start::Enrol(token),
+        _ if stored.is_some() => Start::Keep,
+        _ => Start::Wait,
+    }
+}
+
 /// Keeps the identity current, forever. Returns only when it cannot go on without an admin.
-pub async fn run(settings: Settings, store: Store) -> Result<(), Error> {
+pub async fn run(settings: Settings, store: Store) {
     let Some(address) = settings.address.clone() else {
         tracing::info!(
             variable = ADDRESS,
             "no control-plane address is set (agent.controlPlane.address); the agent waits"
         );
-        return Ok(());
+        return;
     };
-    let stored = store.load().await?;
-    let new_token = settings.token.as_deref().filter(|token| {
-        let used = stored
-            .as_ref()
-            .and_then(|identity| identity.token_sha256.as_deref());
-        used != Some(token_sha256(token).as_str())
-    });
-    let mut identity = match (stored, new_token) {
-        (_, Some(token)) => {
-            let Some(identity) = enrol_until_done(&address, token).await else {
-                return Ok(());
-            };
-            store.save(&identity).await?;
-            identity
-        }
-        (Some(identity), None) => identity,
-        (None, None) => {
+    let stored = load_until_done(&store).await;
+    let mut identity = match (start(stored.as_ref(), settings.token.as_deref()), stored) {
+        (Start::Enrol(token), stored) => match (enrol_until_done(&address, token).await, stored) {
+            (Some(identity), _) => {
+                // The token is consumed now, so a failed save must not lose the identity.
+                save_until_done(&store, &identity).await;
+                identity
+            }
+            // A refused new token leaves a working identity in use; renewal shows if it is revoked.
+            (None, Some(identity)) => {
+                tracing::info!("the agent keeps its stored identity");
+                identity
+            }
+            (None, None) => return,
+        },
+        (Start::Keep, Some(identity)) => identity,
+        (Start::Keep | Start::Wait, _) => {
             tracing::info!(
                 variable = TOKEN,
                 "no identity and no enrollment token (agent.enrollment.token); the agent waits"
             );
-            return Ok(());
+            return;
         }
     };
     loop {
-        let wait = renewal_due(&identity.certificate_der, now()).unwrap_or_default();
+        // The floor stops a hot loop when the agent's clock runs ahead of the control plane's.
+        let wait = renewal_due(&identity.certificate_der, now())
+            .unwrap_or_default()
+            .max(FIRST_RETRY);
         tracing::info!(renew_in_s = wait.as_secs(), "agent identity ready");
         tokio::time::sleep(wait).await;
         let Some(renewed) = renew_until_done(&address, &identity).await else {
-            return Ok(());
+            return;
         };
         save_until_done(&store, &renewed).await;
         identity = renewed;
@@ -230,8 +253,24 @@ async fn renew_until_done(address: &str, identity: &Identity) -> Option<Identity
             Err(error) => {
                 failures += 1;
                 let wait = backoff(failures);
-                // NOTE: a revoked cluster's connection ends at the handshake, so it shows here too.
-                tracing::warn!(%error, retry_in_s = wait.as_secs(), "renewal failed; the old certificate works until it expires");
+                // NOTE: the port ends a revoked, replaced or expired certificate's handshake, so it shows here.
+                tracing::warn!(%error, retry_in_s = wait.as_secs(), "renewal failed: the control plane is unreachable or refused this certificate (revoked, enrolled again or expired); trying again");
+                tokio::time::sleep(wait).await;
+            }
+        }
+    }
+}
+
+/// Reads the stored identity; a failed read (the API, or a Role not bound yet) is tried again.
+async fn load_until_done(store: &Store) -> Option<Identity> {
+    let mut failures = 0;
+    loop {
+        match store.load().await {
+            Ok(stored) => return stored,
+            Err(error) => {
+                failures += 1;
+                let wait = backoff(failures);
+                tracing::warn!(%error, retry_in_s = wait.as_secs(), "reading the identity failed; trying again");
                 tokio::time::sleep(wait).await;
             }
         }

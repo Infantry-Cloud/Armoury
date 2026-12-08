@@ -1,4 +1,5 @@
-//! Unit tests of the agent identity: the renewal time and the server check before the token is sent.
+//! Unit tests of the agent identity: the start decision, the answers, the renewal time and the
+//! server check before the token is sent.
 
 use rcgen::{
     BasicConstraints, CertificateParams, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair, SanType,
@@ -8,8 +9,11 @@ use rustls::{
     pki_types::{CertificateDer, ServerName, UnixTime},
 };
 
+use agent_proto::v1::{IdentityError, IdentityResponse};
+use prost::Message;
+
 use super::{
-    client::{Anchor, Gateway, SERVER_NAME, spki_sha256},
+    client::{Anchor, Gateway, Outcome, SERVER_NAME, outcome, spki_sha256},
     *,
 };
 
@@ -112,6 +116,91 @@ fn retries_back_off_to_one_hour() {
     assert_eq!(backoff(1), Duration::from_secs(60));
     assert_eq!(backoff(2), Duration::from_secs(120));
     assert_eq!(backoff(20), Duration::from_secs(3600));
+}
+
+#[test]
+fn the_start_enrols_only_with_a_token_that_did_not_make_the_stored_identity() {
+    let stored = |token: Option<&str>| Identity {
+        key_der: Vec::new(),
+        certificate_der: Vec::new(),
+        ca_der: Vec::new(),
+        token_sha256: token.map(token_sha256),
+    };
+    let made = stored(Some("first"));
+    assert_eq!(start(None, None), Start::Wait);
+    assert_eq!(start(None, Some("first")), Start::Enrol("first"));
+    assert_eq!(start(Some(&made), None), Start::Keep);
+    assert_eq!(
+        start(Some(&made), Some("first")),
+        Start::Keep,
+        "the same token is spent"
+    );
+    assert_eq!(start(Some(&made), Some("second")), Start::Enrol("second"));
+    assert_eq!(
+        start(Some(&stored(None)), Some("first")),
+        Start::Enrol("first")
+    );
+}
+
+#[test]
+fn a_refusal_is_final_and_a_server_error_is_tried_again() {
+    let refusal = |code: IdentityErrorCode| {
+        IdentityError {
+            code: code.into(),
+            ..Default::default()
+        }
+        .encode_to_vec()
+    };
+    let issued = IdentityResponse {
+        not_after: 42,
+        ..Default::default()
+    };
+    assert!(matches!(
+        outcome(200, &issued.encode_to_vec()),
+        Ok(Outcome::Issued(identity)) if identity.not_after == 42
+    ));
+    assert!(matches!(
+        outcome(403, &refusal(IdentityErrorCode::TokenUsed)),
+        Ok(Outcome::Refused(IdentityErrorCode::TokenUsed))
+    ));
+    assert!(matches!(
+        outcome(401, &refusal(IdentityErrorCode::CertificateRequired)),
+        Ok(Outcome::Refused(IdentityErrorCode::CertificateRequired))
+    ));
+    assert!(matches!(
+        outcome(500, &refusal(IdentityErrorCode::TokenUsed)),
+        Err(Error::Status(500))
+    ));
+    assert!(
+        matches!(outcome(404, b""), Err(Error::Status(404))),
+        "a 4xx without a code"
+    );
+}
+
+#[test]
+fn only_another_ca_or_name_is_a_wrong_server() -> TestResult {
+    let (ca, leaf) = chain(SERVER_NAME)?;
+    let (other_ca, other_leaf) = chain(SERVER_NAME)?;
+    let fingerprint = spki_sha256(&ca).ok_or("no fingerprint")?;
+    let check = |ca: &[u8], leaf: &[u8], at: UnixTime| {
+        let gateway = Gateway::new(Anchor::Fingerprint(fingerprint));
+        let presented = [CertificateDer::from(ca.to_vec())];
+        let name = ServerName::try_from(SERVER_NAME).map_err(|error| error.to_string());
+        let leaf = CertificateDer::from(leaf.to_vec());
+        name.map(|name| {
+            let verified = gateway.verify_server_cert(&leaf, &presented, &name, &[], at);
+            (verified.is_ok(), gateway.is_wrong_server())
+        })
+    };
+    assert_eq!(check(&ca, &leaf, UnixTime::now())?, (true, false));
+    assert_eq!(
+        check(&other_ca, &other_leaf, UnixTime::now())?,
+        (false, true)
+    );
+    // A clock far behind the certificate: refused, but tried again later.
+    let long_ago = UnixTime::since_unix_epoch(Duration::from_secs(1_000));
+    assert_eq!(check(&ca, &leaf, long_ago)?, (false, false));
+    Ok(())
 }
 
 fn time_at(seconds: i64) -> Result<time::OffsetDateTime, Box<dyn std::error::Error>> {
