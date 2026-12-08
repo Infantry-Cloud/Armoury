@@ -81,6 +81,30 @@ describe('with issues that need attention', () => {
 		expect(list).toMatch(/<a href="\/issues"[^>]*data-more[^>]*>\s*2 more need attention/);
 	});
 
+	test('an exploited issue says "Actively exploited" in its row; a licence issue reads "Licences" with no severity marker', () => {
+		const licence = issue('l', {
+			group: 'licence',
+			vulnerability_id: 'GPL-3.0-only',
+			package: { name: 'readline', version: '8.2', type: 'deb' },
+			places: 2
+		});
+		const items = [issue('k', { kev: true }), licence, issue('q')];
+		const found = rows(
+			section(view(checked, admin, Home, { ...LIST, items }, 'q'), 'data-needs-attention')
+		);
+		expect(found.map(text)).toEqual([
+			'pkg-k 2.17.0 Critical · Actively exploited · payments-api 3.4.1 3 places',
+			'readline 8.2 Licences · payments-api 3.4.1 2 places',
+			'pkg-q 2.17.0 Critical · payments-api 3.4.1 3 places'
+		]);
+		expect(found[0]).toMatch(
+			/<span class="[^"]*\btext-clay\b[^"]*">[\s\S]*?lucide-activity[\s\S]*?Actively exploited<\/span>/
+		);
+		expect(found[1]).not.toMatch(/data-severity|Actively exploited/);
+		expect(found[2]).toContain('data-severity="critical"');
+		expect(found[2]).not.toMatch(/Actively exploited|lucide-activity/);
+	});
+
 	test('the first row is selected without ?issue= and with an unknown one; ?issue= selects its row', () => {
 		const selectedRow = (issue: string | null) =>
 			rows(view(checked, admin, Home, LIST, issue)).findIndex((row) =>

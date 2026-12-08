@@ -1,0 +1,160 @@
+// Story 2.11 (AC 1, AC 2): the Software detail by type and source, Last checked, the mono fingerprint, no freshness strip, and the Issues, Packages and Audit trail tabs with rows.
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { text } from '$lib/design/rendered';
+import type { AuditEntryList, FindingList, PackageList } from '$lib/software/software';
+import { AS_OF, answer, auditor, section } from '../home-fixtures';
+import { DETAIL, GHCR, ISSUES, TRAIL, softwareView } from './software-fixtures';
+
+// Ages count from when the detail was read, so the clock stands at the fixtures' noon.
+beforeAll(() => {
+	vi.useFakeTimers({ toFake: ['Date'], now: Date.parse(AS_OF) });
+});
+afterAll(() => {
+	vi.useRealTimers();
+});
+
+const HOW = 'How we know: Syft v1.57.2 · Grype DB v6.1.10 (5 Dec)';
+const THREE_ISSUES: FindingList = {
+	items: [
+		ISSUES.items[0],
+		{
+			...ISSUES.items[0],
+			id: 'i2',
+			vulnerability_id: 'CVE-2024-0727',
+			package: { name: 'openssl', version: '3.0.13', type: 'apk' },
+			group: 'high',
+			triage_status: 'accepted'
+		},
+		{
+			...ISSUES.items[0],
+			id: 'i3',
+			vulnerability_id: 'GPL-3.0-only',
+			package: { name: 'readline', version: '8.2', type: 'deb' },
+			group: 'licence'
+		}
+	],
+	page: { ...ISSUES.page, total: 3 }
+};
+const PACKAGES: PackageList = {
+	items: [
+		{
+			name: 'log4j-core',
+			version: '2.14.1',
+			type: 'java-archive',
+			purl: 'pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1'
+		},
+		{ name: 'musl', version: '1.2.4-r2', type: 'apk' }
+	],
+	page: { total: 2 }
+};
+const THREE_ENTRIES: AuditEntryList = {
+	items: [
+		...TRAIL.items,
+		{
+			id: 't3',
+			recorded_at: '2026-12-07T09:00:00Z',
+			entry_type: 'sbom.generated',
+			actor: 'armoury',
+			tool_versions: { syft: '1.57.2' }
+		}
+	],
+	page: { total: 3 }
+};
+
+const info = (html: string) => section(html, 'data-software-info').split('</section>')[0];
+/** The open tab: what follows the tab bar, up to its pager; and the pager's words. */
+function openTab(tab: string, list: unknown, of = DETAIL) {
+	const detail = section(
+		softwareView(auditor, { tab, detail: of, parts: { [tab]: list } }),
+		'data-software-detail'
+	);
+	const bar = detail.slice(0, detail.indexOf('</nav>'));
+	const rest = detail.slice(bar.length);
+	const pager = rest.indexOf('data-pager');
+	return {
+		current: [...bar.matchAll(/<a [^>]*aria-current="page"[^>]*>([\s\S]*?)<\/a>/g)].map((link) =>
+			text(link[1])
+		),
+		html: rest.slice(0, rest.lastIndexOf('<', pager)),
+		pager: text(section(rest, 'data-pager').split('</nav>')[0])
+	};
+}
+
+test.each([
+	['package', 'npm', 'registry.npmjs.org', 'Type Package Source Package feed · npm'],
+	['package', 'maven', 'repo1.maven.org', 'Type Package Source Package feed · maven'],
+	['oci_artifact', 'registry', 'ghcr.io', 'Type OCI content Source Registry · ghcr.io'],
+	[
+		'filesystem',
+		'registry',
+		'files.acme.internal',
+		'Type Filesystem Source Registry · files.acme.internal'
+	]
+] as const)('Info names a %s from a %s connection in words', (type, kind, host, words) => {
+	const detail = { ...DETAIL, type, source: { kind, host, connection_id: GHCR } };
+	const cell = text(info(softwareView(auditor, { detail })));
+	expect(cell).toContain(`Signed Not checked yet ${words}`);
+	expect(cell.endsWith(words)).toBe(true);
+});
+
+describe('Overview', () => {
+	test('Last checked reads its age with how we know under it, and "Not yet" before a check', () => {
+		const cell = text(info(softwareView(auditor)));
+		expect(cell).toContain(`Built 8 days ago Last checked 5 min ago ${HOW} Data quality`);
+		const never = { ...DETAIL, last_checked_at: undefined };
+		expect(text(info(softwareView(auditor, { detail: never })))).toContain(
+			`Last checked Not yet ${HOW} Data quality`
+		);
+	});
+
+	test('the fingerprint is in the mono face', () => {
+		const value = info(softwareView(auditor)).match(/<span class="([^"]*)">sha256:a{64}<\/span>/);
+		expect(value?.[1].split(' ')).toContain('font-mono');
+	});
+
+	test('no freshness strip, even with feed dates: how we know stands once, inline in Info', () => {
+		const dated = { ...DETAIL.provenance, freshness: answer().provenance.freshness };
+		const body = softwareView(auditor, { detail: { ...DETAIL, provenance: dated } });
+		const detail = section(body, 'data-software-detail');
+		expect(detail).not.toContain('data-freshness');
+		expect(detail.match(/data-how-we-know/g)).toHaveLength(1);
+		expect(text(section(info(body), 'data-how-we-know').split('</span>')[0])).toBe(HOW);
+	});
+});
+
+describe('the tabs with rows', () => {
+	test('Issues: package and version, severity or Licences, the ID in mono and the review status', () => {
+		const tab = openTab('issues', THREE_ISSUES, { ...DETAIL, issues: 3 });
+		expect(tab.current).toEqual(['Issues 3']);
+		expect(text(tab.html)).toBe(
+			'log4j-core 2.14.1 Critical · CVE-2021-44228 Not reviewed yet ' +
+				'openssl 3.0.13 High · CVE-2024-0727 Risk accepted ' +
+				'readline 8.2 Licences · GPL-3.0-only Not reviewed yet'
+		);
+		expect(tab.html.match(/data-status-chip/g)).toHaveLength(3);
+		expect(tab.html).toMatch(/<span class="font-mono[^"]*">CVE-2024-0727<\/span>/);
+		expect(tab.pager).toBe('1–3 of 3 · page 1 of 1');
+	});
+
+	test('Packages: name and version, then the type and the purl when the SBOM has one', () => {
+		const tab = openTab('packages', PACKAGES);
+		expect(tab.current).toEqual(['Packages 214']);
+		expect(text(tab.html)).toBe(
+			'log4j-core 2.14.1 java-archive · pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1 ' +
+				'musl 1.2.4-r2 apk'
+		);
+		expect(tab.pager).toBe('1–2 of 2 · page 1 of 1');
+	});
+
+	test('Audit trail: "Entries are never edited or removed", then what happened, who and when', () => {
+		const tab = openTab('audit-trail', THREE_ENTRIES);
+		expect(tab.current).toEqual(['Audit trail']);
+		expect(text(tab.html)).toBe(
+			'Entries are never edited or removed ' +
+				'Checked for issues armoury · 5 min ago ' +
+				'Check again requested ada · 10 min ago ' +
+				'Packages read armoury · 3 h ago'
+		);
+		expect(tab.pager).toBe('1–3 of 3 · page 1 of 1');
+	});
+});

@@ -201,3 +201,50 @@ test('every answer-bearing operation declares the shared provenance block', () =
 	assert.equal(found.length, 3, found.join('\n'));
 	assert.match(found.join('\n'), /getExposure 200: provenance is not the shared Provenance schema/);
 });
+
+// Story 2.3 AC 1 and Story 2.4 AC 9: Syft and Grype run only in the control plane with one fleet
+// configuration, so no write operation takes an SBOM, a file upload or a scan setting.
+// NOTE: a story that adds an upload (Story 11.2) changes this rule on purpose, with its own guard.
+const PIPELINE_INPUT = /sbom|syft|grype|scan|cyclonedx|spdx/i;
+
+function pipelineInputProblems(spec) {
+	const deref = (node) => {
+		let current = node;
+		while (current?.$ref) current = current.$ref.replace('#/components/', '').split('/').reduce((at, key) => at?.[key], spec.components);
+		return current ?? {};
+	};
+	const names = (schema, depth = 0) => {
+		const node = deref(schema);
+		if (depth > 8) return [];
+		const nested = [node.items, node.additionalProperties, ...(node.allOf ?? []), ...(node.oneOf ?? []), ...(node.anyOf ?? [])].filter((each) => typeof each === 'object' && each !== null);
+		return [...Object.entries(node.properties ?? {}).flatMap(([name, property]) => [name, ...names(property, depth + 1)]), ...nested.flatMap((each) => names(each, depth + 1))];
+	};
+	const problems = [];
+	for (const { path, operation } of entries(spec).filter((entry) => entry.method !== 'get')) {
+		const id = operation.operationId;
+		const content = deref(operation.requestBody).content ?? {};
+		for (const type of Object.keys(content).filter((type) => type !== 'application/json')) problems.push(`${id}: request body ${type}`);
+		const parameters = [...(spec.paths[path].parameters ?? []), ...(operation.parameters ?? [])].map((parameter) => deref(parameter).name);
+		const fields = Object.values(content).flatMap((body) => names(body.schema));
+		for (const name of [...parameters, ...fields].filter((name) => PIPELINE_INPUT.test(name))) problems.push(`${id}: input ${name}`);
+	}
+	return problems;
+}
+
+test('no write operation takes an SBOM, an upload or a scan setting', () => {
+	const spec = contract();
+	assert.deepEqual(pipelineInputProblems(spec), []);
+
+	// The rule fails for a body field, a nested field, a parameter and another content type.
+	const body = (properties) => ({ content: { 'application/json': { schema: { type: 'object', properties } } } });
+	const withCheck = (change) => {
+		const copy = structuredClone(spec);
+		change(copy.paths['/api/v1/artifacts/{id}/checks'].post);
+		return pipelineInputProblems(copy);
+	};
+	assert.deepEqual(withCheck((check) => (check.requestBody = body({ sbom: { type: 'string' } }))), ['checkArtifact: input sbom']);
+	assert.deepEqual(withCheck((check) => (check.requestBody = body({ options: { type: 'object', properties: { grype_config: { type: 'string' } } } }))), ['checkArtifact: input grype_config']);
+	assert.deepEqual(withCheck((check) => (check.parameters = [...(check.parameters ?? []), { name: 'scan_severity', in: 'query' }])), ['checkArtifact: input scan_severity']);
+	assert.deepEqual(withCheck((check) => (check.requestBody = { content: { 'multipart/form-data': { schema: { type: 'object' } } } })), ['checkArtifact: request body multipart/form-data']);
+});
+
