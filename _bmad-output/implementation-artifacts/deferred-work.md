@@ -866,7 +866,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-96: An sdist-only PyPI version without `egg-info` gets an SBOM with no package
 
 - Status: open
-- Owner: Story 2.11 (software list and detail: show an empty SBOM as a gap)
+- Owner: `control-plane/src/inventory/packages/` (`archive::LOCK_FILES`, the `go` below 1.17 caveat) and `control-plane/src/scan/` (a model's scan), the next change that touches them
 - Source: Story 2.6, Build (2026-12-06)
 - Severity: low
 - Detail: Syft 1.57.2 reads a Python sdist's `<name>.egg-info/PKG-INFO` (setuptools) but not the root `PKG-INFO` alone (observed with `dir:` on an unpacked sdist: 0 packages; with `egg-info`: `pkg:pypi/six@1.15.0`). A version published only as an sdist by flit, hatch or poetry therefore gets a `done` SBOM with no package and no finding. Wheels, which PyPI prefers and the connector chooses first, are unaffected. Settle: show a zero-package package SBOM as a coverage gap, or add a caveat.
@@ -874,6 +874,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 2.7, Build, 2026-12-07): the same holds for a `.crate` without `Cargo.lock` (most library crates, for example `time-0.1.43.crate`): 0 packages, caveat `no_lock_file` (`tests/feed_kinds.rs::cargo_versions_are_fetched_checked_and_scanned` asserts it). A Go module zip lists its `go.mod` requirements but not the module's own version.
 - Progress (Story 2.7, Build review, 2026-12-07): two lock-file caveat limits. `go.mod` counts as a lock file (spec), but a module with a `go` directive below 1.17 does not list its indirect requirements, so its SBOM misses them without the `no_lock_file` caveat. `archive::LOCK_FILES` is one list for all ecosystems, so a PyPI sdist built by maturin (a `Cargo.lock` in its root) loses the caveat although its Python requirements are not pinned. Settle with the caveat rule: keep the caveat for `go` below 1.17, and check only the ecosystem's own lock files.
 - Progress (Story 2.11 Build, 2026-12-08): the display part is done: a `done` SBOM with 0 packages shows "No packages found" in its Software row and the gap sentence "We found no packages in it … Its issues are unknown, not absent." in its Issues cell, never "No issues". Still open: the caveat rule (a model's scan, `go` below 1.17, ecosystem lock files); move it at the Story 2.11 close.
+- Progress (Story 2.11 close, 2026-12-08): owner moved from Story 2.11 to the connector and scan code. The display part is done; the caveat rule changes `inventory/packages/` and `scan/`, which no remaining Epic 2 story changes (2.12 and 2.13 prove the pipeline). Low severity, so a path owner is enough.
 
 ## DW-97: npm scope paging over search may miss reordered names
 
@@ -899,11 +900,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-99: A Maven or Go version without a measurable digest is left out with only a warning
 
 - Status: open
-- Owner: Story 2.11 (software list and detail: coverage gaps of a feed)
+- Owner: `control-plane/src/inventory/packages/{maven,go,measure}.rs` (the next change that touches them)
 - Source: Story 2.7, Build (2026-12-07)
 - Severity: low
 - Detail: `inventory/packages/{maven,go}.rs` record a version only with a digest. A Maven version with neither `.jar.sha1` nor `.pom.sha1`, a Go version whose zip answers 404 or 410, and versions not measured within the 60 s budget per package and run (`packages/measure.rs::BUDGET`; they come in the next run) are absent with a `warn` or `info` log line, not a coverage gap. Known versions keep their recorded digest (spec Decisions), so a Maven version whose `.sha1` changes after it was recorded keeps the old digest, and its next SBOM attempt fails `not_found` ("no longer has ... with this checksum") until the artifact is removed. Settle: count the left-out versions per connection and show them with the feed's status, and re-measure a known version whose SBOM fails `not_found`.
 - Progress (Story 2.7, Build review, 2026-12-07): a started measurement now finishes (bounded by the download timeout), so one slow zip no longer blocks its package; a Maven `.sha1` that holds no SHA-1 and a Go zip over the 1 GiB limit now leave out the version (`warn`), not the package. More left-out cases with no coverage gap: a Go module whose `@v/list` is empty (only pseudo-versions, for example `golang.org/x/exp`) connects `ok` with 0 versions; a Maven `war`, `ear` or `aar` version is recorded by its POM, so its bundled libraries are not in its SBOM; a Go zip URL that answers 200 with a page that is no zip records the page's digest, and its SBOM then fails on every retry; a Maven or Go connection whose URL changes keeps the old feed's recorded digests (`record::known`), so a different file under the same name and version fails its SBOM with `not_found` or a checksum mismatch until the artifact is removed.
+- Progress (Story 2.11 close, 2026-12-08): owner moved from Story 2.11. Software lists only recorded artifacts, so it cannot show versions that were never recorded; the fix needs a per-connection count of left-out versions in the connection status and a re-measure in the Maven and Go connectors. No remaining Epic 2 story changes them. Low severity, so a path owner is enough.
 
 ## DW-100: A Cargo crate or Go module version is not itself in its SBOM, so its own vulnerabilities are not found
 

@@ -87,48 +87,38 @@ The SecOps engineer connects a container registry or package feed. Armoury enume
 - **Checking band:** an edge-to-edge `paper` band shown while backlog exists.
   - It has a determinate bar with "X of Y checked (Z%)", an estimate in words and "You can keep working…".
   - It is a polite `role="status"`, never a modal or spinner. Home polls about every 10 s, only while backlog exists.
-  - Rows show step text ("Reading packages · step 2 of 3", "Waiting its turn"). Skeletons appear only where data is missing.
+  - Rows show step text for the two pipeline jobs: "Reading packages · step 1 of 2", "Checking for issues · step 2 of 2", "Waiting its turn". Skeletons appear only where data is missing.
 - **Coverage-gap row:** "Not checked yet N" sits in place of the missing rows. It names the count and where, and ends with "Their issues are unknown, not absent." It is not dismissible and links to its cause.
 - **Home:**
   - The freshness strip shows each source in plain words with its age and the technical term in `text-3`. A stale source turns amber, with an amber dot.
   - The uniformity claim sits under the Checked gauge: "All N pieces of software checked the same way — Syft vX · Grype vY", where N is the checked count. With more than one version, it names the versions and drops "All".
   - There is no data-quality reading on Home.
 - **Severity:** a word plus a 4-bar marker, in text colour only, with no fills and no red. Negligible lights no bar (unlit bars in `slate-dot`). Not rated yet draws four empty bars with a 1px dashed `text-3` edge. Both words are in `text-3`.
-- **Software:**
-  - The list is not split into Deployed and Not deployed until Epic 3.
+- **Software (before Epic 3 and Epic 8):**
+  - The list is not split into Deployed and Not deployed. Row line 2 shows the step text, the amber "As of HH:MM · host" of an unreachable connection, or the source host.
   - Rows have one right column, the issue count, and no data-quality grade.
-  - In the detail, provenance is shown inline ("Last checked", "How we know: Syft v… · Grype DB v…").
+  - Add software opens Settings → Connections and shows for admins only.
+  - In the detail, provenance is shown inline ("Last checked", "How we know: Syft v… · Grype DB v…"). Info also shows Type and Source ("Registry · ghcr.io", "Package feed · npm").
+  - Data quality reads "Not measured yet" in `text-3` until a score exists.
   - "Where it runs" reads "No cluster agent connected — where it runs is unknown".
-  - A failed SBOM or scan shows its reason and retry status in place of the Issues cell.
+  - The Issues, Packages and Audit trail tabs are standard rows with the pager: issue rows as on Home with the review chip; package rows name + version, line 2 type and purl; trail rows in plain words with actor and time.
+  - A failed SBOM or scan shows its reason and retry status in place of the Issues cell, never zero issues.
 - **Errors:**
   - A failure to start an action (Check again) shows an inline `clay-wash` error with Try again, never a toast.
   - An unreachable registry shows a `clay-wash` error band, and its Try again is the only lime action; Add software turns grey.
-  - Affected rows read "As of HH:MM · registry" in amber. Nothing is removed.
-- **Roles:** controls for actions above the user's role are absent, not disabled.
+  - Affected rows read "As of HH:MM · registry" in amber. Nothing is removed. Its gap row reads "Can't be updated right now N" with "They show what we knew when we last reached <host>."
+- **Roles:** controls for actions above the user's role are absent, not disabled. Check again and the error band's Try again need the analyst role, so auditors do not see them.
+- **Narrow screens:** below 1024 px list and detail stack; on Home with nothing selected the detail column follows the list.
 
 ## Cross-Story Dependencies
 
-- **Status:** 2.1–2.10 are done; 2.11–2.13 remain. 2.11 reads `posture`, the finding groups and the connector status. 2.12 and 2.13 validate the whole epic.
-- **Open decisions (record them and get user approval before Build):**
-  - **2.11:** the minimum role for Check again (O4).
-  - **2.11:** the destination of Add software.
-  - **2.11:** how CI-submitted software is grouped and labelled.
-  - **2.11:** what Data quality shows before a score exists.
-  - **2.11:** the Software Issues, Packages and Audit trail tabs, which are not drawn.
-  - The Home How to fix and Details tabs are still not drawn.
+- **Status:** 2.1–2.11 are done; 2.12 and 2.13 remain and validate the whole epic. The Home How to fix and Details tabs are still not drawn.
 - **Deferred work aimed at the remaining stories:**
-  - **2.11:**
-    - make the palette and keymap role-aware (DW-62);
-    - show the Connections list with the shared pager (DW-85);
-    - show an empty SBOM as a gap (DW-96);
-    - show feed versions without a measurable digest as a gap (DW-99);
-    - fix the gap row of an unreachable registry, which says its checked software is "Not checked yet" (DW-108);
-    - settle the stacked Home layout below 1024 px with UX (DW-110).
   - **2.12:**
     - prove the provider APIs against real registries (DW-81);
     - fix the re-enumeration delay caused by a hard-killed job (DW-93);
     - handle a listed repository that answers 404 and keeps its artifacts present (DW-94);
-    - npm scope paging (DW-97).
+    - npm scope paging against real feeds (DW-97).
   - **2.13:**
     - ledger verification cost (DW-76);
     - enumeration reads one digest at a time (DW-84);
@@ -150,4 +140,5 @@ The SecOps engineer connects a container registry or package feed. Armoury enume
   - Epic 8: data quality, metrics and the partition-headroom metric.
   - Story 9.1: point-in-time reads.
   - Story 9.7: archive and drop.
+  - The CI scan stories: how CI-submitted software is grouped and labelled in Software.
 - **Reuse:** Epic 3 reuses the 2.12 script and adds the agent install step. The Epic 4 (R2) and Epic 6 (R1) load tests reuse the 2.13 fixtures.

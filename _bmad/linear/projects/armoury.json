@@ -2307,14 +2307,19 @@
         "story:2:2.10"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "5141059b-68b1-4fae-8a4c-902eaf0c8fb6",
         "identifier": "INF-41",
         "url": "https://linear.app/infantry-cloud/issue/INF-41"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47997024168,
+        "commit": "b44a172723048abdbf685bfddd45c47190252dcc",
+        "record": "_bmad-output/implementation-artifacts/spec-2-11-software-list-and-software-detail.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -2334,6 +2339,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "d2595895-21cd-4ea3-95ae-2d9037a9c550"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.11:done:b44a1727",
+          "kind": "comment",
+          "publication": "published",
+          "id": "068a1073-d1fb-4ae3-ae68-e53ed336ad14"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -12183,7 +12194,7 @@
       "parent_key": "story:2:2.11",
       "after": [],
       "done_when": "Story 2.11 AC-2, AC-3, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "c215411d-9bd8-4ffb-b505-5999dd13379f",
@@ -12197,8 +12208,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "ab4964d6-ba5b-4398-8acc-fac98576c734"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.11:t1:done:b44a1727",
+          "kind": "comment",
+          "publication": "published",
+          "id": "a7d58901-c6f3-46d6-a38e-c93c13c4a851"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47997024168,
+        "commit": "b44a172723048abdbf685bfddd45c47190252dcc",
+        "record": "_bmad-output/implementation-artifacts/spec-2-11-software-list-and-software-detail.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.11:t2",
@@ -12212,7 +12235,7 @@
       "parent_key": "story:2:2.11",
       "after": [],
       "done_when": "Story 2.11 AC-2, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "efe4d9b7-018f-414a-85bc-584abd65135b",
@@ -12226,8 +12249,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "0f1edf00-b674-45ba-b472-947b70077c03"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.11:t2:done:b44a1727",
+          "kind": "comment",
+          "publication": "published",
+          "id": "6b2f7ad1-5547-411e-8cc0-cd0c24a1ecda"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47997024168,
+        "commit": "b44a172723048abdbf685bfddd45c47190252dcc",
+        "record": "_bmad-output/implementation-artifacts/spec-2-11-software-list-and-software-detail.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.11:t3",
@@ -12241,7 +12276,7 @@
       "parent_key": "story:2:2.11",
       "after": [],
       "done_when": "Story 2.11 AC-1 to AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "40f81b92-0771-42ef-9d6c-fe2c9685b6e2",
@@ -12255,8 +12290,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "4f914c99-67b0-4b49-8c40-abd226d09795"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.11:t3:done:b44a1727",
+          "kind": "comment",
+          "publication": "published",
+          "id": "cb837c0a-e561-421f-9475-106a8fec397b"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47997024168,
+        "commit": "b44a172723048abdbf685bfddd45c47190252dcc",
+        "record": "_bmad-output/implementation-artifacts/spec-2-11-software-list-and-software-detail.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.11:t4",
@@ -12270,7 +12317,7 @@
       "parent_key": "story:2:2.11",
       "after": [],
       "done_when": "Story 2.11 AC-1 to AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "edb5a8c0-79db-4700-bdfd-c7b5970306db",
@@ -12284,8 +12331,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "784077a1-5cde-470d-8a08-0ac2856dae15"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.11:t4:done:b44a1727",
+          "kind": "comment",
+          "publication": "published",
+          "id": "3c78135a-da9b-4d10-b720-24c79a4867a0"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47997024168,
+        "commit": "b44a172723048abdbf685bfddd45c47190252dcc",
+        "record": "_bmad-output/implementation-artifacts/spec-2-11-software-list-and-software-detail.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.11:t5",
@@ -12299,7 +12358,7 @@
       "parent_key": "story:2:2.11",
       "after": [],
       "done_when": "Story 2.11 AC-1 to AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "8c5b6150-2aa5-4638-a651-571037c4b7f5",
@@ -12313,8 +12372,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "8c3b3ee1-f076-47ba-a7f8-6ae3794e3921"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.11:t5:done:b44a1727",
+          "kind": "comment",
+          "publication": "published",
+          "id": "c2056c7d-7cc0-4151-8001-d8c2714e2814"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47997024168,
+        "commit": "b44a172723048abdbf685bfddd45c47190252dcc",
+        "record": "_bmad-output/implementation-artifacts/spec-2-11-software-list-and-software-detail.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.11:t6",
@@ -12328,7 +12399,7 @@
       "parent_key": "story:2:2.11",
       "after": [],
       "done_when": "Story 2.11 AC-1 to AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "62a9c033-0156-4266-8020-836c7b568eb5",
@@ -12342,8 +12413,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "c1c58ad4-bef5-4343-aca7-b2a543b3ee22"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.11:t6:done:b44a1727",
+          "kind": "comment",
+          "publication": "published",
+          "id": "0df015b6-335f-43b6-8b90-3448f5156290"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47997024168,
+        "commit": "b44a172723048abdbf685bfddd45c47190252dcc",
+        "record": "_bmad-output/implementation-artifacts/spec-2-11-software-list-and-software-detail.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.11:t7",
@@ -12357,7 +12440,7 @@
       "parent_key": "story:2:2.11",
       "after": [],
       "done_when": "Story 2.11 housekeeping (DW-62, DW-85, DW-108, DW-110) delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "030ebb9c-b655-4371-b547-b7906c7f3e6c",
@@ -12371,8 +12454,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "ec605c54-57be-4093-be77-f89512161723"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.11:t7:done:b44a1727",
+          "kind": "comment",
+          "publication": "published",
+          "id": "2837b2b0-6cb2-406d-85f2-74f26996a2c4"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47997024168,
+        "commit": "b44a172723048abdbf685bfddd45c47190252dcc",
+        "record": "_bmad-output/implementation-artifacts/spec-2-11-software-list-and-software-detail.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.11:t8",
@@ -12386,7 +12481,7 @@
       "parent_key": "story:2:2.11",
       "after": [],
       "done_when": "Story 2.11 AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "0a6858dd-54da-4332-8bd6-fe65c71f317c",
@@ -12400,8 +12495,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "509e9082-ff91-4db0-a0c1-a5bb2935c894"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.11:t8:done:b44a1727",
+          "kind": "comment",
+          "publication": "published",
+          "id": "3095e6f6-6ed1-4a97-a9d9-c8736ffe92f2"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47997024168,
+        "commit": "b44a172723048abdbf685bfddd45c47190252dcc",
+        "record": "_bmad-output/implementation-artifacts/spec-2-11-software-list-and-software-detail.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     }
   ],
   "workspace": {
