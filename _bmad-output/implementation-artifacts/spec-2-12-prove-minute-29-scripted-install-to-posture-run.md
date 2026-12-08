@@ -2,7 +2,8 @@
 title: 'Story 2.12: Prove minute 29 — scripted install-to-posture run'
 type: 'feature'
 created: '2026-12-08'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: '332d4d3a9e73c8d198dd9b0b47302372588a6908'
 route: 'dispatch'
 risk: 'normal'
 review_loop_iteration: 0
@@ -62,12 +63,12 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `perf/minute-29/seed-registry.yaml`, `perf/minute-29/record.md` -- fixture with pinned images (`crane digest`) and the record header -- AC 1, 2
-- [ ] T2 `web/e2e/minute-29.spec.ts`, `web/playwright.config.ts` -- timed customer steps and the visibly-checking wait up to the 30-minute deadline -- AC 1
-- [ ] T3 `mise-tasks/perf/minute-29` -- namespace, prepare, timed deploy, port-forward, spec, row, exit status, cleanup -- AC 1-3
-- [ ] T4 `mise-tasks/perf/minute-29.test.mjs`, `mise-tasks/cluster-context.test.mjs` -- matrix rows with shims -- AC 1-3
-- [ ] T5 `AGENTS.md` -- layout line
-- [ ] T6 Run `mise run perf:minute-29` once on the dev cluster; commit its row -- AC 1, 2
+- [x] T1 `perf/minute-29/seed-registry.yaml`, `perf/minute-29/record.md` -- fixture with pinned images (`crane digest`) and the record header -- AC 1, 2
+- [x] T2 `web/e2e/minute-29.spec.ts`, `web/playwright.config.ts` -- timed customer steps and the visibly-checking wait up to the 30-minute deadline -- AC 1
+- [x] T3 `mise-tasks/perf/minute-29` -- namespace, prepare, timed deploy, port-forward, spec, row, exit status, cleanup -- AC 1-3
+- [x] T4 `mise-tasks/perf/minute-29.test.mjs`, `mise-tasks/cluster-context.test.mjs` -- matrix rows with shims -- AC 1-3
+- [x] T5 `AGENTS.md` -- layout line
+- [x] T6 Run `mise run perf:minute-29` once on the dev cluster; commit its row -- AC 1, 2
 
 **Deferred work this story owns or touches:** owns DW-81 (provider APIs against real accounts; needs read-only provider credentials, not in this run), DW-93 (hard-kill rescue delay; not exercised), DW-94 (404 listed repository; the run uses catalog mode), DW-97 (npm scope paging; needs a real npm scope check). None is settled by this story's ACs; the close stage moves each with its reason.
 
@@ -80,11 +81,18 @@ context:
 
 | AC | Planned test (`path::name`) | Level | Result |
 |----|----|----|----|
-| 1 | `mise-tasks/perf/minute-29.test.mjs` (pass, step fails, interrupt: namespace deleted; stdin closed); `cluster-context.test.mjs::perf:minute-29`; real run of `mise run perf:minute-29` (T6) | task unit + manual run | |
-| 2 | `minute-29.test.mjs` (pass row, miss row and exit 1, fail row); the committed row from T6 | task unit + manual run | |
-| 3 | review: `mise run perf:minute-29` exists, `mise-tasks/check/_default` has no `perf` step, `playwright.config.ts` ignores the spec by default, and the agent step is one more `step()` in `minute-29.spec.ts` | review | |
+| 1 | `mise-tasks/perf/minute-29.test.mjs` (pass, step fails, interrupt: namespace deleted; stdin closed); `cluster-context.test.mjs::perf:minute-29`; real run of `mise run perf:minute-29` (T6) | task unit + manual run | pass: `check:test-tasks` 78/78 (pass, miss, deploy, seed wait, port-forward, spec, no timings, late failure, INT and TERM cases); four real runs passed (2m 31s, 2m 26s, 2m 36s, 1m 51s), each namespace deleted |
+| 2 | `minute-29.test.mjs` (pass row, miss row and exit 1, fail row); the committed row from T6 | task unit + manual run | pass: rows asserted by pattern (`miss`, `miss at <step>`, `fail at <step>` with the unfinished step, prepare not in Total); four `pass` rows in `perf/minute-29/record.md` |
+| 3 | review: `mise run perf:minute-29` exists, `mise-tasks/check/_default` has no `perf` step, `playwright.config.ts` ignores the spec by default, and the agent step is one more `step()` in `minute-29.spec.ts` | review | pass: `playwright test --list` omits the spec unless `ARMOURY_E2E_MINUTE29=true`; the agent step is one more `STEPS` entry |
 
 ## Implementation Notes
+
+- The namespace is `armoury-perf-<time>-<pid>-<random>`; `cluster-context.test.mjs` counts `armoury-perf-*` as the run's own.
+- `ready` (`/api/v1/readyz` 200) runs in the spec as the first `STEPS` entry, after the task's port-forward, so no `curl` is needed.
+- The spec writes `{steps, failed?, done?}`; the task needs `done`, so a spec that records nothing never passes.
+- A failure after the 30 minutes is a `miss` ("not by 30 min"); before it, `fail at <step>`.
+- Home polls only while software waits, so the spec reloads each view every 10 s until the deadline.
+- Revision: `.git/HEAD` (the parent of the jj working-copy change); the task may not call `jj` or `git` (VAL-15 shims).
 
 ## Spec Change Log
 
@@ -92,8 +100,40 @@ context:
 - 2026-12-08 -- Unattended: three intent gaps took the recommended option, recorded as D1-D3 in Boundaries: an in-namespace seeded registry (not the public `ghcr.io/stefanprodan/podinfo`), the image build outside the timed install, and the record in `perf/minute-29/record.md`.
 - 2026-12-08 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"). Risk `normal` (no authentication, authorisation, cryptography or tamper-evidence change; `flow.json` does not list 2.12), so no ATDD stage.
 - 2026-12-08 -- Linear: tasks T1-T6 published as INF-273 to INF-278 under INF-42 (Todo, Epic 2 milestone); INF-42 moved to In Progress; `plan --check` exit 0 before and after.
+- 2026-12-08 -- Build: T1-T6 done. Two real runs on the dev cluster passed (2m 31s and 2m 26s; prepare 1m 53s and 1m 42s not counted). The second run logged Home "0 of 6 checked (0%)" and Software "Not checked yet 10 — 10 are waiting their turn, all in seed-registry:5000"; both namespaces deleted (`okteto namespace list` shows no `armoury-perf-*`). Both rows stay in the record: the first run had no view logging, so it was run again.
+- 2026-12-08 -- Build: `curl`-free readiness (the `ready` step in the spec) and a `done` flag in the timings file; neither changes an AC.
+- 2026-12-08 -- Review 1 patch (rows 1-3, 5, 6, 9, 13, 15, 16, 19): a run that fails after the clock starts shows the step in progress as `(unfinished)` and a Total to the failure; past the budget it is `miss at <step>` (still a miss row with the blocking-finding message); test-only `ARMOURY_MINUTE29_BUDGET_MS`; SIGTERM adds no row (exit 143); cleanup ignores a second INT or TERM; 3 tries per `crane copy` and the seed logs on a failed wait; `until()` retries a refused navigation after 1 s; the Software gap row must name `seed-registry:5000`; the connection form must have exactly 3 selects; six new task test cases. A second worker applied them, because the implementation worker cannot be re-engaged.
+- 2026-12-08 -- Review 1: `anthropic/claude-fable-5-2` answered HTTP 429 on two launches, so the four layers ran on the session model (review-model rule). 19 findings: 10 patched, 5 rejected as low, 4 false; none deferred.
+- 2026-12-08 -- Build: the third real run (patched task) showed `okteto deploy` rebuilding all three images from cache inside the timed install ("Smart builds: git metadata unavailable"), against D2. `okteto deploy --no-build` fixes it: the fourth run deployed the chart with no build (install 1m 25s, total 1m 51s). The record header says that the three earlier rows include that cached rebuild; they stay as run.
+- 2026-12-08 -- Build checks after the review patches: `mise run check` exit 0 (Vitest 514/514, api in sync); `mise run check:test-tasks` 78/78. The `mise run dev` deployment was not used: the story changes no product code, and its observable behaviour is the fresh-namespace run itself (four runs; `okteto namespace list` shows no `armoury-perf-*` namespace).
+- 2026-12-08 -- Build done: spec `done`, sprint status `review`. Not pushed: the loop's close stage pushes `develop` and closes the story.
+- 2026-12-08 -- Linear: INF-42 and INF-273 to INF-278 moved to In Review with activity notes (marker cycle `kuzpvxyz`); `plan --check` exit 0.
 
 ## Review Triage Log
+
+Review 1 (2026-12-08): four layers on the session model, because `anthropic/claude-fable-5-2` answered HTTP 429 on two launches. B = Blind Hunter, E = Edge Case Hunter, V = Verification Gap, A = Acceptance Auditor.
+
+| # | Finding (layers) | Verdict | Evidence | Route |
+|----|----|----|----|----|
+| 1 | A miss or fail from `cleanup()` shows a Total of only the finished steps and drops the step in progress (B, E, A) | medium | a deploy timeout appended `miss \| 0m 00s` (`append_row` summed `steps` only) | patch: unfinished step, Total `now - start`, `miss at <step>` |
+| 2 | The miss-after-deadline branch in `cleanup()` is untested; `budget_ms` cannot be set (B, V, A) | medium | V changed `result=miss` and the test still passed | patch: `ARMOURY_MINUTE29_BUDGET_MS`, test case |
+| 3 | Seed and port-forward failures are untested; one failed `crane copy` blocks `kubectl wait` for 20 min (B, E, A) | low | `restartPolicy: Never` with the registry container still running keeps the Pod not Ready | patch: 3 tries per copy, seed logs on a failed wait, two test cases |
+| 4 | The Revision column names the parent of the measured change (B, A) | low | `record.md` header already says "with jj, the parent of the working-copy change"; the task may not call jj | reject (documented; a fix needs jj in the task) |
+| 5 | SIGTERM appends a fail row and exits 1 (B, E) | low | `trap 'exit 143' TERM` left `result` empty | patch: TERM as INT, exit 143, test case |
+| 6 | `page.goto` outside the `try` in `until()` fails a step on one refused navigation (B, E) | low | the `catch` covered only `visible()` | patch: `goto` inside the `try`, 1 s pause on retry |
+| 7 | A port-forward that dies mid-run is not restarted, so a Pod restart can give a false miss (E) | low | real, but a restart during install is rare and a false miss is loud, not a false pass; the fix adds a monitor | reject |
+| 8 | `sprint-status.yaml` still says `in-progress` (B) | false | step 5 sets `review` when Build finishes | reject |
+| 9 | The views can pass without the seeded registry in them (B) | low | `software` accepted any "Not checked yet" row | patch: the gap row must name `seed-registry:5000` |
+| 10 | `bootstrapAdmin()` kubectl reads count in the sign-in step (B) | false | the operator reads the Secret too (chart `NOTES.txt`), so counting it is the customer step | reject |
+| 11 | `okteto build` also builds `control-plane-dev`, which the deploy does not use (B) | false | `okteto deploy` builds every image of the `build` section that is missing, so leaving it out of prepare moves its build into the timed install | reject |
+| 12 | All images checked before the views are read gives a false miss (E) | low | in both runs Home read "0 of 6 checked" right after connect; 10 SBOMs and the DB fetch take minutes | reject (unlikely; a false miss is loud) |
+| 13 | A second Ctrl-C during cleanup can stop the namespace delete (E) | low | `trap - EXIT INT TERM` restored the default INT action | patch: `trap '' INT TERM` in cleanup |
+| 14 | A failure just before the deadline is recorded as a miss (E, claim) | false | `cleanup()` runs within milliseconds of the failing command, and `until()` throws only at the deadline | reject |
+| 15 | A run whose spec writes no timings is not tested to fail (V) | medium | V removed the `done` check and the test still passed | patch: `none` shim mode, `fail at spec` case |
+| 16 | No test shows that prepare is not counted in Total (V, A) | medium | shim durations were all `0m 00s` | patch: 2 s `okteto build` shim, Total `0m 0[01]s` |
+| 17 | Interrupt is tested only during `okteto deploy` (A) | low | Ctrl-C sends SIGINT to the whole process group, so the task's INT trap fires during the spec too | reject |
+| 18 | AC-to-test row 3 says `step()`, the code has `STEPS` (A) | low | the fix edits this spec; the row's result already says "one more `STEPS` entry" | reject (spec edit) |
+| 19 | The connect form check counts only `input, textarea` (A) | low | a new required `select` would pass | patch: `select` count 3 |
 
 ## Verification
 

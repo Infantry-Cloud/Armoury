@@ -38,7 +38,7 @@
 //   `refs/heads/main`.
 // - Each task bounds its own waits: a run that takes more than 60 seconds against the shims fails.
 // - Data-loss guard (AC-14): namespaces are deleted or destroyed only when they are the run's
-//   `armoury-ci-*` namespace or the preview `pr-<n>`. The only delete in ARMOURY_NAMESPACE is
+//   `armoury-ci-*` or `armoury-perf-*` namespace or the preview `pr-<n>`. The only delete in ARMOURY_NAMESPACE is
 //   `kubectl delete pod <name>` (or `pod/<name>`) of the run-unique AGE Pod: no `--all`, label
 //   selector or `-f`, no `okteto down --volumes` or `okteto destroy` there.
 // - `check/test-db` names its Pod in the port-forward and the delete, treats the `Forwarding from`
@@ -120,6 +120,8 @@ const CASES = [
 	{ name: 'ci:build', task: 'ci/build' },
 	{ name: 'ci:publish', task: 'ci/publish', github: PUSH('main'), env: BUILT_IMAGES },
 	{ name: 'ci:preview-destroy', task: 'ci/preview-destroy', github: PULL_REQUEST('closed') },
+	// /dev/null: the run's row must not reach the committed record.
+	{ name: 'perf:minute-29', task: 'perf/minute-29', env: { ARMOURY_MINUTE29_RECORD: '/dev/null' } },
 ];
 const byName = (name) => CASES.find((kase) => kase.name === name);
 
@@ -211,7 +213,7 @@ function lacksNamespace({ tool, words }) {
 	return namespaced && !namespaceOf(words);
 }
 
-const ownNamespace = (name) => name?.startsWith('armoury-ci-') || name === PREVIEW;
+const ownNamespace = (name) => name?.startsWith('armoury-ci-') || name?.startsWith('armoury-perf-') || name === PREVIEW;
 const deletesNamespace = (words) =>
 	(words[0] === 'namespace' && words[1] === 'delete') ||
 	(words.includes('delete') && words.some((word) => ['namespace', 'namespaces', 'ns'].includes(word)));

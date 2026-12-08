@@ -59,6 +59,8 @@ web/                       SvelteKit SPA (adapter-static, SSR off), Tailwind v4,
 charts/armoury/            umbrella chart (settings, migration Job, maintenance CronJob, egress policy,
                            object store ingress policy, master key Secret); subcharts control-plane, agent,
                            postgres-age, seaweedfs; ci/ holds render-test values
+perf/minute-29/            `mise run perf:minute-29` (NFR1, Story 2.12): the seeded registry and the committed
+                           record of each install-to-posture run; never part of check, ci or e2e
 okteto.yaml                Okteto build, deploy, dev container and e2e test container
 .pi/extensions/           Pi extensions that .pi-recipe loads: readiness-enforce.ts (path rules)
                            and bmad-flow/ (`/bmad-loop`, the story stage loop)

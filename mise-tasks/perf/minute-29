@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+#MISE description="NFR1 minute 29: deploy to a fresh armoury-perf-* namespace with a seeded registry, time the customer steps until Home and Software visibly check, append the row to perf/minute-29/record.md; a miss fails (not part of check, ci or e2e)"
+set -euo pipefail
+: "${ARMOURY_OKTETO_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
+: "${ARMOURY_KUBE_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
+# No command may wait for input: a prompt beyond the documented values fails the run.
+exec </dev/null
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+record="${ARMOURY_MINUTE29_RECORD:-$root/perf/minute-29/record.md}"
+# NOTE: ARMOURY_MINUTE29_BUDGET_MS is a test-only override; the rule is 30 minutes.
+budget_ms="${ARMOURY_MINUTE29_BUDGET_MS:-$((30 * 60 * 1000))}"
+okteto_flags=(--context "$ARMOURY_OKTETO_CONTEXT" --file okteto.yaml)
+namespace="armoury-perf-$(date +%Y%m%d%H%M%S)-$$-$RANDOM"
+kube=(--context "$ARMOURY_KUBE_CONTEXT" --namespace "$namespace")
+work="$(mktemp -d)"
+created=""
+forward_pid=""
+interrupted=""
+# The step in progress, the clock start and the last finished step's end (epoch ms), and the
+# steps as "name duration_ms [unfinished]"; total_ms overrides the sum of the counted steps.
+current=""
+start_ms=""
+last_end=""
+steps=()
+total_ms=""
+result=""
+
+now_ms() { node -e 'process.stdout.write(String(Date.now()))'; }
+
+duration() {
+  local seconds=$(($1 / 1000))
+  printf '%dm %02ds' $((seconds / 60)) $((seconds % 60))
+}
+
+revision() {
+  local head
+  head="$(cat "$root/.git/HEAD" 2>/dev/null || true)"
+  if [[ "$head" =~ ^[0-9a-f]{40}$ ]]; then echo "${head:0:12}"; else echo unknown; fi
+}
+
+# Appends this run's row; the total counts from the start of `okteto deploy`.
+append_row() {
+  local total="-" text="" entry name ms flag counted=0
+  # The guard: bash 3.2 treats an empty array as unset under set -u.
+  for entry in ${steps[@]+"${steps[@]}"}; do
+    read -r name ms flag <<<"$entry"
+    if [ "$name" = prepare ]; then
+      text+="${text:+ · }prepare $(duration "$ms") (not counted)"
+    else
+      counted=$((counted + ms))
+      text+="${text:+ · }$name $(duration "$ms")${flag:+ ($flag)}"
+    fi
+  done
+  if [ -n "$start_ms" ]; then total="$(duration "${total_ms:-$counted}")"; fi
+  printf '| %s | %s | %s | %s | %s |\n' "$(date -u +%Y-%m-%dT%H:%MZ)" "$(revision)" "$result" "$total" "${text:--}" >>"$record"
+  echo "perf:minute-29: $result, total $total (record: $record)"
+}
+
+# Deletes only the namespace this run created, also on failure and interrupt; an interrupt adds no row.
+cleanup() {
+  local status=$? now
+  trap - EXIT
+  # A second Ctrl-C must not kill `okteto namespace delete` and leave the namespace behind.
+  trap '' INT TERM
+  # wait: bash would otherwise report the killed job ("Terminated").
+  if [ -n "$forward_pid" ]; then kill "$forward_pid" 2>/dev/null && wait "$forward_pid" 2>/dev/null || true; fi
+  if [ -n "$interrupted" ] || [ "$status" -eq 130 ]; then
+    status="${interrupted:-130}"
+  elif [ -z "$result" ]; then
+    # Failed before the views were visible: the step in progress counts, and past the deadline it is a miss.
+    result="fail at ${current:-start}"
+    if [ -n "$start_ms" ]; then
+      now="$(now_ms)"
+      steps+=("$current $((now - last_end)) unfinished")
+      total_ms=$((now - start_ms))
+      if [ $((now - start_ms)) -ge "$budget_ms" ]; then result="miss at $current"; fi
+    fi
+    status=1
+    append_row || echo "perf:minute-29: could not append the row to $record" >&2
+  fi
+  if [[ "$result" == miss* ]]; then
+    echo "perf:minute-29: MISS: Home and Software were not visibly checking within 30 minutes of install." >&2
+    echo "perf:minute-29: this is a blocking finding against the install path: raise it in deferred-work.md with severity high." >&2
+  fi
+  if [ -n "$created" ]; then
+    echo "perf:minute-29: deleting namespace $namespace"
+    OKTETO_CONTEXT="$ARMOURY_OKTETO_CONTEXT" okteto namespace delete "$namespace" ||
+      echo "perf:minute-29: could not delete namespace $namespace; delete it by hand" >&2
+  fi
+  rm -rf "$work"
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'interrupted=130; exit 130' INT
+trap 'interrupted=143; exit 143' TERM
+
+# prepare (not counted, D2): the namespace, the seeded registry, the image build and the browser.
+cd "$root"
+current=prepare
+began="$(now_ms)"
+echo "perf:minute-29: creating namespace $namespace"
+# Set first: an interrupt during the create must still delete the namespace.
+created=1
+OKTETO_CONTEXT="$ARMOURY_OKTETO_CONTEXT" okteto namespace create "$namespace" --use=false
+kubectl create "${kube[@]}" -f "$root/perf/minute-29/seed-registry.yaml"
+[ -d web/node_modules ] || npm --prefix web ci --no-audit --no-fund
+(cd web && npx --no -- playwright install chromium)
+okteto build "${okteto_flags[@]}" --namespace "$namespace"
+if ! kubectl wait pod/seed-registry "${kube[@]}" --for=condition=Ready --timeout=20m; then
+  kubectl logs pod/seed-registry -c seed "${kube[@]}" >&2 || true
+  echo "perf:minute-29: the seeded registry did not turn Ready" >&2
+  exit 1
+fi
+ended="$(now_ms)"
+steps+=("prepare $((ended - began))")
+
+# install: the clock starts with `okteto deploy`.
+current=install
+# last_end first: cleanup reads it once start_ms is set.
+last_end="$(now_ms)"
+start_ms="$last_end"
+deadline=$((start_ms + budget_ms))
+# --no-build: prepare built the images; without git metadata, smart builds would rebuild them here (D2).
+okteto deploy "${okteto_flags[@]}" --namespace "$namespace" --no-build --wait --timeout 30m
+installed="$(now_ms)"
+steps+=("install $((installed - start_ms))")
+last_end="$installed"
+
+# ready and the customer steps run in the spec, through a port-forward on this machine's clock.
+current=ready
+kubectl port-forward svc/armoury-control-plane "${kube[@]}" --address 127.0.0.1 :8080 >"$work/forward.log" 2>&1 &
+forward_pid=$!
+port=""
+for _ in $(seq 1 600); do
+  # Check liveness before reading, so a port-forward that printed and exited is still read.
+  alive=""
+  if kill -0 "$forward_pid" 2>/dev/null; then alive=1; fi
+  port="$(sed -n 's/^Forwarding from 127\.0\.0\.1:\([0-9][0-9]*\) -> [0-9][0-9]*$/\1/p' "$work/forward.log" | head -n 1)"
+  if [ -n "$port" ] || [ -z "$alive" ]; then break; fi
+  sleep 0.1
+done
+if [ -z "$port" ]; then
+  cat "$work/forward.log" >&2
+  echo "perf:minute-29: port-forward to the control plane did not start" >&2
+  exit 1
+fi
+
+timings="$work/timings.json"
+spec_status=0
+(
+  cd web
+  ARMOURY_E2E_MINUTE29=true ARMOURY_E2E_BASE_URL="http://localhost:$port" ARMOURY_NAMESPACE="$namespace" \
+    ARMOURY_MINUTE29_TIMINGS="$timings" ARMOURY_MINUTE29_DEADLINE="$deadline" \
+    npx --no -- playwright test e2e/minute-29.spec.ts
+) || spec_status=$?
+if [ "$spec_status" -eq 130 ]; then exit 130; fi
+
+# The spec's steps as "name end_ms" lines, then "failed <name>" or "done 1".
+if [ -f "$timings" ]; then
+  parsed="$(node -e '
+const run = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+for (const { name, end } of run.steps) console.log(`${name} ${end}`);
+if (run.failed) console.log(`failed ${run.failed}`);
+if (run.done === true) console.log("done 1");
+' "$timings")"
+else
+  parsed=""
+fi
+last="$installed"
+failed=""
+complete=""
+while read -r name end; do
+  [ -n "$name" ] || continue
+  if [ "$name" = failed ]; then failed="$end"; continue; fi
+  if [ "$name" = done ]; then complete=1; continue; fi
+  steps+=("$name $((end - last))")
+  last="$end"
+  last_end="$end"
+done <<<"$parsed"
+
+if [ "$spec_status" -ne 0 ] || [ -n "$failed" ] || [ -z "$complete" ]; then
+  current="${failed:-spec}"
+  echo "perf:minute-29: the spec failed at step $current" >&2
+  exit 1
+fi
+if [ $((last - start_ms)) -ge "$budget_ms" ]; then
+  result=miss
+  append_row
+  exit 1
+fi
+result=pass
+append_row
