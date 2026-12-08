@@ -149,7 +149,7 @@ From `architecture.md` (revised 2026-11-01, Rust backend; amended 2026-11-05 by 
 
 - ARCH28: Performance validation — a load test at the NFR3 scale anchor for R1 (AGE blast-radius latency, NFR2), R2 (re-eval delta throughput, NFR5) and R11 (per-SBOM Grype subprocess cost), with the query-latency SLO surfaced through the NFR8 path from day one.
 - ARCH29: Decisions to close before their dependent slice — FR30 scoring model and grade banding (the UX bands are a placeholder — EXPERIENCE Open item 11); FR13 within-group order (actively exploited first, then raw EPSS, then a stable tie-breaker — EXPERIENCE Open item 1); FR15 VEX formats (decided 2026-11-04: OpenVEX + CycloneDX VEX, CSAF deferred; now recorded in `architecture.md`) and the VEX status mapping (open — Story 5.6 amendment, user-approved before implementation); FR23 retention mechanism (decided 2026-11-04, see ARCH30; now recorded in `architecture.md`).
-- ARCH30: **Evidence retention mechanism — signed checkpoints, then archive** (decided by Daniel, 2026-11-04). (1) The ledger table (by entry time) and the history tables (ARCH32, by `valid_to`) are partitioned by month from their first migration. (2) At a configurable interval (default: daily), a checkpoint entry records the chain head hash, entry count and covered time range, and is signed by the `signing` capability in the configured signing mode (ARCH18). Signed checkpoints also detect a full-chain recompute by a database superuser, which the hash chain alone cannot. (3) When a whole monthly partition is older than the retention period (default and minimum 24 months) and is covered by a signed checkpoint, the maintenance CronJob with the `armoury_owner` login exports it to the object store as an archive segment (compressed, with its digest referenced by a ledger entry), verifies the segment against the checkpoint, and only then drops the partition. The application role keeps no DELETE grant. (4) Chain verification starts from the oldest hot checkpoint; archived segments verify independently against their checkpoint. (5) Point-in-time queries and packs for archived windows read verified archive segments, so the window stays reportable. (6) Archive segments are kept forever by default; an admin can enable a purge after a further configurable period, recorded as a ledger entry and never silent (PROC2, NFR11 "never silently deleted"). History-table partitions follow the same archive path.
+- ARCH30: **Evidence retention mechanism — signed checkpoints, then archive** (decided by Daniel, 2026-11-04). (1) The ledger table (by entry time) and the history tables (ARCH32, by `valid_to`) are partitioned by month from their first migration. (2) At a configurable interval (default: daily), a checkpoint entry records the chain head hash, entry count and covered time range, and is signed by the `signing` capability in the configured signing mode (ARCH18; Story 4.11, amended 2026-12-08). Signed checkpoints detect a full-chain recompute by a database superuser, which the hash chain alone cannot. Each signed checkpoint is also written outside the database and never overwritten there, so verification also detects a removed tail: the ledger must hold the entry that the newest outside checkpoint names. Verification trusts only public keys that it reads from outside the database. Limits: a change to entries newer than the latest checkpoint is not detected until the next checkpoint, and a person who controls the database, the object store and the signing key is covered only by Rekor anchoring (ARCH37). (3) When a whole monthly partition is older than the retention period (default and minimum 24 months) and is covered by a signed checkpoint, the maintenance CronJob with the `armoury_owner` login exports it to the object store as an archive segment (compressed, with its digest referenced by a ledger entry), verifies the segment against the checkpoint, and only then drops the partition. The application role keeps no DELETE grant. (4) Chain verification starts from the oldest hot checkpoint; archived segments verify independently against their checkpoint. (5) Point-in-time queries and packs for archived windows read verified archive segments, so the window stays reportable. (6) Archive segments are kept forever by default; an admin can enable a purge after a further configurable period, recorded as a ledger entry and never silent (PROC2, NFR11 "never silently deleted"). History-table partitions follow the same archive path.
 
 **Amendments 2026-11-05 (Correct Course; also recorded in `architecture.md`)**
 
@@ -280,7 +280,7 @@ FR31: Epic 11 - Optional CI scan with server-side evaluation and result URL
 FR32: Epic 4 - Artifact signature verification against trusted signers (UI: Software detail "Signed")
 FR33: Epic 4 - End-of-life data for packages (UI: Software detail Packages)
 
-**NFR placement:** NFR1 E2 (gate checked again at E3) · NFR2 E6 · NFR3 load tests in E2/E4/E6 · NFR4 E1 (install), E4 (air-gapped feeds), E10 (end-to-end proof) · NFR5 E4 · NFR6 E1 · NFR7 E10 · NFR8 E2/E3/E4/E8 · NFR9 E3 · NFR10 E1 (durable volumes) · NFR11 E2 (ledger, history tables), E5 (superseding decisions), E9 (sealed packs) · NFR12 E2 (central pipeline), E3 (agent reports digests only), E7 (Grant on server), E11 (CI scan).
+**NFR placement:** NFR1 E2 (gate checked again at E3) · NFR2 E6 · NFR3 load tests in E2/E4/E6 · NFR4 E1 (install), E4 (air-gapped feeds), E10 (end-to-end proof) · NFR5 E4 · NFR6 E1 · NFR7 E10 · NFR8 E2/E3/E4/E8 · NFR9 E3 · NFR10 E1 (durable volumes) · NFR11 E2 (ledger, history tables), E4 (signed ledger checkpoints), E5 (superseding decisions), E9 (sealed packs) · NFR12 E2 (central pipeline), E3 (agent reports digests only), E7 (Grant on server), E11 (CI scan).
 
 ## Epic List
 
@@ -299,12 +299,12 @@ The engineer installs the agent with a second one-liner; running workloads appea
 **FRs covered:** FR3, FR4, FR5 (agent and unmatched-digest gaps) — NFR8, NFR9; ARCH8–11. First story closes the enrollment gap (ARCH10).
 
 ### Epic 4: Fresh, enriched findings, connected or air-gapped
-When vulnerability or enrichment feeds update — online or by signed offline bundle — stored SBOMs are re-evaluated within an hour without rescans, and every finding carries source-attributed KEV, EPSS, CNA and OSV data. Packages carry attributed end-of-life data, and registry artifacts are checked against trusted signers — both connected or air-gapped.
-**FRs covered:** FR7, FR8 (feed versions), FR10, FR11, FR12, FR32, FR33 — NFR4, NFR5, NFR12; ARCH6, ARCH19–21, ARCH28 (R2), ARCH40, ARCH41; UX-DR15, UX-DR25 (Signed, end-of-life lines), UX-DR28 (Sources, Policy).
+When vulnerability or enrichment feeds update — online or by signed offline bundle — stored SBOMs are re-evaluated within an hour without rescans, and every finding carries source-attributed KEV, EPSS, CNA and OSV data. Packages carry attributed end-of-life data, and registry artifacts are checked against trusted signers — both connected or air-gapped. The evidence ledger is sealed by signed checkpoints, so a database administrator's rewrite or removed tail is detected.
+**FRs covered:** FR7, FR8 (feed versions), FR10, FR11, FR12, FR32, FR33 — NFR4, NFR5, NFR11 (signed ledger checkpoints), NFR12; ARCH6, ARCH18 (`key` mode), ARCH19–21, ARCH30 (checkpoints), ARCH28 (R2), ARCH40, ARCH41; UX-DR15, UX-DR25 (Signed, end-of-life lines), UX-DR28 (Sources, Policy).
 
 ### Epic 5: Prioritise and triage findings
 The analyst works the Issues list — Licences (hidden at 0), then Critical, High, Medium, Low, Negligible and Not rated yet (the last two hidden at 0), actively exploited first in each group, the order stated in words — and reviews each issue in the detail-column review panel (two questions; scope All N places or Only this software; a reason where required). Decisions are recorded with author and time, propagate everywhere and feed Home's Needs attention and the Issues badge; the fleet-wide audit trail is readable in Reports; Armoury ingests and emits VEX.
-**FRs covered:** FR13, FR14, FR15 — NFR11 (superseding decisions); UX-DR11, UX-DR16, UX-DR26, UX-DR27 (Audit trail group, per-item tabs), UX-DR38, UX-DR39, UX-DR45 (All clear, Nothing to review, Search no match); ARCH38; ARCH29 (ranking formula, VEX formats).
+**FRs covered:** FR13, FR14, FR15 — NFR11 (superseding decisions); UX-DR11, UX-DR16, UX-DR26, UX-DR27 (Audit trail group with the checkpoint status, per-item tabs), UX-DR38, UX-DR39, UX-DR45 (All clear, Nothing to review, Search no match); ARCH38; ARCH29 (ranking formula, VEX formats).
 
 ### Epic 6: Blast radius and graph exploration
 On CVE day the engineer types a CVE ID, `package@version` or fingerprint into ⌘K, and within seconds Exposure answers in words — which software has it, deployed and not deployed, and where it runs — then as a map or a table with its caveat line and "How we know". She exports it (stored as evidence in Reports → Exports) and moves the map to any node to follow it further. The Epic 6 title keeps its domain wording.
@@ -320,7 +320,7 @@ The team's own Grafana alerts on new KEV findings, coverage gaps, stale feeds an
 
 ### Epic 9: Signed CRA evidence packs
 The compliance lead generates a CRA pack (an "audit report" in the UI) in one click from Reports for any past window — PDF plus package lists (SBOM) and review decisions (VEX), with its own coverage stated first and its data quality second, on screen and on the cover page, signed and verifiable offline — with retention never below 24 months.
-**FRs covered:** FR21, FR22, FR23, FR24, FR25, FR28 — NFR11; ARCH18, ARCH30 (signed checkpoints and archive), ARCH37 (optional Rekor anchoring); UX-DR10 (Reports row, cover), UX-DR19, UX-DR20, UX-DR27 (Audit reports; checkpoint and anchoring status in the Audit trail group), UX-DR42, UX-DR45 (Reports nothing yet), UX-DR46.
+**FRs covered:** FR21, FR22, FR23, FR24, FR25, FR28 — NFR11; ARCH18, ARCH30 (archive), ARCH37 (optional Rekor anchoring); UX-DR10 (Reports row, cover), UX-DR19, UX-DR20, UX-DR27 (Audit reports; anchoring status in the Audit trail group), UX-DR42, UX-DR45 (Reports nothing yet), UX-DR46.
 
 ### Epic 10: Verifiable, air-gapped delivery of Armoury itself
 Buyers can verify Armoury's own images, charts and feed bundles (cosign + SLSA provenance) and run the whole product end to end with no internet access.
@@ -1357,11 +1357,54 @@ So that I can carry current intel across the air gap.
 **Given** an operator signing key
 **When** the bundle is created
 **Then** the manifest is signed with cosign, and a matching offline verification command is printed (ARCH18)
-**And** this story creates the `signing` module (key signing and verification, used for bundles here; Story 9.4 extends it to packs and checkpoints), and adds the pinned cosign binary to the control-plane image, verified against its published checksum.
+**And** this story creates the `signing` module (key signing and verification, used for bundles here; Story 4.11 uses it for ledger checkpoints and Story 9.4 extends it to packs), and adds the pinned cosign binary to the control-plane image, verified against its published checksum.
 
 **Given** a bundle
 **When** it is tampered with (any byte of any component or the manifest)
 **Then** verification fails — proven by a test.
+
+### Story 4.11: Signed ledger checkpoints
+
+Moved from Story 9.6 (sprint-change-proposal-2026-12-08-ledger-checkpoints.md). Built directly after
+Story 4.5. High risk (tamper evidence, signing).
+
+As a compliance lead,
+I want the evidence ledger sealed at regular intervals by a signature, with the newest seal kept outside the database,
+So that even a database administrator cannot rewrite history or remove its newest entries without detection.
+
+**Acceptance Criteria:**
+
+**Given** the open questions of this story (how an operator records a database restore, which looks the same as a removed tail; where the newest checkpoint is kept outside the database; which public keys verification trusts after a key rotation)
+**When** this story is planned
+**Then** the decisions are recorded in `architecture.md` (Retention) and approved by the user before implementation.
+
+**Given** the checkpoint interval setting
+**When** no value is set
+**Then** a checkpoint is made daily; an admin can set another interval in Helm values (ARCH30, PROC2).
+
+**Given** the `signing` module from Story 4.5
+**When** the control plane starts
+**Then** it uses the operator key from the configured Secret, or generates a key on first start and stores it in a named Secret in its own namespace when none was supplied (ARCH18, `key` mode; Story 9.4 adds `keyless`)
+**And** each public key in use is appended to the ledger, so older checkpoints stay verifiable after rotation
+**And** the private key never appears in the database, in API responses or in logs, proven by a test.
+
+**Given** the interval elapses
+**When** the checkpoint job runs
+**Then** it appends a checkpoint entry with the chain head hash, entry count and covered time range, signed by the `signing` module with that key (NFR11, ARCH18, ARCH30)
+**And** the same signed checkpoint is written outside the database and is never overwritten there
+**And** a signing failure leaves the previous checkpoint in force, is reported as a health signal (Story 8.3 adds the `/metrics` value), and is retried; no unsigned checkpoint is ever written.
+
+**Given** chain verification (Story 2.1)
+**When** it runs
+**Then** it also verifies every checkpoint signature and that each checkpoint matches the chain at its position, and it trusts only public keys that it reads from outside the database
+**And** a test that rewrites and fully recomputes the chain as a superuser makes verification fail at the first checkpoint after the change
+**And** a test that removes the newest entries as a superuser, the newest checkpoint entries included, makes verification report that the ledger ends before the newest checkpoint kept outside the database
+**And** a test that appends, as a superuser, a checkpoint signed with another key and that key's public key makes verification refuse that checkpoint.
+
+**Given** a ledger with checkpoints
+**When** `GET /api/v1/evidence/verification` responds
+**Then** it names the latest signed checkpoint, its time and the number of newer entries that no checkpoint covers yet
+**And** the chart README gives the offline verification command for a checkpoint and states the limits: a change to entries newer than the latest checkpoint is not detected until the next checkpoint, and a person who controls the database, the object store and the signing key is covered only by Rekor anchoring (Story 9.9).
 
 ### Story 4.6: Import an offline bundle into an air-gapped instance
 
@@ -1678,7 +1721,8 @@ So that I can see every scan, feed version and decision, and how corrections wer
 
 **Given** the chain verification from Story 2.1
 **When** Reports → Audit trail renders
-**Then** it shows the current verification result ("Chain intact — N entries, verified 4 min ago") or the first broken entry, named in plain words with a link to it; the layout and wording of the broken-chain state are set by UX before Build (O16); Stories 9.6 and 9.9 add the checkpoint and anchoring status to the same group.
+**Then** it shows the current verification result ("Chain intact — N entries, verified 4 min ago") or the first broken entry, named in plain words with a link to it; the layout and wording of the broken-chain state are set by UX before Build (O16)
+**And** it shows the latest signed checkpoint, its time and the number of newer entries that no checkpoint covers yet (Story 4.11), and gives a copyable offline verification command for checkpoints; Story 9.9 adds the anchoring status to the same group.
 
 **Given** a piece of software, an issue or (from Story 9.5) an audit report
 **When** the user opens its Audit trail tab (Software, Reports) or History tab (Issues; not drawn — EXPERIENCE Open item 15)
@@ -2203,7 +2247,7 @@ So that my own Grafana alerts me with the observability stack I already run.
 
 **Given** the control plane
 **When** Prometheus scrapes `/metrics`
-**Then** it gets metrics for findings — the counter `armoury_findings_created_total{severity, kev}` (increases when a finding appears or becomes KEV-listed) and the gauge `armoury_findings_open{severity, kev, triage_status}` — so alerts compute "new" in Prometheus; and coverage gaps by kind, feed age and last update result per feed, agent state and last heartbeat per cluster, pipeline backlog per stage, fleet DQ score, blast-radius query latency (Story 6.7 SLO), ledger chain status, disk headroom and ledger and history partition runway in days (Story 2.1) (FR20, ARCH24, R9)
+**Then** it gets metrics for findings — the counter `armoury_findings_created_total{severity, kev}` (increases when a finding appears or becomes KEV-listed) and the gauge `armoury_findings_open{severity, kev, triage_status}` — so alerts compute "new" in Prometheus; and coverage gaps by kind, feed age and last update result per feed, agent state and last heartbeat per cluster, pipeline backlog per stage, fleet DQ score, blast-radius query latency (Story 6.7 SLO), ledger chain status, the age of the latest signed checkpoint and checkpoint signing failures (Story 4.11), disk headroom and ledger and history partition runway in days (Story 2.1) (FR20, ARCH24, R9)
 **And** metric names and labels follow Prometheus naming rules, and a test checks them with `promtool check metrics`.
 
 **Given** label values
@@ -2251,6 +2295,8 @@ So that I can wire Grafana without reading the source code.
 ## Epic 9: Signed CRA evidence packs
 
 The compliance lead generates a CRA pack (an "audit report" in the UI) in one click from Reports for any past window. The pack is a PDF plus SBOM and VEX companions, states its own coverage and data quality, and is signed so an auditor can verify it offline. Packs draw only on evidence that Armoury already recorded. Retention is configurable but never below 24 months.
+
+Story 9.6 (signed ledger checkpoints) moved to Epic 4 as Story 4.11 on 2026-12-08; Stories 9.7 to 9.9 keep their numbers.
 
 ### Story 9.1: Point-in-time evidence queries for any window
 
@@ -2333,15 +2379,16 @@ So that I can verify nothing was changed after it was generated.
 
 **Acceptance Criteria:**
 
-**Given** the `signing` module from Story 4.5
+**Given** the `signing` module from Story 4.5 and the control-plane signing key from Story 4.11
 **When** a pack is generated
-**Then** this story extends it to sign the pack manifest in the configured signing mode — `key` by default, with the operator key from the configured Secret, or a key the control plane generated on first start and stored in a named Secret when none was supplied (FR25, ARCH18)
-**And** Settings → Signals shows the signing public key in use, and each public key is appended to the ledger so older packs stay verifiable after rotation.
+**Then** this story extends the module to sign the pack manifest in the configured signing mode — `key` by default, with the key that Story 4.11 set up (FR25, ARCH18)
+**And** Settings → Signals shows the signing public key in use; the public keys that Story 4.11 appends to the ledger keep older packs verifiable after rotation.
 
 **Given** an admin sets `signing.mode: keyless` (opt-in, PROC2)
 **When** the control plane starts
 **Then** it signs with a projected service-account token (audience `sigstore`) to public Fulcio, or to a configured private Fulcio, and records the signature in Rekor
-**And** if the cluster's token issuer is not accepted (public Fulcio accepts only EKS, GKE and AKS issuers), startup fails with a clear message rather than at pack time.
+**And** if the cluster's token issuer is not accepted (public Fulcio accepts only EKS, GKE and AKS issuers), startup fails with a clear message rather than at pack time
+**And** from then on ledger checkpoints are signed in the configured mode too, and verification accepts the checkpoints of both modes.
 
 **Given** air-gapped mode
 **When** a pack is generated
@@ -2408,32 +2455,6 @@ So that the audit moment passes without a scramble.
 **When** the user chooses "Audit report for this answer"
 **Then** the Story 6.5 PDF answer report is produced and stored in Reports → Exports (D3); no evidence pack is scoped to a single answer (UX-DR21; O3 confirmed by Daniel 2026-11-07).
 
-### Story 9.6: Signed ledger checkpoints
-
-As a compliance lead,
-I want the evidence ledger sealed at regular intervals by a signature,
-So that even a database administrator cannot rewrite history without detection.
-
-**Acceptance Criteria:**
-
-**Given** the checkpoint interval setting
-**When** no value is set
-**Then** a checkpoint is made daily; an admin can set another interval in Helm values (ARCH30, PROC2).
-
-**Given** the interval elapses
-**When** the checkpoint job runs
-**Then** it appends a checkpoint entry with the chain head hash, entry count and covered time range, signed by the `signing` capability in the configured signing mode (Story 9.4) (NFR11, ARCH18)
-**And** a signing failure leaves the previous checkpoint in force, is reported as a health signal and a `/metrics` value, and is retried; no unsigned checkpoint is ever written.
-
-**Given** chain verification (Story 2.1)
-**When** it runs
-**Then** it also verifies every checkpoint signature and that each checkpoint matches the chain at its position
-**And** a test that rewrites and fully recomputes the chain as a superuser makes verification fail at the first checkpoint after the change.
-
-**Given** Reports → Audit trail (Story 5.5)
-**When** it renders the verification result
-**Then** it shows the latest signed checkpoint and its time, and gives a copyable offline verification command for checkpoints.
-
 ### Story 9.7: Retention with archiving to the object store
 
 As an admin,
@@ -2446,7 +2467,7 @@ So that the database does not grow without limit and no past window becomes unre
 **When** no value is set
 **Then** retention is 24 months; an admin can set a longer value in Helm values or Settings → Policy (retention), and any value below 24 months is rejected by the API and is not offered in the UI (FR23, UX-DR28, PROC2).
 
-**Given** a monthly ledger or history-table partition (ARCH32) that is wholly older than retention and covered by a signed checkpoint
+**Given** a monthly ledger or history-table partition (ARCH32) that is wholly older than retention and covered by a signed checkpoint (Story 4.11)
 **When** the archive job runs as the maintenance CronJob with the `armoury_owner` login (the control-plane pod never holds that login)
 **Then** it exports the partition to the object store as a compressed archive segment, verifies the segment against the checkpoint, appends a ledger entry with the segment digest through the same ledger append function as the control plane, which serializes appends with a PostgreSQL advisory lock so the hash chain stays in order, and only then drops the partition (ARCH30)
 **And** if any step fails, the partition stays in place and the failure is reported; `armoury_app` still has no DELETE grant, proven by the Story 2.1 test.
@@ -2502,7 +2523,7 @@ So that an administrator who controls the cluster, the database and the signing 
 **When** the chart is installed or upgraded
 **Then** the Rekor log signing key is created once in a Secret and kept across upgrades, no witness is required, and the `rekor-tiles` image is pinned by digest and listed in the Story 10.3 mirror image list.
 
-**Given** anchoring is enabled and a checkpoint is signed (Story 9.6)
+**Given** anchoring is enabled and a checkpoint is signed (Story 4.11)
 **When** the anchoring job runs
 **Then** the `signing` module submits the checkpoint digest, its signature and the public key as a `hashedrekord` entry through `tools` (the story confirms the Rekor v2 support of the pinned cosign CLI), and appends the returned inclusion proof and Rekor checkpoint to the ledger
 **And** no evidence content, cluster name or internal URL is sent.
