@@ -90,9 +90,10 @@ test('the router picks the lifecycle stage and its skill from the sprint status 
 
 // A stub Pi: records what the extension registers, sends and sets.
 function stubPi() {
-	const pi = { handlers: {}, commands: {}, sent: [], models: [], names: [], thinking: 'low' };
+	const pi = { handlers: {}, commands: {}, tools: {}, sent: [], models: [], names: [], thinking: 'low' };
 	pi.on = (name, handler) => (pi.handlers[name] = handler);
 	pi.registerCommand = (name, options) => (pi.commands[name] = options.handler);
+	pi.registerTool = (tool) => (pi.tools[tool.name] = tool);
 	pi.sendUserMessage = (text, options) => pi.sent.push([text, options]);
 	pi.setModel = async (model) => (pi.models.push(`${model.provider}/${model.id}`), true);
 	pi.getThinkingLevel = () => pi.thinking;
@@ -177,6 +178,57 @@ test('the loop starts Code Review with the review model, waits while the stage i
 	// An aborted run stops the loop and starts nothing.
 	await pi.handlers.agent_settled({ aborted: true }, stubCtx('stage-3'));
 	assert.deepEqual([state().active, pi.sent.length], [false, 2]);
+});
+
+test('/bmad-loop after waits for the working session: the loop starts only after the session says that its task is complete', async (t) => {
+	const root = project(t, { stories: { [NORMAL]: 'backlog' } });
+	const state = () => JSON.parse(readFileSync(join(root, '.pi/bmad/loop-state.json'), 'utf8'));
+	const origin = process.cwd();
+	process.chdir(root);
+	t.after(() => process.chdir(origin));
+	const pi = stubPi();
+	extension(pi);
+	const kickoffs = [];
+	const ready = (file) => pi.tools.bmad_loop_ready.execute('id', {}, undefined, undefined, stubCtx(file));
+
+	// Not armed: the tool changes nothing, and a settled turn starts nothing.
+	assert.match((await ready('work')).content[0].text, /not armed/);
+	await pi.handlers.agent_settled({}, stubCtx('work'));
+	assert.deepEqual(pi.sent, []);
+
+	// Armed: no new session yet; the agent gets the note; the loop itself stays off.
+	await pi.commands['bmad-loop'](' after ', stubCtx('work', { nextFile: 'stage-1', kickoffs }));
+	assert.deepEqual([kickoffs, state().active, state().handoffSessionFile, state().handoffReady], [[], false, 'work', false]);
+	assert.match(pi.sent[0][0], /call the tool `bmad_loop_ready`/);
+
+	// The session still works (a turn ends, another session settles, another session calls the tool): nothing starts.
+	await pi.handlers.agent_settled({}, stubCtx('work'));
+	await pi.handlers.agent_settled({}, stubCtx('other'));
+	assert.match((await ready('other')).content[0].text, /not armed/);
+	await pi.handlers.agent_settled({}, stubCtx('work'));
+	assert.equal(pi.sent.length, 1);
+
+	// Ready, but the turn was aborted: the hand-off waits. The next settled turn starts the loop one time.
+	assert.match((await ready('work')).content[0].text, /End your turn now/);
+	await pi.handlers.agent_settled({ aborted: true }, stubCtx('work'));
+	assert.equal(pi.sent.length, 1);
+	await pi.handlers.agent_settled({}, stubCtx('work'));
+	assert.deepEqual(pi.sent[1], ['/bmad-loop', { expandPromptTemplates: true }]);
+	await pi.handlers.agent_settled({}, stubCtx('work'));
+	assert.equal(pi.sent.length, 2, 'the hand-off fires one time');
+	await pi.commands['bmad-loop']('', stubCtx('work', { nextFile: 'stage-1', kickoffs }));
+	assert.ok(kickoffs[0][0].startsWith('/skill:bmad-build'), kickoffs[0][0]);
+	assert.deepEqual([state().active, state().sessionFile, state().handoffSessionFile], [true, 'stage-1', undefined]);
+
+	// While the loop is on, `after` is refused; /bmad-stop disarms an armed hand-off.
+	const notes = [];
+	await pi.commands['bmad-loop']('after', stubCtx('work', { notes }));
+	assert.match(notes.at(-1)[1], /run \/bmad-stop first/);
+	await pi.commands['bmad-stop']('', stubCtx('work'));
+	await pi.commands['bmad-loop']('after', stubCtx('work'));
+	assert.equal(state().handoffSessionFile, 'work');
+	await pi.commands['bmad-stop']('', stubCtx('work'));
+	assert.equal(state().handoffSessionFile, undefined);
 });
 
 test('the review and TestArch stages use the review model; the other stages use the work model', () => {

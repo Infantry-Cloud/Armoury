@@ -6,6 +6,7 @@ import { loadFlowConfig } from "./detector.ts";
 import { detectBmadInstall } from "./detector.ts";
 import type { Ctx } from "./host.ts";
 import type { Pi } from "./host.ts";
+import { READY_TOOL, markHandoffReady, settleHandoff } from "./handoff.ts";
 import { readLoopState, stopLoop, writeLoopState } from "./loop.ts";
 import { applyPreset } from "./policy.ts";
 import { UNATTENDED } from "./router.ts";
@@ -64,7 +65,28 @@ export default function bmadOrchestrator(pi: Pi): void {
     if (next) showLoop(ctx, cwd, panel, next);
   });
 
+  pi.registerTool({
+    name: READY_TOOL,
+    label: "BMAD loop ready",
+    description: "Call it one time when the task of this session is complete, after Daniel armed the BMAD loop hand-off (/bmad-loop after). The loop then starts in a new session when the turn ends.",
+    // NOTE: a plain JSON Schema object, so the extension needs no typebox dependency.
+    parameters: { type: "object", properties: {} },
+    execute: async (_id, _params, _signal, _onUpdate, ctx) => {
+      const armed = markHandoffReady(cwd, ctx.sessionManager.getSessionFile());
+      const text = armed
+        ? "Recorded. End your turn now with one short final message; the BMAD loop then starts its next stage in a new session."
+        : "The BMAD loop hand-off is not armed for this session, so nothing changed. Daniel arms it with /bmad-loop after.";
+      return { content: [{ type: "text", text }], details: {} };
+    },
+  });
+
   pi.on("agent_settled", async (event, ctx) => {
+    const handoff = settleHandoff(cwd, ctx.sessionManager.getSessionFile(), event.aborted === true);
+    if (handoff === "wait") return;
+    if (handoff === "start") {
+      pi.sendUserMessage("/bmad-loop", { expandPromptTemplates: true });
+      return;
+    }
     const loop = readLoopState(cwd);
     // Only the session that runs the stage advances the loop; subagents and other sessions do not.
     if (!loop.active || loop.kickoffPending || loop.sessionFile !== ctx.sessionManager.getSessionFile()) return;

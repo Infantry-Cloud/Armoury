@@ -26,7 +26,7 @@ export function writeLoopState(cwd: string, state: Omit<LoopState, "updatedAt">)
 }
 
 export function stopLoop(cwd: string): LoopState {
-  return writeLoopState(cwd, { ...readLoopState(cwd), active: false, kickoffPending: false });
+  return writeLoopState(cwd, { ...readLoopState(cwd), active: false, kickoffPending: false, handoffSessionFile: undefined, handoffReady: false });
 }
 
 /**

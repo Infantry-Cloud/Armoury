@@ -109,6 +109,7 @@ test('the extension shows the loop in the Pi UI at session start and /bmad-statu
 	const pi = { handlers: {}, commands: {} };
 	pi.on = (name, handler) => (pi.handlers[name] = handler);
 	pi.registerCommand = (name, options) => (pi.commands[name] = options.handler);
+	pi.registerTool = () => {};
 	extension(pi);
 	const ui = { status: [], widget: [], notes: [] };
 	const ctx = {

@@ -1,6 +1,7 @@
 // The slash commands: /bmad-status, /bmad-next, /bmad-loop, /bmad-stop and /bmad-decisions.
 import { detectBmadInstall, detectEpicStates, detectStoryStates, loadFlowConfig, tracePath } from "./detector.ts";
 import type { CommandCtx, Ctx, Pi } from "./host.ts";
+import { HANDOFF_NOTE, armHandoff } from "./handoff.ts";
 import { launchStage, readLoopState, stopLoop } from "./loop.ts";
 import { resolvePreset } from "./policy.ts";
 import { decisionReportPath, writeDecisionReport } from "./report.ts";
@@ -79,10 +80,23 @@ export function registerBmadCommands(pi: Pi, cwd: string, panel: PanelState): vo
   });
 
   pi.registerCommand("bmad-loop", {
-    description: "Run the next story stage in a new session, then continue with each following stage",
-    handler: async (_args, ctx: CommandCtx) => {
+    description: "Run the next story stage in a new session, then continue with each following stage; `after`: start when this session's task is complete",
+    handler: async (args, ctx: CommandCtx) => {
       const next = readNextStep(cwd, ctx);
       if (!next) return;
+      if (args.trim() === "after") {
+        const session = ctx.sessionManager.getSessionFile();
+        if (readLoopState(cwd).active || !session) {
+          ctx.ui.notify(session ? "BMAD loop is on: run /bmad-stop first, then /bmad-loop after." : "BMAD loop: this session has no file, so it cannot hand off.", "warning");
+          return;
+        }
+        armHandoff(cwd, session);
+        ctx.ui.notify(`BMAD loop armed: it starts when this session's task is complete. Next: ${describeStep(next.step)}. /bmad-stop disarms it.`, "info");
+        // A new session would end a turn in progress, so the note waits for the turn.
+        await ctx.waitForIdle();
+        pi.sendUserMessage(HANDOFF_NOTE);
+        return;
+      }
       const { step, config } = next;
       if (step.kind === "stop") {
         stopLoop(cwd);

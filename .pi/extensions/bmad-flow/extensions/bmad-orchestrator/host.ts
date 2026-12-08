@@ -61,6 +61,13 @@ export interface Pi {
     options: { description: string; handler: (args: string, ctx: CommandCtx) => Promise<void> },
   ): void;
   sendUserMessage(text: string, options?: { expandPromptTemplates?: boolean }): void;
+  registerTool(tool: {
+    name: string;
+    label: string;
+    description: string;
+    parameters: object;
+    execute(id: string, params: unknown, signal: unknown, onUpdate: unknown, ctx: Ctx): Promise<{ content: { type: "text"; text: string }[]; details: object }>;
+  }): void;
   setModel(model: ModelRef): Promise<boolean>;
   getThinkingLevel(): ThinkingLevel;
   setThinkingLevel(level: ThinkingLevel): void;

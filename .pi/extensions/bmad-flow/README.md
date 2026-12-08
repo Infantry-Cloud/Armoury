@@ -18,6 +18,7 @@ repository root. Do not run `pi install` for this extension: the recipe launch r
 | Command | What it does |
 | --- | --- |
 | `/bmad-loop` | Starts the next stage in a new session. When that stage is complete, it starts the next one. |
+| `/bmad-loop after` | Arms a hand-off in a working session. The session finishes its own task first. Then the agent calls the tool `bmad_loop_ready`, and the loop starts the next stage in a new session when that turn ends. `/bmad-stop` disarms it. |
 | `/bmad-next` | Shows the next stage, its model and its kickoff message. It starts nothing. |
 | `/bmad-status` | Shows or hides the loop panel while the loop is off. One line names the loop state, the next stage and the modules. |
 | `/bmad-stop` | Stops the loop. The current session continues. |
@@ -68,6 +69,9 @@ When a run is complete, the extension reads the story state again.
 - An aborted run (Escape): the loop stops. Run `/bmad-loop` to continue.
 
 Only the session that runs the stage can continue the loop. Subagents and other sessions cannot.
+The one exception is a session that you armed with `/bmad-loop after`: it starts the loop one time,
+when its agent called `bmad_loop_ready` and the turn ended without an abort. A new session ends the
+old one and its background tasks, so the agent calls the tool only after those tasks ended.
 The loop stops after `maxLaunchesPerStory` stage sessions for one story.
 
 ## Models

@@ -78,5 +78,9 @@ export interface LoopState {
   nudges?: number;
   /** When the current stage session was started (ISO time). */
   startedAt?: string;
+  /** A working session that starts the loop when its own task is complete (`/bmad-loop after`). */
+  handoffSessionFile?: string;
+  /** The armed session called the ready tool; the loop starts when its turn ends. */
+  handoffReady?: boolean;
   updatedAt: string;
 }
