@@ -1023,3 +1023,37 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.13, Build (2026-12-08)
 - Severity: high
 - Detail: `mise run perf:scale-anchor` on default chart values (300 × 10 + 30 bases, 3,030 images) measured 88 checked per hour from 10 min to 1.2 h after connect, so the projected completion is 34.6 h against the 18-hour gate (NFR1, NFR3; `perf/scale-anchor/record.md` row 2026-12-08T11:10Z). The run stopped at the window end (D2), so the ±25 % estimate gate and the p95 at a fully evaluated fleet were not measured. Tool costs: Syft run 6.1 s p50 (745 runs), Grype run 79.0 s p50 / 127.3 s p95 (95 runs), of which the fixed per-run cost (spawn plus DB open, measured on ≤ 5-package SBOMs) is 67.2 s. The control plane sat at its 2-CPU limit. R11 evaluation: the SBOM stage manages 644/h and the scan stage 87/h; a long-lived Go matcher sidecar that keeps the DB open saves about 67 s per scan and would lift the scan stage to about 461/h, so the fleet would take about 6.6 h. A local Grype run of the same DB on a small SBOM takes about 4 s, so the cost is the DB load under the CPU limit, not matching. Options: the R11 sidecar (ARCH28), more scan workers with a higher CPU limit, or a Grype mode that keeps the DB loaded. Settle: choose the fix, then run `mise run perf:scale-anchor` again to completion so the estimate and the full-data p95 are also measured.
+
+## DW-112: Three Epic 2 Playwright spec files do not run in `ci:e2e`
+
+- Status: open
+- Owner: Daniel (decision at the Epic 2 end), then `okteto.yaml` (the `test.e2e` spec list)
+- Source: Epic 2 trace (2026-12-08), finding X1; Story 2.2, Story 2.9, Story 2.10 and Story 2.11 e2e specs
+- Severity: medium
+- Detail: `okteto.yaml:85` lists the spec files of `ci:e2e` by name. `web/e2e/connections.spec.ts` (Story 2.2), `web/e2e/home.spec.ts` (Stories 2.9 and 2.10) and `web/e2e/software.spec.ts` (Story 2.11) are not in the list, so the CI `e2e` job and `ci-gate` never ran them: the `e2e` job log of run 48049777039 shows 11 spec files and none of these three. They run only in `mise run e2e` on the dev deployment (53 of 53 passed on 2026-12-08). Nine tests of the Epic 2 trace matrix are affected, and the inline error of a Check again that cannot start (Story 2.11 AC 5) has no other test. Fix: add the three files to the first `playwright test` command of `test.e2e`; consider a task test that compares the list with `web/e2e/*.spec.ts` minus the destructive and perf specs, so that a new spec file cannot be left out again.
+
+## DW-113: Epic 2 trace: acceptance-criterion clauses without a test
+
+- Status: open
+- Owner: Daniel (decision at the Epic 2 end: one test change before `main` moves, or a waiver); G7 and G14 go to Stories 4.3, 5.3 and 7.4
+- Source: Epic 2 trace (2026-12-08), `_bmad-output/test-artifacts/traceability/epic-2-trace.md` "Gaps"; Story 2.1, Story 2.2, Story 2.3, Story 2.4, Story 2.6, Story 2.10 and Story 2.11
+- Severity: medium
+- Detail: The trace gate is FAIL: 16 of 23 P0 criteria and 20 of 28 P1 criteria have FULL coverage. The clauses without a test that no other entry holds:
+  - G1 (Story 2.1 AC 6, P0): no test searches the ledger and the history for an `aws` or `google` secret, or for the password of a PyPI, Maven, Cargo or Go feed (`tests/evidence_coverage.rs::no_credential_reaches_ledger_or_history` uses a `basic` registry; `tests/feed_kinds.rs` checks the log only). The ECR and Google stubs are needed in the blackbox (see DW-81).
+  - G2 (Story 2.2 AC 1, P0): no test pins AES-256-GCM or shows one data key for each credential (`keyring/tests.rs`).
+  - G5 (Story 2.3 AC 1, P0) and G8 (Story 2.4 AC 9, P2): no contract guard proves that no operation takes an SBOM or a scan setting (`mise-tasks/check/api.test.mjs`); the spec review results are stale.
+  - G6 (Story 2.3 AC 3, P0): no test drives a Syft timeout through the job to `sbom_failed` (`SYFT_TIMEOUT` in `inventory/sbom/mod.rs` has no test seam). The last-attempt `Snooze` stays in DW-82.
+  - G9 (Story 2.6 AC 1, P0): no served test saves a PyPI feed with credentials; no component or e2e test renders the feed form (`ConnectionForm.svelte`).
+  - G10 (Story 2.6 AC 4, P2): no guard fails on an ecosystem branch in `enumerate/`, `sbom/` or `scan/`.
+  - G7 (Story 2.4 AC 3, P1): Story 5.3 adds the test that a decision and its history stay attached when the key ID changes.
+  - G14 (Story 2.10 AC 3, P1): the exploited, licence and reviewed branches of the Needs-attention rule are constants in `posture/issues/store.rs`; Stories 4.3, 5.3 and 7.4 add their tests, and a fixture can render the "Actively exploited" pill and the licence row of `NeedsAttention.svelte` today.
+  - G15 and G16 (Story 2.11 AC 1 and 2, P1): no Software test renders the types `package`, `oci_artifact` or `filesystem`, "Last checked", the mono fingerprint, or the Issues, Packages and Audit trail tabs with rows.
+  Seven AC-to-test tables (Stories 2.1, 2.2, 2.3, 2.4, 2.6, 2.9, 2.12) have errors; `epic-2-trace.json` lists each one.
+
+## DW-114: `epics.md` differs from the decided product for Story 2.9 AC 3 and Story 2.11 AC 1
+
+- Status: open
+- Owner: Daniel (Correct Course on `epics.md`, at the Epic 2 end)
+- Source: Epic 2 trace (2026-12-08), gaps G12 and G15; Story 2.9 and Story 2.11
+- Severity: medium
+- Detail: Story 2.11 resolved DW-108 with new copy for the unreachable-registry gap row ("Can’t be updated right now N … They show what we knew when we last reached <host>."; EXPERIENCE State Patterns, 2026-12-08), and the tests assert it (`web/src/routes/(app)/home.test.ts:124`, `web/src/lib/posture/posture.test.ts`). Story 2.9 AC 3 in `epics.md` still says that each gap, an unreachable registry included, reads "Not checked yet N" and "Their issues are unknown, not absent." Story 2.11 AC 1 says "step 2 of 3" and "line 2 where it runs"; the product and its tests have "step 1 of 2", and row line 2 is the step, the amber "As of" or the source host (EXPERIENCE.md, "Before Epic 3 and Epic 8"). Both changes were unattended decisions and did not go through Correct Course (`story-lifecycle.md` "Changes after plan approval"). Settle: a Correct Course that updates the two ACs, or a change that restores the AC text.

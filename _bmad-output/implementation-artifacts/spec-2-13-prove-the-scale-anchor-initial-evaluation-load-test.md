@@ -118,6 +118,7 @@ context:
 - 2026-12-08 -- CI run 48049777039 on `04b2cb38832d`, attempt 1: `fast`, `cluster`, `codeql`, `e2e` and `ci-gate` succeeded. https://github.com/Infantry-Cloud/Armoury/actions/runs/48049777039
 - 2026-12-08 -- Closed (closure record `mqxyqqns`): `sprint-status.yaml` `done`; Linear INF-43 Done with its activity note (marker `done:04b2cb38`); the T1-T8 task issues stay `pending` (free issue limit); `plan --check` exit 0. DW-76, DW-84, DW-86, DW-104 and DW-109 move to new owners (Closure). Not pushed: the closure record goes out with the next push.
 - 2026-12-08 -- Unattended: the story closes with the throughput miss open as DW-111 (high, blocking, owner Daniel), because the ACs ask for a miss to be recorded and raised, not fixed (AC 3, D6). Each other deferred entry that the story owned moved to the owner that can settle it, because the stopped run could not (Closure).
+- 2026-12-08 -- Unattended: epic end trace (`bmad-testarch-trace`, Create mode, the first option): the gate decision for Epic 2 is FAIL by the deterministic rules (P0 16 of 23 FULL, P1 20 of 28, all 44 of 64; DW-111 and DW-100 open), so no commands for `main` and the tag are shown. New findings are DW-112, DW-113 and DW-114. Report: `_bmad-output/test-artifacts/traceability/epic-2-trace.md`.
 
 ### Closure (2026-12-08)
 

@@ -154,6 +154,7 @@ Spec: `_bmad-output/implementation-artifacts/spec-2-13-prove-the-scale-anchor-in
 - 2026-12-08 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"). Risk `normal` (no authentication, authorisation, cryptography or tamper-evidence change; `flow.json` does not list 2.13), so no ATDD stage. The advisor answered HTTP 429, so the plan went on without it.
 - 2026-12-08 -- Unattended: the throughput miss is recorded and raised, not tuned (D6). The story's ACs are met as measure-and-raise: the record holds the miss and DW-111 blocks it.
 - 2026-12-08 -- Unattended: the story closes with the throughput miss open as DW-111 (high, blocking, owner Daniel), because the ACs ask for a miss to be recorded and raised, not fixed (AC 3, D6). Each other deferred entry that the story owned moved to the owner that can settle it, because the stopped run could not (Closure).
+- 2026-12-08 -- Unattended: epic end trace (`bmad-testarch-trace`, Create mode, the first option): the gate decision for Epic 2 is FAIL by the deterministic rules (P0 16 of 23 FULL, P1 20 of 28, all 44 of 64; DW-111 and DW-100 open), so no commands for `main` and the tag are shown. New findings are DW-112, DW-113 and DW-114. Report: `_bmad-output/test-artifacts/traceability/epic-2-trace.md`.
 
 ## Open deferred work from this epic
 
@@ -185,5 +186,8 @@ Spec: `_bmad-output/implementation-artifacts/spec-2-13-prove-the-scale-anchor-in
 | DW-107 | medium | Story 3.2 (agent install one-liner) | Empty Home has no copy-paste one-liner to connect a registry |
 | DW-109 | medium | Story 4.8 (the next scale-anchor run: the read p95 on a fully evaluated fleet) | The issue reads compute every finding group on each request |
 | DW-111 | high | Daniel (blocking finding: decide through Correct Course before `main` moves at the Epic 2 end; R11) | Initial evaluation misses the 18-hour gate at the scale anchor (Grype costs about 67 s per scan) |
+| DW-112 | medium | Daniel (decision at the Epic 2 end), then `okteto.yaml` (the `test.e2e` spec list) | Three Epic 2 Playwright spec files do not run in `ci:e2e` |
+| DW-113 | medium | Daniel (decision at the Epic 2 end: one test change before `main` moves, or a waiver); G7 and G14 go to Stories 4.3, 5.3 and 7.4 | Epic 2 trace: acceptance-criterion clauses without a test |
+| DW-114 | medium | Daniel (Correct Course on `epics.md`, at the Epic 2 end) | `epics.md` differs from the decided product for Story 2.9 AC 3 and Story 2.11 AC 1 |
 
-Totals: 85 unattended decisions; 26 open deferred entries; 13 stories in the epic.
+Totals: 86 unattended decisions; 29 open deferred entries; 13 stories in the epic.

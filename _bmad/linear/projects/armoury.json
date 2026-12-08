@@ -599,14 +599,37 @@
         "epic:1"
       ],
       "done_when": "All child stories accepted by Code Review; retrospective accepted by the user",
-      "local_status": "backlog",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "5e076a6d-98de-49e1-86a9-5365b2b256a9",
         "identifier": "INF-14",
         "url": "https://linear.app/infantry-cloud/issue/INF-14/epic-2-fleet-inventory-and-uniform-scanning-shown-as-a-populating"
       },
-      "evidence": null,
+      "evidence": {
+        "stage": "in-review",
+        "children": [
+          "story:2:2.1",
+          "story:2:2.2",
+          "story:2:2.3",
+          "story:2:2.4",
+          "story:2:2.5",
+          "story:2:2.6",
+          "story:2:2.7",
+          "story:2:2.8",
+          "story:2:2.9",
+          "story:2:2.10",
+          "story:2:2.11",
+          "story:2:2.12",
+          "story:2:2.13"
+        ],
+        "last_story_ci_run": 48049777039,
+        "commit": "04b2cb38832d",
+        "trace": "_bmad-output/test-artifacts/traceability/epic-2-trace.md",
+        "trace_gate": "FAIL",
+        "decision_report": "_bmad-output/implementation-artifacts/epic-2-unattended-decisions.md",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -620,6 +643,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "aacd09d7-0905-4e32-ad56-72f253e16019"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:epic:2:in-review:04b2cb38",
+          "kind": "comment",
+          "publication": "published",
+          "id": "6a8556ec-b87a-4ab4-af32-2f795174266c"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -1786,7 +1815,7 @@
         "story:2:2.2"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "f8cd83cc-eedf-4f93-a5fd-09aa9a5b9c5f",

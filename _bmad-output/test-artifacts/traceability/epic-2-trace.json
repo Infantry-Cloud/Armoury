@@ -1,0 +1,4996 @@
+{
+ "schema_version": "0.3.0",
+ "snapshot_at": "2026-12-08T12:45:00Z",
+ "repo": "Armoury",
+ "collection_mode": "contract_static",
+ "collection_status": "COLLECTED",
+ "source_sha": "04b2cb38832d2b5a6f3d8ecad41e36fc3e1b153c",
+ "target": {
+  "type": "epic",
+  "id": "epic-2",
+  "label": "Epic 2: Fleet inventory and uniform scanning, shown as a populating posture view"
+ },
+ "decision_mode": "deterministic",
+ "evaluator": "bmad-testarch-trace (unattended loop)",
+ "confidence": "high",
+ "oracle": {
+  "resolution_mode": "formal_requirements",
+  "confidence": "high",
+  "sources": [
+   "_bmad-output/planning-artifacts/epics.md"
+  ],
+  "external_pointer_status": "not_used",
+  "synthetic": false
+ },
+ "gate_status": "FAIL",
+ "gate_criteria": {
+  "p0_coverage_required": 100,
+  "p0_coverage_actual": 70,
+  "p0_status": "NOT_MET",
+  "p1_coverage_target": 90,
+  "p1_coverage_minimum": 80,
+  "p1_coverage_actual": 71,
+  "p1_status": "NOT_MET",
+  "overall_coverage_minimum": 80,
+  "overall_coverage_actual": 69,
+  "overall_status": "NOT_MET"
+ },
+ "coverage": {
+  "P0": {
+   "total": 23,
+   "full": 16,
+   "pct": 70
+  },
+  "P1": {
+   "total": 28,
+   "full": 20,
+   "pct": 71
+  },
+  "P2": {
+   "total": 12,
+   "full": 7,
+   "pct": 58
+  },
+  "P3": {
+   "total": 1,
+   "full": 1,
+   "pct": 100
+  },
+  "all": {
+   "total": 64,
+   "full": 44,
+   "pct": 69
+  }
+ },
+ "tests": {
+  "cases": 301,
+  "files": 95
+ },
+ "ci": {
+  "run": 48049777039,
+  "url": "https://github.com/Infantry-Cloud/Armoury/actions/runs/48049777039",
+  "jobs": {
+   "fast": "success",
+   "cluster": "success",
+   "codeql": "success",
+   "e2e": "success",
+   "ci-gate": "success"
+  },
+  "local_e2e": {
+   "at": "2026-12-08T12:43Z",
+   "passed": 53,
+   "failed": 0
+  }
+ },
+ "blockers": [
+  {
+   "id": "DW-111",
+   "severity": "high",
+   "reason": "Story 2.13 AC 1: projected completion 34.6 h against the 18 h gate; estimate gate not measured"
+  },
+  {
+   "id": "DW-100",
+   "severity": "high",
+   "reason": "Story 2.7 AC 3: a Cargo or Go version is not in its own SBOM, so it reads as clean"
+  },
+  {
+   "id": "DW-112",
+   "severity": "medium",
+   "reason": "home.spec.ts, software.spec.ts and connections.spec.ts are not in ci:e2e"
+  },
+  {
+   "id": "DW-113",
+   "severity": "medium",
+   "reason": "P0 and P1 test gaps G1, G2, G5 to G10, G14 to G16"
+  },
+  {
+   "id": "DW-114",
+   "severity": "medium",
+   "reason": "epics.md differs from the decided product for Story 2.9 AC 3 and Story 2.11 AC 1"
+  }
+ ],
+ "links": {
+  "trace_report_path": "_bmad-output/test-artifacts/traceability/epic-2-trace.md"
+ },
+ "spec_tables": {
+  "2.1": {
+   "accurate": false,
+   "errors": [
+    "All test names and files in the AC-to-test table exist and none is skipped or ignored; the errors below are low severity. Paths are abbreviated in the table (e.g. `tests/...` = control-plane/tests/, `chart-evidence.test.mjs` = mise-tasks/check/, `blob/content.rs` = control-plane/src/blob/).",
+    "Row 6: the annotation '(fixture connection type until Story 2.2, DW-74)' is stale. control-plane/tests/evidence_coverage.rs:168 now drives a real registry connection through the served binary, and DW-74 is resolved in deferred-work.md.",
+    "Row 6 claims AC 6 ('any connection type with credentials') with one test that covers only a registry connection with `basic` credentials; `aws` and `google` credential types are not exercised by any test.",
+    "Row 7: `tests/roles.rs::every_route_admits_its_role_and_above_and_refuses_every_other_caller` and `web/e2e/evidence.spec.ts::verification and storage health need a session` assert only the session and role rule (a spec Boundaries decision), not any clause of AC 7.",
+    "Row 10: `tests/health_storage.rs::an_invalid_storage_setting_stops_the_start` asserts start-up validation of the settings, which AC 10 does not state.",
+    "Row 4: the table correctly says the test runs in `check:test-db` and CI (SD-21), but AC 4 states '(in `mise run check`)'. mise-tasks/check/_default runs pins, workflows, lob, secrets, rust, test-rust, web, chart and api, with no test-db step. The row's 'pass' does not flag this deviation from the AC text.",
+    "Rows 6 and 7 omit tests that do assert their clauses: control-plane/src/evidence/verify.rs::tests::a_null_field_differs_from_an_empty_one_and_every_field_counts (AC 7), control-plane/tests/connections.rs::credentials_never_reach_responses_logs_or_plaintext_columns and control-plane/tests/feeds.rs::a_basic_npm_feed_is_tested_sealed_and_saved (AC 6)."
+   ]
+  },
+  "2.2": {
+   "accurate": false,
+   "errors": [
+    "AC4 row: `inventory/enumerate.rs::tests::backoff_doubles_from_one_minute_to_one_hour` is a stale path; the test is at control-plane/src/inventory/enumerate/tests.rs:6 (moved by Story 2.3 fix G13).",
+    "AC5 row: `surfaces.test.ts` is written as if it sits beside connections.test.ts; the real file is web/src/routes/(app)/surfaces.test.ts:232 (case 'Settings → Connections'). That case renders an empty list, so it only proves 'Add a connection' is admin-only; Edit/Delete absence is proven only by connections.test.ts:129.",
+    "AC5 row: `tests/roles.rs::every_route_admits_its_role_and_above_and_refuses_every_other_caller (5 new IDs)` claims more than it asserts. It checks that the five operation IDs exist in auth/generated/operations.json and that the served binary obeys whatever role that generated table holds; no test pins createConnection/testConnection/updateConnection/deleteConnection = admin or listConnections = auditor.",
+    "AC1 row: no test is listed for the clause 'never appear in ... subprocess argv' (Story 2.2 had no subprocess; the clause is only established by Story 2.3 tests sbom/tests.rs:32 and tests/sbom_failures.rs:66).",
+    "AC1 row: no test is listed, and none exists, for 'AES-256-GCM via aws-lc-rs' or 'one data key per credential'.",
+    "AC1 row: `tests/connections.rs::stored_credentials_go_only_to_their_registry` asserts an origin-binding rule (stored credentials are not sent to another address), which is not a clause of AC1.",
+    "AC3 row: lists no test for 'doesn't exceed the job timeout'; deferred-work.md DW-82 (line 734) states that the 5-minute budget Snooze has no executed test.",
+    "AC4 row: claims 'no retry limit', but the listed tests assert only max_attempts = 32767 and attempts 1 and 2; DW-82 states that the last-attempt Snooze has no executed test.",
+    "AC4 and AC5 rows cite the file connections.test.ts without test names; the real tests are 'status shows the error, last success and next retry, with the server message' (:46) and 'analysts and auditors see no add, edit or delete control' (:129).",
+    "Formatting: every row has a stray empty cell (`||`) before the result, so the table has five cells under four headers."
+   ]
+  },
+  "2.3": {
+   "accurate": false,
+   "errors": [
+    "AC1 row: 'review check: no operation in api/openapi.yaml takes an SBOM' is not a test; nothing automated establishes 'Syft runs only in the control plane; no SBOM produced elsewhere is used'.",
+    "AC3 row: '`tools` timeout test' is unnamed (it is tools/tests.rs:74 a_run_past_its_timeout_is_killed_and_reported) and claims more than it asserts: it proves the tool is killed and Error::TimedOut is returned, not that a timed-out Syft marks the artifact sbom_failed and retries.",
+    "AC3 row: claims 'not dropped', but the last-attempt Snooze of the SBOM job (inventory/sbom/mod.rs:188) has no executed test (DW-82 says so).",
+    "AC1 row: a_missing_program_is_a_spawn_error, a_bare_name_is_located_on_the_given_path, a_start_removes_the_run_folders_a_killed_process_left and the_platform_is_amd64_when_the_index_has_it_else_its_first_child are real tests of spec decisions, not of AC1 clauses.",
+    "AC4 row: `the_insert_options_pin_queue_uniqueness_and_attempts` exists under the same name in three files (sbom/tests.rs:196, enumerate/tests.rs:18, scan/tests.rs:40); the row's path is right."
+   ]
+  },
+  "2.4": {
+   "accurate": false,
+   "errors": [
+    "AC 3 row: marked 'pass' on control-plane/tests/scan.rs::a_key_change_keeps_the_old_key_as_an_alias, which asserts only the alias lookup and the closed history row; the AC's 'every decision and its history stay attached' is not asserted (no decision entity exists before Story 5.3).",
+    "AC 7 row: control-plane/tests/scan_failures.rs::a_failing_grype_marks_scan_failed_and_keeps_a_done_scan asserts the failure path (spec 'Always' rule), not a clause of AC 7.",
+    "AC 5 row: control-plane/src/feeds/tests.rs::staging_folders_are_removed_at_open asserts staging clean-up, not a clause of AC 5.",
+    "AC 9 row: the API half is a manual review check with no automated test, and its Result 'api/openapi.yaml has no scan, finding or Grype term' is stale (for example api/openapi.yaml:817 checkArtifact, :1577 grype, added by Stories 2.9 to 2.11).",
+    "Rows 1/2/4, 8 and 9 list 'manual' review or dev checks as evidence; none is an automated test.",
+    "Minor: paths are abbreviated ('tests/...' is control-plane/tests/..., 'scan/...' and 'feeds/...' are control-plane/src/...). Every named test exists under the exact name."
+   ]
+  },
+  "2.5": {
+   "accurate": true,
+   "errors": [
+    "Minor: AC 1 row names '`chart-sbom.test.mjs` interval test' without path or test name; the real test is mise-tasks/check/chart-sbom.test.mjs:49 'every connection is enumerated again at the interval'.",
+    "Minor: AC 1 row lists three tests that assert spec 'Always' rules, not AC 1 clauses (the_job_is_unique_on_the_inventory_queue, a_tick_keeps_a_waiting_jobs_backoff, a_zero_interval_refuses_to_start).",
+    "Minor: paths are abbreviated ('tests/...' is control-plane/tests/..., 'inventory/...' is control-plane/src/inventory/...). Every named test exists under the exact name."
+   ]
+  },
+  "2.6": {
+   "accurate": false,
+   "errors": [
+    "AC 4 row names no test: it is a manual `rg` (level 'review'). No guard or test enforces 'no ecosystem branch outside the connector'.",
+    "AC 4 row's recorded result is stale against the current tree: `ecosystem` is no longer 'only in enumerate/record.rs' (also enumerate/removal.rs:43-94 and enumerate/record/artifact.rs:35-74), and control-plane/src/inventory/enumerate/record.rs:115 now branches on `kind.ecosystem.is_none()` (registry vs package), so 'no branch' no longer holds literally.",
+    "AC 3 row cites `tests/feed_runs.rs::a_feed_run_that_ends_missing_marks_nothing`: it asserts a `failing` status with `not_found` and no `artifact.removed`; it asserts nothing of AC 3 (new version found, SBOM'd, scanned).",
+    "AC 3 row omits the only test of the '15 min' clause: control-plane/src/inventory/reenumerate/tests.rs::the_interval_defaults_to_15_min_and_refuses_zero (the served tests run a 10 s interval).",
+    "AC 1 row claims more than is asserted for PyPI: the served Basic/sealed/422 path is npm only; every PyPI served test is anonymous."
+   ]
+  },
+  "2.7": {
+   "accurate": true,
+   "errors": []
+  },
+  "2.8": {
+   "accurate": true,
+   "errors": []
+  },
+  "2.9": {
+   "accurate": false,
+   "errors": [
+    "Row AC 5: says home.test.ts empty-Home test covers the 'title'. web/src/routes/(app)/home.test.ts:196 asserts the summary line, the admin link and no img/svg, but no h1/title; the title 'Home' is asserted only in web/src/routes/(app)/surfaces.test.ts:220 (not listed).",
+    "Row AC 5: result 'pass' although the AC clause 'copy-paste one-liner in a code block with Copy' is not implemented and has no test (DW-107, open, owner Story 3.2).",
+    "Row AC 2: 'home.test.ts (summary, ...)' is stale: home.test.ts:24 now asserts the Story 2.10 line 'Nothing needs you today.'; the 2.9 summary line is asserted in web/src/lib/posture/posture.test.ts:89 and needs-attention.test.ts:203/209. No listed test asserts the title 'Home'.",
+    "Row AC 2: 'reduced motion' in home.test.ts:44 is a regex over the theme.css source text, not rendered behaviour; the browser check is web/e2e/a11y.spec.ts:225 (not listed, and it reads a nav link, not the band's bar).",
+    "Row AC 3: result 'pass' for the gap copy, but since Story 2.11 (DW-108) home.test.ts:124 and posture.test.ts:158 assert 'Can’t be updated right now N ... They show what we knew...' for an unreachable registry, which contradicts AC 3 and the spec's frozen rule ('Not checked yet N', ends 'Their issues are unknown, not absent.'); neither the spec nor epics.md was updated.",
+    "Row AC 1: names only posture/freshness.rs for the unit tests; 4 of the 'posture unit 6/6' are in control-plane/src/posture/tests.rs (gaps, caveats, sources, estimate) and are not named."
+   ]
+  },
+  "2.10": {
+   "accurate": true,
+   "errors": []
+  },
+  "2.11": {
+   "accurate": true,
+   "errors": [
+    "No row is wrong: every named test exists in the named file and asserts what its row claims. The entries below are imprecision and omissions only.",
+    "Imprecise (rows 1-4): `software.test.ts` is given without a path and two files have that name: web/src/routes/(app)/software/software.test.ts (component) and web/src/lib/software/software.test.ts (unit). Row 1's \"step\" claim is split across both: \"Waiting its turn\" is asserted only in the lib file (L36).",
+    "Omission (rows 3 and 5): control-plane/tests/software_check.rs::a_failed_recheck_shows_its_failure_and_waits (L170, added by Review 1 patch) is not in the table.",
+    "Omission (row 5): no test is named for the clause \"declares its minimum role with x-armoury-role\"; the evidence is mise-tasks/check/api.test.mjs L66 and L143 plus the served 403/202.",
+    "Omission (rows 1, 2, 4, 5): web/src/lib/design/{Pager,ErrorBand,CopyButton}.test.ts, control-plane/src/inventory/software/tests.rs, and the e2e pager (L192) and auditor palette (L251) cases are not listed."
+   ]
+  },
+  "2.12": {
+   "accurate": false,
+   "errors": [
+    "Row 1: `cluster-context.test.mjs::perf:minute-29` is not a test. `perf:minute-29` is a CASES entry (mise-tasks/cluster-context.test.mjs:124) inside the single test 'VAL-15 cluster tasks require and pass an explicit Okteto and kube context' (line 303); the path also omits `mise-tasks/`.",
+    "Row 3: the planned cell says the agent step is 'one more `step()` in minute-29.spec.ts'. There is no `step()` function; the code has a `STEPS` array (web/e2e/minute-29.spec.ts:101). Only the Result cell was corrected (review finding 18 was rejected).",
+    "Row 1 omission: web/e2e/minute-29.spec.ts:109 is the only place that asserts the Then-clause (Checking band, Checked gauge, 'Not checked yet' row), but the row hides it under 'real run' and names no spec.",
+    "Row 3 omission: the row is 'review' only, yet mise-tasks/check/check.test.mjs:43 pins the exact step list of `check`, `check:fast` and `ci:cluster`, which establishes 'outside mise run check' automatically. The `playwright test --list` result is a manual check with no test behind it."
+   ]
+  },
+  "2.13": {
+   "accurate": true,
+   "errors": []
+  }
+ },
+ "matrix": [
+  {
+   "id": "2.1-AC1",
+   "story": "2.1",
+   "ac": 1,
+   "title": "Append writes a hash-chained entry in the caller's transaction; month partitions; armoury_app cannot UPDATE/DELETE and owns nothing; one append function, concurrent appends form one chain",
+   "priority": "P0",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/evidence_ledger.rs",
+     "line": 23,
+     "name": "append_chains_entries_in_the_callers_transaction",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_ledger.rs",
+     "line": 153,
+     "name": "concurrent_appends_form_one_chain",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_ledger.rs",
+     "line": 255,
+     "name": "append_refuses_an_entry_that_records_nothing_or_a_malformed_digest",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_rights.rs",
+     "line": 73,
+     "name": "application_login_cannot_update_or_delete_ledger_rows",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_rights.rs",
+     "line": 165,
+     "name": "application_login_cannot_back_date_an_entry_or_a_version",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_owner_guards.rs",
+     "line": 154,
+     "name": "application_login_owns_nothing",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_owner_guards.rs",
+     "line": 40,
+     "name": "not_even_the_owner_changes_or_truncates_evidence",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/maintenance.rs",
+     "line": 95,
+     "name": "ledger_has_one_partition_per_month_and_a_missing_month_fails_loudly",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/store_check.rs",
+     "line": 14,
+     "name": "store_check_writes_an_object_under_its_digest_and_reads_it_back",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/store_check.rs",
+     "line": 70,
+     "name": "an_existing_object_is_not_overwritten_and_other_content_is_refused",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/blob/content.rs",
+     "line": 97,
+     "name": "tests::content_is_addressed_by_digest_and_never_overwritten",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Every clause has an assertion: a rollback removes the entry and its data and a commit keeps both; prev_hash and hash link via assert_one_chain; UUIDv7 and timestamptz; the fact payload is kept in full and large content is digest only; range partition on recorded_at with no default; UPDATE, DELETE, INSERT and TRUNCATE are denied with 42501 as the application login, also on the partition; the application login owns nothing and can create in no schema; 8 workers x 25 appends give one chain. Limits: 'from its first migration' is shown only by migrations/0004_evidence_ledger.sql:61, since the tests run all migrations. The advisory lock is proven by behaviour, not by name. 'Never overwritten' is a client-side HEAD-then-PUT, and no retention exists yet. The back-dating and refused-entry tests are hardening beyond the AC text."
+  },
+  {
+   "id": "2.1-AC2",
+   "story": "2.1",
+   "ac": 2,
+   "title": "History trigger: old version into an insert-only, month-partitioned history table; no overlap across a month boundary; dropped old month; no-op write; armoury_app cannot UPDATE/DELETE history",
+   "priority": "P0",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/evidence_history.rs",
+     "line": 39,
+     "name": "versions_never_overlap_across_a_month_boundary",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_history.rs",
+     "line": 135,
+     "name": "closing_a_version_from_a_dropped_month_succeeds",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_history.rs",
+     "line": 198,
+     "name": "unchanged_write_creates_no_version",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_rights.rs",
+     "line": 118,
+     "name": "application_login_cannot_update_or_delete_history",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_owner_guards.rs",
+     "line": 40,
+     "name": "not_even_the_owner_changes_or_truncates_evidence",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_owner_guards.rs",
+     "line": 107,
+     "name": "the_upkeep_guards_a_partition_that_it_did_not_make",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_history_table.rs",
+     "line": 40,
+     "name": "a_closed_version_keeps_its_types_and_a_missing_column_fails_loudly",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_history_table.rs",
+     "line": 104,
+     "name": "migrate_gives_the_application_login_only_reads_of_a_new_history_table",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "The overlap query and the gap query (valid_to equals the next valid_from) both give 0 over 19 versions that span the boundary, in 2 partitions. The dropped-month test drops the partition itself and closes a version as the application login. The history partition key `valid_to` is proven by behaviour (bounds and the dropped-month insert), not by a catalogue assertion as for the ledger."
+  },
+  {
+   "id": "2.1-AC3",
+   "story": "2.1",
+   "ac": 3,
+   "title": "Maintenance CronJob (daily, owner) restores partitions 3 months ahead; health warns below 1 month",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/maintenance.rs",
+     "line": 34,
+     "name": "maintain_restores_partitions_three_months_ahead",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/maintenance.rs",
+     "line": 146,
+     "name": "overlapping_partition_upkeep_runs_one_after_the_other",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/health_storage.rs",
+     "line": 284,
+     "name": "warns_when_less_than_one_month_of_partitions_remains",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "mise-tasks/check/chart-evidence.test.mjs",
+     "line": 80,
+     "name": "maintenance CronJob runs daily as the owner login",
+     "level": "chart",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "The test removes the future partitions of the ledger and a history table, runs the real `armoury maintain` binary as the owner (the application login fails), and months 0 to 3 are covered again. Open low gaps: a CronJob with `suspend: true` passes the chart test (DW-80 item 4); the warning limit can pass with a shorter limit on the last days of a month (DW-80, accepted)."
+  },
+  {
+   "id": "2.1-AC4",
+   "story": "2.1",
+   "ac": 4,
+   "title": "History coverage test: every table has history or a 'not evidence' marker; pre-existing operational tables are marked",
+   "priority": "P0",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/evidence_coverage.rs",
+     "line": 48,
+     "name": "every_table_has_history_or_a_not_evidence_marker",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "The test shows that the rule can fail: a new table is reported until it has a marker or history, and a disabled trigger uncovers it again. It asserts markers on sessions, user_preferences, _sqlx_migrations, every river.* table and the AGE label tables. Deviation from the AC text: the AC says the test runs in `mise run check`, but it runs only in `check:test-db` and the CI `cluster` job (SD-21); mise-tasks/check/_default has no test-db step. A local `mise run check` does not enforce rule 2; the CI gate does."
+  },
+  {
+   "id": "2.1-AC5",
+   "story": "2.1",
+   "ac": 5,
+   "title": "State at an earlier time T is rebuilt from history and equals the recorded state",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/evidence_history.rs",
+     "line": 250,
+     "name": "state_at_t_is_rebuilt_from_history",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Three recorded states (after an insert, an update, and a delete plus insert) each equal the state rebuilt from the versions valid at the entry time, and each differs from the current rows."
+  },
+  {
+   "id": "2.1-AC6",
+   "story": "2.1",
+   "ac": 6,
+   "title": "No credential or secret of any connection type appears in the ledger or in history",
+   "priority": "P0",
+   "coverage": "PARTIAL",
+   "gap": "G1",
+   "tests": [
+    {
+     "path": "control-plane/tests/evidence_coverage.rs",
+     "line": 168,
+     "name": "no_credential_reaches_ledger_or_history",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/connections.rs",
+     "line": 107,
+     "name": "credentials_never_reach_responses_logs_or_plaintext_columns",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/feeds.rs",
+     "line": 34,
+     "name": "a_basic_npm_feed_is_tested_sealed_and_saved",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    }
+   ],
+   "untested_clauses": [
+    "`aws` auth type (ECR secret_access_key): no test saves such a connection and searches the ledger or history for the secret",
+    "`google` auth type (Artifact Registry service_account_key): no test saves such a connection and searches the ledger or history for the secret",
+    "pypi, maven, cargo and go feeds with basic credentials: control-plane/tests/feed_kinds.rs:55 checks only the log; the ledger and connections_history are not searched"
+   ],
+   "rejected_evidence": [],
+   "notes": "Proven for a registry with `basic` credentials (create, enumerate, rotate, edit, delete; both passwords searched in the ledger and every *_history table, with a planted-secret control) and for an npm feed with `basic`. The AC says 'any connection type with credentials'; AuthType in api/openapi.yaml also has `aws` and `google`, and no file in control-plane/tests/ uses them. The ledger payload is built by one function (control-plane/src/inventory/store/mod.rs:268, settings and `credentials_changed` only), so the risk is low by construction, but no test proves it for those types. Smallest fix: loop the coverage test over one connection per auth type; this needs the ECR and Google stubs in the blackbox (see DW-81)."
+  },
+  {
+   "id": "2.1-AC7",
+   "story": "2.1",
+   "ac": 7,
+   "title": "GET /api/v1/evidence/verification recomputes the chain and reports intact or the first broken entry; superuser tamper is reported",
+   "priority": "P0",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/evidence_verification.rs",
+     "line": 72,
+     "name": "intact_chain_reports_intact",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_verification.rs",
+     "line": 144,
+     "name": "superuser_tamper_reports_the_first_broken_entry",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_verification.rs",
+     "line": 216,
+     "name": "a_ledger_longer_than_one_page_verifies_and_a_stray_seq_breaks_it",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_verification.rs",
+     "line": 106,
+     "name": "sessions_in_another_time_zone_keep_utc_hashes_and_months",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/evidence/verify.rs",
+     "line": 193,
+     "name": "tests::the_hash_format_has_a_known_answer",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/evidence/verify.rs",
+     "line": 202,
+     "name": "tests::a_null_field_differs_from_an_empty_one_and_every_field_counts",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/evidence/verify.rs",
+     "line": 216,
+     "name": "tests::reports_a_gap_a_wrong_link_and_changed_content",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "mise-tasks/check/api.test.mjs",
+     "line": 111,
+     "name": "evidence verification and storage health are auditor reads, and the probes stay public",
+     "level": "contract",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/e2e/evidence.spec.ts",
+     "line": 42,
+     "name": "an admin verifies the ledger and reads the storage health of the bundled database",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "e2e"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [
+    "control-plane/tests/roles.rs:107 every_route_admits_its_role_and_above_and_refuses_every_other_caller: asserts only the role policy of getEvidenceVerification, no AC 7 clause",
+    "web/e2e/evidence.spec.ts:100 'verification and storage health need a session': asserts only 401 without a session, no AC 7 clause"
+   ],
+   "notes": "15 tamper cases as a superuser with triggers off (every field, a removed entry, the first and last entry), each reporting `broken` with the right seq and id, then `intact` after the restore; a second-page tamper at seq 1003 is caught. Known hole outside the tested cases: removing the newest entries, or all entries, still reports `intact` (no stored head). This is open as DW-72 for Story 9.7 and has no test; it is a real tamper-evidence limit although the AC text does not name it. Low open gaps: DW-80 items 1 and 2."
+  },
+  {
+   "id": "2.1-AC8",
+   "story": "2.1",
+   "ac": 8,
+   "title": "A correction is a new superseding entry that references the original; the original stays readable",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/evidence_ledger.rs",
+     "line": 200,
+     "name": "correction_supersedes_and_the_original_stays_readable",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_verification.rs",
+     "line": 72,
+     "name": "intact_chain_reports_intact",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Proven at the SQL function as the application login: 2 entries, `supersedes` equals the original id, the original row is unchanged, and an unknown id is refused. The verification seed includes a superseding entry, which the tamper test changes ('the superseded entry'). No Rust caller can record a correction yet: control-plane/src/evidence/mod.rs:45 always passes `supersedes => NULL` and `Fact` has no such field. The spec puts the Rust write path out of scope, so this is a note, not a gap in the AC."
+  },
+  {
+   "id": "2.1-AC9",
+   "story": "2.1",
+   "ac": 9,
+   "title": "SeaweedFS ingress NetworkPolicy (control plane and migration Job only, port 8333) in every mode; unused ports off; README ports and CNI note; e2e probe Pod",
+   "priority": "P0",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "mise-tasks/check/chart-evidence.test.mjs",
+     "line": 32,
+     "name": "object store admits only Armoury binaries on 8333",
+     "level": "chart",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "mise-tasks/check/chart-evidence.test.mjs",
+     "line": 65,
+     "name": "unused SeaweedFS ports are off",
+     "level": "chart",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "mise-tasks/check/chart-evidence.test.mjs",
+     "line": 163,
+     "name": "README lists the open SeaweedFS ports, the CNI need and the storage health values",
+     "level": "chart",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "charts/armoury/README.md",
+     "line": 284,
+     "name": "Open SeaweedFS ports with reasons (lines 281-290) and the CNI requirement (line 295)",
+     "level": "document",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "document"
+    },
+    {
+     "path": "web/e2e/object-store.spec.ts",
+     "line": 90,
+     "name": "a probe without control-plane labels cannot read a stored object",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "e2e"
+    },
+    {
+     "path": "control-plane/tests/store_check.rs",
+     "line": 14,
+     "name": "store_check_writes_an_object_under_its_digest_and_reads_it_back",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "The chart test renders 4 modes (default, air-gapped, egress policy off, external database): one Ingress policy selects only the SeaweedFS Pod, with one rule on TCP/8333, admitting the control plane and the migration Job and not the agent, the CronJob or the StatefulSets. The e2e spec runs only in `ci:e2e` (okteto.yaml:85, ARMOURY_E2E_DESTRUCTIVE=true) and is left out of `mise run e2e`. It proves that the unlabelled probe cannot connect to 14 SeaweedFS ports (8333, 8888 and 7333 included) or the Service, with a control connection to the control plane, and runs `armoury store-check` before and after. The README test checks port numbers, not the reason text; the README itself gives the reasons. Low open gap: `ports()` drops `endPort` and the source list is not pinned (DW-80 item 3)."
+  },
+  {
+   "id": "2.1-AC10",
+   "story": "2.1",
+   "ac": 10,
+   "title": "Health endpoint: ledger and history size, volume headroom (bundled PVC or external budget), warning threshold default 80 %; no budget gives sizes only with a note",
+   "priority": "P2",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/health_storage.rs",
+     "line": 121,
+     "name": "external_without_budget_reports_sizes_only",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/health_storage.rs",
+     "line": 140,
+     "name": "external_budget_warns_at_the_threshold",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/health_storage.rs",
+     "line": 227,
+     "name": "unreadable_volume_reports_sizes_only",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/health/storage.rs",
+     "line": 245,
+     "name": "tests::a_size_is_bytes_or_a_kubernetes_quantity_and_anything_else_is_refused",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/health/storage.rs",
+     "line": 261,
+     "name": "tests::used_percent_is_the_database_share_of_the_capacity_and_full_without_one",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "mise-tasks/check/chart-evidence.test.mjs",
+     "line": 116,
+     "name": "control plane may get only the database PVC",
+     "level": "chart",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "mise-tasks/check/chart-evidence.test.mjs",
+     "line": 146,
+     "name": "an external database has a budget and no Kubernetes right",
+     "level": "chart",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/e2e/evidence.spec.ts",
+     "line": 42,
+     "name": "an admin verifies the ledger and reads the storage health of the bundled database",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "e2e"
+    },
+    {
+     "path": "mise-tasks/check/api.test.mjs",
+     "line": 111,
+     "name": "evidence verification and storage health are auditor reads, and the probes stay public",
+     "level": "contract",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/health/storage.rs",
+     "line": 32,
+     "name": "ponytail: note on Capacity::Volume (ignores WAL and file-system overhead; upgrade path a sidecar)",
+     "level": "document",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "document"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [
+    "control-plane/tests/health_storage.rs:326 an_invalid_storage_setting_stops_the_start: asserts start-up validation of the settings, which AC 10 does not state",
+    "web/e2e/evidence.spec.ts:100 'verification and storage health need a session': asserts only 401, no AC 10 clause"
+   ],
+   "notes": "Sizes equal the partition sums; the no-budget case gives the exact note, null capacity and no warning; budget cases warn at 90 % and not at 25 % by default, and follow 20 and 99.5. The default of 80 is pinned only as the chart's env value (chart test, bundled and external); the binary's DEFAULT_WARN_PERCENT is bracketed between 25 and 90, not pinned. The bundled PVC read is proven only by the e2e spec (capacity equals the Postgres claim, used_percent matches); no database test stubs the Kubernetes API with a real claim, and no test raises the headroom warning from a PVC capacity (the rule is the same code as for the budget). The Role is pinned to `get` on the one claim name."
+  },
+  {
+   "id": "2.2-AC1",
+   "story": "2.2",
+   "ac": 1,
+   "title": "Add a registry, Test connection validates before save; credentials envelope-encrypted (ARCH17), never in responses, logs or argv; moved ciphertext fails; rotation loses nothing",
+   "priority": "P0",
+   "coverage": "PARTIAL",
+   "gap": "G2",
+   "tests": [
+    {
+     "path": "control-plane/src/keyring/tests.rs",
+     "line": 13,
+     "name": "a_sealed_credential_opens_for_its_record",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/keyring/tests.rs",
+     "line": 26,
+     "name": "a_ciphertext_moved_to_another_record_fails_to_open",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/keyring/tests.rs",
+     "line": 38,
+     "name": "rotation_rewraps_every_data_key_without_loss",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/connections.rs",
+     "line": 34,
+     "name": "a_failing_test_saves_nothing",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/connections.rs",
+     "line": 107,
+     "name": "credentials_never_reach_responses_logs_or_plaintext_columns",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/enumeration_failures.rs",
+     "line": 269,
+     "name": "a_registry_that_echoes_a_secret_leaks_nothing",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/keyring_rotation.rs",
+     "line": 27,
+     "name": "start_rewraps_the_previous_key",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/evidence_coverage.rs",
+     "line": 168,
+     "name": "no_credential_reaches_ledger_or_history",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "mise-tasks/check/chart-credentials.test.mjs",
+     "line": 13,
+     "name": "master key Secret is kept and reaches only the control plane",
+     "level": "chart",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/e2e/connections.spec.ts",
+     "line": 14,
+     "name": "an admin tests an unreachable registry and nothing is saved",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "local-e2e"
+    },
+    {
+     "path": "web/src/routes/(app)/home.test.ts",
+     "line": 196,
+     "name": "the empty Home has the title and, for an admin, Connect a registry; no illustration",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/sbom/tests.rs",
+     "line": 32,
+     "name": "syft_gets_credentials_in_env_never_in_argv",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/sbom_failures.rs",
+     "line": 66,
+     "name": "a_failing_syft_marks_sbom_failed_and_retries",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    }
+   ],
+   "untested_clauses": [
+    "encryption is AES-256-GCM via aws-lc-rs: no test pins the cipher (true by inspection only, control-plane/src/keyring/mod.rs:196 and :207)",
+    "one data key per credential: no test shows two credentials have different data keys (keyring/tests.rs:22 assert_ne also holds with a shared key and a random nonce; the splice at :33 fails on the AAD alone)"
+   ],
+   "rejected_evidence": [
+    "control-plane/tests/connections.rs:318 stored_credentials_go_only_to_their_registry: a real test, but it asserts that stored credentials are not sent to another address, which AC1 does not state."
+   ],
+   "notes": "Validate-before-save, ciphertext at rest, key from the Secret, responses, logs, record ID as AAD, key ID, moved ciphertext and rotation are all established. The argv clause is established only by Story 2.3 tests, which the table does not list. The two gaps are low risk."
+  },
+  {
+   "id": "2.2-AC2",
+   "story": "2.2",
+   "ac": 2,
+   "title": "Discovery mode: catalog (default), provider API (ECR, Artifact Registry, Docker Hub) or repository list; Test connection names a missing catalog and the mode to use",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/src/inventory/registry/catalog/tests.rs",
+     "line": 260,
+     "name": "catalog_pages_by_link_and_last",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/registry/catalog/tests.rs",
+     "line": 293,
+     "name": "missing_catalog_names_the_mode_to_use",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/registry/catalog/tests.rs",
+     "line": 145,
+     "name": "a_granted_token_that_is_refused_or_unsupported_means_no_catalog",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/registry/catalog/tests.rs",
+     "line": 168,
+     "name": "an_anonymous_caller_refused_the_catalog_scope_gets_no_catalog",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/registry/catalog/tests.rs",
+     "line": 191,
+     "name": "a_basic_registry_without_its_catalog_means_no_catalog",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/providers/tests.rs",
+     "line": 34,
+     "name": "the_url_host_names_the_provider",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/providers/tests.rs",
+     "line": 84,
+     "name": "ecr_lists_repositories_across_pages",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/providers/tests.rs",
+     "line": 147,
+     "name": "artifact_registry_lists_repositories_across_pages",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/providers/tests.rs",
+     "line": 219,
+     "name": "docker_hub_lists_repositories_across_pages",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/connections.rs",
+     "line": 216,
+     "name": "each_discovery_mode_finds_its_repositories",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/enumeration.rs",
+     "line": 233,
+     "name": "a_prefix_of_many_pages_stops_at_its_end",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/enumeration.rs",
+     "line": 276,
+     "name": "a_missing_listed_repository_is_reported_after_the_others",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "web/src/routes/(app)/settings/connections/connections.test.ts",
+     "line": 78,
+     "name": "a refused test names its cause, and no catalogue names the mode to use",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/settings/connections/connections.test.ts",
+     "line": 210,
+     "name": "a registry body keeps its mode, and a list only in the repository-list mode",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/e2e/minute-29.spec.ts",
+     "line": 109,
+     "name": "install to a visibly checking Home and Software within the deadline",
+     "level": "measured-run",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "perf-run"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "'Catalog is the default' is asserted only by the not-in-CI minute-29 run (minute-29.spec.ts:70, toHaveValue('catalog')); no CI test fails if ConnectionForm.svelte:47 changes its default. ECR and Artifact Registry provider mode are proven against stubs at unit level only; the served test uses Docker Hub. No served test covers no_catalog with suggested_mode for a registry (unit and web unit only)."
+  },
+  {
+   "id": "2.2-AC3",
+   "story": "2.2",
+   "ac": 3,
+   "title": "Enumeration as a River job enqueued in the save's transaction; artifacts (UUIDv7) with one ledger entry per discovery; paginated and resumable",
+   "priority": "P1",
+   "coverage": "PARTIAL",
+   "gap": "G3",
+   "tests": [
+    {
+     "path": "control-plane/tests/enumeration.rs",
+     "line": 19,
+     "name": "save_enqueues_in_the_same_transaction",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/enumeration.rs",
+     "line": 84,
+     "name": "digests_become_artifacts_with_one_ledger_entry_each",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/enumeration.rs",
+     "line": 182,
+     "name": "a_stopped_enumeration_resumes_at_its_cursor",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/inventory/registry/tests.rs",
+     "line": 349,
+     "name": "tags_page_on_while_a_page_adds_a_tag",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/registry/catalog/tests.rs",
+     "line": 260,
+     "name": "catalog_pages_by_link_and_last",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/enumerate/tests.rs",
+     "line": 18,
+     "name": "the_insert_options_pin_queue_uniqueness_and_attempts",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "perf/scale-anchor/record.md",
+     "line": 39,
+     "name": "scale-anchor record 2026-12-08T11:10Z: 3,030 artifacts enumerated in 1m 20s",
+     "level": "measured-run",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "perf-record"
+    }
+   ],
+   "untested_clauses": [
+    "'so a large registry doesn't exceed the job timeout': the 5-minute budget Snooze (control-plane/src/inventory/enumerate.rs:139, :166, :178), the 14-minute self-end and the 15-minute job timeout are never executed by a test (deferred-work.md DW-82, line 734, says so; it needs an injected clock)"
+   ],
+   "rejected_evidence": [],
+   "notes": "Same-transaction enqueue (rollback proven by revoking INSERT on river_job), UUIDv7, one artifact.discovered per artifact, catalog and tag paging, and resume from the stored cursor are established. The scale-anchor record shows 3,030 images in 80 s, which is well under the budget and so does not exercise the yield."
+  },
+  {
+   "id": "2.2-AC4",
+   "story": "2.2",
+   "ac": 4,
+   "title": "Unreachable or rejected registry: error, last success and next retry shown; state queryable; backoff 1 min doubled to 1 h, no retry limit; never dropped",
+   "priority": "P0",
+   "coverage": "PARTIAL",
+   "gap": "G4",
+   "tests": [
+    {
+     "path": "control-plane/src/inventory/enumerate/tests.rs",
+     "line": 6,
+     "name": "backoff_doubles_from_one_minute_to_one_hour",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/enumerate/tests.rs",
+     "line": 18,
+     "name": "the_insert_options_pin_queue_uniqueness_and_attempts",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/enumeration_failures.rs",
+     "line": 30,
+     "name": "an_unreachable_registry_shows_error_last_success_and_next_retry",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/enumeration_failures.rs",
+     "line": 68,
+     "name": "rejected_credentials_keep_retrying",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/enumeration_failures.rs",
+     "line": 133,
+     "name": "editing_a_failing_connection_starts_a_fresh_job",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/enumeration_failures.rs",
+     "line": 199,
+     "name": "an_edit_during_an_attempt_restarts_it_with_the_new_settings",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "web/src/routes/(app)/settings/connections/connections.test.ts",
+     "line": 46,
+     "name": "status shows the error, last success and next retry, with the server message",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/settings/connections/connections.test.ts",
+     "line": 141,
+     "name": "a status row shows the server message in a details line",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/settings/connections/connections.test.ts",
+     "line": 71,
+     "name": "the list refreshes every 10 s while a connection waits or retries, and stops when all are connected",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [
+    "'no retry limit ... never silently drops the registry' at the attempt cap: the last-attempt Snooze (control-plane/src/inventory/enumerate.rs:205) is never executed; tests pin only max_attempts = 32767 and attempts 1 and 2 (DW-82, status accepted, severity low)"
+   ],
+   "rejected_evidence": [],
+   "notes": "Error code and message, last success kept, next_retry_at, the 1 min then 2 min waits, the job staying retryable and scheduled_at matching next_retry_at are established through the served API. The 1 h cap is proven at unit level only. The gap is reached after about 3.7 years of hourly retries."
+  },
+  {
+   "id": "2.2-AC5",
+   "story": "2.2",
+   "ac": 5,
+   "title": "Analyst or auditor sees connection status read-only; add, edit and delete controls are absent",
+   "priority": "P0",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "web/src/routes/(app)/settings/connections/connections.test.ts",
+     "line": 129,
+     "name": "analysts and auditors see no add, edit or delete control",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/settings/connections/connections.test.ts",
+     "line": 141,
+     "name": "a status row shows the server message in a details line",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/surfaces.test.ts",
+     "line": 232,
+     "name": "Settings → Connections > an auditor gets the listed controls, an analyst and an admin also their own, none disabled",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/roles.rs",
+     "line": 107,
+     "name": "every_route_admits_its_role_and_above_and_refuses_every_other_caller",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/httpapi/route_test.rs",
+     "line": 106,
+     "name": "every_route_admits_its_role_and_above_and_refuses_every_other_caller",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "The UI clause is fully established for both roles with a connection in the list. Weakness on the server side: roles.rs reads each operation's role from auth/generated/operations.json, so a contract change that lowers createConnection, updateConnection or deleteConnection below admin would not fail any test. No served test calls a connection write as analyst or auditor and expects 403 by name."
+  },
+  {
+   "id": "2.3-AC1",
+   "story": "2.3",
+   "ac": 1,
+   "title": "SBOM job runs the pinned Syft through tools (credentials in env, timeout, stderr capture); SBOM stored by digest with the Syft version; binary pinned and checksum-verified in the image; Syft only in the control plane",
+   "priority": "P0",
+   "coverage": "PARTIAL",
+   "gap": "G5",
+   "tests": [
+    {
+     "path": "control-plane/src/tools/tests.rs",
+     "line": 28,
+     "name": "only_the_given_environment_reaches_the_tool",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/tools/tests.rs",
+     "line": 55,
+     "name": "stderr_is_captured_on_failure",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/tools/tests.rs",
+     "line": 74,
+     "name": "a_run_past_its_timeout_is_killed_and_reported",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/tools/tests.rs",
+     "line": 118,
+     "name": "a_secret_cut_by_the_tail_leaves_no_fragment",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/tools/tests.rs",
+     "line": 140,
+     "name": "dropping_a_running_run_kills_the_tool",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/sbom/tests.rs",
+     "line": 32,
+     "name": "syft_gets_credentials_in_env_never_in_argv",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/sbom/tests.rs",
+     "line": 148,
+     "name": "the_sbom_gives_the_syft_version_and_its_packages",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/sbom/tests.rs",
+     "line": 211,
+     "name": "the_image_and_the_gate_pin_the_same_syft",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/sbom.rs",
+     "line": 20,
+     "name": "an_image_gets_an_sbom_from_the_pinned_syft",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/sbom.rs",
+     "line": 138,
+     "name": "enumeration_enqueues_one_sbom_job_per_image_without_one",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/sbom_runs.rs",
+     "line": 101,
+     "name": "syft_on_path_makes_the_sbom",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/sbom_failures.rs",
+     "line": 66,
+     "name": "a_failing_syft_marks_sbom_failed_and_retries",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    }
+   ],
+   "untested_clauses": [
+    "'Syft runs only in the control plane; no SBOM produced elsewhere is used (ARCH31, NFR12)': no test (the table cites a review check; true by inspection: api/openapi.yaml has no operation that accepts an SBOM, agent/Dockerfile has no Syft)"
+   ],
+   "rejected_evidence": [
+    "'review check: no operation in api/openapi.yaml takes an SBOM': a manual review, not a test.",
+    "control-plane/src/tools/tests.rs:97 a_missing_program_is_a_spawn_error: real test of the spawn error, not an AC1 clause.",
+    "control-plane/src/tools/tests.rs:108 a_bare_name_is_located_on_the_given_path: real test of PATH lookup, supporting only.",
+    "control-plane/src/inventory/sbom/tests.rs:269 a_start_removes_the_run_folders_a_killed_process_left: real test of the start sweep (fix G4), not an AC1 clause.",
+    "control-plane/src/inventory/sbom/syft/tests.rs:35 the_platform_is_amd64_when_the_index_has_it_else_its_first_child: real test of the --platform decision (fix G1), not an AC1 clause."
+   ],
+   "notes": "P0 because of the credential clause. Argv and env are proven at unit level and through the served job with real Syft against a Bearer registry; the object key equals sha256 of the bytes and the stored Syft version equals the mise.toml pin. The image clause rests on a static text test of the Dockerfile against mise.lock sums (it does not build the image); the Dockerfile's own `sha256sum -c` and `syft version` run in the image build, not in a test."
+  },
+  {
+   "id": "2.3-AC2",
+   "story": "2.3",
+   "ac": 2,
+   "title": "Successful SBOM: packages indexed for querying; evidence entry records digest, SBOM content hash and Syft version",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/sbom.rs",
+     "line": 20,
+     "name": "an_image_gets_an_sbom_from_the_pinned_syft",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/inventory/sbom/syft/tests.rs",
+     "line": 90,
+     "name": "package_values_fit_the_database_and_its_indexes",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/sbom/tests.rs",
+     "line": 148,
+     "name": "the_sbom_gives_the_syft_version_and_its_packages",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/sbom_runs.rs",
+     "line": 125,
+     "name": "an_object_store_outage_marks_sbom_failed_until_it_recovers",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/sbom_failures.rs",
+     "line": 151,
+     "name": "a_later_success_clears_sbom_failed",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "sbom.rs:20 asserts the inventory.sbom_packages row (name, version, type, purl) and one sbom.generated entry whose payload digest is the image digest, payload_digest is the SBOM sha256 and tool_versions is {syft: pinned}. The existence of the name and purl indexes is not asserted. P1 rather than P0: the entry is ledger content, and tamper evidence itself is Story 2.1."
+  },
+  {
+   "id": "2.3-AC3",
+   "story": "2.3",
+   "ac": 3,
+   "title": "Syft fails or times out: artifact marked sbom_failed with the captured reason, retried with backoff, visible as a coverage gap, not dropped",
+   "priority": "P0",
+   "coverage": "PARTIAL",
+   "gap": "G6",
+   "tests": [
+    {
+     "path": "control-plane/tests/sbom_failures.rs",
+     "line": 66,
+     "name": "a_failing_syft_marks_sbom_failed_and_retries",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/sbom_failures.rs",
+     "line": 151,
+     "name": "a_later_success_clears_sbom_failed",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/sbom_failures.rs",
+     "line": 213,
+     "name": "a_deleted_connection_ends_the_job_with_its_reason",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/sbom_runs.rs",
+     "line": 125,
+     "name": "an_object_store_outage_marks_sbom_failed_until_it_recovers",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/sbom.rs",
+     "line": 138,
+     "name": "enumeration_enqueues_one_sbom_job_per_image_without_one",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/inventory/sbom/tests.rs",
+     "line": 113,
+     "name": "a_secret_in_stderr_is_redacted",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/sbom/tests.rs",
+     "line": 284,
+     "name": "unreadable_credentials_and_a_late_attempt_read_plainly",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/sbom/tests.rs",
+     "line": 196,
+     "name": "the_insert_options_pin_queue_uniqueness_and_attempts",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/sbom/syft/tests.rs",
+     "line": 66,
+     "name": "a_reason_is_the_same_on_every_attempt",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/tools/tests.rs",
+     "line": 74,
+     "name": "a_run_past_its_timeout_is_killed_and_reported",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [
+    "'Syft ... times out' through the job: no test drives a hung Syft to an sbom_failed row with a retry (SYFT_TIMEOUT is a 20-minute constant, control-plane/src/inventory/sbom/mod.rs:30, with no test seam); only the tools kill (tools/tests.rs:74) and the reason wording (sbom/tests.rs:144) are unit-tested",
+    "'not dropped' at the attempt cap: the last-attempt Snooze (control-plane/src/inventory/sbom/mod.rs:188) is never executed; only max_attempts = 32767 is pinned (DW-82, accepted, low)"
+   ],
+   "rejected_evidence": [],
+   "notes": "The non-zero exit path is fully established: sbom_failed, redacted reason, 1 min then 2 min waits, a third failure, artifact kept, no ledger entry, no password in river_job.errors or the log. Timeout and exit share one failure path (sbom/mod.rs failed()), so the first gap is a missing end-to-end link, not an untested branch. 'Visible as a coverage gap' is the stored state here by spec decision; the user-facing gap is Story 2.9."
+  },
+  {
+   "id": "2.3-AC4",
+   "story": "2.3",
+   "ac": 4,
+   "title": "Bounded SBOM worker pool; default worker count is the pod's CPU limit, at least 2 (Helm value)",
+   "priority": "P2",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/src/inventory/sbom/tests.rs",
+     "line": 181,
+     "name": "workers_default_to_the_cpu_limit_and_at_least_two",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/sbom/tests.rs",
+     "line": 196,
+     "name": "the_insert_options_pin_queue_uniqueness_and_attempts",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/sbom_runs.rs",
+     "line": 46,
+     "name": "one_worker_runs_one_syft_at_a_time",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/sbom_runs.rs",
+     "line": 84,
+     "name": "zero_sbom_workers_refuse_to_start",
+     "level": "task",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/sbom.rs",
+     "line": 138,
+     "name": "enumeration_enqueues_one_sbom_job_per_image_without_one",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "mise-tasks/check/chart-sbom.test.mjs",
+     "line": 7,
+     "name": "sbom workers, scratch volume and limits",
+     "level": "chart",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "perf/scale-anchor/record.md",
+     "line": 39,
+     "name": "scale-anchor record 2026-12-08T11:10Z: workers SBOM 2, read p95 posture 280 ms, read errors 0",
+     "level": "measured-run",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "perf-record"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Two links are not CI-tested. 'Stays responsive' has no CI test; the only evidence is the scale-anchor record (API read latencies with 2 SBOM workers). The wiring of the default to the cgroup CPU limit (control-plane/src/main.rs:122, available_parallelism) is not tested; the unit test covers the function and the chart test the 2-CPU limit and the absent env by default."
+  },
+  {
+   "id": "2.4-AC1",
+   "story": "2.4",
+   "ac": 1,
+   "title": "N1 alias source decided in architecture.md and approved before implementation",
+   "priority": "P2",
+   "coverage": "DOCUMENT",
+   "gap": null,
+   "tests": [
+    {
+     "path": "_bmad-output/planning-artifacts/architecture.md",
+     "line": 261,
+     "name": "Aliases, key ID and severity: N1 — alias source",
+     "level": "document",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "document"
+    },
+    {
+     "path": "control-plane/src/scan/grype/tests.rs",
+     "line": 71,
+     "name": "aliases_are_the_key_and_the_related_ids_sorted",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Decision present (aliases = key ID + Grype relatedVulnerabilities; refresh at next scan). Approval is 'Daniel's standing approval for the unattended loop' (architecture.md:259, spec Change Log 2026-12-06), not an explicit per-decision approval."
+  },
+  {
+   "id": "2.4-AC2",
+   "story": "2.4",
+   "ac": 2,
+   "title": "N2 alias storage and index decided in architecture.md and approved before implementation",
+   "priority": "P2",
+   "coverage": "DOCUMENT",
+   "gap": null,
+   "tests": [
+    {
+     "path": "_bmad-output/planning-artifacts/architecture.md",
+     "line": 262,
+     "name": "Aliases, key ID and severity: N2 — storage and lookup",
+     "level": "document",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "document"
+    },
+    {
+     "path": "control-plane/tests/scan.rs",
+     "line": 45,
+     "name": "a_stored_sbom_gets_typed_findings_and_a_ledger_entry",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/scan/grype/tests.rs",
+     "line": 71,
+     "name": "aliases_are_the_key_and_the_related_ids_sorted",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Decision present (text[] with GIN, lookup aliases @> ARRAY[id]). The served test asserts the @> lookup; no test asserts that the GIN index exists (only migration 0011_scans.sql:62). Same standing-approval caveat as AC 1."
+  },
+  {
+   "id": "2.4-AC3",
+   "story": "2.4",
+   "ac": 3,
+   "title": "N3 key ID changes decided; decisions stay attached on a key change, proven by a test",
+   "priority": "P1",
+   "coverage": "PARTIAL",
+   "gap": "G7",
+   "tests": [
+    {
+     "path": "_bmad-output/planning-artifacts/architecture.md",
+     "line": 263,
+     "name": "Aliases, key ID and severity: N3 — key ID and its changes",
+     "level": "document",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "document"
+    },
+    {
+     "path": "control-plane/tests/scan.rs",
+     "line": 218,
+     "name": "a_key_change_keeps_the_old_key_as_an_alias",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    }
+   ],
+   "untested_clauses": [
+    "A decision and its history stay attached to the issue when the key ID changes (no decision exists before Story 5.3; the test asserts only that a lookup by the old GHSA key finds the new CVE row and that the old row is in history)"
+   ],
+   "rejected_evidence": [],
+   "notes": "Document part holds. 'One original ID relates to more than one CVE' is decided in the document (Grype's first CVE wins) and has no test; Armoury never picks the key. Same standing-approval caveat."
+  },
+  {
+   "id": "2.4-AC4",
+   "story": "2.4",
+   "ac": 4,
+   "title": "N10 severity and description source decided in architecture.md and approved before implementation",
+   "priority": "P2",
+   "coverage": "DOCUMENT",
+   "gap": null,
+   "tests": [
+    {
+     "path": "_bmad-output/planning-artifacts/architecture.md",
+     "line": 264,
+     "name": "Aliases, key ID and severity: N10 — severity and description",
+     "level": "document",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "document"
+    },
+    {
+     "path": "control-plane/src/scan/grype/tests.rs",
+     "line": 120,
+     "name": "an_unknown_severity_takes_the_first_rated_related_record",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/scan/grype/tests.rs",
+     "line": 71,
+     "name": "aliases_are_the_key_and_the_related_ids_sorted",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Decision present; the unit tests assert the rule (first rated related record gives severity, severity_source and description; none rated gives unrated). Same standing-approval caveat."
+  },
+  {
+   "id": "2.4-AC5",
+   "story": "2.4",
+   "ac": 5,
+   "title": "Connected start fetches the Grype DB into its version folder and records it; auto-update off; pinned, checksum-verified Grype in the image",
+   "priority": "P0",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/scan_feeds.rs",
+     "line": 23,
+     "name": "a_connected_start_fetches_the_db_into_its_version_folder",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/feeds/tests.rs",
+     "line": 17,
+     "name": "the_current_db_is_the_latest_built",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/feeds/tests.rs",
+     "line": 71,
+     "name": "the_version_is_the_schema_and_the_build_time",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/scan/tests.rs",
+     "line": 8,
+     "name": "grype_gets_one_fixed_call",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/scan.rs",
+     "line": 45,
+     "name": "a_stored_sbom_gets_typed_findings_and_a_ledger_entry",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/scan/tests.rs",
+     "line": 55,
+     "name": "the_image_and_the_gate_pin_the_same_grype",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/scan_feeds.rs",
+     "line": 192,
+     "name": "a_scan_waits_for_a_failed_download_to_succeed",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "mise-tasks/check/chart-sbom.test.mjs",
+     "line": 34,
+     "name": "the Grype DB lives in the feeds emptyDir",
+     "level": "chart",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [
+    "control-plane/src/feeds/tests.rs:44 staging_folders_are_removed_at_open: asserts staging clean-up at open, no clause of AC 5"
+   ],
+   "notes": "P0 for the checksum clause (supply chain). That clause rests on a static text check: Dockerfile version and SHA-256 sums equal mise.toml/mise.lock, 'sha256sum -c' present, two COPY lines. No test builds the image. All fetch tests use a fake Grype; the real 'grype db update' ran only in the dev check (Change Log). scan.rs:45 asserts GRYPE_DB_AUTO_UPDATE=false and the DB folder on the real call."
+  },
+  {
+   "id": "2.4-AC6",
+   "story": "2.4",
+   "ac": 6,
+   "title": "Air-gapped without a DB: no scan runs, state 'no vulnerability database — import a feed bundle', never zero findings",
+   "priority": "P0",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/scan_feeds.rs",
+     "line": 100,
+     "name": "an_air_gapped_start_without_a_db_reports_it_and_runs_no_grype",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/feeds/tests.rs",
+     "line": 57,
+     "name": "a_missing_db_reads_by_mode",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/posture.rs",
+     "line": 102,
+     "name": "the_posture_counts_states_gaps_and_sources",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "scan_feeds.rs:100 asserts status no_database (not done), the exact reason, a WARN log, no Grype call at all (no db update either), no finding row and a completed job. posture.rs:102 (Story 2.9, not in the spec table) asserts the no_database coverage gap and caveat."
+  },
+  {
+   "id": "2.4-AC7",
+   "story": "2.4",
+   "ac": 7,
+   "title": "Scan job stores typed findings with key ID and aliases, scan versions and a scan.completed ledger entry",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/scan.rs",
+     "line": 45,
+     "name": "a_stored_sbom_gets_typed_findings_and_a_ledger_entry",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/scan/grype/tests.rs",
+     "line": 94,
+     "name": "severities_map_to_the_typed_groups",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/scan/grype/tests.rs",
+     "line": 85,
+     "name": "a_ghsa_without_a_cve_keeps_its_own_id",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/scan/grype/tests.rs",
+     "line": 35,
+     "name": "the_fixture_gives_the_grype_and_db_versions_and_sorted_findings",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/scan/grype/tests.rs",
+     "line": 71,
+     "name": "aliases_are_the_key_and_the_related_ids_sorted",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/scan/grype/tests.rs",
+     "line": 150,
+     "name": "unusable_matches_drop_and_duplicates_merge_in_any_order",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/scan/tests.rs",
+     "line": 8,
+     "name": "grype_gets_one_fixed_call",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/issues.rs",
+     "line": 133,
+     "name": "the_findings_list_groups_places_and_counts",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [
+    "control-plane/tests/scan_failures.rs:19 a_failing_grype_marks_scan_failed_and_keeps_a_done_scan: asserts the failure and retry path (spec 'Always' rule), no clause of AC 7"
+   ],
+   "notes": "Served test stores high, medium, negligible and unrated; critical and low are asserted at parser level only. Only a GHSA original ID is exercised (no OSV or distro ID). Last-evaluated time, Grype version and DB version are asserted on the scan row (spec decision), not per finding row. 'Locked Finding vocabulary' has no dedicated assertion. 'Finding group keyed on that ID' is asserted by issues.rs:133 (Story 2.10, not in the spec table). Grype is a fake printing a real 0.122.1 fixture."
+  },
+  {
+   "id": "2.4-AC8",
+   "story": "2.4",
+   "ac": 8,
+   "title": "Same SBOM and same DB version scanned twice give identical stored findings",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/scan.rs",
+     "line": 190,
+     "name": "the_same_sbom_and_db_give_identical_findings",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/scan/grype/tests.rs",
+     "line": 35,
+     "name": "the_fixture_gives_the_grype_and_db_versions_and_sorted_findings",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/scan/grype/tests.rs",
+     "line": 150,
+     "name": "unusable_matches_drop_and_duplicates_merge_in_any_order",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "The rescan uses reversed matches; every column and valid_from are equal and findings_history is empty. Grype is a fake, so the test proves Armoury's determinism for equal output; real-Grype determinism is only the manual dev check in the Change Log."
+  },
+  {
+   "id": "2.4-AC9",
+   "story": "2.4",
+   "ac": 9,
+   "title": "No API or per-artifact override of the scan configuration",
+   "priority": "P2",
+   "coverage": "PARTIAL",
+   "gap": "G8",
+   "tests": [
+    {
+     "path": "control-plane/src/scan/tests.rs",
+     "line": 8,
+     "name": "grype_gets_one_fixed_call",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/scan.rs",
+     "line": 45,
+     "name": "a_stored_sbom_gets_typed_findings_and_a_ledger_entry",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/tools/tests.rs",
+     "line": 28,
+     "name": "only_the_given_environment_reaches_the_tool",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [
+    "No API operation or field can override the scan configuration (manual review of api/openapi.yaml only; no automated test or contract guard)"
+   ],
+   "rejected_evidence": [
+    "Spec 'review check: no operation in api/openapi.yaml names a scan setting': a manual check, and its Result ('no scan, finding or Grype term') is stale after Stories 2.9 to 2.11"
+   ],
+   "notes": "The per-artifact half holds: exact argv and env are asserted in the unit test and on the served call, and the tool environment is cleared. By reading: Scan job args hold only artifact_id (control-plane/src/scan/mod.rs:68) and checkArtifact (api/openapi.yaml:817) has no request body, but nothing guards this."
+  },
+  {
+   "id": "2.5-AC1",
+   "story": "2.5",
+   "ac": 1,
+   "title": "A pushed digest is discovered by the 15 min re-enumeration and SBOM'd and scanned with no manual trigger; integration test of discovery to findings",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/onboarding.rs",
+     "line": 24,
+     "name": "a_pushed_image_is_found_sbomd_and_scanned_without_a_trigger",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/inventory/reenumerate/tests.rs",
+     "line": 6,
+     "name": "the_interval_defaults_to_15_min_and_refuses_zero",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/onboarding_runs.rs",
+     "line": 183,
+     "name": "the_leaders_start_runs_a_reenumeration",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "mise-tasks/check/chart-sbom.test.mjs",
+     "line": 49,
+     "name": "every connection is enumerated again at the interval",
+     "level": "chart",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [
+    "control-plane/src/inventory/reenumerate/tests.rs:19 the_job_is_unique_on_the_inventory_queue: asserts insert options (queue, uniqueness, one attempt), no AC 1 clause",
+    "control-plane/tests/onboarding_runs.rs:157 a_tick_keeps_a_waiting_jobs_backoff: asserts a spec 'Always' rule (a tick skips a waiting job), no AC 1 clause",
+    "control-plane/tests/onboarding_runs.rs:200 a_zero_interval_refuses_to_start: asserts start-up validation of the setting, no AC 1 clause"
+   ],
+   "notes": "The served test runs at a 10 s interval with a stub registry and fake Syft and Grype (5 canned findings per artifact); its bounds are 60 s and 120 s. The 15 min default is asserted by the unit and chart tests only. The one-hour bound under fleet load is not measured here (Story 2.13 owns scale)."
+  },
+  {
+   "id": "2.5-AC2",
+   "story": "2.5",
+   "ac": 2,
+   "title": "Backlog (queued, running, failed per stage) and a completion estimate are available",
+   "priority": "P2",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/backlog.rs",
+     "line": 65,
+     "name": "the_backlog_counts_jobs_per_stage_and_estimates_completion",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/backlog.rs",
+     "line": 49,
+     "name": "an_idle_pipeline_has_zero_backlog",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/backlog.rs",
+     "line": 122,
+     "name": "a_short_window_rates_from_the_earliest_recent_attempt",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/posture.rs",
+     "line": 102,
+     "name": "the_posture_counts_states_gaps_and_sources",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "scan.backlog() is queried as the application login; PUBLIC EXECUTE is asserted revoked. posture.rs:102 (Story 2.9, not in the spec table) asserts that posture serves the estimate (checking.estimate_seconds). No metrics consumer exists yet (Epic 8)."
+  },
+  {
+   "id": "2.5-AC3",
+   "story": "2.5",
+   "ac": 3,
+   "title": "A digest removed from the registry is marked no-longer-present with a timestamp; history and evidence remain",
+   "priority": "P0",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/onboarding.rs",
+     "line": 79,
+     "name": "a_removed_digest_is_marked_and_keeps_its_history_and_evidence",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/onboarding.rs",
+     "line": 159,
+     "name": "a_deleted_repository_is_marked_at_the_end_of_the_run",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/onboarding.rs",
+     "line": 204,
+     "name": "a_returned_digest_is_present_again",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/onboarding.rs",
+     "line": 245,
+     "name": "the_sbom_job_of_a_removed_artifact_ends_without_syft",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/onboarding_runs.rs",
+     "line": 32,
+     "name": "visits_of_an_earlier_attempt_count_at_the_runs_end",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/onboarding_runs.rs",
+     "line": 64,
+     "name": "a_cursor_without_a_run_restarts_from_the_first_page",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/onboarding_runs.rs",
+     "line": 127,
+     "name": "a_run_that_ends_missing_marks_nothing",
+     "level": "db-integration",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "onboarding.rs:79 asserts removed_at set, one artifact.removed entry with its payload, the present version in history, and that the SBOM, scan, 5 findings and 3 ledger entries stay. The timestamp is asserted as 'removed_at IS NOT NULL' only. The three onboarding_runs tests are negative guards against a false removal."
+  },
+  {
+   "id": "2.6-AC1",
+   "story": "2.6",
+   "ac": 1,
+   "title": "npm or PyPI feed is tested and saved with registry validation, envelope encryption and status handling",
+   "priority": "P0",
+   "coverage": "PARTIAL",
+   "gap": "G9",
+   "tests": [
+    {
+     "path": "control-plane/tests/feeds.rs",
+     "line": 34,
+     "name": "a_basic_npm_feed_is_tested_sealed_and_saved",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/feed_runs.rs",
+     "line": 58,
+     "name": "an_archive_on_the_feeds_origin_gets_its_credentials",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/feed_runs.rs",
+     "line": 98,
+     "name": "a_feed_run_that_ends_missing_marks_nothing",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/feeds.rs",
+     "line": 212,
+     "name": "pypi_versions_are_fetched_checked_unpacked_and_scanned",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/inventory/validate/tests.rs",
+     "line": 104,
+     "name": "feed_inputs_follow_their_ecosystem",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/validate/tests.rs",
+     "line": 214,
+     "name": "pypi_entries_are_stored_normalised_and_once",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/settings/connections/connections.test.ts",
+     "line": 199,
+     "name": "a feed body takes the repository-list mode and its package list",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [
+    "PyPI feed with read-only credentials tested and saved sealed: Basic is served for npm only; PyPI is saved and reaches `ok` anonymously only",
+    "Settings → Connections feed form (kind select, feed fields, Test connection) is never rendered or driven: no component or e2e test; only the pure functions connectionBody/defaultUrl/changedKind (spec Change Log: 'not in a browser')"
+   ],
+   "rejected_evidence": [],
+   "notes": "Security clauses are covered for npm: wrong password 422 `unauthorized` with no row, password absent from connections, history, credentials, ledger and log, Basic only to the feed origin, kind change 400, status `ok` and `failing` with last_error. The sealing code is kind-agnostic, so the PyPI gap is low risk."
+  },
+  {
+   "id": "2.6-AC2",
+   "story": "2.6",
+   "ac": 2,
+   "title": "In-scope versions become package artifacts; archive fetched, checksum-checked, safely unpacked, SBOM'd by Syft, scanned; no-lock-file caveat; Syft output recorded; filter scope",
+   "priority": "P0",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/feeds.rs",
+     "line": 152,
+     "name": "npm_versions_are_fetched_checked_unpacked_and_scanned",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/feeds.rs",
+     "line": 212,
+     "name": "pypi_versions_are_fetched_checked_unpacked_and_scanned",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/feed_runs.rs",
+     "line": 24,
+     "name": "an_archive_that_does_not_match_its_checksum_is_not_sbomd",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/inventory/packages/archive/tests.rs",
+     "line": 107,
+     "name": "traversal_is_refused",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/packages/archive/tests.rs",
+     "line": 122,
+     "name": "a_link_out_is_refused_and_none_is_created",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/packages/archive/tests.rs",
+     "line": 227,
+     "name": "a_wrong_checksum_is_refused",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/packages/archive/tests.rs",
+     "line": 149,
+     "name": "a_lock_file_drops_the_caveat",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/packages/archive/tests/limits.rs",
+     "line": 32,
+     "name": "too_many_entries_or_bytes_are_refused_before_anything_is_written",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/packages/npm/tests.rs",
+     "line": 65,
+     "name": "a_version_is_its_sha512_integrity_else_its_sha1_shasum",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/packages/npm/tests.rs",
+     "line": 150,
+     "name": "a_scope_reads_every_search_page_then_the_next_entry",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/packages/pypi/tests.rs",
+     "line": 107,
+     "name": "a_version_takes_its_first_wheel_else_its_first_sdist",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/scan/tests.rs",
+     "line": 8,
+     "name": "grype_gets_one_fixed_call",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "_bmad-output/implementation-artifacts/spec-2-6-package-feed-connections-npm-and-pypi.md",
+     "line": 187,
+     "name": "Design Notes: Syft 1.57.2 output observed per ecosystem (npm tarball, PyPI wheel, sdist) and the dev confirmation",
+     "level": "document",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "document"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Real Syft, fake Grype. No test asserts the `dir:<path>` argv for a tar.gz or zip (`sbom::syft::package_call` has no unit test); the clause rests on the real-Syft purls (pkg:npm/…, pkg:pypi/…) from the unpacked folder. Traversal and link refusal are unit-only; only the checksum mismatch is served through to `sbom_failed` with no Syft call. The sdist fixture carries `egg-info`; a root-only PKG-INFO gives 0 packages (DW-96, open)."
+  },
+  {
+   "id": "2.6-AC3",
+   "story": "2.6",
+   "ac": 3,
+   "title": "A newly published version is found by re-enumeration, SBOM'd and scanned with no trigger; one integration test per connector",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/feed_onboarding.rs",
+     "line": 80,
+     "name": "a_published_npm_version_is_found_sbomd_and_scanned_without_a_trigger",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/feed_onboarding.rs",
+     "line": 95,
+     "name": "a_published_pypi_version_is_found_sbomd_and_scanned_without_a_trigger",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/inventory/reenumerate/tests.rs",
+     "line": 6,
+     "name": "the_interval_defaults_to_15_min_and_refuses_zero",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [
+    "control-plane/tests/feed_runs.rs:98 a_feed_run_that_ends_missing_marks_nothing (spec row 3): asserts `failing`/`not_found` and no removal; nothing of AC 3. Counted under AC 1 (status handling)."
+   ],
+   "notes": "Served tests use a 10 s interval and bounds of 60 s (discovery) and 120 s each (SBOM, scan), far inside one hour; the 15 min default is the unit test. The shared helper asserts >= 2 completed `inventory.enumerate` jobs and the `artifact.discovered` ecosystem and version."
+  },
+  {
+   "id": "2.6-AC4",
+   "story": "2.6",
+   "ac": 4,
+   "title": "Feeds register in one connector collection; the pipeline does not branch on ecosystem beyond the connector",
+   "priority": "P2",
+   "coverage": "PARTIAL",
+   "gap": "G10",
+   "tests": [
+    {
+     "path": "control-plane/tests/feed_onboarding.rs",
+     "line": 80,
+     "name": "a_published_npm_version_is_found_sbomd_and_scanned_without_a_trigger",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/feed_onboarding.rs",
+     "line": 95,
+     "name": "a_published_pypi_version_is_found_sbomd_and_scanned_without_a_trigger",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    }
+   ],
+   "untested_clauses": [
+    "the pipeline does not branch on ecosystem beyond the connector: no test or guard; manual rg only"
+   ],
+   "rejected_evidence": [
+    "Spec row 4 'Manual: rg … shows no ecosystem branch': not a test, and stale. Read today: no Npm/Pypi/Maven/Cargo/Go match in enumerate, sbom or scan, but control-plane/src/inventory/enumerate/record.rs:115 branches on `kind.ecosystem.is_none()`, and `ecosystem` is also in enumerate/removal.rs and enumerate/record/artifact.rs."
+   ],
+   "notes": "The tests are my mapping, not the table's: they show only that feeds run the same job kind (`inventory.enumerate`) and the same SBOM and scan tables as registries. The record.rs:115 branch separates package from registry, not one ecosystem from another. Smallest fix: a guard (check step or unit test) that fails on a connector variant name or an ecosystem branch in enumerate/, sbom/ and scan/."
+  },
+  {
+   "id": "2.6-AC5",
+   "story": "2.6",
+   "ac": 5,
+   "title": "Air-gapped mode: no default public feed endpoint; the admin must supply one",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "web/src/routes/(app)/settings/connections/connections.test.ts",
+     "line": 163,
+     "name": "the feed URL has no default in air-gapped mode",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/settings/connections/connections.test.ts",
+     "line": 224,
+     "name": "a kind change follows the instance's air_gapped value",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/feeds.rs",
+     "line": 34,
+     "name": "a_basic_npm_feed_is_tested_sealed_and_saved",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/inventory/validate/tests.rs",
+     "line": 104,
+     "name": "feed_inputs_follow_their_ecosystem",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "The UI default is empty for air_gapped true and undefined (query still loading); the API refuses a feed without a URL with 400 in any mode, so there is no server-side default. Not tested: the form shows the air-gapped hint only when `instance.data === true` (ConnectionForm.svelte is not rendered by any test)."
+  },
+  {
+   "id": "2.7-AC1",
+   "story": "2.7",
+   "ac": 1,
+   "title": "Maven, Cargo and Go feeds connect, validate and report status as npm/PyPI feeds do",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/feed_kinds.rs",
+     "line": 55,
+     "name": "maven_cargo_and_go_feeds_are_tested_and_saved",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/inventory/validate/tests.rs",
+     "line": 251,
+     "name": "maven_entries_follow_their_rules",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/validate/tests.rs",
+     "line": 271,
+     "name": "cargo_entries_follow_their_rules",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/validate/tests.rs",
+     "line": 286,
+     "name": "go_entries_follow_their_rules",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/packages/maven/tests.rs",
+     "line": 170,
+     "name": "a_group_lists_its_folders_and_needs_a_listing",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/packages/go/tests.rs",
+     "line": 56,
+     "name": "zips_are_hashed_once_and_410_is_not_found",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/settings/connections/connections.test.ts",
+     "line": 163,
+     "name": "the feed URL has no default in air-gapped mode",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Per kind with Basic: bad entry 400, unknown entry `not_found`, wrong password `unauthorized`, 201 with `kind`, status `ok`, ledger `kind`, password absent from the log; Maven group without a listing 422 `no_catalog`. Not repeated for these kinds: the plaintext-password table scan and a `failing` status (shared, kind-agnostic code tested in 2.6). The form is not rendered for these kinds either."
+  },
+  {
+   "id": "2.7-AC2",
+   "story": "2.7",
+   "ac": 2,
+   "title": "Maven/Cargo/Go versions become artifacts, are SBOM'd (JAR by `syft file:`) and scanned; one onboarding test per connector",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/feed_kinds.rs",
+     "line": 168,
+     "name": "maven_versions_are_fetched_checked_and_scanned",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/feed_kinds.rs",
+     "line": 237,
+     "name": "cargo_versions_are_fetched_checked_and_scanned",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/feed_kinds.rs",
+     "line": 284,
+     "name": "go_versions_are_fetched_checked_and_scanned",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/feed_onboarding.rs",
+     "line": 110,
+     "name": "a_published_maven_version_is_found_sbomd_and_scanned_without_a_trigger",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/feed_onboarding.rs",
+     "line": 128,
+     "name": "a_published_cargo_version_is_found_sbomd_and_scanned_without_a_trigger",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/feed_onboarding.rs",
+     "line": 145,
+     "name": "a_published_go_version_is_found_sbomd_and_scanned_without_a_trigger",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/inventory/packages/maven/tests.rs",
+     "line": 235,
+     "name": "a_jar_is_syfts_file_and_a_pom_is_its_folders_pom_xml",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/packages/maven/tests.rs",
+     "line": 124,
+     "name": "versions_take_the_jar_else_the_pom_checksum",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/packages/cargo/tests.rs",
+     "line": 27,
+     "name": "index_paths_follow_the_name_length",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/packages/cargo/tests.rs",
+     "line": 36,
+     "name": "dl_fills_its_markers_or_gets_the_default_path",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/packages/go/tests.rs",
+     "line": 38,
+     "name": "upper_case_is_escaped",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/packages/measure.rs",
+     "line": 105,
+     "name": "known_versions_are_reused_and_measuring_starts_within_the_budget",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/packages/archive/tests.rs",
+     "line": 227,
+     "name": "a_wrong_checksum_is_refused",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Real Syft, fake Grype. The cargo test pins a known gap as expected behaviour: `app 0.9.0` without Cargo.lock has 0 packages with scan `done`, and `app 1.0.0` lists itself with an empty purl (DW-96 and DW-100, both open). The measure test uses a 300 ms budget; no test pins the production 60 s value."
+  },
+  {
+   "id": "2.7-AC3",
+   "story": "2.7",
+   "ac": 3,
+   "title": "A known-vulnerable package version per ecosystem (five) produces the expected finding end to end",
+   "priority": "P1",
+   "coverage": "PARTIAL",
+   "gap": "G11",
+   "tests": [
+    {
+     "path": "control-plane/tests/feed_findings.rs",
+     "line": 54,
+     "name": "each_ecosystem_finds_its_known_vulnerability",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    }
+   ],
+   "untested_clauses": [
+    "Cargo and Go: a published version that is itself known-vulnerable (time 0.1.43, golang.org/x/text v0.3.5 as the feed's own artifact) gets its finding; the test seeds a dependent `app` whose Cargo.lock or go.mod names the vulnerable dependency"
+   ],
+   "rejected_evidence": [],
+   "notes": "Real Syft and real Grype on a pruned real DB. npm (lodash 4.17.20), PyPI (requests 2.31.0) and Maven (log4j-core 2.14.1) are matched on the published version itself. For Cargo and Go the product cannot match the published version (DW-100, open, severity high): a feed publishing a vulnerable crate or module gets no finding on that artifact, which reads as clean. The spec row states this limit. Neither binary lookup can skip silently: a missing syft or grype fails the test."
+  },
+  {
+   "id": "2.8-AC1",
+   "story": "2.8",
+   "ac": 1,
+   "title": "Non-image OCI artifacts are recorded as `oci_artifact` with their media type through the existing connection",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/oci_artifacts.rs",
+     "line": 71,
+     "name": "non_image_artifacts_are_recorded_with_their_media_type",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/inventory/registry/media/tests.rs",
+     "line": 50,
+     "name": "each_manifest_form_gets_its_media_type",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/registry/media/tests.rs",
+     "line": 159,
+     "name": "a_body_that_is_no_manifest_has_no_media_type",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/registry/media/tests.rs",
+     "line": 171,
+     "name": "a_type_that_cannot_be_stored_counts_as_absent",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/registry/tests.rs",
+     "line": 226,
+     "name": "one_digest_under_two_tags_is_one_image",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/inventory/registry/tests.rs",
+     "line": 256,
+     "name": "a_manifest_get_skips_a_vanished_digest_and_fails_on_a_refusal",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "One Basic connection on a Bearer stub yields an image, a signature, a referrers index and a Helm chart with types, media types and ledger `media_type`; one GET per digest; a pre-2.8 NULL row is reclassified in place. Minor: the row's 'media::tests 2/2' is stale (3 tests now), and it names no function in registry/tests.rs (the unreadable case is inside one_digest_under_two_tags_is_one_image). DW-105 (open, low): no test for a returned digest that is now unreadable, or for the migration 16 CHECKs."
+  },
+  {
+   "id": "2.8-AC2",
+   "story": "2.8",
+   "ac": 2,
+   "title": "An OCI artifact Syft can catalogue is pulled, SBOM'd and scanned through the same pipeline",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/oci_artifacts.rs",
+     "line": 177,
+     "name": "a_model_is_pulled_sbomd_and_scanned",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/inventory/sbom/syft/tests.rs",
+     "line": 127,
+     "name": "a_model_is_pulled_from_oci_model_with_the_image_credentials",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Real Syft pulls the model blobs from the authenticated stub (package `tinymodel 1.0`, type `model`); Grype is fake, so scan `done` shows the pipeline, not a finding. No Grype matcher covers type `model`, so a real scan is `done` with no finding and reads as clean (DW-96, open). `store::unsupported` never overwriting a `done` SBOM is untested (DW-105)."
+  },
+  {
+   "id": "2.8-AC3",
+   "story": "2.8",
+   "ac": 3,
+   "title": "A type Syft cannot catalogue appears as a coverage gap with its media type, never skipped or shown as clean",
+   "priority": "P0",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/oci_artifacts.rs",
+     "line": 248,
+     "name": "an_uncatalogued_type_is_unsupported_not_skipped",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/posture.rs",
+     "line": 102,
+     "name": "the_posture_counts_states_gaps_and_sources",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "web/src/routes/(app)/home.test.ts",
+     "line": 129,
+     "name": "%s shows each gap as a plain row that links to its cause, not to itself",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/posture/posture.test.ts",
+     "line": 132,
+     "name": "each gap sentence names the count and where, and ends unknown, not absent, or as last known",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/software/software.test.ts",
+     "line": 49,
+     "name": "the right column: issues of checked software, else its state, and no packages first",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "The spec row lists only the data-state test and defers the Home row to Story 2.9 (DW-103, now resolved); the four other tests are 2.9/2.11 tests that close the AC and are not in the table. Chain: the real pipeline writes `unsupported` with the media type, no scan row, no Syft call and no retry; posture.rs seeds `unsupported` rows by SQL and asserts the gap (count 7, top three media types) apart from `scanned`; home.test.ts asserts the row copy, 'unknown, not absent', and the media type in small `text-12 text-text-3`. Copy is 'N are of a type we can’t check yet', not the AC's draft wording (the AC leaves it to UX). No single test runs enumeration through to the Home row."
+  },
+  {
+   "id": "2.9-AC1",
+   "story": "2.9",
+   "ac": 1,
+   "title": "GET /api/v1/posture returns fleet counts and the mandatory provenance block; contract test on provenance",
+   "priority": "P0",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/posture.rs",
+     "line": 102,
+     "name": "the_posture_counts_states_gaps_and_sources",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/posture/tests.rs",
+     "line": 26,
+     "name": "gaps_name_the_biggest_source_and_follow_the_state_order",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/posture/tests.rs",
+     "line": 126,
+     "name": "scans_on_an_older_db_give_one_caveat_and_the_current_db_is_listed",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/posture/tests.rs",
+     "line": 154,
+     "name": "a_complete_answer_on_the_current_db_has_no_caveats",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/posture/tests.rs",
+     "line": 162,
+     "name": "with_a_current_db_no_database_scans_are_waiting",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/posture/freshness.rs",
+     "line": 68,
+     "name": "vulnerability_data_is_stale_after_48_hours_or_7_days_air_gapped",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/posture/freshness.rs",
+     "line": 86,
+     "name": "packages_are_stale_after_four_intervals_and_never_before_a_first_enumeration",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "mise-tasks/check/api.test.mjs",
+     "line": 180,
+     "name": "every answer-bearing operation declares the shared provenance block",
+     "level": "contract",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Served test asserts coverage counts, sources with version/count/at (DB by activated_at), freshness stale flags and as_of, 5 caveats when partial; unit test asserts empty caveats when complete. Weakness: the contract test picks 'answer-bearing' by a tag allow-list (posture, software, exposure, reports; api.test.mjs:160). listFindings (tag findings) and listArtifacts and its sub-lists (tag artifacts) return counts without provenance and are outside the check (review row 24 rejected this). It has a negative control (3 broken cases)."
+  },
+  {
+   "id": "2.9-AC2",
+   "story": "2.9",
+   "ac": 2,
+   "title": "Home with queued work: title, summary line, Last checked, Checking band, 10 s polling, Checked gauge, skeletons, polite status, reduced motion",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "web/src/routes/(app)/home.test.ts",
+     "line": 24,
+     "name": "the summary and last check, the band with progress, estimate and the keep-working line",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/home.test.ts",
+     "line": 44,
+     "name": "no spinner, no modal; the bar moves through theme.css, which stops it under reduced motion",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/home.test.ts",
+     "line": 59,
+     "name": "the estimate is left out when the server has none",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/home.test.ts",
+     "line": 64,
+     "name": "Across all software shows Checked as a gauge with those waiting, and the claim under it",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/home.test.ts",
+     "line": 74,
+     "name": "all checked: no band, no waiting line, and no summary until the issues answer",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/home.test.ts",
+     "line": 210,
+     "name": "Home claims nothing while the posture loads, and a failure shows the inline error with Try again",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/posture/posture.test.ts",
+     "line": 57,
+     "name": "the estimate is in words, and none without one",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/posture/posture.test.ts",
+     "line": 64,
+     "name": "the estimate rounds before it picks the unit",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/posture/posture.test.ts",
+     "line": 73,
+     "name": "the percent rounds down",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/posture/posture.test.ts",
+     "line": 80,
+     "name": "Home polls while software waits and during a first enumeration",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/posture/posture.test.ts",
+     "line": 89,
+     "name": "the summary line counts what is checked",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/surfaces.test.ts",
+     "line": 220,
+     "name": "Home > the title equals the nav label, with one summary line and the tab title",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/e2e/home.spec.ts",
+     "line": 82,
+     "name": "while software waits its turn, Home shows the Checking band and asks again within 15 s",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "local-e2e"
+    },
+    {
+     "path": "web/e2e/home.spec.ts",
+     "line": 92,
+     "name": "with everything checked, Home asks one time and then waits",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "local-e2e"
+    },
+    {
+     "path": "web/e2e/a11y.spec.ts",
+     "line": 225,
+     "name": "reduced motion turns every transition and the skeleton pulse off",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "e2e"
+    },
+    {
+     "path": "web/e2e/shell.spec.ts",
+     "line": 59,
+     "name": "the shell, Settings, the auditor view and sign-out",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "e2e"
+    },
+    {
+     "path": "control-plane/tests/posture.rs",
+     "line": 102,
+     "name": "the_posture_counts_states_gaps_and_sources",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "web/e2e/minute-29.spec.ts",
+     "line": 109,
+     "name": "install to a visibly checking Home and Software within the deadline",
+     "level": "measured-run",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "perf-run"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "All clauses have an assertion, some thin. Title 'Home' is asserted by surfaces.test.ts:220 (no-connection case) and shell.spec.ts:59 (h1 per surface), not by home.test.ts. Reduced motion: home.test.ts:44 only greps theme.css; a11y.spec.ts:225 checks computed transition 0s on a nav link (global '*' rule), never on the band's bar. 'No skeleton when loaded' rests on not.toMatch(/animate-/) (Skeleton carries animate-pulse). Poll interval: 10_000 in the unit test; e2e only checks a second request within 15 s and none in 12 s when idle. Served estimate 899-901 s in posture.rs."
+  },
+  {
+   "id": "2.9-AC3",
+   "story": "2.9",
+   "ac": 3,
+   "title": "Coverage gaps appear as plain, non-dismissible gap rows on Home and Software ('Not checked yet N ... unknown, not absent') linked to their cause",
+   "priority": "P0",
+   "coverage": "PARTIAL",
+   "gap": "G12",
+   "tests": [
+    {
+     "path": "web/src/routes/(app)/home.test.ts",
+     "line": 129,
+     "name": "%s shows each gap as a plain row that links to its cause, not to itself (Home, Software)",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/posture/posture.test.ts",
+     "line": 132,
+     "name": "each gap sentence names the count and where, and ends unknown, not absent, or as last known",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/software/software.test.ts",
+     "line": 63,
+     "name": "while software waits, the Checking band and the gap rows show above the rows",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/posture.rs",
+     "line": 102,
+     "name": "the_posture_counts_states_gaps_and_sources",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/posture/tests.rs",
+     "line": 26,
+     "name": "gaps_name_the_biggest_source_and_follow_the_state_order",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/posture/tests.rs",
+     "line": 162,
+     "name": "with_a_current_db_no_database_scans_are_waiting",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/e2e/minute-29.spec.ts",
+     "line": 109,
+     "name": "install to a visibly checking Home and Software within the deadline",
+     "level": "measured-run",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "perf-run"
+    }
+   ],
+   "untested_clauses": [
+    "Unreachable registry row reads 'Not checked yet N' and says 'Their issues are unknown, not absent.': the tests assert the opposite for count > 0 ('Can’t be updated right now N ... They show what we knew when we last reached <host>.', home.test.ts:124, posture.test.ts:158). Deliberate change (DW-108, resolved in Story 2.11, EXPERIENCE State Patterns); epics.md AC text and the spec's frozen rule were not updated."
+   ],
+   "rejected_evidence": [],
+   "notes": "Not a missing test but an AC/implementation divergence recorded as a decision; the AC text needs a Correct Course edit or the row its old copy. Waiting, failed, unsupported and no_database rows: heading, count, where, the ending, links (/software, /settings/sources, /settings/connections), no button, no details/aria-expanded, on both pages. The 'waiting' row is rendered only on Software (software.test.ts:63) and in the measured run; on Home only its sentence helper is tested (same Gaps component). Served test covers gap data, removed artifacts and the deleted connection (DW-92)."
+  },
+  {
+   "id": "2.9-AC4",
+   "story": "2.9",
+   "ac": 4,
+   "title": "Freshness strip: sources with ages, technical term in text-3, amber when stale, Sources link; uniformity claim with N = checked (O18)",
+   "priority": "P0",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "web/src/routes/(app)/home.test.ts",
+     "line": 158,
+     "name": "a stale source turns amber with a dot and its age in words; the term is small in text-3",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/home.test.ts",
+     "line": 187,
+     "name": "the freshness strip lists each source with its age",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/home.test.ts",
+     "line": 64,
+     "name": "Across all software shows Checked as a gauge with those waiting, and the claim under it",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/posture/posture.test.ts",
+     "line": 50,
+     "name": "an age is measured from the answer time, not the browser clock",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/posture/posture.test.ts",
+     "line": 113,
+     "name": "one Syft and one Grype version: All N, where N is the checked count",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/posture/posture.test.ts",
+     "line": 120,
+     "name": "more versions are named, without All",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/posture/posture.test.ts",
+     "line": 127,
+     "name": "nothing checked: no claim",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/posture/posture.test.ts",
+     "line": 187,
+     "name": "freshness items carry the age from the server time, or none, and stale",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/posture/freshness.rs",
+     "line": 68,
+     "name": "vulnerability_data_is_stale_after_48_hours_or_7_days_air_gapped",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/posture/freshness.rs",
+     "line": 86,
+     "name": "packages_are_stale_after_four_intervals_and_never_before_a_first_enumeration",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/posture.rs",
+     "line": 102,
+     "name": "the_posture_counts_states_gaps_and_sources",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "_bmad-output/planning-artifacts/ux-designs/ux-Armoury-2026-11-06/EXPERIENCE.md",
+     "line": 65,
+     "name": "Home: Uniformity claim (O18, decided 2026-12-07, Story 2.9): under the Checked gauge",
+     "level": "document",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "document"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Thin spots: the stale item's text-amber class is never asserted (home.test.ts:168 splits after data-stale=\"true\">, so only the amber dot, clock, sr-only words and data-stale are checked); the text-3 class is asserted for 'Grype DB' only ('SBOM index' by text); the Sources link is an href check, no navigation. Claim: 'All 6' with 10 in scope proves N = checked. O18 was an unattended decision (spec Decisions), recorded in EXPERIENCE.md."
+  },
+  {
+   "id": "2.9-AC5",
+   "story": "2.9",
+   "ac": 5,
+   "title": "No sources connected: title and 'Connect a registry' with a copy-paste one-liner in a code block with Copy; no illustration",
+   "priority": "P2",
+   "coverage": "PARTIAL",
+   "gap": "G13",
+   "tests": [
+    {
+     "path": "web/src/routes/(app)/home.test.ts",
+     "line": 196,
+     "name": "the empty Home has the title and, for an admin, Connect a registry; no illustration",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/surfaces.test.ts",
+     "line": 220,
+     "name": "Home > the title equals the nav label, with one summary line and the tab title",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/surfaces.test.ts",
+     "line": 232,
+     "name": "Home > an auditor gets the listed controls, an analyst and an admin also their own, none disabled",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/posture/posture.test.ts",
+     "line": 89,
+     "name": "the summary line counts what is checked",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/posture.rs",
+     "line": 102,
+     "name": "the_posture_counts_states_gaps_and_sources",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    }
+   ],
+   "untested_clauses": [
+    "'with its copy-paste one-liner in a code block with Copy': not implemented and no test; deferred as DW-107 (open, medium, owner Story 3.2), an unattended decision."
+   ],
+   "rejected_evidence": [],
+   "notes": "home.test.ts:196 says 'has the title' but asserts no h1; the title comes from surfaces.test.ts:220. Asserted: summary 'No sources are connected yet.', one lime 'Connect a registry' link for an admin only, no img/svg. Served test: connections 0 on an empty instance."
+  },
+  {
+   "id": "2.10-AC1",
+   "story": "2.10",
+   "ac": 1,
+   "title": "Q2 decision (issue sentence cut and source label) recorded in architecture.md and EXPERIENCE.md, approved before implementation",
+   "priority": "P2",
+   "coverage": "DOCUMENT",
+   "gap": null,
+   "tests": [
+    {
+     "path": "_bmad-output/planning-artifacts/architecture.md",
+     "line": 257,
+     "name": "Issues and review → Issue sentence: Q2, decided 2026-12-07 (cut rule, Grype DB as only source, label 'Vulnerability data · Grype DB · retrieved <date>')",
+     "level": "document",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "document"
+    },
+    {
+     "path": "_bmad-output/planning-artifacts/ux-designs/ux-Armoury-2026-11-06/EXPERIENCE.md",
+     "line": 62,
+     "name": "Home → Overview: Q2, decided 2026-12-07, Story 2.10 (sentence end rule and the label)",
+     "level": "document",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "document"
+    },
+    {
+     "path": "control-plane/src/posture/issues/sentence.rs",
+     "line": 30,
+     "name": "the_sentence_ends_at_the_first_stop_that_whitespace_or_the_end_follows",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [
+    "'approved by the user before implementation': the decision was taken unattended; architecture.md:257 cites 'Daniel's standing approval for the unattended loop', and epic-2-unattended-decisions.md:126 lists it for review at the epic end. No per-decision sign-off is recorded."
+   ],
+   "rejected_evidence": [],
+   "notes": "Both named documents hold the decision. The unit test only shows the code follows the recorded cut rule (including the known 'e.g.' ceiling); it is not evidence of the planning AC itself."
+  },
+  {
+   "id": "2.10-AC2",
+   "story": "2.10",
+   "ac": 2,
+   "title": "Q4 decision (Negligible and Not rated yet markers) recorded in DESIGN.md Components → Severity, approved before implementation",
+   "priority": "P3",
+   "coverage": "DOCUMENT",
+   "gap": null,
+   "tests": [
+    {
+     "path": "_bmad-output/planning-artifacts/ux-designs/ux-Armoury-2026-11-06/DESIGN.md",
+     "line": 712,
+     "name": "Components → Severity: Q4, confirmed 2026-12-07 (Story 2.10)",
+     "level": "document",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "document"
+    },
+    {
+     "path": "web/src/lib/design/SeverityMarker.test.ts",
+     "line": 32,
+     "name": "Negligible lights no bar and draws its unlit bars in slate-dot; the word in text-3",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/design/SeverityMarker.test.ts",
+     "line": 40,
+     "name": "Not rated yet draws four empty bars with a 1px dashed text-3 edge",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [
+    "'approved by the user before implementation': DESIGN.md:712 says 'confirmed 2026-12-07 (Story 2.10)' with no approval statement; the spec Change Log marks it unattended (standing approval only)."
+   ],
+   "rejected_evidence": [],
+   "notes": "DESIGN.md:578 and :311 carry the same marker rule. The component tests show the code matches the recorded decision."
+  },
+  {
+   "id": "2.10-AC3",
+   "story": "2.10",
+   "ac": 3,
+   "title": "Home list: Needs attention N rows, Open issues N summary rows, review line; rule computed on the server; sidebar Issues badge",
+   "priority": "P1",
+   "coverage": "PARTIAL",
+   "gap": "G14",
+   "tests": [
+    {
+     "path": "control-plane/tests/issues.rs",
+     "line": 133,
+     "name": "the_findings_list_groups_places_and_counts",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "web/src/routes/(app)/needs-attention.test.ts",
+     "line": 65,
+     "name": "the summary line counts what needs attention and what is not reviewed yet",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/needs-attention.test.ts",
+     "line": 71,
+     "name": "the first 10 rows: name and version, severity and where, places on the right; then \"2 more\"",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/needs-attention.test.ts",
+     "line": 108,
+     "name": "Open issues: summary rows in order, hidden at 0 where allowed, then the review line and See all",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/needs-attention.test.ts",
+     "line": 228,
+     "name": "a failed refetch keeps the last answer: the rows, All clear and the badge stay",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/issues/issues.test.ts",
+     "line": 59,
+     "name": "summary rows hide Licences, Negligible and Not rated yet at 0, never the others",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/issues/issues.test.ts",
+     "line": 81,
+     "name": "the summary line: what needs attention, nothing, or the Story 2.9 line before any check",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/issues/issues.test.ts",
+     "line": 92,
+     "name": "the words for places, more rows, the scope sentence, the badge and the source date",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/issues/issues.test.ts",
+     "line": 124,
+     "name": "loadFindings asks for the first 10 that need attention; a non-200 answer throws ApiError",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/design/Sidebar.test.ts",
+     "line": 59,
+     "name": "the Issues badge shows %i with the accessible name %j",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/design/Sidebar.test.ts",
+     "line": 76,
+     "name": "no badge when the count is %s",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/e2e/home.spec.ts",
+     "line": 128,
+     "name": "a Needs attention row selects its issue: the detail and the URL follow, and the badge counts them",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "local-e2e"
+    }
+   ],
+   "untested_clauses": [
+    "Needs attention includes issues that are 'Actively exploited' (not Critical): `kev` is the constant false in the SQL (control-plane/src/posture/issues/store.rs:17), so no test can reach the `kev OR` branch; the row's 'Actively exploited' pill (NeedsAttention.svelte:58) is rendered in no test (only its absence, needs-attention.test.ts:80).",
+    "'plus every Not-reviewed-yet licence violation (never a licence warning)': kind is the constant 'vulnerability' (store.rs:16); no test has a licence group, and the licence row branch (NeedsAttention.svelte:53) is not rendered in any test.",
+    "'Not reviewed yet in any place' / 'the rule is applied unchanged': status is the constant 'untriaged'; a reviewed issue leaving Needs attention is never observed, so only the Critical branch of the rule is proven."
+   ],
+   "rejected_evidence": [],
+   "notes": "What Epic 2 can show is covered: grouping across places (purl qualifiers do not split, removed and orphaned places left out), needs_attention 2 = the critical groups, exploited 0, 31 untriaged, the filter leaves counts unchanged, rows, order, hidden-at-0, 'N actively exploited' on the Critical row, review line, badge = counts.needs_attention (12 with 21 open), none at 0. The three open clauses have no data until Epics 4, 5 and 7 (the AC's own second clause says so), but removing `kev OR` or the licence branch from the SQL would pass every test; the two UI branches can be tested today with a kev: true and a licence fixture."
+  },
+  {
+   "id": "2.10-AC4",
+   "story": "2.10",
+   "ac": 4,
+   "title": "Selected issue detail: Overview (sentence and source, severity marker, key ID, Found in, The fix, Review status); findings API groups with counts and cursor pages; Open issues 30-day trend from history",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/issues.rs",
+     "line": 133,
+     "name": "the_findings_list_groups_places_and_counts",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/issues_trend.rs",
+     "line": 19,
+     "name": "the_trend_counts_issues_from_history",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/posture/issues/mod.rs",
+     "line": 173,
+     "name": "a_cursor_reads_back_and_anything_else_is_refused",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/posture/issues/sentence.rs",
+     "line": 30,
+     "name": "the_sentence_ends_at_the_first_stop_that_whitespace_or_the_end_follows",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/scan/grype/tests.rs",
+     "line": 85,
+     "name": "a_ghsa_without_a_cve_keeps_its_own_id",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/needs-attention.test.ts",
+     "line": 127,
+     "name": "the Overview: one tab, the title, the sentence and its source, severity and the facts",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/needs-attention.test.ts",
+     "line": 84,
+     "name": "the first row is selected without ?issue= and with an unknown one; ?issue= selects its row",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/needs-attention.test.ts",
+     "line": 145,
+     "name": "Across all software adds Open issues with the sparkline, its label and the delta chip",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/issues/issues.test.ts",
+     "line": 31,
+     "name": "the fix %j reads %j",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/issues/issues.test.ts",
+     "line": 44,
+     "name": "the delta chip compares the first and last points; one point has none",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/issues/issues.test.ts",
+     "line": 108,
+     "name": "the selected issue is the one the URL names, else the first row",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/design/SeverityMarker.test.ts",
+     "line": 14,
+     "name": "%s lights its bars in its text colour",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/design/Sparkline.test.ts",
+     "line": 7,
+     "name": "the line spans the box, highest value at the top, with the start and end values",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/e2e/home.spec.ts",
+     "line": 128,
+     "name": "a Needs attention row selects its issue: the detail and the URL follow, and the badge counts them",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "local-e2e"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Only the Overview tab exists, and the test asserts exactly that; the AC itself defers Exposure (6.3) and How to fix / Details (Open item 14). Thin spots: the Overview is rendered only with a CVE ID; the GHSA-as-key-ID rule rests on the Story 2.4 parser test, with no 2.10 test of a GHSA group. The 4-step marker inside the Overview is not asserted there (text 'Critical' only); SeverityMarker.test.ts covers the bars. Served: place counts, per-group counts, total 31, keyset pages, bad cursor and limit 0/101 give 400, sentence unchanged with source grype_db and retrieved_at = activated_at, no sentence without a description, 31 trend points from history with the last equal to counts.open. A window shorter than 30 days is only tested for the empty case."
+  },
+  {
+   "id": "2.10-AC5",
+   "story": "2.10",
+   "ac": 5,
+   "title": "Nothing needs attention over partial coverage: 'Nothing needs you today.' with the scope sentence, no Issues badge, lime action per EXPERIENCE",
+   "priority": "P0",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "web/src/routes/(app)/needs-attention.test.ts",
+     "line": 173,
+     "name": "All clear: nothing needs you, scoped to what is checked; stats, severity line and a grey See open issues",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/needs-attention.test.ts",
+     "line": 203,
+     "name": "before anything is checked, the Story 2.9 line stands and no issue count is claimed",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/needs-attention.test.ts",
+     "line": 209,
+     "name": "a failed findings call shows the inline error with Try again and claims no issue",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/issues/issues.test.ts",
+     "line": 81,
+     "name": "the summary line: what needs attention, nothing, or the Story 2.9 line before any check",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/issues/issues.test.ts",
+     "line": 92,
+     "name": "the words for places, more rows, the scope sentence, the badge and the source date",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/design/Sidebar.test.ts",
+     "line": 76,
+     "name": "no badge when the count is %s",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/home.test.ts",
+     "line": 206,
+     "name": "a loaded Home has no lime action before Story 5.4",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/e2e/home.spec.ts",
+     "line": 92,
+     "name": "with everything checked, Home asks one time and then waits",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "local-e2e"
+    },
+    {
+     "path": "web/e2e/shell.spec.ts",
+     "line": 59,
+     "name": "the shell, Settings, the auditor view and sign-out",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "e2e"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [
+    "web/src/routes/(app)/needs-attention.test.ts:228 renders the app layout with zero issues but never asserts the badge is absent (it asserts All clear and 'Open issues 0' only)."
+   ],
+   "notes": "All clear with 6 checked and 2 waiting gives the scope sentence with the waiting clause; with none waiting the clause drops. Nothing is claimed before any check or after a failed findings call. Lime: zero lime fills asserted, consistent with 'Review all N from Story 5.4'. No badge at 0 through the real layout is shown only indirectly (Sidebar component test; shell.spec.ts stubs zero issues and reads plain nav names). No e2e covers All clear over partial coverage (the home.spec.ts stub has 0 waiting)."
+  },
+  {
+   "id": "2.11-AC1",
+   "story": "2.11",
+   "ac": 1,
+   "title": "Software list: summary, standard rows, gap row, pager, Add software, Checking band and step text; no Deployed split; type and source in detail",
+   "priority": "P1",
+   "coverage": "PARTIAL",
+   "gap": "G15",
+   "tests": [
+    {
+     "path": "control-plane/tests/software.rs",
+     "line": 70,
+     "name": "the_list_pages_states_steps_and_issue_counts",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/inventory/software/tests.rs",
+     "line": 39,
+     "name": "the_step_is_a_running_sbom_then_a_running_scan_then_waiting",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/software/software.test.ts",
+     "line": 21,
+     "name": "the list > the summary, the standard rows with one right column, and no grade",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/software/software.test.ts",
+     "line": 47,
+     "name": "the list > the pager reads \"1–4 of 4 · page 1 of 1\" with no page to go to",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/software/software.test.ts",
+     "line": 53,
+     "name": "the list > Add software opens Settings → Connections, lime, for admins only",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/software/software.test.ts",
+     "line": 63,
+     "name": "the list > while software waits, the Checking band and the gap rows show above the rows",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/software/software.test.ts",
+     "line": 101,
+     "name": "the detail > Overview in UX-DR25 order, with Info words and inline provenance",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/software/software.test.ts",
+     "line": 36,
+     "name": "line 2: the step, else the amber \"As of\" of a failing connection, else the host",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/software/software.test.ts",
+     "line": 49,
+     "name": "the right column: issues of checked software, else its state, and no packages first",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/software/software.test.ts",
+     "line": 61,
+     "name": "the source, DB and built words",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/design/Pager.test.ts",
+     "line": 10,
+     "name": "the first page names its rows and pages, with Next only",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/surfaces.test.ts",
+     "line": 220,
+     "name": "$name > the title equals the nav label, with one summary line and the tab title",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/e2e/software.spec.ts",
+     "line": 176,
+     "name": "the list selects a row by ?software= and opens its tabs",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "local-e2e"
+    },
+    {
+     "path": "web/e2e/software.spec.ts",
+     "line": 192,
+     "name": "the pager pages forward and back, keeping its trail",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "local-e2e"
+    },
+    {
+     "path": "_bmad-output/planning-artifacts/ux-designs/ux-Armoury-2026-11-06/EXPERIENCE.md",
+     "line": 91,
+     "name": "Before Epic 3 and Epic 8: Open items 18 and 28, row line 2 and the two-step text decided",
+     "level": "document",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "document"
+    }
+   ],
+   "untested_clauses": [
+    "Type `package`, `oci_artifact` and `filesystem` in the detail: every Software test returns or renders `image` only; TYPE_WORDS for the other three has no assertion.",
+    "Source `CI scan` / `CI upload` in the detail: no such source exists in Epic 2 (Open item 28). Only \"Registry · host\" and \"Package feed · npm\" words are tested, and the npm source only as a unit word, never through the API."
+   ],
+   "rejected_evidence": [],
+   "notes": "Two recorded deviations from the AC text (EXPERIENCE.md L91): tests assert \"step 1 of 2\" rather than \"step 2 of 3\", and row line 2 is the step, the amber \"As of\" or the source host rather than where it runs. The version rule's package-version branch has no served test; short digest and lowest tag are covered."
+  },
+  {
+   "id": "2.11-AC2",
+   "story": "2.11",
+   "ac": 2,
+   "title": "Detail via GET /api/v1/artifacts/{id} with provenance: tabs, Overview in UX-DR25 order, inline provenance, Where it runs placeholder",
+   "priority": "P1",
+   "coverage": "PARTIAL",
+   "gap": "G16",
+   "tests": [
+    {
+     "path": "control-plane/tests/software.rs",
+     "line": 122,
+     "name": "the_detail_has_packages_built_trend_trail_and_provenance",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/inventory/sbom/syft/tests.rs",
+     "line": 170,
+     "name": "the_image_config_gives_the_build_time_and_dependencies_the_direct_count",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/software_check.rs",
+     "line": 71,
+     "name": "check_again_requeues_and_records_who",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "web/src/routes/(app)/software/software.test.ts",
+     "line": 88,
+     "name": "the detail > the tabs Overview · Issues N · Packages N · Audit trail, Overview current",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/software/software.test.ts",
+     "line": 101,
+     "name": "the detail > Overview in UX-DR25 order, with Info words and inline provenance",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/software/software.test.ts",
+     "line": 61,
+     "name": "the source, DB and built words",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/design/CopyButton.test.ts",
+     "line": 7,
+     "name": "a grey Copy button with its label",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "mise-tasks/check/api.test.mjs",
+     "line": 180,
+     "name": "every answer-bearing operation declares the shared provenance block",
+     "level": "contract",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/e2e/software.spec.ts",
+     "line": 176,
+     "name": "the list selects a row by ?software= and opens its tabs",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "local-e2e"
+    },
+    {
+     "path": "_bmad-output/planning-artifacts/ux-designs/ux-Armoury-2026-11-06/EXPERIENCE.md",
+     "line": 91,
+     "name": "Open item 32: Data quality reads \"Not measured yet\" until a score exists",
+     "level": "document",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "document"
+    }
+   ],
+   "untested_clauses": [
+    "Info \"Last checked\": no UI test asserts the label or its value. software.test.ts L113-119 asserts \"…Built\" and \"How we know: …\" separately; the served test only checks `last_checked_at` is a string.",
+    "Fingerprint in mono: the `font-mono` class in SoftwareInfo.svelte L44 has no assertion; only the text and the Copy button are checked.",
+    "\"instead of a freshness strip\": no test asserts the Software detail has no `data-freshness` strip.",
+    "Issues, Packages and Audit trail tab bodies: no UI test renders them with rows. The e2e opens Packages on an empty stub only; the APIs behind them are served-tested."
+   ],
+   "rejected_evidence": [],
+   "notes": "The Built value in Info is covered through `builtWords` (\"8 days ago\" / \"Unknown\") and the served `built_at`; the component test asserts the label only. The UI test for L101 was read at web/src/routes/(app)/software/software.test.ts."
+  },
+  {
+   "id": "2.11-AC3",
+   "story": "2.11",
+   "ac": 3,
+   "title": "A failed SBOM or scan shows its reason and retry status in place of the Issues cell, never zero issues",
+   "priority": "P0",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/software.rs",
+     "line": 305,
+     "name": "a_failed_artifact_shows_its_reason_and_retry",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/software_check.rs",
+     "line": 170,
+     "name": "a_failed_recheck_shows_its_failure_and_waits",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/software.rs",
+     "line": 70,
+     "name": "the_list_pages_states_steps_and_issue_counts",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "web/src/routes/(app)/software/software.test.ts",
+     "line": 135,
+     "name": "the detail > a failed SBOM or scan shows its reason and retry in the Issues cell, never zero issues",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/software/software.test.ts",
+     "line": 163,
+     "name": "the detail > zero packages is a gap in the Issues cell",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/software/software.test.ts",
+     "line": 73,
+     "name": "the Issues cell names a failure with its retry, a gap, or nothing for checked software",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/software/software.test.ts",
+     "line": 49,
+     "name": "the right column: issues of checked software, else its state, and no packages first",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Served tests cover both stages (scan with attempt and next attempt; SBOM with no open retry) and assert `issues` is absent for a failed artifact. The component test renders the scan stage only; the SBOM-stage sentence is unit-tested."
+  },
+  {
+   "id": "2.11-AC4",
+   "story": "2.11",
+   "ac": 4,
+   "title": "Unreachable registry: error band, lime Try again, grey Add software, Open connection settings, amber \"As of\" rows, nothing removed",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "web/src/routes/(app)/software/software.test.ts",
+     "line": 183,
+     "name": "an unreachable registry > the band names it, since when, what it affects and the likely cause",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/software/software.test.ts",
+     "line": 195,
+     "name": "an unreachable registry > a never-reached connection says since when it was added",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/software/software.test.ts",
+     "line": 201,
+     "name": "an unreachable registry > Try again is the one lime action and Add software turns grey; auditors get no Try again",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/software/software.test.ts",
+     "line": 215,
+     "name": "an unreachable registry > with two failing connections only the first band’s Try again is lime",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/software/software.test.ts",
+     "line": 226,
+     "name": "an unreachable registry > its rows say \"As of HH:MM · host\" in amber with a clock; nothing is removed",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/software/software.test.ts",
+     "line": 36,
+     "name": "line 2: the step, else the amber \"As of\" of a failing connection, else the host",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/design/ErrorBand.test.ts",
+     "line": 8,
+     "name": "the band is an alert with its title, lines and actions",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/surfaces.test.ts",
+     "line": 241,
+     "name": "Software, a registry unreachable > the view has one lime action at most",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/tests/software_check.rs",
+     "line": 234,
+     "name": "try_again_makes_the_enumeration_due",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/enumeration_failures.rs",
+     "line": 30,
+     "name": "an_unreachable_registry_shows_error_last_success_and_next_retry",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "web/e2e/software.spec.ts",
+     "line": 240,
+     "name": "an unreachable registry shows its band; a failed Try again shows the inline error",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "local-e2e"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Two low gaps, neither an AC clause: the UI's successful Try again (202) path is untested (the e2e stubs 503 only), and no served test lists `/api/v1/artifacts` for a failing connection. \"Nothing is removed\" rests on the stubbed UI row count and on `images_found` staying 1 in enumeration_failures.rs L58 (the only line of that test I read). \"Edge-to-edge\" is asserted only as the clay-wash alert root."
+  },
+  {
+   "id": "2.11-AC5",
+   "story": "2.11",
+   "ac": 5,
+   "title": "Check again re-queues the SBOM and scan, shows step text, appends who and when to the ledger, inline error on failure; analyst minimum role, absent below it",
+   "priority": "P0",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "control-plane/tests/software_check.rs",
+     "line": 71,
+     "name": "check_again_requeues_and_records_who",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/tests/software_check.rs",
+     "line": 170,
+     "name": "a_failed_recheck_shows_its_failure_and_waits",
+     "level": "api",
+     "ci_job": "cluster",
+     "skipped_or_ignored": false,
+     "runs_in": "cluster"
+    },
+    {
+     "path": "control-plane/src/inventory/software/tests.rs",
+     "line": 39,
+     "name": "the_step_is_a_running_sbom_then_a_running_scan_then_waiting",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "mise-tasks/check/api.test.mjs",
+     "line": 66,
+     "name": "every operation declares x-armoury-role, and the RBAC extensions are well formed",
+     "level": "contract",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "mise-tasks/check/api.test.mjs",
+     "line": 143,
+     "name": "the generated policy table matches the contract",
+     "level": "contract",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/software/software.test.ts",
+     "line": 170,
+     "name": "the detail > Check again is grey, for analysts and admins only (O4)",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/software/software.test.ts",
+     "line": 155,
+     "name": "the detail > while its pipeline runs, the detail shows the step as a polite status",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/routes/(app)/surfaces.test.ts",
+     "line": 232,
+     "name": "Software, loaded > an auditor gets the listed controls, an analyst and an admin also their own, none disabled",
+     "level": "component",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/src/lib/software/software.test.ts",
+     "line": 95,
+     "name": "the tab, the selection and the poll",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/e2e/software.spec.ts",
+     "line": 225,
+     "name": "Check again shows the inline error with Try again, then the step text",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "local-e2e"
+    },
+    {
+     "path": "web/e2e/software.spec.ts",
+     "line": 251,
+     "name": "an auditor’s palette leaves out Check again (DW-62)",
+     "level": "e2e",
+     "ci_job": "e2e",
+     "skipped_or_ignored": false,
+     "runs_in": "local-e2e"
+    },
+    {
+     "path": "_bmad-output/planning-artifacts/ux-designs/ux-Armoury-2026-11-06/EXPERIENCE.md",
+     "line": 91,
+     "name": "O4: Check again and Try again declare the analyst role",
+     "level": "document",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "document"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [
+    "control-plane/src/inventory/sbom/tests.rs:307 an_ordinary_job_keeps_its_args_and_a_recheck_is_its_own_job: asserts job-argument serialisation only, not that anything is queued or run."
+   ],
+   "notes": "Served test proves auditor 403, analyst 202, unknown 404, Syft run twice, two `sbom.generated` and two `scan.completed`, a waiting scan made due now, and the ledger actor and user name. Three low gaps: \"when\" is not asserted for the `artifact.check_requested` entry in any 2.11 test (it rests on the ledger's server-set `recorded_at`, Story 2.1); no test observes the step going from set to unset after a successful recheck, or the resulting query invalidation; tool versions after the recheck are not asserted. The inline error is covered only in the stubbed e2e."
+  },
+  {
+   "id": "2.12-AC1",
+   "story": "2.12",
+   "ac": 1,
+   "title": "Scripted okteto deploy into a fresh namespace, timed customer steps, Home and Software visibly checking in under 30 min, no extra input, namespace deleted pass or fail",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "mise-tasks/perf/minute-29.test.mjs",
+     "line": 118,
+     "name": "perf:minute-29 records pass, miss and fail rows, adds none on interrupt and always deletes its namespace",
+     "level": "task",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "mise-tasks/cluster-context.test.mjs",
+     "line": 303,
+     "name": "VAL-15 cluster tasks require and pass an explicit Okteto and kube context (case perf:minute-29, line 124)",
+     "level": "task",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "web/e2e/minute-29.spec.ts",
+     "line": 109,
+     "name": "install to a visibly checking Home and Software within the deadline",
+     "level": "measured-run",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "perf-run"
+    },
+    {
+     "path": "perf/minute-29/record.md",
+     "line": 24,
+     "name": "four pass rows (lines 21-24): totals 2m 31s, 2m 26s, 2m 36s, 1m 51s with per-step times",
+     "level": "measured-run",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "perf-record"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Task test (10 shim runs): own `armoury-perf-*` namespace created, exactly one delete of that namespace on pass, miss, fail, SIGINT and SIGTERM; no command reads the offered stdin; per-step row asserted by pattern; prepare not in Total. The browser clauses (sign-in, connect, Checking band, Checked gauge, 'Not checked yet' row naming seed-registry:5000, exact field counts) are asserted only in the spec, which is ignored unless ARMOURY_E2E_MINUTE29=true (web/playwright.config.ts:26) and is not in the okteto.yaml e2e list, so that evidence is the committed record alone. Weak points: 'uniquely named' is asserted only as the prefix; 'fails if a step needs input' is shown by mechanism (stdin closed, field-count assertions), with no negative case of a prompting command or extra field."
+  },
+  {
+   "id": "2.12-AC2",
+   "story": "2.12",
+   "ac": 2,
+   "title": "Timing appended to a committed performance record; a miss is a blocking finding, never accepted",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "mise-tasks/perf/minute-29.test.mjs",
+     "line": 118,
+     "name": "perf:minute-29 records pass, miss and fail rows, adds none on interrupt and always deletes its namespace",
+     "level": "task",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "perf/minute-29/record.md",
+     "line": 21,
+     "name": "committed record: rule, 'a miss is a blocking finding', four appended rows (lines 21-24)",
+     "level": "measured-run",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "perf-record"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Asserted: one row per run for pass, `miss`, `miss at connect`, `fail at <step>`; miss exits 1 and prints 'blocking finding' (lines 140-141, 167-168). The test writes to a temp record through ARMOURY_MINUTE29_RECORD; the default path is the committed file. No real miss has occurred, so raising a miss in deferred-work.md is a manual step that the task only prints."
+  },
+  {
+   "id": "2.12-AC3",
+   "story": "2.12",
+   "ac": 3,
+   "title": "Own mise task outside the default `mise run check`; reusable by Epic 3 for the agent install step",
+   "priority": "P2",
+   "coverage": "PARTIAL",
+   "gap": "G17",
+   "tests": [
+    {
+     "path": "mise-tasks/check/check.test.mjs",
+     "line": 43,
+     "name": "check, check:fast and ci:cluster run their steps in order and stop at the first failure",
+     "level": "task",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "mise-tasks/perf/minute-29.test.mjs",
+     "line": 118,
+     "name": "perf:minute-29 records pass, miss and fail rows, adds none on interrupt and always deletes its namespace",
+     "level": "task",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [
+    "reusable by Epic 3 to add the agent install step (design property only: STEPS array at web/e2e/minute-29.spec.ts:101 and a name-agnostic step loop at mise-tasks/perf/minute-29:173-180; no test feeds an extra step)"
+   ],
+   "rejected_evidence": [
+    "Spec row 3 'review': the `playwright test --list` omission and 'one more step()' are manual inspections, not tests. No test asserts that web/playwright.config.ts ignores minute-29.spec.ts by default."
+   ],
+   "notes": "check.test.mjs (not in the spec table) runs the real `check/_default`, `check/fast` and `ci/cluster` runners and requires exactly their step lists, so a `perf` step would fail it. The minute-29 test runs mise-tasks/perf/minute-29 as its own executable. Read to confirm: no `perf` in mise-tasks/check, mise-tasks/ci, .github/workflows or okteto.yaml."
+  },
+  {
+   "id": "2.13-AC1",
+   "story": "2.13",
+   "ac": 1,
+   "title": "Scale-anchor fleet: throughput over at least 1 h after a 10-min warm-up, projected completion 18 h or less, per-SBOM Syft and Grype costs recorded",
+   "priority": "P1",
+   "coverage": "PARTIAL",
+   "gap": "G18",
+   "tests": [
+    {
+     "path": "mise-tasks/perf/scale-anchor.test.mjs",
+     "line": 45,
+     "name": "scale-anchor measure computes percentiles, projection, estimate error, tool costs, verdicts and the row",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "mise-tasks/perf/scale-anchor.test.mjs",
+     "line": 111,
+     "name": "scale-anchor advance follows the warm-up, a full window, the stop rules and the first 10 % reading",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "mise-tasks/perf/scale-anchor.test.mjs",
+     "line": 229,
+     "name": "perf:scale-anchor records pass, miss, smoke and fail rows, adds none on interrupt and always deletes its namespace",
+     "level": "task",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "control-plane/src/tools/tests.rs",
+     "line": 170,
+     "name": "elapsed_covers_the_run_and_spawn_is_part_of_it",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "perf/scale-anchor/record.md",
+     "line": 39,
+     "name": "full run 2026-12-08T11:10Z, 300 × 10 + 30 bases (3,030): window 10m 00s–1.2 h, 88/h, projected 34.6 h, miss: throughput, estimate; Syft and Grype costs",
+     "level": "measured-run",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "perf-record"
+    }
+   ],
+   "untested_clauses": [
+    "projected completion is 18 hours or less: NOT MET. The committed full run measured 34.6 h (miss: throughput); DW-111 is open, high and blocking"
+   ],
+   "rejected_evidence": [
+    "Smoke row (perf/scale-anchor/record.md:38, 20 × 3 + 30 = 90 images, 60 s warm-up, 300 s window): below the scale anchor, so no evidence for this AC.",
+    "The verdict and advance unit tests establish that the 18 h gate is computed and enforced (18.5 h gives miss, done after 18 h gives miss, a projection over 18 h stops the run), not that the product meets it."
+   ],
+   "notes": "Established: full fleet seeded and enumerated; window of at least 1 h after the 10-min warm-up (advance test plus record); costs recorded (Syft spawn 1 ms, run 6.1 s p50 over 745 runs; Grype spawn 1 ms, DB open 67.2 s, run 79.0 s p50 over 95 runs). 'DB open' is derived (median Grype run on SBOMs of 5 packages or fewer, minus spawn), not measured directly. The Rust log fields `spawn_ms`/`run_ms` (sbom/mod.rs:174, scan/mod.rs:142, main.rs:161) have no Rust test; the log-to-parser contract is shown only by the measured run, and a silent drift becomes 'miss: tool costs' (test line 72). The spec table abbreviates paths and test names but names nothing that does not exist."
+  },
+  {
+   "id": "2.13-AC2",
+   "story": "2.13",
+   "ac": 2,
+   "title": "Under that load: posture, findings (50 rows) and artifact list p95 at most 500 ms; Checking estimate at 10 % within ±25 % of actual",
+   "priority": "P1",
+   "coverage": "PARTIAL",
+   "gap": "G19",
+   "tests": [
+    {
+     "path": "mise-tasks/perf/scale-anchor.test.mjs",
+     "line": 45,
+     "name": "scale-anchor measure computes percentiles, projection, estimate error, tool costs, verdicts and the row",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "mise-tasks/perf/scale-anchor.test.mjs",
+     "line": 111,
+     "name": "scale-anchor advance follows the warm-up, a full window, the stop rules and the first 10 % reading",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "perf/scale-anchor/record.md",
+     "line": 39,
+     "name": "full run: p95 posture 280 ms, findings 242 ms, artifacts 172 ms (2,067 reads, 0 errors, 93 checked); estimate not measured",
+     "level": "measured-run",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "perf-record"
+    }
+   ],
+   "untested_clauses": [
+    "at 10 % of the backlog, the Checking band's estimate is within ±25 % of actual completion: NOT MEASURED at the scale anchor (the run stopped at the window end with 93 of 3,030 checked; the row says 'not measured' and the verdict is a miss)",
+    "each endpoint p95 at most 500 ms while the initial evaluation runs: measured only for the first 1.2 h (3 % checked); p95 on a mostly evaluated fleet is not measured (DW-109 stays open, moved to Story 4.8)"
+   ],
+   "rejected_evidence": [
+    "Smoke row estimate +20 % and p95 118 / 132 / 62 ms (record.md:38): a 90-image fleet, not 'that load'.",
+    "The unit tests of estimateError, percentile and the 'miss: findings p95' / 'miss: estimate' verdicts establish the gate arithmetic only."
+   ],
+   "notes": "The probes (posture, findings limit=50 pages 1 and 2, artifacts limit=25 pages 1 and 2, every 10 s) live in perf/scale-anchor/driver.mjs:95-108. Nothing imports driver.mjs, so its request paths and limits have no test and rest on the measured run. Errored and timed-out reads count toward the p95 and as a miss (test lines 70, 80-84)."
+  },
+  {
+   "id": "2.13-AC3",
+   "story": "2.13",
+   "ac": 3,
+   "title": "Results in the committed performance record; any miss is a blocking finding with the R11 fallback evaluated",
+   "priority": "P1",
+   "coverage": "FULL",
+   "gap": null,
+   "tests": [
+    {
+     "path": "mise-tasks/perf/scale-anchor.test.mjs",
+     "line": 229,
+     "name": "perf:scale-anchor records pass, miss, smoke and fail rows, adds none on interrupt and always deletes its namespace",
+     "level": "task",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "mise-tasks/perf/scale-anchor.test.mjs",
+     "line": 45,
+     "name": "scale-anchor measure computes percentiles, projection, estimate error, tool costs, verdicts and the row",
+     "level": "unit",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "perf/scale-anchor/record.md",
+     "line": 39,
+     "name": "committed full-run row 'miss: throughput, estimate' with its R11 line (sidecar would lift the scan stage from 87/h to about 461/h)",
+     "level": "measured-run",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "perf-record"
+    },
+    {
+     "path": "_bmad-output/implementation-artifacts/deferred-work.md",
+     "line": 1019,
+     "name": "DW-111: Initial evaluation misses the 18-hour gate at the scale anchor (open, severity high, owner Daniel, R11 evaluation)",
+     "level": "document",
+     "ci_job": "not-in-ci",
+     "skipped_or_ignored": false,
+     "runs_in": "document"
+    }
+   ],
+   "untested_clauses": [],
+   "rejected_evidence": [],
+   "notes": "Asserted: miss rows for p95, throughput, tool costs and smoke; exit 1; an R11 line in every miss row and none in a pass row; 'blocking finding' in the output; a smoke run is never `pass`; no password in a row. The AC is met as measure-and-raise. DW-111 is still open and blocking, so the Epic 2 gate is not clear until the fix and a re-run to completion."
+  },
+  {
+   "id": "2.13-AC4",
+   "story": "2.13",
+   "ac": 4,
+   "title": "Own mise task outside `mise run check`; fixtures reusable by the Epic 4 (R2) and Epic 6 (R1) load tests",
+   "priority": "P2",
+   "coverage": "PARTIAL",
+   "gap": "G20",
+   "tests": [
+    {
+     "path": "mise-tasks/check/check.test.mjs",
+     "line": 43,
+     "name": "check, check:fast and ci:cluster run their steps in order and stop at the first failure",
+     "level": "task",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    },
+    {
+     "path": "mise-tasks/perf/scale-anchor.test.mjs",
+     "line": 229,
+     "name": "perf:scale-anchor records pass, miss, smoke and fail rows, adds none on interrupt and always deletes its namespace",
+     "level": "task",
+     "ci_job": "fast",
+     "skipped_or_ignored": false,
+     "runs_in": "fast"
+    }
+   ],
+   "untested_clauses": [
+    "fixtures reusable by the Epic 4 (R2) and Epic 6 (R1) load tests (design property only: fixtures sit apart in perf/scale-anchor/, fleet size comes from the `fleet-size` ConfigMap, measure.mjs is a pure module; no second consumer or reuse test exists)"
+   ],
+   "rejected_evidence": [
+    "Spec row 4 'review' (task exists, no `perf` in check/* or ci/*, sizes by env, fixtures apart) is a manual inspection, not a test."
+   ],
+   "notes": "check.test.mjs (not in the spec table) requires the exact step lists of `check`, `check:fast` and `ci:cluster`, so a perf step would fail it. The task test runs mise-tasks/perf/scale-anchor as its own executable. Its smoke case sets ARMOURY_SCALE_REPOSITORIES=20 and ARMOURY_SCALE_TAGS=3 and asserts the fleet cell '20 × 3 + 30 bases (90)' (lines 234, 242, 291), which shows env-sized runs at task level only. Read to confirm: no `perf` in mise-tasks/check, mise-tasks/ci, .github/workflows or okteto.yaml."
+  }
+ ]
+}
