@@ -52,15 +52,18 @@ spec:
           ports:
             - name: postgres
               containerPort: 5432
+          # NOTE: the 1 s default restarted a healthy Postgres 5 times in 2 h when the node was short of CPU (DW-111).
           readinessProbe:
             exec:
               command: [pg_isready, -h, 127.0.0.1, -U, postgres]
             periodSeconds: 5
+            timeoutSeconds: 5
           livenessProbe:
             exec:
               command: [pg_isready, -h, 127.0.0.1, -U, postgres]
             initialDelaySeconds: 30
             periodSeconds: 10
+            timeoutSeconds: 5
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

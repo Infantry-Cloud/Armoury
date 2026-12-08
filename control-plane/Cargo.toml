@@ -50,7 +50,12 @@ validator.workspace = true
 zip.workspace = true
 
 [dev-dependencies]
+prost.workspace = true
+prost-reflect.workspace = true
+protox.workspace = true
+rcgen.workspace = true
 tower.workspace = true
+x509-parser.workspace = true
 
 [lints]
 workspace = true

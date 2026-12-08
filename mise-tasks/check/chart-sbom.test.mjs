@@ -1,8 +1,8 @@
 // Stories 2.3 to 2.5 chart render tests: SBOM workers, the Syft scratch volume, the control-plane
-// limits, the Grype DB volume and the re-enumeration interval.
+// limits, the Grype DB volume, the re-enumeration interval and the Postgres probe timeout (DW-111).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { armouryContainer, controlPlane, environment, podSpec, render } from './chart-render.mjs';
+import { AGE_IMAGE, armouryContainer, controlPlane, environment, only, podSpec, render, statefulSet } from './chart-render.mjs';
 
 test('sbom workers, scratch volume and limits', () => {
 	const { docs } = render();
@@ -56,4 +56,12 @@ test('every connection is enumerated again at the interval', () => {
 	// 0 reaches the binary, which refuses it at start instead of taking the default.
 	const zero = render('--set', 'control-plane.enumeration.interval=0');
 	assert.equal(environment(zero.docs, armouryContainer(controlPlane(zero.docs))).get('ARMOURY_REENUMERATE_INTERVAL'), '0');
+});
+
+test('the bundled Postgres probes allow 5 s, so a busy node does not restart the database', () => {
+	const { docs } = render();
+	const postgres = statefulSet(docs, AGE_IMAGE, 'Postgres');
+	const container = only(podSpec(postgres).containers, 'Postgres container');
+	assert.equal(container.readinessProbe.timeoutSeconds, 5);
+	assert.equal(container.livenessProbe.timeoutSeconds, 5);
 });

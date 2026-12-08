@@ -29,7 +29,9 @@ kube = { version = "=5.2.0", default-features = false, features = ["client", "ru
 oci-client = { version = "=0.18.0", default-features = false, features = ["rustls-tls"] }
 openidconnect = { version = "=4.1.0", default-features = false }
 prost = "=0.14.6"
+prost-reflect = "=0.16.5"
 protox = "=0.10.0"
+rcgen = { version = "=0.14.12", default-features = false, features = ["aws_lc_rs"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"] }
 riverqueue = "=0.5.0"
 riverqueue-migrate = "=0.5.0"
@@ -49,6 +51,7 @@ tracing = "=0.1.44"
 tracing-subscriber = { version = "=0.3.23", features = ["env-filter", "json"] }
 uuid = { version = "=1.29.3", features = ["v7"] }
 validator = "=0.20.0"
+x509-parser = "=0.18.1"
 zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
 
 # NOTE: unoptimised Argon2 takes about 0.7 s for each hash, in every test that signs in.
