@@ -721,11 +721,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-81: Provider APIs are proven against stubs only
 
 - Status: open
-- Owner: Story 2.12 (scripted install-to-posture run)
+- Owner: Daniel (read-only ECR, Artifact Registry and Docker Hub credentials, before `main` moves at the end of Epic 2)
 - Source: Story 2.2, Build (2026-12-05)
 - Severity: medium
 - Detail: ECR (`GetAuthorizationToken`, `DescribeRepositories`, SigV4 by hand), Artifact Registry (RS256 JWT grant, `packages.list`) and Docker Hub (`/v2/auth/token`, `namespaces/{ns}/repositories`) are tested against local stubs (`control-plane/src/inventory/providers/tests.rs`), and the SigV4 signature against a Python computation of the same canonical request, not an AWS test vector. No test reaches a real provider. Run each provider once against a real account (read-only credentials) before the epic closes, and pin an AWS SigV4 vector if one fits the `ecr` JSON call.
 - Progress (Story 2.3, Build review, 2026-12-05): the SBOM job redacts the session's exchanged tokens (ECR registry password, Google access token) from Syft's stderr (`sbom/mod.rs`, `session.secrets()`), but only a Basic connection is tested end to end; a served test needs the ECR or Google token-exchange stub in the blackbox.
+- Progress (Story 2.12 close, 2026-12-08): re-owned from Story 2.12 to Daniel. The minute-29 run connects an anonymous in-namespace registry (spec D1), and the dev cluster has no read-only provider credentials, so no provider API was reached. The Epic 2 decision report lists this entry.
 
 
 ## DW-82: River stores at most 32767 attempts
@@ -840,19 +841,21 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-93: A job left running by a hard kill still delays its connection's re-enumeration
 
 - Status: open
-- Owner: `control-plane/src/main.rs` (`RESCUE_AFTER`), Story 2.12 (scripted install-to-posture run)
+- Owner: `control-plane/src/main.rs` (`RESCUE_AFTER`), the next change that touches it
 - Source: Story 2.5, Build review (2026-12-06), finding A1
 - Severity: low
 - Detail: After an OOM kill or a node loss (not a SIGTERM, which cancels jobs and makes them available again), an `inventory.enumerate` job stays `running`, and its per-connection uniqueness skips every tick until River's rescuer frees it. Story 2.5 set `rescue_after` to 26 min (above the SBOM job's 25 min timeout), down from River's 1 h default; the dev deployment saw the 1 h case. So after a hard kill, discovery for that connection can take about 26 min plus one backoff, more than the 15 min of FR9. A shorter rescue age would rescue SBOM jobs that still run. Settle: per-queue rescue, or shorter SBOM jobs.
+- Progress (Story 2.12 close, 2026-12-08): Story 2.12 removed from the owners. The minute-29 run has no hard kill (each run is a fresh namespace that ends in under 3 min), so it cannot show the delay; the path owner stays.
 
 ## DW-94: A listed repository that answers 404 keeps its artifacts present
 
 - Status: open
-- Owner: Story 2.12 (scripted install-to-posture run)
+- Owner: Daniel (decision on Story 2.5 AC 3, through Correct Course, at the end of Epic 2)
 - Source: Story 2.5, Build review (2026-12-06), findings E14 and A2
 - Severity: low
 - Detail: In repository-list mode a listed name that answers 404 (or 401, as GHCR does for a name it lacks) ends the run as `Missing`: the connection shows `failing` with `not_found` and names the repository, and by the spec rule nothing is marked removed (`enumerate/record.rs`, `removal::forget`). So the artifacts of a deleted listed repository stay present while the connection fails. This keeps a permission change from writing false `artifact.removed` evidence. Daniel decides whether AC 3 needs these marked; then a second-miss rule or a 404-only rule would do it.
 - Progress (Story 2.5 close, 2026-12-06): re-owned from "Story 2.12 or a Correct Course on Story 2.5 AC 3" to Story 2.12 alone, because Story 2.5 closes with the spec rule unchanged. Story 2.12 runs a real registry end to end and can show whether the rule matters; a change to AC 3 still needs a Correct Course.
+- Progress (Story 2.12 close, 2026-12-08): re-owned from Story 2.12 to Daniel. The minute-29 run connects its registry in `catalog` mode (spec D1), with no listed repository and no deletion, so it shows nothing about the rule. Only a change to AC 3 settles it.
 
 ## DW-95: Package feeds that need a bearer token cannot be connected
 
@@ -879,10 +882,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-97: npm scope paging over search may miss reordered names
 
 - Status: open
-- Owner: Story 2.12 (scripted install-to-posture run against real feeds)
+- Owner: `control-plane/src/inventory/packages/npm.rs` (a check of a large scope on `registry.npmjs.org`), for Daniel's decision at the Epic 2 end
 - Source: Story 2.6, Build review (2026-12-06), finding B11
 - Severity: medium (unverified)
 - Detail: `inventory/packages/npm.rs` lists a scope (`@team/`) through `/-/v1/search` with `from` offsets. If the registry reorders results between pages, a name can be skipped; it is then not visited and the run's end marks its versions removed (false `artifact.removed`). The stub's list is stable, so no test can show it. Settle: enumerate a large scope on `registry.npmjs.org` twice and compare the names; if they differ, confirm a scope-found package with its packument before removal, or page by a stable sort.
+- Progress (Story 2.12 close, 2026-12-08): re-owned from Story 2.12. The minute-29 run connects only an OCI registry (spec D1) and no package feed, so it did not exercise npm scope paging. The severity stays medium; the Epic 2 decision report lists this entry.
 
 ## DW-98: Two served tests have thin timing margins on a loaded CI runner
 

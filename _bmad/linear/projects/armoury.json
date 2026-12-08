@@ -2373,14 +2373,19 @@
         "story:2:2.11"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "79dd592f-2407-44f6-82a5-5e3f230d5db3",
         "identifier": "INF-42",
         "url": "https://linear.app/infantry-cloud/issue/INF-42"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 48011504781,
+        "commit": "27f4fb4302dc9ddc15b118b9f50c724f34da74d9",
+        "record": "_bmad-output/implementation-artifacts/spec-2-12-prove-minute-29-scripted-install-to-posture-run.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "notes": [
         {
@@ -2406,6 +2411,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "60b3edb2-cf89-4d94-89e9-ebd897620f0e"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.12:done:27f4fb43",
+          "kind": "comment",
+          "publication": "published",
+          "id": "66744c1c-3249-404b-bdb3-10d49562f38c"
         }
       ],
       "description_synced": "2026-11-06 (sprint-change-proposal-2026-11-06.md)",
@@ -12528,7 +12539,7 @@
       "parent_key": "story:2:2.12",
       "after": [],
       "done_when": "Story 2.12 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "87b6b79d-bb13-4d11-94e9-1ea9f1b1619c",
@@ -12542,9 +12553,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "0a84c0e0-afa3-4e3d-8c1f-6663d8cff2a7"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.12:t1:done:27f4fb43",
+          "kind": "comment",
+          "publication": "published",
+          "id": "e2a742c5-ef19-4c49-a97f-8f1de0cc6283"
         }
       ],
-      "evidence": null
+      "evidence": {
+        "ci_run": 48011504781,
+        "commit": "27f4fb4302dc9ddc15b118b9f50c724f34da74d9",
+        "record": "_bmad-output/implementation-artifacts/spec-2-12-prove-minute-29-scripted-install-to-posture-run.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.12:t2",
@@ -12558,7 +12580,7 @@
       "parent_key": "story:2:2.12",
       "after": [],
       "done_when": "Story 2.12 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "d52146f4-fc09-4669-908c-d6987011f417",
@@ -12572,9 +12594,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "08627fe0-2e4e-4d46-b7f3-9454f156732a"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.12:t2:done:27f4fb43",
+          "kind": "comment",
+          "publication": "published",
+          "id": "78c58ae1-eb5a-420a-8f7b-8481d538c082"
         }
       ],
-      "evidence": null
+      "evidence": {
+        "ci_run": 48011504781,
+        "commit": "27f4fb4302dc9ddc15b118b9f50c724f34da74d9",
+        "record": "_bmad-output/implementation-artifacts/spec-2-12-prove-minute-29-scripted-install-to-posture-run.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.12:t3",
@@ -12588,7 +12621,7 @@
       "parent_key": "story:2:2.12",
       "after": [],
       "done_when": "Story 2.12 AC-1, AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "bd4366a8-d46b-4444-8d11-4a03fec9862d",
@@ -12602,9 +12635,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "d9908eae-2e55-4905-838c-e5dd97481715"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.12:t3:done:27f4fb43",
+          "kind": "comment",
+          "publication": "published",
+          "id": "427e3f71-837e-445c-8958-d4d91e0f3f07"
         }
       ],
-      "evidence": null
+      "evidence": {
+        "ci_run": 48011504781,
+        "commit": "27f4fb4302dc9ddc15b118b9f50c724f34da74d9",
+        "record": "_bmad-output/implementation-artifacts/spec-2-12-prove-minute-29-scripted-install-to-posture-run.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.12:t4",
@@ -12618,7 +12662,7 @@
       "parent_key": "story:2:2.12",
       "after": [],
       "done_when": "Story 2.12 AC-1, AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "319d5d8f-c6e4-4a79-bb06-a4dc5f8310be",
@@ -12632,9 +12676,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "e7bf5d0b-dc3b-4556-8994-b06f782d0635"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.12:t4:done:27f4fb43",
+          "kind": "comment",
+          "publication": "published",
+          "id": "5b0968c3-d7c9-4c2d-8d7e-2c8a5e7025f8"
         }
       ],
-      "evidence": null
+      "evidence": {
+        "ci_run": 48011504781,
+        "commit": "27f4fb4302dc9ddc15b118b9f50c724f34da74d9",
+        "record": "_bmad-output/implementation-artifacts/spec-2-12-prove-minute-29-scripted-install-to-posture-run.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.12:t5",
@@ -12648,7 +12703,7 @@
       "parent_key": "story:2:2.12",
       "after": [],
       "done_when": "Story 2.12 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "f7654f06-4891-49d5-994d-8586de714ec8",
@@ -12662,9 +12717,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "6b57c88e-76f0-49ec-9647-0ad45e0cdb72"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.12:t5:done:27f4fb43",
+          "kind": "comment",
+          "publication": "published",
+          "id": "3c15a3df-9cc1-4483-ad7a-39239e3e7e6d"
         }
       ],
-      "evidence": null
+      "evidence": {
+        "ci_run": 48011504781,
+        "commit": "27f4fb4302dc9ddc15b118b9f50c724f34da74d9",
+        "record": "_bmad-output/implementation-artifacts/spec-2-12-prove-minute-29-scripted-install-to-posture-run.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.12:t6",
@@ -12678,7 +12744,7 @@
       "parent_key": "story:2:2.12",
       "after": [],
       "done_when": "Story 2.12 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "5623a9bb-435c-47fc-a09d-163f1e67f388",
@@ -12692,9 +12758,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "5e83d379-007a-4349-8f25-445e7d1f9523"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.12:t6:done:27f4fb43",
+          "kind": "comment",
+          "publication": "published",
+          "id": "f3145277-7a8a-455d-b7a6-9da2267b56cf"
         }
       ],
-      "evidence": null
+      "evidence": {
+        "ci_run": 48011504781,
+        "commit": "27f4fb4302dc9ddc15b118b9f50c724f34da74d9",
+        "record": "_bmad-output/implementation-artifacts/spec-2-12-prove-minute-29-scripted-install-to-posture-run.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     }
   ],
   "workspace": {

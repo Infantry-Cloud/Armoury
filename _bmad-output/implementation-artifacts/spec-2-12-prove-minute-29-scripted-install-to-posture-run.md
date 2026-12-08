@@ -108,6 +108,22 @@ context:
 - 2026-12-08 -- Build checks after the review patches: `mise run check` exit 0 (Vitest 514/514, api in sync); `mise run check:test-tasks` 78/78. The `mise run dev` deployment was not used: the story changes no product code, and its observable behaviour is the fresh-namespace run itself (four runs; `okteto namespace list` shows no `armoury-perf-*` namespace).
 - 2026-12-08 -- Build done: spec `done`, sprint status `review`. Not pushed: the loop's close stage pushes `develop` and closes the story.
 - 2026-12-08 -- Linear: INF-42 and INF-273 to INF-278 moved to In Review with activity notes (marker cycle `kuzpvxyz`); `plan --check` exit 0.
+- 2026-12-08 -- Close stage: the dev loop was running (`/readyz` and `/api/v1/readyz` 200). In the dev pod, `web/playwright.config.ts`, `perf/minute-29/record.md`, `control-plane/src/main.rs` and `web/build/index.html` equal the local files (md5). The story changes no product code, so the deployment serves the final patch.
+- 2026-12-08 -- Close checks on `kuzpvxyz` (`27f4fb43`): `mise run check` exit 0 (only the earlier lob R7 warnings); `mise run e2e` 53/53 (7.9 min); the minute-29 spec stays out of the default run.
+- 2026-12-08 -- Push: `jj push --bookmark develop` (fast checks, test-tasks 78/78) moved `develop` from `b44a17272304` to `27f4fb4302dc`. After the push, jj reported "Failed to reset Git HEAD state" (a short `.git/index.lock`); `develop@origin` is `27f4fb43`, so the push is complete.
+- 2026-12-08 -- CI run 48011504781 on `27f4fb4302dc`, attempt 1: `fast`, `cluster`, `codeql`, `e2e` and `ci-gate` succeeded. https://github.com/Infantry-Cloud/Armoury/actions/runs/48011504781
+- 2026-12-08 -- Closed (closure record `qnryntoq`): `sprint-status.yaml` `done`; Linear INF-42 and INF-273 to INF-278 Done with activity notes (marker `done:27f4fb43`); `plan --check` exit 0. DW-81, DW-93, DW-94 and DW-97 move to new owners (Closure). Not pushed: the closure record goes out with the next push.
+- 2026-12-08 -- Unattended: each deferred entry that the story owned moved to the owner that can settle it, because the run did not exercise it (Closure).
+
+### Closure (2026-12-08)
+
+Closed under `_bmad/custom/story-lifecycle.md` step 6 (plan `wlnumyzm`, implementation `kuzpvxyz`, closure record `qnryntoq`).
+
+- Review: Build review layers (four layers on the session model after `anthropic/claude-fable-5-2` answered HTTP 429; 19 findings: 10 patched, 9 rejected, none deferred). Risk `normal`, so no Code Review or TEA test review stage. No required finding is open.
+- Local gate on the final patch (`27f4fb4302dc`): `mise run check` exit 0; `check:test-tasks` 78/78; `mise run e2e` 53/53 on the dev deployment; four real `perf:minute-29` runs passed (1m 51s to 2m 36s).
+- Push: `develop` moved from `b44a17272304` to `27f4fb4302dc`.
+- CI: run 48011504781 (`27f4fb4302dc`) green on attempt 1, `ci-gate` with CodeQL. https://github.com/Infantry-Cloud/Armoury/actions/runs/48011504781
+- Deferred work: none resolved, because the run settles none of the four. DW-81 (medium) moves to Daniel: read-only provider credentials, before `main` moves at the end of Epic 2. DW-93 (low) keeps only its path owner `control-plane/src/main.rs`. DW-94 (low) moves to Daniel: the Story 2.5 AC 3 decision through Correct Course. DW-97 (medium) moves to `control-plane/src/inventory/packages/npm.rs`, for Daniel's decision at the Epic 2 end.
 
 ## Review Triage Log
 
