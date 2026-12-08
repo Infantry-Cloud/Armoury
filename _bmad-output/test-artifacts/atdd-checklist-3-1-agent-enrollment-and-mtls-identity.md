@@ -12,7 +12,7 @@ storyId: '3.1'
 storyKey: 3-1-agent-enrollment-and-mtls-identity
 storyFile: _bmad-output/implementation-artifacts/spec-3-1-agent-enrollment-and-mtls-identity.md
 atddChecklistPath: _bmad-output/test-artifacts/atdd-checklist-3-1-agent-enrollment-and-mtls-identity.md
-change: rpknuxuv (test(story-3.1): add acceptance tests)
+change: rpknuxuv (test(story-3.1): add acceptance tests; the tests and this checklist), nrvztqtr (the closing notes and one test correction)
 detectedStack: fullstack (Rust control plane and agent, PostgreSQL, Helm chart, mise task tests, SvelteKit)
 generationMode: AI generation from the spec ACs, the I/O matrix and the architecture section (unattended)
 executionMode: sequential (one writer; no subagent)
@@ -21,7 +21,7 @@ generatedTestFiles:
   - control-plane/tests/agent_gateway.rs
   - control-plane/tests/agent_enrollment.rs
   - control-plane/tests/clusters.rs
-  - control-plane/tests/evidence_coverage.rs (one new test, two more marked tables, one more searched table)
+  - control-plane/tests/evidence_coverage.rs (one new test, two more marked tables)
   - control-plane/tests/roles.rs (the four cluster operations and their roles)
   - mise-tasks/check/chart-agent.test.mjs
   - web/src/routes/(app)/settings/connections/clusters.test.ts
@@ -81,19 +81,22 @@ Not covered here, and why (Build writes them with the code):
 ## Red-phase evidence (2026-12-08, before any implementation)
 
 - Served tests, the steps of `check:test-db` with `--test agent_gateway --test agent_enrollment --test clusters
-  --test evidence_coverage --test roles`, against a run-unique AGE Pod: 15 run, 14 fail, 1 passes
-  (`every_role_reads_the_auth_config_with_secrets_redacted`, unchanged). Ten new tests fail on
-  `the agent port does not listen on 127.0.0.1:<port> (ARMOURY_AGENT_LISTEN_ADDR)`. The lifetime
-  test fails because `serve` starts with a bad lifetime. The route test fails on
-  `the policy table has listClusters`. The marker test fails on `agentgw.enrollment_tokens is marked`.
-  `no_credential_reaches_ledger_or_history` (Story 2.1) is red too: its search must read
-  `agentgw.clusters_history`.
+  --test evidence_coverage --test roles`, in this checkout against a run-unique AGE Pod: 15 run, 13 fail,
+  2 pass. Every test compiles. Ten new tests fail on
+  `the agent port does not listen on 127.0.0.1:<port> (ARMOURY_AGENT_LISTEN_ADDR)`. The lifetime test
+  fails on `armoury serve did not exit within 20s` (the bad lifetime does not stop the start). The
+  route test fails on `the policy table has listClusters`. The marker test fails on
+  `agentgw.enrollment_tokens is marked`. The two passes are the earlier tests
+  `every_role_reads_the_auth_config_with_secrets_redacted` and `no_credential_reaches_ledger_or_history`.
 - `node --test mise-tasks/check/chart-agent.test.mjs`: 4 of 4 fail (no address variable, no
   RoleBinding of the agent, no lifetime variables, README).
 - `vitest run "src/routes/(app)/settings/connections/"`: 4 new tests fail
-  (`clusters.ts does not exist`, `EnrollmentToken.svelte does not exist`); the 11 earlier tests pass.
+  (`clusters.ts does not exist`, `EnrollmentToken.svelte does not exist`); the 11 earlier tests of
+  `connections.test.ts` pass.
 - `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo deny check`,
-  ESLint, Prettier and `svelte-check`: clean.
+  ESLint, Prettier, `svelte-check`, `check:lob`, `check:pins` and `check:secrets`: clean.
+- The full `mise run check` did not run: it is red by design until Build, and other sessions
+  changed the same checkout during this stage.
 - Dev deployment (`mise run dev`, `/api/v1/readyz` 200): `GET /api/v1/clusters` answers 404
   `not_found`; port 8443 of the control-plane Pod refuses the connection (port-forward of
   `svc/armoury-agent-port`, curl exit 35). So the deployment has none of the story yet.
@@ -126,7 +129,11 @@ Not covered here, and why (Build writes them with the code):
   parallel servers never share port 8443. A test that needs the port sets a known address.
 - `connections.test.ts` (`analysts and auditors see no add, edit or delete control`) expects the
   exact admin controls of the page. Build updates it when the clusters arrive on the page.
-- File sizes: `evidence_coverage.rs` has 344 lines and `blackbox/mod.rs` 456 (`check/lob` warns
-  above 300 and fails above 500).
+- File sizes: `evidence_coverage.rs` has about 345 lines and `blackbox/mod.rs` 456 (the limit is 500;
+  the readiness rule asks for a split above 300).
+- Version control: other agent sessions wrote in this working copy during the stage. The stage
+  worked in a copy under `target/atdd31/` (ignored by jj; it stays as a backup until Build starts)
+  and put its files into `rpknuxuv` in one step. The three `Cargo` files went into `twzvmtsy`
+  (`fix(chart)`, DW-111) before that was known, and `nsmkkytl` is an empty change with this subject.
 - `test-db` time: each served test migrates its own database (20 to 50 s through the port-forward).
 - Linear: INF-44 is In Progress and the manifest has no ATDD item, so this stage made no Linear write.

@@ -1,6 +1,5 @@
-//! Story 3.1 agent port tests (`test-db` step, served binary, `rustls` client; AC 2): the port
-//! ends TLS itself, enrolment is its only call without a client certificate, and a revoked or
-//! invalid certificate is refused. Its CA outlives a restart and a master-key rotation (AC 4).
+//! Story 3.1 agent port tests (`test-db` step, `rustls` client; AC 2, AC 4): TLS ends at the port, only
+//! enrolment needs no client certificate, bad certificates are refused, and the CA outlives a restart.
 
 mod blackbox;
 

@@ -1,6 +1,5 @@
-//! Story 3.1 cluster tests (`test-db` step, served binary; AC 3, AC 5, AC 6): the token is shown
-//! one time and stored as a hash, a revoked cluster is refused and stays, and each event has one
-//! ledger entry.
+//! Story 3.1 cluster tests (`test-db` step, served binary; AC 3, AC 5, AC 6): the token shows one time and
+//! only its hash is stored, a revoked cluster is refused and stays, and each event has one ledger entry.
 
 mod blackbox;
 

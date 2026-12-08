@@ -150,12 +150,7 @@ async fn evidence_holding(sql: &mut PgConnection, value: &str) -> TestResult<Vec
          AND (name = 'evidence.ledger' OR relname LIKE '%\\_history') ORDER BY name",
     )
     .await?;
-    for searched in [
-        LEDGER,
-        CONNECTIONS_HISTORY,
-        "inventory.artifacts_history",
-        CLUSTERS_HISTORY,
-    ] {
+    for searched in [LEDGER, CONNECTIONS_HISTORY, "inventory.artifacts_history"] {
         assert!(
             tables.iter().any(|name| name == searched),
             "the search reads {searched}: {tables:?}"
@@ -286,6 +281,12 @@ async fn no_cluster_secret_reaches_ledger_or_history(superuser: PgPool) -> TestR
     assert_eq!(response.status, 200, "{}", response.body);
 
     let mut sql = plane.store.sql().await?;
+    let history = names(
+        &mut sql,
+        "SELECT name FROM tables WHERE relkind = 'p' AND name = 'agentgw.clusters_history'",
+    )
+    .await?;
+    assert_eq!(history, [CLUSTERS_HISTORY], "the search reads it");
     let entries: Vec<String> = query_scalar("SELECT entry_type FROM evidence.ledger ORDER BY seq")
         .fetch_all(&mut sql)
         .await?;
