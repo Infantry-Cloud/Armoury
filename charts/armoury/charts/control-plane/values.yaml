@@ -42,11 +42,11 @@ feeds:
   sizeLimit: 10Gi
 
 # Syft and Grype run in this container and share its memory: a large image needs about 1 GiB per
-# Syft run and a Grype run about 100 MB, so 3Gi fits the default workers and the server.
+# Syft run and a Grype run about 100 MB, so 5Gi fits the default workers and the server.
 resources:
   requests:
     cpu: 100m
     memory: 128Mi
   limits:
-    cpu: "2"
-    memory: 3Gi
+    cpu: "4"
+    memory: 5Gi

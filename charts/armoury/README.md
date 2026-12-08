@@ -107,7 +107,7 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `control-plane.sbom.workers` | `""` | Concurrent Syft runs (SBOM jobs); empty: the CPU limit of the Pod, at least 2. See "SBOM generation". |
 | `control-plane.sbom.scratchSizeLimit` | `20Gi` | Size limit of the `/tmp` emptyDir where Syft downloads image layers. |
 | `control-plane.feeds.sizeLimit` | `10Gi` | Size limit of the `feeds` emptyDir (`/var/lib/armoury/feeds`) that holds the Grype vulnerability DB. See "Vulnerability scanning". |
-| `control-plane.resources` | requests `100m`/`128Mi`, limits `2` CPU/`3Gi` | The control-plane container; Syft and Grype run inside it and share its CPU and memory. |
+| `control-plane.resources` | requests `100m`/`128Mi`, limits `4` CPU/`5Gi` | The control-plane container; Syft and Grype run inside it and share its CPU and memory. |
 | `postgres-age.persistence.size` | `20Gi` | Bundled Postgres volume. |
 | `postgres-age.persistence.storageClass` | `""` | Empty: the cluster default StorageClass. |
 | `seaweedfs.persistence.size` | `50Gi` | Bundled SeaweedFS volume. |
@@ -200,10 +200,10 @@ the GGUF headers); every other type gets the SBOM state `unsupported`, a coverag
 or a retry.
 
 - **Workers:** at most `control-plane.sbom.workers` Syft runs at once. Empty, the count is the CPU
-  limit of the Pod (`resources.limits.cpu`, default 2), at least 2. Without a CPU limit the count
+  limit of the Pod (`resources.limits.cpu`, default 4), at least 2. Without a CPU limit the count
   is the node's CPU count, so keep a CPU limit or set `control-plane.sbom.workers`. More workers
   need a higher CPU and memory limit.
-- **Memory:** Syft shares the container's memory limit (default `3Gi`: two runs and the server); a
+- **Memory:** Syft shares the container's memory limit (default `5Gi`: four runs and the server); a
   large image can need about 1 GiB per run. Raise `resources.limits.memory` with the workers.
 - **Disk:** Syft downloads the image layers to the `/tmp` emptyDir (`control-plane.sbom.scratchSizeLimit`,
   default `20Gi`); each run removes its folder. Kubernetes evicts the Pod when the limit is passed.

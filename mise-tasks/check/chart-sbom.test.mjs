@@ -9,10 +9,10 @@ test('sbom workers, scratch volume and limits', () => {
 	const plane = controlPlane(docs);
 	const container = armouryContainer(plane);
 
-	// Default: no worker setting, so the binary takes the CPU limit (2), at least 2.
+	// Default: no worker setting, so the binary takes the CPU limit (4), at least 2.
 	assert.equal(environment(docs, container).has('ARMOURY_SBOM_WORKERS'), false);
-	assert.equal(container.resources.limits.cpu, '2');
-	assert.equal(container.resources.limits.memory, '3Gi');
+	assert.equal(container.resources.limits.cpu, '4');
+	assert.equal(container.resources.limits.memory, '5Gi');
 
 	// Syft writes only to the /tmp emptyDir; the root file system stays read-only.
 	assert.equal(container.securityContext.readOnlyRootFilesystem, true);
