@@ -2307,7 +2307,7 @@
         "story:2:2.10"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "5141059b-68b1-4fae-8a4c-902eaf0c8fb6",
@@ -12164,6 +12164,174 @@
         "record": "_bmad-output/implementation-artifacts/spec-2-10-home-needs-attention-and-open-issues-by-severity.md#closure-2026-12-08",
         "lifecycle": "_bmad/custom/story-lifecycle.md"
       }
+    },
+    {
+      "key": "task:story:2:2.11:t1",
+      "kind": "task",
+      "title": "Task T1: Software contracts in the API",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-11-software-list-and-software-detail.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:2:2.11",
+      "after": [],
+      "done_when": "Story 2.11 AC-2, AC-3, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "c215411d-9bd8-4ffb-b505-5999dd13379f",
+        "identifier": "INF-265",
+        "url": "https://linear.app/infantry-cloud/issue/INF-265/task-t1-software-contracts-in-the-api"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.11:t2",
+      "kind": "task",
+      "title": "Task T2: Built time, direct count and the SBOM recheck",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-11-software-list-and-software-detail.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:2:2.11",
+      "after": [],
+      "done_when": "Story 2.11 AC-2, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "efe4d9b7-018f-414a-85bc-584abd65135b",
+        "identifier": "INF-266",
+        "url": "https://linear.app/infantry-cloud/issue/INF-266/task-t2-built-time-direct-count-and-the-sbom-recheck"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.11:t3",
+      "kind": "task",
+      "title": "Task T3: Artifact reads, Check again and connection retry",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-11-software-list-and-software-detail.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:2:2.11",
+      "after": [],
+      "done_when": "Story 2.11 AC-1 to AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "40f81b92-0771-42ef-9d6c-fe2c9685b6e2",
+        "identifier": "INF-267",
+        "url": "https://linear.app/infantry-cloud/issue/INF-267/task-t3-artifact-reads-check-again-and-connection-retry"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.11:t4",
+      "kind": "task",
+      "title": "Task T4: Served tests of the Software API",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-11-software-list-and-software-detail.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:2:2.11",
+      "after": [],
+      "done_when": "Story 2.11 AC-1 to AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "edb5a8c0-79db-4700-bdfd-c7b5970306db",
+        "identifier": "INF-268",
+        "url": "https://linear.app/infantry-cloud/issue/INF-268/task-t4-served-tests-of-the-software-api"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.11:t5",
+      "kind": "task",
+      "title": "Task T5: Software calls, words, pager, error band and copy button",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-11-software-list-and-software-detail.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:2:2.11",
+      "after": [],
+      "done_when": "Story 2.11 AC-1 to AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "8c5b6150-2aa5-4638-a651-571037c4b7f5",
+        "identifier": "INF-269",
+        "url": "https://linear.app/infantry-cloud/issue/INF-269/task-t5-software-calls-words-pager-error-band-and-copy-button"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.11:t6",
+      "kind": "task",
+      "title": "Task T6: Software list and detail surface",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-11-software-list-and-software-detail.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:2:2.11",
+      "after": [],
+      "done_when": "Story 2.11 AC-1 to AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "62a9c033-0156-4266-8020-836c7b568eb5",
+        "identifier": "INF-270",
+        "url": "https://linear.app/infantry-cloud/issue/INF-270/task-t6-software-list-and-detail-surface"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.11:t7",
+      "kind": "task",
+      "title": "Task T7: Palette roles, Connections pager, unreachable gap words, stacked Home",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-11-software-list-and-software-detail.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:2:2.11",
+      "after": [],
+      "done_when": "Story 2.11 housekeeping (DW-62, DW-85, DW-108, DW-110) delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "030ebb9c-b655-4371-b547-b7906c7f3e6c",
+        "identifier": "INF-271",
+        "url": "https://linear.app/infantry-cloud/issue/INF-271/task-t7-palette-roles-connections-pager-unreachable-gap-words-stacked"
+      },
+      "milestone_key": "epic:2"
+    },
+    {
+      "key": "task:story:2:2.11:t8",
+      "kind": "task",
+      "title": "Task T8: e2e, layout docs and deferred-work ledger",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-11-software-list-and-software-detail.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:2:2.11",
+      "after": [],
+      "done_when": "Story 2.11 AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "published",
+      "remote": {
+        "id": "0a6858dd-54da-4332-8bd6-fe65c71f317c",
+        "identifier": "INF-272",
+        "url": "https://linear.app/infantry-cloud/issue/INF-272/task-t8-e2e-layout-docs-and-deferred-work-ledger"
+      },
+      "milestone_key": "epic:2"
     }
   ],
   "workspace": {
