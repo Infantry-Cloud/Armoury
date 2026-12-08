@@ -139,7 +139,7 @@ impl Scanner {
             findings: &scanned.findings,
         };
         store::done(&self.pool, &done).await?;
-        tracing::info!(artifact_id = %id, key, findings = scanned.findings.len(), grype = scanned.grype_version, db = scanned.db_version, "SBOM scanned");
+        tracing::info!(artifact_id = %id, key, findings = scanned.findings.len(), spawn_ms = tools::millis(output.spawn), run_ms = tools::millis(output.elapsed), grype = scanned.grype_version, db = scanned.db_version, "SBOM scanned");
         Ok(WorkOutcome::Complete)
     }
 

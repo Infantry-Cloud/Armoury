@@ -165,3 +165,16 @@ async fn dropping_a_running_run_kills_the_tool() {
     );
     std::fs::remove_dir_all(folder).unwrap();
 }
+
+#[tokio::test]
+async fn elapsed_covers_the_run_and_spawn_is_part_of_it() {
+    let folder = fake("/bin/sleep 0.3");
+    let program = folder.join("tool");
+    let output = run(invocation(&folder, &program, Duration::from_secs(10)))
+        .await
+        .unwrap();
+    assert!(output.elapsed >= Duration::from_millis(300), "{output:?}");
+    assert!(output.spawn <= output.elapsed, "{output:?}");
+    assert!(output.spawn < Duration::from_millis(300), "{output:?}");
+    std::fs::remove_dir_all(folder).unwrap();
+}

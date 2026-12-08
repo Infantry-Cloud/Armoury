@@ -171,7 +171,7 @@ impl Generator {
             direct_count: generated.direct_count,
         };
         store::done(pool, queue, &artifact, &done).await?;
-        tracing::info!(artifact_id = %id, key, packages, syft = generated.syft_version, caveats = ?input.caveats, "SBOM generated");
+        tracing::info!(artifact_id = %id, key, packages, spawn_ms = tools::millis(output.spawn), run_ms = tools::millis(output.elapsed), syft = generated.syft_version, caveats = ?input.caveats, "SBOM generated");
         Ok(WorkOutcome::Complete)
     }
 

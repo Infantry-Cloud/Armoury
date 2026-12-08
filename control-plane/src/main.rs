@@ -154,7 +154,13 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
                 feeds_dir.display()
             )
         })?;
-    tracing::info!(feeds = %feeds_dir.display(), grype = %grype.display(), air_gapped, "scanning configured");
+    tracing::info!(
+        feeds = %feeds_dir.display(),
+        grype = %grype.display(),
+        air_gapped,
+        scan_workers = scan::WORKERS,
+        "scanning configured"
+    );
     let reenumerate = inventory::interval_from_env().map_err(anyhow::Error::msg)?;
     tracing::info!(interval = ?reenumerate, "re-enumeration configured");
     let mut workers = riverqueue::Workers::new();

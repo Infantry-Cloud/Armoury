@@ -1,0 +1,223 @@
+#!/usr/bin/env bash
+#MISE description="NFR1/NFR3 scale anchor: deploy default values beside a seeded fleet registry in a fresh armoury-perf-* namespace, measure initial evaluation and the read p95s in-cluster, append the row to perf/scale-anchor/record.md; a miss fails (not part of check, ci or e2e)"
+set -euo pipefail
+: "${ARMOURY_OKTETO_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
+: "${ARMOURY_KUBE_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
+# No command may wait for input: a prompt beyond the documented values fails the run.
+exec </dev/null
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+fixtures="$root/perf/scale-anchor"
+record="${ARMOURY_SCALE_RECORD:-$fixtures/record.md}"
+repositories="${ARMOURY_SCALE_REPOSITORIES:-300}"
+tags="${ARMOURY_SCALE_TAGS:-10}"
+# NOTE: test-only overrides; the gate is a 10-minute warm-up and a 1-hour window, and a shorter one is `smoke`.
+warmup_s="${ARMOURY_SCALE_WARMUP_S:-600}"
+window_s="${ARMOURY_SCALE_WINDOW_S:-3600}"
+for value in "$repositories" "$tags" "$warmup_s" "$window_s"; do
+  [[ "$value" =~ ^[1-9][0-9]*$ ]] || { echo "perf:scale-anchor: sizes and timing must be positive integers, not '$value'" >&2; exit 2; }
+done
+bases=30
+# The driver stops 24 h after connect (D2); the task waits one hour more for it.
+wait_s=$((25 * 3600))
+okteto_flags=(--context "$ARMOURY_OKTETO_CONTEXT" --file okteto.yaml)
+namespace="armoury-perf-$(date +%Y%m%d%H%M%S)-$$-$RANDOM"
+kube=(--context "$ARMOURY_KUBE_CONTEXT" --namespace "$namespace")
+control_plane=(--selector app.kubernetes.io/name=armoury-control-plane)
+work="$(mktemp -d)"
+created=""
+interrupted=""
+current=""
+result=""
+streams=()
+
+revision() {
+  local head
+  head="$(cat "$root/.git/HEAD" 2>/dev/null || true)"
+  if [[ "$head" =~ ^[0-9a-f]{40}$ ]]; then echo "${head:0:12}"; else echo unknown; fi
+}
+
+# Runs measure.mjs's `$1` export over the remaining JSON arguments and prints its answer.
+measure() {
+  node --input-type=module -e '
+const [file, name, ...args] = process.argv.slice(1);
+const measure = await import(file);
+const answer = measure[name](...args.map((arg) => JSON.parse(arg)));
+console.log(typeof answer === "string" ? answer : JSON.stringify(answer));
+' "$fixtures/measure.mjs" "$@"
+}
+
+fleet_json() {
+  printf '{"repositories":%d,"tags":%d,"bases":%d,"expected":%d}' "$repositories" "$tags" "$bases" $((repositories * tags + bases))
+}
+
+append_fail_row() {
+  local fleet
+  fleet="$(measure fleetText "$(fleet_json)" 2>/dev/null || echo "$repositories × $tags + $bases bases")"
+  printf '| %s | %s | %s | %s | - | - | - | - | - |\n' "$(date -u +%Y-%m-%dT%H:%MZ)" "$(revision)" "$fleet" "$result" >>"$record"
+  echo "perf:scale-anchor: $result (record: $record)"
+}
+
+# Follows `kubectl logs -f` into a file (or stdout), again after each end: a restarted container ends the stream.
+stream() {
+  local into="$1"
+  shift
+  while :; do
+    kubectl logs -f "$@" >>"$into" 2>/dev/null || true
+    sleep 5
+  done
+}
+
+stop_streams() {
+  local pid children
+  for pid in ${streams[@]+"${streams[@]}"}; do
+    children="$(pgrep -P "$pid" 2>/dev/null || true)"
+    kill "$pid" 2>/dev/null || true
+    # shellcheck disable=SC2086 # one pid per word
+    [ -z "$children" ] || kill $children 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  done
+  streams=()
+}
+
+# Adds the control plane's restarts and OOM kills since the last reading to $work/health.json.
+poll_health() {
+  local pods state
+  pods="$(kubectl get pods "${kube[@]}" "${control_plane[@]}" -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.containerStatuses[0].restartCount}{" "}{.status.containerStatuses[0].lastState.terminated.reason}{"\n"}{end}' 2>/dev/null)" || return 0
+  state="$(cat "$work/health.json" 2>/dev/null || echo null)"
+  measure trackHealth "$state" "$(node -e 'console.log(JSON.stringify(process.argv[1].split("\n")))' "$pods")" >"$work/health.next" &&
+    mv "$work/health.next" "$work/health.json" || true
+}
+
+# Deletes only the namespace this run created, also on failure and interrupt; an interrupt adds no row.
+cleanup() {
+  local status=$?
+  trap - EXIT
+  # A second Ctrl-C must not kill `okteto namespace delete` and leave the namespace behind.
+  trap '' INT TERM
+  stop_streams
+  if [ -n "$interrupted" ] || [ "$status" -eq 130 ]; then
+    status="${interrupted:-130}"
+  elif [ -z "$result" ]; then
+    result="fail at ${current:-start}"
+    status=1
+    append_fail_row || echo "perf:scale-anchor: could not append the row to $record" >&2
+  fi
+  if [ -n "$created" ]; then
+    echo "perf:scale-anchor: deleting namespace $namespace"
+    OKTETO_CONTEXT="$ARMOURY_OKTETO_CONTEXT" okteto namespace delete "$namespace" ||
+      echo "perf:scale-anchor: could not delete namespace $namespace; delete it by hand" >&2
+  fi
+  rm -rf "$work"
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'interrupted=130; exit 130' INT
+trap 'interrupted=143; exit 143' TERM
+
+cd "$root"
+expected=$((repositories * tags + bases))
+echo "perf:scale-anchor: $repositories repositories x $tags tags + $bases bases ($expected images), warm-up ${warmup_s} s, window ${window_s} s"
+
+# seed: the namespace and the fleet registry; it seeds while the images build.
+current=seed
+echo "perf:scale-anchor: creating namespace $namespace"
+# Set first: an interrupt during the create must still delete the namespace.
+created=1
+OKTETO_CONTEXT="$ARMOURY_OKTETO_CONTEXT" okteto namespace create "$namespace" --use=false
+kubectl create configmap fleet-size "${kube[@]}" --from-literal=repositories="$repositories" --from-literal=tags="$tags"
+kubectl create "${kube[@]}" -f "$fixtures/fleet-registry.yaml"
+current=build
+okteto build "${okteto_flags[@]}" --namespace "$namespace"
+current=seed
+if ! kubectl wait pod/fleet-registry "${kube[@]}" --for=condition=Ready --timeout=90m; then
+  kubectl logs pod/fleet-registry -c seed --tail=50 "${kube[@]}" >&2 || true
+  echo "perf:scale-anchor: the fleet registry did not turn Ready" >&2
+  exit 1
+fi
+
+# deploy: default chart values (D3); --no-build: the images were built above.
+current=deploy
+okteto deploy "${okteto_flags[@]}" --namespace "$namespace" --no-build --wait --timeout 30m
+poll_health
+
+# logs: every control-plane line from here on, for the Syft and Grype costs (D5).
+current=logs
+stream "$work/control-plane.log" deployment/armoury-control-plane "${kube[@]}" &
+streams+=($!)
+
+# driver: connects the fleet and measures in-cluster until its stop rule (D2, D4).
+current=driver
+kubectl create configmap scale-driver "${kube[@]}" --from-file=driver.mjs="$fixtures/driver.mjs" --from-file=measure.mjs="$fixtures/measure.mjs"
+kubectl create configmap scale-driver-settings "${kube[@]}" --from-literal=SCALE_REPOSITORIES="$repositories" \
+  --from-literal=SCALE_TAGS="$tags" --from-literal=SCALE_BASES="$bases" --from-literal=SCALE_WARMUP_S="$warmup_s" \
+  --from-literal=SCALE_WINDOW_S="$window_s"
+kubectl create "${kube[@]}" -f "$fixtures/driver.yaml"
+# Progress only, followed once: the result is read in full when the driver ends.
+(kubectl logs -f pod/scale-driver --pod-running-timeout=10m "${kube[@]}" || true) &
+streams+=($!)
+deadline=$(($(date +%s) + wait_s))
+lookups=0
+while :; do
+  if phase="$(kubectl get pod/scale-driver "${kube[@]}" -o jsonpath='{.status.phase}')"; then
+    lookups=0
+    # Read without an error but no phase: the Pod is gone.
+    [ -n "$phase" ] || { echo "perf:scale-anchor: the driver Pod has no phase" >&2; exit 1; }
+    [ "$phase" != Succeeded ] && [ "$phase" != Failed ] || break
+  else
+    lookups=$((lookups + 1))
+    [ "$lookups" -lt 10 ] || { echo "perf:scale-anchor: the driver Pod could not be read" >&2; exit 1; }
+  fi
+  poll_health
+  [ "$(date +%s)" -lt "$deadline" ] || { echo "perf:scale-anchor: the driver did not finish within 25 h" >&2; exit 1; }
+  # In the background, so SIGTERM is handled at once rather than after the sleep.
+  sleep 30 &
+  wait $!
+done
+poll_health
+# A last full read: the stream may lag behind the container's final lines (repeated lines count once).
+kubectl logs deployment/armoury-control-plane "${kube[@]}" >>"$work/control-plane.log" || true
+stop_streams
+kubectl logs pod/scale-driver "${kube[@]}" >"$work/driver.log"
+sed -n 's/^RESULT //p' "$work/driver.log" | tail -n 1 >"$work/result.json"
+if [ "$phase" != Succeeded ] || [ ! -s "$work/result.json" ]; then
+  sed -n 's/^FAIL /perf:scale-anchor: the driver failed: /p' "$work/driver.log" >&2
+  exit 1
+fi
+
+current=logs
+# The control plane logs its SBOM worker count at start; without it the stream caught nothing.
+if ! node -e 'process.exit(require("fs").readFileSync(process.argv[1], "utf8").includes("SBOM generation configured") ? 0 : 1)' "$work/control-plane.log" 2>/dev/null; then
+  echo "perf:scale-anchor: the control-plane log stream caught no start line" >&2
+  exit 1
+fi
+
+# The row: the verdict, every measured number and, on a miss, the R11 evaluation (D6).
+node --input-type=module -e '
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+const [file, resultFile, logFile, healthFile, date, revision, out] = process.argv.slice(1);
+const measure = await import(file);
+const result = JSON.parse(readFileSync(resultFile, "utf8"));
+const costs = measure.toolCosts(readFileSync(logFile, "utf8").split("\n"));
+const health = existsSync(healthFile) ? JSON.parse(readFileSync(healthFile, "utf8")) : { restarts: "-", ooms: "-" };
+const { status } = measure.verdict(result, costs);
+const row = measure.row([date, revision, ...measure.rowCells(result, costs, health, status)]);
+writeFileSync(out, `${status}\n${row}\n${measure.r11Line(costs)}\n`);
+' "$fixtures/measure.mjs" "$work/result.json" "$work/control-plane.log" "$work/health.json" \
+  "$(date -u +%Y-%m-%dT%H:%MZ)" "$(revision)" "$work/row.txt"
+result="$(sed -n 1p "$work/row.txt")"
+sed -n 2p "$work/row.txt" >>"$record"
+echo "perf:scale-anchor: $result (record: $record)"
+sed -n 3p "$work/row.txt"
+case "$result" in
+  pass | smoke) exit 0 ;;
+  smoke*)
+    echo "perf:scale-anchor: smoke MISS: below the scale anchor, so not a gate result; look at the missed gates before the full run." >&2
+    exit 1
+    ;;
+  *)
+    echo "perf:scale-anchor: MISS: a scale-anchor gate was missed." >&2
+    echo "perf:scale-anchor: this is a blocking finding: raise it in deferred-work.md with severity high and the R11 line above." >&2
+    exit 1
+    ;;
+esac

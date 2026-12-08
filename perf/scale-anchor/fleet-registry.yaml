@@ -1,0 +1,164 @@
+# The scale-anchor fleet registry (Story 2.13, D1; reused by Epics 4 and 6): 30 pinned bases and `fleet/app-<n>`
+# repositories, one unique layer per tag; sizes from the `fleet-size` ConfigMap.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fleet-registry
+  labels:
+    app.kubernetes.io/name: fleet-registry
+    app.kubernetes.io/part-of: armoury-perf
+spec:
+  restartPolicy: Never
+  containers:
+    - name: registry
+      image: ghcr.io/distribution/distribution:3.1.3@sha256:5bb10f54a7e9514330ae157e759c05e00f9a214a563fde1c304d51b48af7daf7
+      securityContext:
+        allowPrivilegeEscalation: false
+      ports:
+        - containerPort: 5000
+      readinessProbe:
+        httpGet:
+          path: /v2/
+          port: 5000
+        periodSeconds: 2
+      resources:
+        requests:
+          cpu: 250m
+          memory: 256Mi
+        limits:
+          cpu: "2"
+          memory: 1Gi
+      volumeMounts:
+        - name: data
+          mountPath: /var/lib/registry
+    - name: seed
+      image: gcr.io/go-containerregistry/crane:debug@sha256:e78770b31258a3846f878036d9c1f63fbe4c871f9f56990bf77fd95c013e3c1b
+      securityContext:
+        allowPrivilegeEscalation: false
+      env:
+        - name: REPOSITORIES
+          valueFrom:
+            configMapKeyRef:
+              name: fleet-size
+              key: repositories
+        - name: TAGS
+          valueFrom:
+            configMapKeyRef:
+              name: fleet-size
+              key: tags
+        # Appends that run at once; each one only uploads its small layer (the base blobs are mounted).
+        - name: PARALLEL
+          value: "16"
+      # NOTE: no Docker Hub source (its pull limits); public.ecr.aws/docker/library mirrors the official images.
+      command:
+        - /busybox/sh
+        - -c
+        - |
+          set -eu
+          until wget -q -O /dev/null http://localhost:5000/v2/; do sleep 1; done
+          # restartPolicy Never: one transient error (ECR answers 429 under load) would otherwise end the seed.
+          retry() {
+            tries=1
+            until "$@"; do
+              [ "$tries" -lt 5 ] || return 1
+              tries=$((tries + 1))
+              echo "seed: retry $tries of 5: $*"
+              sleep $((tries * 5))
+            done
+          }
+          : >/tmp/bases
+          while read -r source target; do
+            [ -n "$source" ] || continue
+            echo "seed: base $source -> localhost:5000/$target"
+            retry crane copy --platform linux/amd64 --insecure "$source" "localhost:5000/$target"
+            echo "$target" >>/tmp/bases
+          done <<'BASES'
+          gcr.io/distroless/static-debian12@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab distroless/static-debian12:nonroot
+          gcr.io/distroless/base-debian12@sha256:7f0c72cd138b442ae0deeb69c08b1acf5525439ba251a49ad93c320a061567e5 distroless/base-debian12:nonroot
+          gcr.io/distroless/cc-debian12@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f distroless/cc-debian12:nonroot
+          public.ecr.aws/docker/library/alpine@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc library/alpine:3.25.0
+          public.ecr.aws/docker/library/busybox@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4 library/busybox:1.38.0
+          public.ecr.aws/docker/library/debian@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e library/debian:bookworm-20261123-slim
+          public.ecr.aws/docker/library/ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 library/ubuntu:noble-20261120.1
+          public.ecr.aws/docker/library/nginx@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae library/nginx:1.31.10-alpine
+          public.ecr.aws/docker/library/httpd@sha256:1552368e778f980c8efecc72dbe224ce3bdb6d79fa15c622bfd1f19ee0912cbc library/httpd:2.4.71-alpine
+          public.ecr.aws/docker/library/haproxy@sha256:20cfe19cceb8d042d967bdfa7f77f51909beb319da5056d8594572620f0a2ceb library/haproxy:3.4.9-alpine
+          public.ecr.aws/docker/library/traefik@sha256:e7db1d52872c35deece0a5094549bd49ff8f63f940b88b92b9fc6a48a80c729a library/traefik:v3.8.1
+          public.ecr.aws/docker/library/redis@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434 library/redis:8.12.1-alpine
+          public.ecr.aws/docker/library/memcached@sha256:9924dbe5afe16c70bec5e61ff080891a2d7717c4b8ff0326982d0c3639dfd673 library/memcached:1.6.46-alpine
+          public.ecr.aws/docker/library/postgres@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa library/postgres:19.0-alpine
+          public.ecr.aws/docker/library/rabbitmq@sha256:c71e1fed771e837b535e8dc6f54f09b6048190b71e85003d02afc07e6542f0df library/rabbitmq:4.4.1-alpine
+          public.ecr.aws/docker/library/python@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e library/python:3.15.2-slim
+          public.ecr.aws/docker/library/node@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1 library/node:26.13.1-bookworm-slim
+          public.ecr.aws/docker/library/ruby@sha256:ccc3afdcf3fdf474e7faea6b82ee071e5744c1c045bbf126cc9ecd407f8ce0df library/ruby:4.0.10-slim
+          public.ecr.aws/docker/library/php@sha256:dd11cba860b5f3d6f11ed508641eec8d1d02ad073a0d6f41ad5b7ae3c66c001a library/php:8.6.0-cli-alpine
+          public.ecr.aws/docker/library/golang@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 library/golang:1.27.4-alpine
+          public.ecr.aws/docker/library/eclipse-temurin@sha256:51f686a5322c0b762dff27e8e94b4b6582d7e71321d3a23b1f3c53b4078aabc5 library/eclipse-temurin:27.0.1.1_4-jre-alpine
+          ghcr.io/stefanprodan/podinfo@sha256:c65807f0db417acb213e4e982c1be730f93a58f34a06ff5115c81b0fc0fa8ddf podinfo:7.0.0
+          ghcr.io/distribution/distribution@sha256:5bb10f54a7e9514330ae157e759c05e00f9a214a563fde1c304d51b48af7daf7 distribution/distribution:3.1.3
+          gcr.io/go-containerregistry/crane@sha256:e78770b31258a3846f878036d9c1f63fbe4c871f9f56990bf77fd95c013e3c1b go-containerregistry/crane:debug
+          quay.io/prometheus/prometheus@sha256:9332054523223e2ddc18d8101799d54a4a8d823b030c53216f063a6c117773cd prometheus/prometheus:v3.16.0
+          quay.io/prometheus/node-exporter@sha256:011e2d12c5bff759b90804bda642664775d7b4b127bf5148539bb82d3f590bb7 prometheus/node-exporter:v1.13.1
+          quay.io/prometheus/alertmanager@sha256:03d4e362b9948eee910802ddac55f9175b320862a2de1fdef5206c3213875a09 prometheus/alertmanager:v0.35.1
+          quay.io/jetstack/cert-manager-controller@sha256:9f4f96a33c7774cef24466fcd85031997531a03a8d117f151126baa8d1290dcc jetstack/cert-manager-controller:v1.21.3
+          registry.k8s.io/coredns/coredns@sha256:0a9d8c8ddf34347eb59aad9a8784f0710de88d6d112726d11d271f9bc6daca26 coredns/coredns:v1.15.0
+          registry.k8s.io/pause@sha256:f548e0e8e3dc1896ca956272154dde3314e8cc4fde0a57577ee9fa1c63f5baf4 pause:3.10.2
+          BASES
+          # Repository n (1-based, zero-padded) takes base ((n - 1) mod 30); tag t gets a layer with "app-n:t".
+          append_repository() {
+            n="$1"; base="$2"; name="$(printf 'app-%04d' "$n")"
+            for t in $(seq 1 "$TAGS"); do
+              dir="/tmp/layers/$name-$t"
+              mkdir -p "$dir/fleet"
+              echo "$name:$t" >"$dir/fleet/id"
+              tar -C "$dir" -cf "$dir.tar" fleet
+              retry crane append --insecure -b "localhost:5000/$base" -f "$dir.tar" -t "localhost:5000/fleet/$name:$t" >/dev/null
+              rm -rf "$dir" "$dir.tar"
+            done
+          }
+          bases="$(wc -l </tmp/bases)"
+          echo "seed: $REPOSITORIES repositories x $TAGS tags on $bases bases"
+          n=1
+          while [ "$n" -le "$REPOSITORIES" ]; do
+            batch_end=$((n + PARALLEL - 1))
+            pids=""
+            while [ "$n" -le "$REPOSITORIES" ] && [ "$n" -le "$batch_end" ]; do
+              append_repository "$n" "$(sed -n "$(((n - 1) % bases + 1))p" /tmp/bases)" &
+              pids="$pids $!"
+              n=$((n + 1))
+            done
+            # A failed append fails the seed: a partial fleet would measure a smaller load.
+            for pid in $pids; do wait "$pid" || exit 1; done
+            echo "seed: $((n - 1)) of $REPOSITORIES repositories"
+          done
+          touch /tmp/seeded
+          echo "seed: done"
+          exec sleep 172800
+      readinessProbe:
+        exec:
+          command: [/busybox/test, -f, /tmp/seeded]
+        periodSeconds: 2
+      resources:
+        requests:
+          cpu: 250m
+          memory: 256Mi
+        limits:
+          cpu: "2"
+          memory: 1Gi
+  volumes:
+    - name: data
+      emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fleet-registry
+  labels:
+    app.kubernetes.io/part-of: armoury-perf
+spec:
+  selector:
+    app.kubernetes.io/name: fleet-registry
+  ports:
+    - name: registry
+      port: 5000
+      targetPort: 5000

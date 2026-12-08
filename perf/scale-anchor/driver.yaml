@@ -1,0 +1,49 @@
+# The in-cluster `perf:scale-anchor` driver (Story 2.13, D4): driver.mjs from the `scale-driver` ConfigMap;
+# the bootstrap admin comes from the chart's ConfigMap and Secret, so no secret is in the Pod args.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: scale-driver
+  labels:
+    app.kubernetes.io/name: scale-driver
+    app.kubernetes.io/part-of: armoury-perf
+spec:
+  restartPolicy: Never
+  containers:
+    - name: driver
+      # The node image of control-plane/Dockerfile; NOTE: no Docker Hub source (its pull limits).
+      image: public.ecr.aws/docker/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+      command: [node, /driver/driver.mjs]
+      securityContext:
+        allowPrivilegeEscalation: false
+        runAsNonRoot: true
+        runAsUser: 1000
+      envFrom:
+        - configMapRef:
+            name: scale-driver-settings
+      env:
+        - name: ARMOURY_USERNAME
+          valueFrom:
+            configMapKeyRef:
+              name: armoury-settings
+              key: ARMOURY_BOOTSTRAP_ADMIN_USERNAME
+        - name: ARMOURY_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: armoury-bootstrap-admin
+              key: password
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 256Mi
+      volumeMounts:
+        - name: driver
+          mountPath: /driver
+          readOnly: true
+  volumes:
+    - name: driver
+      configMap:
+        name: scale-driver

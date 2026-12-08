@@ -122,6 +122,7 @@ const CASES = [
 	{ name: 'ci:preview-destroy', task: 'ci/preview-destroy', github: PULL_REQUEST('closed') },
 	// /dev/null: the run's row must not reach the committed record.
 	{ name: 'perf:minute-29', task: 'perf/minute-29', env: { ARMOURY_MINUTE29_RECORD: '/dev/null' } },
+	{ name: 'perf:scale-anchor', task: 'perf/scale-anchor', env: { ARMOURY_SCALE_RECORD: '/dev/null' } },
 ];
 const byName = (name) => CASES.find((kase) => kase.name === name);
 

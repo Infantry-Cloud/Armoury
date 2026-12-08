@@ -2445,7 +2445,7 @@
         "story:2:2.12"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "published",
       "remote": {
         "id": "986ef1ab-6743-487b-9eef-bf22373f56d9",
@@ -2466,6 +2466,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "01ff6687-6ac4-48d5-a297-77472e70366e"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.13:in-review:snkyynsr",
+          "kind": "comment",
+          "publication": "published",
+          "id": "486683a6-3206-4274-bc81-e1a55b4c79dd"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -12785,11 +12791,17 @@
       "parent_key": "story:2:2.13",
       "after": [],
       "done_when": "Story 2.13 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "pending",
       "remote": null,
       "milestone_key": "epic:2",
-      "notes": [],
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.13:t1:in-review:snkyynsr",
+          "kind": "comment",
+          "publication": "pending"
+        }
+      ],
       "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
@@ -12804,11 +12816,17 @@
       "parent_key": "story:2:2.13",
       "after": [],
       "done_when": "Story 2.13 AC-1, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "pending",
       "remote": null,
       "milestone_key": "epic:2",
-      "notes": [],
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.13:t2:in-review:snkyynsr",
+          "kind": "comment",
+          "publication": "pending"
+        }
+      ],
       "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
@@ -12823,11 +12841,17 @@
       "parent_key": "story:2:2.13",
       "after": [],
       "done_when": "Story 2.13 AC-1, AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "pending",
       "remote": null,
       "milestone_key": "epic:2",
-      "notes": [],
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.13:t3:in-review:snkyynsr",
+          "kind": "comment",
+          "publication": "pending"
+        }
+      ],
       "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
@@ -12842,11 +12866,17 @@
       "parent_key": "story:2:2.13",
       "after": [],
       "done_when": "Story 2.13 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "pending",
       "remote": null,
       "milestone_key": "epic:2",
-      "notes": [],
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.13:t4:in-review:snkyynsr",
+          "kind": "comment",
+          "publication": "pending"
+        }
+      ],
       "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
@@ -12861,11 +12891,17 @@
       "parent_key": "story:2:2.13",
       "after": [],
       "done_when": "Story 2.13 AC-1, AC-2, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "pending",
       "remote": null,
       "milestone_key": "epic:2",
-      "notes": [],
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.13:t5:in-review:snkyynsr",
+          "kind": "comment",
+          "publication": "pending"
+        }
+      ],
       "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
@@ -12880,11 +12916,17 @@
       "parent_key": "story:2:2.13",
       "after": [],
       "done_when": "Story 2.13 AC-1, AC-2, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "pending",
       "remote": null,
       "milestone_key": "epic:2",
-      "notes": [],
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.13:t6:in-review:snkyynsr",
+          "kind": "comment",
+          "publication": "pending"
+        }
+      ],
       "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
@@ -12899,11 +12941,17 @@
       "parent_key": "story:2:2.13",
       "after": [],
       "done_when": "Story 2.13 AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "pending",
       "remote": null,
       "milestone_key": "epic:2",
-      "notes": [],
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.13:t7:in-review:snkyynsr",
+          "kind": "comment",
+          "publication": "pending"
+        }
+      ],
       "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
@@ -12918,11 +12966,17 @@
       "parent_key": "story:2:2.13",
       "after": [],
       "done_when": "Story 2.13 AC-1, AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "pending",
       "remote": null,
       "milestone_key": "epic:2",
-      "notes": [],
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.13:t8:in-review:snkyynsr",
+          "kind": "comment",
+          "publication": "pending"
+        }
+      ],
       "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     }
   ],

@@ -8,7 +8,7 @@ use std::{
     ffi::OsString,
     path::{Path, PathBuf},
     process::{ExitStatus, Stdio},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use tokio::{
@@ -28,10 +28,13 @@ pub struct Invocation<'a> {
     pub workdir: &'a Path,
 }
 
-/// A successful run: everything on stdout (stderr matters only on a failure).
+/// A successful run: everything on stdout (stderr matters only on a failure), the time to spawn
+/// the process and the time from the spawn call to its exit (the per-run cost, ARCH28 R11).
 #[derive(Debug)]
 pub struct Output {
     pub stdout: Vec<u8>,
+    pub spawn: Duration,
+    pub elapsed: Duration,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -48,6 +51,7 @@ pub enum Error {
 
 /// Runs the tool to its exit; past the timeout, or when the future is dropped, the tool is killed.
 pub async fn run(invocation: Invocation<'_>) -> Result<Output, Error> {
+    let started = Instant::now();
     let mut child = Command::new(invocation.program)
         .args(&invocation.args)
         .env_clear()
@@ -59,6 +63,7 @@ pub async fn run(invocation: Invocation<'_>) -> Result<Output, Error> {
         .kill_on_drop(true)
         .spawn()
         .map_err(Error::Spawn)?;
+    let spawn = started.elapsed();
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
     let finished = async {
@@ -80,7 +85,16 @@ pub async fn run(invocation: Invocation<'_>) -> Result<Output, Error> {
             stderr,
         });
     }
-    Ok(Output { stdout })
+    Ok(Output {
+        stdout,
+        spawn,
+        elapsed: started.elapsed(),
+    })
+}
+
+/// Whole milliseconds as a log number (tracing writes a `u128` as a string).
+pub fn millis(duration: Duration) -> u64 {
+    u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
 }
 
 /// The image's `name` on PATH, or `test_variable` (tests only); a missing tool fails each of its

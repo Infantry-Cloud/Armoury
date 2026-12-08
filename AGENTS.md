@@ -61,6 +61,8 @@ charts/armoury/            umbrella chart (settings, migration Job, maintenance 
                            postgres-age, seaweedfs; ci/ holds render-test values
 perf/minute-29/            `mise run perf:minute-29` (NFR1, Story 2.12): the seeded registry and the committed
                            record of each install-to-posture run; never part of check, ci or e2e
+perf/scale-anchor/         `mise run perf:scale-anchor` (NFR1, NFR3, Story 2.13): the fleet registry, the
+                           in-cluster driver, its arithmetic and the committed record; reused by later load tests
 okteto.yaml                Okteto build, deploy, dev container and e2e test container
 .pi/extensions/           Pi extensions that .pi-recipe loads: readiness-enforce.ts (path rules)
                            and bmad-flow/ (`/bmad-loop`, the story stage loop)
