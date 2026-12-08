@@ -3,11 +3,9 @@
 //! runs no Grype, a scan waits for a failed download to succeed, and a start enqueues one scan for
 //! each stored SBOM without one.
 
-mod blackbox;
-
 use std::time::Duration;
 
-use blackbox::{
+use crate::blackbox::{
     TestResult, becomes_true,
     database::Store,
     logged_line,

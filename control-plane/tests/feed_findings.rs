@@ -2,11 +2,9 @@
 //! Syft and Grype, and the pruned Grype DB in `fixtures/grype-db/`): a known-vulnerable version in
 //! each of the five package ecosystems gets its expected finding.
 
-mod blackbox;
-
 use std::path::{Path, PathBuf};
 
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     database::Store,
     feed_archives::{crate_file, go_zip, jar, wheel},

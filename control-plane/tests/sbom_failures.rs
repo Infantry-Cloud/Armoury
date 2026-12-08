@@ -2,9 +2,7 @@
 //! fake Syft script): a failure marks the artifact `sbom_failed` with a redacted reason and retries
 //! with backoff, a later success clears it, and a deleted connection ends the job.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     Server, TestResult, assert_log_holds_none,
     connections::{CONNECTIONS, basic, body},
     database::Store,

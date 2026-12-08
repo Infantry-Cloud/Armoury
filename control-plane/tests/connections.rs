@@ -2,9 +2,7 @@
 //! saves nothing, credentials stay out of answers, logs and plaintext columns, and every mode finds
 //! its repositories.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult, assert_log_holds_none,
     connections::{CONNECTIONS, TEST, basic, body},
     database::Store,
@@ -54,7 +52,7 @@ async fn a_failing_test_saves_nothing(superuser: PgPool) -> TestResult {
     assert_eq!(answer["error"]["details"]["test"]["code"], "unauthorized");
 
     // An address that accepts no connection is unreachable.
-    let closed = format!("http://127.0.0.1:{}", blackbox::closed_port()?);
+    let closed = format!("http://127.0.0.1:{}", crate::blackbox::closed_port()?);
     let response = server.json_call(
         &admin,
         "POST",

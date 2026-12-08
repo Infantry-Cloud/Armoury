@@ -2,9 +2,7 @@
 //! places into issues with fleet-wide counts and keyset pages; removed and orphaned places are left
 //! out. NOTE: the 20 min interval keeps a second tick away from the rows.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     findings::{Finding, checked, finding, get, grype_db, place, served},
     posture::{connection, timestamp},

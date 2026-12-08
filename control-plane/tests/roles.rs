@@ -1,11 +1,9 @@
 //! Story 1.4 role-based access tests (`test-db` step): the route test (every route with every
 //! caller) and the read-only auth configuration. Role sessions are rows that the test stores.
 
-mod blackbox;
-
 use std::collections::BTreeSet;
 
-use blackbox::{
+use crate::blackbox::{
     ADMIN, Response, Server, TestResult,
     database::Store,
     idp::{ADMINS, ANALYSTS, AUDITORS, AUTH_CONFIG, CLIENT_ID, REDIRECT_URL, oidc_env},
@@ -80,7 +78,7 @@ async fn call(
         Caller::Role(role) => Some(store.session_for(role).await?),
         Caller::CiToken => Some(store.session_for("admin").await?),
     };
-    let cookie = cookie.map(|value| format!("{}={value}", blackbox::auth::COOKIE));
+    let cookie = cookie.map(|value| format!("{}={value}", crate::blackbox::auth::COOKIE));
     let bearer = format!("Bearer {}", secret());
     if let Some(cookie) = &cookie {
         headers.push(("Cookie", cookie.as_str()));
@@ -251,7 +249,7 @@ async fn every_role_reads_the_auth_config_with_secrets_redacted(superuser: PgPoo
         .assert_unauthenticated("no session")?;
     // There is no API to change the auth configuration.
     for method in ["POST", "PUT", "PATCH", "DELETE"] {
-        let cookie = format!("{}={admin}", blackbox::auth::COOKIE);
+        let cookie = format!("{}={admin}", crate::blackbox::auth::COOKIE);
         let response = server.send(
             method,
             AUTH_CONFIG,

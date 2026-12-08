@@ -2,9 +2,7 @@
 //! images are recorded with their media type, a model is SBOM'd by the pinned Syft and scanned, and
 //! a type Syft cannot catalogue is an `unsupported` gap without a retry.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     Server, TestResult, assert_log_holds_none,
     connections::{CONNECTIONS, basic, body},
     database::Store,

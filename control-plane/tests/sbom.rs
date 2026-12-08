@@ -2,9 +2,7 @@
 //! pinned Syft and the S3 stub): an image gets its SBOM, packages and ledger entry, and enumeration
 //! enqueues one SBOM job per image without a `done` SBOM. Failures are in `sbom_failures.rs`.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult, assert_log_holds_none,
     connections::{CONNECTIONS, basic, body},
     database::Store,

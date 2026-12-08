@@ -2,11 +2,9 @@
 //! no default one, and `armoury maintain`, the command of the daily CronJob, creates the missing
 //! month partitions of the ledger and of every history table.
 
-mod blackbox;
-
 use std::time::Duration;
 
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     database::Store,
     evidence::{

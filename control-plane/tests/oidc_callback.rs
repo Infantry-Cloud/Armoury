@@ -1,9 +1,7 @@
 //! Story 1.4 OIDC callback tests without a database: every callback that must not create a session.
 //! A wrongly accepted callback also ends at `oidc_failed` (no session store), so each fault must log its own refusal.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     Server, Settings, TestResult, assert_log_holds_none, becomes_true, closed_port,
     form::encode_query_value,
     idp::{ADMINS, Discovery, Idp, encode_json, oidc_env},
@@ -211,7 +209,7 @@ fn refusals(server: &Server) -> usize {
 }
 
 /// A valid admin callback against `server`: only an outage or a store failure can stop it.
-fn admin_callback(server: &Server, idp: &Idp) -> TestResult<blackbox::Response> {
+fn admin_callback(server: &Server, idp: &Idp) -> TestResult<crate::blackbox::Response> {
     let started = server.start_oidc()?;
     let mut claims = idp.claims("sub-admin", started.param("nonce")?);
     claims["preferred_username"] = json!("ada");

@@ -3,11 +3,9 @@
 //!
 //! It runs in the `test-db` gate step against the digest-pinned AGE Pod.
 
-mod blackbox;
-
 use std::time::Duration;
 
-use blackbox::{
+use crate::blackbox::{
     Server, Settings, TestResult, becomes_true,
     database::{Database, MIGRATE_LIMIT, Missing},
     s3_stub::S3Stub,

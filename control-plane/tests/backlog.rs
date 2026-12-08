@@ -1,9 +1,7 @@
 //! Story 2.5 backlog tests (`test-db` step, a migrated database, River rows written by SQL):
 //! `scan.backlog()` counts the jobs per stage and estimates completion, as the application login.
 
-mod blackbox;
-
-use blackbox::{TestResult, database::Store};
+use crate::blackbox::{TestResult, database::Store};
 use sqlx::{PgConnection, PgPool, query, query_as, query_scalar};
 
 /// stage, queued, running, failed, completed recently, estimate and pipeline estimate in seconds.

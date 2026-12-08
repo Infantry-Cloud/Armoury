@@ -3,9 +3,7 @@
 //! artifacts and those of a deleted connection (DW-92); an air-gapped server, read by an auditor.
 //! NOTE: the 20 min interval keeps a second tick away, so no enumeration touches the rows.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     Server, TestResult,
     database::Store,
     onboarding::reenumerated_at_start,

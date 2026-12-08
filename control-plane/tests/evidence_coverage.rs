@@ -1,9 +1,7 @@
 //! Story 2.1 coverage tests (`test-db` step; AC 4, AC 6): every table has history or a
 //! "not evidence" marker, and no credential of a real connection reaches the ledger or history.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     connections::{CONNECTIONS, basic, body},
     database::Store,

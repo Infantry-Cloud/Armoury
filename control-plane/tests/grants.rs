@@ -3,9 +3,7 @@
 //!
 //! Not an acceptance test (no VAL ID); it runs in the `test-db` gate step with the database tests.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     database::{Database, MIGRATE_LIMIT, Missing},
     s3_stub::S3Stub,

@@ -112,7 +112,8 @@ const BUILT_IMAGES = {
 const CASES = [
 	{ name: 'gen:api', task: 'gen/api', root: true },
 	{ name: 'api', task: 'check/api', root: true },
-	{ name: 'test-db', task: 'check/test-db' },
+	// The shim `cargo` must see one call: the size limit of the real build folder is off here.
+	{ name: 'test-db', task: 'check/test-db', env: { ARMOURY_TARGET_LIMIT_GIB: '0' } },
 	{ name: 'dev', task: 'dev/_default' },
 	{ name: 'dev:migrate', task: 'dev/migrate' },
 	{ name: 'ci:e2e (workstation)', task: 'ci/e2e' },

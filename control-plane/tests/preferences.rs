@@ -1,9 +1,7 @@
 //! Story 1.5 preferences tests (`test-db` step): defaults, saving per user, own row only, bad
 //! bodies, no session and a failing store, through `GET`/`PUT /api/v1/me/preferences`.
 
-mod blackbox;
-
-use blackbox::{ADMIN, Response, Server, TestResult, auth::COOKIE, database::Store};
+use crate::blackbox::{ADMIN, Response, Server, TestResult, auth::COOKIE, database::Store};
 use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, PgPool, query, query_as};
 
@@ -177,11 +175,11 @@ async fn a_failing_store_answers_500_and_logs_no_session_id(superuser: PgPool) -
     }
     for message in ["reading preferences failed", "saving preferences failed"] {
         assert!(
-            blackbox::logged_line(&server, &[message, "test#auditor"])?,
+            crate::blackbox::logged_line(&server, &[message, "test#auditor"])?,
             "{message:?} is logged:\n{}",
             server.log()
         );
     }
-    blackbox::assert_log_holds_none(&server, &[&cookie], "store down");
+    crate::blackbox::assert_log_holds_none(&server, &[&cookie], "store down");
     Ok(())
 }

@@ -1,9 +1,7 @@
 //! Story 1.3 session store tests (`test-db` step): hashed rows, expiry, sign-out and restart.
 //! They age a session in SQL (`last_seen_at`, `created_at`, `expires_at`) instead of waiting.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     ADMIN, Server, TestResult,
     auth::{CURRENT_SESSION, ME},
     database::Store,

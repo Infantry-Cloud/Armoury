@@ -1,11 +1,9 @@
 //! `readyz` is 503 while the object store does not answer, and no 503 message holds a host, port
 //! or endpoint (the route is unauthenticated). Not an acceptance test; it extends VAL-4.
 
-mod blackbox;
-
 use std::time::Duration;
 
-use blackbox::{
+use crate::blackbox::{
     Server, Settings, TestResult, becomes_true, closed_port,
     database::{Database, MIGRATE_LIMIT, Missing},
     s3_stub::S3Stub,

@@ -2,9 +2,7 @@
 //! cannot change, remove or back-date ledger entries and history versions. What it owns and may
 //! call is in `evidence_owner_guards.rs`.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     database::{Store, sqlstate},
     evidence::{

@@ -12,7 +12,7 @@ const KEPT = 'b20b19c52211495b';
 const OLD = '1a1c82dc0d886305';
 
 /** Runs a copy of the task in a small repository whose `cargo` reports the lines in CARGO_REPORT. */
-function run(t, { report, incrementalBytes = 1 } = {}) {
+function run(t, { report, incrementalBytes = 1, args = [], usedKb } = {}) {
 	const root = mkdtempSync(join(tmpdir(), 'clean-task-'));
 	t.after(() => rmSync(root, { recursive: true, force: true }));
 	const target = join(root, 'target');
@@ -49,8 +49,10 @@ function run(t, { report, incrementalBytes = 1 } = {}) {
 	copyFileSync(CLEAN, task);
 	chmodSync(task, 0o755);
 	chmodSync(join(root, 'bin/cargo'), 0o755);
+	// A `du` that reports `usedKb`, so a test of the limit needs no large folder.
+	if (usedKb !== undefined) writeFileSync(join(root, 'bin/du'), `#!/bin/sh\nprintf '%s\\t%s\\n' ${usedKb} target\n`, { mode: 0o755 });
 
-	const result = spawnSync(task, [], {
+	const result = spawnSync(task, args, {
 		encoding: 'utf8',
 		env: {
 			...process.env,
@@ -96,3 +98,25 @@ test('clean deletes nothing when cargo reports no unit', (t) => {
 	assert.match(output, /cargo reported no build unit/);
 	assert.ok(present('target/debug/build/gone'));
 });
+
+test('clean --if-above deletes nothing at or below the limit, and cleans above it', (t) => {
+	for (const limit of ['1', '0']) {
+		const below = run(t, { args: ['--if-above', limit] });
+		assert.equal(below.status, 0, below.output);
+		assert.equal(below.output, '', `limit ${limit}: no build and no message`);
+		assert.ok(below.present('target/debug/build/serde/0123456789abcdef'), `limit ${limit}: an old unit stays`);
+		assert.ok(below.present('tmp/armoury-httpapi-spa-1234'), `limit ${limit}: the scratch data stays`);
+	}
+	const above = run(t, { args: ['--if-above', '1'], usedKb: 2 * 1024 * 1024 });
+	assert.equal(above.status, 0, above.output);
+	assert.match(above.output, /holds 2 GiB, above the limit of 1 GiB/);
+	assert.match(above.output, /kept 3 build units; removed 3 old units/);
+	assert.ok(!above.present('target/debug/build/serde/0123456789abcdef'), 'above the limit an old unit goes');
+	const exact = run(t, { args: ['--if-above', '2'], usedKb: 2 * 1024 * 1024 });
+	assert.equal(exact.output, '', 'at the limit nothing runs');
+	const wrong = run(t, { args: ['--if-above', '1.5'] });
+	assert.equal(wrong.status, 2, wrong.output);
+	assert.match(wrong.output, /whole number of GiB/);
+	assert.ok(wrong.present('target/debug/build/serde/0123456789abcdef'));
+});
+

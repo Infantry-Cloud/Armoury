@@ -54,6 +54,13 @@ validator = "=0.20.0"
 x509-parser = "=0.18.1"
 zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
 
+# NOTE: full debug info made one build 5.9 GiB (48 test programs); line tables keep file and line in a backtrace.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 # NOTE: unoptimised Argon2 takes about 0.7 s for each hash, in every test that signs in.
 [profile.dev.package.argon2]
 opt-level = 3

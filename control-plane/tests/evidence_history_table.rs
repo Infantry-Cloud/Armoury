@@ -2,9 +2,7 @@
 //! from `evidence.enable_history` and `armoury migrate`: a typed copy of each closed version, a loud
 //! failure when the history table lacks a column, and read-only rights for the application login.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     database::{MIGRATE_LIMIT, Store, sqlstate},
 };

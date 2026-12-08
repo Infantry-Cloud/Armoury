@@ -2,9 +2,7 @@
 //! stub registry, fake Syft and Grype): a pushed image is found, SBOM'd and scanned without a
 //! trigger, and a digest that leaves the registry is marked removed with its history and evidence.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     connections::{body, job_waits, run_jobs_now},
     database::Store,

@@ -2,9 +2,7 @@
 //! application login nothing, and the triggers refuse changes even to the owner, which holds every
 //! table right: it cannot change, delete or TRUNCATE evidence, also in a partition made by hand.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     database::{Store, sqlstate},
     evidence::{Entry, append, fixture_table, month_start},

@@ -1,9 +1,17 @@
 #!/usr/bin/env bash
-#MISE description="Keep only the latest build: delete the Cargo build units that the gate builds do not use, and the scratch data of earlier runs"
+#MISE description="Keep only the latest build: delete the Cargo build units that the gate builds do not use, and the scratch data of earlier runs (--if-above <GiB>: only above that size)"
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 target="${CARGO_TARGET_DIR:-$root/target}/debug"
+# `--if-above <GiB>`: the local gate steps call this, so `target` has a limit between story closes; 0 is off.
+if [ "${1:-}" = "--if-above" ]; then
+  limit="${2:?--if-above needs a number of GiB}"
+  [[ "$limit" =~ ^[0-9]+$ ]] || { echo "clean: --if-above needs a whole number of GiB, not '$limit'" >&2; exit 2; }
+  used_kb="$(du -sk "$(dirname "$target")" 2>/dev/null | cut -f1)"
+  if [ "$limit" -eq 0 ] || [ "${used_kb:-0}" -le $((limit * 1024 * 1024)) ]; then exit 0; fi
+  echo "clean: the build folder holds $((used_kb / 1024 / 1024)) GiB, above the limit of $limit GiB; keeping only the latest build"
+fi
 
 # Cargo keeps one directory for each unit hash and never deletes an old one (28.9 GiB in Epic 1).
 # NOTE: macOS updates a file access time once only, so the kept units come from Cargo, not from atime.

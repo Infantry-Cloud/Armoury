@@ -91,6 +91,9 @@ mise.toml, mise-tasks/     pinned tools and every task (gate steps, CI tiers, de
   shape that crosses a process boundary comes from `api/openapi.yaml` or `proto/`; never copy it.
 - Traits only at the third use or a real second implementation.
 - Tests live next to the code (`#[cfg(test)]`, `*.test.ts`); cross-module Rust tests in `tests/`.
+  The control plane builds two test programs, not one for each file: declare a new `control-plane/tests/<name>.rs`
+  as `mod <name>;` in `tests/standalone.rs` (no database) or `tests/database.rs`, and use `crate::blackbox`.
+  Cargo ignores a file that neither root declares (`check/rust-tests.test.mjs` fails).
 - Generated code is never edited by hand: change `api/openapi.yaml` or `proto/`, then run
   `mise run gen:api` (or rebuild for proto). `gen:api` writes `httpapi/server/generated/`,
   `auth/generated/operations.json` and `web/src/lib/api/`.

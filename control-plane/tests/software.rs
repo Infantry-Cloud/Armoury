@@ -3,15 +3,13 @@
 //! build time, trend, audit trail and provenance; a failure shows its reason and retry.
 //! NOTE: the 20 min interval keeps a second tick away from the rows.
 
-mod blackbox;
-
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     findings::{Finding, finding, get, grype_db, place, served},
     posture::{artifact, connection, sbom, scan},
     software::{entry, id, job_for, packages},
 };
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde_json::{Value, json};
 use sqlx::{PgConnection, query};
 

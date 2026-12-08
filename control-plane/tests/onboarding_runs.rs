@@ -2,11 +2,9 @@
 //! visits across attempts, a cursor without a run restarts, a `Missing` run marks nothing, a tick
 //! keeps a waiting job's backoff, the leader's start runs a tick, and a zero interval refuses.
 
-mod blackbox;
-
 use std::time::{Duration, Instant};
 
-use blackbox::{
+use crate::blackbox::{
     Settings, TestResult,
     connections::{body, job_waits, run_jobs_now},
     database::Store,

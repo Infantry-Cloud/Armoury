@@ -2,11 +2,9 @@
 //! shows its error, last success and next retry and keeps retrying with backoff; an edit starts a
 //! fresh job, and a running attempt yields to it; a registry that echoes a secret leaks nothing.
 
-mod blackbox;
-
 use std::time::Duration;
 
-use blackbox::{
+use crate::blackbox::{
     TestResult, assert_log_holds_none,
     connections::{CONNECTIONS, basic, body, job_waits, retry_wait, run_jobs_now},
     database::Store,
@@ -88,11 +86,13 @@ async fn rejected_credentials_keep_retrying(superuser: PgPool) -> TestResult {
     let mut sql = store.sql().await?;
     let mut waits = Vec::new();
     for attempt in 1..=2 {
-        let seen = blackbox::becomes_true(blackbox::connections::ENUMERATES_WITHIN, || {
-            let connection = server.connection(&admin, &id)?;
-            Ok(connection["status"] == "failing"
-                && retry_wait(&connection).is_ok_and(|wait| wait > 60 * i64::from(attempt - 1) + 5))
-        })?;
+        let seen =
+            crate::blackbox::becomes_true(crate::blackbox::connections::ENUMERATES_WITHIN, || {
+                let connection = server.connection(&admin, &id)?;
+                Ok(connection["status"] == "failing"
+                    && retry_wait(&connection)
+                        .is_ok_and(|wait| wait > 60 * i64::from(attempt - 1) + 5))
+            })?;
         assert!(
             seen,
             "attempt {attempt} fails and shows its retry:\n{}",

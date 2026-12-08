@@ -3,9 +3,7 @@
 //! versions are fetched, checked, unpacked, SBOM'd by the pinned Syft and scanned. A version
 //! published later is in `feed_onboarding.rs`.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult, assert_log_holds_none,
     connections::{CONNECTIONS, TEST, basic},
     database::Store,

@@ -3,9 +3,7 @@
 //!
 //! It needs no database: the mode comes from `ARMOURY_AIR_GAPPED` alone.
 
-mod blackbox;
-
-use blackbox::{Settings, TestResult, s3_stub::S3Stub};
+use crate::blackbox::{Settings, TestResult, s3_stub::S3Stub};
 
 #[test]
 fn val_12_instance_reports_the_air_gap_mode_read_only() -> TestResult {

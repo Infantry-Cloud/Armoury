@@ -1,14 +1,12 @@
 //! Story 1.4 OIDC tests without a database: settings at start, OIDC off, the authorize redirect,
 //! an IdP outage at the start and the address limit. `oidc_callback.rs` holds the callback tests.
 
-mod blackbox;
-
 use std::{
     net::{Ipv4Addr, TcpListener},
     time::{Duration, Instant},
 };
 
-use blackbox::{
+use crate::blackbox::{
     ADMIN, Server, Settings, TestResult, assert_log_holds_none, closed_port,
     idp::{AUTHORIZE, CALLBACK, CLIENT_ID, Discovery, FLOW_COOKIE, Idp, REDIRECT_URL, oidc_env},
     logged_line,
@@ -120,7 +118,9 @@ fn a_sign_in_starts_with_pkce_state_and_nonce_and_serve_does_not_contact_the_idp
     let response = server.get(AUTHORIZE)?;
     assert_eq!(response.status, 303, "authorize: {}", response.body);
     assert!(
-        response.cookies_named(blackbox::auth::COOKIE).is_empty(),
+        response
+            .cookies_named(crate::blackbox::auth::COOKIE)
+            .is_empty(),
         "no session yet"
     );
     let first = server.start_oidc()?;
@@ -250,7 +250,9 @@ fn an_unreachable_idp_sends_the_browser_back_with_idp_unavailable() -> TestResul
             started.elapsed()
         );
         assert!(
-            response.cookies_named(blackbox::auth::COOKIE).is_empty(),
+            response
+                .cookies_named(crate::blackbox::auth::COOKIE)
+                .is_empty(),
             "{case}: no session"
         );
         // The warning names the cause, not only "Request failed".

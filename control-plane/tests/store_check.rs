@@ -1,11 +1,9 @@
 //! Story 2.1 object store tests (AC 1, AC 9; no database): `armoury store-check` writes one object
 //! under the SHA-256 of its content, never overwrites an object, and checks what it reads back.
 
-mod blackbox;
-
 use std::time::Duration;
 
-use blackbox::{Settings, TestResult, s3_stub::S3Stub};
+use crate::blackbox::{Settings, TestResult, s3_stub::S3Stub};
 use sha2::{Digest, Sha256};
 
 const RUN_LIMIT: Duration = Duration::from_secs(60);

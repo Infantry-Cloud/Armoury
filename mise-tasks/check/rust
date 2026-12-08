@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 #MISE description="Gate step rust: rustfmt check, clippy -D warnings (the generated server crate is excluded) and cargo deny (R11)"
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$root"
+# NOTE: Cargo never deletes an old build unit, so a local run keeps only the latest build above the limit (CI jobs share one folder).
+[ -n "${CI:-}" ] || "$root/mise-tasks/clean" --if-above "${ARMOURY_TARGET_LIMIT_GIB:-12}" || echo "rust: could not prune the build folder; run mise run clean" >&2
 
 # armoury-httpapi is generator output (`mise run gen:api`); the `api` step guards it instead.
 cargo fmt --check --package armoury --package armoury-agent --package agent-proto

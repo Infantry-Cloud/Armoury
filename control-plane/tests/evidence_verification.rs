@@ -1,9 +1,7 @@
 //! Story 2.1 verification tests (`test-db` step; AC 7): `GET /api/v1/evidence/verification` recomputes
 //! the chain in the control plane and reports `intact`, or the first entry that a tamperer changed.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     Server, TestResult,
     database::Store,
     evidence::{

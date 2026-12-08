@@ -1,11 +1,9 @@
 //! Story 2.2 master-key rotation (`test-db` step, served binary): at start the control plane
 //! re-wraps every data key of `ARMOURY_PREVIOUS_MASTER_KEY` under `ARMOURY_MASTER_KEY`.
 
-mod blackbox;
-
 use std::time::Duration;
 
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     connections::{TEST, basic, body},
     database::Store,
@@ -120,10 +118,11 @@ async fn start_rewraps_the_previous_key(superuser: PgPool) -> TestResult {
     .execute(&mut sql)
     .await?;
     let mut code = Value::Null;
-    let shown = blackbox::becomes_true(blackbox::connections::ENUMERATES_WITHIN, || {
-        code = server.connection(&admin, &ids[0])?["last_error"]["code"].clone();
-        Ok(code == "credentials_unreadable")
-    })?;
+    let shown =
+        crate::blackbox::becomes_true(crate::blackbox::connections::ENUMERATES_WITHIN, || {
+            code = server.connection(&admin, &ids[0])?["last_error"]["code"].clone();
+            Ok(code == "credentials_unreadable")
+        })?;
     assert!(shown, "last_error.code is {code}:\n{}", server.log());
     Ok(())
 }

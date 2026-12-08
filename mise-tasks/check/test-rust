@@ -5,6 +5,8 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 reports="${ARMOURY_REPORT_DIR:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/armoury-check}"
 cd "$root"
 mkdir -p "$reports"
+# NOTE: Cargo never deletes an old build unit, so a local run keeps only the latest build above the limit (CI jobs share one folder).
+[ -n "${CI:-}" ] || "$root/mise-tasks/clean" --if-above "${ARMOURY_TARGET_LIMIT_GIB:-12}" || echo "test-rust: could not prune the build folder; run mise run clean" >&2
 
 junit="$root/target/nextest/ci/junit.xml" # [store] dir in .config/nextest.toml
 # A run that fails before nextest writes its report must not leave an old report behind.

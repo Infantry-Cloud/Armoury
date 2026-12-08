@@ -6,10 +6,20 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
+# NOTE: one test program for each file in tests/ made a build 3.1 GiB; `check/rust-tests.test.mjs` guards the two roots.
+autotests = false
 
 [[bin]]
 name = "armoury"
 path = "src/main.rs"
+
+[[test]]
+name = "standalone"
+path = "tests/standalone.rs"
+
+[[test]]
+name = "database"
+path = "tests/database.rs"
 
 [dependencies]
 anyhow.workspace = true

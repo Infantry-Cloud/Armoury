@@ -3,9 +3,7 @@
 //! resumes at its cursor, and repository lists read their prefixes and report missing names.
 //! Failures and edits are in `enumeration_failures.rs`.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     connections::{CONNECTIONS, basic, body, run_jobs_now},
     database::Store,
@@ -303,7 +301,7 @@ async fn a_missing_listed_repository_is_reported_after_the_others(superuser: PgP
     );
     assert_eq!(failing["images_found"], 2, "the names after it are read");
     assert!(failing["last_success_at"].is_null(), "{failing}");
-    let wait = blackbox::connections::retry_wait(&failing)?;
+    let wait = crate::blackbox::connections::retry_wait(&failing)?;
     assert!((55..=65).contains(&wait), "the normal backoff: {wait} s");
     let mut sql = store.sql().await?;
     let progress: i64 = query_scalar("SELECT count(*) FROM inventory.enumeration_progress")

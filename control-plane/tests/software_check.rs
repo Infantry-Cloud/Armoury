@@ -2,12 +2,9 @@
 //! the scan follows, a waiting scan is due now and the ledger names who asked; a failed recheck
 //! shows its failure; Try again makes a failing connection's enumeration due now. Both need analyst.
 
-mod blackbox;
-
 use std::time::Duration;
 
-use base64::{Engine, engine::general_purpose::STANDARD};
-use blackbox::{
+use crate::blackbox::{
     TestResult, closed_port,
     database::Store,
     findings::{get, served},
@@ -15,6 +12,7 @@ use blackbox::{
     sbom::FakeSyft,
     scan::{FakeGrype, completed_becomes, scan_becomes, served_with_sbom},
 };
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::json;
 use sqlx::{PgConnection, query, query_as, query_scalar};
 

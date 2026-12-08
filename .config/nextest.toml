@@ -1,22 +1,23 @@
-# Database tests are the control plane's integration tests (`control-plane/tests/`); only the
-# `test-db` gate step runs them, against its AGE Pod. Every other run leaves them out.
-# `tests/instance.rs`, `tests/sign_in.rs`, `tests/oidc.rs`, `tests/oidc_callback.rs` and `tests/store_check.rs` need no database, so they run with the unit tests instead.
+# The control plane's integration tests (`control-plane/tests/`) build as two test programs.
+# `armoury::database` needs the database; only the `test-db` gate step runs it, against its AGE Pod.
+# `armoury::standalone` needs no database, so it runs with the unit tests instead.
+# A test file runs only when `tests/standalone.rs` or `tests/database.rs` declares it (`check/rust-tests.test.mjs`).
 # Reports stay here even when CARGO_TARGET_DIR points elsewhere (the CI runners use a shared cache).
 [store]
 dir = "target/nextest"
 
 [profile.default]
-default-filter = "not (package(armoury) & kind(test)) | binary_id(armoury::instance) | binary_id(armoury::sign_in) | binary_id(armoury::oidc) | binary_id(armoury::oidc_callback) | binary_id(armoury::store_check)"
+default-filter = "not (package(armoury) & kind(test)) | binary_id(armoury::standalone)"
 
 [profile.ci]
-default-filter = "not (package(armoury) & kind(test)) | binary_id(armoury::instance) | binary_id(armoury::sign_in) | binary_id(armoury::oidc) | binary_id(armoury::oidc_callback) | binary_id(armoury::store_check)"
+default-filter = "not (package(armoury) & kind(test)) | binary_id(armoury::standalone)"
 fail-fast = false
 
 [profile.ci.junit]
 path = "junit.xml"
 
 [profile.ci-db]
-default-filter = "package(armoury) & kind(test) & not binary_id(armoury::instance) & not binary_id(armoury::sign_in) & not binary_id(armoury::oidc) & not binary_id(armoury::oidc_callback) & not binary_id(armoury::store_check)"
+default-filter = "binary_id(armoury::database)"
 fail-fast = false
 
 [profile.ci-db.junit]

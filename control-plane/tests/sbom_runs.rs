@@ -1,11 +1,9 @@
 //! Story 2.3 Syft runs (`test-db` step, served binary, a stub registry with real images and the S3
 //! stub): the worker bound, the image's way of finding Syft on PATH, and an object store outage.
 
-mod blackbox;
-
 use std::time::Duration;
 
-use blackbox::{
+use crate::blackbox::{
     Server, Settings, TestResult,
     connections::body,
     database::Store,

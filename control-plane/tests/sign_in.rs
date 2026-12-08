@@ -1,11 +1,9 @@
 //! Story 1.3 tests that need no database (a refused sign-in never reaches it): start-up checks,
 //! error envelopes, the generic wrong-credential answer, the sign-in limits and body validation.
 
-mod blackbox;
-
 use std::time::Duration;
 
-use blackbox::{
+use crate::blackbox::{
     ADMIN, Server, Settings, TestResult,
     auth::{CURRENT_SESSION, ME, SESSIONS},
     becomes_true, logged_line,

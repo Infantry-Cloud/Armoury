@@ -1,9 +1,7 @@
 //! Story 2.1 storage health tests (`test-db` step; AC 3, AC 10): `GET /api/v1/health` reports the
 //! ledger, history and database size, the headroom against a budget, and its warnings.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     Server, Settings, TestResult, closed_port,
     database::Store,
     evidence::{

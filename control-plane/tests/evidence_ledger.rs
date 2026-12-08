@@ -2,9 +2,7 @@
 //! caller's transaction, concurrent appends do not fork the chain, and a correction is a new entry
 //! that supersedes the original. The month partitions are in `maintenance.rs`.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     database::Store,
     evidence::{Entry, append, assert_one_chain, assert_time_follows_seq, entries},

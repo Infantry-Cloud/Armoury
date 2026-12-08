@@ -2,9 +2,7 @@
 //! marks the artifact `scan_failed` with a steady reason and retries with backoff, a later success
 //! clears it, and a failure or a missing DB after that keeps the `done` scan.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     database::Store,
     scan::{

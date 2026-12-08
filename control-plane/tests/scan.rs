@@ -2,9 +2,7 @@
 //! real Grype 0.122.1 output): typed findings and `scan.completed`, determinism and a key change.
 //! Failures are in `scan_failures.rs`; the DB fetch and air-gapped mode in `scan_feeds.rs`.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     database::Store,
     scan::{

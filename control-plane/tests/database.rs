@@ -1,0 +1,47 @@
+//! The integration tests that need the database: one test program, run by the `test-db` gate step only.
+
+mod blackbox;
+
+mod backlog;
+mod connections;
+mod enumeration;
+mod enumeration_failures;
+mod evidence_coverage;
+mod evidence_history;
+mod evidence_history_table;
+mod evidence_ledger;
+mod evidence_owner_guards;
+mod evidence_rights;
+mod evidence_verification;
+mod feed_findings;
+mod feed_kinds;
+mod feed_onboarding;
+mod feed_runs;
+mod feeds;
+mod grants;
+mod health_storage;
+mod issues;
+mod issues_trend;
+mod keyring_rotation;
+mod maintenance;
+mod migrate;
+mod oci_artifacts;
+mod oidc_sessions;
+mod onboarding;
+mod onboarding_runs;
+mod posture;
+mod preferences;
+mod queue;
+mod readiness;
+mod readiness_store;
+mod roles;
+mod sbom;
+mod sbom_failures;
+mod sbom_runs;
+mod scan;
+mod scan_failures;
+mod scan_feeds;
+mod sessions;
+mod software;
+mod software_check;
+mod val_3_age;

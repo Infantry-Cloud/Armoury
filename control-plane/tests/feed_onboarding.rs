@@ -2,9 +2,7 @@
 //! interval, the feed stubs, fake Syft and Grype): a version published to an npm, PyPI, Maven,
 //! Cargo or Go feed is found, SBOM'd and scanned without a trigger, one test per connector (FR9).
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     database::Store,
     feed_archives::{crate_file, go_zip, jar, wheel},

@@ -2,9 +2,7 @@
 //! archive that does not match its checksum fails its SBOM without Syft, an archive on the feed's
 //! own origin gets the Basic credentials, and a listed package missing in a run marks nothing.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     connections::basic,
     database::Store,

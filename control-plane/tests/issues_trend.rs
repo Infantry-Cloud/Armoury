@@ -1,9 +1,7 @@
 //! Story 2.10 trend test (`test-db` step, served binary): the posture's open-issue trend counts
 //! issues from the findings and their history on the artifacts in scope at each point.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     evidence::set_clock,
     findings::{Finding, checked, finding, get, grype_db, resolve, served},

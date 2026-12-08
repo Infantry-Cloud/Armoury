@@ -2,9 +2,7 @@
 //! closes each old version at the moment the new one starts, in the partition of the current
 //! month, skips writes that change nothing, and lets a past state be rebuilt.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     TestResult,
     database::Store,
     evidence::{Entry, append, fixture_table, month_start, set_clock},

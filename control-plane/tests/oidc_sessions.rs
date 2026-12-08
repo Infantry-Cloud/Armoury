@@ -1,9 +1,7 @@
 //! Story 1.4 OIDC database tests (`test-db` step): a mapped user gets a session with its role,
 //! and the bootstrap admin still signs in while the IdP is unreachable.
 
-mod blackbox;
-
-use blackbox::{
+use crate::blackbox::{
     ADMIN, TestResult,
     auth::ME,
     closed_port,
