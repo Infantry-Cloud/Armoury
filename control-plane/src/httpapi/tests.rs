@@ -84,6 +84,11 @@ pub(super) fn api(address_attempts: usize) -> Api {
         posture: crate::posture::Posture::new(pool.clone(), feeds.clone(), minutes),
         issues: crate::posture::Issues::new(pool.clone()),
         software: crate::inventory::Software::new(pool.clone(), queue.clone(), feeds, minutes),
+        agents: crate::agentgw::Gateway::new(
+            pool.clone(),
+            crate::keyring::MasterKeys::new(&hex::encode(password), None).unwrap(),
+            crate::agentgw::Config::from_env().unwrap(),
+        ),
         inventory: crate::inventory::Inventory::new(
             crate::inventory::Store::new(pool.clone()),
             crate::keyring::MasterKeys::new(&hex::encode(password), None).unwrap(),

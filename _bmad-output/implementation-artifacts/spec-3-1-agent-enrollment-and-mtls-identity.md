@@ -2,7 +2,8 @@
 title: 'Story 3.1: Agent enrollment and mTLS identity'
 type: 'feature'
 created: '2026-12-08'
-status: 'ready-for-dev'
+status: 'in-progress'
+baseline_commit: 'f0ca5c0b4c50c5a613e8611611afb9a9f52a6ba2'
 route: 'dispatch'
 risk: 'high'
 review_loop_iteration: 0
@@ -99,6 +100,17 @@ context:
 
 **Deferred work this story owns or touches:** DW-93 (low, `main.rs`: touched, not settled here), DW-80 (low, `tests/blackbox/mod.rs`: touched), DW-69 (low, `check/lob` R8: the agent gains dependencies), DW-26 (medium: no chart-made secret is added, so it does not grow), DW-40 (medium, Story 10.3: private CA trust; the design must not block it), DW-115 (medium, Story 3.4: a server certificate from the operator's CA; new at this plan).
 
+**Acceptance tests (ATDD, 2026-12-08; red before the code; `_bmad-output/test-artifacts/atdd-checklist-3-1-agent-enrollment-and-mtls-identity.md`):**
+- `control-plane/tests/agent_gateway.rs` -- `enrolment_is_the_only_call_without_a_client_certificate`, `a_revoked_or_invalid_client_certificate_is_refused` (AC 2); `the_ca_survives_a_restart_and_a_master_key_rotation`, `a_lifetime_outside_its_range_refuses_the_start` (AC 4; T4, T5, T6)
+- `control-plane/tests/agent_enrollment.rs` -- `an_agent_enrols_with_its_own_key_and_the_token_is_consumed`, `a_reused_or_expired_token_is_refused`, `a_certificate_renews_without_a_token` (AC 4)
+- `control-plane/tests/clusters.rs` -- `a_token_is_shown_one_time_and_only_its_hash_is_stored` (AC 3), `a_revoked_cluster_is_refused_and_keeps_its_row` (AC 5), `each_enrollment_renewal_and_revocation_has_one_entry` (AC 6)
+- `control-plane/tests/evidence_coverage.rs` -- `no_cluster_secret_reaches_ledger_or_history`; the marker list has `agentgw.enrollment_tokens` and `agentgw.authority` (AC 6)
+- `control-plane/tests/roles.rs` -- the route test has the four cluster operations and their roles (AC 3, AC 5)
+- `mise-tasks/check/chart-agent.test.mjs` -- the address and the token Secret, the one Secret right, the listener and lifetime values, the README (AC 4)
+- `web/src/routes/(app)/settings/connections/clusters.test.ts` -- state words, the list, the admin-only controls, the token block (AC 3, AC 5)
+- Support: `control-plane/tests/blackbox/{agent_port,tls_capture,agent_messages,agent_identity,clusters}.rs`, `blackbox/mod.rs`; test dependencies `rcgen`, `x509-parser`, `prost-reflect` in `Cargo.toml`
+- Left to Build: `agent/src/identity/tests.rs` (a test of a module that does not exist stops the agent crate from compiling)
+
 **Acceptance Criteria:**
 
 **Given** the open architecture gap ARCH10
@@ -132,11 +144,11 @@ context:
 | AC | Planned test (`path::name`) | Level | Result |
 | --- | --- | --- | --- |
 | 1 | Manual: `architecture.md` holds the amendment with Daniel's choices of 2026-12-08, and the ARCH10 gap line is closed | document | recorded at the plan |
-| 2 | `control-plane/tests/agent_gateway.rs::{a_revoked_or_invalid_client_certificate_is_refused, enrolment_is_the_only_call_without_a_client_certificate}` | served, `rustls` client | |
-| 3 | `control-plane/tests/clusters.rs::a_token_is_shown_one_time_and_only_its_hash_is_stored`; `tests/roles.rs` (4 new IDs); `web/.../connections/clusters.test.ts` | served + component | |
-| 4 | `control-plane/tests/agent_gateway.rs::{an_agent_enrols_with_its_own_key_and_the_token_is_consumed, a_reused_or_expired_token_is_refused, a_certificate_renews_without_a_token}`; `agent/src/identity/tests.rs::{renewal_is_due_at_half_the_lifetime, a_server_outside_the_token_ca_is_refused}`; `mise-tasks/check/chart-agent.test.mjs` | served + unit + chart | |
-| 5 | `control-plane/tests/clusters.rs::a_revoked_cluster_is_refused_and_keeps_its_row`; `clusters.test.ts` (revoke absent below admin) | served + component | |
-| 6 | `control-plane/tests/evidence_coverage.rs::no_cluster_secret_reaches_ledger_or_history`; `tests/clusters.rs::each_enrollment_renewal_and_revocation_has_one_entry` | served | |
+| 2 | `control-plane/tests/agent_gateway.rs::{a_revoked_or_invalid_client_certificate_is_refused, enrolment_is_the_only_call_without_a_client_certificate}` | served, `rustls` client | red (ATDD, 2026-12-08) |
+| 3 | `control-plane/tests/clusters.rs::a_token_is_shown_one_time_and_only_its_hash_is_stored`; `tests/roles.rs` (4 new IDs and their roles); `web/.../connections/clusters.test.ts` | served + component | red (ATDD, 2026-12-08) |
+| 4 | `control-plane/tests/agent_enrollment.rs::{an_agent_enrols_with_its_own_key_and_the_token_is_consumed, a_reused_or_expired_token_is_refused, a_certificate_renews_without_a_token}`; `tests/agent_gateway.rs::{the_ca_survives_a_restart_and_a_master_key_rotation, a_lifetime_outside_its_range_refuses_the_start}`; `agent/src/identity/tests.rs::{renewal_is_due_at_half_the_lifetime, a_server_outside_the_token_ca_is_refused}` (Build writes these two); `mise-tasks/check/chart-agent.test.mjs` | served + unit + chart | red (ATDD, 2026-12-08); the agent unit tests are not written |
+| 5 | `control-plane/tests/clusters.rs::a_revoked_cluster_is_refused_and_keeps_its_row`; `clusters.test.ts` (revoke absent below admin) | served + component | red (ATDD, 2026-12-08) |
+| 6 | `control-plane/tests/evidence_coverage.rs::no_cluster_secret_reaches_ledger_or_history`; `tests/clusters.rs::each_enrollment_renewal_and_revocation_has_one_entry` | served | red (ATDD, 2026-12-08) |
 
 ## Implementation Notes
 
@@ -146,6 +158,22 @@ context:
 - 2026-12-08 -- Daniel approved the plan (CHECKPOINT 1, "Approve and stop"). Status `ready-for-dev`. High risk: the next step is `bmad-testarch-atdd` with this spec path; Build resumes after it.
 - 2026-12-08 -- Linear: INF-44 is In Progress. The 12 task issues are not published: `save_issue` answered HTTP 400 (the free issue limit of the workspace), so they are `pending` in the manifest and Reconcile tries again.
 - 2026-12-08 -- Note: `epic-3-context.md` was first written before this planning change started, so the jj snapshot put its first version into the earlier change `wxmzzkms`; this change holds the update after the decisions.
+- 2026-12-08 -- ATDD (unattended run, `bmad-testarch-atdd`). The failing acceptance tests are written: 13 served tests fail (10 on "the agent port does not listen", the lifetime test, the route test and the marker test) and the 2 unchanged tests of those files pass; 4 chart tests fail; 4 Vitest tests fail. Every test compiles. `cargo fmt`, clippy, `cargo deny`, ESLint, Prettier and `svelte-check` are clean. The checklist has the evidence. Dev deployment (`/api/v1/readyz` 200): `GET /api/v1/clusters` answers 404 and port 8443 of the control-plane Pod refuses the connection, so it serves none of the story yet.
+- 2026-12-08 -- ATDD: the tests fix these interfaces; Build can change one with a reason in this log.
+  - Agent port: `POST /agent/v1/enroll` and `POST /agent/v1/renew`, bodies `application/x-protobuf`. Answer 200 with `IdentityResponse` (`not_after` is an int64 of Unix seconds). Any other answer holds `armoury.agent.v1.IdentityError` with an enum field `code`, whose value names end with `TOKEN_INVALID` (unknown and malformed), `TOKEN_USED`, `TOKEN_EXPIRED` and `CERTIFICATE_REQUIRED` (HTTP 401). Token errors are 4xx. A refused certificate ends the connection or gets 401 or 403.
+  - Server chain: the listener presents its certificate and the CA certificate. The token fingerprint is the SHA-256 of the CA's DER SubjectPublicKeyInfo, base64url without padding. The server certificate has one DNS name; the agent verifies that name.
+  - Token: both parts are base64url without padding, 32 bytes each. The stored hash is the SHA-256 of the 32 random bytes (bytea or hex), in `agentgw.enrollment_tokens` only. A new token removes the row of an unused one.
+  - Settings: `ARMOURY_AGENT_LISTEN_ADDR`, `ARMOURY_AGENT_CERTIFICATE_LIFETIME` (`720h`; `1h` to `2160h`), `ARMOURY_AGENT_TOKEN_LIFETIME` (`1h`; above zero, at most `24h`; `1s` is valid). A value outside its range refuses the start, and the message names the variable.
+  - REST: `GET /api/v1/clusters` (`listClusters`, auditor; `{items}`), `POST /api/v1/clusters` (`createCluster`, admin; body `{name}`; 201 `ClusterEnrollment {cluster, token, expires_at}`; 409 `name_in_use`; 400 `invalid_request` for a blank name), `POST /api/v1/clusters/{id}/enrollments` (`createClusterEnrollment`, admin; 201 `ClusterEnrollment`), `POST /api/v1/clusters/{id}/revocations` (`revokeCluster`, admin; 200 `Cluster`). `Cluster` has `id`, `name`, `state` (`pending`, `enrolled`, `revoked`) and `revoked_at` only while revoked. An unknown ID gives 404 `not_found`.
+  - Ledger: subject `cluster:<id>`; the payload of `cluster.enrolled` and `cluster.certificate_renewed` holds the SHA-256 of the certificate DER in hex and `generation`. A new token writes `cluster.enrollment_created` again.
+  - Database: `agentgw.clusters` (`id` uuid, `name`) with `agentgw.clusters_history`; `agentgw.enrollment_tokens` and `agentgw.authority` are marked "not evidence".
+  - Chart: `agent.controlPlane.address` (one `ARMOURY_*` variable of the agent), `agent.enrollment.token` (in a Secret that only the agent reads), `control-plane.agentPort.certificateLifetime` and `.tokenLifetime`. Each rule of the agent's Role with a verb other than `create` names one Secret, and that Secret is none of the control plane's.
+  - Web: `clusters.ts` exports `clustersKey` (the list query key; no pages) and `clusterState(cluster, timeZone?)`. The token block is its own component, `EnrollmentToken.svelte` (props `token`, `expiresAt`), because the Vitest setup renders on the server and cannot click.
+- 2026-12-08 -- ATDD: differences from the plan. `agent_gateway.rs` is split: the AC 4 tests are in `agent_enrollment.rs` (the file limit). `agent/src/identity/tests.rs` is not written: a test of a missing module stops the agent crate from compiling, so Build writes it with T8. The test bodies come from `agent.proto` at run time (`prost-reflect`, `protox`), so the tests compile before T2. `rcgen` and `x509-parser` are in `Cargo.toml` now, as test dependencies; T4 uses them in the product.
+- 2026-12-08 -- Unattended: mode Create (the first option of the workflow menu); AI generation, sequential, no subagent.
+- 2026-12-08 -- Unattended: other agent sessions wrote in the same jj working copy during this stage (changes for DW-111, DW-112 and DW-113). The first ATDD change `nsmkkytl` stayed empty, and the three `Cargo` files of this stage went into `twzvmtsy` (`fix(chart)`, DW-111). To keep the red tests out of the other sessions' changes, the stage worked in a copy under `target/atdd31/` and put its files into the new change `rpknuxuv` in one step; `nrvztqtr` holds the closing notes and one test correction. The copy stays as a backup until Build starts. Daniel decides if the history needs a split.
+- 2026-12-08 -- Linear: no write. INF-44 is In Progress and the manifest has no ATDD item.
+- 2026-12-08 -- Merge (Epic 2 end session, Daniel present): change `chore(story-3.1): join the Story 3.1 work with the Epic 2 line` has two parents, the Epic 2 line (`develop` plus the BMAD hand-off feature) and `rnzrxsnn` (this story's build, stopped by `ENOSPC` at 17:07Z). One conflict, in `tests/evidence_coverage.rs`, was resolved (the Epic 2 line moved `CONNECTIONS_HISTORY` to `blackbox/evidence_search.rs`). The control plane now has two test programs (`autotests = false`): `agent_enrollment.rs`, `agent_gateway.rs` and `clusters.rs` lost their own `mod blackbox;` and are declared in `tests/database.rs`. After the merge: `check:rust` exit 0; `check:test-rust` 228 passed; `check:test-db` not run (149 tests listed). `check:fast` fails at `web` with one test that this story must update: `web/src/routes/(app)/surfaces.test.ts:236` expects the Settings → Connections controls of an admin without the new `button:Add a cluster`. The dev database is at schema 17 and this story adds migration 0018, so run `mise run dev:migrate` before a dev check. The build stage resumes from here.
 
 ## Review Triage Log
 

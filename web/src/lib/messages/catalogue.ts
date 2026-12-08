@@ -6,14 +6,18 @@ type Role = components['schemas']['Role'];
 // Settings → Connections lives in its own file (split by surface at 300 lines).
 export {
 	AUTH_TYPES,
+	CLUSTER_STATES,
 	CONNECTION_FAILURES,
 	CONNECTION_KINDS,
 	CONNECTION_STATUSES,
 	DISCOVERY_MODES,
 	FEED_PACKAGE_HINTS,
 	FEED_URL_HINTS,
+	clusters,
 	connections,
+	revokedAt,
 	softwareFound,
+	tokenValidUntil,
 	useModeInstead,
 	versionsFound
 } from './connections';

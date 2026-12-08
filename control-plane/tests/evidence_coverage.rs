@@ -1,8 +1,12 @@
 //! Story 2.1 coverage tests (`test-db` step; AC 4, AC 6): every table has history or a
 //! "not evidence" marker, and no credential of a real connection reaches the ledger or history.
+//! Story 3.1 (AC 6): no enrollment token or token hash reaches them either.
 
 use crate::blackbox::{
     TestResult,
+    agent_identity::AgentKey,
+    assert_log_holds_none,
+    clusters::Plane,
     connections::{CONNECTIONS, basic, body},
     database::Store,
     evidence::{Entry, LEDGER, append},
@@ -12,6 +16,9 @@ use crate::blackbox::{
 };
 use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, PgConnection, PgPool, query, query_scalar, raw_sql};
+
+/// The history table of the clusters (Story 3.1).
+const CLUSTERS_HISTORY: &str = "agentgw.clusters_history";
 
 /// Application tables: not a partition, not a system schema, not a member of an extension.
 const TABLES: &str = "SELECT c.oid, c.relnamespace, c.relname, c.relkind, \
@@ -70,6 +77,8 @@ async fn every_table_has_history_or_a_not_evidence_marker(superuser: PgPool) -> 
         "public._sqlx_migrations",
         "inventory.connection_credentials",
         "inventory.enumeration_progress",
+        "agentgw.enrollment_tokens",
+        "agentgw.authority",
         "river.river_job",
         "river.river_migration",
         "armoury._ag_label_vertex",
@@ -215,6 +224,87 @@ async fn no_credential_reaches_ledger_or_history(superuser: PgPool) -> TestResul
     assert_eq!(
         evidence_holding(&mut sql, &planted).await?,
         [LEDGER, CONNECTIONS_HISTORY]
+    );
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
+async fn no_cluster_secret_reaches_ledger_or_history(superuser: PgPool) -> TestResult {
+    let plane = Plane::start(&superuser, "clustersecrets", &[]).await?;
+    let (server, admin) = (&plane.server, &plane.admin);
+
+    // Every event of a cluster: created, enrolled, renewed, a second token, enrolled again, revoked.
+    let created = server.create_cluster(admin, "prod-eu-west")?;
+    let agent = plane.enrol(&created).await?;
+    let csr = AgentKey::generate()?.csr()?;
+    let renewal = plane.port.renew(&agent.trust, agent.identity(), &csr);
+    renewal.await?.identity()?;
+    let second = server.new_token(admin, &created.id)?;
+    plane.enrol(&second).await?;
+    let unused = server.new_token(admin, &created.id)?;
+    let response = server.revoke_cluster(admin, &created.id)?;
+    assert_eq!(response.status, 200, "{}", response.body);
+
+    let mut sql = plane.store.sql().await?;
+    let history = names(
+        &mut sql,
+        "SELECT name FROM tables WHERE relkind = 'p' AND name = 'agentgw.clusters_history'",
+    )
+    .await?;
+    assert_eq!(history, [CLUSTERS_HISTORY], "the search reads it");
+    let entries: Vec<String> = query_scalar("SELECT entry_type FROM evidence.ledger ORDER BY seq")
+        .fetch_all(&mut sql)
+        .await?;
+    for entry_type in [
+        "cluster.enrollment_created",
+        "cluster.enrolled",
+        "cluster.certificate_renewed",
+        "cluster.revoked",
+    ] {
+        assert!(
+            entries.iter().any(|entry| entry == entry_type),
+            "{entry_type} in {entries:?}"
+        );
+    }
+    // A used token and an unused one: neither the random part nor its hash is evidence.
+    let mut secrets = Vec::new();
+    for token in [&created.token, &second.token, &unused.token] {
+        secrets.extend([
+            token.random_text.clone(),
+            hex::encode(&token.random),
+            token.hash(),
+        ]);
+    }
+    for secret in &secrets {
+        assert_eq!(
+            evidence_holding(&mut sql, secret).await?,
+            Vec::<String>::new(),
+            "a token or its hash is in the ledger or in history"
+        );
+    }
+    let shown: Vec<&str> = secrets.iter().map(String::as_str).collect();
+    assert_log_holds_none(server, &shown, "tokens and their hashes");
+
+    // Control: the search finds a value that a cluster row and an entry do hold.
+    let planted = secret();
+    let mut app = plane.store.database.application().await?;
+    query("UPDATE agentgw.clusters SET name = $1 WHERE id = $2::uuid")
+        .bind(&planted)
+        .bind(&created.id)
+        .execute(&mut app)
+        .await?;
+    query("UPDATE agentgw.clusters SET name = 'renamed' WHERE id = $1::uuid")
+        .bind(&created.id)
+        .execute(&mut app)
+        .await?;
+    append(
+        &mut app,
+        &Entry::fact("cluster:2", json!({ "token": planted })),
+    )
+    .await?;
+    assert_eq!(
+        evidence_holding(&mut sql, &planted).await?,
+        [CLUSTERS_HISTORY, LEDGER]
     );
     Ok(())
 }

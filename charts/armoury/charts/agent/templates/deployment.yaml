@@ -1,4 +1,4 @@
-{{- /* The cluster agent Deployment. */ -}}
+{{- /* The cluster agent Deployment: it dials the control plane's agent port and keeps its identity in one Secret. */ -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -24,6 +24,18 @@ spec:
         - name: agent
           image: {{ include "agent.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: ARMOURY_CONTROL_PLANE_ADDRESS
+              value: {{ .Values.controlPlane.address | quote }}
+            - name: ARMOURY_IDENTITY_SECRET
+              value: {{ include "agent.identitySecret" . | quote }}
+            {{- if .Values.enrollment.token }}
+            - name: ARMOURY_ENROLLMENT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "agent.enrollmentSecret" . }}
+                  key: token
+            {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

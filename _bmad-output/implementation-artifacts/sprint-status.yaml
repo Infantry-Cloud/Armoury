@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-06-2026 00:18
-last_updated: 12-08-2026 16:03
+last_updated: 12-08-2026 16:45
 project: Armoury
 project_key: NOKEY
 tracking_system: file-system
@@ -63,8 +63,8 @@ development_status:
   2-13-prove-the-scale-anchor-initial-evaluation-load-test: done
   epic-2-retrospective: optional
 
-  epic-3: backlog
-  3-1-agent-enrollment-and-mtls-identity: ready-for-dev
+  epic-3: in-progress
+  3-1-agent-enrollment-and-mtls-identity: in-progress
   3-2-read-only-agent-reports-running-workloads: backlog
   3-3-reconnect-by-stateless-re-derive-without-storms: backlog
   3-4-https-long-poll-fallback-for-locked-down-networks: backlog

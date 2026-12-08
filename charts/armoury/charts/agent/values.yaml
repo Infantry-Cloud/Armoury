@@ -10,3 +10,14 @@ resources:
     memory: 64Mi
   limits:
     memory: 256Mi
+
+# The control plane's agent port (`control-plane.agentPort`), as `host:port`, for example
+# `agents.armoury.example:8443`. Empty: the agent starts and waits, with one log line.
+controlPlane:
+  address: ""
+
+# The single-use enrollment token from Settings → Connections (an admin creates it; valid 1 hour).
+# It goes into a Secret that only the agent reads. After enrolment the agent keeps its key and
+# certificate in its identity Secret, so the token is no longer needed.
+enrollment:
+  token: ""

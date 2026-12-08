@@ -24,3 +24,13 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{- end -}}
 {{- $ref -}}
 {{- end -}}
+
+{{/* The one Secret that the agent writes: its key, its certificate and the CA. */}}
+{{- define "agent.identitySecret" -}}
+{{- printf "%s-agent-identity" .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{/* The Secret with the enrollment token; rendered only when a token is set. */}}
+{{- define "agent.enrollmentSecret" -}}
+{{- printf "%s-agent-enrollment" .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}

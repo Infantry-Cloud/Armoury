@@ -1,0 +1,114 @@
+// Story 3.1 chart render tests: the agent's address and enrollment token, its one Secret right, and the agent listener settings of the control plane.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { CHART, REPO, agent, armouryContainer, controlPlane, environment, migrationJob, ofKind, only, podSpec, render, secretNames } from './chart-render.mjs';
+
+const ADDRESS = 'agents.armoury.example:8443';
+// The form of a real token; the value is a probe.
+const TOKEN = `armoury-enroll-v1.${'A'.repeat(43)}.${'B'.repeat(42)}A`;
+const ENROLLING = ['--set', `agent.controlPlane.address=${ADDRESS}`, '--set', `agent.enrollment.token=${TOKEN}`];
+const agentContainer = (docs) => only(podSpec(agent(docs)).containers, 'agent container');
+const secretValues = (secret) => [...Object.values(secret.stringData ?? {}), ...Object.values(secret.data ?? {}).map((value) => Buffer.from(value, 'base64').toString())];
+const namesSecrets = (rule) => (rule.resources ?? []).some((resource) => resource === 'secrets' || resource === '*');
+
+test('agent gets the control-plane address as a value and the token from a Secret', () => {
+	const { docs } = render(...ENROLLING);
+	const env = [...environment(docs, agentContainer(docs))];
+
+	const [name] = only(
+		env.filter(([, value]) => value === ADDRESS),
+		'agent variable with the control-plane address'
+	);
+	assert.match(name, /^ARMOURY_/);
+
+	const holder = only(
+		ofKind(docs, 'Secret').filter((secret) => secretValues(secret).includes(TOKEN)),
+		'Secret with the enrollment token'
+	);
+	only(
+		env.filter(([, value]) => value === `secret:${holder.metadata.name}`),
+		'agent variable from the token Secret'
+	);
+	// The token is in that Secret only: not in the Pod template, a ConfigMap or an annotation.
+	const others = docs.filter((doc) => doc !== holder).filter((doc) => JSON.stringify(doc).includes(TOKEN));
+	assert.deepEqual(
+		others.map((doc) => `${doc.kind}/${doc.metadata.name}`),
+		[]
+	);
+	// The control plane never reads the agent's token.
+	for (const workload of [controlPlane(docs), migrationJob(docs)]) {
+		assert.ok(!secretNames(podSpec(workload)).has(holder.metadata.name), `${workload.kind} ${workload.metadata.name} reads no enrollment token`);
+	}
+});
+
+test('agent may write one Secret of its own, in its namespace only', () => {
+	const { docs } = render();
+	const spec = podSpec(agent(docs));
+	const bound = (binding) => (binding.subjects ?? []).some((subject) => subject.kind === 'ServiceAccount' && subject.name === spec.serviceAccountName);
+
+	const binding = only(ofKind(docs, 'RoleBinding').filter(bound), 'RoleBinding of the agent ServiceAccount');
+	assert.equal(binding.roleRef.kind, 'Role', 'a namespaced Role, not a ClusterRole');
+	const role = only(
+		ofKind(docs, 'Role').filter((doc) => doc.metadata.name === binding.roleRef.name),
+		'Role of the agent'
+	);
+	assert.ok(role.rules.length > 0, 'the Role has rules');
+	const verbs = new Set();
+	const named = new Set();
+	for (const rule of role.rules) {
+		assert.deepEqual(rule.apiGroups, [''], 'core API group only');
+		assert.deepEqual(rule.resources, ['secrets'], 'Secrets only');
+		for (const verb of rule.verbs) verbs.add(verb);
+		// `create` cannot name its object; every other verb names the one identity Secret.
+		if (rule.verbs.some((verb) => verb !== 'create')) {
+			assert.equal(rule.resourceNames?.length, 1, `rule ${JSON.stringify(rule)} names one Secret`);
+			named.add(rule.resourceNames[0]);
+		}
+	}
+	assert.deepEqual([...verbs].filter((verb) => !['get', 'create', 'update', 'patch'].includes(verb)), [], 'no list, watch or delete');
+	assert.ok(verbs.has('get') && (verbs.has('update') || verbs.has('patch')), 'the agent reads and writes its identity');
+	const identity = only([...named], 'identity Secret name');
+	// With both in one namespace, the agent must not reach the master key or a database password.
+	for (const workload of [controlPlane(docs), migrationJob(docs)]) {
+		assert.ok(!secretNames(podSpec(workload)).has(identity), `${identity} is not a Secret of ${workload.kind} ${workload.metadata.name}`);
+	}
+
+	// No cluster-wide right on Secrets, in any render: Story 3.2 adds a ClusterRole for pods and their owners.
+	for (const args of [[], ENROLLING]) {
+		const clusterWide = ofKind(render(...args).docs, 'ClusterRole').filter((doc) => (doc.rules ?? []).some(namesSecrets));
+		assert.deepEqual(
+			clusterWide.map((doc) => doc.metadata.name),
+			[],
+			'no ClusterRole names Secrets'
+		);
+	}
+	assert.equal(agentContainer(docs).securityContext.readOnlyRootFilesystem, true, 'the identity is in the Secret, not on disk');
+});
+
+test('control plane gets the agent listener address and the lifetimes', () => {
+	const settings = (...args) => {
+		const { docs } = render(...args);
+		const env = environment(docs, armouryContainer(controlPlane(docs)));
+		return ['ARMOURY_AGENT_LISTEN_ADDR', 'ARMOURY_AGENT_CERTIFICATE_LIFETIME', 'ARMOURY_AGENT_TOKEN_LIFETIME'].map((name) => env.get(name));
+	};
+	// 30 days and 1 hour are the defaults (architecture, Agent enrollment and identity).
+	assert.deepEqual(settings(), ['0.0.0.0:8443', '720h', '1h']);
+	const changed = ['control-plane.agentPort.port=9443', 'control-plane.agentPort.certificateLifetime=24h', 'control-plane.agentPort.tokenLifetime=15m'].flatMap((value) => ['--set', value]);
+	assert.deepEqual(settings(...changed), ['0.0.0.0:9443', '24h', '15m']);
+});
+
+test('README documents the agent values, the one Secret and TLS inspection', () => {
+	const readme = readFileSync(join(REPO, CHART, 'README.md'), 'utf8');
+	for (const words of [
+		'agent.controlPlane.address',
+		'agent.enrollment.token',
+		'control-plane.agentPort.certificateLifetime',
+		'control-plane.agentPort.tokenLifetime',
+		'read-only on your workloads; it writes one Secret of its own',
+		'TLS inspection'
+	]) {
+		assert.ok(readme.includes(words), `the README names ${words}`);
+	}
+});

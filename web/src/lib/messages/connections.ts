@@ -47,6 +47,41 @@ export const connections = {
 	connectRegistry: 'Connect a registry'
 } as const;
 
+/** Settings → Connections, the cluster agents (Story 3.1). */
+export const clusters = {
+	title: 'Cluster agents',
+	summary:
+		'Each cluster’s agent enrols one time with a single-use token, then connects on its own. It is read-only on your workloads; it writes one Secret of its own.',
+	readOnly: 'Read only. An admin adds clusters, issues their tokens and revokes them.',
+	none: 'No cluster is added yet.',
+	add: 'Add a cluster',
+	name: 'Cluster name',
+	nameHint: 'For example prod-eu-west. Each cluster has its own name.',
+	save: 'Add',
+	cancel: 'Cancel',
+	newToken: 'New token',
+	revoke: 'Revoke',
+	confirmRevoke:
+		'Revoke this cluster? Its agent is refused at once. The cluster and its data stay, and a new token enrols it again.',
+	keep: 'Keep it',
+	tokenTitle: 'Enrolment token',
+	tokenOnce: 'Shown one time: copy it now. Armoury keeps only its hash.',
+	tokenHint: 'Give it to the agent as the Helm value agent.enrollment.token.',
+	copyToken: 'Copy the enrolment token'
+} as const;
+
+export const CLUSTER_STATES: Record<Schemas['ClusterState'], string> = {
+	pending: 'Waiting for its agent to enrol',
+	enrolled: 'Enrolled',
+	revoked: 'Revoked'
+};
+
+/** A revoked cluster's state with its revocation time. */
+export const revokedAt = (when: string): string => `Revoked ${when}`;
+
+/** Under the token: until when it works. */
+export const tokenValidUntil = (when: string): string => `Valid until ${when}, for one enrolment.`;
+
 export const CONNECTION_STATUSES: Record<Schemas['ConnectionStatus'], string> = {
 	pending: 'Waiting for its first check',
 	ok: 'Connected',

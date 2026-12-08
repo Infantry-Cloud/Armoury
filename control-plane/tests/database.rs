@@ -2,7 +2,10 @@
 
 mod blackbox;
 
+mod agent_enrollment;
+mod agent_gateway;
 mod backlog;
+mod clusters;
 mod connections;
 mod enumeration;
 mod enumeration_failures;

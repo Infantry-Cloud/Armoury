@@ -11,6 +11,10 @@ service:
 # The separate port where cluster agents connect (mTLS, ended by the control plane itself).
 agentPort:
   port: 8443
+  # Lifetime of an agent's client certificate (`1h` to `2160h`); the agent renews at half of it.
+  certificateLifetime: 720h
+  # Lifetime of a single-use enrollment token (above `0s`, at most `24h`).
+  tokenLifetime: 1h
   service:
     # LoadBalancer or NodePort; ClusterIP when the Ingress below is enabled.
     type: LoadBalancer

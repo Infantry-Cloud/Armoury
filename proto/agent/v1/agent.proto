@@ -1,7 +1,52 @@
-// Agent to control-plane protocol (FR3/FR4). The gRPC service arrives in Epic 3.
+// Agent to control-plane protocol (FR3/FR4). Enrol and renew are HTTPS POST bodies on the agent
+// port (Story 3.1); the gRPC service arrives with Story 3.2.
 syntax = "proto3";
 
 package armoury.agent.v1;
+
+// Body of `POST /agent/v1/enroll`, the one call without a client certificate.
+message EnrollRequest {
+  // `armoury-enroll-v1.<random>.<CA fingerprint>`; single use.
+  string token = 1;
+  // PKCS #10 request for the agent's own key; only its public key is used.
+  bytes csr_der = 2;
+}
+
+// Body of `POST /agent/v1/renew`, over a connection with the current client certificate.
+message RenewRequest {
+  // PKCS #10 request for a new key of the agent.
+  bytes csr_der = 1;
+}
+
+// The answer (200) to enrol and renew.
+message IdentityResponse {
+  // The client certificate: `urn:armoury:cluster:<uuid>:<generation>`, client authentication only.
+  bytes certificate_der = 1;
+  // The CA certificate that signs the client and server certificates.
+  bytes ca_der = 2;
+  // The end of the certificate's validity, in Unix seconds.
+  int64 not_after = 3;
+}
+
+// Why an enrol or renew gave no certificate.
+enum IdentityErrorCode {
+  IDENTITY_ERROR_CODE_UNSPECIFIED = 0;
+  // Unknown or malformed: one code for both, so a caller learns nothing.
+  IDENTITY_ERROR_CODE_TOKEN_INVALID = 1;
+  IDENTITY_ERROR_CODE_TOKEN_USED = 2;
+  IDENTITY_ERROR_CODE_TOKEN_EXPIRED = 3;
+  // A call other than enrol without a client certificate.
+  IDENTITY_ERROR_CODE_CERTIFICATE_REQUIRED = 4;
+  // The cluster is revoked, or the certificate is of an earlier generation.
+  IDENTITY_ERROR_CODE_CERTIFICATE_REFUSED = 5;
+  // The body or its CSR does not parse, or the CSR signature does not verify.
+  IDENTITY_ERROR_CODE_REQUEST_INVALID = 6;
+}
+
+// The body of every answer other than 200.
+message IdentityError {
+  IdentityErrorCode code = 1;
+}
 
 // A liveness report from one cluster agent.
 message Heartbeat {

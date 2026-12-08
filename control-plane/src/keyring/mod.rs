@@ -11,6 +11,29 @@ use uuid::Uuid;
 const MIN_SECRET_CHARS: usize = 32;
 const DATA_KEY_BYTES: usize = 32;
 
+/// A table of sealed values: its select (`$1` the previous key ID) and its update (`$1` the record).
+struct SealedTable {
+    name: &'static str,
+    select: &'static str,
+    update: &'static str,
+}
+
+/// Every sealed value that a rotation re-wraps: connection credentials and the agent CA key.
+const SEALED_TABLES: [SealedTable; 2] = [
+    SealedTable {
+        name: "inventory.connection_credentials",
+        select: "SELECT connection_id, wrapped_key, ciphertext FROM inventory.connection_credentials \
+                 WHERE key_id = $1 FOR UPDATE",
+        update: "UPDATE inventory.connection_credentials SET key_id = $2, wrapped_key = $3 \
+                 WHERE connection_id = $1",
+    },
+    SealedTable {
+        name: "agentgw.authority",
+        select: "SELECT id, wrapped_key, ciphertext FROM agentgw.authority WHERE key_id = $1 FOR UPDATE",
+        update: "UPDATE agentgw.authority SET key_id = $2, wrapped_key = $3 WHERE id = $1",
+    },
+];
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("{0} is not set; the chart reads it from the master key Secret")]
@@ -148,35 +171,31 @@ impl MasterKeys {
             return Ok(0);
         };
         let mut transaction = pool.begin().await?;
-        let rows: Vec<(Uuid, Vec<u8>, Vec<u8>)> = sqlx::query_as(
-            "SELECT connection_id, wrapped_key, ciphertext FROM inventory.connection_credentials \
-             WHERE key_id = $1 FOR UPDATE",
-        )
-        .bind(&previous.id)
-        .fetch_all(&mut *transaction)
-        .await?;
         let mut rewrapped = 0;
-        for (id, wrapped_key, ciphertext) in rows {
-            let sealed = Sealed {
-                key_id: previous.id.clone(),
-                wrapped_key,
-                ciphertext,
-            };
-            // A damaged row stays as it is and reports `credentials_unreadable`; the others still move.
-            let Ok(Some(moved)) = self.rewrap(id, &sealed) else {
-                tracing::warn!(connection_id = %id, "a credential does not open with the previous master key");
-                continue;
-            };
-            sqlx::query(
-                "UPDATE inventory.connection_credentials SET key_id = $2, wrapped_key = $3 \
-                 WHERE connection_id = $1",
-            )
-            .bind(id)
-            .bind(&moved.key_id)
-            .bind(&moved.wrapped_key)
-            .execute(&mut *transaction)
-            .await?;
-            rewrapped += 1;
+        for table in SEALED_TABLES {
+            let rows: Vec<(Uuid, Vec<u8>, Vec<u8>)> = sqlx::query_as(table.select)
+                .bind(&previous.id)
+                .fetch_all(&mut *transaction)
+                .await?;
+            for (id, wrapped_key, ciphertext) in rows {
+                let sealed = Sealed {
+                    key_id: previous.id.clone(),
+                    wrapped_key,
+                    ciphertext,
+                };
+                // A damaged row stays as it is and reports its own error; the others still move.
+                let Ok(Some(moved)) = self.rewrap(id, &sealed) else {
+                    tracing::warn!(record = %id, table = table.name, "a sealed value does not open with the previous master key");
+                    continue;
+                };
+                sqlx::query(table.update)
+                    .bind(id)
+                    .bind(&moved.key_id)
+                    .bind(&moved.wrapped_key)
+                    .execute(&mut *transaction)
+                    .await?;
+                rewrapped += 1;
+            }
         }
         transaction.commit().await?;
         Ok(rewrapped)

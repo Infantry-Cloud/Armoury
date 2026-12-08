@@ -1,5 +1,6 @@
 pub mod artifacts;
 pub mod auth;
+pub mod clusters;
 pub mod connections;
 pub mod evidence;
 pub mod findings;

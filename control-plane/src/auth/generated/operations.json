@@ -232,5 +232,41 @@
     "public": false,
     "role_setting": null,
     "ci_token": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/clusters",
+    "operation_id": "listClusters",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/clusters",
+    "operation_id": "createCluster",
+    "role": "admin",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/clusters/{id}/enrollments",
+    "operation_id": "createClusterEnrollment",
+    "role": "admin",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/clusters/{id}/revocations",
+    "operation_id": "revokeCluster",
+    "role": "admin",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
   }
 ]

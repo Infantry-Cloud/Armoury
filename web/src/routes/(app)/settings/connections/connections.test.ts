@@ -131,10 +131,12 @@ test('analysts and auditors see no add, edit or delete control', () => {
 		expect(controls({ username: 'ada', role })).toEqual([]);
 		expect(canManage(role)).toBe(false);
 	}
+	// Story 3.1: the cluster section adds its own control (clusters.test.ts covers its rows).
 	expect(controls({ username: 'ada', role: 'admin' })).toEqual([
 		'Add a connection',
 		'Edit',
-		'Delete'
+		'Delete',
+		'Add a cluster'
 	]);
 });
 

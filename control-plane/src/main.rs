@@ -1,5 +1,6 @@
 //! Control-plane entrypoint: wiring only (configuration, logging and the commands).
 
+mod agentgw;
 mod auth;
 mod blob;
 mod evidence;
@@ -114,6 +115,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         .unwrap_or_else(|_| DEFAULT_LISTEN_ADDR.to_owned())
         .parse()
         .context("ARMOURY_LISTEN_ADDR")?;
+    let agent_port = agentgw::Config::from_env().context("agent port settings")?;
     let web_root = std::env::var_os("ARMOURY_WEB_ROOT")
         .map_or_else(|| PathBuf::from(DEFAULT_WEB_ROOT), PathBuf::from);
     let auth_config =
@@ -136,6 +138,12 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     let keys = keyring::MasterKeys::from_env().context("master key (ARMOURY_MASTER_KEY)")?;
     tracing::info!(master_key = ?keys, "master key loaded");
     tokio::spawn(rewrap_previous_key(keys.clone(), pool.clone()));
+    let agents = agentgw::Gateway::new(pool.clone(), keys.clone(), agent_port);
+    let agent_listener = agentgw::AgentPort::bind(&agents)
+        .await
+        .with_context(|| format!("binding the agent port {}", agent_port.listen))?;
+    tracing::info!(addr = ?agent_listener.local_addr().ok(), "agent port listening");
+    tokio::spawn(agent_listener.serve(agents.clone()));
     let inventory = inventory::Inventory::new(
         inventory::Store::new(pool.clone()),
         keys,
@@ -218,6 +226,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         issues: posture::Issues::new(pool.clone()),
         software: inventory::Software::new(pool.clone(), queue.clone(), feeds, reenumerate),
         storage: health::Storage::new(pool, capacity, storage.warn_percent),
+        agents,
         inventory,
         queue,
     };
