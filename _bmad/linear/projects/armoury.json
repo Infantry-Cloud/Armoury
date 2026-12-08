@@ -2445,7 +2445,7 @@
         "story:2:2.12"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "986ef1ab-6743-487b-9eef-bf22373f56d9",
@@ -12772,6 +12772,158 @@
         "record": "_bmad-output/implementation-artifacts/spec-2-12-prove-minute-29-scripted-install-to-posture-run.md#closure-2026-12-08",
         "lifecycle": "_bmad/custom/story-lifecycle.md"
       }
+    },
+    {
+      "key": "task:story:2:2.13:t1",
+      "kind": "task",
+      "title": "Task T1: tool spawn and run times on the SBOM and scan log lines",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-13-prove-the-scale-anchor-initial-evaluation-load-test.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:2:2.13",
+      "after": [],
+      "done_when": "Story 2.13 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:2",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:2:2.13:t2",
+      "kind": "task",
+      "title": "Task T2: the scale-anchor fleet registry fixture",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-13-prove-the-scale-anchor-initial-evaluation-load-test.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:2:2.13",
+      "after": [],
+      "done_when": "Story 2.13 AC-1, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:2",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:2:2.13:t3",
+      "kind": "task",
+      "title": "Task T3: the measurement functions (percentiles, projection, estimate, tool costs, R11)",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-13-prove-the-scale-anchor-initial-evaluation-load-test.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:2:2.13",
+      "after": [],
+      "done_when": "Story 2.13 AC-1, AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:2",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:2:2.13:t4",
+      "kind": "task",
+      "title": "Task T4: the in-cluster load driver",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-13-prove-the-scale-anchor-initial-evaluation-load-test.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:2:2.13",
+      "after": [],
+      "done_when": "Story 2.13 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:2",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:2:2.13:t5",
+      "kind": "task",
+      "title": "Task T5: the perf:scale-anchor mise task",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-13-prove-the-scale-anchor-initial-evaluation-load-test.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:2:2.13",
+      "after": [],
+      "done_when": "Story 2.13 AC-1, AC-2, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:2",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:2:2.13:t6",
+      "kind": "task",
+      "title": "Task T6: task and measurement tests and the cluster-context case",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-13-prove-the-scale-anchor-initial-evaluation-load-test.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:2:2.13",
+      "after": [],
+      "done_when": "Story 2.13 AC-1, AC-2, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:2",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:2:2.13:t7",
+      "kind": "task",
+      "title": "Task T7: the performance record and the AGENTS.md layout line",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-13-prove-the-scale-anchor-initial-evaluation-load-test.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:2:2.13",
+      "after": [],
+      "done_when": "Story 2.13 AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:2",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:2:2.13:t8",
+      "kind": "task",
+      "title": "Task T8: smoke run, full run, committed rows and blocking findings",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-2-13-prove-the-scale-anchor-initial-evaluation-load-test.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:2:2.13",
+      "after": [],
+      "done_when": "Story 2.13 AC-1, AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:2",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     }
   ],
   "workspace": {

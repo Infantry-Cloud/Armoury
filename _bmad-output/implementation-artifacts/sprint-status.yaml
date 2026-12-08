@@ -60,7 +60,7 @@ development_status:
   2-10-home-needs-attention-and-open-issues-by-severity: done
   2-11-software-list-and-software-detail: done
   2-12-prove-minute-29-scripted-install-to-posture-run: done
-  2-13-prove-the-scale-anchor-initial-evaluation-load-test: backlog
+  2-13-prove-the-scale-anchor-initial-evaluation-load-test: in-progress
   epic-2-retrospective: optional
 
   epic-3: backlog
