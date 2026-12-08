@@ -114,7 +114,7 @@ From `architecture.md` (revised 2026-11-01, Rust backend; amended 2026-11-05 by 
 
 - ARCH8: Agent transport is agent-initiated outbound mTLS gRPC streaming over `proto/agent/v1` (HTTPS long-poll fallback where proxies block gRPC); no inbound connections to prod clusters (R4). The agent uses its own control-plane port (gRPC and long-poll on one port); the control plane ends mTLS itself with `rustls`; the chart exposes the port as `LoadBalancer`/`NodePort` or ingress TLS passthrough — an ingress that ends TLS is not supported for this port.
 - ARCH9: Agent recovery is stateless re-derive — relist from the K8s API on reconnect and let the control plane reconcile, with jittered reconnect and a bounded reconciliation rate (R3).
-- ARCH10: **Open gap:** agent enrollment and identity bootstrap — how the one-line agent `helm install` obtains its mTLS identity, control-plane address and enrollment token. On the UJ-1 30-minute critical path; must be defined before the agent slice.
+- ARCH10: **Agent enrollment and identity bootstrap** (decided by Daniel, 2026-12-08, Story 3.1; `architecture.md`, Authentication & Security → Agent enrollment and identity). A built-in CA, sealed in the database; a single-use token that carries the CA fingerprint; the agent makes its own key and gets a client certificate for its cluster (30 days by default), kept in one Secret of its own; renewal at half the lifetime; a revocation or a new enrollment ends every earlier certificate. Was an open gap until then.
 - ARCH11: Running digests unmatched to any connected source are surfaced as a first-class coverage row (R7).
 
 **API & security**

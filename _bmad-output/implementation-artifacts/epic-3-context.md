@@ -32,7 +32,7 @@ The SecOps engineer installs a cluster agent with a second one-line `helm instal
 
 ## Technical Decisions
 
-- **Enrollment is an open architecture gap.** Token format and lifetime, identity issuance, rotation and revocation are not decided. Story 3.1 records the design as an architecture amendment, and the user approves it before implementation. Already fixed: a single-use, time-limited token, stored only as a hash; the agent generates its own key and gets a short-lived client certificate bound to the cluster identity.
+- **Enrollment (decided 2026-12-08):** the control plane has a built-in CA, sealed in the database. The token is single use, valid for 1 hour, stored only as a hash, and carries the CA fingerprint, so the agent checks the server first. The agent makes its own key and gets a client certificate that names its cluster and a generation (30 days by default; renewal at half the lifetime). It keeps its identity in one Secret in its own namespace. A revocation or a new enrollment raises the generation and ends every earlier certificate. Enrol and renew are HTTPS `POST` calls with protobuf bodies, not gRPC. A proxy that opens TLS must exempt the agent port.
 - **Transport:** agent-initiated mTLS gRPC streaming of deltas, with an HTTPS long-poll fallback on the same identity that delivers the same deltas and snapshots. Both use the control plane's separate agent port. The control plane ends TLS itself with `rustls`, so it reads the client certificate; an ingress that ends TLS is not supported for this port. Enrollment is the only call without a client certificate. A revoked or invalid certificate is refused.
 - **Agent:** `kube` with `kube-runtime` reflectors, no CRDs, split into `watch` (cluster reads) and `report` (outbound client). It holds no buffer, and its image carries no scanner tools. `proto/agent/v1` is its only contract with the control plane.
 - **Recovery model:** stateless re-derive. On reconnect the agent relists from the Kubernetes API and sends a full snapshot. The control plane reconciles it against stored state: it adds, updates and ends running records. Reconnects are jittered, and the control plane bounds the reconciliation rate.
@@ -50,7 +50,7 @@ The SecOps engineer installs a cluster agent with a second one-line `helm instal
 
 ## Cross-Story Dependencies
 
-- **Order:** 3.1 comes first; no agent code starts before its design is approved. 3.3 and 3.4 build on the 3.2 reporting stream. 3.6 needs the cluster states from 3.3 and the links from 3.5.
+- **Order:** 3.1 comes first; its design is approved. 3.3 and 3.4 build on the 3.2 reporting stream. 3.6 needs the cluster states from 3.3 and the links from 3.5.
 - **From earlier epics:** the chart already has the agent port and its Service; the listener arrives in 3.1. 3.5 replaces the Software "No cluster agent connected" placeholder and the unsplit list. 3.6 extends the posture response and the minute-29 script.
 - **Deferred work (DW-107, owned by 3.2):** the empty Home has no connect-a-registry one-liner, because a registry cannot yet be connected without a browser session.
 - **Later epics:** Epic 6 projects the running links into the graph and reports unmatched digests and disconnected clusters in Exposure. Epic 8 adds agent-health metrics.

@@ -2550,7 +2550,7 @@
       "parent_key": "epic:3",
       "after": [],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "ready-for-dev",
       "publication": "published",
       "remote": {
         "id": "547bee9d-a1be-4876-9b42-9ee75e775d9c",
@@ -13707,6 +13707,234 @@
           "publication": "pending"
         }
       ],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.1:t1",
+      "kind": "task",
+      "title": "Task T1: record the enrollment design in the architecture",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-1-agent-enrollment-and-mtls-identity.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:3:3.1",
+      "after": [],
+      "done_when": "Story 3.1 AC-1 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "done",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.1:t2",
+      "kind": "task",
+      "title": "Task T2: enrol and renew messages in the agent protocol",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-1-agent-enrollment-and-mtls-identity.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:3:3.1",
+      "after": [],
+      "done_when": "Story 3.1 AC-4 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.1:t3",
+      "kind": "task",
+      "title": "Task T3: clusters, tokens and the authority in the database",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-1-agent-enrollment-and-mtls-identity.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:3:3.1",
+      "after": [],
+      "done_when": "Story 3.1 AC-3, AC-4, AC-5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.1:t4",
+      "kind": "task",
+      "title": "Task T4: the authority, tokens and certificate issue",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-1-agent-enrollment-and-mtls-identity.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:3:3.1",
+      "after": [],
+      "done_when": "Story 3.1 AC-3, AC-4, AC-5, AC-6 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.1:t5",
+      "kind": "task",
+      "title": "Task T5: the TLS listener, enrol, renew and the revocation check",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-1-agent-enrollment-and-mtls-identity.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:3:3.1",
+      "after": [],
+      "done_when": "Story 3.1 AC-2, AC-4, AC-5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.1:t6",
+      "kind": "task",
+      "title": "Task T6: re-wrap the authority key at a master-key rotation",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-1-agent-enrollment-and-mtls-identity.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:3:3.1",
+      "after": [],
+      "done_when": "Story 3.1 AC-3 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.1:t7",
+      "kind": "task",
+      "title": "Task T7: cluster operations in the REST API",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-1-agent-enrollment-and-mtls-identity.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:3:3.1",
+      "after": [],
+      "done_when": "Story 3.1 AC-3, AC-5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.1:t8",
+      "kind": "task",
+      "title": "Task T8: the agent's identity: enrol, store and renew",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-1-agent-enrollment-and-mtls-identity.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:3:3.1",
+      "after": [],
+      "done_when": "Story 3.1 AC-4 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.1:t9",
+      "kind": "task",
+      "title": "Task T9: chart values and the identity Secret right",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-1-agent-enrollment-and-mtls-identity.md",
+        "id": "task-t9"
+      },
+      "parent_key": "story:3:3.1",
+      "after": [],
+      "done_when": "Story 3.1 AC-4 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.1:t10",
+      "kind": "task",
+      "title": "Task T10: clusters in Settings → Connections",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-1-agent-enrollment-and-mtls-identity.md",
+        "id": "task-t10"
+      },
+      "parent_key": "story:3:3.1",
+      "after": [],
+      "done_when": "Story 3.1 AC-3, AC-5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.1:t11",
+      "kind": "task",
+      "title": "Task T11: served, unit and chart tests",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-1-agent-enrollment-and-mtls-identity.md",
+        "id": "task-t11"
+      },
+      "parent_key": "story:3:3.1",
+      "after": [],
+      "done_when": "Story 3.1 AC-2 to AC-6 delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.1:t12",
+      "kind": "task",
+      "title": "Task T12: documents and ledger entries",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-1-agent-enrollment-and-mtls-identity.md",
+        "id": "task-t12"
+      },
+      "parent_key": "story:3:3.1",
+      "after": [],
+      "done_when": "Story 3.1 documents delivered under story-lifecycle.md (ATDD, Build review, Code Review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
       "publication_note": "2026-12-08: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     }
   ],

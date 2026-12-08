@@ -242,6 +242,23 @@ PostgreSQL 18 (with AGE 1.8; bundled image `apache/age:release_PG18_1.8.0`, pinn
 
 OIDC (`openidconnect` crate) declaratively configured; bootstrap admin for first sign-in / IdP outage. Cookie-session SPA auth. RBAC middleware for the three roles. Connection credentials encrypted at rest. All release artifacts cosign-signed and SLSA-attested.
 
+#### Agent enrollment and identity (ARCH10, decided 2026-12-08, Story 3.1)
+
+Daniel chose the options on 2026-12-08 (Story 3.1 plan): a built-in certificate authority (CA), one Secret for the agent's identity, a 30-day certificate by default, and enrollment again for the same cluster.
+
+1. **Trust anchor.** The control plane makes its own CA (ECDSA P-256) one time at first start, under an advisory lock. The CA private key is sealed under the master key (Secrets at rest) and kept in the database, in a table marked "not evidence"; a master-key rotation re-wraps it. A database restore keeps the agents' trust, and the control plane needs no right to write Secrets. `ponytail:` no CA rotation; upgrade path a second CA row with an overlap period.
+2. **Server certificate.** The CA issues the certificate of the agent port for one fixed name, in memory, at start and again before it expires. The agent verifies that name and the CA, not the address it connects to, so the control plane does not need to know its outside address.
+3. **Token.** `armoury-enroll-v1.<32 random bytes, base64url>.<SHA-256 of the CA public key, base64url>`. It belongs to one cluster, is valid for 1 hour by default (Helm value, at most 24 hours) and works one time: one atomic update consumes it. The database stores only the SHA-256 hash of the random part. A new token for a cluster replaces an unused one. The token is shown one time, in the response that creates it.
+4. **First contact.** The agent connects to the configured address and checks the server's chain against the fingerprint in the token before it sends the token. So no trust-on-first-use step exists and the operator runs no PKI.
+5. **Identity.** The agent makes its own key (ECDSA P-256) and sends a certificate signing request (CSR) with the token. The control plane takes only the public key from the CSR and issues a client certificate that names the cluster as `urn:armoury:cluster:<uuid>:<generation>` (URI subject alternative name, client authentication only). The default lifetime is 30 days (Helm value, 1 hour to 90 days).
+6. **Agent storage.** The agent keeps its key, its certificate and the CA certificate in one Secret in its own namespace, so a Pod restart keeps the identity. Its namespaced Role allows Secrets in that namespace only. The trust text says "read-only on your workloads; it writes one Secret of its own". The read-only rule of NFR9 for workloads is unchanged.
+7. **Rotation.** At half the lifetime the agent makes a new key and renews over mTLS, with the Story 2.2 backoff on failure. The old certificate works until it expires. When the certificate expired first, the admin issues a new token for the same cluster.
+8. **Revocation and enrollment again.** A revocation sets the revocation time and raises the cluster's generation. A new enrollment of the same cluster also raises the generation and clears the revocation; the cluster keeps its ID and history. After the TLS handshake and on each request, the listener reads the cluster row: not revoked, and the generation of the certificate. So every earlier certificate stops at once, without a revocation list.
+9. **Protocol.** Enrol (token, no client certificate) and renew (client certificate) are HTTPS `POST` calls on the agent port with `proto/agent/v1` messages as bodies. They are not gRPC, so they also work behind a proxy that blocks gRPC. The gRPC stream arrives with Story 3.2 on the same port.
+10. **Locked-down networks (R4).** The agent opens every connection. A proxy that tunnels (`CONNECT`) carries mTLS; Story 3.4 adds the proxy settings. A proxy that opens TLS (TLS inspection) cannot carry mTLS and must exempt the agent port; the chart documentation says so. A server certificate from the operator's own CA, with a CA bundle in the agent values, follows with Story 3.4 (DW-115); client certificates always come from the built-in CA, because they are Armoury's own identities.
+11. **Evidence.** `cluster.enrollment_created`, `cluster.enrolled`, `cluster.certificate_renewed` and `cluster.revoked`, each with the cluster, the certificate fingerprint, its end time and the generation. No token, token hash or key is in an entry.
+12. **Limits.** A stolen agent key works until the certificate expires (30 days by default) or until an admin revokes the cluster. A person with the master key and the database can issue agent certificates. The token is in the `helm install` command line; its 1-hour life and single use bound that risk.
+
 ### API & Communication Patterns
 
 One OpenAPI-described REST spine; UI, future MCP, and metrics are consumers. Agent↔CP over a separate mTLS gRPC/HTTPS channel (agent-initiated, outbound, streaming deltas with stateless re-derive). Standardized typed error envelope; provenance/coverage metadata accompanies every answer-bearing response (honest-degradation contract, NFR8).
@@ -560,7 +577,7 @@ inventory (SBOM via blob)
 **Important gaps (nail before the dependent slice):**
 
 1. **FR30 data-quality scoring model is undefined.** _(Still open — closed by the Story 8.1 amendment.)_ The PRD/UX deliberately left the scoring algorithm (SBOM depth, scan coverage, feed freshness, enrichment coverage, CVE record quality → score+grade) as an architecture/UX decision. Placed in `posture` but the inputs→score function and grade banding need definition before the DQ API fields and the surfaces in ux-Armoury-2026-11-06 (Software detail value and quality meter, audit report detail, printed cover page; not on Home, not in list rows). The UX grade bands are a placeholder until then (EXPERIENCE Open item 11).
-2. **Agent enrollment & identity bootstrap.** Transport (mTLS, outbound) is decided, but how the one-line `helm install` agent obtains its mTLS identity + control-plane address/enrollment token isn't specified — and it's on the UJ-1 30-minute critical path.
+2. **Agent enrollment & identity bootstrap.** _(Closed 2026-12-08: Authentication & Security → Agent enrollment and identity.)_ Transport (mTLS, outbound) is decided, but how the one-line `helm install` agent obtains its mTLS identity + control-plane address/enrollment token isn't specified — and it's on the UJ-1 30-minute critical path.
 3. **Performance validation plan** for R1/R2/R11 (NFR2/NFR5) — including measured per-SBOM Grype subprocess cost — an explicit load test at the scale anchor.
 
 **Minor gaps (specify during the relevant slice):**
@@ -580,7 +597,7 @@ inventory (SBOM via blob)
 **Requirements Analysis** — [x] context · [x] scale/complexity · [x] constraints · [x] cross-cutting concerns
 **Architectural Decisions** — [x] critical decisions w/ versions · [x] stack specified · [x] integration patterns · [x] performance addressed (validation pending)
 **Implementation Patterns** — [x] naming · [x] structure · [x] communication · [x] process
-**Project Structure** — [x] directory tree · [x] boundaries · [~] integration points mapped (agent enrollment open) · [x] requirements→structure
+**Project Structure** — [x] directory tree · [x] boundaries · [x] integration points mapped (agent enrollment decided 2026-12-08) · [x] requirements→structure
 
 ### Architecture Readiness Assessment
 
