@@ -155,7 +155,7 @@ test('each gap sentence names the count and where, and ends unknown, not absent,
 				since: '2026-12-07T10:00:00Z',
 				source: source('https://down.example:5000', 5)
 			},
-			'Armoury cannot read from down.example:5000 (last tried 2 h ago). They show what we knew when we last reached down.example:5000.'
+			'Armoury cannot read from down.example:5000 (last tried 2 h ago). They show what we knew when we last reached down.example:5000. Anything added since then is unknown, not absent.'
 		],
 		[
 			{

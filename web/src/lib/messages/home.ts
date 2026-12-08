@@ -72,7 +72,8 @@ export const home = {
 			: `Armoury cannot read from ${host}${lastTried ? ` (last tried ${lastTried})` : ''}.`,
 	/** DW-108: the unreachable gap row's heading and ending (Story 2.11 Decisions). */
 	cantBeUpdated: 'Can’t be updated right now',
-	knewWhenReached: (host: string): string => `They show what we knew when we last reached ${host}.`,
+	knewWhenReached: (host: string): string =>
+		`They show what we knew when we last reached ${host}. Anything added since then is unknown, not absent.`,
 	seeInSoftware: 'See them in Software',
 	openConnections: 'Open connection settings',
 	openSources: 'Open Sources',
