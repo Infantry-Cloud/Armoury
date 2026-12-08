@@ -122,3 +122,44 @@ async fn zips_are_hashed_once_and_410_is_not_found() {
         "/example.com/!app/@v/v1.1.0.zip"
     );
 }
+
+#[test]
+fn the_published_module_is_named_as_syft_names_a_required_module() {
+    // Syft 1.57.2 on a go.mod: `go-module`, the whole path with its capitals (Grype matches the
+    // name without regard to case, and not the proxy's `!` form), `+` of a version encoded.
+    let text = Go::published("golang.org/x/text", "v0.3.5");
+    assert_eq!(text.name, "golang.org/x/text");
+    assert_eq!(text.version, "v0.3.5");
+    assert_eq!(text.package_type, "go-module");
+    assert_eq!(text.purl, "pkg:golang/golang.org/x/text@v0.3.5");
+    for (module, version, purl) in [
+        (
+            "github.com/BurntSushi/toml",
+            "v1.0.0",
+            "pkg:golang/github.com/BurntSushi/toml@v1.0.0",
+        ),
+        (
+            "github.com/Azure/azure-sdk-for-go/sdk/azcore",
+            "v1.2.3",
+            "pkg:golang/github.com/Azure/azure-sdk-for-go/sdk/azcore@v1.2.3",
+        ),
+        (
+            "github.com/docker/docker",
+            "v20.10.7+incompatible",
+            "pkg:golang/github.com/docker/docker@v20.10.7%2Bincompatible",
+        ),
+        (
+            "example.com/a_b/c~d/E.f/g-h",
+            "v0.0.0-20210101000000-abcdefabcdef",
+            "pkg:golang/example.com/a_b/c~d/E.f/g-h@v0.0.0-20210101000000-abcdefabcdef",
+        ),
+        ("rsc.io", "v1.0.0", "pkg:golang/rsc.io@v1.0.0"),
+    ] {
+        let published = Go::published(module, version);
+        assert_eq!(published.purl, purl);
+        assert_eq!(
+            published.name, module,
+            "the name is the module path, not escaped"
+        );
+    }
+}

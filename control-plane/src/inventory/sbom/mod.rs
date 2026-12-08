@@ -1,6 +1,7 @@
 //! The SBOM job: Syft, run only here in the control plane, makes one SBOM per artifact; it is
 //! stored by digest, its packages are indexed and `sbom.generated` records it in the ledger.
 
+mod published;
 mod store;
 pub(super) mod syft;
 
@@ -23,6 +24,7 @@ use super::{
     enumerate::backoff,
 };
 use crate::tools;
+use published::supply;
 use syft::{artifact_source, parse, redact};
 
 /// The River queue of the SBOM jobs; its worker count bounds the concurrent Syft runs.
@@ -159,7 +161,8 @@ impl Generator {
         // ponytail: the whole SBOM sits in memory (a package's too), and a digest under two
         // connections runs Syft twice (DW-86); upgrade path: stream it to the store and reuse a
         // `done` SBOM of the digest.
-        let generated = parse(output.stdout)?;
+        let (sbom, supplied) = supply(output.stdout, input.published.as_ref())?;
+        let generated = parse(sbom)?;
         let packages = generated.packages.len();
         let key = self.inventory.blob.put_content(generated.bytes).await?;
         let done = store::Done {
@@ -171,7 +174,7 @@ impl Generator {
             direct_count: generated.direct_count,
         };
         store::done(pool, queue, &artifact, &done).await?;
-        tracing::info!(artifact_id = %id, key, packages, spawn_ms = tools::millis(output.spawn), run_ms = tools::millis(output.elapsed), syft = generated.syft_version, caveats = ?input.caveats, "SBOM generated");
+        tracing::info!(artifact_id = %id, key, packages, spawn_ms = tools::millis(output.spawn), run_ms = tools::millis(output.elapsed), syft = generated.syft_version, caveats = ?input.caveats, published_package = supplied.as_str(), "SBOM generated");
         Ok(WorkOutcome::Complete)
     }
 

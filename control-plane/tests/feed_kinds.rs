@@ -251,14 +251,20 @@ async fn cargo_versions_are_fetched_checked_and_scanned(superuser: PgPool) -> Te
     let saved = server.connection(&admin, &id)?;
     assert_eq!(saved["repositories"], json!(["app"]), "stored lower case");
     let mut sql = store.sql().await?;
+    // Syft lists `app` of a Cargo.lock without a purl and nothing without one: Armoury supplies it.
     let cases = [
         (
             "1.0.0",
             &locked,
             Vec::<String>::new(),
-            vec!["", "pkg:cargo/time@0.1.43"],
+            vec!["pkg:cargo/app@1.0.0", "pkg:cargo/time@0.1.43"],
         ),
-        ("0.9.0", &old, vec!["no_lock_file".to_owned()], Vec::new()),
+        (
+            "0.9.0",
+            &old,
+            vec!["no_lock_file".to_owned()],
+            vec!["pkg:cargo/app@0.9.0"],
+        ),
     ];
     for (version, digest, expected_caveats, expected_purls) in cases {
         let id = artifact_appears(&mut sql, digest).await?;
@@ -271,7 +277,7 @@ async fn cargo_versions_are_fetched_checked_and_scanned(superuser: PgPool) -> Te
         assert_eq!(caveats, expected_caveats, "{version}");
         assert_eq!(
             purls, expected_purls,
-            "{version}: an old crate without Cargo.lock is empty"
+            "{version}: the crate itself is in its SBOM once, also without Cargo.lock"
         );
     }
     assert_eq!(artifacts(&mut sql).await?, 2);
@@ -312,9 +318,11 @@ async fn go_versions_are_fetched_checked_and_scanned(superuser: PgPool) -> TestR
             caveats.is_empty(),
             "go.mod pins the requirements: {caveats:?}"
         );
-        assert!(
-            purls.contains(&"pkg:golang/golang.org/x/text@v0.3.5".to_owned()),
-            "{purls:?}"
+        let module = format!("pkg:golang/example.com/App@{version}");
+        assert_eq!(
+            purls,
+            [module.as_str(), "pkg:golang/golang.org/x/text@v0.3.5"],
+            "the module itself, in its own case, and its requirement"
         );
     }
     assert_eq!(artifacts(&mut sql).await?, 2);

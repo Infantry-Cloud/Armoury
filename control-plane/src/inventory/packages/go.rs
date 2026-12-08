@@ -5,7 +5,7 @@ use armoury_httpapi::models::FailureCode;
 use reqwest::Url;
 
 use super::{
-    Feed, Located,
+    Feed, Located, Published,
     archive::{Format, Limits},
     measure::{BUDGET, Known, measured},
     name_page, path_segment,
@@ -144,6 +144,12 @@ impl Go {
         })
         .await?;
         Ok(Some(items))
+    }
+
+    /// The module version as Syft names a required module: `go-module`,
+    /// `pkg:golang/<module path>@<version>`, the path in its own case (not the proxy's `!` form).
+    pub fn published(module: &str, version: &str) -> Published {
+        Published::new("golang", "go-module", module, version)
     }
 
     /// The zip of `version`; the download checks it against the recorded digest.

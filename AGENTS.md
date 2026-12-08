@@ -17,7 +17,8 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
   src/evidence/            hash-chained evidence ledger and its verification (Story 2.1)
   src/inventory/           registry and package feed connections, the provider APIs, discovery and the River
                            enumeration job that records artifacts (Story 2.2); sbom/: the Syft SBOM
-                           job, its stored SBOM, package index and ledger entry (Story 2.3);
+                           job, its stored SBOM, package index and ledger entry (Story 2.3), and the published
+                           package of a feed version in its own SBOM (sbom/published.rs, DW-100);
                            reenumerate.rs: the periodic re-enumeration; enumerate/removal.rs: digests
                            no longer present (Story 2.5); connector.rs: the connector collection (registry,
                            npm, PyPI, Maven, Cargo, Go) that enumeration and the SBOM job use; packages/: the

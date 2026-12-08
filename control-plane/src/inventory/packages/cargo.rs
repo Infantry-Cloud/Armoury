@@ -5,7 +5,7 @@ use armoury_httpapi::models::FailureCode;
 use reqwest::Url;
 use serde::Deserialize;
 
-use super::{Feed, Located, archive::Format, invalid, name_page, path_segment};
+use super::{Feed, Located, Published, archive::Format, invalid, name_page, path_segment};
 use crate::inventory::{
     Failure,
     connector::Item,
@@ -145,6 +145,11 @@ impl Cargo {
         name_page(entries, cursor)
     }
 
+    /// The crate version as Syft names a crates.io crate: `rust-crate`, `pkg:cargo/<name>@<version>`.
+    pub fn published(name: &str, version: &str) -> Published {
+        Published::new("cargo", "rust-crate", name, version)
+    }
+
     /// Every indexed version of `name`; None when the index does not have it.
     pub async fn items(&self, name: &str) -> Result<Option<Vec<Item>>, Failure> {
         let lines = match self.index(name).await {
@@ -165,13 +170,14 @@ impl Cargo {
         ))
     }
 
-    /// The `.crate` of `version`, while its checksum is still `digest`.
+    /// The `.crate` of `version`, while its checksum is still `digest`, and the crate it publishes
+    /// (the index spells the name as `Cargo.lock` does; the stored filter entry is lower case).
     pub async fn locate(
         &self,
         name: &str,
         version: &str,
         digest: &str,
-    ) -> Result<Located, Failure> {
+    ) -> Result<(Located, Published), Failure> {
         let line = self
             .index(name)
             .await?
@@ -187,10 +193,11 @@ impl Cargo {
         let url = config
             .join(&download(&dl, &line))
             .map_err(|error| invalid("the crate URL from dl", error))?;
-        Ok(Located {
+        let located = Located {
             url,
             format: Format::TarGz,
-        })
+        };
+        Ok((located, Self::published(&line.name, &line.vers)))
     }
 }
 

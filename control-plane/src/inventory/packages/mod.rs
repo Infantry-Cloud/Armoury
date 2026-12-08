@@ -8,6 +8,7 @@ mod html;
 mod maven;
 mod measure;
 mod npm;
+mod published;
 mod pypi;
 
 use std::{
@@ -28,6 +29,7 @@ pub use go::Go;
 pub use maven::Maven;
 pub use measure::Known;
 pub use npm::Npm;
+pub use published::Published;
 pub use pypi::Pypi;
 
 use super::{

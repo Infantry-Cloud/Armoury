@@ -8,7 +8,7 @@ use armoury_httpapi::models::{ConnectionKind, ConnectionTestResult, FailureCode}
 use super::{
     Credentials, Error, Failure, Target,
     discovery::{Cursor, Page, Session},
-    packages::{self, Cargo, Feed, Go, Known, Maven, Npm, Pypi},
+    packages::{self, Cargo, Feed, Go, Known, Maven, Npm, Published, Pypi},
     providers::Endpoints,
     sbom::syft::{artifact_source, package_call, platform, syft_call},
 };
@@ -32,13 +32,14 @@ pub struct ArtifactKind {
     pub ecosystem: Option<&'static str>,
 }
 
-/// Syft's argv and whole environment for one artifact, the secrets to keep out of its errors and
-/// the caveats of its SBOM.
+/// Syft's argv and whole environment for one artifact, the secrets to keep out of its errors, the
+/// caveats of its SBOM and the package it publishes when Syft may not list it itself.
 pub struct SyftInput {
     pub args: Vec<String>,
     pub env: Vec<(String, String)>,
     pub secrets: Vec<String>,
     pub caveats: Vec<String>,
+    pub published: Option<Published>,
 }
 
 /// The stored artifact that the SBOM job makes Syft's input for.
@@ -203,7 +204,7 @@ impl Connector {
     pub async fn syft_input(&self, subject: &Subject<'_>, run: &Path) -> Result<SyftInput, Error> {
         let secrets = self.secrets();
         let refused = |failure: Failure| Error::Registry(failure.redacted(&secrets));
-        let (feed, located) = match self {
+        let (feed, located, published) = match self {
             Self::Registry(session) => {
                 let source = subject.media_type.and_then(artifact_source);
                 // Only an image index needs a platform; an OCI artifact source has none.
@@ -231,6 +232,7 @@ impl Connector {
                     env,
                     secrets,
                     caveats: Vec::new(),
+                    published: None,
                 });
             }
             Self::Npm(npm) => {
@@ -238,29 +240,32 @@ impl Connector {
                 let located = npm
                     .locate(subject.repository, version, subject.digest)
                     .await;
-                (npm.feed(), located.map_err(refused)?)
+                (npm.feed(), located.map_err(refused)?, None)
             }
             Self::Pypi(pypi) => {
                 let located = pypi.locate(subject.repository, subject.digest).await;
-                (pypi.feed(), located.map_err(refused)?)
+                (pypi.feed(), located.map_err(refused)?, None)
             }
             Self::Maven(maven) => {
                 let version = subject.version.unwrap_or_default();
                 let located = maven
                     .locate(subject.repository, version, subject.digest)
                     .await;
-                (maven.feed(), located.map_err(refused)?)
+                (maven.feed(), located.map_err(refused)?, None)
             }
             Self::Cargo(cargo) => {
                 let version = subject.version.unwrap_or_default();
                 let located = cargo
                     .locate(subject.repository, version, subject.digest)
                     .await;
-                (cargo.feed(), located.map_err(refused)?)
+                let (located, published) = located.map_err(refused)?;
+                (cargo.feed(), located, Some(published))
             }
             Self::Go(go) => {
                 let version = subject.version.unwrap_or_default();
-                (go.feed(), go.locate(subject.repository, version))
+                let published = Go::published(subject.repository, version);
+                let located = go.locate(subject.repository, version);
+                (go.feed(), located, Some(published))
             }
         };
         let (reference, caveats) = packages::fetch(feed, located, subject.digest, run)
@@ -276,6 +281,7 @@ impl Connector {
             env,
             secrets,
             caveats,
+            published,
         })
     }
 }

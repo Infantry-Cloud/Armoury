@@ -1,6 +1,7 @@
 //! Story 2.7 end-to-end findings test (`test-db` step, served binary, both feed stubs, the pinned
 //! Syft and Grype, and the pruned Grype DB in `fixtures/grype-db/`): a known-vulnerable version in
-//! each of the five package ecosystems gets its expected finding.
+//! each of the five package ecosystems gets its expected finding, also when the feed publishes the
+//! vulnerable crate or Go module itself (DW-100): Armoury puts that package into its SBOM.
 
 use std::path::{Path, PathBuf};
 
@@ -11,13 +12,15 @@ use crate::blackbox::{
     feed_stub::FeedStub,
     feeds::{feed, sbomd_and_scanned, served_with},
     file_feed::{FileFeed, MavenFile},
+    logged_line,
     onboarding::artifact_appears,
+    registry_image::sha256,
     sbom::{real_binary, syft_binary},
     scan::{DB_SOURCE, DB_VERSION},
     secret,
 };
 use serde_json::Value;
-use sqlx::{PgPool, query, query_scalar};
+use sqlx::{PgConnection, PgPool, query, query_as, query_scalar};
 
 /// The pruned DB (GitHub and NVD records of the five CVEs below), gzip'd, and its import record.
 const DB: &[u8] = include_bytes!("fixtures/grype-db/6/vulnerability.db.gz");
@@ -46,6 +49,73 @@ impl Drop for FeedsDir {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
     }
+}
+
+/// A vulnerability ID and the purl of the package it is found on.
+type Finding = (&'static str, &'static str);
+const LODASH: Finding = ("CVE-2021-23337", "pkg:npm/lodash@4.17.20");
+const REQUESTS: Finding = ("CVE-2024-35195", "pkg:pypi/requests@2.31.0");
+const LOG4J: Finding = (
+    "CVE-2021-44228",
+    "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1",
+);
+const TIME: Finding = ("CVE-2020-26235", "pkg:cargo/time@0.1.43");
+const TEXT: Finding = ("CVE-2021-38561", "pkg:golang/golang.org/x/text@v0.3.5");
+
+/// A feed version: its filter entry and digest, the finding it must get, and the published
+/// package that Armoury (not Syft) put into its SBOM with how the log says it did (`supplied`).
+struct Case {
+    kind: &'static str,
+    url: String,
+    entry: &'static str,
+    digest: String,
+    finding: Finding,
+    supplied: Option<(&'static str, &'static str)>,
+}
+
+/// The entries of the artifact's stored SBOM; its digest, key, package count, package index and
+/// `sbom.generated` entry must all be of the stored bytes.
+async fn stored_entries(
+    sql: &mut PgConnection,
+    store: &Store,
+    artifact: &str,
+) -> TestResult<Vec<Value>> {
+    let (key, digest, count): (String, String, i32) = query_as(
+        "SELECT object_key, sbom_digest, package_count FROM inventory.sboms \
+         WHERE artifact_id = $1::uuid",
+    )
+    .bind(artifact)
+    .fetch_one(&mut *sql)
+    .await?;
+    let objects = store.object_store.objects();
+    let (_, bytes) = objects
+        .iter()
+        .find(|(stored, _)| *stored == key)
+        .ok_or_else(|| format!("no object {key}"))?;
+    assert_eq!(digest, sha256(bytes), "the digest of the stored bytes");
+    assert_eq!(key, digest.replacen(':', "/", 1));
+    let (entry_digest, entry_count): (Option<String>, i32) = query_as(
+        "SELECT payload_digest, (payload->>'package_count')::int FROM evidence.ledger \
+         WHERE entry_type = 'sbom.generated' AND subject = 'artifact:' || $1",
+    )
+    .bind(artifact)
+    .fetch_one(&mut *sql)
+    .await?;
+    assert_eq!(entry_digest.as_deref(), Some(digest.as_str()));
+    let indexed: i64 =
+        query_scalar("SELECT count(*) FROM inventory.sbom_packages WHERE artifact_id = $1::uuid")
+            .bind(artifact)
+            .fetch_one(sql)
+            .await?;
+    let document: Value = serde_json::from_slice(bytes)?;
+    let entries = document["artifacts"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(i64::from(count), indexed);
+    assert_eq!(entry_count, count);
+    assert_eq!(entries.len(), usize::try_from(count)?, "{entries:?}");
+    Ok(entries)
 }
 
 #[sqlx::test(migrations = false)]
@@ -89,53 +159,87 @@ async fn each_ecosystem_finds_its_known_vulnerability(superuser: PgPool) -> Test
     )?;
     let text = files.publish_go("example.com/app", "v1.0.0", module);
 
+    // The feed publishes the vulnerable crate (as most crates, without Cargo.lock) and module themselves.
+    let own_crate = files.publish_cargo("time", "0.1.43", crate_file("time", "0.1.43", None)?);
+    let own_module = go_zip("golang.org/x/text", "v0.3.5", &[])?;
+    let own_module = files.publish_go("golang.org/x/text", "v0.3.5", own_module);
+
+    let case = |kind, url: &str, entry, digest, finding, supplied| Case {
+        kind,
+        url: url.to_owned(),
+        entry,
+        digest,
+        finding,
+        supplied,
+    };
+    let (npm, pypi, maven) = (packages.npm_url(), packages.pypi_url(), files.maven_url());
+    let (cargo, go) = (files.cargo_url(), files.go_url());
+    let log4j_name = "org.apache.logging.log4j:log4j-core";
+    let app = Some(("pkg:cargo/app@1.0.0", "completed"));
+    let module = Some(("pkg:golang/example.com/app@v1.0.0", "added"));
     let cases = [
-        (
-            "npm",
-            packages.npm_url(),
-            "lodash",
-            lodash,
-            "CVE-2021-23337",
+        case("npm", &npm, "lodash", lodash, LODASH, None),
+        case("pypi", &pypi, "requests", requests, REQUESTS, None),
+        case("maven", &maven, log4j_name, log4j, LOG4J, None),
+        case(
+            "cargo",
+            &cargo,
+            "time",
+            own_crate,
+            TIME,
+            Some((TIME.1, "added")),
         ),
-        (
-            "pypi",
-            packages.pypi_url(),
-            "requests",
-            requests,
-            "CVE-2024-35195",
-        ),
-        (
-            "maven",
-            files.maven_url(),
-            "org.apache.logging.log4j:log4j-core",
-            log4j,
-            "CVE-2021-44228",
-        ),
-        ("cargo", files.cargo_url(), "app", time, "CVE-2020-26235"),
-        (
+        case(
             "go",
-            files.go_url(),
-            "example.com/app",
-            text,
-            "CVE-2021-38561",
+            &go,
+            "golang.org/x/text",
+            own_module,
+            TEXT,
+            Some((TEXT.1, "added")),
         ),
+        case("cargo", &cargo, "app", time, TIME, app),
+        case("go", &go, "example.com/app", text, TEXT, module),
     ];
-    for (kind, url, entry, _, _) in &cases {
-        let id = server.create_connection(&admin, &feed(kind, url, &[entry], Value::Null))?;
+    for case in &cases {
+        let body = feed(case.kind, &case.url, &[case.entry], Value::Null);
+        let id = server.create_connection(&admin, &body)?;
         server.wait_for_status(&admin, &id, "ok")?;
     }
-    for (kind, _, _, digest, cve) in &cases {
-        let artifact = artifact_appears(&mut sql, digest).await?;
+    for case in &cases {
+        let what = format!("{} {}", case.kind, case.entry);
+        let artifact = artifact_appears(&mut sql, &case.digest).await?;
         sbomd_and_scanned(&mut sql, &server, &artifact).await?;
-        let found: Vec<String> = query_scalar(
-            "SELECT vulnerability_id FROM scan.findings WHERE artifact_id = $1::uuid ORDER BY 1",
+        let found: Vec<(String, Option<String>)> = query_as(
+            "SELECT vulnerability_id, purl FROM scan.findings WHERE artifact_id = $1::uuid ORDER BY 1",
         )
         .bind(&artifact)
         .fetch_all(&mut sql)
         .await?;
+        let (cve, vulnerable) = case.finding;
+        let expected = (cve.to_owned(), Some(vulnerable.to_owned()));
         assert!(
-            found.iter().any(|id| id == cve),
-            "{kind}: {cve} not in {found:?}\n{}",
+            found.contains(&expected),
+            "{what}: {expected:?} not in {found:?}\n{}",
+            server.log()
+        );
+        // Only the published crate or module is Armoury's entry, once, and the log says how.
+        let entries = stored_entries(&mut sql, &store, &artifact).await?;
+        let by_armoury: Vec<&Value> = entries
+            .iter()
+            .filter(|entry| entry["foundBy"] == "armoury-published-package")
+            .map(|entry| &entry["purl"])
+            .collect();
+        let supplied: Vec<&str> = case.supplied.iter().map(|(purl, _)| *purl).collect();
+        assert_eq!(by_armoury, supplied, "{what}: {entries:?}");
+        for purl in supplied {
+            let listed = entries.iter().filter(|entry| entry["purl"] == purl);
+            assert_eq!(listed.count(), 1, "{what}: {entries:?}");
+        }
+        let how = case.supplied.map_or("none", |(_, how)| how);
+        let field = format!("\"published_package\":\"{how}\"");
+        assert!(
+            logged_line(&server, &["SBOM generated", &artifact, &field])?,
+            "{what}: {how}\n{}",
             server.log()
         );
     }

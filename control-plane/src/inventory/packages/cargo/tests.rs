@@ -71,3 +71,33 @@ fn index_lines_are_versions_of_the_crate_yanked_kept() {
         assert_eq!(failure.code, FailureCode::InvalidResponse, "{bad}");
     }
 }
+
+#[test]
+fn the_published_crate_is_named_as_syft_names_a_crates_io_crate() {
+    // Syft 1.57.2 on a Cargo.lock: `rust-crate`, the name's case kept, `+` of a version encoded.
+    let time = Cargo::published("time", "0.1.43");
+    assert_eq!(time.name, "time");
+    assert_eq!(time.version, "0.1.43");
+    assert_eq!(time.package_type, "rust-crate");
+    assert_eq!(time.purl, "pkg:cargo/time@0.1.43");
+    for (name, version, purl) in [
+        ("Inflector", "0.11.4", "pkg:cargo/Inflector@0.11.4"),
+        (
+            "pre-rel",
+            "1.0.0-alpha.1",
+            "pkg:cargo/pre-rel@1.0.0-alpha.1",
+        ),
+        (
+            "serde_json",
+            "1.0.0+build.5",
+            "pkg:cargo/serde_json@1.0.0%2Bbuild.5",
+        ),
+    ] {
+        let published = Cargo::published(name, version);
+        assert_eq!(published.purl, purl);
+        assert_eq!(
+            (published.name.as_str(), published.version.as_str()),
+            (name, version)
+        );
+    }
+}
