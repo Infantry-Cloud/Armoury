@@ -234,4 +234,11 @@ The mirror of ARCH30 in the `epics.md` requirements list gets the same sentence.
 | 6.1, 6.2 Review | [x] | Each OLD text was read in the current files on 2026-12-08. |
 | 6.3 Approval | [x] | Daniel, 2026-12-08. |
 | 6.4 Sprint status | [x] | `4-11-signed-ledger-checkpoints` added after `4-5-...`; `9-6-...` removed (2026-12-08). |
-| 6.5 Handoff | [!] | After approval. |
+| 6.5 Handoff | [x] | Applied on 2026-12-08: `epics.md`, `architecture.md`, sprint status, `flow.json`, `story-lifecycle.md`, DW-72; Linear Reconcile done (`plan --check` exit 0). |
+
+## Applied (2026-12-08)
+
+- The edits are local changes and are not pushed; the next `develop` push carries them.
+- One addition to section 4.5: the `## Epic 4` paragraph of `epics.md` also names Story 4.11, so that the Linear block of Epic 4 follows its source.
+- Linear: INF-85 is now "Story 4.11: Signed ledger checkpoints" under Epic 4 (INF-16) and its milestone, blocked by INF-54; it no longer waits for INF-84. INF-83 (Story 9.4) and INF-62 (Story 5.5) are blocked by INF-85. The managed blocks of INF-16, INF-21, INF-54, INF-62, INF-78, INF-83, INF-85, INF-86 and INF-100 were refreshed. `changed` notes: INF-85, INF-83, INF-62, INF-16, INF-21.
+- Parked for Daniel, not caused by this change: `status-ahead` on Epic 2 (Linear In Review, local `in-progress`; the lifecycle sets In Review at the epic end) and `restore-block` on six Story 1.1 task issues (INF-101 and five more; baselines of 2026-11-08).

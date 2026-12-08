@@ -300,7 +300,7 @@ The engineer installs the agent with a second one-liner; running workloads appea
 
 ### Epic 4: Fresh, enriched findings, connected or air-gapped
 When vulnerability or enrichment feeds update — online or by signed offline bundle — stored SBOMs are re-evaluated within an hour without rescans, and every finding carries source-attributed KEV, EPSS, CNA and OSV data. Packages carry attributed end-of-life data, and registry artifacts are checked against trusted signers — both connected or air-gapped. The evidence ledger is sealed by signed checkpoints, so a database administrator's rewrite or removed tail is detected.
-**FRs covered:** FR7, FR8 (feed versions), FR10, FR11, FR12, FR32, FR33 — NFR4, NFR5, NFR11 (signed ledger checkpoints), NFR12; ARCH6, ARCH18 (`key` mode), ARCH19–21, ARCH30 (checkpoints), ARCH28 (R2), ARCH40, ARCH41; UX-DR15, UX-DR25 (Signed, end-of-life lines), UX-DR28 (Sources, Policy).
+**FRs covered:** FR7, FR8 (feed versions), FR10, FR11, FR12, FR32, FR33 — NFR4, NFR5, NFR11 (signed ledger checkpoints), NFR12; ARCH6, ARCH18 (`key` mode), ARCH19–21, ARCH28 (R2), ARCH30 (checkpoints), ARCH40, ARCH41; UX-DR15, UX-DR25 (Signed, end-of-life lines), UX-DR28 (Sources, Policy).
 
 ### Epic 5: Prioritise and triage findings
 The analyst works the Issues list — Licences (hidden at 0), then Critical, High, Medium, Low, Negligible and Not rated yet (the last two hidden at 0), actively exploited first in each group, the order stated in words — and reviews each issue in the detail-column review panel (two questions; scope All N places or Only this software; a reason where required). Decisions are recorded with author and time, propagate everywhere and feed Home's Needs attention and the Issues badge; the fleet-wide audit trail is readable in Reports; Armoury ingests and emits VEX.
@@ -1217,7 +1217,7 @@ So that the fleet view never needs a caveat the UI doesn't already show.
 
 ## Epic 4: Fresh, enriched findings, connected or air-gapped
 
-When vulnerability or enrichment feeds update — online or by signed offline bundle — stored SBOMs are re-evaluated within an hour without rescans, and every finding carries source-attributed KEV, EPSS, CNA and OSV data. Issues stay grouped by severity; Epic 5 settles the order within each group, and enrichment is visible on issues (the Actively exploited marker, technical details) from this epic on. The epic ends with two more external sources of knowledge, both connected or air-gapped: end-of-life data for packages (Story 4.9, FR33) and signature checks against trusted signers (Story 4.10, FR32).
+When vulnerability or enrichment feeds update — online or by signed offline bundle — stored SBOMs are re-evaluated within an hour without rescans, and every finding carries source-attributed KEV, EPSS, CNA and OSV data. Issues stay grouped by severity; Epic 5 settles the order within each group, and enrichment is visible on issues (the Actively exploited marker, technical details) from this epic on. The epic ends with two more external sources of knowledge, both connected or air-gapped: end-of-life data for packages (Story 4.9, FR33) and signature checks against trusted signers (Story 4.10, FR32). After Story 4.5 brings the signing module, Story 4.11 seals the evidence ledger with signed checkpoints, so a database administrator's rewrite or removed tail is detected (NFR11).
 
 ### Story 4.1: Scheduled vulnerability database updates with versioned history
 
