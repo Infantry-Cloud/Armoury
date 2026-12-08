@@ -11,6 +11,7 @@ src/apis/instance.rs
 src/apis/mod.rs
 src/apis/posture.rs
 src/apis/preferences.rs
+src/apis/software.rs
 src/header.rs
 src/lib.rs
 src/models.rs

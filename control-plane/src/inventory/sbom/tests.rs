@@ -302,3 +302,22 @@ fn unreadable_credentials_and_a_late_attempt_read_plainly() {
         "the package archive was refused: its checksum does not match the feed's sha1:00"
     );
 }
+
+#[test]
+fn an_ordinary_job_keeps_its_args_and_a_recheck_is_its_own_job() {
+    let artifact_id = Uuid::nil();
+    let plain = serde_json::to_value(Sbom {
+        artifact_id,
+        recheck: false,
+    })
+    .unwrap();
+    assert_eq!(plain, serde_json::json!({ "artifact_id": artifact_id }));
+    let old: Sbom = serde_json::from_value(plain).unwrap();
+    assert!(!old.recheck, "a job stored before Story 2.11 is no recheck");
+    let recheck = serde_json::to_value(Sbom {
+        artifact_id,
+        recheck: true,
+    })
+    .unwrap();
+    assert_eq!(recheck["recheck"], true);
+}

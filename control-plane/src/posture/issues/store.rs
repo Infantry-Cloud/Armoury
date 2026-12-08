@@ -1,6 +1,7 @@
 //! The finding-group reads (ARCH38): one page and the fleet-wide counts, in one read-only snapshot.
 
 use sqlx::{AssertSqlSafe, PgPool};
+use uuid::Uuid;
 
 use super::super::Error;
 
@@ -8,7 +9,8 @@ use super::super::Error;
 /// Rank 0 is reserved for licence groups (Epic 7); 1-6 are critical to unrated. A place is one
 /// artifact; an issue matches a status when any place has it.
 /// NOTE: no KEV list before Epic 4 and no decision before Story 5.3, so `kev` and `status` are fixed.
-fn listed() -> String {
+/// `artifact` is the placeholder of the artifact filter: `on_artifact` is NULL without one.
+fn listed(artifact: &str) -> String {
     format!(
         "WITH places AS (SELECT f.artifact_id, f.vulnerability_id, f.package_type, \
      f.package_name, f.package_version, min({RANK}) AS rank, 'vulnerability'::text AS kind, \
@@ -20,7 +22,8 @@ fn listed() -> String {
      min(kind) AS kind, min(rank)::int4 AS rank, bool_or(kev) AS kev, count(*) AS places, \
      bool_or(status = 'untriaged') AS untriaged, bool_or(status = 'not_affected') AS not_affected, \
      bool_or(status = 'mitigated') AS mitigated, bool_or(status = 'accepted') AS accepted, \
-     bool_or(status = 'fix_planned') AS fix_planned \
+     bool_or(status = 'fix_planned') AS fix_planned, \
+     bool_or(artifact_id = {artifact}::uuid) AS on_artifact \
      FROM places GROUP BY vulnerability_id, package_type, package_name, package_version), \
      listed AS (SELECT *, (CASE WHEN kev THEN 0 ELSE 1 END)::int4 AS kev_rank, \
      'untriaged'::text AS triage_status, untriaged AND (kind = 'license_violation' \
@@ -118,13 +121,15 @@ const COUNTS: &str = "SELECT count(*) FILTER (WHERE rank = 0) AS licence, \
      count(*) FILTER (WHERE fix_planned) AS fix_planned, \
      count(*) AS open, count(*) FILTER (WHERE NOT untriaged) AS reviewed, \
      count(*) FILTER (WHERE needs_attention) AS needs_attention, \
-     count(*) FILTER (WHERE NOT $1 OR needs_attention) AS total FROM listed";
+     count(*) FILTER (WHERE (NOT $1 OR needs_attention) AND ($2::uuid IS NULL OR on_artifact)) \
+     AS total FROM listed";
 
 /// Keyset, never offset: the row comparison follows the `ORDER BY` column for column. The record
 /// facts come per page row from one representative place, and the first place by name.
 fn page() -> String {
     format!(
         "page AS (SELECT * FROM listed WHERE (NOT $1 OR needs_attention) \
+         AND ($10::uuid IS NULL OR on_artifact) \
          AND ($2::int4 IS NULL OR (rank, kev_rank, -places, vulnerability_id, package_name, \
          package_version, package_type) > ($2, $3, $4, $5, $6, $7, $8)) \
          ORDER BY rank, kev_rank, -places, vulnerability_id, package_name, package_version, \
@@ -154,16 +159,18 @@ pub async fn read(
     after: Option<&After>,
     limit: i64,
     needs_attention: bool,
+    artifact: Option<Uuid>,
 ) -> Result<(Vec<Row>, Counts), Error> {
     let mut transaction = pool.begin().await?;
     sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
         .execute(&mut *transaction)
         .await?;
-    let counts = sqlx::query_as(AssertSqlSafe(format!("{}{COUNTS}", listed())))
+    let counts = sqlx::query_as(AssertSqlSafe(format!("{}{COUNTS}", listed("$2"))))
         .bind(needs_attention)
+        .bind(artifact)
         .fetch_one(&mut *transaction)
         .await?;
-    let rows = sqlx::query_as(AssertSqlSafe(format!("{}, {}", listed(), page())))
+    let rows = sqlx::query_as(AssertSqlSafe(format!("{}, {}", listed("$10"), page())))
         .bind(needs_attention)
         .bind(after.map(|after| after.rank))
         .bind(after.map(|after| after.kev_rank))
@@ -173,6 +180,7 @@ pub async fn read(
         .bind(after.map(|after| after.version.as_str()))
         .bind(after.map(|after| after.package_type.as_str()))
         .bind(limit)
+        .bind(artifact)
         .fetch_all(&mut *transaction)
         .await?;
     transaction.commit().await?;

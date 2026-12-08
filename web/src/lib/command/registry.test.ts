@@ -1,7 +1,7 @@
 // Story 1.8 (ARCH25): one registry; actions come and go with their component, and every shortcut runs only a palette entry.
 import { expect, test, vi } from 'vitest';
 import { createKeyHandler, KEYMAP, type KeyEvent } from './keymap';
-import { baseActions, createRegistry, type Action } from './registry';
+import { baseActions, createRegistry, permits, type Action } from './registry';
 import { search } from './search';
 
 const panel = (id: string): Action => ({ id, label: id, group: 'actions', run: vi.fn() });
@@ -104,4 +104,14 @@ test('every shortcut runs only a registered action, and the palette lists each o
 		)
 	).toEqual(['list.search', 'review.save-next', 'view.export']);
 	handler.dispose();
+});
+
+test('an action or key needs its role and above; one without a role is for everyone (DW-62)', () => {
+	expect(permits('auditor', undefined)).toBe(true);
+	expect(permits('auditor', 'analyst')).toBe(false);
+	expect(permits('analyst', 'analyst')).toBe(true);
+	expect(permits('admin', 'analyst')).toBe(true);
+	expect(permits(undefined, 'analyst')).toBe(false);
+	const saveNext = KEYMAP.find((binding) => binding.action === 'review.save-next');
+	expect(saveNext?.role).toBe('analyst');
 });

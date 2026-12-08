@@ -10,9 +10,10 @@ describe('the stacked Surface below 1024px', () => {
 		render: () => '<nav><a href="/settings/access" aria-current="page">Access</a></nav>'
 	}));
 	const children = createRawSnippet(() => ({ render: () => '<p>Access panel</p>' }));
-	const surface = (open: boolean) =>
-		render(Surface, { props: { title: 'Settings', summary: 'Summary.', open, list, children } })
-			.body;
+	const surface = (open: boolean, stacked = false) =>
+		render(Surface, {
+			props: { title: 'Settings', summary: 'Summary.', open, stacked, list, children }
+		}).body;
 	const classOf = (html: string, pattern: RegExp) => html.match(pattern)?.[1] ?? '';
 	const listClass = (html: string) => classOf(html, /<section\b[^>]*class="([^"]*)"/);
 	const detailClass = (html: string) => classOf(html, /<div\b[^>]*class="([^"]*)"[^>]*data-detail/);
@@ -31,5 +32,12 @@ describe('the stacked Surface below 1024px', () => {
 		expect(listClass(body)).not.toMatch(/\bmax-lg:hidden\b/);
 		expect(detailClass(body)).toMatch(/\bmax-lg:hidden\b/);
 		expect(controls(body)).toEqual(['a:Access']);
+	});
+
+	test('stacked with nothing open, the detail shows under the list (DW-110); open, only the detail', () => {
+		const body = surface(false, true);
+		expect(listClass(body)).not.toMatch(/\bmax-lg:hidden\b/);
+		expect(detailClass(body)).not.toMatch(/\bmax-lg:hidden\b/);
+		expect(listClass(surface(true, true))).toMatch(/\bmax-lg:hidden\b/);
 	});
 });

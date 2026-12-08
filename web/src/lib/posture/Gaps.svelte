@@ -1,7 +1,14 @@
 <!-- The coverage-gap rows of a posture answer, each linked to its cause (Home's band and Software). -->
 <script lang="ts">
 	import GapRow from '$lib/design/GapRow.svelte';
-	import { GAP_LINK_LABELS, gapLink, gapSentence, type GapLink, type Posture } from './posture';
+	import {
+		GAP_LINK_LABELS,
+		gapHeading,
+		gapLink,
+		gapSentence,
+		type GapLink,
+		type Posture
+	} from './posture';
 
 	/** `here`: the page's own cause, whose rows carry no link. */
 	let { posture, here }: { posture: Posture; here?: GapLink } = $props();
@@ -16,6 +23,7 @@
 
 {#each posture.gaps as gap, index (`${gap.kind}-${gap.source?.connection_id ?? index}`)}
 	<GapRow
+		heading={gapHeading(gap)}
 		count={gap.count}
 		sentence={gapSentence(gap, posture.as_of)}
 		href={gapLink(gap) === here ? undefined : HREFS[gapLink(gap)]}

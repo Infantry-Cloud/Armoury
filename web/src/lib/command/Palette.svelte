@@ -18,7 +18,7 @@
 		type Theme
 	} from '$lib/theme/preferences';
 	import KeyboardMap from './KeyboardMap.svelte';
-	import type { Action, Group, PalettePage } from './registry';
+	import type { Action, Group, PalettePage, Role } from './registry';
 	import { resultCount, search } from './search';
 
 	let {
@@ -26,6 +26,7 @@
 		page = $bindable('search'),
 		actions,
 		username,
+		role,
 		theme,
 		returnTo
 	}: {
@@ -33,6 +34,8 @@
 		page?: PalettePage;
 		actions: Action[];
 		username: string;
+		/** The signed-in role: the shortcuts page lists only what it may use. */
+		role?: Role;
 		/** The stored theme, marked current on the theme page. */
 		theme?: Theme;
 		/** The element that held focus before the palette opened. */
@@ -163,7 +166,7 @@
 				tabindex="0"
 				class="min-h-0 flex-1 overflow-y-auto px-5 py-4"
 			>
-				<KeyboardMap />
+				<KeyboardMap {role} />
 			</div>
 		{:else if page === 'theme'}
 			<Command.List aria-label={personal.theme}>

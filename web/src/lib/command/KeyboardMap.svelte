@@ -2,8 +2,11 @@
 <script lang="ts">
 	import Kbd from '$lib/design/Kbd.svelte';
 	import { KEYMAP, SECTIONS } from './keymap';
+	import { permits, type Role } from './registry';
 
-	let { heading = 'h3' }: { heading?: 'h3' | 'h4' } = $props();
+	let { heading = 'h3', role }: { heading?: 'h3' | 'h4'; role?: Role } = $props();
+
+	const shown = $derived(KEYMAP.filter((binding) => permits(role, binding.role)));
 </script>
 
 <div class="flex flex-col gap-5">
@@ -13,7 +16,7 @@
 				{label}
 			</svelte:element>
 			<dl class="flex flex-col">
-				{#each KEYMAP.filter((binding) => binding.section === section) as binding (binding.label)}
+				{#each shown.filter((binding) => binding.section === section) as binding (binding.label)}
 					<div class="flex items-center justify-between gap-4 border-b border-rule py-2">
 						<dt class="text-15 font-semibold text-text">{binding.label}</dt>
 						<dd class="flex shrink-0 gap-1">

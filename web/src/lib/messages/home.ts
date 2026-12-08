@@ -8,7 +8,7 @@ export const pieces = (count: number): string =>
 	count === 1 ? '1 piece of software' : `${number(count)} pieces of software`;
 
 /** A short duration in words: "41 min", "2 h", "3 days". */
-function shortDuration(seconds: number): string {
+export function shortDuration(seconds: number): string {
 	if (seconds < 3_600) return `${Math.max(1, Math.floor(seconds / 60))} min`;
 	if (seconds < 48 * 3_600) return `${Math.floor(seconds / 3_600)} h`;
 	return `${Math.floor(seconds / 86_400)} days`;
@@ -69,7 +69,10 @@ export const home = {
 	gapUnreachable: (host: string, lastTried: string | undefined, count: number): string =>
 		count === 0
 			? `Armoury cannot read from ${host} yet, so what it holds is not known.`
-			: `Armoury cannot read from ${host}${lastTried ? ` (last tried ${lastTried})` : ''}; its ${pieces(count)} ${count === 1 ? 'is' : 'are'} as of the last check.`,
+			: `Armoury cannot read from ${host}${lastTried ? ` (last tried ${lastTried})` : ''}.`,
+	/** DW-108: the unreachable gap row's heading and ending (Story 2.11 Decisions). */
+	cantBeUpdated: 'Can’t be updated right now',
+	knewWhenReached: (host: string): string => `They show what we knew when we last reached ${host}.`,
 	seeInSoftware: 'See them in Software',
 	openConnections: 'Open connection settings',
 	openSources: 'Open Sources',

@@ -8,6 +8,7 @@ use armoury_httpapi::models::{self, SeverityGroup, TriageStatus};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
+use uuid::Uuid;
 
 use super::{Error, time};
 use store::{After, Counts, Row};
@@ -33,12 +34,14 @@ impl Issues {
         Self { pool }
     }
 
-    /// One page after `cursor`, with the counts; None when the cursor is not one this list gave.
+    /// One page after `cursor` (on `artifact` only, when given), with the fleet-wide counts;
+    /// None when the cursor is not one this list gave.
     pub async fn page(
         &self,
         cursor: Option<&str>,
         limit: u32,
         needs_attention: bool,
+        artifact: Option<Uuid>,
     ) -> Result<Option<models::FindingGroupList>, Error> {
         let after = match cursor.map(decode) {
             Some(None) => return Ok(None),
@@ -50,6 +53,7 @@ impl Issues {
             after.as_ref(),
             i64::from(limit),
             needs_attention,
+            artifact,
         )
         .await?;
         let mut page = models::FindingGroupPage::new(counts.total, counts_of(&counts));

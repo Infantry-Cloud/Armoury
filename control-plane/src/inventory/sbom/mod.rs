@@ -48,6 +48,10 @@ const CONNECTION_DELETED: &str = "connection deleted";
 )]
 pub struct Sbom {
     pub artifact_id: Uuid,
+    /// Check again (Story 2.11): run Syft also when the SBOM is `done`. Left out when false, so
+    /// the unique key of an ordinary job stays as it was.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub recheck: bool,
 }
 
 /// The SBOM worker count: the setting, else the CPUs this process may use (its cgroup CPU
@@ -79,14 +83,19 @@ impl Generator {
         Self { inventory, syft }
     }
 
-    async fn generate(&self, queue: &Client, id: Uuid) -> Result<WorkOutcome, Error> {
+    async fn generate(
+        &self,
+        queue: &Client,
+        id: Uuid,
+        recheck: bool,
+    ) -> Result<WorkOutcome, Error> {
         let pool = self.inventory.store.pool();
         let Some(artifact) = store::artifact(pool, id).await? else {
             return Ok(WorkOutcome::Complete);
         };
         // NOTE: a removed digest is no longer listed (no tag points at it); its job ends without
         // Syft or a failure.
-        if artifact.done || artifact.removed {
+        if (artifact.done && !recheck) || artifact.removed {
             return Ok(WorkOutcome::Complete);
         }
         // NOTE: an OCI artifact type that Syft cannot catalogue is a gap without a pull or a retry.
@@ -153,16 +162,15 @@ impl Generator {
         let generated = parse(output.stdout)?;
         let packages = generated.packages.len();
         let key = self.inventory.blob.put_content(generated.bytes).await?;
-        store::done(
-            pool,
-            queue,
-            &artifact,
-            &key,
-            &generated.syft_version,
-            &generated.packages,
-            &input.caveats,
-        )
-        .await?;
+        let done = store::Done {
+            key: &key,
+            syft_version: &generated.syft_version,
+            packages: &generated.packages,
+            caveats: &input.caveats,
+            built_at: generated.built_at,
+            direct_count: generated.direct_count,
+        };
+        store::done(pool, queue, &artifact, &done).await?;
         tracing::info!(artifact_id = %id, key, packages, syft = generated.syft_version, caveats = ?input.caveats, "SBOM generated");
         Ok(WorkOutcome::Complete)
     }
@@ -199,7 +207,10 @@ impl Worker<Sbom> for Generator {
         let Some(queue) = context.client() else {
             return self.failed(&job, Error::Detached).await;
         };
-        let attempt = tokio::time::timeout(DEADLINE, self.generate(queue, job.args.artifact_id));
+        let attempt = tokio::time::timeout(
+            DEADLINE,
+            self.generate(queue, job.args.artifact_id, job.args.recheck),
+        );
         // At shutdown the attempt stops at once: dropping it kills Syft and removes its folder.
         let result = tokio::select! {
             () = context.cancellation_token().cancelled() => return Err(WorkCancelled.into()),

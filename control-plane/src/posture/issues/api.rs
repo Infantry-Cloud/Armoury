@@ -32,7 +32,12 @@ impl Findings for Api {
         let needs_attention = query.needs_attention.unwrap_or(false);
         match self
             .issues
-            .page(query.cursor.as_deref(), limit, needs_attention)
+            .page(
+                query.cursor.as_deref(),
+                limit,
+                needs_attention,
+                query.artifact_id,
+            )
             .await
         {
             Ok(Some(list)) => Ok(ListFindingsResponse::Status200_OnePageOfIssues(list)),

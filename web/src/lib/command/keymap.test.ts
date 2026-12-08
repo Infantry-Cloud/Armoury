@@ -1,5 +1,8 @@
 // Story 1.8 (UX-DR7, WCAG 2.1.4): the fixed keymap, the single-key guard and the 1.5 s `g` window.
+import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { text } from '$lib/design/rendered';
+import KeyboardMap from './KeyboardMap.svelte';
 import { createKeyHandler, isEditable, KEYMAP, SECTIONS, type KeyEvent } from './keymap';
 
 const press = (
@@ -242,4 +245,10 @@ test('a text field is an input, textarea, select or contenteditable element; a m
 	expect(
 		isEditable({ isContentEditable: true, closest: () => null } as unknown as EventTarget)
 	).toBe(true);
+});
+
+test('the keyboard map lists Save and next for analysts and up only (DW-62)', () => {
+	const map = (role: 'auditor' | 'analyst') => text(render(KeyboardMap, { props: { role } }).body);
+	expect(map('auditor')).not.toContain('Save and next');
+	expect(map('analyst')).toContain('Save and next ⌘ ↵');
 });

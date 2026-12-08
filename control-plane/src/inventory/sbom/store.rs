@@ -1,6 +1,7 @@
 //! The SBOM job's rows: the artifact it reads, a `done` SBOM with its packages and ledger entry in
 //! one transaction, the `sbom_failed` reason and the `unsupported` gap.
 
+use jiff::Timestamp;
 use riverqueue::{Client, database::begin_postgres};
 use serde_json::json;
 use sqlx::PgPool;
@@ -39,27 +40,39 @@ pub async fn artifact(pool: &PgPool, id: Uuid) -> Result<Option<Artifact>, Error
     .await?)
 }
 
+/// A stored SBOM, as `done` records it.
+pub struct Done<'a> {
+    /// The content-addressed object key.
+    pub key: &'a str,
+    pub syft_version: &'a str,
+    pub packages: &'a [Package],
+    pub caveats: &'a [String],
+    pub built_at: Option<Timestamp>,
+    pub direct_count: Option<i32>,
+}
+
 /// The SBOM `done` (a failure reason cleared), its packages replaced, `sbom.generated` and the
 /// artifact's scan job (unique while not finalised).
 pub async fn done(
     pool: &PgPool,
     queue: &Client,
     artifact: &Artifact,
-    key: &str,
-    syft_version: &str,
-    packages: &[Package],
-    caveats: &[String],
+    sbom: &Done<'_>,
 ) -> Result<(), Error> {
+    let (key, syft_version, packages, caveats) =
+        (sbom.key, sbom.syft_version, sbom.packages, sbom.caveats);
     let digest = key.replacen("sha256/", "sha256:", 1);
     let count = i32::try_from(packages.len()).unwrap_or(i32::MAX);
     let mut transaction = begin_postgres(pool).await?;
     sqlx::query(
         "INSERT INTO inventory.sboms (artifact_id, status, object_key, sbom_digest, syft_version, \
-         package_count, caveats, generated_at) VALUES ($1, 'done', $2, $3, $4, $5, $6, now()) \
+         package_count, caveats, generated_at, built_at, direct_count) \
+         VALUES ($1, 'done', $2, $3, $4, $5, $6, now(), $7::timestamptz, $8) \
          ON CONFLICT (artifact_id) DO UPDATE SET status = 'done', object_key = EXCLUDED.object_key, \
          sbom_digest = EXCLUDED.sbom_digest, syft_version = EXCLUDED.syft_version, \
          package_count = EXCLUDED.package_count, caveats = EXCLUDED.caveats, \
-         generated_at = EXCLUDED.generated_at, failure_reason = NULL, failed_at = NULL",
+         generated_at = EXCLUDED.generated_at, built_at = EXCLUDED.built_at, \
+         direct_count = EXCLUDED.direct_count, failure_reason = NULL, failed_at = NULL",
     )
     .bind(artifact.id)
     .bind(key)
@@ -67,6 +80,8 @@ pub async fn done(
     .bind(syft_version)
     .bind(count)
     .bind(caveats)
+    .bind(sbom.built_at.map(|at| at.to_string()))
+    .bind(sbom.direct_count)
     .execute(&mut *transaction)
     .await?;
     sqlx::query("DELETE FROM inventory.sbom_packages WHERE artifact_id = $1")

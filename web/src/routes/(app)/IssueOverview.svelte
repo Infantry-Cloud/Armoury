@@ -63,7 +63,9 @@
 				</span>
 			{/if}
 		</div>
-		<dl class="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-3 text-15">
+		<dl
+			class="grid grid-cols-1 gap-x-4 gap-y-3 text-15 break-words sm:grid-cols-[8rem_minmax(0,1fr)]"
+		>
 			<dt class="text-text-2">{issues.vulnerability}</dt>
 			<dd class="font-mono text-14 text-text">{issue.vulnerability_id}</dd>
 			<dt class="text-text-2">{issues.foundIn}</dt>

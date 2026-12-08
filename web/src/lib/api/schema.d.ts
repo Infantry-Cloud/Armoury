@@ -296,6 +296,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/artifacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the software in scope with its state, step and issue count */
+        get: operations["listArtifacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/artifacts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One piece of software with its packages, failure, trend and provenance */
+        get: operations["getArtifact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/artifacts/{id}/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the packages of one piece of software's SBOM */
+        get: operations["listArtifactPackages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/artifacts/{id}/audit-trail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the evidence ledger entries of one piece of software, newest first */
+        get: operations["listArtifactAuditTrail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/artifacts/{id}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check one piece of software again through the same SBOM and scan jobs */
+        post: operations["checkArtifact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/{id}/retries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enumerate a connection again now, after a failure */
+        post: operations["retryConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -818,6 +920,150 @@ export interface components {
         FindingGroupList: {
             items: components["schemas"]["FindingGroup"][];
             page: components["schemas"]["FindingGroupPage"];
+        };
+        /**
+         * @description What a piece of software is; a package carries its version.
+         * @enum {string}
+         */
+        ArtifactType: "image" | "package" | "oci_artifact" | "filesystem";
+        /**
+         * @description As posture decides it, first match wins: `checked` (scan done), `failed` (SBOM or scan failed), `unsupported` (a type Syft cannot catalogue), `no_database` (no vulnerability DB), else `waiting`.
+         * @enum {string}
+         */
+        ArtifactState: "checked" | "waiting" | "failed" | "unsupported" | "no_database";
+        /**
+         * @description The open job of the software: `reading_packages` (its SBOM runs), `checking_issues` (its scan runs) or `waiting` (a job waits its turn); absent with no open job, or only one that retries.
+         * @enum {string}
+         */
+        ArtifactStep: "reading_packages" | "checking_issues" | "waiting";
+        /** @description The connection the software came from. */
+        ArtifactSource: {
+            kind: components["schemas"]["ConnectionKind"];
+            /** Format: uuid */
+            connection_id: string;
+            /** @description The host of the connection URL. */
+            host: string;
+        };
+        /** @description One piece of software in scope (present under a connection). */
+        Artifact: {
+            /** Format: uuid */
+            id: string;
+            /** @description The repository or package name. */
+            name: string;
+            /** @description The package version, else the lowest tag, else the short digest. */
+            version?: string;
+            type: components["schemas"]["ArtifactType"];
+            source: components["schemas"]["ArtifactSource"];
+            state: components["schemas"]["ArtifactState"];
+            step?: components["schemas"]["ArtifactStep"];
+            /**
+             * Format: int64
+             * @description `checked` only: the issues (key ID and package version) among its findings.
+             */
+            issues?: number;
+            /**
+             * Format: int64
+             * @description The packages in its stored SBOM; absent before one is stored.
+             */
+            package_count?: number;
+        };
+        ArtifactList: {
+            items: components["schemas"]["Artifact"][];
+            page: components["schemas"]["Page"];
+        };
+        /** @description The packages of the stored SBOM; `direct` are those no other package depends on, absent when the SBOM records no dependency (or was made before Armoury read them). */
+        ArtifactPackageCounts: {
+            /** Format: int64 */
+            count: number;
+            /** Format: int64 */
+            direct?: number;
+            /** Format: int64 */
+            indirect?: number;
+        };
+        /** @description Why the SBOM or scan failed, and when its job runs again. */
+        ArtifactFailure: {
+            /** @enum {string} */
+            stage: "sbom" | "scan";
+            reason: string;
+            /**
+             * Format: date-time
+             * @description When this reason first showed.
+             */
+            at: string;
+            /**
+             * Format: int64
+             * @description The attempts so far, while the job retries.
+             */
+            attempt?: number;
+            /** Format: date-time */
+            next_attempt_at?: string;
+        };
+        /** @description One piece of software: the list fields, its fingerprint, tags, packages, failure, its own issue trend (as posture's, restricted to it) and provenance (its coverage, the SBOM caveats). */
+        ArtifactDetail: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            version?: string;
+            type: components["schemas"]["ArtifactType"];
+            source: components["schemas"]["ArtifactSource"];
+            state: components["schemas"]["ArtifactState"];
+            step?: components["schemas"]["ArtifactStep"];
+            /** Format: int64 */
+            issues?: number;
+            /** Format: int64 */
+            package_count?: number;
+            /** @description The manifest digest, or a package archive's checksum. */
+            digest: string;
+            tags: string[];
+            /**
+             * Format: date-time
+             * @description The image config `created` time; absent when unknown.
+             */
+            built_at?: string;
+            /**
+             * Format: date-time
+             * @description When its last scan finished; absent before one.
+             */
+            last_checked_at?: string;
+            packages: components["schemas"]["ArtifactPackageCounts"];
+            failure?: components["schemas"]["ArtifactFailure"];
+            issues_trend: components["schemas"]["TrendPoint"][];
+            provenance: components["schemas"]["Provenance"];
+        };
+        /** @description One package of a stored SBOM. */
+        ArtifactPackage: {
+            name: string;
+            version: string;
+            /** @description The package type that Syft reports, for example `apk` or `npm`. */
+            type: string;
+            purl?: string;
+        };
+        ArtifactPackageList: {
+            items: components["schemas"]["ArtifactPackage"][];
+            page: components["schemas"]["Page"];
+        };
+        /** @description One evidence ledger entry about the software; entries are never edited or removed. */
+        AuditEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            recorded_at: string;
+            /** @description For example `sbom.generated`, `scan.completed` or `artifact.check_requested`. */
+            entry_type: string;
+            /** @description The name of the user who asked, else `armoury`. */
+            actor: string;
+            tool_versions: {
+                [key: string]: string;
+            };
+            /**
+             * Format: int64
+             * @description `scan.completed` only.
+             */
+            finding_count?: number;
+        };
+        AuditEntryList: {
+            items: components["schemas"]["AuditEntry"][];
+            page: components["schemas"]["Page"];
         };
     };
     responses: never;
@@ -1526,6 +1772,8 @@ export interface operations {
                 limit?: number;
                 /** @description True returns only the issues that need attention, in the same order. */
                 needs_attention?: boolean;
+                /** @description Only the issues with a place on this artifact; `page.total` counts them, the counts stay fleet-wide. */
+                artifact_id?: string;
             };
             header?: never;
             path?: never;
@@ -1553,6 +1801,273 @@ export interface operations {
             };
             /** @description No valid session (code `unauthenticated`). */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listArtifacts: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: string;
+                /** @description Software per page; 25 when omitted. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of software, by name, version and ID. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactList"];
+                };
+            };
+            /** @description The cursor or limit is not valid (code `invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The software and how its answer was made. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactDetail"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No software in scope has this ID (code `not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listArtifactPackages: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: string;
+                /** @description Packages per page; 25 when omitted. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of distinct packages, by name, version, type and purl. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactPackageList"];
+                };
+            };
+            /** @description The cursor or limit is not valid (code `invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No software in scope has this ID (code `not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listArtifactAuditTrail: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: string;
+                /** @description Entries per page; 25 when omitted. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of ledger entries, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntryList"];
+                };
+            };
+            /** @description The cursor or limit is not valid (code `invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No software in scope has this ID (code `not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    checkArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued. A new SBOM run is queued, its waiting SBOM and scan jobs are due now, and `artifact.check_requested` names who asked. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No software in scope has this ID (code `not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    retryConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Queued. The connection's enumeration is due now. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No connection has this ID (code `not_found`). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,0 +1,124 @@
+// The message catalogue, Software part (UX-DR33): the list and its rows, the detail tabs and Overview, Check again, the registry error band and the pager.
+import type { components } from '$lib/api/schema';
+import { number, pieces } from './home';
+
+type Schemas = components['schemas'];
+type ArtifactState = Schemas['ArtifactState'];
+type ArtifactStep = Schemas['ArtifactStep'];
+type ArtifactType = Schemas['ArtifactType'];
+
+const plural = (count: number, one: string, many: string) =>
+	`${number(count)} ${count === 1 ? one : many}`;
+
+/** The step text of a row while its pipeline runs: the two jobs, SBOM then scan (spec Decisions). */
+export const STEP_WORDS: Record<ArtifactStep, string> = {
+	reading_packages: 'Reading packages · step 1 of 2',
+	checking_issues: 'Checking for issues · step 2 of 2',
+	waiting: 'Waiting its turn'
+};
+
+/** The right column of a row that has no issue count. */
+export const STATE_WORDS: Record<Exclude<ArtifactState, 'checked'>, string> = {
+	waiting: 'Not checked yet',
+	failed: 'Couldn’t check',
+	unsupported: 'Can’t check this type',
+	no_database: 'Waiting for vulnerability data'
+};
+
+export const TYPE_WORDS: Record<ArtifactType, string> = {
+	image: 'Image',
+	package: 'Package',
+	oci_artifact: 'OCI content',
+	filesystem: 'Filesystem'
+};
+
+/** The audit trail's entry types in plain words (`lib/software` maps the recorded types). */
+export const entries = {
+	sbomGenerated: 'Packages read',
+	scanCompleted: 'Checked for issues',
+	checkRequested: 'Check again requested'
+} as const;
+
+/** Software copy (EXPERIENCE Software; Story 2.11 Decisions). */
+export const software = {
+	summary: (count: number): string =>
+		count === 0 ? 'No software found yet.' : `${pieces(count)}.`,
+	addSoftware: 'Add software',
+	issues: (count: number): string => (count === 0 ? 'No issues' : plural(count, 'issue', 'issues')),
+	noPackages: 'No packages found',
+	asOf: (time: string, host: string): string => `As of ${time} · ${host}`,
+	tabs: 'Software details',
+	overview: 'Overview',
+	issuesTab: 'Issues',
+	packagesTab: 'Packages',
+	auditTrail: 'Audit trail',
+	info: 'Info',
+	name: 'Name',
+	fingerprint: 'Fingerprint',
+	runsIn: 'Runs in',
+	copies: 'Copies',
+	built: 'Built',
+	lastChecked: 'Last checked',
+	dataQuality: 'Data quality',
+	signed: 'Signed',
+	type: 'Type',
+	source: 'Source',
+	unknown: 'Unknown',
+	notMeasuredYet: 'Not measured yet',
+	notCheckedYet: 'Not checked yet',
+	never: 'Not yet',
+	registry: 'Registry',
+	packageFeed: 'Package feed',
+	howWeKnow: (syft: string, db: string): string => `How we know: Syft ${syft} · Grype DB ${db}`,
+	checkAgain: 'Check again',
+	copy: 'Copy',
+	copied: 'Copied',
+	copyFingerprint: 'Copy the fingerprint',
+	packagesCount: (count: number): string => `${plural(count, 'package', 'packages')} · SBOM`,
+	direct: 'Direct',
+	indirect: 'Indirect',
+	whereItRuns: 'Where it runs',
+	noAgent: 'No cluster agent connected — where it runs is unknown',
+	issuesCell: 'Issues',
+	open: (count: number): string => `${number(count)} open`,
+	failedSbom: 'We couldn’t read its packages.',
+	failedScan: 'We couldn’t check its packages for issues.',
+	retrying: (attempt: number, when: string): string =>
+		`Tried ${plural(attempt, 'time', 'times')}; trying again ${when}.`,
+	retryingSoon: 'Trying again soon.',
+	retryNow: 'now',
+	retryIn: (span: string): string => `in ${span}`,
+	zeroPackages:
+		'We found no packages in it, so we can’t match any issues. Its issues are unknown, not absent.',
+	waitingSentence: 'It is waiting its turn. Its issues are unknown, not absent.',
+	unsupportedSentence:
+		'Armoury can’t check this type of software yet. Its issues are unknown, not absent.',
+	noDatabaseSentence:
+		'It waits for vulnerability data, which is not here yet. Its issues are unknown, not absent.',
+	trendTitle: 'Issues trend',
+	trend: (name: string, from: number, to: number): string =>
+		`Issues in ${name} · Last 30 days · from ${number(from)} to ${number(to)}`,
+	latestTrail: 'Latest in the audit trail',
+	neverEdited: 'Entries are never edited or removed',
+	noEntries: 'No entries yet.',
+	noIssuesListed: 'No issues found in it.',
+	noPackagesListed: 'No packages in its SBOM.',
+	trailLine: (actor: string, at: string): string => `${actor} · ${at}`,
+	cantReach: (host: string): string => `We can’t reach ${host}`,
+	lastReached: (at: string): string => `Last reached ${at}.`,
+	neverReached: (added: string): string => `Not reached since it was added ${added}.`,
+	affects: (count: number): string =>
+		`The ${count === 1 ? '1 piece of software' : `${number(count)} pieces of software`} from it show what we knew then and won’t update until it’s back. Nothing has been removed.`,
+	likelyCause: 'Likely cause:',
+	openSettings: 'Open connection settings',
+	checkAgainFor: (name: string): string => `Check again: ${name}`
+} as const;
+
+/** The shared list pager (DESIGN.md pager). */
+export const pager = {
+	label: 'Pages',
+	position: (from: number, to: number, total: number, page: number, pages: number): string =>
+		`${number(from)}–${number(to)} of ${number(total)} · page ${number(page)} of ${number(pages)}`,
+	previous: 'Previous',
+	next: 'Next'
+} as const;

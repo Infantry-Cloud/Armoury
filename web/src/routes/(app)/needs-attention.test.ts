@@ -99,6 +99,12 @@ describe('with issues that need attention', () => {
 		expect(controls(view(checked, admin, Home, LIST))).not.toContain('button:Back');
 	});
 
+	test('below 1024px with no issue open, the detail column stacks under the list (DW-110)', () => {
+		const detailTag = (body: string) => body.match(/<div [^>]*data-detail[^>]*>/)?.[0] ?? '';
+		expect(detailTag(view(checked, admin, Home, LIST))).toMatch(/^<div /);
+		expect(detailTag(view(checked, admin, Home, LIST))).not.toMatch(/\bmax-lg:hidden\b/);
+	});
+
 	test('Open issues: summary rows in order, hidden at 0 where allowed, then the review line and See all', () => {
 		const open = part(view(checked, admin, Home, LIST), 'data-open-issues');
 		const groups = [...open.matchAll(/data-group="(\w+)"/g)].map((match) => match[1]);

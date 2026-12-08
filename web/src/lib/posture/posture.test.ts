@@ -6,6 +6,7 @@ import {
 	estimate,
 	freshnessItems,
 	gapLink,
+	gapHeading,
 	gapSentence,
 	percent,
 	pollInterval,
@@ -128,24 +129,24 @@ describe('the uniformity claim', () => {
 	});
 });
 
-test('each gap sentence names the count and where, and ends unknown, not absent', () => {
+test('each gap sentence names the count and where, and ends unknown, not absent, or as last known', () => {
 	const source = (url: string, count: number) => ({ connection_id: 'c', url, count });
 	const cases: [Posture['gaps'][number], string][] = [
 		[
 			{ kind: 'waiting', count: 4, source: source('https://prod-eu-west.example', 3) },
-			'4 are waiting their turn, including 3 in prod-eu-west.example.'
+			'4 are waiting their turn, including 3 in prod-eu-west.example. Their issues are unknown, not absent.'
 		],
 		[
 			{ kind: 'failed', count: 1, source: source('https://r.example', 1) },
-			'1 could not be read, all in r.example.'
+			'1 could not be read, all in r.example. Their issues are unknown, not absent.'
 		],
 		[
 			{ kind: 'unsupported', count: 2, source: source('https://r.example', 2) },
-			'2 are of a type we can’t check yet, all in r.example.'
+			'2 are of a type we can’t check yet, all in r.example. Their issues are unknown, not absent.'
 		],
 		[
 			{ kind: 'no_database', count: 1, source: source('https://r.example', 1) },
-			'1 waits for vulnerability data, which is not here yet, all in r.example.'
+			'1 waits for vulnerability data, which is not here yet, all in r.example. Their issues are unknown, not absent.'
 		],
 		[
 			{
@@ -154,7 +155,7 @@ test('each gap sentence names the count and where, and ends unknown, not absent'
 				since: '2026-12-07T10:00:00Z',
 				source: source('https://down.example:5000', 5)
 			},
-			'Armoury cannot read from down.example:5000 (last tried 2 h ago); its 5 pieces of software are as of the last check.'
+			'Armoury cannot read from down.example:5000 (last tried 2 h ago). They show what we knew when we last reached down.example:5000.'
 		],
 		[
 			{
@@ -163,12 +164,16 @@ test('each gap sentence names the count and where, and ends unknown, not absent'
 				since: '2026-12-07T11:59:30Z',
 				source: source('https://new.example', 0)
 			},
-			'Armoury cannot read from new.example yet, so what it holds is not known.'
+			'Armoury cannot read from new.example yet, so what it holds is not known. Their issues are unknown, not absent.'
 		]
 	];
-	for (const [gap, body] of cases) {
-		expect(gapSentence(gap, AS_OF)).toBe(`${body} Their issues are unknown, not absent.`);
-	}
+	// DW-108: an unreachable connection's software shows what was known, not an unknown.
+	for (const [gap, sentence] of cases) expect(gapSentence(gap, AS_OF)).toBe(sentence);
+	expect(cases.map(([gap]) => gapHeading(gap))).toEqual([
+		...Array(4).fill('Not checked yet'),
+		'Can’t be updated right now',
+		'Can’t be updated right now'
+	]);
 	expect(cases.map(([gap]) => gapLink(gap))).toEqual([
 		'software',
 		'software',

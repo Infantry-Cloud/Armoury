@@ -178,5 +178,59 @@
     "public": false,
     "role_setting": null,
     "ci_token": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/artifacts",
+    "operation_id": "listArtifacts",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/artifacts/{id}",
+    "operation_id": "getArtifact",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/artifacts/{id}/packages",
+    "operation_id": "listArtifactPackages",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/artifacts/{id}/audit-trail",
+    "operation_id": "listArtifactAuditTrail",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/artifacts/{id}/checks",
+    "operation_id": "checkArtifact",
+    "role": "analyst",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/connections/{id}/retries",
+    "operation_id": "retryConnection",
+    "role": "analyst",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
   }
 ]

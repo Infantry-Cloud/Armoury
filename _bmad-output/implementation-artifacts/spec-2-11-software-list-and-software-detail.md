@@ -2,7 +2,8 @@
 title: 'Story 2.11: Software list and software detail'
 type: 'feature'
 created: '2026-12-08'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: '1636c23784d362e29438f4f46a73b399e443fd62'
 route: 'dispatch'
 risk: 'normal'
 review_loop_iteration: 0
@@ -93,14 +94,14 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `api/openapi.yaml`, generated code -- contracts -- AC 2-5
-- [ ] T2 `migrations/0017_software.sql`, `inventory/sbom/*` -- built time, direct count, recheck -- AC 2, 5
-- [ ] T3 `inventory/software/*`, `posture/{trend.rs,issues}`, wiring -- reads, Check again, retry -- AC 1-5
-- [ ] T4 `control-plane/tests/software*.rs`, `tests/blackbox/software.rs`, unit tests in `sbom/tests.rs` -- matrix rows -- AC 1-5
-- [ ] T5 `lib/software/*`, `lib/design/{Pager,ErrorBand,CopyButton}`, `messages/software.ts` -- AC 1-5
-- [ ] T6 Software route and tests, `surfaces.test.ts` -- AC 1-5
-- [ ] T7 DW-62 palette roles, DW-85 Connections pager, DW-108 gap words, DW-110 stacked Home -- tests
-- [ ] T8 `web/e2e/software.spec.ts`, `AGENTS.md` layout line, `deferred-work.md`
+- [x] T1 `api/openapi.yaml`, generated code -- contracts -- AC 2-5
+- [x] T2 `migrations/0017_software.sql`, `inventory/sbom/*` -- built time, direct count, recheck -- AC 2, 5
+- [x] T3 `inventory/software/*`, `posture/{trend.rs,issues}`, wiring -- reads, Check again, retry -- AC 1-5
+- [x] T4 `control-plane/tests/software*.rs`, `tests/blackbox/software.rs`, unit tests in `sbom/tests.rs` -- matrix rows -- AC 1-5
+- [x] T5 `lib/software/*`, `lib/design/{Pager,ErrorBand,CopyButton}`, `messages/software.ts` -- AC 1-5
+- [x] T6 Software route and tests, `surfaces.test.ts` -- AC 1-5
+- [x] T7 DW-62 palette roles, DW-85 Connections pager, DW-108 gap words, DW-110 stacked Home -- tests
+- [x] T8 `web/e2e/software.spec.ts`, `AGENTS.md` layout line, `deferred-work.md`
 
 **Deferred work this story owns or touches:** owns DW-62, DW-85, DW-108, DW-110 (resolved by T7), DW-96 (the display part: zero packages as a gap; the caveat-rule part moves on at close), DW-99 (needs per-connection counts of left-out versions; not this story, move at close). Touches DW-59 (shared test helpers), DW-109 (issue reads per request).
 
@@ -115,11 +116,11 @@ context:
 
 | AC | Planned test (`path::name`) | Level | Result |
 |----|----|----|----|
-| 1 | `control-plane/tests/software.rs::the_list_pages_states_steps_and_issue_counts`; `software.test.ts` (summary, row words, step, gap row, pager, Add software admin only, Checking band) | served + unit | |
-| 2 | `tests/software.rs::the_detail_has_packages_built_trend_trail_and_provenance`; `sbom/tests.rs` (config `created`, direct count); `software.test.ts` (Overview order, Info words, tabs) | served + unit | |
-| 3 | `tests/software.rs::a_failed_artifact_shows_its_reason_and_retry`; `software.test.ts` (failure in the Issues cell, zero packages) | served + unit | |
-| 4 | `software.test.ts` (band words, lime Try again, grey Add software, amber rows); `tests/software_check.rs::try_again_makes_the_enumeration_due`; `web/e2e/software.spec.ts` (band) | unit + served + e2e | |
-| 5 | `tests/software_check.rs::check_again_requeues_and_records_who` (recheck runs Syft on a done SBOM, scan follows, ledger entry, auditor 403); `surfaces.test.ts` (absent for auditor); `software.spec.ts` (step text, inline error) | served + unit + e2e | |
+| 1 | `control-plane/tests/software.rs::the_list_pages_states_steps_and_issue_counts`; `software.test.ts` (summary, row words, step, gap row, pager, Add software admin only, Checking band) | served + unit | pass (test-db filtered run, Vitest) |
+| 2 | `tests/software.rs::the_detail_has_packages_built_trend_trail_and_provenance`; `sbom/syft/tests.rs::the_image_config_gives_the_build_time_and_dependencies_the_direct_count`; `software.test.ts` (Overview order, Info words, tabs) | served + unit | pass |
+| 3 | `tests/software.rs::a_failed_artifact_shows_its_reason_and_retry`; `software.test.ts` (failure in the Issues cell, zero packages) | served + unit | pass |
+| 4 | `software.test.ts` (band words, lime Try again, grey Add software, amber rows); `tests/software_check.rs::try_again_makes_the_enumeration_due`; `web/e2e/software.spec.ts` (band) | unit + served + e2e | pass |
+| 5 | `tests/software_check.rs::check_again_requeues_and_records_who` (recheck runs Syft on a done SBOM, scan follows, ledger entry, auditor 403); `surfaces.test.ts` (absent for auditor); `software.spec.ts` (step text, inline error) | served + unit + e2e | pass |
 
 ## Implementation Notes
 
@@ -132,8 +133,64 @@ context:
 - 2026-12-08 -- Unattended: kept the full spec (about 3,500 word-based and 4,700 character-based tokens, above the 4,000 target; one goal, and the verbatim ACs are about 1,100).
 - 2026-12-08 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"). Risk `normal` (no auth, crypto or tamper-evidence change: Check again uses the existing ledger append; `flow.json` does not list 2.11), so no ATDD stage.
 - 2026-12-08 -- Linear: tasks T1-T8 published as INF-265 to INF-272 under INF-41 (Todo, Epic 2 milestone); INF-41 moved to In Progress; `plan --check` exit 0 before and after.
+- 2026-12-08 -- Build: the build-time and direct-count unit test lives in `sbom/syft/tests.rs` (beside `parse`), not `sbom/tests.rs` (304 lines); `sbom/tests.rs` gained the recheck args test.
+- 2026-12-08 -- Build: `retryConnection` is tagged `software` with the other five operations, so its handler sits in `inventory/software/api.rs`. `listArtifactPackages` lists distinct packages (name, version, type, purl), so a page boundary never splits twins; the tab count stays the SBOM's `package_count`.
+- 2026-12-08 -- Build: the detail shows its step as a polite status in Info ("the row and the detail show step text"); the pager hides Previous and Next where there is no page instead of disabling them (roles rule: absent, not disabled). The artifact's `sbom_index` freshness uses its own connection's last enumeration. An image config `created` at or before the Unix epoch (reproducible builds) is stored as unknown.
+- 2026-12-08 -- Build: DW-110's stacked Home showed the issue Overview at 320 px with a 19 px horizontal scroll (a11y reflow spec); the Home and Software `dl` grids now stack below `sm`.
+- 2026-12-08 -- Dev (`mise run dev`, after `mise run dev:migrate`, schema 17): `GET /api/v1/artifacts` total 472 equals the posture `in_scope` 472. Check again on `stefanprodan/podinfo` 4.0.0: 202; step `reading_packages`, then `waiting`, `checking_issues`, then none; new `artifact.check_requested` (actor `admin`), `sbom.generated` and `scan.completed` (718 findings) in its audit trail; Built 2020-05-27T15:34:12Z, packages 103 (direct 10, indirect 93). `mise run e2e`-style run of the software, home, palette, a11y, connections and shell specs against the deployment: all pass after the 320 px fix.
+- 2026-12-08 -- Build checks: `mise run check` exit 0 (gen:api in sync); `mise run check:test-db` 131 passed; Vitest 506 passed; Playwright software, home, palette, a11y, connections, shell and sign-in specs passed against the dev deployment. Build review layers not run yet (status stays `in-progress`).
+- 2026-12-08 -- Review 1 patch: a checked artifact with a `retryable` SBOM or scan job gets the detail `failure` from River's last error (`river_job.errors`, its `at`, `attempt`, `next_attempt_at`) and the step `waiting` (`software/{store,row,detail}.rs`); served `software_check.rs::a_failed_recheck_shows_its_failure_and_waits` (row 1).
+- 2026-12-08 -- Review 1 patch: `?software=` off the loaded page opens its detail (`selectedId`); a 404 falls back to the first row; `aria-current` only on a row on the page (row 2).
+- 2026-12-08 -- Review 1 patch: `Pager.svelte` exports `keepPage` (`placeholderData` that keeps the same list's page while the next loads) for the Software list, the Issues, Packages and Audit trail tabs and Settings → Connections; Next shows only while `page < pages`; Playwright 26-row Next/Previous case (rows 3, 4, 14).
+- 2026-12-08 -- Review 1 patch: Check again (button, inline Try again, palette) and the band's Try again ignore clicks while their write for that ID is pending (`pendingFor`), not `disabled` (row 5).
+- 2026-12-08 -- Review 1 patch: when the detail's `step` goes from set to unset, the artifact's part queries are invalidated (row 6); `SoftwareTabs` resets its cursor on the derived `id`, not a refetch (row 18).
+- 2026-12-08 -- Review 1 patch: `direct_count` counts the stored packages only; the unit test adds an over-long name (row 8). DW-109 progress line names the `args->>'artifact_id'` lookups (row 9).
+- 2026-12-08 -- Review 1 patch: an audit-trail cursor whose `recorded_us` is outside the `jiff` range, or before the Unix epoch (Postgres refuses years before 4713 BC), is `BadCursor`; served 400 cases for `/packages` and `/audit-trail` (row 10).
+- 2026-12-08 -- Review 1 patch: `surfaces.test.ts` regains the empty Software case and adds analyst controls (rows 14, 28); `canCheck` uses `permits` (row 15); "No packages found" only for `checked` (row 19).
+- 2026-12-08 -- Review 1 patch: `tests/software.rs` adds artifact 5's finding before the detail read and asserts the `findings?artifact_id=` items; the e2e findings stub records `artifact_id` (rows 21, 22).
+- 2026-12-08 -- Review 1 patch: Playwright auditor palette case without Check again (admin control first; `/api/v1/me` stubbed as auditor); Home with no issue open has no `max-lg:hidden` on its detail (rows 23, 24).
+- 2026-12-08 -- Review 1 patch: the fake Syft's second run prints a new `created` and one `dependency-of`; `check_again_requeues_and_records_who` asserts `built_at` and `packages` after the recheck (row 25).
+- 2026-12-08 -- Review 1 patch: with several failing connections only the first band's Try again is lime (row 26); `posture.test.ts` writes each gap sentence in full (row 27).
+- 2026-12-08 -- Review 1: `anthropic/claude-fable-5-2` answered HTTP 429 on three launches over about 12 minutes, so the four layers ran on the session model (review-model rule). 28 findings: 21 patched by a second worker (the first cannot be re-engaged), 5 rejected, 2 false; none deferred (row 9 adds a DW-109 progress line).
+- 2026-12-08 -- Review 1 patch worker: a trail cursor before the Unix epoch is refused too, since Postgres cannot read dates before 4713 BC.
+- 2026-12-08 -- After the review patches: `mise run check` exit 0 (test-rust 206/206, Vitest 514/514, api in sync); `mise run check:test-db` 132/132 (604 s), including `software` and `software_check`.
+- 2026-12-08 -- Dev (`localhost:8080/readyz` 200; served `index.html` equals `web/build/index.html`, which is newer than every web source): a forged audit-trail cursor with `recorded_us` `i64::MAX` gives 400 `invalid_request`, so the pod serves the patched binary. `GET /api/v1/artifacts` total 472 equals posture `in_scope` 472 (0.68 s for 3 rows). Check again on `stefanprodan/podinfo` 4.0.1 as the admin: 202; step `reading_packages`, then `checking_issues` (10 s), then none (about 70 s); its trail gained `artifact.check_requested` (admin), `sbom.generated` and `scan.completed`; Built 2020-05-28, packages 103 (direct 10, indirect 93), 524 issues. `/software?software=<podinfo 4.0.0>` (not on page 1) opened its detail: Info, Packages, Where it runs and its issue rows as the spec says. Playwright `software.spec.ts` and `home.spec.ts`: 9/9 passed.
+- 2026-12-08 -- Build done: spec `done`, sprint status `review`. Linear: INF-41 and INF-265 to INF-272 to In Review with activity notes; `plan --check` exit 0. Not pushed: the loop's close stage runs `mise run e2e`, pushes `develop` and closes the story.
 
 ## Review Triage Log
+
+Review 1 (2026-12-08, session model `anthropic/claude-opus-5-5`: `anthropic/claude-fable-5-2` answered HTTP 429 on three tries over about 12 minutes; Blind Hunter (BH), Edge Case Hunter (ECH), Verification Gap (VG), Acceptance Auditor (AA)) on `1636c237..@` (generated code left out of the diff file). No intent gap or bad spec, so no loopback. The implementation worker cannot be re-engaged, so a second worker applies the patch rows.
+
+| # | Finding (layers) | Verdict | Route and evidence |
+|---|---|---|---|
+| 1 | A failed recheck is invisible: `sbom::store::failed` and `scan::store::not_done` never overwrite a `done` row, `row::step` drops `retryable` jobs and `detail::failure` needs state `failed`, so after Check again a failing Syft or Grype run shows no step and no failure (BH, ECH, AA) | medium | patch: a `retryable` SBOM or scan job of a checked artifact gives the detail `failure` (stage, River's last error, its time, `attempt`, `next_attempt_at`) and the row step `waiting`; served test with a recheck whose Syft fails. "Retries forever" is the existing no-limit retry policy, not a defect |
+| 2 | `?software=<id>` not on the loaded page selects the first row; the URL and Back still name the other one (BH, ECH, AA) | medium | patch: the detail query uses `data.software` when set; a 404 falls back to the first row; `aria-current` only on a row that is on the page |
+| 3 | The Pager sits inside `Loaded`; a new cursor key is pending, so `Loaded` shows the skeleton, the Pager remounts with no visited cursors and page 2 reads "page 1" with no Previous (VG) | medium | patch: keep the previous page while the next loads (`placeholderData: keepPreviousData` on the paged queries) or keep the visited cursors in the parent; Playwright Next/Previous case with 26 rows |
+| 4 | A full last page gets `next_cursor`, so Next opens an empty page "26–25 of 25 · page 2 of 1" (BH, ECH) | low | patch: the Pager shows Next only while `page < pages` |
+| 5 | Check again and Try again have no pending guard; a double click appends two `artifact.check_requested` entries that can never be removed (BH, ECH) | low | patch: ignore clicks while the mutation for that ID is pending (not `disabled`: the roles rule) |
+| 6 | After a check finishes, the Overview issue rows and "Latest in the audit trail" keep the old data (BH) | low | patch: when the detail's `step` goes from set to unset, invalidate the artifact's part queries |
+| 7 | "Direct" means packages that no other package depends on, not the software's own direct dependencies (BH) | low | reject: the spec's recorded rule (Boundaries, migration 0017); renaming it edits the spec |
+| 8 | `direct_count` counts packages before `storable()` drops some, so indirect can be too low or negative (BH, ECH, AA) | low | patch: count over the stored packages |
+| 9 | `args->>'artifact_id' = ANY($1)` on `river.river_job` uses no index and runs on each list poll (BH) | low | patch: DW-109 progress line (owner Story 2.13 measures it); no code change |
+| 10 | A forged audit-trail cursor with an extreme `recorded_us` gives 500, not 400; bad cursors are tested on the list only (BH, ECH, AA) | low | patch: refuse `recorded_us` outside the `jiff` range as `BadCursor`; served 400 cases for `/packages` and `/audit-trail` |
+| 11 | `packages.count` is 0 when no SBOM exists, which an API client can read as an empty SBOM (BH) | low | reject: `state` says the artifact is not checked; making `packages` optional changes the contract for no UI need |
+| 12 | Check again can run Syft beside an open ordinary SBOM job, and a scan made due now can race the new SBOM (BH, ECH) | low | reject: the duplicate Syft run is harmless; the race needs the retried scan to still run when a minutes-long Syft finishes; the fix adds branches |
+| 13 | Try again re-enumerates a healthy connection too and writes no ledger entry (BH) | low | reject: the spec sets Try again as an analyst write without a ledger entry; the band shows only for failing connections |
+| 14 | No test runs the Pager navigation; the empty Software case left `surfaces.test.ts` (BH, VG) | low | patch: the Playwright case of row 3; restore `empty('Software', …)` with an empty list stub |
+| 15 | `canCheck` repeats the role order that `permits` holds (BH) | low | patch: `canCheck = (role) => permits(role, 'analyst')` |
+| 16 | Spec `in-review` against the Change Log line "status stays in-progress" (BH) | false | Build step 4 sets `in-review` when the review starts; step 5 sets the final status |
+| 17 | The Packages tab counts SBOM rows while its list pages distinct packages, so the two numbers can differ (ECH) | low | reject: recorded Build decision (Change Log); `inventory.sbom_packages` has no row key to page duplicates stably |
+| 18 | `SoftwareTabs` resets the tab cursor on every detail refetch because its effect reads `detail.id` through the prop object (ECH, AA) | low | patch: track the derived `id` |
+| 19 | A failed artifact with a `done` SBOM of 0 packages reads "No packages found" instead of "Couldn't check" (ECH) | low | patch: "No packages found" only when the state is `checked` |
+| 20 | A failed state with a NULL reason or time gives no failure (ECH) | false | `sboms_reason_check` (0016) and the scans CHECK require `failure_reason` and `failed_at` for the failed statuses |
+| 21 | The per-artifact trend filter is untested: only artifact 1 has findings when the detail is read (VG) | low | patch: add the artifact 5 finding before the detail read; the last point stays 2 |
+| 22 | `findings?artifact_id=` page rows are not asserted on the server or the client (VG) | low | patch: assert the items are CVE-1 and CVE-2 only; the e2e stub checks the URL has `artifact_id=` |
+| 23 | The layout's role filter of palette actions and keys (DW-62) has no test (VG) | low | patch: an auditor case that the palette leaves out Check again |
+| 24 | Home's `stacked` (DW-110) is not asserted (VG) | low | patch: Home with no issue open has no `max-lg:hidden` on its detail |
+| 25 | The recheck's refresh of `built_at` and `direct_count` is not observed (VG) | low | patch: the fake Syft prints another `created` and a `dependency-of` on its second run; assert the detail |
+| 26 | Two failing connections give two lime Try again buttons (AA) | low | patch: lime only in the first band, grey in the others; test with two failing connections |
+| 27 | `posture.test.ts` works out its expected ending with the implementation's condition (AA) | low | patch: write each expected sentence in full |
+| 28 | `surfaces.test.ts` has no analyst case for Software (AA) | low | patch: add the analyst controls for Software |
 
 ## Verification
 

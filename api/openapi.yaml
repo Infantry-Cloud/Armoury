@@ -598,6 +598,15 @@ paths:
           description: True returns only the issues that need attention, in the same order.
           schema:
             type: boolean
+        - name: artifact_id
+          in: query
+          required: false
+          description: >-
+            Only the issues with a place on this artifact; `page.total` counts them, the counts stay
+            fleet-wide.
+          schema:
+            type: string
+            format: uuid
       responses:
         '200':
           description: >-
@@ -615,6 +624,252 @@ paths:
                 $ref: '#/components/schemas/Error'
         '401':
           description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/artifacts:
+    get:
+      operationId: listArtifacts
+      x-armoury-role: auditor
+      tags:
+        - software
+      summary: List the software in scope with its state, step and issue count
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: The `next_cursor` of the previous page.
+          schema:
+            type: string
+            maxLength: 2048
+        - name: limit
+          in: query
+          required: false
+          description: Software per page; 25 when omitted.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: One page of software, by name, version and ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactList'
+        '400':
+          description: The cursor or limit is not valid (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/artifacts/{id}:
+    get:
+      operationId: getArtifact
+      x-armoury-role: auditor
+      tags:
+        - software
+      summary: One piece of software with its packages, failure, trend and provenance
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The software and how its answer was made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactDetail'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No software in scope has this ID (code `not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/artifacts/{id}/packages:
+    get:
+      operationId: listArtifactPackages
+      x-armoury-role: auditor
+      tags:
+        - software
+      summary: List the packages of one piece of software's SBOM
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          required: false
+          description: The `next_cursor` of the previous page.
+          schema:
+            type: string
+            maxLength: 8192
+        - name: limit
+          in: query
+          required: false
+          description: Packages per page; 25 when omitted.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: One page of distinct packages, by name, version, type and purl.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ArtifactPackageList'
+        '400':
+          description: The cursor or limit is not valid (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No software in scope has this ID (code `not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/artifacts/{id}/audit-trail:
+    get:
+      operationId: listArtifactAuditTrail
+      x-armoury-role: auditor
+      tags:
+        - software
+      summary: List the evidence ledger entries of one piece of software, newest first
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          required: false
+          description: The `next_cursor` of the previous page.
+          schema:
+            type: string
+            maxLength: 256
+        - name: limit
+          in: query
+          required: false
+          description: Entries per page; 25 when omitted.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: One page of ledger entries, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEntryList'
+        '400':
+          description: The cursor or limit is not valid (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No software in scope has this ID (code `not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/artifacts/{id}/checks:
+    post:
+      operationId: checkArtifact
+      x-armoury-role: analyst
+      tags:
+        - software
+      summary: Check one piece of software again through the same SBOM and scan jobs
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: >-
+            Queued. A new SBOM run is queued, its waiting SBOM and scan jobs are due now, and
+            `artifact.check_requested` names who asked.
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No software in scope has this ID (code `not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/connections/{id}/retries:
+    post:
+      operationId: retryConnection
+      x-armoury-role: analyst
+      tags:
+        - software
+      summary: Enumerate a connection again now, after a failure
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Queued. The connection's enumeration is due now.
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No connection has this ID (code `not_found`).
           content:
             application/json:
               schema:
@@ -1651,3 +1906,272 @@ components:
             $ref: '#/components/schemas/FindingGroup'
         page:
           $ref: '#/components/schemas/FindingGroupPage'
+    ArtifactType:
+      description: What a piece of software is; a package carries its version.
+      type: string
+      enum:
+        - image
+        - package
+        - oci_artifact
+        - filesystem
+    ArtifactState:
+      description: >-
+        As posture decides it, first match wins: `checked` (scan done), `failed` (SBOM or scan
+        failed), `unsupported` (a type Syft cannot catalogue), `no_database` (no vulnerability DB),
+        else `waiting`.
+      type: string
+      enum:
+        - checked
+        - waiting
+        - failed
+        - unsupported
+        - no_database
+    ArtifactStep:
+      description: >-
+        The open job of the software: `reading_packages` (its SBOM runs), `checking_issues` (its scan
+        runs) or `waiting` (a job waits its turn); absent with no open job, or only one that retries.
+      type: string
+      enum:
+        - reading_packages
+        - checking_issues
+        - waiting
+    ArtifactSource:
+      description: The connection the software came from.
+      type: object
+      required:
+        - kind
+        - connection_id
+        - host
+      properties:
+        kind:
+          $ref: '#/components/schemas/ConnectionKind'
+        connection_id:
+          type: string
+          format: uuid
+        host:
+          description: The host of the connection URL.
+          type: string
+    Artifact:
+      description: One piece of software in scope (present under a connection).
+      type: object
+      required:
+        - id
+        - name
+        - type
+        - source
+        - state
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          description: The repository or package name.
+          type: string
+        version:
+          description: The package version, else the lowest tag, else the short digest.
+          type: string
+        type:
+          $ref: '#/components/schemas/ArtifactType'
+        source:
+          $ref: '#/components/schemas/ArtifactSource'
+        state:
+          $ref: '#/components/schemas/ArtifactState'
+        step:
+          $ref: '#/components/schemas/ArtifactStep'
+        issues:
+          description: '`checked` only: the issues (key ID and package version) among its findings.'
+          type: integer
+          format: int64
+        package_count:
+          description: The packages in its stored SBOM; absent before one is stored.
+          type: integer
+          format: int64
+    ArtifactList:
+      type: object
+      required:
+        - items
+        - page
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Artifact'
+        page:
+          $ref: '#/components/schemas/Page'
+    ArtifactPackageCounts:
+      description: >-
+        The packages of the stored SBOM; `direct` are those no other package depends on, absent when
+        the SBOM records no dependency (or was made before Armoury read them).
+      type: object
+      required:
+        - count
+      properties:
+        count:
+          type: integer
+          format: int64
+        direct:
+          type: integer
+          format: int64
+        indirect:
+          type: integer
+          format: int64
+    ArtifactFailure:
+      description: Why the SBOM or scan failed, and when its job runs again.
+      type: object
+      required:
+        - stage
+        - reason
+        - at
+      properties:
+        stage:
+          type: string
+          enum:
+            - sbom
+            - scan
+        reason:
+          type: string
+        at:
+          description: When this reason first showed.
+          type: string
+          format: date-time
+        attempt:
+          description: The attempts so far, while the job retries.
+          type: integer
+          format: int64
+        next_attempt_at:
+          type: string
+          format: date-time
+    ArtifactDetail:
+      description: >-
+        One piece of software: the list fields, its fingerprint, tags, packages, failure, its own
+        issue trend (as posture's, restricted to it) and provenance (its coverage, the SBOM caveats).
+      type: object
+      required:
+        - id
+        - name
+        - type
+        - source
+        - state
+        - digest
+        - tags
+        - packages
+        - issues_trend
+        - provenance
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        version:
+          type: string
+        type:
+          $ref: '#/components/schemas/ArtifactType'
+        source:
+          $ref: '#/components/schemas/ArtifactSource'
+        state:
+          $ref: '#/components/schemas/ArtifactState'
+        step:
+          $ref: '#/components/schemas/ArtifactStep'
+        issues:
+          type: integer
+          format: int64
+        package_count:
+          type: integer
+          format: int64
+        digest:
+          description: The manifest digest, or a package archive's checksum.
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        built_at:
+          description: The image config `created` time; absent when unknown.
+          type: string
+          format: date-time
+        last_checked_at:
+          description: When its last scan finished; absent before one.
+          type: string
+          format: date-time
+        packages:
+          $ref: '#/components/schemas/ArtifactPackageCounts'
+        failure:
+          $ref: '#/components/schemas/ArtifactFailure'
+        issues_trend:
+          type: array
+          items:
+            $ref: '#/components/schemas/TrendPoint'
+        provenance:
+          $ref: '#/components/schemas/Provenance'
+    ArtifactPackage:
+      description: One package of a stored SBOM.
+      type: object
+      required:
+        - name
+        - version
+        - type
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+        type:
+          description: The package type that Syft reports, for example `apk` or `npm`.
+          type: string
+        purl:
+          type: string
+    ArtifactPackageList:
+      type: object
+      required:
+        - items
+        - page
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ArtifactPackage'
+        page:
+          $ref: '#/components/schemas/Page'
+    AuditEntry:
+      description: One evidence ledger entry about the software; entries are never edited or removed.
+      type: object
+      required:
+        - id
+        - recorded_at
+        - entry_type
+        - actor
+        - tool_versions
+      properties:
+        id:
+          type: string
+          format: uuid
+        recorded_at:
+          type: string
+          format: date-time
+        entry_type:
+          description: For example `sbom.generated`, `scan.completed` or `artifact.check_requested`.
+          type: string
+        actor:
+          description: The name of the user who asked, else `armoury`.
+          type: string
+        tool_versions:
+          type: object
+          additionalProperties:
+            type: string
+        finding_count:
+          description: '`scan.completed` only.'
+          type: integer
+          format: int64
+    AuditEntryList:
+      type: object
+      required:
+        - items
+        - page
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+        page:
+          $ref: '#/components/schemas/Page'

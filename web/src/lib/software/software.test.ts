@@ -1,0 +1,112 @@
+// Story 2.11: a row's line 2 and right column, the step words, the Issues cell's gap, the source and DB words, the tab and the selection.
+import { expect, test } from 'vitest';
+import { ApiError } from '$lib/envelope';
+import {
+	builtWords,
+	dbWords,
+	isNotFound,
+	issuesGap,
+	pendingFor,
+	rightColumn,
+	secondLine,
+	selectedId,
+	sourceWords,
+	stepping,
+	tabOf,
+	type Artifact,
+	type ArtifactDetail,
+	type Connection
+} from './software';
+
+const row: Artifact = {
+	id: 'a',
+	name: 'payments-api',
+	version: '3.4.1',
+	type: 'image',
+	source: { kind: 'registry', connection_id: 'c', host: 'ghcr.io' },
+	state: 'checked',
+	issues: 2
+};
+const down = {
+	id: 'c',
+	status: 'failing',
+	last_success_at: '2026-12-07T14:02:00Z'
+} as Connection;
+
+test('line 2: the step, else the amber "As of" of a failing connection, else the host', () => {
+	expect(secondLine({ ...row, step: 'checking_issues' }, [down])).toEqual({
+		text: 'Checking for issues · step 2 of 2',
+		asOf: false
+	});
+	expect(secondLine({ ...row, step: 'waiting' }, []).text).toBe('Waiting its turn');
+	expect(secondLine(row, [down], 'UTC')).toEqual({ text: 'As of 14:02 · ghcr.io', asOf: true });
+	expect(secondLine(row, [{ ...down, last_success_at: undefined }], 'UTC').text).toBe(
+		'As of Not yet · ghcr.io'
+	);
+	expect(secondLine(row, [])).toEqual({ text: 'ghcr.io', asOf: false });
+});
+
+test('the right column: issues of checked software, else its state, and no packages first', () => {
+	expect(rightColumn(row)).toBe('2 issues');
+	expect(rightColumn({ ...row, issues: 1 })).toBe('1 issue');
+	expect(rightColumn({ ...row, issues: 0 })).toBe('No issues');
+	expect(rightColumn({ ...row, package_count: 0, issues: 0 })).toBe('No packages found');
+	expect(rightColumn({ state: 'failed', package_count: 0 })).toBe('Couldn’t check');
+	expect(rightColumn({ state: 'waiting' })).toBe('Not checked yet');
+	expect(rightColumn({ state: 'failed' })).toBe('Couldn’t check');
+	expect(rightColumn({ state: 'unsupported' })).toBe('Can’t check this type');
+	expect(rightColumn({ state: 'no_database' })).toBe('Waiting for vulnerability data');
+});
+
+test('the source, DB and built words', () => {
+	expect(sourceWords(row.source)).toBe('Registry · ghcr.io');
+	expect(sourceWords({ kind: 'npm', connection_id: 'c', host: 'registry.npmjs.org' })).toBe(
+		'Package feed · npm'
+	);
+	expect(dbWords('v6.1.10_2026-12-05T06:20:24Z')).toBe('v6.1.10 (5 Dec)');
+	expect(dbWords('odd')).toBe('odd');
+	const now = Date.parse('2026-12-07T12:00:00Z');
+	expect(builtWords('2026-11-29T12:00:00Z', now)).toBe('8 days ago');
+	expect(builtWords(undefined, now)).toBe('Unknown');
+});
+
+test('the Issues cell names a failure with its retry, a gap, or nothing for checked software', () => {
+	const now = Date.parse('2026-12-07T12:00:00Z');
+	const detail = { ...row, packages: { count: 3 }, package_count: 3 } as ArtifactDetail;
+	expect(issuesGap(detail, now)).toBeUndefined();
+	const failure = {
+		stage: 'sbom' as const,
+		reason: 'the registry refused',
+		at: '2026-12-07T11:00:00Z'
+	};
+	expect(issuesGap({ ...detail, state: 'failed', failure }, now)).toBe(
+		'We couldn’t read its packages. the registry refused. Trying again soon.'
+	);
+	const retrying = { ...failure, attempt: 2, next_attempt_at: '2026-12-07T12:30:00Z' };
+	expect(issuesGap({ ...detail, state: 'failed', failure: retrying }, now)).toMatch(
+		/Tried 2 times; trying again in 30 min\.$/
+	);
+	expect(issuesGap({ ...detail, package_count: 0 }, now)).toMatch(/^We found no packages/);
+	expect(issuesGap({ ...detail, state: 'waiting', package_count: undefined }, now)).toMatch(
+		/waiting its turn/
+	);
+});
+
+test('the tab, the selection and the poll', () => {
+	expect(tabOf('packages')).toBe('packages');
+	expect(tabOf('nonsense')).toBe('overview');
+	expect(tabOf(null)).toBe('overview');
+	const other = { ...row, id: 'b' };
+	expect(selectedId([row, other], 'b', null)).toBe('b');
+	expect(selectedId([row, other], 'off-page', null)).toBe('off-page');
+	expect(selectedId([row, other], 'gone', 'gone')).toBe(row.id);
+	expect(selectedId([row, other], null, null)).toBe(row.id);
+	expect(selectedId([], null, null)).toBeUndefined();
+	expect(isNotFound(new ApiError(404, 'gone', 'GET /api/v1/artifacts/{id}'))).toBe(true);
+	expect(isNotFound(new ApiError(500, 'down', 'GET /api/v1/artifacts/{id}'))).toBe(false);
+	expect(pendingFor({ isPending: true, variables: 'a' }, 'a')).toBe(true);
+	expect(pendingFor({ isPending: true, variables: 'a' }, 'b')).toBe(false);
+	expect(pendingFor({ isPending: false, variables: 'a' }, 'a')).toBe(false);
+	expect(stepping([row])).toBe(false);
+	expect(stepping([row, { step: 'waiting' }])).toBe(true);
+});

@@ -1,9 +1,11 @@
 //! Syft's call for one image, OCI artifact or unpacked package (argv and its whole environment) and
 //! what Armoury reads of its output.
 
-use std::path::Path;
+use std::{collections::HashSet, path::Path};
 
 use armoury_httpapi::models::FailureCode;
+use base64::{Engine, engine::general_purpose::STANDARD};
+use jiff::Timestamp;
 use oci_client::{manifest::OciManifest, secrets::RegistryAuth};
 use serde::Deserialize;
 
@@ -17,11 +19,14 @@ const MODEL_CONFIG_PREFIX: &str = "application/vnd.docker.ai.model.config.";
 /// Longer values do not fit the btree indexes on name and purl (about 2.7 kB per entry).
 const INDEXED_LIMIT: usize = 2000;
 
-/// What the stored SBOM yields: its bytes, the Syft version that made it and its packages.
+/// What the stored SBOM yields: its bytes, the Syft version that made it, its packages, when its
+/// image was built and how many packages no other package depends on.
 pub struct Generated {
     pub bytes: Vec<u8>,
     pub syft_version: String,
     pub packages: Vec<Package>,
+    pub built_at: Option<Timestamp>,
+    pub direct_count: Option<i32>,
 }
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
@@ -35,12 +40,33 @@ pub struct Package {
     pub purl: Option<String>,
 }
 
-/// The parts of a `syft-json` document that Armoury reads.
+/// The parts of a `syft-json` document that Armoury reads; `source` varies by source type.
 #[derive(Deserialize)]
 struct Document {
     descriptor: Descriptor,
     #[serde(default)]
-    artifacts: Vec<Package>,
+    artifacts: Vec<Listed>,
+    #[serde(default)]
+    source: serde_json::Value,
+    #[serde(default, rename = "artifactRelationships")]
+    relationships: Vec<Relationship>,
+}
+
+/// A package with its ID in the SBOM, which the relationships name.
+#[derive(Deserialize)]
+struct Listed {
+    #[serde(default)]
+    id: String,
+    #[serde(flatten)]
+    package: Package,
+}
+
+#[derive(Deserialize)]
+struct Relationship {
+    #[serde(default)]
+    parent: String,
+    #[serde(rename = "type", default)]
+    kind: String,
 }
 
 #[derive(Deserialize)]
@@ -161,17 +187,24 @@ pub fn parse(bytes: Vec<u8>) -> Result<Generated, Error> {
             "the SBOM names no Syft version (descriptor.version)",
         )));
     }
-    let named: Vec<Package> = document
+    let built_at = built_at(&document.source);
+    let listed: Vec<Listed> = document
         .artifacts
         .into_iter()
-        .filter(|package| !package.name.is_empty())
+        .filter(|listed| !listed.package.name.is_empty())
         .collect();
-    let found = named.len();
-    let packages: Vec<Package> = named.iter().filter_map(storable).collect();
-    let changed = named
+    let found = listed.len();
+    let stored: Vec<(&str, Package)> = listed
         .iter()
-        .filter(|package| storable(package).as_ref() != Some(*package))
+        .filter_map(|listed| Some((listed.id.as_str(), storable(&listed.package)?)))
+        .collect();
+    let changed = listed
+        .iter()
+        .filter(|listed| storable(&listed.package).as_ref() != Some(&listed.package))
         .count();
+    let ids: Vec<&str> = stored.iter().map(|(id, _)| *id).collect();
+    let direct_count = direct_count(&ids, &document.relationships);
+    let packages: Vec<Package> = stored.into_iter().map(|(_, package)| package).collect();
     if changed > 0 {
         tracing::warn!(
             changed,
@@ -183,7 +216,33 @@ pub fn parse(bytes: Vec<u8>) -> Result<Generated, Error> {
         bytes,
         syft_version,
         packages,
+        built_at,
+        direct_count,
     })
+}
+
+/// The image config `created` time (Syft keeps the config as base64 in `source.metadata.config`).
+/// NOTE: reproducible builds zero it (`0001-01-01` or the Unix epoch), which means not recorded.
+fn built_at(source: &serde_json::Value) -> Option<Timestamp> {
+    let encoded = source.pointer("/metadata/config")?.as_str()?;
+    let config: serde_json::Value = serde_json::from_slice(&STANDARD.decode(encoded).ok()?).ok()?;
+    let created: Timestamp = config.get("created")?.as_str()?.parse().ok()?;
+    (created > Timestamp::UNIX_EPOCH).then_some(created)
+}
+
+/// The stored packages (by SBOM ID) that are no `dependency-of` parent, so no other package
+/// depends on them; None when the SBOM records no such relationship.
+fn direct_count(ids: &[&str], relationships: &[Relationship]) -> Option<i32> {
+    let dependencies: HashSet<&str> = relationships
+        .iter()
+        .filter(|relationship| relationship.kind == "dependency-of")
+        .map(|relationship| relationship.parent.as_str())
+        .collect();
+    if dependencies.is_empty() {
+        return None;
+    }
+    let direct = ids.iter().filter(|id| !dependencies.contains(*id)).count();
+    Some(i32::try_from(direct).unwrap_or(i32::MAX))
 }
 
 /// The package as the database stores it: no NUL byte (Postgres text refuses it), no purl too

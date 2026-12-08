@@ -12,7 +12,7 @@ import {
 	canManage,
 	changedKind,
 	connectionBody,
-	connectionsKey,
+	connectionsPageKey,
 	defaultUrl,
 	failedTest,
 	refreshInterval,
@@ -110,7 +110,7 @@ test('a refused test names its cause, and no catalogue names the mode to use', (
 /** The page's buttons and links for `user`, with one connection in the cache. */
 function controls(user: User): string[] {
 	const client = new QueryClient();
-	client.setQueryData(connectionsKey, [failing]);
+	client.setQueryData(connectionsPageKey(), { items: [failing], page: { total: 1 } });
 	const { body } = render(Harness, {
 		props: { client, page: Page as unknown as Component<{ data: unknown }>, data: { user } }
 	});
@@ -140,7 +140,7 @@ test('analysts and auditors see no add, edit or delete control', () => {
 
 test('a status row shows the server message in a details line', () => {
 	const client = new QueryClient();
-	client.setQueryData(connectionsKey, [failing]);
+	client.setQueryData(connectionsPageKey(), { items: [failing], page: { total: 1 } });
 	const { body } = render(Harness, {
 		props: {
 			client,
@@ -232,4 +232,28 @@ test("a kind change follows the instance's air_gapped value", () => {
 		url: '',
 		authType: 'google'
 	});
+});
+
+test('the list pages 25 at a time with the shared pager (DW-85)', () => {
+	const client = new QueryClient();
+	const items = Array.from({ length: 25 }, (_, index) => ({
+		...failing,
+		id: `01930000-0000-7000-8000-${String(index).padStart(12, '0')}`,
+		url: `https://registry-${index}.example`
+	}));
+	client.setQueryData(connectionsPageKey(), {
+		items,
+		page: { total: 30, next_cursor: items[24].id }
+	});
+	const { body } = render(Harness, {
+		props: {
+			client,
+			page: Page as unknown as Component<{ data: unknown }>,
+			data: { user: { username: 'ada', role: 'auditor' } }
+		}
+	});
+	const pager = body.slice(body.indexOf('data-pager'));
+	expect(withoutTags(`<${pager}`)).toContain('1–25 of 30 · page 1 of 2');
+	expect(pager).toContain('aria-label="Next"');
+	expect(pager).not.toContain('aria-label="Previous"');
 });

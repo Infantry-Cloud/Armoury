@@ -1,4 +1,4 @@
-<!-- A surface (UX-DR37, UX-DR35): the list column with the title and summary, then the detail column; they stack below 1024px. -->
+<!-- A surface (UX-DR37, UX-DR35): the list column with the title and summary, then the detail column; below 1024px one shows at a time, or both stacked. -->
 <script lang="ts">
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import { tick, type Snippet } from 'svelte';
@@ -12,6 +12,7 @@
 		open = false,
 		current,
 		navigation = 0,
+		stacked = false,
 		list,
 		children
 	}: {
@@ -26,6 +27,8 @@
 		current?: string;
 		/** Changes on every navigation, so the stacked layout shows the opened item again. */
 		navigation?: number;
+		/** Below 1024px with nothing open, the detail shows under the list instead of hiding (DW-110). */
+		stacked?: boolean;
 		list?: Snippet;
 		children?: Snippet;
 	} = $props();
@@ -96,7 +99,7 @@
 <div
 	class={[
 		'flex min-w-0 flex-1 flex-col bg-canvas',
-		list && (!open || listShown) && 'max-lg:hidden'
+		list && (!open || listShown) && !(stacked && !open) && 'max-lg:hidden'
 	]}
 	data-detail
 >

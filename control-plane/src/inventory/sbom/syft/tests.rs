@@ -1,7 +1,8 @@
-//! Unit tests of Syft's platform choice, steady failure reasons and the package values stored.
+//! Unit tests of Syft's platform choice, steady failure reasons, the package values stored, the build time and direct count.
 
 use std::path::Path;
 
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::json;
 
 use super::*;
@@ -163,4 +164,62 @@ fn a_model_is_pulled_from_oci_model_with_the_image_credentials() {
     let (_, image_env) = syft_call(&access, "ai/tiny", &digest, None, None, workdir);
     assert_eq!(env, image_env, "the same environment as an image");
     assert!(env.contains(&("SYFT_REGISTRY_AUTH_TOKEN".to_owned(), token)));
+}
+
+#[test]
+fn the_image_config_gives_the_build_time_and_dependencies_the_direct_count() {
+    let config = |created: &str| STANDARD.encode(json!({ "created": created }).to_string());
+    let long = "p".repeat(INDEXED_LIMIT + 1);
+    let document = |source: serde_json::Value, relationships: serde_json::Value| {
+        let document = json!({
+            "descriptor": { "version": "1.57.2" },
+            "source": source,
+            "artifacts": [
+                { "id": "app", "name": "app", "version": "1", "type": "npm" },
+                { "id": "lib", "name": "lib", "version": "2", "type": "npm" },
+                { "id": "deep", "name": "deep", "version": "3", "type": "npm" },
+                { "id": "huge", "name": long, "version": "4", "type": "npm" }
+            ],
+            "artifactRelationships": relationships,
+        });
+        parse(serde_json::to_vec(&document).unwrap()).unwrap()
+    };
+    let depends = json!([
+        { "parent": "lib", "child": "app", "type": "dependency-of" },
+        { "parent": "deep", "child": "lib", "type": "dependency-of" },
+        { "parent": "app", "child": "file-1", "type": "evident-by" }
+    ]);
+    let image =
+        json!({ "type": "image", "metadata": { "config": config("2026-11-30T08:15:00.5Z") } });
+    let generated = document(image, depends);
+    assert_eq!(
+        generated.built_at,
+        Some("2026-11-30T08:15:00.5Z".parse().unwrap())
+    );
+    assert_eq!(
+        generated.packages.len(),
+        3,
+        "the over-long name is not stored"
+    );
+    assert_eq!(
+        generated.direct_count,
+        Some(1),
+        "only app is no dependency among the stored packages"
+    );
+
+    let none = document(
+        json!({ "type": "directory", "metadata": { "path": "/x" } }),
+        json!([]),
+    );
+    assert_eq!(
+        (none.built_at, none.direct_count),
+        (None, None),
+        "no image config, no dependency-of relationship"
+    );
+    for zeroed in ["1970-01-01T00:00:00Z", "0001-01-01T00:00:00Z"] {
+        let source = json!({ "metadata": { "config": config(zeroed) } });
+        assert_eq!(document(source, json!([])).built_at, None, "{zeroed}");
+    }
+    let garbled = json!({ "metadata": { "config": "not base64!" } });
+    assert_eq!(document(garbled, json!([])).built_at, None);
 }

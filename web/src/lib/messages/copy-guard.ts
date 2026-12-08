@@ -9,7 +9,7 @@ export type Violation = { file: string; line: number; rule: string; text: string
 /** Generated types, the catalogue, the test-only rule files (their rule names), tests and type declarations. */
 const SKIPPED = [
 	/^lib\/api\//,
-	/^lib\/messages\/(catalogue|connections|home|issues|copy-guard)\.ts$/,
+	/^lib\/messages\/(catalogue|connections|home|issues|software|copy-guard)\.ts$/,
 	/^lib\/theme\/guards\.ts$/,
 	/\.test\.ts$/,
 	/\.d\.ts$/

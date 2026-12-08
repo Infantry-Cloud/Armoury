@@ -4,6 +4,7 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import InlineError from '$lib/design/InlineError.svelte';
 	import Loaded from '$lib/design/Loaded.svelte';
+	import Pager, { keepPage } from '$lib/design/Pager.svelte';
 	import { errorMessage } from '$lib/envelope';
 	import {
 		AUTH_TYPES,
@@ -16,8 +17,10 @@
 	import Panel from '../Panel.svelte';
 	import ConnectionForm from './ConnectionForm.svelte';
 	import {
+		CONNECTIONS_PAGE,
 		canManage,
 		connectionsKey,
+		connectionsPageKey,
 		deleteConnection,
 		isFeed,
 		loadConnections,
@@ -29,10 +32,12 @@
 
 	const queryClient = useQueryClient();
 	const admin = $derived(canManage(data.user?.role));
+	let cursor = $state<string | undefined>();
 	const list = createQuery(() => ({
-		queryKey: connectionsKey,
-		queryFn: () => loadConnections(globalThis.fetch),
-		refetchInterval: (query) => refreshInterval(query.state.data)
+		queryKey: connectionsPageKey(cursor),
+		queryFn: () => loadConnections(globalThis.fetch, cursor),
+		placeholderData: keepPage(connectionsPageKey().slice(0, -1)),
+		refetchInterval: (query) => refreshInterval(query.state.data?.items)
 	}));
 
 	/** `new` while adding, a connection ID while editing it, else null. */
@@ -79,7 +84,8 @@
 				{/each}
 			{/each}
 		{/snippet}
-		{#snippet children(items)}
+		{#snippet children(loaded)}
+			{@const items = loaded.items}
 			{#if items.length === 0}
 				<p class="text-text-2">{words.none}</p>
 			{/if}
@@ -158,6 +164,13 @@
 					</li>
 				{/each}
 			</ul>
+			<Pager
+				total={loaded.page.total}
+				shown={items.length}
+				pageSize={CONNECTIONS_PAGE}
+				next={loaded.page.next_cursor}
+				bind:cursor
+			/>
 		{/snippet}
 	</Loaded>
 </Panel>

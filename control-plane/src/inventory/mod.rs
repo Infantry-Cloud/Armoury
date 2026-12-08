@@ -11,6 +11,7 @@ mod providers;
 mod reenumerate;
 mod registry;
 mod sbom;
+mod software;
 mod store;
 mod validate;
 
@@ -28,6 +29,7 @@ pub use enumerate::{Enumerator, QUEUE, backoff};
 pub use providers::Endpoints;
 pub use reenumerate::{Reenumerator, interval_from_env, periodic_job};
 pub use sbom::{Generator, SBOM_QUEUE, sweep_run_folders, workers as sbom_workers};
+pub use software::Software;
 pub use store::Store;
 
 use crate::{
@@ -65,6 +67,9 @@ pub enum Error {
     Detached,
     #[error("the attempt did not finish within {} s", .0.as_secs())]
     Late(std::time::Duration),
+    /// A shared posture read (state, trend, freshness) of the Software answers.
+    #[error("{0}")]
+    Posture(#[from] crate::posture::Error),
 }
 
 /// Why a registry or provider call failed: the stable code and the registry's own words.

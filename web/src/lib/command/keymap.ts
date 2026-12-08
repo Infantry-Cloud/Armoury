@@ -1,11 +1,19 @@
 // The fixed v1 keyboard map (UX-DR7) and the one key handler: the guard for single keys and the `g` window.
 import { keys } from '$lib/messages/catalogue';
 import { MAIN_NAV, SECONDARY_NAV, goActionId } from '$lib/design/nav';
+import type { Role } from './registry';
 
 export type Section = 'go' | 'lists' | 'actions';
 
 /** One binding: its key caps in order, its label, its section, and the palette action it runs (none for the palette's own keys). */
-export type Binding = { keys: string[]; label: string; section: Section; action?: string };
+export type Binding = {
+	keys: string[];
+	label: string;
+	section: Section;
+	action?: string;
+	/** The lowest role that may use it; the map shows it to that role and above (DW-62). */
+	role?: Role;
+};
 
 export const SECTIONS: readonly { section: Section; label: string }[] = [
 	{ section: 'go', label: keys.go },
@@ -31,7 +39,8 @@ export const KEYMAP: readonly Binding[] = [
 		keys: [caps.command, caps.enter],
 		label: keys.saveNext,
 		section: 'actions',
-		action: 'review.save-next'
+		action: 'review.save-next',
+		role: 'analyst'
 	},
 	{ keys: [caps.export], label: keys.export, section: 'actions', action: 'view.export' },
 	{ keys: [caps.help], label: keys.shortcuts, section: 'actions', action: 'palette.shortcuts' },

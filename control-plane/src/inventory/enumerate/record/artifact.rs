@@ -98,7 +98,10 @@ pub async fn record(
     .await?;
     if let Some(artifact_id) = without_sbom {
         queue
-            .insert(Sbom { artifact_id })
+            .insert(Sbom {
+                artifact_id,
+                recheck: false,
+            })
             .tx(&mut *transaction)
             .await?;
     }

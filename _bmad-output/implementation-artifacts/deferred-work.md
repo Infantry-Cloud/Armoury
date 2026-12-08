@@ -531,6 +531,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 - Progress (Story 2.9 Build review, 2026-12-07): the posture row helpers have one home (`tests/blackbox/posture.rs`) and the e2e sign-in has one (`web/e2e/session.ts`, used by `palette.spec.ts` and `home.spec.ts`; `a11y`, `theme`, `sign-in` and `evidence` keep their own copy). Still open, found by the review: the lazy-pool `feeds::Feeds` test constructor is written three times (`src/feeds/tests.rs`, `src/posture/tests.rs`, `src/httpapi/tests.rs`), and the last two leave their temporary feeds folders behind; give it one constructor that removes its folder.
 - Progress (Story 2.10 Build, 2026-12-07): the wait for the leader's start tick of re-enumeration was written in `tests/posture.rs` and `tests/onboarding_runs.rs`, and Story 2.10 needed it a third time. It now has one home, `tests/blackbox/onboarding.rs::reenumerated_at_start`. The issues tests share their served store and row helpers through `tests/blackbox/findings.rs`.
+- Progress (Story 2.11 Build, 2026-12-08): the Software row helpers (artifact IDs, River jobs of one artifact, ledger entries, SBOM packages) have one home, `tests/blackbox/software.rs`; `tests/software.rs` reuses the `findings` and `posture` helpers. No listed parser changed.
 
 ## DW-60: Six hand-written files between 400 and 500 lines
 
@@ -554,11 +555,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-62: The palette and keymap are role-blind
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.11
 - Source: Epic 1 retrospective, finding F5 (2026-12-04)
 - Severity: low
 - Detail: `web/src/lib/command/registry.ts:12-18` offers every command to every role, so an auditor sees actions such as "Save and next". Filter commands by the caller's role with the first role-gated action.
+- Resolution (Story 2.11 Build, 2026-12-08): `Action` and `Binding` take an optional `role` (`lib/command/registry.ts` `permits`); the `(app)` layout leaves actions above the user's role out of the palette and their keys do nothing, and the keyboard map lists Save and next for analysts and up. Software's palette action Check again declares `analyst`.
 
 ## DW-63: The one-lime count never runs on the palette
 
@@ -755,11 +757,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-85: Settings → Connections shows the first 100 connections
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.11 (Software list, the shared pager)
 - Source: Story 2.2, Build (2026-12-05)
 - Severity: low
 - Detail: `loadConnections` asks for one page of 100 (`ponytail:` note in `settings/connections/connections.ts`); the API pages with a cursor and a total. Add the pager "1–25 of N" when the shared list pager exists.
+- Resolution (Story 2.11 Build, 2026-12-08): Settings → Connections pages 25 at a time with the shared `lib/design/Pager.svelte` ("1–25 of N · page 1 of M", the visited cursors kept); Software's error band reads the first 100 connections (`ponytail:` note in `lib/software/software.ts`).
 
 ## DW-86: One SBOM run holds the whole SBOM in memory, per connection
 
@@ -870,6 +873,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Detail (Story 2.8 Build review, 2026-12-07): the same holds for a Docker AI model: its SBOM has one package of type `model` (no purl), which no Grype matcher covers, so its scan is `done` with no finding. Show a model's scan as "no vulnerability data for this type", not as clean.
 - Progress (Story 2.7, Build, 2026-12-07): the same holds for a `.crate` without `Cargo.lock` (most library crates, for example `time-0.1.43.crate`): 0 packages, caveat `no_lock_file` (`tests/feed_kinds.rs::cargo_versions_are_fetched_checked_and_scanned` asserts it). A Go module zip lists its `go.mod` requirements but not the module's own version.
 - Progress (Story 2.7, Build review, 2026-12-07): two lock-file caveat limits. `go.mod` counts as a lock file (spec), but a module with a `go` directive below 1.17 does not list its indirect requirements, so its SBOM misses them without the `no_lock_file` caveat. `archive::LOCK_FILES` is one list for all ecosystems, so a PyPI sdist built by maturin (a `Cargo.lock` in its root) loses the caveat although its Python requirements are not pinned. Settle with the caveat rule: keep the caveat for `go` below 1.17, and check only the ecosystem's own lock files.
+- Progress (Story 2.11 Build, 2026-12-08): the display part is done: a `done` SBOM with 0 packages shows "No packages found" in its Software row and the gap sentence "We found no packages in it … Its issues are unknown, not absent." in its Issues cell, never "No issues". Still open: the caveat rule (a model's scan, `go` below 1.17, ecosystem lock files); move it at the Story 2.11 close.
 
 ## DW-97: npm scope paging over search may miss reordered names
 
@@ -971,11 +975,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-108: An unreachable registry's gap row says its checked software is "Not checked yet"
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.11 (Software list: the registry error band and "As of" rows, UX-DR29)
 - Source: Story 2.9, Build review (2026-12-07), triage row 4
 - Severity: medium
 - Detail: the `unreachable` gap counts every present artifact of a failing connection, checked ones included (`control-plane/src/posture/store.rs` `failing()`), and the frozen Story 2.9 rule gives every gap row the heading "Not checked yet N" and the ending "Their issues are unknown, not absent." So Home can say "All N checked" beside "Not checked yet N" for the same software, and the unreachable count overlaps the state gaps (in the served test, B's waiting artifacts are in `waiting` and in `unreachable`). The row should say the software is as of the last check, and only what changed since is unknown. Settle the heading and sentence with UX (the gap copy awaits UX confirmation, Story 2.9 Decisions), then document the overlap in `PostureGap.count`.
+- Resolution (Story 2.11 Build, 2026-12-08): the `unreachable` gap row reads "Can’t be updated right now N" and ends "They show what we knew when we last reached <host>." (EXPERIENCE State Patterns, decided 2026-12-08); `GapRow` takes the heading. The overlap of `PostureGap.count` with the state gaps is unchanged: the row now says the software is as of its last check, not unknown.
 
 ## DW-109: The issue reads compute every finding group on each request
 
@@ -984,12 +989,14 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 2.10, Build (2026-12-07)
 - Severity: medium
 - Detail: `GET /api/v1/findings` groups every in-scope finding twice per request, once for the counts and once for the page (`control-plane/src/posture/issues/store.rs`), and `GET /api/v1/posture` rebuilds the 30-day trend from history (`posture/trend.rs`, DW-73). Home calls both, and polls both every 10 s while software waits. The `(app)` layout's badge query (`web/src/routes/(app)/+layout.svelte`) runs the same full findings read on every `(app)` page load and window focus, on any surface. The first version joined the representative and first place over every group and took more than 30 s on the `mise run dev` data (38,005 findings, 12,543 issues). The Build moved those lookups to the page rows only, and grouped by place before issue so that hash aggregation is used. On the dev database, which is slow, the findings call now takes about 1.5 s and the posture call about 1 s. If Story 2.13 misses the p95, the upgrades are: a materialised issue read model kept by the scan job, one query for the counts and the page, a daily snapshot of open issues for the trend, and `jit = off` for these reads.
+- Progress (Story 2.11 Build, 2026-12-08): `GET /api/v1/artifacts` computes each row's state and version over every artifact in scope per page (`ponytail:` in `inventory/software/store.rs`); on the `mise run dev` data (472 in scope) a 100-row page took about 0.6 s end to end. `GET /api/v1/findings?artifact_id=` groups the fleet as before and filters the groups. The step lookup of each list page (`store::jobs`, on every list poll while software is checked) and the Check again lookup (`check.rs`) filter `river.river_job` by `args->>'artifact_id'`, which no index serves. Story 2.13 measures all three.
 
 ## DW-110: Below 1024 px Home never shows its detail column without a selected issue
 
-- Status: open
+- Status: resolved
 - Owner: Story 2.11 (with UX: the stacked layout of Home)
 - Source: Story 2.10, Build review (2026-12-07), triage row 21
 - Severity: medium
 - Detail: `web/src/lib/design/Surface.svelte` hides the detail column below `lg` unless an item is open (`list && (!open || listShown) && 'max-lg:hidden'`). Home opens its detail only with `?issue=`, so on a narrow screen All clear (the scope sentence, stats and "See open issues") and the Story 2.9 "Across all software" band (Checked gauge, claim, gap rows, the Open issues trend) never show; the freshness strip is hidden too. The list column keeps the summary line ("Nothing needs you today.") and the Open issues summary. Settle with UX: show the fleet readings under the list when stacked, or give Home a way to open them.
+- Resolution (Story 2.11 Build, 2026-12-08): `Surface` takes `stacked`; Home sets it, so below 1024 px with no issue open the detail column (All clear, Across all software, the freshness strip) shows under the list (`max-lg:flex-col` on the `(app)` main). The Home and Software `dl` grids stack below `sm`, so 320 px has no horizontal scroll.
 

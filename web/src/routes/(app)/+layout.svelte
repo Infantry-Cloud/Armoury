@@ -12,7 +12,9 @@
 	import {
 		baseActions,
 		createRegistry,
+		permits,
 		setRegistry,
+		type Action,
 		type PalettePage
 	} from '$lib/command/registry';
 	import { shell } from '$lib/messages/catalogue';
@@ -64,13 +66,19 @@
 	}
 
 	const registry = setRegistry(createRegistry());
+	// Actions above the user's role are absent from the palette and their keys do nothing (DW-62).
+	const allowed = (action: Action | undefined): action is Action =>
+		action !== undefined && permits(data.user?.role, action.role);
 	onDestroy(
 		registry.register(baseActions((href) => void goto(resolve(href as Pathname)), showPalette))
 	);
 
 	const keys = createKeyHandler({
-		has: (id) => registry.get(id) !== undefined,
-		run: (id) => registry.get(id)?.run(),
+		has: (id) => allowed(registry.get(id)),
+		run: (id) => {
+			const action = registry.get(id);
+			if (allowed(action)) action.run();
+		},
 		togglePalette: () => (paletteOpen ? (paletteOpen = false) : showPalette('search')),
 		paletteOpen: () => paletteOpen,
 		// Off until the preferences load, so a user who turned them off never gets one.
@@ -107,7 +115,8 @@
 			onSignOut={leave}
 			onSearch={() => showPalette('search')}
 		/>
-		<main class="flex min-w-0 flex-1">
+		<!-- Below 1024px a surface's columns stack; Home shows its detail under the list (DW-110). -->
+		<main class="flex min-w-0 flex-1 max-lg:flex-col">
 			{@render children()}
 		</main>
 	</div>
@@ -115,8 +124,9 @@
 	<Palette
 		bind:open={paletteOpen}
 		bind:page={palettePage}
-		actions={registry.actions()}
+		actions={registry.actions().filter(allowed)}
 		username={data.user.username}
+		role={data.user.role}
 		theme={preferences.data?.theme}
 		{returnTo}
 	/>

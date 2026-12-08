@@ -6,7 +6,7 @@ use uuid::Uuid;
 use super::{Error, trend};
 
 /// In scope: present (`removed_at` NULL) under a connection (DW-92); one state each, first match wins.
-const SCOPE: &str = "WITH scope AS (SELECT a.id, a.connection_id, a.media_type, \
+pub(crate) const SCOPE: &str = "WITH scope AS (SELECT a.id, a.connection_id, a.media_type, \
      s.status AS sbom_status, s.syft_version, s.generated_at, \
      sc.grype_version, sc.db_version, sc.evaluated_at, \
      CASE WHEN sc.status = 'done' THEN 'checked' \
@@ -111,7 +111,7 @@ pub async fn read(pool: &PgPool, current_db: Option<&str>) -> Result<Facts, Erro
         .fetch_optional(&mut *transaction)
         .await?
         .flatten(),
-        trend: trend::read(&mut transaction).await?,
+        trend: trend::read(&mut transaction, None).await?,
     };
     transaction.commit().await?;
     Ok(facts)

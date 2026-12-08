@@ -22,7 +22,9 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
                            no longer present (Story 2.5); connector.rs: the connector collection (registry,
                            npm, PyPI, Maven, Cargo, Go) that enumeration and the SBOM job use; packages/: the
                            feeds, archive checksum and safe unpack (Story 2.6), measured digests (Story 2.7);
-                           registry/media.rs: OCI artifacts by manifest media type (Story 2.8)
+                           registry/media.rs: OCI artifacts by manifest media type (Story 2.8);
+                           software/: `/api/v1/artifacts` list, detail, packages and audit trail, Check
+                           again and the connection retry (Story 2.11)
   src/feeds/               the Grype DB: fetched at a connected start into `<feeds-dir>/grype/<version>/`,
                            recorded once per version; the current DB (Story 2.4)
   src/scan/                the scan job: Grype's one fixed call on a stored SBOM, typed findings with
@@ -50,6 +52,7 @@ web/                       SvelteKit SPA (adapter-static, SSR off), Tailwind v4,
                            components, the message catalogue and its copy guard, tokens and fonts
   src/lib/posture/         the posture call, its words and the gap rows that Home and Software share
   src/lib/issues/          the findings call that Home and the Issues badge share, and its words
+  src/lib/software/        the Software calls, query keys and the words of its rows and detail
   src/routes/              each surface owns its components, loaders and tests
   e2e/                     Playwright specs (durability, airgap, object-store: destructive, ci:e2e only)
   README.md                frontend guide: banned patterns and the guards that enforce them

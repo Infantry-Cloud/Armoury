@@ -3,12 +3,15 @@
 	import { home, number } from '$lib/messages/home';
 
 	let {
+		heading = home.notCheckedYet,
 		count,
 		sentence,
 		href,
 		linkLabel,
 		terms = []
 	}: {
+		/** "Not checked yet", or what the gap is when its software is known (DW-108). */
+		heading?: string;
 		count: number;
 		sentence: string;
 		/** Absent when the cause is the page itself. */
@@ -21,7 +24,7 @@
 
 <div class="flex flex-col gap-1 border-t border-rule px-list-gutter py-row-y" data-gap-row>
 	<p class="text-15 font-semibold text-text">
-		{home.notCheckedYet}
+		{heading}
 		{#if count > 0}<span class="font-normal text-text-3">{number(count)}</span>{/if}
 	</p>
 	<p class="text-14 text-text-2">{sentence}</p>

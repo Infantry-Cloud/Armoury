@@ -1,5 +1,5 @@
-// Stories 1.6, 1.7, 1.9, 2.2 and 2.9 (UX-DR5, UX-DR31, UX-DR32, UX-DR36): every surface renders for an auditor and an admin with the
-// same controls except the admin actions, none disabled, and one lime action at most. Each surface's own tests live beside it (DW-58).
+// Stories 1.6, 1.7, 1.9, 2.2, 2.9 and 2.11 (UX-DR5, UX-DR31, UX-DR32, UX-DR36): every surface renders for an auditor, an analyst and an
+// admin with the same controls except the gated actions, none disabled, and one lime action at most. Each surface's own tests live beside it (DW-58).
 import { QueryClient } from '@tanstack/svelte-query';
 import type { Component } from 'svelte';
 import { render } from 'svelte/server';
@@ -23,9 +23,11 @@ import EmptyPanel from './settings/[panel]/+page.svelte';
 import Personal from './settings/personal/+page.svelte';
 import Access from './settings/access/+page.svelte';
 import Connections from './settings/connections/+page.svelte';
-import { connectionsKey } from './settings/connections/connections';
+import { connectionsPageKey } from './settings/connections/connections';
 import { PANELS } from './settings/panels';
 import type { AuthConfig } from './settings/access/config';
+import { artifactsKey, bandConnectionsKey, clock } from '$lib/software/software';
+import { FAILING, seed } from './software/software-fixtures';
 
 const config: AuthConfig = {
 	bootstrap_admin: { username: 'admin' },
@@ -49,8 +51,12 @@ type Case = {
 	controls: string[];
 	/** An admin's controls when they differ: the add, edit and delete actions (AC 5). */
 	adminControls?: string[];
+	/** An analyst's controls when they differ from an auditor's: the analyst writes (O4). */
+	analystControls?: string[];
 	data?: (user: User) => unknown;
 	panel?: string;
+	/** Seeds the page's own queries after the shared ones. */
+	seed?: (client: QueryClient) => void;
 };
 
 const asPage = (component: unknown) => component as Component<{ data: unknown }>;
@@ -79,13 +85,67 @@ const empty = (title: string, page: unknown, summary = 'Nothing here yet.'): Cas
 	controls: []
 });
 
+const SOFTWARE_ROWS = [
+	'a:payments-api 3.4.1 ghcr.io 2 issues',
+	'a:billing 2.0.0 Reading packages · step 1 of 2 Not checked yet',
+	'a:legacy-ftp 1.0.0 registry.acme.internal No issues',
+	'a:left-pad 1.0.0 registry.npmjs.org No packages found'
+];
+const SOFTWARE_TABS = [
+	'a:Overview',
+	'a:Issues 2',
+	'a:Packages 214',
+	'a:Audit trail',
+	'button:Copy'
+];
+/** Software with its list and first detail loaded; `band` holds the error band's controls below admin. */
+function software(name: string, band?: string[]): Case {
+	const asOf = `As of ${clock(FAILING.last_success_at ?? '')} · registry.acme.internal`;
+	const rows = band
+		? SOFTWARE_ROWS.map((row) => row.replace('registry.acme.internal', asOf))
+		: SOFTWARE_ROWS;
+	return {
+		name,
+		page: asPage(Software),
+		title: 'Software',
+		summary: '4 pieces of software.',
+		data: (user) => ({ user, software: null, tab: 'overview' }),
+		seed: (client) => seed(client, { connections: band ? [FAILING] : [] }),
+		controls: [...(band ?? []), ...rows, ...SOFTWARE_TABS],
+		analystControls: [
+			...(band ? ['button:Try again', ...band] : []),
+			...rows,
+			...SOFTWARE_TABS,
+			'button:Check again'
+		],
+		adminControls: [
+			...(band ? ['button:Try again', ...band] : []),
+			...rows,
+			'a:Add software',
+			...SOFTWARE_TABS,
+			'button:Check again'
+		]
+	};
+}
+
 const CASES: Case[] = [
 	{
 		...empty('Home', Home, 'No sources are connected yet.'),
 		data: (user) => ({ user }),
 		adminControls: ['a:Connect a registry']
 	},
-	empty('Software', Software),
+	{
+		// No rows: no pager and no detail; Add software stays for an admin.
+		...empty('Software', Software, 'No software found yet.'),
+		data: (user) => ({ user, software: null, tab: 'overview' }),
+		seed: (client) => {
+			client.setQueryData(artifactsKey(), { items: [], page: { total: 0 } });
+			client.setQueryData(bandConnectionsKey, []);
+		},
+		adminControls: ['a:Add software']
+	},
+	software('Software, loaded'),
+	software('Software, a registry unreachable', ['a:Open connection settings']),
 	empty('Issues', Issues),
 	empty('Exposure', Exposure),
 	empty('Reports', Reports),
@@ -136,8 +196,9 @@ function renderCase(item: Case, user: User, authConfig: AuthConfig = config) {
 	const client = new QueryClient();
 	client.setQueryData(preferencesKey(user.username), { theme: 'dark', single_key_shortcuts: true });
 	client.setQueryData(['auth-config'], authConfig);
-	client.setQueryData(connectionsKey, []);
+	client.setQueryData(connectionsPageKey(), { items: [], page: { total: 0 } });
 	client.setQueryData(postureKey, NOTHING_CONNECTED);
+	item.seed?.(client);
 	return render(Harness, {
 		props: {
 			client,
@@ -152,6 +213,7 @@ const asLayout = (component: unknown) =>
 	component as Component<{ data: unknown; children: () => unknown }>;
 
 const auditor: User = { username: 'ada', role: 'auditor' };
+const analyst: User = { username: 'ada', role: 'analyst' };
 const admin: User = { username: 'ada', role: 'admin' };
 
 describe.each(CASES)('$name', (item) => {
@@ -167,16 +229,17 @@ describe.each(CASES)('$name', (item) => {
 		expect(body).not.toMatch(/<header\b/);
 	});
 
-	test('an auditor gets the listed controls, an admin also the admin ones, none disabled', () => {
+	test('an auditor gets the listed controls, an analyst and an admin also their own, none disabled', () => {
 		const forAuditor = renderCase(item, auditor).body;
 		expect(controls(forAuditor)).toEqual(item.controls);
+		expect(controls(renderCase(item, analyst).body)).toEqual(item.analystControls ?? item.controls);
 		expect(controls(renderCase(item, admin).body)).toEqual(item.adminControls ?? item.controls);
 		expect(forAuditor).not.toMatch(/\s(disabled|aria-disabled)(=|\s|>)/);
 	});
 
 	// An error band's Try again is the one lime action while it shows: a case with a band and a lime primary fails here.
 	test('the view has one lime action at most', () => {
-		for (const user of [auditor, admin]) {
+		for (const user of [auditor, analyst, admin]) {
 			expect(limeFills(renderCase(item, user).body)).toBeLessThanOrEqual(1);
 		}
 	});

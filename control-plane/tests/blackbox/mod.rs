@@ -22,6 +22,7 @@ pub mod registry_stub;
 pub mod s3_stub;
 pub mod sbom;
 pub mod scan;
+pub mod software;
 
 use std::{
     error::Error,

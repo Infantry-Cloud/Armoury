@@ -64,6 +64,16 @@ pub(super) fn api(address_attempts: usize) -> Api {
         },
     )
     .unwrap();
+    let feeds = crate::feeds::Feeds::open(
+        &std::env::temp_dir().join(format!("armoury-httpapi-feeds-{}", std::process::id())),
+        "grype".into(),
+        false,
+        pool.clone(),
+    )
+    .unwrap();
+    let queue = riverqueue::Client::builder(crate::postgres::queue_database(pool.clone()).unwrap())
+        .build()
+        .unwrap();
     Api {
         readiness: Readiness::new(pool.clone(), store.clone(), "127.0.0.1:9".to_owned(), 1),
         air_gapped: false,
@@ -71,18 +81,9 @@ pub(super) fn api(address_attempts: usize) -> Api {
         preferences: crate::preferences::Store::new(pool.clone()),
         ledger: crate::evidence::Ledger::new(pool.clone()),
         storage: crate::health::Storage::new(pool.clone(), crate::health::Capacity::Unknown, 80.0),
-        posture: crate::posture::Posture::new(
-            pool.clone(),
-            crate::feeds::Feeds::open(
-                &std::env::temp_dir().join(format!("armoury-httpapi-feeds-{}", std::process::id())),
-                "grype".into(),
-                false,
-                pool.clone(),
-            )
-            .unwrap(),
-            minutes,
-        ),
+        posture: crate::posture::Posture::new(pool.clone(), feeds.clone(), minutes),
         issues: crate::posture::Issues::new(pool.clone()),
+        software: crate::inventory::Software::new(pool.clone(), queue.clone(), feeds, minutes),
         inventory: crate::inventory::Inventory::new(
             crate::inventory::Store::new(pool.clone()),
             crate::keyring::MasterKeys::new(&hex::encode(password), None).unwrap(),
@@ -96,9 +97,7 @@ pub(super) fn api(address_attempts: usize) -> Api {
             },
             store,
         ),
-        queue: riverqueue::Client::builder(crate::postgres::queue_database(pool).unwrap())
-            .build()
-            .unwrap(),
+        queue,
     }
 }
 

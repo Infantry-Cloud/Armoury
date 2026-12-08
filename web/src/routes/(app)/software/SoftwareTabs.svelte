@@ -1,0 +1,185 @@
+<!-- Software detail (UX-DR25): the tab bar Overview · Issues N · Packages N · Audit trail, and the open tab; the list tabs are standard rows with the shared pager. -->
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import { createQuery, type CreateMutationResult } from '@tanstack/svelte-query';
+	import { Skeleton } from '$lib/components/ui/skeleton';
+	import Loaded from '$lib/design/Loaded.svelte';
+	import Pager, { keepPage } from '$lib/design/Pager.svelte';
+	import { number } from '$lib/messages/home';
+	import { software } from '$lib/messages/software';
+	import {
+		OVERVIEW_ENTRIES,
+		OVERVIEW_ISSUES,
+		PAGE_SIZE,
+		artifactPartKey,
+		loadArtifactIssues,
+		loadAuditTrail,
+		loadPackages,
+		type ArtifactDetail,
+		type Tab
+	} from '$lib/software/software';
+	import IssueRows from './IssueRows.svelte';
+	import SoftwareOverview from './SoftwareOverview.svelte';
+	import TrailRows from './TrailRows.svelte';
+
+	let {
+		detail,
+		tab,
+		now,
+		check
+	}: {
+		detail: ArtifactDetail;
+		tab: Tab;
+		now: number;
+		check?: CreateMutationResult<void, Error, string>;
+	} = $props();
+
+	const id = $derived(detail.id);
+	let cursor = $state<string | undefined>();
+	// Another piece of software or tab starts its list on the first page; a refetch of the same one does not.
+	$effect(() => {
+		void id;
+		void tab;
+		cursor = undefined;
+	});
+
+	const issuesPart = $derived(tab === 'issues' ? 'issues' : 'first-issues');
+	const issues = createQuery(() => ({
+		queryKey: artifactPartKey(id, issuesPart, cursor),
+		queryFn: () =>
+			loadArtifactIssues(
+				globalThis.fetch,
+				id,
+				tab === 'issues' ? PAGE_SIZE : OVERVIEW_ISSUES,
+				tab === 'issues' ? cursor : undefined
+			),
+		enabled: tab === 'issues' || (tab === 'overview' && detail.state === 'checked'),
+		placeholderData: keepPage(artifactPartKey(id, issuesPart).slice(0, -1))
+	}));
+	const packages = createQuery(() => ({
+		queryKey: artifactPartKey(id, 'packages', cursor),
+		queryFn: () => loadPackages(globalThis.fetch, id, cursor),
+		enabled: tab === 'packages',
+		placeholderData: keepPage(artifactPartKey(id, 'packages').slice(0, -1))
+	}));
+	const trailPart = $derived(tab === 'audit-trail' ? 'audit-trail' : 'latest');
+	const trail = createQuery(() => ({
+		queryKey: artifactPartKey(id, trailPart, cursor),
+		queryFn: () =>
+			loadAuditTrail(
+				globalThis.fetch,
+				id,
+				tab === 'audit-trail' ? PAGE_SIZE : OVERVIEW_ENTRIES,
+				tab === 'audit-trail' ? cursor : undefined
+			),
+		enabled: tab === 'overview' || tab === 'audit-trail',
+		placeholderData: keepPage(artifactPartKey(id, trailPart).slice(0, -1))
+	}));
+
+	const TABS: { tab: Tab; label: string; count?: number }[] = $derived([
+		{ tab: 'overview', label: software.overview },
+		{ tab: 'issues', label: software.issuesTab, count: detail.issues },
+		{ tab: 'packages', label: software.packagesTab, count: detail.package_count },
+		{ tab: 'audit-trail', label: software.auditTrail }
+	]);
+	const href = (to: Tab) =>
+		`${resolve('/software')}?software=${encodeURIComponent(id)}${to === 'overview' ? '' : `&tab=${to}`}`;
+	const empty = 'px-detail-cell-x py-detail-cell-y text-14 text-text-2';
+</script>
+
+{#snippet rowsSkeleton()}
+	<div class="flex flex-col gap-3 px-detail-cell-x py-detail-cell-y">
+		<Skeleton class="h-5 w-56 max-w-full" />
+		<Skeleton class="h-12 w-full" />
+	</div>
+{/snippet}
+
+<section aria-label={`${detail.name} ${detail.version ?? ''}`.trim()} data-software-detail>
+	<nav aria-label={software.tabs} class="flex h-tab-height border-b border-rule">
+		{#each TABS as item (item.tab)}
+			{@const current = item.tab === tab}
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/software') with the selection query -->
+			<a
+				href={href(item.tab)}
+				data-sveltekit-noscroll
+				aria-current={current ? 'page' : undefined}
+				class={[
+					'flex items-center gap-1.5 px-6.5 text-15 font-semibold',
+					current
+						? 'bg-forest text-on-forest focus-visible:outline-lime'
+						: 'text-text-2 hover:bg-row-hover'
+				]}
+			>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				{item.label}
+				{#if item.count !== undefined}
+					<span class={['font-normal', current ? 'text-sage' : 'text-text-3']}>
+						{number(item.count)}
+					</span>
+				{/if}
+			</a>
+		{/each}
+	</nav>
+	{#if tab === 'overview'}
+		<SoftwareOverview {detail} issues={issues.data} latest={trail.data?.items} {now} {check} />
+	{:else if tab === 'issues'}
+		<Loaded query={issues}>
+			{#snippet skeleton()}{@render rowsSkeleton()}{/snippet}
+			{#snippet children(list)}
+				{#if list.items.length === 0}<p class={empty}>{software.noIssuesListed}</p>{/if}
+				<IssueRows rows={list.items} />
+				<Pager
+					total={list.page.total}
+					shown={list.items.length}
+					pageSize={PAGE_SIZE}
+					next={list.page.next_cursor}
+					bind:cursor
+				/>
+			{/snippet}
+		</Loaded>
+	{:else if tab === 'packages'}
+		<Loaded query={packages}>
+			{#snippet skeleton()}{@render rowsSkeleton()}{/snippet}
+			{#snippet children(list)}
+				{#if list.items.length === 0}<p class={empty}>{software.noPackagesListed}</p>{/if}
+				{#each list.items as item (`${item.name}@${item.version}@${item.type}@${item.purl ?? ''}`)}
+					<div class="flex flex-col gap-1 border-t border-rule px-detail-cell-x py-row-y">
+						<p class="truncate text-15 font-semibold text-text">
+							{item.name} <span class="font-normal text-text-3">{item.version}</span>
+						</p>
+						<p class="text-14 break-all text-text-2">
+							{item.type}{#if item.purl}<span class="text-text-3"> · </span><span
+									class="font-mono text-13"
+								>
+									{item.purl}
+								</span>{/if}
+						</p>
+					</div>
+				{/each}
+				<Pager
+					total={list.page.total}
+					shown={list.items.length}
+					pageSize={PAGE_SIZE}
+					next={list.page.next_cursor}
+					bind:cursor
+				/>
+			{/snippet}
+		</Loaded>
+	{:else}
+		<Loaded query={trail}>
+			{#snippet skeleton()}{@render rowsSkeleton()}{/snippet}
+			{#snippet children(list)}
+				<p class="px-detail-cell-x pt-4 text-13 text-text-3">{software.neverEdited}</p>
+				{#if list.items.length === 0}<p class={empty}>{software.noEntries}</p>{/if}
+				<TrailRows entries={list.items} {now} />
+				<Pager
+					total={list.page.total}
+					shown={list.items.length}
+					pageSize={PAGE_SIZE}
+					next={list.page.next_cursor}
+					bind:cursor
+				/>
+			{/snippet}
+		</Loaded>
+	{/if}
+</section>

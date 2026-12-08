@@ -1,12 +1,13 @@
 //! Posture capability: the read-only Home summary — fleet counts, checking, coverage gaps, provenance and issues.
 
 mod api;
-mod freshness;
+pub(crate) mod freshness;
 mod issues;
 mod store;
-mod trend;
+pub(crate) mod trend;
 
 pub use issues::Issues;
+pub(crate) use store::SCOPE;
 
 use std::time::Duration;
 
@@ -67,11 +68,11 @@ impl Posture {
     }
 }
 
-fn time(microseconds: i64) -> Result<Timestamp, Error> {
+pub(crate) fn time(microseconds: i64) -> Result<Timestamp, Error> {
     Timestamp::from_microsecond(microseconds).map_err(|_| Error::Time(microseconds))
 }
 
-fn optional_time(microseconds: Option<i64>) -> Result<Option<Timestamp>, Error> {
+pub(crate) fn optional_time(microseconds: Option<i64>) -> Result<Option<Timestamp>, Error> {
     microseconds.map(time).transpose()
 }
 
@@ -178,7 +179,7 @@ fn gaps(facts: &Facts, db_present: bool) -> Result<Vec<models::PostureGap>, Erro
 }
 
 /// The gap an artifact state joins: with a current DB, a `no_database` scan is only waiting its snooze.
-fn gap_state(state: &str, db_present: bool) -> &str {
+pub(crate) fn gap_state(state: &str, db_present: bool) -> &str {
     match state {
         "no_database" if db_present => "waiting",
         state => state,

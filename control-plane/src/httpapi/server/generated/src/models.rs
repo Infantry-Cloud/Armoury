@@ -181,6 +181,10 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
                 #[serde(rename = "needs_attention")]
                     #[serde(skip_serializing_if="Option::is_none")]
                     pub needs_attention: Option<bool>,
+            /// Only the issues with a place on this artifact; `page.total` counts them, the counts stay fleet-wide.
+                #[serde(rename = "artifact_id")]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub artifact_id: Option<uuid::Uuid>,
     }
 
 
@@ -189,6 +193,1980 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
 
 
 
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct CheckArtifactPathParams {
+                pub id: uuid::Uuid,
+    }
+
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct GetArtifactPathParams {
+                pub id: uuid::Uuid,
+    }
+
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct ListArtifactAuditTrailPathParams {
+                pub id: uuid::Uuid,
+    }
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct ListArtifactAuditTrailQueryParams {
+            /// The `next_cursor` of the previous page.
+                #[serde(rename = "cursor")]
+                #[validate(
+                        length(max = 256),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub cursor: Option<String>,
+            /// Entries per page; 25 when omitted.
+                #[serde(rename = "limit")]
+                #[validate(
+                        range(min = 1u32, max = 100u32),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub limit: Option<u32>,
+    }
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct ListArtifactPackagesPathParams {
+                pub id: uuid::Uuid,
+    }
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct ListArtifactPackagesQueryParams {
+            /// The `next_cursor` of the previous page.
+                #[serde(rename = "cursor")]
+                #[validate(
+                        length(max = 8192),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub cursor: Option<String>,
+            /// Packages per page; 25 when omitted.
+                #[serde(rename = "limit")]
+                #[validate(
+                        range(min = 1u32, max = 100u32),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub limit: Option<u32>,
+    }
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct ListArtifactsQueryParams {
+            /// The `next_cursor` of the previous page.
+                #[serde(rename = "cursor")]
+                #[validate(
+                        length(max = 2048),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub cursor: Option<String>,
+            /// Software per page; 25 when omitted.
+                #[serde(rename = "limit")]
+                #[validate(
+                        range(min = 1u32, max = 100u32),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub limit: Option<u32>,
+    }
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct RetryConnectionPathParams {
+                pub id: uuid::Uuid,
+    }
+
+
+
+
+/// One piece of software in scope (present under a connection).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct Artifact {
+    #[serde(rename = "id")]
+    pub id: uuid::Uuid,
+
+    /// The repository or package name.
+    #[serde(rename = "name")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub name: String,
+
+    /// The package version, else the lowest tag, else the short digest.
+    #[serde(rename = "version")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub version: Option<String>,
+
+    #[serde(rename = "type")]
+          #[validate(nested)]
+    pub r_type: models::ArtifactType,
+
+    #[serde(rename = "source")]
+          #[validate(nested)]
+    pub source: models::ArtifactSource,
+
+    #[serde(rename = "state")]
+          #[validate(nested)]
+    pub state: models::ArtifactState,
+
+    #[serde(rename = "step")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub step: Option<models::ArtifactStep>,
+
+    /// `checked` only: the issues (key ID and package version) among its findings.
+    #[serde(rename = "issues")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub issues: Option<i64>,
+
+    /// The packages in its stored SBOM; absent before one is stored.
+    #[serde(rename = "package_count")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub package_count: Option<i64>,
+
+}
+
+
+
+impl Artifact {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(id: uuid::Uuid, name: String, r_type: models::ArtifactType, source: models::ArtifactSource, state: models::ArtifactState, ) -> Artifact {
+        Artifact {
+ id,
+ name,
+ version: None,
+ r_type,
+ source,
+ state,
+ step: None,
+ issues: None,
+ package_count: None,
+        }
+    }
+}
+
+/// Converts the Artifact value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for Artifact {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping id in query parameter serialization
+
+
+            Some("name".to_string()),
+            Some(self.name.to_string()),
+
+
+            self.version.as_ref().map(|version| {
+                [
+                    "version".to_string(),
+                    version.to_string(),
+                ].join(",")
+            }),
+
+            // Skipping type in query parameter serialization
+
+            // Skipping source in query parameter serialization
+
+            // Skipping state in query parameter serialization
+
+            // Skipping step in query parameter serialization
+
+
+            self.issues.as_ref().map(|issues| {
+                [
+                    "issues".to_string(),
+                    issues.to_string(),
+                ].join(",")
+            }),
+
+
+            self.package_count.as_ref().map(|package_count| {
+                [
+                    "package_count".to_string(),
+                    package_count.to_string(),
+                ].join(",")
+            }),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a Artifact value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for Artifact {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub id: Vec<uuid::Uuid>,
+            pub name: Vec<String>,
+            pub version: Vec<String>,
+            pub r_type: Vec<models::ArtifactType>,
+            pub source: Vec<models::ArtifactSource>,
+            pub state: Vec<models::ArtifactState>,
+            pub step: Vec<models::ArtifactStep>,
+            pub issues: Vec<i64>,
+            pub package_count: Vec<i64>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing Artifact".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "id" => intermediate_rep.id.push(<uuid::Uuid as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "name" => intermediate_rep.name.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "version" => intermediate_rep.version.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "type" => intermediate_rep.r_type.push(<models::ArtifactType as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "source" => intermediate_rep.source.push(<models::ArtifactSource as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "state" => intermediate_rep.state.push(<models::ArtifactState as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "step" => intermediate_rep.step.push(<models::ArtifactStep as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "issues" => intermediate_rep.issues.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "package_count" => intermediate_rep.package_count.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing Artifact".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(Artifact {
+            id: intermediate_rep.id.into_iter().next().ok_or_else(|| "id missing in Artifact".to_string())?,
+            name: intermediate_rep.name.into_iter().next().ok_or_else(|| "name missing in Artifact".to_string())?,
+            version: intermediate_rep.version.into_iter().next(),
+            r_type: intermediate_rep.r_type.into_iter().next().ok_or_else(|| "type missing in Artifact".to_string())?,
+            source: intermediate_rep.source.into_iter().next().ok_or_else(|| "source missing in Artifact".to_string())?,
+            state: intermediate_rep.state.into_iter().next().ok_or_else(|| "state missing in Artifact".to_string())?,
+            step: intermediate_rep.step.into_iter().next(),
+            issues: intermediate_rep.issues.into_iter().next(),
+            package_count: intermediate_rep.package_count.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<Artifact> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<Artifact>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<Artifact>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for Artifact - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Artifact> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <Artifact as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into Artifact - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// One piece of software: the list fields, its fingerprint, tags, packages, failure, its own issue trend (as posture's, restricted to it) and provenance (its coverage, the SBOM caveats).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct ArtifactDetail {
+    #[serde(rename = "id")]
+    pub id: uuid::Uuid,
+
+    #[serde(rename = "name")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub name: String,
+
+    #[serde(rename = "version")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub version: Option<String>,
+
+    #[serde(rename = "type")]
+          #[validate(nested)]
+    pub r_type: models::ArtifactType,
+
+    #[serde(rename = "source")]
+          #[validate(nested)]
+    pub source: models::ArtifactSource,
+
+    #[serde(rename = "state")]
+          #[validate(nested)]
+    pub state: models::ArtifactState,
+
+    #[serde(rename = "step")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub step: Option<models::ArtifactStep>,
+
+    #[serde(rename = "issues")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub issues: Option<i64>,
+
+    #[serde(rename = "package_count")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub package_count: Option<i64>,
+
+    /// The manifest digest, or a package archive's checksum.
+    #[serde(rename = "digest")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub digest: String,
+
+    #[serde(rename = "tags")]
+          #[validate(custom(function = "check_xss_vec_string"))]
+    pub tags: Vec<String>,
+
+    /// The image config `created` time; absent when unknown.
+    #[serde(rename = "built_at")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub built_at: Option<jiff::Timestamp>,
+
+    /// When its last scan finished; absent before one.
+    #[serde(rename = "last_checked_at")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub last_checked_at: Option<jiff::Timestamp>,
+
+    #[serde(rename = "packages")]
+          #[validate(nested)]
+    pub packages: models::ArtifactPackageCounts,
+
+    #[serde(rename = "failure")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub failure: Option<models::ArtifactFailure>,
+
+    #[serde(rename = "issues_trend")]
+          #[validate(nested)]
+    pub issues_trend: Vec<models::TrendPoint>,
+
+    #[serde(rename = "provenance")]
+          #[validate(nested)]
+    pub provenance: models::Provenance,
+
+}
+
+
+
+impl ArtifactDetail {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(id: uuid::Uuid, name: String, r_type: models::ArtifactType, source: models::ArtifactSource, state: models::ArtifactState, digest: String, tags: Vec<String>, packages: models::ArtifactPackageCounts, issues_trend: Vec<models::TrendPoint>, provenance: models::Provenance, ) -> ArtifactDetail {
+        ArtifactDetail {
+ id,
+ name,
+ version: None,
+ r_type,
+ source,
+ state,
+ step: None,
+ issues: None,
+ package_count: None,
+ digest,
+ tags,
+ built_at: None,
+ last_checked_at: None,
+ packages,
+ failure: None,
+ issues_trend,
+ provenance,
+        }
+    }
+}
+
+/// Converts the ArtifactDetail value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for ArtifactDetail {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping id in query parameter serialization
+
+
+            Some("name".to_string()),
+            Some(self.name.to_string()),
+
+
+            self.version.as_ref().map(|version| {
+                [
+                    "version".to_string(),
+                    version.to_string(),
+                ].join(",")
+            }),
+
+            // Skipping type in query parameter serialization
+
+            // Skipping source in query parameter serialization
+
+            // Skipping state in query parameter serialization
+
+            // Skipping step in query parameter serialization
+
+
+            self.issues.as_ref().map(|issues| {
+                [
+                    "issues".to_string(),
+                    issues.to_string(),
+                ].join(",")
+            }),
+
+
+            self.package_count.as_ref().map(|package_count| {
+                [
+                    "package_count".to_string(),
+                    package_count.to_string(),
+                ].join(",")
+            }),
+
+
+            Some("digest".to_string()),
+            Some(self.digest.to_string()),
+
+
+            Some("tags".to_string()),
+            Some(self.tags.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")),
+
+            // Skipping built_at in query parameter serialization
+
+            // Skipping last_checked_at in query parameter serialization
+
+            // Skipping packages in query parameter serialization
+
+            // Skipping failure in query parameter serialization
+
+            // Skipping issues_trend in query parameter serialization
+
+            // Skipping provenance in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a ArtifactDetail value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for ArtifactDetail {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub id: Vec<uuid::Uuid>,
+            pub name: Vec<String>,
+            pub version: Vec<String>,
+            pub r_type: Vec<models::ArtifactType>,
+            pub source: Vec<models::ArtifactSource>,
+            pub state: Vec<models::ArtifactState>,
+            pub step: Vec<models::ArtifactStep>,
+            pub issues: Vec<i64>,
+            pub package_count: Vec<i64>,
+            pub digest: Vec<String>,
+            pub tags: Vec<Vec<String>>,
+            pub built_at: Vec<jiff::Timestamp>,
+            pub last_checked_at: Vec<jiff::Timestamp>,
+            pub packages: Vec<models::ArtifactPackageCounts>,
+            pub failure: Vec<models::ArtifactFailure>,
+            pub issues_trend: Vec<Vec<models::TrendPoint>>,
+            pub provenance: Vec<models::Provenance>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing ArtifactDetail".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "id" => intermediate_rep.id.push(<uuid::Uuid as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "name" => intermediate_rep.name.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "version" => intermediate_rep.version.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "type" => intermediate_rep.r_type.push(<models::ArtifactType as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "source" => intermediate_rep.source.push(<models::ArtifactSource as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "state" => intermediate_rep.state.push(<models::ArtifactState as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "step" => intermediate_rep.step.push(<models::ArtifactStep as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "issues" => intermediate_rep.issues.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "package_count" => intermediate_rep.package_count.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "digest" => intermediate_rep.digest.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "tags" => return std::result::Result::Err("Parsing a container in this style is not supported in ArtifactDetail".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "built_at" => intermediate_rep.built_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "last_checked_at" => intermediate_rep.last_checked_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "packages" => intermediate_rep.packages.push(<models::ArtifactPackageCounts as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "failure" => intermediate_rep.failure.push(<models::ArtifactFailure as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "issues_trend" => return std::result::Result::Err("Parsing a container in this style is not supported in ArtifactDetail".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "provenance" => intermediate_rep.provenance.push(<models::Provenance as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing ArtifactDetail".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(ArtifactDetail {
+            id: intermediate_rep.id.into_iter().next().ok_or_else(|| "id missing in ArtifactDetail".to_string())?,
+            name: intermediate_rep.name.into_iter().next().ok_or_else(|| "name missing in ArtifactDetail".to_string())?,
+            version: intermediate_rep.version.into_iter().next(),
+            r_type: intermediate_rep.r_type.into_iter().next().ok_or_else(|| "type missing in ArtifactDetail".to_string())?,
+            source: intermediate_rep.source.into_iter().next().ok_or_else(|| "source missing in ArtifactDetail".to_string())?,
+            state: intermediate_rep.state.into_iter().next().ok_or_else(|| "state missing in ArtifactDetail".to_string())?,
+            step: intermediate_rep.step.into_iter().next(),
+            issues: intermediate_rep.issues.into_iter().next(),
+            package_count: intermediate_rep.package_count.into_iter().next(),
+            digest: intermediate_rep.digest.into_iter().next().ok_or_else(|| "digest missing in ArtifactDetail".to_string())?,
+            tags: intermediate_rep.tags.into_iter().next().ok_or_else(|| "tags missing in ArtifactDetail".to_string())?,
+            built_at: intermediate_rep.built_at.into_iter().next(),
+            last_checked_at: intermediate_rep.last_checked_at.into_iter().next(),
+            packages: intermediate_rep.packages.into_iter().next().ok_or_else(|| "packages missing in ArtifactDetail".to_string())?,
+            failure: intermediate_rep.failure.into_iter().next(),
+            issues_trend: intermediate_rep.issues_trend.into_iter().next().ok_or_else(|| "issues_trend missing in ArtifactDetail".to_string())?,
+            provenance: intermediate_rep.provenance.into_iter().next().ok_or_else(|| "provenance missing in ArtifactDetail".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<ArtifactDetail> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<ArtifactDetail>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<ArtifactDetail>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for ArtifactDetail - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ArtifactDetail> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <ArtifactDetail as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into ArtifactDetail - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// Why the SBOM or scan failed, and when its job runs again.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct ArtifactFailure {
+    /// Note: inline enums are not fully supported by openapi-generator
+    #[serde(rename = "stage")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub stage: String,
+
+    #[serde(rename = "reason")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub reason: String,
+
+    /// When this reason first showed.
+    #[serde(rename = "at")]
+    pub at: jiff::Timestamp,
+
+    /// The attempts so far, while the job retries.
+    #[serde(rename = "attempt")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub attempt: Option<i64>,
+
+    #[serde(rename = "next_attempt_at")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub next_attempt_at: Option<jiff::Timestamp>,
+
+}
+
+
+
+impl ArtifactFailure {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(stage: String, reason: String, at: jiff::Timestamp, ) -> ArtifactFailure {
+        ArtifactFailure {
+ stage,
+ reason,
+ at,
+ attempt: None,
+ next_attempt_at: None,
+        }
+    }
+}
+
+/// Converts the ArtifactFailure value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for ArtifactFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("stage".to_string()),
+            Some(self.stage.to_string()),
+
+
+            Some("reason".to_string()),
+            Some(self.reason.to_string()),
+
+            // Skipping at in query parameter serialization
+
+
+            self.attempt.as_ref().map(|attempt| {
+                [
+                    "attempt".to_string(),
+                    attempt.to_string(),
+                ].join(",")
+            }),
+
+            // Skipping next_attempt_at in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a ArtifactFailure value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for ArtifactFailure {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub stage: Vec<String>,
+            pub reason: Vec<String>,
+            pub at: Vec<jiff::Timestamp>,
+            pub attempt: Vec<i64>,
+            pub next_attempt_at: Vec<jiff::Timestamp>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing ArtifactFailure".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "stage" => intermediate_rep.stage.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "reason" => intermediate_rep.reason.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "at" => intermediate_rep.at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "attempt" => intermediate_rep.attempt.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "next_attempt_at" => intermediate_rep.next_attempt_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing ArtifactFailure".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(ArtifactFailure {
+            stage: intermediate_rep.stage.into_iter().next().ok_or_else(|| "stage missing in ArtifactFailure".to_string())?,
+            reason: intermediate_rep.reason.into_iter().next().ok_or_else(|| "reason missing in ArtifactFailure".to_string())?,
+            at: intermediate_rep.at.into_iter().next().ok_or_else(|| "at missing in ArtifactFailure".to_string())?,
+            attempt: intermediate_rep.attempt.into_iter().next(),
+            next_attempt_at: intermediate_rep.next_attempt_at.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<ArtifactFailure> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<ArtifactFailure>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<ArtifactFailure>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for ArtifactFailure - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ArtifactFailure> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <ArtifactFailure as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into ArtifactFailure - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct ArtifactList {
+    #[serde(rename = "items")]
+          #[validate(nested)]
+    pub items: Vec<models::Artifact>,
+
+    #[serde(rename = "page")]
+          #[validate(nested)]
+    pub page: models::Page,
+
+}
+
+
+
+impl ArtifactList {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(items: Vec<models::Artifact>, page: models::Page, ) -> ArtifactList {
+        ArtifactList {
+ items,
+ page,
+        }
+    }
+}
+
+/// Converts the ArtifactList value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for ArtifactList {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping items in query parameter serialization
+
+            // Skipping page in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a ArtifactList value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for ArtifactList {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub items: Vec<Vec<models::Artifact>>,
+            pub page: Vec<models::Page>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing ArtifactList".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    "items" => return std::result::Result::Err("Parsing a container in this style is not supported in ArtifactList".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "page" => intermediate_rep.page.push(<models::Page as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing ArtifactList".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(ArtifactList {
+            items: intermediate_rep.items.into_iter().next().ok_or_else(|| "items missing in ArtifactList".to_string())?,
+            page: intermediate_rep.page.into_iter().next().ok_or_else(|| "page missing in ArtifactList".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<ArtifactList> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<ArtifactList>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<ArtifactList>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for ArtifactList - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ArtifactList> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <ArtifactList as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into ArtifactList - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// One package of a stored SBOM.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct ArtifactPackage {
+    #[serde(rename = "name")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub name: String,
+
+    #[serde(rename = "version")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub version: String,
+
+    /// The package type that Syft reports, for example `apk` or `npm`.
+    #[serde(rename = "type")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub r_type: String,
+
+    #[serde(rename = "purl")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub purl: Option<String>,
+
+}
+
+
+
+impl ArtifactPackage {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(name: String, version: String, r_type: String, ) -> ArtifactPackage {
+        ArtifactPackage {
+ name,
+ version,
+ r_type,
+ purl: None,
+        }
+    }
+}
+
+/// Converts the ArtifactPackage value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for ArtifactPackage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("name".to_string()),
+            Some(self.name.to_string()),
+
+
+            Some("version".to_string()),
+            Some(self.version.to_string()),
+
+
+            Some("type".to_string()),
+            Some(self.r_type.to_string()),
+
+
+            self.purl.as_ref().map(|purl| {
+                [
+                    "purl".to_string(),
+                    purl.to_string(),
+                ].join(",")
+            }),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a ArtifactPackage value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for ArtifactPackage {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub name: Vec<String>,
+            pub version: Vec<String>,
+            pub r_type: Vec<String>,
+            pub purl: Vec<String>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing ArtifactPackage".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "name" => intermediate_rep.name.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "version" => intermediate_rep.version.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "type" => intermediate_rep.r_type.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "purl" => intermediate_rep.purl.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing ArtifactPackage".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(ArtifactPackage {
+            name: intermediate_rep.name.into_iter().next().ok_or_else(|| "name missing in ArtifactPackage".to_string())?,
+            version: intermediate_rep.version.into_iter().next().ok_or_else(|| "version missing in ArtifactPackage".to_string())?,
+            r_type: intermediate_rep.r_type.into_iter().next().ok_or_else(|| "type missing in ArtifactPackage".to_string())?,
+            purl: intermediate_rep.purl.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<ArtifactPackage> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<ArtifactPackage>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<ArtifactPackage>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for ArtifactPackage - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ArtifactPackage> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <ArtifactPackage as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into ArtifactPackage - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// The packages of the stored SBOM; `direct` are those no other package depends on, absent when the SBOM records no dependency (or was made before Armoury read them).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct ArtifactPackageCounts {
+    #[serde(rename = "count")]
+    pub count: i64,
+
+    #[serde(rename = "direct")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub direct: Option<i64>,
+
+    #[serde(rename = "indirect")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub indirect: Option<i64>,
+
+}
+
+
+
+impl ArtifactPackageCounts {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(count: i64, ) -> ArtifactPackageCounts {
+        ArtifactPackageCounts {
+ count,
+ direct: None,
+ indirect: None,
+        }
+    }
+}
+
+/// Converts the ArtifactPackageCounts value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for ArtifactPackageCounts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("count".to_string()),
+            Some(self.count.to_string()),
+
+
+            self.direct.as_ref().map(|direct| {
+                [
+                    "direct".to_string(),
+                    direct.to_string(),
+                ].join(",")
+            }),
+
+
+            self.indirect.as_ref().map(|indirect| {
+                [
+                    "indirect".to_string(),
+                    indirect.to_string(),
+                ].join(",")
+            }),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a ArtifactPackageCounts value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for ArtifactPackageCounts {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub count: Vec<i64>,
+            pub direct: Vec<i64>,
+            pub indirect: Vec<i64>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing ArtifactPackageCounts".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "count" => intermediate_rep.count.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "direct" => intermediate_rep.direct.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "indirect" => intermediate_rep.indirect.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing ArtifactPackageCounts".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(ArtifactPackageCounts {
+            count: intermediate_rep.count.into_iter().next().ok_or_else(|| "count missing in ArtifactPackageCounts".to_string())?,
+            direct: intermediate_rep.direct.into_iter().next(),
+            indirect: intermediate_rep.indirect.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<ArtifactPackageCounts> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<ArtifactPackageCounts>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<ArtifactPackageCounts>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for ArtifactPackageCounts - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ArtifactPackageCounts> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <ArtifactPackageCounts as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into ArtifactPackageCounts - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct ArtifactPackageList {
+    #[serde(rename = "items")]
+          #[validate(nested)]
+    pub items: Vec<models::ArtifactPackage>,
+
+    #[serde(rename = "page")]
+          #[validate(nested)]
+    pub page: models::Page,
+
+}
+
+
+
+impl ArtifactPackageList {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(items: Vec<models::ArtifactPackage>, page: models::Page, ) -> ArtifactPackageList {
+        ArtifactPackageList {
+ items,
+ page,
+        }
+    }
+}
+
+/// Converts the ArtifactPackageList value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for ArtifactPackageList {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping items in query parameter serialization
+
+            // Skipping page in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a ArtifactPackageList value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for ArtifactPackageList {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub items: Vec<Vec<models::ArtifactPackage>>,
+            pub page: Vec<models::Page>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing ArtifactPackageList".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    "items" => return std::result::Result::Err("Parsing a container in this style is not supported in ArtifactPackageList".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "page" => intermediate_rep.page.push(<models::Page as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing ArtifactPackageList".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(ArtifactPackageList {
+            items: intermediate_rep.items.into_iter().next().ok_or_else(|| "items missing in ArtifactPackageList".to_string())?,
+            page: intermediate_rep.page.into_iter().next().ok_or_else(|| "page missing in ArtifactPackageList".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<ArtifactPackageList> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<ArtifactPackageList>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<ArtifactPackageList>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for ArtifactPackageList - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ArtifactPackageList> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <ArtifactPackageList as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into ArtifactPackageList - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// The connection the software came from.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct ArtifactSource {
+    #[serde(rename = "kind")]
+          #[validate(nested)]
+    pub kind: models::ConnectionKind,
+
+    #[serde(rename = "connection_id")]
+    pub connection_id: uuid::Uuid,
+
+    /// The host of the connection URL.
+    #[serde(rename = "host")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub host: String,
+
+}
+
+
+
+impl ArtifactSource {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(kind: models::ConnectionKind, connection_id: uuid::Uuid, host: String, ) -> ArtifactSource {
+        ArtifactSource {
+ kind,
+ connection_id,
+ host,
+        }
+    }
+}
+
+/// Converts the ArtifactSource value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for ArtifactSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping kind in query parameter serialization
+
+            // Skipping connection_id in query parameter serialization
+
+
+            Some("host".to_string()),
+            Some(self.host.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a ArtifactSource value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for ArtifactSource {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub kind: Vec<models::ConnectionKind>,
+            pub connection_id: Vec<uuid::Uuid>,
+            pub host: Vec<String>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing ArtifactSource".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "kind" => intermediate_rep.kind.push(<models::ConnectionKind as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "connection_id" => intermediate_rep.connection_id.push(<uuid::Uuid as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "host" => intermediate_rep.host.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing ArtifactSource".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(ArtifactSource {
+            kind: intermediate_rep.kind.into_iter().next().ok_or_else(|| "kind missing in ArtifactSource".to_string())?,
+            connection_id: intermediate_rep.connection_id.into_iter().next().ok_or_else(|| "connection_id missing in ArtifactSource".to_string())?,
+            host: intermediate_rep.host.into_iter().next().ok_or_else(|| "host missing in ArtifactSource".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<ArtifactSource> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<ArtifactSource>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<ArtifactSource>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for ArtifactSource - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ArtifactSource> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <ArtifactSource as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into ArtifactSource - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// As posture decides it, first match wins: `checked` (scan done), `failed` (SBOM or scan failed), `unsupported` (a type Syft cannot catalogue), `no_database` (no vulnerability DB), else `waiting`.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum ArtifactState {
+    #[serde(rename = "checked")]
+    Checked,
+    #[serde(rename = "waiting")]
+    Waiting,
+    #[serde(rename = "failed")]
+    Failed,
+    #[serde(rename = "unsupported")]
+    Unsupported,
+    #[serde(rename = "no_database")]
+    NoDatabase,
+}
+
+impl validator::Validate for ArtifactState
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for ArtifactState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            ArtifactState::Checked => write!(f, "checked"),
+            ArtifactState::Waiting => write!(f, "waiting"),
+            ArtifactState::Failed => write!(f, "failed"),
+            ArtifactState::Unsupported => write!(f, "unsupported"),
+            ArtifactState::NoDatabase => write!(f, "no_database"),
+        }
+    }
+}
+
+impl std::str::FromStr for ArtifactState {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "checked" => std::result::Result::Ok(ArtifactState::Checked),
+            "waiting" => std::result::Result::Ok(ArtifactState::Waiting),
+            "failed" => std::result::Result::Ok(ArtifactState::Failed),
+            "unsupported" => std::result::Result::Ok(ArtifactState::Unsupported),
+            "no_database" => std::result::Result::Ok(ArtifactState::NoDatabase),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
+
+
+/// The open job of the software: `reading_packages` (its SBOM runs), `checking_issues` (its scan runs) or `waiting` (a job waits its turn); absent with no open job, or only one that retries.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum ArtifactStep {
+    #[serde(rename = "reading_packages")]
+    ReadingPackages,
+    #[serde(rename = "checking_issues")]
+    CheckingIssues,
+    #[serde(rename = "waiting")]
+    Waiting,
+}
+
+impl validator::Validate for ArtifactStep
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for ArtifactStep {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            ArtifactStep::ReadingPackages => write!(f, "reading_packages"),
+            ArtifactStep::CheckingIssues => write!(f, "checking_issues"),
+            ArtifactStep::Waiting => write!(f, "waiting"),
+        }
+    }
+}
+
+impl std::str::FromStr for ArtifactStep {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "reading_packages" => std::result::Result::Ok(ArtifactStep::ReadingPackages),
+            "checking_issues" => std::result::Result::Ok(ArtifactStep::CheckingIssues),
+            "waiting" => std::result::Result::Ok(ArtifactStep::Waiting),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
+
+
+/// What a piece of software is; a package carries its version.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum ArtifactType {
+    #[serde(rename = "image")]
+    Image,
+    #[serde(rename = "package")]
+    Package,
+    #[serde(rename = "oci_artifact")]
+    OciArtifact,
+    #[serde(rename = "filesystem")]
+    Filesystem,
+}
+
+impl validator::Validate for ArtifactType
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for ArtifactType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            ArtifactType::Image => write!(f, "image"),
+            ArtifactType::Package => write!(f, "package"),
+            ArtifactType::OciArtifact => write!(f, "oci_artifact"),
+            ArtifactType::Filesystem => write!(f, "filesystem"),
+        }
+    }
+}
+
+impl std::str::FromStr for ArtifactType {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "image" => std::result::Result::Ok(ArtifactType::Image),
+            "package" => std::result::Result::Ok(ArtifactType::Package),
+            "oci_artifact" => std::result::Result::Ok(ArtifactType::OciArtifact),
+            "filesystem" => std::result::Result::Ok(ArtifactType::Filesystem),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
+
+
+/// One evidence ledger entry about the software; entries are never edited or removed.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct AuditEntry {
+    #[serde(rename = "id")]
+    pub id: uuid::Uuid,
+
+    #[serde(rename = "recorded_at")]
+    pub recorded_at: jiff::Timestamp,
+
+    /// For example `sbom.generated`, `scan.completed` or `artifact.check_requested`.
+    #[serde(rename = "entry_type")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub entry_type: String,
+
+    /// The name of the user who asked, else `armoury`.
+    #[serde(rename = "actor")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub actor: String,
+
+    #[serde(rename = "tool_versions")]
+          #[validate(custom(function = "check_xss_map_string"))]
+    pub tool_versions: std::collections::HashMap<String, String>,
+
+    /// `scan.completed` only.
+    #[serde(rename = "finding_count")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub finding_count: Option<i64>,
+
+}
+
+
+
+impl AuditEntry {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(id: uuid::Uuid, recorded_at: jiff::Timestamp, entry_type: String, actor: String, tool_versions: std::collections::HashMap<String, String>, ) -> AuditEntry {
+        AuditEntry {
+ id,
+ recorded_at,
+ entry_type,
+ actor,
+ tool_versions,
+ finding_count: None,
+        }
+    }
+}
+
+/// Converts the AuditEntry value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for AuditEntry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping id in query parameter serialization
+
+            // Skipping recorded_at in query parameter serialization
+
+
+            Some("entry_type".to_string()),
+            Some(self.entry_type.to_string()),
+
+
+            Some("actor".to_string()),
+            Some(self.actor.to_string()),
+
+            // Skipping tool_versions in query parameter serialization
+
+
+            self.finding_count.as_ref().map(|finding_count| {
+                [
+                    "finding_count".to_string(),
+                    finding_count.to_string(),
+                ].join(",")
+            }),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a AuditEntry value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for AuditEntry {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub id: Vec<uuid::Uuid>,
+            pub recorded_at: Vec<jiff::Timestamp>,
+            pub entry_type: Vec<String>,
+            pub actor: Vec<String>,
+            pub tool_versions: Vec<std::collections::HashMap<String, String>>,
+            pub finding_count: Vec<i64>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing AuditEntry".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "id" => intermediate_rep.id.push(<uuid::Uuid as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "recorded_at" => intermediate_rep.recorded_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "entry_type" => intermediate_rep.entry_type.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "actor" => intermediate_rep.actor.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "tool_versions" => return std::result::Result::Err("Parsing a container in this style is not supported in AuditEntry".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "finding_count" => intermediate_rep.finding_count.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing AuditEntry".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(AuditEntry {
+            id: intermediate_rep.id.into_iter().next().ok_or_else(|| "id missing in AuditEntry".to_string())?,
+            recorded_at: intermediate_rep.recorded_at.into_iter().next().ok_or_else(|| "recorded_at missing in AuditEntry".to_string())?,
+            entry_type: intermediate_rep.entry_type.into_iter().next().ok_or_else(|| "entry_type missing in AuditEntry".to_string())?,
+            actor: intermediate_rep.actor.into_iter().next().ok_or_else(|| "actor missing in AuditEntry".to_string())?,
+            tool_versions: intermediate_rep.tool_versions.into_iter().next().ok_or_else(|| "tool_versions missing in AuditEntry".to_string())?,
+            finding_count: intermediate_rep.finding_count.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<AuditEntry> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<AuditEntry>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<AuditEntry>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for AuditEntry - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<AuditEntry> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <AuditEntry as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into AuditEntry - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct AuditEntryList {
+    #[serde(rename = "items")]
+          #[validate(nested)]
+    pub items: Vec<models::AuditEntry>,
+
+    #[serde(rename = "page")]
+          #[validate(nested)]
+    pub page: models::Page,
+
+}
+
+
+
+impl AuditEntryList {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(items: Vec<models::AuditEntry>, page: models::Page, ) -> AuditEntryList {
+        AuditEntryList {
+ items,
+ page,
+        }
+    }
+}
+
+/// Converts the AuditEntryList value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for AuditEntryList {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping items in query parameter serialization
+
+            // Skipping page in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a AuditEntryList value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for AuditEntryList {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub items: Vec<Vec<models::AuditEntry>>,
+            pub page: Vec<models::Page>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing AuditEntryList".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    "items" => return std::result::Result::Err("Parsing a container in this style is not supported in AuditEntryList".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "page" => intermediate_rep.page.push(<models::Page as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing AuditEntryList".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(AuditEntryList {
+            items: intermediate_rep.items.into_iter().next().ok_or_else(|| "items missing in AuditEntryList".to_string())?,
+            page: intermediate_rep.page.into_iter().next().ok_or_else(|| "page missing in AuditEntryList".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<AuditEntryList> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<AuditEntryList>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<AuditEntryList>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for AuditEntryList - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<AuditEntryList> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <AuditEntryList as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into AuditEntryList - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
 
 
 

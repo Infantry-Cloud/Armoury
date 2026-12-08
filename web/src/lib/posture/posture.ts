@@ -89,7 +89,7 @@ export const GAP_LINK_LABELS: Record<GapLink, string> = {
 	software: home.seeInSoftware
 };
 
-/** The sentence of a gap row, ending "Their issues are unknown, not absent." */
+/** The sentence of a gap row, ending "Their issues are unknown, not absent.", or for an unreachable one what it shows. */
 export function gapSentence(gap: PostureGap, asOf: string): string {
 	const source = gap.source;
 	const where = source ? whereWords(source.count, gap.count, host(source.url)) : '';
@@ -105,8 +105,14 @@ export function gapSentence(gap: PostureGap, asOf: string): string {
 				gap.count
 			)
 	}[gap.kind]();
-	return `${body} ${home.unknownNotAbsent}`;
+	const known = gap.kind === 'unreachable' && gap.count > 0;
+	const ending = known ? home.knewWhenReached(host(source?.url ?? '')) : home.unknownNotAbsent;
+	return `${body} ${ending}`;
 }
+
+/** A gap row's heading: an unreachable connection's software is as of its last check (DW-108). */
+export const gapHeading = (gap: PostureGap): string =>
+	gap.kind === 'unreachable' ? home.cantBeUpdated : home.notCheckedYet;
 
 /** One freshness entry as the strip shows it: the label, its term, its age or none, and stale. */
 export type FreshnessItem = { label: string; term: string; age: string; stale: boolean };

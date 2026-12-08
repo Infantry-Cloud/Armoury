@@ -16,6 +16,7 @@ export type Connection = Schemas['Connection'];
 export type ConnectionInput = Schemas['ConnectionInput'];
 export type ConnectionKind = Schemas['ConnectionKind'];
 export type TestResult = Schemas['ConnectionTestResult'];
+export type ConnectionList = Schemas['ConnectionList'];
 export type Role = Schemas['Role'];
 
 const LIST = '/api/v1/connections';
@@ -25,7 +26,12 @@ const INSTANCE = '/api/v1/instance';
 /** How often the list refreshes while a connection waits for, or retries, its enumeration. */
 export const REFRESH_MS = 10_000;
 
+/** Every connections entry: a page of this panel, and Software's error band. */
 export const connectionsKey = ['connections'] as const;
+export const connectionsPageKey = (cursor?: string) =>
+	['connections', 'page', cursor ?? null] as const;
+/** The panel lists 25 connections a page with the shared pager (DW-85). */
+export const CONNECTIONS_PAGE = 25;
 export const instanceKey = ['instance'] as const;
 
 /** The public endpoints a new feed starts with; air-gapped mode has none (NFR4). */
@@ -123,13 +129,15 @@ export class TestFailed extends Error {
 const client = (fetch: typeof globalThis.fetch) =>
 	createClient<paths>({ fetch: (request) => fetch(request) });
 
-// ponytail: the first 100 connections only; the pager arrives when an install has more.
-export async function loadConnections(fetch: typeof globalThis.fetch): Promise<Connection[]> {
+export async function loadConnections(
+	fetch: typeof globalThis.fetch,
+	cursor?: string
+): Promise<ConnectionList> {
 	const { data, error, response } = await client(fetch).GET(LIST, {
-		params: { query: { limit: 100 } }
+		params: { query: { limit: CONNECTIONS_PAGE, ...(cursor ? { cursor } : {}) } }
 	});
 	if (!data) throw apiError('GET', LIST, error, response);
-	return data.items;
+	return data;
 }
 
 export async function testConnection(

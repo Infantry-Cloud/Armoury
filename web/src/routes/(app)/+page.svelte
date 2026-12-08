@@ -67,6 +67,7 @@
 	{summary}
 	meta={lastChecked}
 	open={Boolean(data.issue)}
+	stacked
 	current={data.issue && issue ? `${issue.package.name} ${issue.package.version}` : undefined}
 >
 	{#snippet list()}

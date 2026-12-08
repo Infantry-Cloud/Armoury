@@ -110,7 +110,7 @@
 						<p class="text-14 text-text-2">{personal.shortcutsHint}</p>
 						{@render segmented(personal.shortcuts, SHORTCUTS, stored)}
 						<div class="mt-3 max-w-xl">
-							<KeyboardMap heading="h4" />
+							<KeyboardMap heading="h4" role={data.user?.role} />
 						</div>
 					</div>
 					{#if save.isError && chosen}

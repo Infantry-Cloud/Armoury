@@ -121,8 +121,8 @@ describe('coverage gaps', () => {
 	];
 	const otherRows = [
 		'Not checked yet 5 5 wait for vulnerability data, which is not here yet, all in r.example. Their issues are unknown, not absent. Open Sources',
-		'Not checked yet 5 Armoury cannot read from prod-eu-west.example (last tried 1 h ago); its 5 pieces of software are as of the last check. Their issues are unknown, not absent. Open connection settings',
-		'Not checked yet Armoury cannot read from new.example yet, so what it holds is not known. Their issues are unknown, not absent. Open connection settings'
+		'Can’t be updated right now 5 Armoury cannot read from prod-eu-west.example (last tried 1 h ago). They show what we knew when we last reached prod-eu-west.example. Open connection settings',
+		'Can’t be updated right now Armoury cannot read from new.example yet, so what it holds is not known. Their issues are unknown, not absent. Open connection settings'
 	];
 	const otherLinks = ['/settings/sources', '/settings/connections', '/settings/connections'];
 
