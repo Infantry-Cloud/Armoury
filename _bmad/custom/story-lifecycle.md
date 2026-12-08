@@ -88,7 +88,8 @@ In Review; the retrospective is optional and does not block `main`.
 
 A story is high risk when it implements authentication, authorisation, cryptographic identity or
 signing, or tamper evidence. Known now: 1.3 (bootstrap-admin sign-in), 1.4 (OIDC and roles), 2.1
-(evidence ledger), 3.1 (agent mTLS); `.pi/extensions/bmad-flow/flow.json` lists them for the loop.
+(evidence ledger), 3.1 (agent mTLS), 4.11 (signed ledger checkpoints); `.pi/extensions/bmad-flow/flow.json`
+lists them for the loop.
 For any other story that the rule can cover, ask Daniel at CHECKPOINT 1 and record the answer in
 the spec frontmatter (`risk: 'high'`).
 

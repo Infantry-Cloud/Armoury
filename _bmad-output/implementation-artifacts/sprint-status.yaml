@@ -78,6 +78,7 @@ development_status:
   4-3-kev-and-epss-enrichment-with-source-attribution: backlog
   4-4-osv-and-cna-record-enrichment: backlog
   4-5-offline-feed-bundle-format-and-creation: backlog
+  4-11-signed-ledger-checkpoints: backlog
   4-6-import-an-offline-bundle-into-an-air-gapped-instance: backlog
   4-7-honest-feed-staleness-across-home-and-issues: backlog
   4-8-prove-one-hour-re-evaluation-at-the-scale-anchor: backlog
@@ -126,7 +127,6 @@ development_status:
   9-3-pdf-report-and-machine-readable-companions: backlog
   9-4-sign-evidence-packs: backlog
   9-5-generate-audit-reports-and-verify-signatures-in-reports: backlog
-  9-6-signed-ledger-checkpoints: backlog
   9-7-retention-with-archiving-to-the-object-store: backlog
   9-8-sbom-compaction-and-archive-purge: backlog
   9-9-anchor-ledger-checkpoints-in-a-rekor-transparency-log: backlog

@@ -233,5 +233,5 @@ The mirror of ARCH30 in the `epics.md` requirements list gets the same sentence.
 | 5.1 to 5.5 Proposal parts | [x] | Sections 1 to 5. |
 | 6.1, 6.2 Review | [x] | Each OLD text was read in the current files on 2026-12-08. |
 | 6.3 Approval | [x] | Daniel, 2026-12-08. |
-| 6.4 Sprint status | [!] | After approval. |
+| 6.4 Sprint status | [x] | `4-11-signed-ledger-checkpoints` added after `4-5-...`; `9-6-...` removed (2026-12-08). |
 | 6.5 Handoff | [!] | After approval. |
