@@ -1,4 +1,4 @@
-// Stories 2.3 to 2.5 chart render tests: SBOM workers, the Syft scratch volume, the control-plane
+// Stories 2.3 to 2.5 chart render tests: SBOM workers, the Syft timeout and scratch volume, the control-plane
 // limits, the Grype DB volume, the re-enumeration interval and the Postgres probe timeout (DW-111).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -29,6 +29,18 @@ test('sbom workers, scratch volume and limits', () => {
 	// 0 reaches the binary, which refuses it at start instead of taking the default.
 	const zero = render('--set', 'control-plane.sbom.workers=0');
 	assert.equal(environment(zero.docs, armouryContainer(controlPlane(zero.docs))).get('ARMOURY_SBOM_WORKERS'), '0');
+});
+
+test('the Syft timeout is the binary default unless it is set', () => {
+	const { docs } = render();
+	assert.equal(environment(docs, armouryContainer(controlPlane(docs))).has('ARMOURY_SBOM_TIMEOUT'), false);
+
+	const set = render('--set', 'control-plane.sbom.timeout=45m');
+	assert.equal(environment(set.docs, armouryContainer(controlPlane(set.docs))).get('ARMOURY_SBOM_TIMEOUT'), '45m');
+
+	// 0 reaches the binary, which refuses it at start instead of taking the default.
+	const zero = render('--set', 'control-plane.sbom.timeout=0');
+	assert.equal(environment(zero.docs, armouryContainer(controlPlane(zero.docs))).get('ARMOURY_SBOM_TIMEOUT'), '0');
 });
 
 test('the Grype DB lives in the feeds emptyDir', () => {

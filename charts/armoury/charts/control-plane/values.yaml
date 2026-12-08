@@ -33,6 +33,8 @@ enumeration:
 sbom:
   # Concurrent Syft runs. Empty: the CPU limit of the Pod (resources.limits.cpu), at least 2.
   workers: ""
+  # How long one Syft run may take (`30s`, `20m`). Empty: 20 minutes. Zero refuses the start.
+  timeout: ""
   # The `/tmp` emptyDir where Syft downloads image layers; the root file system stays read-only.
   scratchSizeLimit: 20Gi
 

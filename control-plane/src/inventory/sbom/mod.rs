@@ -23,13 +23,14 @@ use super::{
     connector::{Connector, Subject},
     enumerate::backoff,
 };
-use crate::tools;
+use crate::{postgres::parse_timeout, tools};
 use published::supply;
 use syft::{artifact_source, parse, redact};
 
 /// The River queue of the SBOM jobs; its worker count bounds the concurrent Syft runs.
 pub const SBOM_QUEUE: &str = "sbom";
-const SYFT_TIMEOUT: Duration = Duration::from_secs(20 * 60);
+/// The Syft timeout without `ARMOURY_SBOM_TIMEOUT` (chart `control-plane.sbom.timeout`).
+const DEFAULT_SYFT_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 /// Leaves room after Syft for the token exchange, the object store and the database.
 const JOB_TIMEOUT: Duration = Duration::from_secs(25 * 60);
 /// An attempt ends itself before River's timeout aborts it, so its failure is recorded.
@@ -69,6 +70,19 @@ pub fn workers(setting: Option<&str>, cpus: Option<usize>) -> Result<usize, Stri
     }
 }
 
+/// How long one Syft run may take: the setting, like `30s` or `20m`, else 20 min; Err for zero
+/// or an unreadable value.
+pub fn syft_timeout(setting: Option<&str>) -> Result<Duration, String> {
+    let Some(value) = setting.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Ok(DEFAULT_SYFT_TIMEOUT);
+    };
+    // `parse_timeout` reads a bare number as seconds; the documented form always has a unit.
+    let has_unit = value.ends_with(['s', 'm', 'h']);
+    parse_timeout(value)
+        .filter(|timeout| has_unit && !timeout.is_zero())
+        .ok_or_else(|| format!("{value:?} is not a positive time like 30s or 20m"))
+}
+
 /// Removes the Syft run folders that a killed process left under `temp`; call before the queue starts.
 pub fn sweep_run_folders(temp: &Path) -> usize {
     tools::sweep(temp, RUN_FOLDER)
@@ -78,11 +92,16 @@ pub fn sweep_run_folders(temp: &Path) -> usize {
 pub struct Generator {
     inventory: Inventory,
     syft: PathBuf,
+    syft_timeout: Duration,
 }
 
 impl Generator {
-    pub fn new(inventory: Inventory, syft: PathBuf) -> Self {
-        Self { inventory, syft }
+    pub fn new(inventory: Inventory, syft: PathBuf, syft_timeout: Duration) -> Self {
+        Self {
+            inventory,
+            syft,
+            syft_timeout,
+        }
     }
 
     async fn generate(
@@ -152,7 +171,7 @@ impl Generator {
             program: &self.syft,
             args: input.args,
             env: input.env,
-            timeout: SYFT_TIMEOUT,
+            timeout: self.syft_timeout,
             workdir: workdir.path(),
         })
         .await
@@ -240,10 +259,12 @@ fn reason(error: &Error) -> String {
         }
         Error::Archive(refusal) => format!("the package archive was refused: {refusal}"),
         Error::Tool(tools::Error::TimedOut(limit)) => {
-            format!(
-                "Syft timed out after {} min and was killed",
-                limit.as_secs() / 60
-            )
+            // The limit is a setting (`ARMOURY_SBOM_TIMEOUT`), so it can be below one minute.
+            let limit = match limit.as_secs() {
+                seconds if seconds < 60 => format!("{seconds} s"),
+                seconds => format!("{} min", seconds / 60),
+            };
+            format!("Syft timed out after {limit} and was killed")
         }
         Error::Tool(tools::Error::Exit { code, stderr }) => match code {
             Some(code) => format!("Syft exited with status {code}: {stderr}"),

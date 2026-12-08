@@ -105,6 +105,7 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `control-plane.agentPort.ingress.annotations` | `{}` | Annotations that turn on passthrough, for example `nginx.ingress.kubernetes.io/ssl-passthrough: "true"`. |
 | `control-plane.enumeration.interval` | `15m` | How often every connection is enumerated again (`30s`, `15m`, `1h`); new digests are then SBOM'd and scanned without a trigger, and digests the registry no longer lists (no tag points at them) are marked no longer present. Zero refuses the start. |
 | `control-plane.sbom.workers` | `""` | Concurrent Syft runs (SBOM jobs); empty: the CPU limit of the Pod, at least 2. See "SBOM generation". |
+| `control-plane.sbom.timeout` | `""` | How long one Syft run may take (`30s`, `20m`) before it is killed and the SBOM job retries; empty: 20 minutes. Zero refuses the start. A value above 24 minutes has no effect: an SBOM job attempt ends then. |
 | `control-plane.sbom.scratchSizeLimit` | `20Gi` | Size limit of the `/tmp` emptyDir where Syft downloads image layers. |
 | `control-plane.feeds.sizeLimit` | `10Gi` | Size limit of the `feeds` emptyDir (`/var/lib/armoury/feeds`) that holds the Grype vulnerability DB. See "Vulnerability scanning". |
 | `control-plane.resources` | requests `100m`/`128Mi`, limits `4` CPU/`5Gi` | The control-plane container; Syft and Grype run inside it and share its CPU and memory. |

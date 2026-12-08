@@ -1,4 +1,8 @@
-//! Keyring unit tests: the record binding (AAD), rotation and the redacted `Debug`.
+//! Keyring unit tests: the cipher (AES-256-GCM), one data key per credential, the record binding
+//! (AAD), rotation and the redacted `Debug`.
+
+// NOTE: named here, not taken from `super::*`, so the tests hold their own cipher.
+use aws_lc_rs::aead::{AES_256_GCM, Aad, LessSafeKey, Nonce, UnboundKey};
 
 use super::*;
 
@@ -7,6 +11,75 @@ fn secret_value() -> String {
     let mut bytes = [0; 32];
     getrandom::fill(&mut bytes).unwrap();
     hex::encode(bytes)
+}
+
+/// The master key of a Secret value, derived here and not by the keyring.
+fn master_key(secret: &str) -> [u8; 32] {
+    Sha256::digest(secret.as_bytes()).into()
+}
+
+/// Opens `nonce || sealed || tag` with AES-256-GCM used directly, not through the keyring.
+fn open_aes_256_gcm(key: &[u8], aad: &[u8], stored: &[u8]) -> Option<Vec<u8>> {
+    let key = LessSafeKey::new(UnboundKey::new(&AES_256_GCM, key).ok()?);
+    let (nonce, sealed) = stored.split_at_checked(12)?;
+    let nonce = Nonce::try_assume_unique_for_key(nonce).ok()?;
+    let mut sealed = sealed.to_vec();
+    let plaintext = key.open_in_place(nonce, Aad::from(aad), &mut sealed).ok()?;
+    Some(plaintext.to_vec())
+}
+
+#[test]
+fn the_cipher_is_aes_256_gcm_with_the_record_id_as_aad() {
+    let secret = secret_value();
+    let keys = MasterKeys::new(&secret, None).unwrap();
+    let (id, other) = (Uuid::now_v7(), Uuid::now_v7());
+    let sealed = keys.seal(id, b"read-only token").unwrap();
+    // Envelope: the master key opens the data key, and the data key opens the credential.
+    let master = master_key(&secret);
+    let data_key = open_aes_256_gcm(&master, id.as_bytes(), &sealed.wrapped_key)
+        .expect("the wrapped key is AES-256-GCM under the master key, AAD = record ID");
+    assert_eq!(
+        open_aes_256_gcm(&data_key, id.as_bytes(), &sealed.ciphertext).as_deref(),
+        Some(b"read-only token".as_slice()),
+        "the ciphertext is AES-256-GCM under the data key, AAD = record ID"
+    );
+    // A 96-bit nonce before and a 128-bit tag after each sealed value.
+    assert_eq!(sealed.wrapped_key.len(), 12 + 32 + 16);
+    assert_eq!(sealed.ciphertext.len(), 12 + b"read-only token".len() + 16);
+    // Neither part opens with another AAD, and the master key does not open the credential.
+    for aad in [other.as_bytes().as_slice(), b""] {
+        assert_eq!(open_aes_256_gcm(&data_key, aad, &sealed.ciphertext), None);
+        assert_eq!(open_aes_256_gcm(&master, aad, &sealed.wrapped_key), None);
+    }
+    assert_eq!(
+        open_aes_256_gcm(&master, id.as_bytes(), &sealed.ciphertext),
+        None
+    );
+}
+
+#[test]
+fn each_credential_has_its_own_256_bit_data_key() {
+    let secret = secret_value();
+    let keys = MasterKeys::new(&secret, None).unwrap();
+    let master = master_key(&secret);
+    let data_key = |id: Uuid, plaintext: &[u8]| {
+        let sealed = keys.seal(id, plaintext).unwrap();
+        open_aes_256_gcm(&master, id.as_bytes(), &sealed.wrapped_key).unwrap()
+    };
+    let (first, second) = (Uuid::now_v7(), Uuid::now_v7());
+    // Two credentials, and the first one sealed again as an edit of its connection does.
+    let data_keys = [
+        data_key(first, b"one"),
+        data_key(second, b"two"),
+        data_key(first, b"one"),
+    ];
+    for (index, key) in data_keys.iter().enumerate() {
+        assert_eq!(key.len(), 32, "a 256-bit data key");
+        assert_ne!(key.as_slice(), master.as_slice(), "not the master key");
+        for earlier in &data_keys[..index] {
+            assert_ne!(key, earlier, "a data key is used for one credential only");
+        }
+    }
 }
 
 #[test]

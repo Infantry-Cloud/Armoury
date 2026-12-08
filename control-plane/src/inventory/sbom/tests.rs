@@ -1,4 +1,5 @@
-//! Unit tests of the SBOM job: Syft's call, its output, redaction, the worker count and the pins.
+//! Unit tests of the SBOM job: Syft's call, its output, redaction, the worker count, the Syft
+//! timeout setting and the pins.
 
 use std::path::Path;
 
@@ -142,6 +143,8 @@ fn a_secret_in_stderr_is_redacted() {
         1200,
     ))));
     assert_eq!(late, "Syft timed out after 20 min and was killed");
+    let soon = reason(&Error::Tool(tools::Error::TimedOut(Duration::from_secs(3))));
+    assert_eq!(soon, "Syft timed out after 3 s and was killed");
 }
 
 #[test]
@@ -190,6 +193,22 @@ fn workers_default_to_the_cpu_limit_and_at_least_two() {
     assert_eq!(workers(Some("6"), Some(2)), Ok(6));
     assert!(workers(Some("0"), Some(2)).is_err());
     assert!(workers(Some("many"), Some(2)).is_err());
+}
+
+#[test]
+fn the_syft_timeout_defaults_to_20_min_and_refuses_zero() {
+    let minutes = |count: u64| Ok(Duration::from_secs(count * 60));
+    assert_eq!(syft_timeout(None), minutes(20));
+    assert_eq!(
+        syft_timeout(Some("")),
+        minutes(20),
+        "an empty setting is no setting"
+    );
+    assert_eq!(syft_timeout(Some("30s")), Ok(Duration::from_secs(30)));
+    assert_eq!(syft_timeout(Some("5m")), minutes(5));
+    for refused in ["0", "0s", "soon", "-5m", "1d", "20"] {
+        assert!(syft_timeout(Some(refused)).is_err(), "{refused}");
+    }
 }
 
 #[test]

@@ -1,5 +1,6 @@
 //! Story 2.3 Syft runs (`test-db` step, served binary, a stub registry with real images and the S3
-//! stub): the worker bound, the image's way of finding Syft on PATH, and an object store outage.
+//! stub): the worker bound, a Syft that never ends (the timeout setting), the image's way of
+//! finding Syft on PATH, and an object store outage.
 
 use std::time::Duration;
 
@@ -10,7 +11,10 @@ use crate::blackbox::{
     registry_image::Image,
     registry_stub::RegistryStub,
     s3_stub::S3Stub,
-    sbom::{FakeSyft, only_artifact, run_sbom_jobs_now, sbom_becomes, sbom_job_waits, syft_binary},
+    sbom::{
+        ATTEMPT_RUNS_WITHIN, FakeSyft, only_artifact, run_sbom_jobs_now, sbom_becomes,
+        sbom_job_waits, syft_binary,
+    },
 };
 use serde_json::Value;
 use sqlx::{PgPool, query_scalar};
@@ -78,20 +82,85 @@ async fn one_worker_runs_one_syft_at_a_time(superuser: PgPool) -> TestResult {
     Ok(())
 }
 
-#[test]
-fn zero_sbom_workers_refuse_to_start() -> TestResult {
+/// `armoury serve` with `variable` set to `value` exits by itself and names the variable.
+fn refuses_to_start(variable: &'static str, value: &str) -> TestResult {
     let object_store = S3Stub::start(true)?;
     let mut settings = Settings::without_database(&object_store.endpoint())?;
-    settings
-        .serve_env
-        .push(("ARMOURY_SBOM_WORKERS", Some("0".to_owned())));
+    settings.serve_env.push((variable, Some(value.to_owned())));
     let run = settings.serve_to_exit(Duration::from_secs(20))?;
-    assert_ne!(run.code, Some(0), "{}", run.output);
+    assert_ne!(run.code, Some(0), "{variable}={value}: {}", run.output);
     assert!(
-        run.output.contains("ARMOURY_SBOM_WORKERS"),
+        run.output.contains(variable),
         "the message names the variable:\n{}",
         run.output
     );
+    Ok(())
+}
+
+#[test]
+fn zero_sbom_workers_refuse_to_start() -> TestResult {
+    refuses_to_start("ARMOURY_SBOM_WORKERS", "0")
+}
+
+#[test]
+fn a_zero_or_unreadable_sbom_timeout_refuses_to_start() -> TestResult {
+    for value in ["0", "0m", "soon", "20"] {
+        refuses_to_start("ARMOURY_SBOM_TIMEOUT", value)?;
+    }
+    Ok(())
+}
+
+/// Notes its process ID beside the script, then never ends; `exec`, so the ID is the hung process.
+const NEVER_ENDS: &str = r#"echo $$ > "${0%/*}/pid"
+exec /bin/sleep 300"#;
+
+#[sqlx::test(migrations = false)]
+async fn a_syft_that_never_ends_is_killed_marked_sbom_failed_and_retried(
+    superuser: PgPool,
+) -> TestResult {
+    let fake = FakeSyft::new(NEVER_ENDS)?;
+    let env = vec![
+        ("ARMOURY_SBOM_TIMEOUT", Some("3s".to_owned())),
+        ("ARMOURY_TEST_SYFT", Some(fake.path.display().to_string())),
+    ];
+    let (store, server, _registry) = served(&superuser, "sbomhung", env, 1).await?;
+    let mut sql = store.sql().await?;
+    let artifact = only_artifact(&mut sql).await?;
+    assert!(
+        sbom_becomes(&mut sql, &artifact, "sbom_failed").await?,
+        "{}",
+        server.log()
+    );
+    let reason: Option<String> =
+        query_scalar("SELECT failure_reason FROM inventory.sboms WHERE artifact_id = $1::uuid")
+            .bind(&artifact)
+            .fetch_one(&mut sql)
+            .await?;
+    let reason = reason.unwrap_or_default();
+    assert_eq!(reason, "Syft timed out after 3 s and was killed");
+
+    // Retried after the first backoff of 1 min, plus at most the attempt's own run.
+    let wait = sbom_job_waits(&mut sql, &artifact, 1)
+        .await?
+        .ok_or_else(|| format!("the job does not wait for a retry:\n{}", server.log()))?;
+    assert!(
+        (60.0 - 0.001..=60.0 + ATTEMPT_RUNS_WITHIN).contains(&wait),
+        "1 min: {wait}"
+    );
+    let entries: i64 =
+        query_scalar("SELECT count(*) FROM evidence.ledger WHERE entry_type = 'sbom.generated'")
+            .fetch_one(&mut sql)
+            .await?;
+    assert_eq!(entries, 0, "a killed run records no SBOM");
+
+    // The process itself is gone, not only its job: signal 0 finds no process with its ID.
+    let pid = std::fs::read_to_string(fake.path.with_file_name("pid"))?;
+    let pid: u32 = pid.trim().parse()?;
+    let alive = std::process::Command::new("/bin/sh")
+        .args(["-c", &format!("kill -0 {pid} 2>/dev/null")])
+        .status()?
+        .success();
+    assert!(!alive, "the hung Syft (process {pid}) still runs");
     Ok(())
 }
 

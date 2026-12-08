@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 pub use enumerate::{Enumerator, QUEUE, backoff};
 pub use providers::Endpoints;
 pub use reenumerate::{Reenumerator, interval_from_env, periodic_job};
-pub use sbom::{Generator, SBOM_QUEUE, sweep_run_folders, workers as sbom_workers};
+pub use sbom::{Generator, SBOM_QUEUE, sweep_run_folders, syft_timeout, workers as sbom_workers};
 pub use software::Software;
 pub use store::Store;
 

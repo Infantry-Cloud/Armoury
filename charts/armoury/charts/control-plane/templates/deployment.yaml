@@ -46,6 +46,11 @@ spec:
             - name: ARMOURY_SBOM_WORKERS
               value: {{ $workers | toString | quote }}
             {{- end }}
+            {{- $syftTimeout := .Values.sbom.timeout }}
+            {{- if and (not (kindIs "invalid" $syftTimeout)) (ne (toString $syftTimeout) "") }}
+            - name: ARMOURY_SBOM_TIMEOUT
+              value: {{ $syftTimeout | toString | quote }}
+            {{- end }}
           ports:
             - name: http
               containerPort: 8080

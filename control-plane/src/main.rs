@@ -143,7 +143,11 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         store.clone(),
     );
     let syft = tools::program_from_env("syft", "ARMOURY_TEST_SYFT");
-    tracing::info!(sbom_workers, syft = %syft.display(), "SBOM generation configured");
+    let syft_timeout = std::env::var("ARMOURY_SBOM_TIMEOUT").ok();
+    let syft_timeout = inventory::syft_timeout(syft_timeout.as_deref())
+        .map_err(anyhow::Error::msg)
+        .context("ARMOURY_SBOM_TIMEOUT")?;
+    tracing::info!(sbom_workers, syft = %syft.display(), ?syft_timeout, "SBOM generation configured");
     let air_gapped = instance::air_gapped_from_env()?;
     let feeds_dir = feeds::dir_from_env();
     let grype = tools::program_from_env("grype", "ARMOURY_TEST_GRYPE");
@@ -166,7 +170,11 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     let mut workers = riverqueue::Workers::new();
     workers.add(inventory::Enumerator::new(inventory.clone()))?;
     workers.add(inventory::Reenumerator::new(inventory.store.clone()))?;
-    workers.add(inventory::Generator::new(inventory.clone(), syft))?;
+    workers.add(inventory::Generator::new(
+        inventory.clone(),
+        syft,
+        syft_timeout,
+    ))?;
     workers.add(scan::Scanner::new(
         pool.clone(),
         store.clone(),

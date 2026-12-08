@@ -6,14 +6,12 @@ use crate::blackbox::{
     connections::{CONNECTIONS, basic, body},
     database::Store,
     evidence::{Entry, LEDGER, append},
+    evidence_search::{CONNECTIONS_HISTORY, evidence_holding},
     registry_stub::{Auth, RegistryStub, digest},
     secret,
 };
 use serde_json::{Value, json};
 use sqlx::{AssertSqlSafe, PgConnection, PgPool, query, query_scalar, raw_sql};
-
-/// The history table of the first real connection type (Story 2.2).
-const CONNECTIONS_HISTORY: &str = "inventory.connections_history";
 
 /// Application tables: not a partition, not a system schema, not a member of an extension.
 const TABLES: &str = "SELECT c.oid, c.relnamespace, c.relname, c.relkind, \
@@ -129,37 +127,6 @@ async fn every_table_has_history_or_a_not_evidence_marker(superuser: PgPool) -> 
         ["public.coverage_history"]
     );
     Ok(())
-}
-
-/// The ledger and every history table that holds `value` in the text of a row.
-async fn evidence_holding(sql: &mut PgConnection, value: &str) -> TestResult<Vec<String>> {
-    let tables = names(
-        sql,
-        "SELECT name FROM tables WHERE relkind = 'p' \
-         AND (name = 'evidence.ledger' OR relname LIKE '%\\_history') ORDER BY name",
-    )
-    .await?;
-    for searched in [LEDGER, CONNECTIONS_HISTORY, "inventory.artifacts_history"] {
-        assert!(
-            tables.iter().any(|name| name == searched),
-            "the search reads {searched}: {tables:?}"
-        );
-    }
-    let mut holding = Vec::new();
-    for table in tables {
-        // The name is `format('%I.%I')` text; the value is hexadecimal, so LIKE reads it literally.
-        let statement = format!(
-            "SELECT count(*) FROM {table} AS stored WHERE stored::text LIKE '%' || $1 || '%'"
-        );
-        let rows: i64 = query_scalar(AssertSqlSafe(statement))
-            .bind(value)
-            .fetch_one(&mut *sql)
-            .await?;
-        if rows > 0 {
-            holding.push(table);
-        }
-    }
-    Ok(holding)
 }
 
 #[sqlx::test(migrations = false)]

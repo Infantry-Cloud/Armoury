@@ -7,6 +7,7 @@ mod connections;
 mod enumeration;
 mod enumeration_failures;
 mod evidence_coverage;
+mod evidence_credentials;
 mod evidence_history;
 mod evidence_history_table;
 mod evidence_ledger;
