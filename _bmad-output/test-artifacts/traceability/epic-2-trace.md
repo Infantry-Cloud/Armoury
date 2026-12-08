@@ -99,6 +99,7 @@ one that he accepts.
 | CI `codeql` | 48049777039 | `04b2cb38832d` | success |
 | CI `e2e` | 48049777039 | `04b2cb38832d` | success: 44 passed, durability 1 passed, air-gap 1 passed (11 spec files) |
 | CI `ci-gate` | 48049777039 | `04b2cb38832d` | success |
+| CI, epic end push | 48063676614, attempt 1 | `aed09a1556a0` (this report) | success: `fast`, `cluster`, `codeql`, `e2e` and `ci-gate`; recorded after the push |
 | Local `mise run e2e` | 2026-12-08, 12:35Z to 12:43Z, this trace | dev deployment (`/readyz` 200) | 53 passed in 8.4 min, with `home.spec.ts`, `software.spec.ts` and `connections.spec.ts` |
 | `mise run perf:minute-29` | `perf/minute-29/record.md` | four rows | pass: 1m 51s to 2m 36s against the 30-minute gate |
 | `mise run perf:scale-anchor` | `perf/scale-anchor/record.md`, 2026-12-08T11:10Z | `c607188cc010` | **miss: throughput, estimate** (projected 34.6 h; read p95 280, 242 and 172 ms) |
@@ -396,6 +397,10 @@ deferred entries, with the entries of this trace). Each line is one item that ne
   trace changed no code, no test and no spec table.
 - Unattended: `develop` is pushed one time with this report (jj-vcs.md "Epic end", step 1). The commands for `main`
   and the tag are not shown, because the gate decision is FAIL.
+- Epic end push (recorded after it): `jj push --bookmark develop` moved `develop` from `04b2cb38832d` to
+  `aed09a1556a0`. CI run 48063676614 is green, `ci-gate` with CodeQL:
+  https://github.com/Infantry-Cloud/Armoury/actions/runs/48063676614. Linear: INF-14 is In Review (note
+  `in-review:04b2cb38`).
 
 ## Next Actions
 
