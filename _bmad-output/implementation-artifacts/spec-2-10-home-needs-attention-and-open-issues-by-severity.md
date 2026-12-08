@@ -131,6 +131,21 @@ context:
 - 2026-12-07 -- Dev (`localhost:8080/readyz` 200; `web/build` newer than every web source): as the admin, `GET /api/v1/findings?needs_attention=true&limit=10` answered in 457 ms with 12,543 open (critical 1,152, high 5,691, medium 4,960, low 710, unrated 30), needs attention 1,152 and total 1,152; the first row is CVE-2022-37434 in zlib 1.2.11-r3 on 24 places, first place stefanprodan/podinfo 4.0.0, with its cut sentence, source `grype_db` and fix "1.2.11-r4". `GET /api/v1/posture` (765 ms) gave the trend 12,050 → 12,543, last point equal to `counts.open`. A forged cursor with `places` `i64::MIN` and one with a NUL both gave 400 `invalid_request`, so the pod serves the patched binary.
 - 2026-12-07 -- Final `mise run e2e` on dev, after the `shell.spec.ts` edit: 46 passed, 1 failed. `theme.spec.ts` was refused sign-in with "Too many sign-in attempts" (the 20-in-15-minutes address limit, after two full runs and the API probes). It passed 1/1 alone after a 15-minute wait. `shell.spec.ts` passed in this run.
 - 2026-12-07 -- Build done: spec `done`, sprint status `review`. Linear: INF-40 and INF-259 to INF-264 to In Review with activity notes. Not pushed: the loop's close stage runs `mise run e2e`, pushes `develop` and closes the story.
+- 2026-12-08 -- Close stage: the dev loop was running (`/readyz` 200). The pod's `control-plane/src` and `migrations` equal the local files (sha256), and `target/debug/armoury` (00:45:39 UTC) is newer than every Rust source in the pod. The pod's `web/build` equals the local build, which is newer than every web source, and the served `index.html` equals `web/build/index.html`. No migration in this story. So the deployment serves the final patch.
+- 2026-12-08 -- Close checks on the final code (`txlmxsqs`, `e5319c9a3e8f`): `mise run check` exit 0 (test-rust 201/201, web 476/476, api in sync); `mise run e2e` 47/47 (8.0 min), including `home.spec.ts`, `shell.spec.ts` and `theme.spec.ts`.
+- 2026-12-08 -- Push: `jj push --bookmark develop` (fast checks, test-tasks 77/77) moved `develop` from `dd6a1f0225ca` to `e5319c9a3e8f`.
+- 2026-12-08 -- CI run 47965632453 on `e5319c9a3e8f`, attempt 1: `fast`, `cluster`, `codeql`, `e2e` and `ci-gate` succeeded. https://github.com/Infantry-Cloud/Armoury/actions/runs/47965632453
+- 2026-12-08 -- Closed (closure record `xrqtmvtt`): `sprint-status.yaml` `done`; Linear INF-40 and INF-259 to INF-264 Done with activity notes (marker `done:e5319c9a`); `plan --check` exit 0. No open deferred entry has Story 2.10 as owner, so no entry changed. Not pushed: the closure record goes out with the next push.
+
+### Closure (2026-12-08)
+
+Closed under `_bmad/custom/story-lifecycle.md` step 6 (plan `xkurvvlt`, implementation `txlmxsqs`, closure record `xrqtmvtt`).
+
+- Review: Build review layers (four layers on `anthropic/claude-fable-5-2`; 29 findings: 21 patched, row 21 deferred, 7 rejected or false). Risk `normal`, so no Code Review or TEA test review stage. No required finding is open.
+- Local gate on the final code (`e5319c9a3e8f`): `mise run check` exit 0; `check:test-db` 126/126 (Build); `mise run e2e` 47/47 on the dev deployment (`/readyz` 200).
+- Push: `develop` moved from `dd6a1f0225ca` to `e5319c9a3e8f`.
+- CI: run 47965632453 (`e5319c9a3e8f`) green on attempt 1, `ci-gate` with CodeQL. https://github.com/Infantry-Cloud/Armoury/actions/runs/47965632453
+- Deferred work: no open entry has Story 2.10 as owner. Open from this story with other owners: DW-109 (medium, Story 2.13, the per-request cost of the issue reads), DW-110 (medium, Story 2.11, the stacked Home detail column); progress added to DW-59 and DW-73.
 
 ## Review Triage Log
 

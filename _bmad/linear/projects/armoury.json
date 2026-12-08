@@ -2234,14 +2234,19 @@
         "story:2:2.9"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "152cd59b-73e7-4745-addd-f3e1ff34c2ca",
         "identifier": "INF-40",
         "url": "https://linear.app/infantry-cloud/issue/INF-40"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 47965632453,
+        "commit": "e5319c9a3e8f8fa4bcb3e0840ed97aa48c66612c",
+        "record": "_bmad-output/implementation-artifacts/spec-2-10-home-needs-attention-and-open-issues-by-severity.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:2",
       "synced": {
         "title": "Story 2.10: Home — Needs attention and open issues by severity",
@@ -2277,6 +2282,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "a174d9c6-8e8c-443f-b674-5639005fa19c"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:2:2.10:done:e5319c9a",
+          "kind": "comment",
+          "publication": "published",
+          "id": "9417aa03-9173-481a-8597-5c96e5cb2c63"
         }
       ]
     },
@@ -11920,7 +11931,7 @@
       "parent_key": "story:2:2.10",
       "after": [],
       "done_when": "Story 2.10 AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "dc40a172-2cdc-4928-957b-348b0dacf7c4",
@@ -11934,8 +11945,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "09fa5045-2697-4148-bbaf-91a7f0f8c8f6"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.10:t1:done:e5319c9a",
+          "kind": "comment",
+          "publication": "published",
+          "id": "6ff8156e-e2e6-42ff-943e-72decac2d64a"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47965632453,
+        "commit": "e5319c9a3e8f8fa4bcb3e0840ed97aa48c66612c",
+        "record": "_bmad-output/implementation-artifacts/spec-2-10-home-needs-attention-and-open-issues-by-severity.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.10:t2",
@@ -11949,7 +11972,7 @@
       "parent_key": "story:2:2.10",
       "after": [],
       "done_when": "Story 2.10 AC-1, AC-3, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "40fe167c-1afe-4f40-beec-8676188b9b8f",
@@ -11963,8 +11986,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "1be8b1cf-4927-40aa-a3a9-ec2fa4393a60"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.10:t2:done:e5319c9a",
+          "kind": "comment",
+          "publication": "published",
+          "id": "21209e4d-e208-4870-bc69-143306b5c7f9"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47965632453,
+        "commit": "e5319c9a3e8f8fa4bcb3e0840ed97aa48c66612c",
+        "record": "_bmad-output/implementation-artifacts/spec-2-10-home-needs-attention-and-open-issues-by-severity.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.10:t3",
@@ -11978,7 +12013,7 @@
       "parent_key": "story:2:2.10",
       "after": [],
       "done_when": "Story 2.10 AC-3, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "947a51fa-a658-4303-964e-0f8f8b49340c",
@@ -11992,8 +12027,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "6f7d80f3-c38a-4d46-9685-a1664d321bf9"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.10:t3:done:e5319c9a",
+          "kind": "comment",
+          "publication": "published",
+          "id": "8b181267-d3cb-4339-8a13-60b6af44fdba"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47965632453,
+        "commit": "e5319c9a3e8f8fa4bcb3e0840ed97aa48c66612c",
+        "record": "_bmad-output/implementation-artifacts/spec-2-10-home-needs-attention-and-open-issues-by-severity.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.10:t4",
@@ -12007,7 +12054,7 @@
       "parent_key": "story:2:2.10",
       "after": [],
       "done_when": "Story 2.10 AC-2, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "934fa878-2bfe-4d9b-9d30-aa5f231a9974",
@@ -12021,8 +12068,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "95a6f67b-aa44-46a4-878b-75d7827f8b4d"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.10:t4:done:e5319c9a",
+          "kind": "comment",
+          "publication": "published",
+          "id": "8222b520-66d1-4db1-b46d-4e083662c307"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47965632453,
+        "commit": "e5319c9a3e8f8fa4bcb3e0840ed97aa48c66612c",
+        "record": "_bmad-output/implementation-artifacts/spec-2-10-home-needs-attention-and-open-issues-by-severity.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.10:t5",
@@ -12036,7 +12095,7 @@
       "parent_key": "story:2:2.10",
       "after": [],
       "done_when": "Story 2.10 AC-3, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "5187dcaf-6dce-4264-a55f-5ae93fc2b4c7",
@@ -12050,8 +12109,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "30c721db-6db5-443f-a7b6-29fc7c2854b4"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.10:t5:done:e5319c9a",
+          "kind": "comment",
+          "publication": "published",
+          "id": "11cc08ea-b9dc-4f5f-baf5-8e0bc79d568f"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47965632453,
+        "commit": "e5319c9a3e8f8fa4bcb3e0840ed97aa48c66612c",
+        "record": "_bmad-output/implementation-artifacts/spec-2-10-home-needs-attention-and-open-issues-by-severity.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     },
     {
       "key": "task:story:2:2.10:t6",
@@ -12065,7 +12136,7 @@
       "parent_key": "story:2:2.10",
       "after": [],
       "done_when": "Story 2.10 AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "8296301e-6752-4ccb-a6e8-08c766c5c6ce",
@@ -12079,8 +12150,20 @@
           "kind": "comment",
           "publication": "published",
           "id": "8ab099b7-4f1d-4caf-83b9-69f8fe9d7714"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:task:story:2:2.10:t6:done:e5319c9a",
+          "kind": "comment",
+          "publication": "published",
+          "id": "d6103ab1-200d-480e-ad1d-0183ecaf918e"
         }
-      ]
+      ],
+      "evidence": {
+        "ci_run": 47965632453,
+        "commit": "e5319c9a3e8f8fa4bcb3e0840ed97aa48c66612c",
+        "record": "_bmad-output/implementation-artifacts/spec-2-10-home-needs-attention-and-open-issues-by-severity.md#closure-2026-12-08",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      }
     }
   ],
   "workspace": {
