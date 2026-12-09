@@ -1107,9 +1107,9 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 - Status: open
 - Owner: Story 3.3 (reconnect rules)
-- Source: Story 3.1, Build review (2026-12-08)
+- Source: Story 3.1, Build review (2026-12-08); Story 3.1, code review (2026-12-09)
 - Severity: medium
-- Detail: `Gateway::enrol` (`control-plane/src/agentgw/enrol.rs`) commits the token use, the new generation and the certificate before it answers. When the answer does not reach the agent (a control-plane rollout, a reset, the agent's 30 s timeout), the agent tries again with a new key, gets `TOKEN_USED` and stops (`agent/src/identity/mod.rs` `enrol_until_done`); on an enrolment again, the earlier certificate is already refused. An admin then issues a new token. The REST server drains its connections at shutdown (`main.rs`), but the agent port is a bare `tokio::spawn` (`AgentPort::serve`). Options: drain the agent port on the shutdown signal; let the same token and the same CSR public key repeat for a short window; or show the lost answer in the agent's log. Settle with Story 3.3, which owns how the agent reconnects.
+- Detail: `Gateway::enrol` (`control-plane/src/agentgw/enrol.rs`) commits the token use, the new generation and the certificate before it answers. When the answer does not reach the agent (a control-plane rollout, a reset, the agent's 30 s timeout), the agent tries again with a new key, gets `TOKEN_USED` and stops (`agent/src/identity/mod.rs` `enrol_until_done`); on an enrolment again, the earlier certificate is already refused. An admin then issues a new token. The REST server drains its connections at shutdown (`main.rs`), but the agent port is a bare `tokio::spawn` (`AgentPort::serve`). Options: drain the agent port on the shutdown signal; let the same token and the same CSR public key repeat for a short window; or show the lost answer in the agent's log. Settle with Story 3.3, which owns how the agent reconnects. Code review (2026-12-09), Blind Hunter and Edge Case Hunter: the agent also makes a new key for each try (`enrol_until_done`), so a repeat window for the same public key needs one key for all tries of a run; and the 30 s request deadline of the agent port (added at that review) can also end an enrolment after its commit.
 
 ## DW-119: `enumeration::a_stopped_enumeration_resumes_at_its_cursor` failed once under load
 
@@ -1118,3 +1118,35 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 3.1, Build verification (2026-12-08)
 - Severity: low
 - Detail: One full `mise run check:test-db` (148 of 149, 753 s, 24 slow tests) failed this test after 98 s with "connection … is not failing" (the connection was still `pending`). The run before it (on the tree before the review patches) and the run after it on the same tree passed 149 of 149; Story 3.1 changes nothing in enumeration. The likely cause is the wait of the test under the load of more served tests (Story 3.1 adds three files). Settle: run the `enumeration` binary in a loop under a full `check:test-db` and lengthen the wait, or poll on the job state, if it fails again.
+
+## DW-120: A leaked agent key of the current generation renews without end
+
+- Status: open
+- Owner: Story 3.3 (it owns the agent's connection and identity life after enrolment)
+- Source: Story 3.1, code review (2026-12-09)
+- Severity: medium
+- Detail: `Gateway::renew` (`control-plane/src/agentgw/enrol.rs`) admits any valid certificate of the current generation and issues a new full-lifetime certificate; the old one stays valid (frozen I/O matrix, "Renew"). A thief with a copy of the key and certificate can renew again and again, so the accepted limit "a stolen agent key works until its certificate expires" holds only until the first renewal; only a revocation or a new enrolment stops it, and nothing shows that two agents renew. Options: store the serial (or SHA-256) of the latest certificate per cluster and refuse a renewal from an older one; record two renewals from one certificate as a ledger warning; or limit how long the old certificate renews. Each one changes the frozen design, so it goes through the story plan (or Correct Course for `architecture.md` point 8).
+
+## DW-121: The agent's Role creates any Secret, so the agent can read a service-account token
+
+- Status: open
+- Owner: Story 3.2 (the agent install and its exact RBAC text)
+- Source: Story 3.1, code review (2026-12-09)
+- Severity: medium
+- Detail: `charts/armoury/charts/agent/templates/role.yaml` grants `create` on `secrets` without `resourceNames` (Kubernetes cannot limit `create` by name) and `get`/`update` on `<release>-agent-identity`. Before the agent stores its identity (or after an operator deletes the Secret), a compromised agent can create a `kubernetes.io/service-account-token` Secret under that name for any ServiceAccount of the namespace; the token controller fills it and the agent reads it. In the umbrella install the namespace also holds the control plane's ServiceAccount (today `get` on one PVC). The trust text "it writes one Secret of its own" overstates the limit. Fix: the chart makes the empty identity Secret (`helm.sh/resource-policy: keep`), the Role drops `create`, and `Store::save` (`agent/src/identity/secret.rs`) only replaces it and keeps its metadata (a replace with new metadata drops Helm's ownership annotations, and the next `helm upgrade` then refuses the object). Not patched at the review: a chart-made Secret collides with an agent-made one of the same name (the dev namespace has one from the Build check), and `helm upgrade` refuses to adopt it, so the change needs an adoption path (`--take-ownership`, a one-time delete by Daniel, or a new name). `chart-agent.test.mjs` then asserts that every rule names the one Secret.
+
+## DW-122: The agent port's timeouts have no test
+
+- Status: open
+- Owner: Story 3.3 (connection rules of the agent port)
+- Source: Story 3.1, code review (2026-12-09)
+- Severity: low
+- Detail: `HANDSHAKE_TIMEOUT` (10 s) and `HEADER_TIMEOUT` (30 s) in `control-plane/src/agentgw/listener.rs` and `REQUEST_DEADLINE` (30 s, added at the review) in `enrol.rs` are the only limits on clients without a certificate; removing one fails no test (Verification Gap). A served test holds a connection silent, or trickles a body, and expects the connection to end; it waits 10 to 30 s, so it needs a shorter setting for tests or a place in the slow test group. The body limit got its test at the review (413 in `agent_enrollment.rs`). The port also has no connection cap (rejected at the review: the REST port has none either); Story 3.2's stream changes the connection model, so settle both together.
+
+## DW-123: No automated check runs the agent's own client against the real agent port
+
+- Status: open
+- Owner: Story 3.2 (it deploys a reporting agent; the e2e or `ci:e2e` step goes there)
+- Source: Story 3.1, code review (2026-12-09)
+- Severity: medium
+- Detail: The served tests use their own client (`control-plane/tests/blackbox/agent_port.rs`); the agent's unit tests cover its verifier, start decision, answers and Secret data, but not `client::enrol`/`client::renew`/`post` (mTLS setup, the PKCS #8 key, the `WrongServer` mapping of a TLS failure) or `Settings::from_env`. `chart-agent.test.mjs` checks the chart's variable names as literals, not against `agent/src/identity/settings.rs`. The paths, token prefix and server name now come from `agent_proto::port` in both binaries (review patch), so they cannot drift apart. Proof that the real agent enrols and renews is the manual dev check of 2026-12-08. Settle: install the agent in the e2e namespace with `agent.controlPlane.address` and a fresh token and assert `GET /api/v1/clusters` shows `enrolled`; then renew with a short certificate lifetime.

@@ -49,9 +49,17 @@ async fn a_token_is_shown_one_time_and_only_its_hash_is_stored(superuser: PgPool
         let response = server.json_call(&cookie, "POST", &path, &Value::Null)?;
         assert_eq!(response.status, 403, "{role}: {}", response.body);
     }
-    let response = server.json_call(admin, "POST", CLUSTERS, &json!({ "name": "prod-eu-west" }))?;
+    // The outer spaces go before the name is stored, so a padded name is the same name.
+    let response = server.json_call(
+        admin,
+        "POST",
+        CLUSTERS,
+        &json!({ "name": " prod-eu-west " }),
+    )?;
     assert_eq!(response.status, 409, "{}", response.body);
     assert_eq!(response.error()?.0, "name_in_use");
+    let padded = server.create_cluster(admin, "  edge-1 ")?;
+    assert_eq!(padded.cluster["name"], "edge-1", "{}", padded.cluster);
     let response = server.json_call(admin, "POST", CLUSTERS, &json!({ "name": " " }))?;
     assert_eq!(response.status, 400, "{}", response.body);
     assert_eq!(response.error()?.0, "invalid_request");
@@ -69,7 +77,7 @@ async fn a_token_is_shown_one_time_and_only_its_hash_is_stored(superuser: PgPool
         .cloned()
         .unwrap_or_default();
     let names: Vec<&Value> = items.iter().map(|item| &item["name"]).collect();
-    assert_eq!(names, ["prod-eu-west"], "{}", list.body);
+    assert_eq!(names, ["prod-eu-west", "edge-1"], "{}", list.body);
     assert!(
         !list.body.contains(&created.token.random_text),
         "the list shows no token"
@@ -112,7 +120,11 @@ async fn a_token_is_shown_one_time_and_only_its_hash_is_stored(superuser: PgPool
     plane.enrol(&replaced).await?;
     assert_eq!(server.cluster(admin, &created.id)?["state"], "enrolled");
 
-    let secrets = [&created.token.random_text, &replaced.token.random_text];
+    let secrets = [
+        &created.token.random_text,
+        &replaced.token.random_text,
+        &padded.token.random_text,
+    ];
     assert_log_holds_none(server, &secrets.map(String::as_str), "enrollment tokens");
     Ok(())
 }

@@ -94,6 +94,8 @@ test('a new enrollment token rolls the agent Pod, so the agent reads it', () => 
 	const first = annotations(TOKEN);
 	assert.notDeepEqual(annotations(TOKEN.replace('A.', 'C.')), first);
 	assert.deepEqual(annotations(TOKEN), first, 'the same token keeps the Pod');
+	// The old Pod stops first, so two Pods never write the one identity Secret.
+	assert.equal(agent(render('--set', `agent.controlPlane.address=${ADDRESS}`).docs).spec.strategy?.type, 'Recreate');
 });
 
 test('control plane gets the agent listener address and the lifetimes', () => {

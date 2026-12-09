@@ -3,10 +3,11 @@
 
 mod client;
 mod secret;
+mod settings;
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use agent_proto::v1::IdentityErrorCode;
+use agent_proto::{port::TOKEN_PREFIX, v1::IdentityErrorCode};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use rcgen::{CertificateParams, KeyPair};
 use sha2::{Digest, Sha256};
@@ -14,11 +15,9 @@ use x509_parser::{prelude::FromDer, prelude::X509Certificate};
 
 use client::Outcome;
 pub use secret::Store;
+pub use settings::Settings;
+use settings::{ADDRESS, TOKEN};
 
-const ADDRESS: &str = "ARMOURY_CONTROL_PLANE_ADDRESS";
-const TOKEN: &str = "ARMOURY_ENROLLMENT_TOKEN";
-const SECRET: &str = "ARMOURY_IDENTITY_SECRET";
-const TOKEN_PREFIX: &str = "armoury-enroll-v1";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// The retry rule of the control plane's connections (Story 2.2): 1 min, doubled, at most 1 h.
 const FIRST_RETRY: Duration = Duration::from_secs(60);
@@ -40,42 +39,6 @@ pub enum Error {
     Key(#[from] rcgen::Error),
     #[error("the identity Secret: {0}")]
     Kube(#[from] kube::Error),
-}
-
-/// The settings from the agent's environment (Helm values `agent.*`).
-#[derive(Clone)]
-pub struct Settings {
-    /// `host:port` of the agent port; `None` until the chart sets `agent.controlPlane.address`.
-    pub address: Option<String>,
-    token: Option<String>,
-    pub secret: String,
-}
-
-impl std::fmt::Debug for Settings {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("Settings")
-            .field("address", &self.address)
-            .field("token", &self.token.as_ref().map(|_| "[set]"))
-            .field("secret", &self.secret)
-            .finish()
-    }
-}
-
-impl Settings {
-    pub fn from_env() -> Self {
-        let read = |name| {
-            std::env::var(name)
-                .ok()
-                .map(|value| value.trim().to_owned())
-                .filter(|value| !value.is_empty())
-        };
-        Self {
-            address: read(ADDRESS),
-            token: read(TOKEN),
-            secret: read(SECRET).unwrap_or_else(|| "armoury-agent-identity".to_owned()),
-        }
-    }
 }
 
 /// The agent's key and certificate and the CA, as stored; `Debug` never shows the key.
@@ -123,12 +86,12 @@ pub async fn run(settings: Settings, store: Store) {
         );
         return;
     };
-    let stored = load_until_done(&store).await;
+    let stored = store.load_until_done().await;
     let mut identity = match (start(stored.as_ref(), settings.token.as_deref()), stored) {
         (Start::Enrol(token), stored) => match (enrol_until_done(&address, token).await, stored) {
             (Some(identity), _) => {
                 // The token is consumed now, so a failed save must not lose the identity.
-                save_until_done(&store, &identity).await;
+                store.save_until_done(&identity).await;
                 identity
             }
             // A refused new token leaves a working identity in use; renewal shows if it is revoked.
@@ -157,7 +120,7 @@ pub async fn run(settings: Settings, store: Store) {
         let Some(renewed) = renew_until_done(&address, &identity).await else {
             return;
         };
-        save_until_done(&store, &renewed).await;
+        store.save_until_done(&renewed).await;
         identity = renewed;
     }
 }
@@ -258,32 +221,6 @@ async fn renew_until_done(address: &str, identity: &Identity) -> Option<Identity
                 tokio::time::sleep(wait).await;
             }
         }
-    }
-}
-
-/// Reads the stored identity; a failed read (the API, or a Role not bound yet) is tried again.
-async fn load_until_done(store: &Store) -> Option<Identity> {
-    let mut failures = 0;
-    loop {
-        match store.load().await {
-            Ok(stored) => return stored,
-            Err(error) => {
-                failures += 1;
-                let wait = backoff(failures);
-                tracing::warn!(%error, retry_in_s = wait.as_secs(), "reading the identity failed; trying again");
-                tokio::time::sleep(wait).await;
-            }
-        }
-    }
-}
-
-async fn save_until_done(store: &Store, identity: &Identity) {
-    let mut failures = 0;
-    while let Err(error) = store.save(identity).await {
-        failures += 1;
-        let wait = backoff(failures);
-        tracing::warn!(%error, retry_in_s = wait.as_secs(), "storing the identity failed; trying again");
-        tokio::time::sleep(wait).await;
     }
 }
 

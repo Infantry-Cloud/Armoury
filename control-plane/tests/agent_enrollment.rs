@@ -170,6 +170,16 @@ async fn a_reused_or_expired_token_is_refused(superuser: PgPool) -> TestResult {
         matches!(answer, Answer::Refused { status: 400, .. }),
         "{answer:?}"
     );
+    // A body above the 64 KiB limit is refused before it is read as a request.
+    let oversized = vec![0_u8; 65 * 1024];
+    let answer = plane
+        .port
+        .enrol(&trust, &fresh.token.text, &oversized)
+        .await?;
+    assert!(
+        matches!(answer, Answer::Refused { status: 413, .. }),
+        "{answer:?}"
+    );
     plane
         .port
         .enrol(&trust, &fresh.token.text, &key.csr()?)

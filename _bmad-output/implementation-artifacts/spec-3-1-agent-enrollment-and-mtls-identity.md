@@ -6,6 +6,7 @@ status: 'done'
 baseline_commit: 'f0ca5c0b4c50c5a613e8611611afb9a9f52a6ba2'
 route: 'dispatch'
 risk: 'high'
+code_review: 'passed'
 review_loop_iteration: 0
 story_key: '3-1-agent-enrollment-and-mtls-identity'
 context:
@@ -139,6 +140,54 @@ context:
 **When** it happens
 **Then** an evidence entry records it without any secret material.
 
+### Review Findings
+
+Code Review (fresh session, unattended, 2026-12-09). Range `jj diff --git --from b73de866 --to @` (ATDD `rpknuxuv`, `nrvztqtr`; build `rnzrxsnn`; merge `kxroyony`; `lxwtmprx`; `zokunrwu`; review fixes `ppnqxvsm`). Layers: Blind Hunter and Edge Case Hunter and Verification Gap, each on group A (control plane, proto, API) and group B (agent, chart, web, tasks); Acceptance Auditor on the whole diff. Generated code was left out. 19 patch, 5 defer, 17 rejected; no decision is open.
+
+- [x] [Review][Patch] The agent port has no request deadline: a client without a certificate sends its headers and then trickles the body for ever (medium) [control-plane/src/agentgw/enrol.rs:58]
+- [x] [Review][Patch] `cluster.enrolled` and `cluster.certificate_renewed` write `not_after` as Unix seconds, the other cluster entries write RFC 3339 (low) [control-plane/src/agentgw/store.rs:193]
+- [x] [Review][Patch] The CA rotation test restarts without the previous key before the spawned re-wrap commits, and never checks the re-wrap (low) [control-plane/tests/agent_gateway.rs:180]
+- [x] [Review][Patch] The grant comment says "the CA is written once", but the re-wrap needs `UPDATE` (low) [control-plane/src/postgres/migrate.rs:227]
+- [x] [Review][Patch] The `httpapi` unit test reads `ARMOURY_AGENT_*` from the process environment and panics on a bad value (low) [control-plane/src/httpapi/tests.rs:90]
+- [x] [Review][Patch] The README tells the operator to delete the identity Secret to enrol again; with the spent token still in the values the agent then stops at `TOKEN_USED` (medium) [charts/armoury/README.md:141]
+- [x] [Review][Patch] The agent values comment says the token is "valid 1 hour"; the lifetime is `control-plane.agentPort.tokenLifetime` (low) [charts/armoury/charts/agent/values.yaml:19]
+- [x] [Review][Patch] `agent/src/identity/mod.rs` has 331 lines, above the 300-line rule (low) [agent/src/identity/mod.rs]
+- [x] [Review][Patch] No test maps an identity to the Secret data and back; a key-name typo loses the identity at the first restart (medium) [agent/src/identity/secret.rs:40]
+- [x] [Review][Patch] `clusters.test.ts` keeps the ATDD glob scaffolding and copies the `Cluster` contract type (low) [web/src/routes/(app)/settings/connections/clusters.test.ts:11]
+- [x] [Review][Patch] No test clicks "New token" and sees the token block (medium) [web/e2e/connections.spec.ts:79]
+- [x] [Review][Patch] A rolling update runs two agent Pods that both write the one identity Secret (low) [charts/armoury/charts/agent/templates/deployment.yaml:9]
+- [x] [Review][Patch] Nothing tests that the port's server certificate is issued again when it is due (medium) [control-plane/src/agentgw/listener.rs:187]
+- [x] [Review][Patch] The "CSR that does not verify" tests send bytes that do not parse; no test sends a CSR with a bad signature (medium) [control-plane/src/agentgw/authority.rs:250]
+- [x] [Review][Patch] No served test posts a padded cluster name and sees it trimmed, or a padded duplicate get 409 (low) [control-plane/tests/clusters.rs:21]
+- [x] [Review][Patch] No test shows that a taken or malformed agent port address refuses the start (low) [control-plane/tests/agent_gateway.rs:198]
+- [x] [Review][Patch] No test sends an enrol body over 64 KiB (low) [control-plane/src/agentgw/enrol.rs:63]
+- [x] [Review][Patch] The agent and the control plane each copy the port paths, the token prefix and the server name (low) [agent/src/identity/client.rs:28]
+- [x] [Review][Patch] No test fails when the handshake-time revocation check goes: every case accepts any refusal (low) [control-plane/tests/agent_gateway.rs:129]
+- [x] [Review][Defer] A leaked key of the current generation renews without end; only a revocation or a new enrolment stops it [control-plane/src/agentgw/enrol.rs:172] — deferred: DW-120, owner Story 3.3 (the frozen matrix keeps the old certificate valid after a renewal; the fix changes the design)
+- [x] [Review][Defer] The agent Role's `create` on Secrets cannot name its object, so the agent can make a service-account-token Secret under its identity name and read another account's token [charts/armoury/charts/agent/templates/role.yaml:10] — deferred: DW-121, owner Story 3.2 (its install and RBAC text; the chart-made Secret needs an adoption path for agent-made Secrets)
+- [x] [Review][Defer] A lost enrolment answer spends the token; each retry makes a new key [agent/src/identity/mod.rs:176] — deferred: DW-118 extended (Story 3.3)
+- [x] [Review][Defer] The handshake and header timeouts of the agent port have no test [control-plane/src/agentgw/listener.rs:33] — deferred: DW-122, owner Story 3.3 (a test waits 10 to 30 s)
+- [x] [Review][Defer] No automated check runs the agent's own client against the real port, and nothing ties the agent's environment names to the chart [agent/src/identity/client.rs:105] — deferred: DW-123, owner Story 3.2 (it deploys a reporting agent in e2e)
+
+**Rejected:**
+- low: Enrol and revoke/new token lock the token and cluster rows in opposite order. Rare, Postgres aborts one side, and both outcomes are safe (Build triage 4).
+- low: No cap on agent-port connections. The handshake, header and new request deadlines bound each connection; the REST port has no cap either.
+- low: An agent port whose CA never opens is not in `/readyz`. A keyring failure already shows in the connection credentials (Build triage 12).
+- low: A token withdrawn by a second revocation has no ledger entry. The UI shows no Revoke on a revoked row; the fix adds an entry type.
+- false: Cluster state as bare strings maps an unknown value to `pending`. The `state` CHECK constraint admits only the three values.
+- low: `create` and `new_token` repeat ten lines. A refactor, no user harm.
+- low: The name's `maxLength` is checked before the trim, and uniqueness is case-sensitive. Rare; a contract change.
+- low: A revoked or expired agent retries hourly at `warn`. The log names both causes (Build triage 7); Story 3.3 owns the retry rules.
+- low: The README describes proxies, but the agent chart has no proxy value. Proxy wiring is Story 3.4 (frozen "Never").
+- low: The chart does not validate the address or a token without an address (Build triage 11).
+- low: `control-plane/tests/clusters.rs` has 310 lines. Fifteen test files are above 300; a split moves AC-to-test rows.
+- low: "New token" on one cluster replaces another cluster's token on screen. The admin asked for it; the other token stays valid and can be issued again.
+- low: "enrolment" and "enrollment" both appear in prose. Cosmetic.
+- low: Each e2e run adds a revoked cluster row. Only the shared dev namespace keeps them; the `clustersKey` comment names the scale anchor, not a limit.
+- low: An expired certificate renews on a held keep-alive connection. It gains nothing that a renewal before the expiry does not give.
+- low: A renewal that meets a wrong server logs the generic retry text. Rare (a new CA); the fix adds a branch.
+- low: The list test renders a time in the runner's zone. It fails only at UTC+14 or UTC−11; CI runs in UTC.
+
 ## AC-to-test
 
 | AC | Planned test (`path::name`) | Level | Result |
@@ -146,7 +195,7 @@ context:
 | 1 | Manual: `architecture.md` holds the amendment with Daniel's choices of 2026-12-08, and the ARCH10 gap line is closed | document | recorded at the plan |
 | 2 | `control-plane/tests/agent_gateway.rs::{a_revoked_or_invalid_client_certificate_is_refused, enrolment_is_the_only_call_without_a_client_certificate}` | served, `rustls` client | pass (`check:test-db`, 2026-12-08) |
 | 3 | `control-plane/tests/clusters.rs::a_token_is_shown_one_time_and_only_its_hash_is_stored`; `tests/roles.rs::every_route_admits_its_role_and_above_and_refuses_every_other_caller` (4 new IDs and their roles); `web/.../connections/clusters.test.ts::{the token block shows the token one time…, analysts and auditors see no cluster control…}`; `web/e2e/connections.spec.ts::an admin tests an unreachable registry, then adds and revokes a cluster` | served + component + e2e | pass (`check:test-db`, `check:web`, e2e on dev, 2026-12-08) |
-| 4 | `control-plane/tests/agent_enrollment.rs::{an_agent_enrols_with_its_own_key_and_the_token_is_consumed, a_reused_or_expired_token_is_refused, a_certificate_renews_without_a_token}`; `tests/agent_gateway.rs::{the_ca_survives_a_restart_and_a_master_key_rotation, a_lifetime_outside_its_range_refuses_the_start}`; `agent/src/identity/tests.rs::{renewal_is_due_at_half_the_lifetime, a_server_outside_the_token_ca_is_refused, only_another_ca_or_name_is_a_wrong_server, the_start_enrols_only_with_a_token_that_did_not_make_the_stored_identity, a_refusal_is_final_and_a_server_error_is_tried_again}`; `mise-tasks/check/chart-agent.test.mjs::{agent gets the control-plane address…, a new enrollment token rolls the agent Pod…, control plane gets the agent listener address and the lifetimes}` | served + unit + chart | pass (`check:test-db`, `check:test-rust`, `check:test-tasks`, 2026-12-08) |
+| 4 | `control-plane/tests/agent_enrollment.rs::{an_agent_enrols_with_its_own_key_and_the_token_is_consumed, a_reused_or_expired_token_is_refused, a_certificate_renews_without_a_token}`; `tests/agent_gateway.rs::{the_ca_survives_a_restart_and_a_master_key_rotation, a_lifetime_outside_its_range_refuses_the_start}`; `agent/src/identity/tests.rs::{renewal_is_due_at_half_the_lifetime, a_server_outside_the_token_ca_is_refused, only_another_ca_or_name_is_a_wrong_server, the_start_enrols_only_with_a_token_that_did_not_make_the_stored_identity, a_refusal_is_final_and_a_server_error_is_tried_again, the_identity_secret_reads_back_what_it_stores}`; `control-plane/src/agentgw/{listener.rs::a_due_server_certificate_is_replaced_and_a_current_one_is_kept, authority.rs::a_client_certificate_names_only_its_cluster_and_generation}` (a forged CSR signature); `mise-tasks/check/chart-agent.test.mjs::{agent gets the control-plane address…, a new enrollment token rolls the agent Pod…, control plane gets the agent listener address and the lifetimes}` | served + unit + chart | pass (`check:test-db`, `check:test-rust`, `check:test-tasks`, 2026-12-08) |
 | 5 | `control-plane/tests/clusters.rs::a_revoked_cluster_is_refused_and_keeps_its_row`; `tests/agent_gateway.rs::a_revoked_or_invalid_client_certificate_is_refused` (an open connection); `clusters.test.ts::analysts and auditors see no cluster control…` (revoke absent below admin); `web/e2e/connections.spec.ts` (revoke through the confirmation) | served + component + e2e | pass (`check:test-db`, `check:web`, e2e on dev, 2026-12-08) |
 | 6 | `control-plane/tests/evidence_coverage.rs::no_cluster_secret_reaches_ledger_or_history` (secrets and the exact payload keys); `tests/clusters.rs::each_enrollment_renewal_and_revocation_has_one_entry` | served | pass (`check:test-db`, 2026-12-08) |
 
@@ -192,6 +241,15 @@ Matrix row "Agent without settings" is a one-line branch of `identity::run` (no 
 - 2026-12-08 -- Verification after the review patches: `mise run check` exit 0; `mise run check:codeql` "no results"; `check:test-db` 149 of 149 (one run before failed only at `agent_gateway`, a wrong renewal count in the new test, fixed; the next run failed only at `enumeration::a_stopped_enumeration_resumes_at_its_cursor`, untouched by this story, DW-119; the third run passed all). Dev (`/api/v1/readyz` 200, schema 18): `mise exec` Playwright `e2e/connections.spec.ts` passed against `localhost:8080` (add a cluster, token block with Copy, revoke through the confirmation, reload); the API revoked cluster `dev-rev2-1796803054`, issued a new token and revoked again: the same `revoked_at`, no unused token row, one `cluster.revoked` entry. Not run on dev: the agent changes of the review (the dev agent image predates them; `okteto deploy` rebuilds it); their unit tests pass.
 - 2026-12-09 -- Linear: drift gate `plan --check` exit 0; INF-44 moved to In Review with its activity note (comment `815aacd3`, marker `in-review:zokunrwu`), saved in the manifest. The 12 task issues stay `pending` (the free issue limit); Reconcile retries them.
 - 2026-12-08 -- Unattended: Build complete; status `done` for the loop, sprint status `review`. Next: `bmad-code-review` in a fresh session (high risk).
+- 2026-12-09 -- Code Review (fresh session, unattended run) in the new change `ppnqxvsm` (`fix(story-3.1): address code review findings`), range `b73de866` to `@`. 41 findings after triage (see "Review Findings"): 19 patched, 5 deferred (DW-118 extended; new DW-120 to DW-123), 17 rejected. Patches: a 30 s request deadline on the agent routes (408 without a code, so the agent tries again); `not_after` in RFC 3339 in the certificate ledger entries; the port paths, body type, token prefix and server name in `agent_proto::port` for both binaries; the agent's `Settings` in `identity/settings.rs` and its Store retries in `secret.rs` (`mod.rs` 268 lines) with pure Secret data mapping; `strategy: Recreate` for the agent Deployment; README and values text. New tests: `the_identity_secret_reads_back_what_it_stores`, `a_due_server_certificate_is_replaced_and_a_current_one_is_kept`, a forged CSR signature, a padded cluster name (trimmed, and 409 for a padded duplicate), a malformed and a taken agent address, a 413 for an enrol body over 64 KiB, `Answer::Closed` for a new connection after a revocation, the rotation test waits for the re-wrap, the `Recreate` chart assertion, and the "New token" step in `web/e2e/connections.spec.ts`. `clusters.test.ts` imports the module, the component and the `Cluster` type directly (no ATDD glob, no copied type); no assertion changed.
+- 2026-12-09 -- Unattended: chunk the 6401-line review diff (generated code left out) into two groups for the hunter layers; the Acceptance Auditor read the whole diff.
+- 2026-12-09 -- Unattended: apply every patch (option 1 of the patch menu).
+- 2026-12-09 -- Unattended: the decision-needed finding on the agent Role's `create` right is deferred to Story 3.2 (DW-121), not patched: the recommended chart-made Secret collides with the agent-made `armoury-agent-identity` in the dev namespace, `helm upgrade` refuses to adopt it, and this session may not delete that Secret (AGENTS.md D3).
+- 2026-12-09 -- Unattended: the decision-needed finding on renewal by a leaked key of the current generation is deferred to Story 3.3 (DW-120): every fix changes the frozen I/O matrix ("the old certificate still works").
+- 2026-12-09 -- Dev check (`/readyz` 200, schema 18): `POST /api/v1/clusters` with `"  review-31-1796806872 "` answered 201 with the trimmed name; a raw protobuf enrol over the agent port (port-forward to 8443, an OpenSSL P-256 CSR) answered 200; the ledger holds `cluster.enrollment_created` and `cluster.enrolled` with `"not_after": "2027-01-08T09:01:13Z"` and no token; headers with `Content-Length: 100` and no body got `408 Request Timeout` after 30 s, so the deployment served the review patch. `web/e2e/connections.spec.ts` passed against `localhost:8080` (add, token block, revoke, New token on the revoked cluster, reload). The pending cluster `review-31-1796806872` and the e2e cluster stay in the dev namespace. Not run on dev: the agent binary (its dev image predates the review; DW-123).
+- 2026-12-09 -- Verification after the last review patch: `mise run check:test-db` 149 of 149 passed (exit 0, 619 s; the new served assertions included). The first `mise run check` failed at `api`: `cargo fmt --all` had reformatted the generated server crate; `mise run gen:api` wrote it again (no generated file in the change now), and `mise run check` then passed (exit 0; Rust unit tests 234 of 234, web 534 of 534, `api` matches). `check:test-db` ran before that regeneration, on code that differed only in the formatting of generated files. `mise run check:codeql` was not run in this stage; the close stage runs it before the push. No CI run exists for this change (no push during a story).
+- 2026-12-09 -- Unattended: verdict `code_review: 'passed'`: no required finding is open (19 patched, 5 deferred with owners, no high). Spec status stays `done` and sprint status `review`; next: the TEA test review (`bmad-testarch-test-review`).
+- 2026-12-09 -- Linear: no write. The verdict is `passed`, so INF-44 stays In Review; the close stage publishes Done.
 
 ## Review Triage Log
 

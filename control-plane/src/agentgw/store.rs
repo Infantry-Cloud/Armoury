@@ -190,7 +190,7 @@ pub async fn record_certificate(
     let payload = json!({
         "id": cluster,
         "certificate_sha256": issued.sha256(),
-        "not_after": issued.not_after,
+        "not_after": rfc3339(issued.not_after.saturating_mul(1_000_000)),
         "generation": generation,
     });
     record(

@@ -138,7 +138,10 @@ agent opens every connection; the control plane never connects to an agent.
 - **The agent's rights.** The agent is read-only on your workloads; it writes one Secret of its own:
   `<release>-agent-identity` in its namespace, with its key, its certificate and the CA, so a Pod
   restart keeps the identity. Its namespaced Role allows `create` on Secrets and `get` and `update`
-  on that one Secret only. `helm uninstall` keeps it; delete it to enrol again from the start.
+  on that one Secret only. `helm uninstall` keeps it. To enrol again, set a new
+  `agent.enrollment.token`: the agent enrols when the token differs from the one that made its
+  identity. Do not delete the Secret while a spent token is in the values: the agent then has no
+  identity and its token is refused (`TOKEN_USED`).
 - **Renewal and revocation.** The agent renews its certificate at half its lifetime. An admin can
   revoke a cluster: its certificates are then refused at once. An admin can also issue a new token
   for it (also after a revocation): when an agent enrols with that token, every earlier certificate

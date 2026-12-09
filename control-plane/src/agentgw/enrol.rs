@@ -1,8 +1,11 @@
 //! The agent port's routes: enrol with a single-use token, renew with the client certificate.
 //! Bodies are `proto/agent/v1` messages; every refusal answers an `IdentityError` code.
 
-use agent_proto::v1::{
-    EnrollRequest, IdentityError, IdentityErrorCode, IdentityResponse, RenewRequest,
+use std::time::Duration;
+
+use agent_proto::{
+    port::{ENROLL, PROTOBUF, RENEW},
+    v1::{EnrollRequest, IdentityError, IdentityErrorCode, IdentityResponse, RenewRequest},
 };
 use axum::{
     Extension, Router,
@@ -23,11 +26,10 @@ use super::{
     token,
 };
 
-pub const ENROLL: &str = "/agent/v1/enroll";
-pub const RENEW: &str = "/agent/v1/renew";
-const PROTOBUF: &str = "application/x-protobuf";
 /// A CSR and a token fit many times over.
 const BODY_LIMIT: usize = 64 * 1024;
+/// The header timeout ends a silent client; this ends one that trickles its body.
+const REQUEST_DEADLINE: Duration = Duration::from_secs(30);
 
 /// The cluster and generation of the connection's client certificate; `None` without one.
 #[derive(Clone, Copy, Debug)]
@@ -60,8 +62,20 @@ pub fn routes(gateway: Gateway) -> Router {
         .route(ENROLL, post(enroll))
         .route(RENEW, post(renew))
         .route_layer(middleware::from_fn_with_state(gateway.clone(), admit))
+        .route_layer(middleware::from_fn(deadline))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .with_state(gateway)
+}
+
+/// A late request ends without a code, so the agent tries it again; its transaction rolls back.
+async fn deadline(request: Request, next: Next) -> Response {
+    match tokio::time::timeout(REQUEST_DEADLINE, next.run(request)).await {
+        Ok(response) => response,
+        Err(_) => answer(Err(refused(
+            StatusCode::REQUEST_TIMEOUT,
+            IdentityErrorCode::Unspecified,
+        ))),
+    }
 }
 
 /// Each request checks the certificate again, so a revocation also ends an open connection.

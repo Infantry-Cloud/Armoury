@@ -181,12 +181,11 @@ impl ServerCertificate {
             current: Mutex::new(current),
         })
     }
-}
 
-impl ResolvesServerCert for ServerCertificate {
-    fn resolve(&self, _hello: ClientHello<'_>) -> Option<Arc<CertifiedKey>> {
+    /// The certificate at `now` (Unix seconds), issued again when it is due.
+    fn at(&self, now: i64) -> Option<Arc<CertifiedKey>> {
         let mut current = self.current.lock().ok()?;
-        if jiff::Timestamp::now().as_second() >= current.1 {
+        if now >= current.1 {
             match issue(&self.authority, &self.provider) {
                 Ok(renewed) => *current = renewed,
                 Err(error) => {
@@ -195,6 +194,12 @@ impl ResolvesServerCert for ServerCertificate {
             }
         }
         Some(current.0.clone())
+    }
+}
+
+impl ResolvesServerCert for ServerCertificate {
+    fn resolve(&self, _hello: ClientHello<'_>) -> Option<Arc<CertifiedKey>> {
+        self.at(jiff::Timestamp::now().as_second())
     }
 }
 
@@ -225,5 +230,24 @@ mod tests {
         assert!(half > 0);
         assert_eq!(reissue_at(not_after), not_after - half);
         assert!(reissue_at(not_after) < not_after);
+    }
+
+    #[test]
+    fn a_due_server_certificate_is_replaced_and_a_current_one_is_kept() -> Result<(), Error> {
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let resolver = ServerCertificate::new(Arc::new(Authority::generated()?), provider)?;
+        let due = resolver.current.lock().map_err(|_| Error::StoredCa)?.1;
+        let first = resolver.at(due - 1).ok_or(Error::StoredCa)?;
+        let kept = resolver.at(due - 1).ok_or(Error::StoredCa)?;
+        assert!(Arc::ptr_eq(&first, &kept), "not due yet");
+        let renewed = resolver.at(due).ok_or(Error::StoredCa)?;
+        assert_ne!(renewed.cert[0], first.cert[0], "a new certificate when due");
+        let next_due = resolver.current.lock().map_err(|_| Error::StoredCa)?.1;
+        let after = resolver.at(next_due - 1).ok_or(Error::StoredCa)?;
+        assert!(
+            Arc::ptr_eq(&renewed, &after),
+            "the new one is kept until its own due time"
+        );
+        Ok(())
     }
 }

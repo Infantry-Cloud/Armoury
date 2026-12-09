@@ -7,6 +7,9 @@ metadata:
     {{- include "agent.labels" . | nindent 4 }}
 spec:
   replicas: 1
+  # One Pod at a time: two Pods would both write the one identity Secret.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "agent.selectorLabels" . | nindent 6 }}

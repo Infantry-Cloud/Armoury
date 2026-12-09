@@ -224,7 +224,8 @@ async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Erro
         format!("GRANT SELECT, INSERT ON feeds.grype_databases TO {app}"),
         format!("GRANT SELECT, INSERT, UPDATE, DELETE ON scan.scans, scan.findings TO {app}"),
         format!("GRANT EXECUTE ON FUNCTION scan.backlog() TO {app}"),
-        // Agent gateway: a cluster row is never deleted (a revocation keeps it); the CA is written once.
+        // Agent gateway: a cluster row is never deleted (a revocation keeps it); the CA is made once,
+        // and a master-key rotation updates only its sealed key.
         format!("GRANT USAGE ON SCHEMA agentgw TO {app}"),
         format!("GRANT SELECT, INSERT, UPDATE ON agentgw.clusters TO {app}"),
         format!("GRANT SELECT, INSERT, UPDATE, DELETE ON agentgw.enrollment_tokens TO {app}"),

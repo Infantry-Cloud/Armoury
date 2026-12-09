@@ -6,8 +6,10 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
 };
 
-use agent_proto::v1::{
-    EnrollRequest, IdentityError, IdentityErrorCode, IdentityResponse, RenewRequest,
+pub use agent_proto::port::SERVER_NAME;
+use agent_proto::{
+    port::{ENROLL, PROTOBUF, RENEW},
+    v1::{EnrollRequest, IdentityError, IdentityErrorCode, IdentityResponse, RenewRequest},
 };
 use prost::Message;
 use rustls::{
@@ -23,10 +25,6 @@ use sha2::{Digest, Sha256};
 use x509_parser::{prelude::FromDer, prelude::X509Certificate};
 
 use super::{Error, Identity, REQUEST_TIMEOUT};
-
-/// The one DNS name of the agent port's certificate; checked instead of the dialled address.
-pub const SERVER_NAME: &str = "agents.armoury.internal";
-const PROTOBUF: &str = "application/x-protobuf";
 
 /// What the control plane trusts the agent with: a new certificate, or why not.
 #[derive(Debug)]
@@ -57,14 +55,7 @@ pub async fn enrol(
     };
     let verifier = Arc::new(Gateway::new(Anchor::Fingerprint(fingerprint)));
     let config = config(verifier.clone())?.with_no_client_auth();
-    post(
-        address,
-        config,
-        "/agent/v1/enroll",
-        body.encode_to_vec(),
-        &verifier,
-    )
-    .await
+    post(address, config, ENROLL, body.encode_to_vec(), &verifier).await
 }
 
 /// Sends a CSR for a new key over a connection with the current certificate.
@@ -79,14 +70,7 @@ pub async fn renew(address: &str, identity: &Identity, csr_der: Vec<u8>) -> Resu
     let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(identity.key_der.clone()));
     let chain = vec![CertificateDer::from(identity.certificate_der.clone())];
     let config = config(verifier.clone())?.with_client_auth_cert(chain, key)?;
-    post(
-        address,
-        config,
-        "/agent/v1/renew",
-        body.encode_to_vec(),
-        &verifier,
-    )
-    .await
+    post(address, config, RENEW, body.encode_to_vec(), &verifier).await
 }
 
 fn provider() -> Arc<CryptoProvider> {

@@ -16,7 +16,8 @@ resources:
 controlPlane:
   address: ""
 
-# The single-use enrollment token from Settings → Connections (an admin creates it; valid 1 hour).
+# The single-use enrollment token from Settings → Connections (an admin creates it; valid for
+# `control-plane.agentPort.tokenLifetime`).
 # It goes into a Secret that only the agent reads. After enrolment the agent keeps its key and
 # certificate in its identity Secret, so the token is no longer needed.
 enrollment:

@@ -1,9 +1,9 @@
 //! Enrollment tokens: `armoury-enroll-v1.<32 random bytes>.<SHA-256 of the CA public key>`.
 
+use agent_proto::port::TOKEN_PREFIX as PREFIX;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use sha2::{Digest, Sha256};
 
-const PREFIX: &str = "armoury-enroll-v1";
 const RANDOM_BYTES: usize = 32;
 
 /// A new token; `Debug` shows nothing, so the text never reaches a log line.

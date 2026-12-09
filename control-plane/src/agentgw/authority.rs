@@ -3,6 +3,7 @@
 
 use std::time::Duration;
 
+use agent_proto::port::SERVER_NAME;
 use rcgen::{
     BasicConstraints, CertificateParams, CertificateSigningRequestParams, DistinguishedName,
     DnType, ExtendedKeyUsagePurpose, IsCa, Issuer, KeyPair, KeyUsagePurpose, PublicKey, SanType,
@@ -18,8 +19,6 @@ use x509_parser::{extensions::GeneralName, prelude::FromDer, prelude::X509Certif
 use super::Error;
 use crate::keyring::{MasterKeys, Sealed};
 
-/// The one DNS name of the server certificate; the agent verifies it, not the address it dials.
-pub const SERVER_NAME: &str = "agents.armoury.internal";
 const CLUSTER_URN: &str = "urn:armoury:cluster:";
 /// `pg_advisory_xact_lock` key of the CA creation, so two starts never make two CAs.
 const CREATE_LOCK: i64 = 0x6172_6d6f_7572_7901;
@@ -107,6 +106,13 @@ impl Authority {
         };
         transaction.commit().await?;
         Ok(authority)
+    }
+
+    /// A new CA in memory only, for unit tests.
+    #[cfg(test)]
+    pub(super) fn generated() -> Result<Self, Error> {
+        let (_, certificate, key) = create()?;
+        Self::new(certificate, key)
     }
 
     fn new(certificate: Vec<u8>, key: KeyPair) -> Result<Self, Error> {
@@ -248,6 +254,15 @@ mod tests {
         let issued = authority.issue_client(&public_key, cluster, 3, SERVER_LIFETIME)?;
         assert_eq!(cluster_of(&issued.der), Some((cluster, 3)));
         assert!(csr_public_key(b"not a csr").is_none());
+        // A CSR that parses but whose signature does not match its key proves no key.
+        let mut forged = csr.der().to_vec();
+        if let Some(last) = forged.last_mut() {
+            *last ^= 0x01;
+        }
+        let parsed =
+            x509_parser::certification_request::X509CertificationRequest::from_der(&forged);
+        assert!(parsed.is_ok(), "the forged CSR still parses");
+        assert!(csr_public_key(&forged).is_none());
         Ok(())
     }
 }

@@ -119,6 +119,40 @@ fn retries_back_off_to_one_hour() {
 }
 
 #[test]
+fn the_identity_secret_reads_back_what_it_stores() -> TestResult {
+    let stored = Identity {
+        key_der: b"key".to_vec(),
+        certificate_der: b"certificate".to_vec(),
+        ca_der: b"ca".to_vec(),
+        token_sha256: Some(token_sha256("first")),
+    };
+    let data = secret::data(&stored);
+    let keys: Vec<&str> = data.keys().map(String::as_str).collect();
+    assert_eq!(keys, ["ca", "certificate", "key", "token-sha256"]);
+    let read = secret::identity(&data).ok_or("every value is stored")?;
+    assert_eq!(read.key_der, stored.key_der);
+    assert_eq!(read.certificate_der, stored.certificate_der);
+    assert_eq!(read.ca_der, stored.ca_der);
+    assert_eq!(read.token_sha256, stored.token_sha256);
+    // A restart keeps this identity with the token that made it.
+    assert_eq!(start(Some(&read), Some("first")), Start::Keep);
+
+    let without_hash = Identity {
+        token_sha256: None,
+        ..stored
+    };
+    let read = secret::identity(&secret::data(&without_hash)).ok_or("no hash")?;
+    assert_eq!(read.token_sha256, None);
+    let mut partial = secret::data(&without_hash);
+    partial.remove("ca");
+    assert!(
+        secret::identity(&partial).is_none(),
+        "an identity without its CA"
+    );
+    Ok(())
+}
+
+#[test]
 fn the_start_enrols_only_with_a_token_that_did_not_make_the_stored_identity() {
     let stored = |token: Option<&str>| Identity {
         key_der: Vec::new(),

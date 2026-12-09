@@ -4,3 +4,17 @@
 pub mod v1 {
     include!(concat!(env!("OUT_DIR"), "/armoury.agent.v1.rs"));
 }
+
+/// The agent port's fixed values, one copy for the agent and the control plane.
+pub mod port {
+    /// `POST` with an `EnrollRequest`; the one call without a client certificate.
+    pub const ENROLL: &str = "/agent/v1/enroll";
+    /// `POST` with a `RenewRequest`, over a connection with the client certificate.
+    pub const RENEW: &str = "/agent/v1/renew";
+    /// The body type of each call and answer.
+    pub const PROTOBUF: &str = "application/x-protobuf";
+    /// The first part of a token: `armoury-enroll-v1.<random>.<CA fingerprint>`.
+    pub const TOKEN_PREFIX: &str = "armoury-enroll-v1";
+    /// The one DNS name of the port's certificate; the agent checks it, not the dialled address.
+    pub const SERVER_NAME: &str = "agents.armoury.internal";
+}

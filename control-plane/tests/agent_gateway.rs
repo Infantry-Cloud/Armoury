@@ -10,7 +10,7 @@ use std::{
 use crate::blackbox::{
     TestResult,
     agent_identity::{AgentKey, foreign_identity},
-    agent_port::{Answer, CERTIFICATE_LIFETIME, ENROLL, TOKEN_LIFETIME},
+    agent_port::{Answer, CERTIFICATE_LIFETIME, ENROLL, LISTEN_ADDR, TOKEN_LIFETIME},
     clusters::{CLUSTERS, Plane, ledger_types},
     s3_stub::S3Stub,
     secret,
@@ -126,13 +126,14 @@ async fn a_revoked_or_invalid_client_certificate_is_refused(superuser: PgPool) -
         "CERTIFICATE_REFUSED",
         "the open connection of a revoked cluster",
     );
+    // A new connection ends at the handshake check, before any route answers.
     for (what, identity) in [
         ("current", second.identity()),
         ("earlier", first.identity()),
     ] {
         let answer = renew(identity).await?;
         assert!(
-            answer.is_refusal(),
+            matches!(answer, Answer::Closed(_)),
             "the {what} certificate of a revoked cluster: {answer:?}"
         );
     }
@@ -154,6 +155,11 @@ async fn the_ca_survives_a_restart_and_a_master_key_rotation(superuser: PgPool) 
     let agent = plane.enrolled("long-lived").await?;
     let csr = AgentKey::generate()?.csr()?;
     let first_key = plane.store.settings.master_key.clone();
+    let mut sql = plane.store.sql().await?;
+    let first_key_id: String = sqlx::query_scalar("SELECT key_id FROM agentgw.authority")
+        .fetch_one(&mut sql)
+        .await?;
+    drop(sql);
 
     // A restart keeps the CA: the agent's trust and its certificate still work.
     let plane = plane.restart(|_| {})?;
@@ -177,6 +183,21 @@ async fn the_ca_survives_a_restart_and_a_master_key_rotation(superuser: PgPool) 
         .renew(&agent.trust, agent.identity(), &csr)
         .await?
         .identity()?;
+    // The re-wrap runs in its own task: wait until it moved the CA key, as `keyring_rotation.rs` does.
+    let mut sql = plane.store.sql().await?;
+    let mut moved = false;
+    for _ in 0..120 {
+        let key_ids: Vec<String> = sqlx::query_scalar("SELECT key_id FROM agentgw.authority")
+            .fetch_all(&mut sql)
+            .await?;
+        moved = key_ids.len() == 1 && key_ids[0] != first_key_id;
+        if moved {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    assert!(moved, "the CA key moves to the new master key");
+    drop(sql);
     let plane = plane.restart(|store| {
         store
             .settings
@@ -204,6 +225,7 @@ fn a_lifetime_outside_its_range_refuses_the_start() -> TestResult {
         (CERTIFICATE_LIFETIME, "soon"),
         (TOKEN_LIFETIME, "0s"),
         (TOKEN_LIFETIME, "25h"),
+        (LISTEN_ADDR, "not-an-address"),
     ] {
         let mut settings = crate::blackbox::Settings::without_database(&object_store.endpoint())?;
         settings.serve_env.push((name, Some(value.to_owned())));
@@ -215,5 +237,18 @@ fn a_lifetime_outside_its_range_refuses_the_start() -> TestResult {
             run.output
         );
     }
+    // A taken agent port refuses the start too, so the control plane never runs without it.
+    let taken = std::net::TcpListener::bind("127.0.0.1:0")?;
+    let mut settings = crate::blackbox::Settings::without_database(&object_store.endpoint())?;
+    let addr = taken.local_addr()?.to_string();
+    settings.serve_env.push((LISTEN_ADDR, Some(addr.clone())));
+    let run = settings.serve_to_exit(Duration::from_secs(20))?;
+    assert_ne!(run.code, Some(0), "a taken agent port:\n{}", run.output);
+    assert!(
+        run.output
+            .contains(&format!("binding the agent port {addr}")),
+        "the message names the agent port:\n{}",
+        run.output
+    );
     Ok(())
 }

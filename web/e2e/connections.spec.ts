@@ -81,6 +81,11 @@ test('an admin tests an unreachable registry, then adds and revokes a cluster', 
 		await row.getByRole('button', { name: 'Revoke' }).click();
 		await expect(row).toContainText('Revoked');
 		await expect(page.getByText(`Enrolment token for ${cluster}`)).toHaveCount(0);
+		// A revoked cluster can get a new token, and it stays revoked until an agent enrols.
+		await row.getByRole('button', { name: 'New token' }).click();
+		await expect(page.getByText(`Enrolment token for ${cluster}`)).toBeVisible();
+		await expect(page.locator('code').filter({ hasText: 'armoury-enroll-v1.' })).toBeVisible();
+		await expect(row).toContainText('Revoked');
 		// The token shows one time: after a reload it is gone.
 		await page.reload();
 		await expect(page.getByRole('listitem', { name: cluster })).toContainText('Revoked');

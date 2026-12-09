@@ -87,7 +87,11 @@ pub(super) fn api(address_attempts: usize) -> Api {
         agents: crate::agentgw::Gateway::new(
             pool.clone(),
             crate::keyring::MasterKeys::new(&hex::encode(password), None).unwrap(),
-            crate::agentgw::Config::from_env().unwrap(),
+            crate::agentgw::Config {
+                listen: "127.0.0.1:0".parse().unwrap(),
+                certificate_lifetime: Duration::from_secs(3600),
+                token_lifetime: Duration::from_secs(3600),
+            },
         ),
         inventory: crate::inventory::Inventory::new(
             crate::inventory::Store::new(pool.clone()),
