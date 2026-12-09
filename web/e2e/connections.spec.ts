@@ -1,6 +1,7 @@
 // Story 2.2 (AC 1, AC 2): in Settings → Connections an admin tests a registry that does not answer;
 // the form names the failure, Save stores nothing, and no credential reaches the page.
 // Story 3.1 (AC 3, AC 5): the admin adds a cluster, sees its token one time and revokes it.
+// Story 3.2 (AC 6): the token shows in the helm one-liner with the agent address, with Copy ("Copied" for 2 s).
 // NOTE: it signs in once per run; the address limit allows 20 attempts in 15 minutes.
 import { expect, test } from '@playwright/test';
 import type { components } from '../src/lib/api/schema';
@@ -13,6 +14,10 @@ const CONNECTIONS = '/api/v1/connections';
 const CLUSTERS = '/api/v1/clusters';
 // `.invalid` never resolves (RFC 2606), so the test fails the same way with or without egress.
 const UNREACHABLE = 'https://registry.invalid';
+const ONE_LINER =
+	'helm install armoury-agent oci://ghcr.io/infantry-cloud/charts/armoury-agent --namespace armoury-agent --create-namespace';
+const TRUST =
+	'Read-only on your workloads: list and watch only, never cluster-admin. It writes one Secret of its own.';
 
 test('an admin tests an unreachable registry, then adds and revokes a cluster', async ({
 	browser,
@@ -29,7 +34,8 @@ test('an admin tests an unreachable registry, then adds and revokes a cluster', 
 	)?.[1];
 	expect(session).toBeDefined();
 	const headers = { cookie: `${COOKIE}=${session}` };
-	const context = await browser.newContext();
+	// Copy writes to the clipboard, and the test reads it back.
+	const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
 	const url = new URL(baseURL ?? '');
 	await context.addCookies([
 		{
@@ -73,8 +79,25 @@ test('an admin tests an unreachable registry, then adds and revokes a cluster', 
 		await page.getByLabel('Cluster name').fill(cluster);
 		await page.getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(page.getByText(`Enrolment token for ${cluster}`)).toBeVisible();
-		await expect(page.locator('code').filter({ hasText: 'armoury-enroll-v1.' })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Copy the enrolment token' })).toBeVisible();
+		const instance = await request.get('/api/v1/instance', { headers });
+		const address = ((await instance.json()) as { agent_address?: string }).agent_address;
+		expect(address, 'GET /api/v1/instance names the agent address').toMatch(/^[^\s:]+:\d+$/);
+		const command = page.locator('code').filter({ hasText: ONE_LINER });
+		await expect(command).toBeVisible();
+		const text = (await command.textContent())?.trim() ?? '';
+		const filled = `${ONE_LINER} --set controlPlane.address=${address} --set enrollment.token=`;
+		expect(text.startsWith(filled), `${text} starts with ${filled}`).toBe(true);
+		expect(text.slice(filled.length)).toMatch(/^armoury-enroll-v1\.[\w-]+\.[\w-]+$/);
+		await expect(page.getByText(TRUST)).toBeVisible();
+		const copy = page.getByRole('button', { name: 'Copy the install command' });
+		await copy.click();
+		await expect(copy.locator('[aria-live="polite"]')).toHaveText('Copied');
+		const copiedAt = Date.now();
+		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
+		await expect(copy).toHaveText('Copy', { timeout: 5_000 });
+		const shown = Date.now() - copiedAt;
+		expect(shown, '"Copied" shows for 2 s').toBeGreaterThanOrEqual(1_500);
+		expect(shown).toBeLessThanOrEqual(3_000);
 		const row = page.getByRole('listitem', { name: cluster });
 		await expect(row).toContainText('Waiting for its agent to enrol');
 

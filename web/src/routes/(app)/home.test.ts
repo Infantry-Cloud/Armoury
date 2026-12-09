@@ -193,11 +193,12 @@ test('the freshness strip lists each source with its age', () => {
 	);
 });
 
-test('the empty Home has the title and, for an admin, Connect a registry; no illustration', () => {
+// Story 3.2 (AC 6, UX-DR29): exactly two setup actions; the agent action names a cluster in place, then shows its one-liner.
+test('the empty Home has the title and, for an admin, two setup actions; no illustration', () => {
 	const empty = answer({}, { connections: 0, last_checked_at: undefined });
 	const body = view(empty);
 	expect(summary(body)).toEqual(['No sources are connected yet.']);
-	expect(controls(body)).toEqual(['a:Connect a registry']);
+	expect(controls(body)).toEqual(['a:Connect a registry', 'button:Install a cluster agent']);
 	expect(body).not.toMatch(/<img\b|<svg\b|data-across-all|data-freshness/);
 	expect(controls(view(empty, auditor))).toEqual([]);
 	expect(limeFills(body)).toBe(1);

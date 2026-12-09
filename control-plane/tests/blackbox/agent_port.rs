@@ -213,7 +213,7 @@ impl AgentPort {
     }
 
     /// A TLS configuration that trusts only the CA of `trust` and presents `identity`, if any.
-    fn strict(
+    pub fn strict(
         &self,
         trust: &Trust,
         identity: Option<(&[u8], &AgentKey)>,

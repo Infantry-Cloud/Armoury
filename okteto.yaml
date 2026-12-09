@@ -82,7 +82,7 @@ test:
         ARMOURY_E2E_PROBE_IMAGE=docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
         PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e.xml
         ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080"
-        npx playwright test e2e/smoke.spec.ts e2e/install.spec.ts e2e/sign-in.spec.ts e2e/theme.spec.ts e2e/shell.spec.ts e2e/a11y.spec.ts e2e/palette.spec.ts e2e/evidence.spec.ts e2e/object-store.spec.ts e2e/connections.spec.ts e2e/home.spec.ts e2e/software.spec.ts
+        npx playwright test e2e/smoke.spec.ts e2e/install.spec.ts e2e/sign-in.spec.ts e2e/theme.spec.ts e2e/shell.spec.ts e2e/a11y.spec.ts e2e/palette.spec.ts e2e/evidence.spec.ts e2e/object-store.spec.ts e2e/connections.spec.ts e2e/agent.spec.ts e2e/home.spec.ts e2e/software.spec.ts
       # Durability restarts the Pods, so it runs after the install spec has seen the fresh install.
       # Its own --output: Playwright empties its output directory, which holds the first report.
       - >-

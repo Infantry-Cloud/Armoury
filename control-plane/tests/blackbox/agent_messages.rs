@@ -17,7 +17,7 @@ pub struct Identity {
     pub not_after: i64,
 }
 
-fn descriptor(name: &str) -> TestResult<MessageDescriptor> {
+pub fn descriptor(name: &str) -> TestResult<MessageDescriptor> {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../proto");
     let mut compiler = protox::Compiler::new([root])?;
     compiler.open_file("agent/v1/agent.proto")?;

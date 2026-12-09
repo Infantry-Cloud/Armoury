@@ -15,7 +15,12 @@ const browser = insecureOrigin
 	: {};
 const junitOutput = process.env.PLAYWRIGHT_JUNIT_OUTPUT_FILE;
 // Specs that create or delete Pods or change the network; only `ci:e2e` runs them, in its own namespace.
-const destructive = ['**/durability.spec.ts', '**/airgap.spec.ts', '**/object-store.spec.ts'];
+const destructive = [
+	'**/durability.spec.ts',
+	'**/airgap.spec.ts',
+	'**/object-store.spec.ts',
+	'**/agent.spec.ts'
+];
 // The timed install run; only `perf:minute-29` runs it, against the namespace it creates.
 const minute29 = ['**/minute-29.spec.ts'];
 

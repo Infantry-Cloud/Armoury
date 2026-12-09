@@ -1,4 +1,4 @@
-// Stories 1.6, 1.7, 1.9, 2.2, 2.9 and 2.11 (UX-DR5, UX-DR31, UX-DR32, UX-DR36): every surface renders for an auditor, an analyst and an
+// Stories 1.6, 1.7, 1.9, 2.2, 2.9, 2.11 and 3.2 (UX-DR5, UX-DR31, UX-DR32, UX-DR36): every surface renders for an auditor, an analyst and an
 // admin with the same controls except the gated actions, none disabled, and one lime action at most. Each surface's own tests live beside it (DW-58).
 import { QueryClient } from '@tanstack/svelte-query';
 import type { Component } from 'svelte';
@@ -132,7 +132,7 @@ const CASES: Case[] = [
 	{
 		...empty('Home', Home, 'No sources are connected yet.'),
 		data: (user) => ({ user }),
-		adminControls: ['a:Connect a registry']
+		adminControls: ['a:Connect a registry', 'button:Install a cluster agent']
 	},
 	{
 		// No rows: no pager and no detail; Add software stays for an admin.

@@ -1,6 +1,7 @@
 //! Story 2.1 coverage tests (`test-db` step; AC 4, AC 6): every table has history or a
 //! "not evidence" marker, and no credential of a real connection reaches the ledger or history.
-//! Story 3.1 (AC 6): no enrollment token or token hash reaches them either.
+//! Story 3.1 (AC 6): no enrollment token or token hash reaches them either. Story 3.2: the running
+//! inventory and the heartbeats are operational tables.
 
 use crate::blackbox::{
     TestResult,
@@ -79,6 +80,8 @@ async fn every_table_has_history_or_a_not_evidence_marker(superuser: PgPool) -> 
         "inventory.enumeration_progress",
         "agentgw.enrollment_tokens",
         "agentgw.authority",
+        "agentgw.containers",
+        "agentgw.heartbeats",
         "river.river_job",
         "river.river_migration",
         "armoury._ag_label_vertex",

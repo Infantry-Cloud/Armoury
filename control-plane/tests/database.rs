@@ -4,6 +4,9 @@ mod blackbox;
 
 mod agent_enrollment;
 mod agent_gateway;
+mod agent_heartbeats;
+mod agent_report_refusals;
+mod agent_reports;
 mod backlog;
 mod clusters;
 mod connections;

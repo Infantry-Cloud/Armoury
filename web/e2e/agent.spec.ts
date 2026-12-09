@@ -1,0 +1,179 @@
+// Story 3.2 (AC 7, AC 2, AC 3; settles DW-123): the deployed agent, with the Role form of its rules
+// (`agent.watch.scope=namespace`), enrols with a fresh token and reports the workloads of its namespace.
+// Destructive: it restarts the agent Pod with a new token, so it refuses every namespace except armoury-ci-* and pr-<n>.
+import { expect, test } from '@playwright/test';
+import type { components } from '../src/lib/api/schema';
+import {
+	SESSION_COOKIE as COOKIE,
+	bootstrapAdmin,
+	environment,
+	kubectl,
+	list,
+	namespace,
+	pods,
+	requireDisposableNamespace,
+	servingControlPlane,
+	type Workload
+} from './cluster';
+
+// NOTE: the agent Pod restarts, enrols and syncs its reflectors; each step can take a minute on the dev cluster.
+test.describe.configure({ timeout: 600_000 });
+
+const CLUSTERS = '/api/v1/clusters';
+const AGENT = 'app.kubernetes.io/name=armoury-agent';
+const DIGEST = /sha256:[0-9a-f]{64}/;
+
+interface Row {
+	namespace: string;
+	workload_kind: string;
+	workload_name: string;
+	pod: string;
+	container: string;
+	image: string;
+	digest?: string;
+	unresolved: boolean;
+}
+interface Inventory {
+	rows: Row[];
+	last_heartbeat_at?: string;
+}
+interface StatusPod {
+	metadata: { name: string };
+	status: { containerStatuses?: { name: string; imageID: string }[] };
+}
+
+test('an agent in its own namespace enrols and reports its workloads', async ({ request }) => {
+	requireDisposableNamespace();
+	const here = namespace();
+	const admin = bootstrapAdmin();
+	const signedIn = await request.post('/api/v1/sessions', {
+		data: { username: admin.username, password: admin.password }
+	});
+	expect(signedIn.status()).toBe(201);
+	const session = new RegExp(`${COOKIE}=([0-9a-f]{64})`).exec(
+		signedIn.headers()['set-cookie'] ?? ''
+	)?.[1];
+	const headers = { cookie: `${COOKIE}=${session}` };
+
+	const agents = list<Workload>('deployments', AGENT);
+	expect(agents, 'one agent Deployment').toHaveLength(1);
+	const [agent] = agents;
+	const container = agent.spec.template.spec.containers[0];
+	const settings = environment(container, [
+		'ARMOURY_CONTROL_PLANE_ADDRESS',
+		'ARMOURY_WATCH_NAMESPACE'
+	]);
+	expect(settings.ARMOURY_WATCH_NAMESPACE, 'the deploy uses the Role form').toBe(here);
+	expect(settings.ARMOURY_CONTROL_PLANE_ADDRESS, 'the deploy sets the agent address').toMatch(
+		/:\d+$/
+	);
+
+	const created = await request.post(CLUSTERS, {
+		headers,
+		data: { name: `e2e-agent-${Date.now()}` }
+	});
+	expect(created.status()).toBe(201);
+	const enrollment = (await created.json()) as components['schemas']['ClusterEnrollment'];
+	const id = enrollment.cluster.id;
+	const secret = `${agent.metadata.name}-e2e-enrollment`;
+	try {
+		// The token reaches the agent as the chart hands it over: from a Secret, read at the start.
+		kubectl(
+			['apply', '-f', '-'],
+			JSON.stringify({
+				apiVersion: 'v1',
+				kind: 'Secret',
+				metadata: { name: secret },
+				stringData: { token: enrollment.token }
+			})
+		);
+		kubectl([
+			'set',
+			'env',
+			`deployment/${agent.metadata.name}`,
+			`--from=secret/${secret}`,
+			'--prefix=ARMOURY_ENROLLMENT_'
+		]);
+
+		await expect
+			.poll(
+				async () => {
+					const listed = await request.get(CLUSTERS, { headers });
+					const clusters = (await listed.json()) as components['schemas']['ClusterList'];
+					return clusters.items.find((item) => item.id === id)?.state;
+				},
+				{ timeout: 240_000, intervals: [2_000] }
+			)
+			.toBe('enrolled');
+
+		// Every page of the running inventory, without a namespace filter.
+		const inventory = async (): Promise<Inventory> => {
+			const rows: Row[] = [];
+			let cursor: string | undefined;
+			let page: { items: Row[]; page: { next_cursor?: string }; last_heartbeat_at?: string };
+			do {
+				const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+				const answer = await request.get(`${CLUSTERS}/${id}/containers${query}`, { headers });
+				expect(answer.status()).toBe(200);
+				page = await answer.json();
+				rows.push(...page.items);
+				cursor = page.page.next_cursor;
+			} while (cursor);
+			return { rows, last_heartbeat_at: page.last_heartbeat_at };
+		};
+		const controlPlane = servingControlPlane();
+		const [pod] = pods(controlPlane);
+		await expect
+			.poll(
+				async () =>
+					(await inventory()).rows.some(
+						(row) => row.pod === pod.metadata.name && row.container === 'control-plane'
+					),
+				{ timeout: 240_000, intervals: [2_000] }
+			)
+			.toBe(true);
+
+		const { rows, last_heartbeat_at } = await inventory();
+		// The Role form reaches its own namespace only.
+		expect(new Set(rows.map((row) => row.namespace))).toEqual(new Set([here]));
+		expect(last_heartbeat_at, 'the agent sent a heartbeat').toBeTruthy();
+		// The control-plane container: its owner chain resolves to the Deployment, its digest to the running image.
+		const live = JSON.parse(kubectl(['get', 'pod', pod.metadata.name, '-o', 'json'])) as StatusPod;
+		const imageID = live.status.containerStatuses?.find(
+			(status) => status.name === 'control-plane'
+		)?.imageID;
+		const row = rows.find(
+			(candidate) => candidate.pod === pod.metadata.name && candidate.container === 'control-plane'
+		);
+		expect(row).toMatchObject({
+			workload_kind: 'Deployment',
+			workload_name: controlPlane.metadata.name,
+			unresolved: false,
+			digest: DIGEST.exec(imageID ?? '')?.[0]
+		});
+		expect(row?.digest).toMatch(DIGEST);
+		// The agent reports itself too.
+		expect(
+			rows.some(
+				(candidate) =>
+					candidate.workload_kind === 'Deployment' &&
+					candidate.workload_name === agent.metadata.name
+			)
+		).toBe(true);
+	} finally {
+		// Cleanup only warns, so it never hides the first failure.
+		for (const args of [
+			['set', 'env', `deployment/${agent.metadata.name}`, 'ARMOURY_ENROLLMENT_TOKEN-'],
+			['delete', 'secret', secret, '--ignore-not-found']
+		]) {
+			try {
+				kubectl(args);
+			} catch (error) {
+				console.warn(`cleanup: kubectl ${args.join(' ')}: ${error}`);
+			}
+		}
+		const revoked = await request.post(`${CLUSTERS}/${id}/revocations`, { headers });
+		if (!revoked.ok()) console.warn(`cleanup: revoking ${id} answered ${revoked.status()}`);
+		await request.delete('/api/v1/sessions/current', { headers });
+	}
+});

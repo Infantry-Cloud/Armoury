@@ -136,12 +136,15 @@ async fn every_route_admits_its_role_and_above_and_refuses_every_other_caller(
         "createCluster",
         "createClusterEnrollment",
         "revokeCluster",
+        "listClusterContainers",
     ] {
         assert!(ids.contains(id), "the policy table has {id}: {ids:?}");
     }
     // Story 3.1: every role reads the clusters; only an admin creates, re-issues or revokes.
+    // Story 3.2: every role reads a cluster's running containers.
     for (id, role) in [
         ("listClusters", "auditor"),
+        ("listClusterContainers", "auditor"),
         ("createCluster", "admin"),
         ("createClusterEnrollment", "admin"),
         ("revokeCluster", "admin"),
