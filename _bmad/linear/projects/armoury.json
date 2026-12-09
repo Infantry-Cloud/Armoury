@@ -2629,14 +2629,20 @@
         "story:3:3.1"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "93f7aeab-a18e-4507-aa78-e1ab8f2bcbff",
         "identifier": "INF-45",
         "url": "https://linear.app/infantry-cloud/issue/INF-45"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 48404356771,
+        "ci_attempt": 1,
+        "commit": "b80d799e3aac5d27f938bc11af01ba8e5e65da19",
+        "record": "_bmad-output/implementation-artifacts/spec-3-2-read-only-agent-reports-running-workloads.md#spec-change-log",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:3",
       "notes": [
         {
@@ -2674,6 +2680,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "5f4b81e9-ec89-4938-b1fc-3a152c5decc8"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:3:3.2:done:b80d799e3aac",
+          "kind": "comment",
+          "publication": "published",
+          "id": "2f3c50fe-af1f-4d54-8cb5-6e19df1409ba"
         }
       ],
       "description_synced": "2026-11-06 (sprint-change-proposal-2026-11-06.md)",

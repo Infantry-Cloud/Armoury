@@ -992,12 +992,13 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-107: Empty Home has no copy-paste one-liner to connect a registry
 
 - Status: open
-- Owner: Story 3.2 (agent install one-liner)
+- Owner: retro AI-5 (the Correct Course with DW-67: the registry one-liner of Epic 2 AC 5 and Story 3.2 AC 6); was Story 3.2
 - Source: Story 2.9, spec Decisions (2026-12-07)
 - Severity: medium
 - Detail: Epic 2 AC 5 asks for "Connect a registry" with a copy-paste one-liner in a code block with Copy. No non-browser way to connect a registry exists yet (the API needs a browser session; no CLI, Helm-declared connections or CI tokens), so empty Home keeps only the admin's lime "Connect a registry" link to Settings → Connections. Add the code block, with Copy, with Story 3.2's agent one-liner, or when a non-browser connection path exists.
 - Progress (Story 3.2 plan, 2026-12-09, unattended): Story 3.2 adds the agent action with its one-liner in a code block on the empty Home. No non-browser registry connection exists yet, so "Connect a registry" stays a link; the registry one-liner goes to Correct Course with DW-67 (the AC 6 wording of Story 3.2). The close stage of Story 3.2 moves the owner.
 - Progress (Story 3.2 Build, 2026-12-09): the empty Home shows "Connect a registry" (the lime link) and "Install a cluster agent" (names a cluster in place, then its one-liner in a code block with Copy). The registry one-liner stays open for Correct Course with DW-67; the close stage moves the owner.
+- Owner change (Story 3.2 close, 2026-12-09): the agent half is delivered (the empty Home shows the agent one-liner in a code block with Copy; `home.spec.ts` passed in CI run 48404356771). The registry half needs a non-browser registry connection or a reworded AC, so it moves to retro AI-5, the Correct Course that holds DW-67. Severity stays medium.
 
 ## DW-108: An unreachable registry's gap row says its checked software is "Not checked yet"
 
@@ -1133,12 +1134,13 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-121: The agent's Role creates any Secret, so the agent can read a service-account token
 
-- Status: open
+- Status: resolved
 - Owner: Story 3.2 (the agent install and its exact RBAC text)
 - Source: Story 3.1, code review (2026-12-09)
 - Severity: medium
 - Detail: `charts/armoury/charts/agent/templates/role.yaml` grants `create` on `secrets` without `resourceNames` (Kubernetes cannot limit `create` by name) and `get`/`update` on `<release>-agent-identity`. Before the agent stores its identity (or after an operator deletes the Secret), a compromised agent can create a `kubernetes.io/service-account-token` Secret under that name for any ServiceAccount of the namespace; the token controller fills it and the agent reads it. In the umbrella install the namespace also holds the control plane's ServiceAccount (today `get` on one PVC). The trust text "it writes one Secret of its own" overstates the limit. Fix: the chart makes the empty identity Secret (`helm.sh/resource-policy: keep`), the Role drops `create`, and `Store::save` (`agent/src/identity/secret.rs`) only replaces it and keeps its metadata (a replace with new metadata drops Helm's ownership annotations, and the next `helm upgrade` then refuses the object). Not patched at the review: a chart-made Secret collides with an agent-made one of the same name (the dev namespace has one from the Build check), and `helm upgrade` refuses to adopt it, so the change needs an adoption path (`--take-ownership`, a one-time delete by Daniel, or a new name). `chart-agent.test.mjs` then asserts that every rule names the one Secret.
 - Progress (Story 3.2 Build, 2026-12-09): settled by the new name. The chart makes `<release>-agent-credentials` empty (`helm.sh/resource-policy: keep`, no `data`), the Role grants only `get` and `patch` on that Secret, and `Store::save` is a merge patch of `data` (no create; a missing Secret is logged and tried again). `chart-agent-rbac.test.mjs` fails on any other verb or Secret. Dev check: the Secret shows `helm:Apply` and the agent's `Update`, with `key`, `certificate`, `ca` and `token-sha256`. The old agent-made `<release>-agent-identity` Secret stays in an upgraded namespace, unused. The close stage sets `resolved`.
+- Resolution (Story 3.2 close, 2026-12-09): the Role has no `create` and names one Secret (`get`, `patch` on `<release>-agent-credentials`); `chart-agent-rbac.test.mjs` fails on any other verb or Secret. CI run 48404356771 on `b80d799e3aac` is green, and `agent.spec.ts` enrolled an agent with these rules in its disposable namespace.
 
 ## DW-122: The agent port's timeouts have no test
 
@@ -1155,7 +1157,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-123: No automated check runs the agent's own client against the real agent port
 
 - Status: open
-- Owner: Story 3.2 (it deploys a reporting agent; the e2e or `ci:e2e` step goes there)
+- Owner: Story 3.3 (it owns the agent's connection and identity life after enrolment); was Story 3.2
 - Source: Story 3.1, code review (2026-12-09)
 - Severity: medium
 - Detail: The served tests use their own client (`control-plane/tests/blackbox/agent_port.rs`); the agent's unit tests cover its verifier, start decision, answers and Secret data, but not `client::enrol`/`client::renew`/`post` (mTLS setup, the PKCS #8 key, the `WrongServer` mapping of a TLS failure) or `Settings::from_env`. `chart-agent.test.mjs` checks the chart's variable names as literals, not against `agent/src/identity/settings.rs`. The paths, token prefix and server name now come from `agent_proto::port` in both binaries (review patch), so they cannot drift apart. Proof that the real agent enrols and renews is the manual dev check of 2026-12-08. Settle: install the agent in the e2e namespace with `agent.controlPlane.address` and a fresh token and assert `GET /api/v1/clusters` shows `enrolled`; then renew with a short certificate lifetime.
@@ -1163,6 +1165,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 3.2 TEA test review, 2026-12-09): the spec's AC-to-test row 7 says that `agent.spec.ts` settles this entry, but only the enrol half is in the test. No automated check drives the agent through a renewal: `Ended::Renewed => return` in `agent/src/report/mod.rs` leaves all 28 agent tests green (spec `### Test Review Findings`, the renewal finding). The close stage keeps the renewal half open, or moves it to an owner, unless Build adds a renewal check.
 - Progress (Story 3.2 Build after the test review, 2026-12-09): `agent/src/report/renewal_tests.rs` shows that a renewed identity opens a new report stream with the renewed certificate (an in-process TLS acceptor, not the real agent port), so `Ended::Renewed => return` now fails a test. `agent.spec.ts` and row 7 now say "the enrol half". Still open: the agent's real `client::renew` against the real agent port with a short lifetime.
 - Progress (Story 3.2 TEA test review, second run, 2026-12-09): `web/e2e/agent.spec.ts` passed (7.3 s) in `mise run ci:e2e` on the workstation (namespace `armoury-ci-20261209201058-1080-24159`, 56 of 56 e2e tests): its first run in any environment, so the enrol half now has an automated check that ran. Four mutations of the renewal path in `agent/src/report/mod.rs` each fail `renewal_tests.rs`. The close stage still needs the green `ci:e2e` of CI. Still open: the agent's real `client::renew` against the real agent port.
+- Owner change (Story 3.2 close, 2026-12-09): the enrol half is settled. `web/e2e/agent.spec.ts` passed (12.3 s) in the `e2e` job of CI run 48404356771 on `b80d799e3aac` (56 of 56), and `ci-gate` is green. The renewal half stays open at medium: no automated check runs the agent's real `client::renew` against the real agent port with a short certificate lifetime. It moves to Story 3.3, which owns the agent's identity life after enrolment and DW-118 (renewal from an older certificate).
 
 ## DW-124: VAL-7 timed out in the `cluster` job of CI run 48286826083 (the Story 3.1 push)
 
@@ -1172,6 +1175,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: low (was high until attempt 2 of the run passed `ci-gate`)
 - Detail: https://github.com/Infantry-Cloud/Armoury/actions/runs/48286826083. `fast`, `codeql` and `e2e` succeeded; `cluster` failed, so `ci-gate` failed. In `cluster`, `check:test-db` passed 149 of 149 (the ten Story 3.1 served tests included), then `check:test-tasks-cluster` failed: `mise-tasks/gen/api.cluster.test.mjs:111` (VAL-7) got `{status: null, error: 'ETIMEDOUT'}`. The first `gen:api` run took about 145 s and the second run reached the 300 s `spawnSync` limit (test time 445.6 s; seven `okteto test` runs). In run 48165010130 the same test took 331.8 s in total (about 47 s for each run). The same commit passed it on the workstation against the same Okteto: `mise run check:test-tasks-cluster` exit 0, 263.2 s (2026-12-09 11:45Z). `mise run check` (its `api` step runs `gen:api` on Okteto) also passed at close. The test ran at 11:12Z to 11:19Z, while the `e2e` job of the same run deployed, tested and redeployed its namespace on the same lab (11:02Z to 11:27Z; `a11y.spec.ts` took 5.6 min). The likely cause is lab load on the `okteto test` Pod (scheduling or image pull), not the pushed code: the story changed `api/openapi.yaml`, but local generation is fast. Not proven: `okteto test` output is not in the job log. Settle: get a new `cluster` result for `6df2a7189175` (for example `gh run rerun 48286826083 --failed`, which only Daniel asked for until now, Story 2.7) or for a later push; if VAL-7 times out again, log the `okteto test` output and the Pod events in its failure path, then fix the cause. Do not raise the 300 s limit to make it pass.
 - Progress (Story 3.1 close, 2026-12-09): attempt 2 of run 48286826083 (all jobs rerun, unattended decision) passed `ci-gate` on the same commit; VAL-7 took 211.0 s, and `e2e` of that attempt ran at the same time (11:38Z to 11:52Z). So the timeout did not come back under the same load, and its cause is still not proven. Re-owned at low severity, not resolved: the DW-116 build moves more gate steps to `okteto test`, so it must log the `okteto test` output and the Pod events on a timeout. If VAL-7 times out again before that, set this entry to high.
+- Progress (Story 3.2 close, 2026-12-09): in CI run 48404356771 on `b80d799e3aac`, VAL-7 passed in 493.5 s in the `cluster` job, while the `e2e` job used the same lab. No timeout, so the severity stays low; the test time is near the sum of the two 300 s limits.
 
 ## DW-125: The agent one-liner names a chart that is not published yet
 
