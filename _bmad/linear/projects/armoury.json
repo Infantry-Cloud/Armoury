@@ -2550,14 +2550,20 @@
       "parent_key": "epic:3",
       "after": [],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "547bee9d-a1be-4876-9b42-9ee75e775d9c",
         "identifier": "INF-44",
         "url": "https://linear.app/infantry-cloud/issue/INF-44"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 48286826083,
+        "ci_attempt": 2,
+        "commit": "6df2a7189175f81bda45925ae5b0f3062939bb4a",
+        "record": "_bmad-output/implementation-artifacts/spec-3-1-agent-enrollment-and-mtls-identity.md#spec-change-log",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:3",
       "notes": [
         {
@@ -2589,6 +2595,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "b30eb65f-349b-46b8-8253-35540ae3223b"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:3:3.1:done:6df2a7189175",
+          "kind": "comment",
+          "publication": "published",
+          "id": "743391b0-c75d-48f2-9f9a-5688a8440a62"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
