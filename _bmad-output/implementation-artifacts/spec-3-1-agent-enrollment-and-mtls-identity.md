@@ -7,7 +7,7 @@ baseline_commit: 'f0ca5c0b4c50c5a613e8611611afb9a9f52a6ba2'
 route: 'dispatch'
 risk: 'high'
 code_review: 'passed'
-test_review: 'changes-requested'
+test_review: 'passed'
 review_loop_iteration: 0
 story_key: '3-1-agent-enrollment-and-mtls-identity'
 context:
@@ -201,6 +201,14 @@ TEA test review (fresh session, unattended, 2026-12-09) of the story's tests in 
 - [x] [TestReview][Fix] The port client maps a client timeout to `Answer::Closed`, so a hung server reads as a refusal at the last call of a test. Fix: return an error on `error.is_timeout()` (low) [control-plane/tests/blackbox/agent_port.rs:257]
 - [x] [TestReview][Note] Registry structure rows, triaged low (they do not change whether a test can fail): M3 at `clusters.rs:21`, `agent_gateway.rs:21`, `connections.spec.ts:15`; M2 at `clusters.rs:46`; M4 at `clusters.test.ts:54`, `chart-agent.test.mjs:16` (the repository's `node:test` files use no `describe`); M1 at `connections.spec.ts:90` (web-first assertion retries); six L6 unnamed values. Optional.
 
+Second run (fresh session, unattended, 2026-12-09) on the fix change `znvzovsm`; the same report, now 85/100 (B, Approve with Comments). All six fixes are in the code, and each test can fail:
+- The expired-token wait polls `SELECT now() > $1::timestamptz` on an autocommit connection, the clock that `consume` checks (`store.rs:133`) [control-plane/tests/agent_enrollment.rs:197]
+- Without the handshake check (`listener.rs:118`), the `admit` layer answers 403 `CERTIFICATE_REFUSED` (`Answer::Refused`), so the new `Answer::Closed` checks fail; the open-connection case still covers `admit` [control-plane/tests/agent_gateway.rs:108, control-plane/tests/clusters.rs:224]
+- `ELSEWHERE` counts `cluster.%` entries under any other subject; each `#[sqlx::test]` has its own database and the test makes one cluster, so 0 is exact [control-plane/tests/clusters.rs:15]
+- A client timeout is a test error on the send and on the body read [control-plane/tests/blackbox/agent_port.rs:260]
+- The e2e `finally` revokes the run's cluster and never hides the first failure; the AC 3 row names the single-use and lifetime test.
+No high or medium finding is open. Only the registry structure rows above stay (low for the verdict, optional).
+
 ## AC-to-test
 
 | AC | Planned test (`path::name`) | Level | Result |
@@ -345,3 +353,7 @@ The design is in `architecture.md`, Authentication & Security → "Agent enrollm
 
 **Manual checks:**
 - On the `mise run dev` deployment: create a cluster in Settings → Connections, start the agent with the token, see the cluster as enrolled, revoke it, and see the agent refused in its log.
+- 2026-12-09 -- TEA test review, second run (fresh session, unattended run) in the new change `prmsntul` (`docs(story-3.1): record the TEA test review again`). It checked the fix change `znvzovsm` against the six findings of the first run: all are fixed, and each changed test can fail (see "Test Review Findings", second run). Report `_bmad-output/test-artifacts/test-reviews/test-review-3-1-agent-enrollment-and-mtls-identity.md` updated: 85/100 (B, Approve with Comments), no Critical or High; the M1 to M4 and L6 structure rows stay, triaged low. Dev: `/readyz` 200; Playwright `e2e/connections.spec.ts` passed against `localhost:8080` (26.0 s), and the dev database shows its cluster `e2e-1796812461822` `revoked` with 0 unused live tokens. The product code is unchanged since `ppnqxvsm`; the test runs of record are Build's (`check:test-db` 149 of 149, `mise run check` exit 0, 2026-12-09); this session ran no Rust test.
+- 2026-12-09 -- Unattended: mode Create (the first option of the workflow menu); execution mode sequential. The review set is the six fixes in five test files, so no subagent ran and `anthropic/claude-fable-5-2` was not called.
+- 2026-12-09 -- Unattended: verdict `test_review: 'passed'`: no high or medium finding is open. Spec status stays `done` and sprint status `review`; next: the close stage. No finding needs a product decision, so no deferred entry is added.
+- 2026-12-09 -- Linear: no write. Build already moved INF-44 to In Review after the fixes (comment `b30eb65f`), and the manifest has no test-review obligation; the close stage publishes Done.
