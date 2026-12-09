@@ -241,3 +241,13 @@ fn only_another_ca_or_name_is_a_wrong_server() -> TestResult {
 fn time_at(seconds: i64) -> Result<time::OffsetDateTime, Box<dyn std::error::Error>> {
     Ok(time::OffsetDateTime::from_unix_timestamp(seconds)?)
 }
+
+#[test]
+fn token_used_after_a_failed_try_names_a_lost_answer() {
+    assert!(lost_answer(IdentityErrorCode::TokenUsed, 1));
+    assert!(
+        !lost_answer(IdentityErrorCode::TokenUsed, 0),
+        "used before this run"
+    );
+    assert!(!lost_answer(IdentityErrorCode::TokenExpired, 2));
+}

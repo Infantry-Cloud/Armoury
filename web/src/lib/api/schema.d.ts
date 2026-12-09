@@ -1141,6 +1141,11 @@ export interface components {
          * @enum {string}
          */
         ClusterState: "pending" | "enrolled" | "revoked";
+        /**
+         * @description An enrolled cluster's connection, from the age of its last heartbeat at query time: `reporting`, `stale` (older than `control-plane.agentPort.staleAfter`, 5 min by default) or `disconnected` (older than `disconnectedAfter`, 60 min by default, or no heartbeat yet).
+         * @enum {string}
+         */
+        ConnectionState: "reporting" | "stale" | "disconnected";
         /** @description A cluster whose agent enrols at the agent port; it never holds a token or a key. */
         Cluster: {
             /** Format: uuid */
@@ -1154,6 +1159,13 @@ export interface components {
              * @description Present only while the cluster is `revoked`.
              */
             revoked_at?: string;
+            /** @description Present only while the cluster is `enrolled`. */
+            connection?: components["schemas"]["ConnectionState"];
+            /**
+             * Format: date-time
+             * @description The arrival time of the agent's last heartbeat; absent before the first.
+             */
+            last_seen_at?: string;
         };
         ClusterList: {
             items: components["schemas"]["Cluster"][];
@@ -1189,7 +1201,7 @@ export interface components {
             last_heartbeat_at?: string;
             /**
              * Format: date-time
-             * @description Present when the rows are no longer current: the revocation time of a revoked cluster.
+             * @description Present when the rows are no longer current: the revocation time of a revoked cluster, or the last heartbeat of an enrolled cluster that is `stale` or `disconnected`. The rows stay; they read as of this time.
              */
             stale_as_of?: string;
         };

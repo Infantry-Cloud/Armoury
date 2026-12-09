@@ -2,7 +2,8 @@
 title: 'Story 3.3: Reconnect by stateless re-derive, without storms'
 type: 'feature'
 created: '2026-12-09'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: '2b17c303975d6f298bb590c9d70fc39b63f30d15'
 route: 'dispatch'
 risk: 'normal'
 review_loop_iteration: 0
@@ -77,16 +78,16 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `agent/src/watch/`, `agent/src/report/mod.rs`, `agent/src/main.rs` -- relist on each new stream; snapshot after the new list -- AC 1
-- [ ] T2 `agent/src/report/mod.rs` -- jittered backoff; `HEALTHY` reset kept -- AC 2
-- [ ] T3 `control-plane/src/agentgw/{report.rs,mod.rs}` -- snapshot semaphore (2); newest stream per cluster; `ABORTED` for the older -- AC 2
-- [ ] T4 `control-plane/src/agentgw/listener*` -- split; 256-connection cap; 8 streams per connection; first-request limit (30 s) for every connection -- AC 2, DW-122
-- [ ] T5 `control-plane/src/agentgw/{mod.rs,store.rs,api.rs,running/page.rs}`, `api/openapi.yaml` + `mise run gen:api` -- thresholds, `connection`, `last_seen_at`, `stale_as_of` -- AC 3
-- [ ] T6 `charts/armoury/charts/control-plane/`, `charts/armoury/README.md`, `mise-tasks/check/chart-agent.test.mjs` -- the two values -- AC 3
-- [ ] T7 `web/src/lib/messages/connections.ts`, `settings/connections/{clusters.ts,Clusters.svelte}` -- the state words, amber and clock -- AC 3
-- [ ] T8 `control-plane/src/main.rs`, `agentgw/{listener*,report.rs}`, `agent/src/identity/mod.rs` -- shutdown drain; `TOKEN_USED` log -- DW-118
-- [ ] T9 the tests of the AC-to-test table, with the code
-- [ ] T10 `AGENTS.md` (layout line of `agentgw`), `_bmad-output/planning-artifacts/architecture.md` (point 13: reconnect, bound, states), `deferred-work.md` -- documents and ledger
+- [x] T1 `agent/src/watch/`, `agent/src/report/mod.rs`, `agent/src/main.rs` -- relist on each new stream; snapshot after the new list -- AC 1
+- [x] T2 `agent/src/report/mod.rs` -- jittered backoff; `HEALTHY` reset kept -- AC 2
+- [x] T3 `control-plane/src/agentgw/{report.rs,mod.rs}` -- snapshot semaphore (2); newest stream per cluster; `ABORTED` for the older -- AC 2
+- [x] T4 `control-plane/src/agentgw/listener*` -- split; 256-connection cap; 8 streams per connection; first-request limit (30 s) for every connection -- AC 2, DW-122
+- [x] T5 `control-plane/src/agentgw/{mod.rs,store.rs,api.rs,running/page.rs}`, `api/openapi.yaml` + `mise run gen:api` -- thresholds, `connection`, `last_seen_at`, `stale_as_of` -- AC 3
+- [x] T6 `charts/armoury/charts/control-plane/`, `charts/armoury/README.md`, `mise-tasks/check/chart-agent.test.mjs` -- the two values -- AC 3
+- [x] T7 `web/src/lib/messages/connections.ts`, `settings/connections/{clusters.ts,Clusters.svelte}` -- the state words, amber and clock -- AC 3
+- [x] T8 `control-plane/src/main.rs`, `agentgw/{listener*,report.rs}`, `agent/src/identity/mod.rs` -- shutdown drain; `TOKEN_USED` log -- DW-118
+- [x] T9 the tests of the AC-to-test table, with the code
+- [x] T10 `AGENTS.md` (layout line of `agentgw`), `_bmad-output/planning-artifacts/architecture.md` (point 13: reconnect, bound, states), `deferred-work.md` -- documents and ledger
 
 **Deferred work this story owns or touches:** DW-118 (medium, owner 3.3: T8 settles both parts by the drain and the agent log; a repeat window for the token is not added), DW-120 (medium, owner 3.3: not settled, because it changes the frozen identity design; the close moves it to Correct Course, owner `_bmad-output/planning-artifacts/architecture.md` "Agent enrollment" point 12, Daniel decides), DW-122 (medium, owner 3.3: T3, T4 and the limit tests settle it; the one-statement `apply` stays as a note), DW-123 (medium, owner 3.3: the renewal half is not in these ACs; the close moves it to Story 3.4, which changes the agent's client for the proxy and CA), DW-126 (Story 3.5: `running.rs` is read, not changed), DW-69 (low, `check/lob`), DW-80 (low, `tests/blackbox/mod.rs`), DW-93 (low, `main.rs`).
 
@@ -108,11 +109,11 @@ context:
 
 | AC | Planned test (`path::name`) | Level | Result |
 | --- | --- | --- | --- |
-| 1 | `agent/src/watch/relist_tests.rs::a_relist_publishes_a_new_list_that_no_watch_event_announced` (mocked kube); `agent/src/report/tests.rs::a_new_stream_asks_for_a_relist_before_its_snapshot_and_replays_no_delta`; `control-plane/tests/agent_reconnects.rs::a_snapshot_after_a_restart_adds_updates_and_ends_rows` (`Plane::restart`) | unit + served | |
-| 2 | `control-plane/tests/agent_reconnects.rs::ten_clusters_reconnecting_at_once_keep_the_api_p95_below_1_s` (10 enrolled clusters, about 500 containers each, sent at once; 4 readers time `GET /api/v1/clusters` and `.../containers`); `agent/src/report/tests.rs::{reconnect_waits_are_jittered_within_their_backoff, a_healthy_stream_resets_the_backoff}`; `control-plane/tests/agent_port_limits.rs::a_newer_stream_of_a_cluster_ends_the_older` | served + unit | |
-| 3 | `control-plane/tests/agent_connection_states.rs::{a_quiet_cluster_is_stale_then_disconnected_and_keeps_its_rows, the_thresholds_are_settings}` (heartbeat time moved in the test database); `control-plane/src/agentgw/mod.rs` tests (threshold ranges); `mise-tasks/check/chart-agent.test.mjs` (values to env); `web/src/routes/(app)/settings/connections/clusters.test.ts` (the words) | served + unit + chart + component | |
-| DW-122 | `control-plane/tests/agent_port_limits.rs::{a_silent_client_is_dropped_at_the_handshake_limit, a_connection_without_a_request_is_dropped, a_trickled_enrolment_ends_at_its_deadline, a_silent_report_stream_ends_after_90_s}` | served | |
-| DW-118 | `control-plane/tests/agent_reconnects.rs::sigterm_ends_report_streams_as_unavailable` (a `Server::terminate` helper sends SIGTERM) | served | |
+| 1 | `agent/src/watch/relist_tests.rs::a_relist_publishes_a_new_list_that_no_watch_event_announced` (mocked kube); `agent/src/report/tests.rs::{a_new_stream_asks_for_a_relist_before_its_snapshot_and_replays_no_delta, a_stopped_watch_task_gives_no_list}`; `control-plane/tests/agent_reconnects.rs::a_snapshot_after_a_restart_adds_updates_and_ends_rows` (`Plane::restart`) | unit + served | pass: `cargo test -p armoury-agent` 36 of 36; `check:test-db` 170 of 170 |
+| 2 | `control-plane/tests/agent_snapshot_bound.rs::a_third_snapshot_waits_for_a_slot_while_heartbeats_pass` (the bound, deterministic); `control-plane/tests/agent_reconnects.rs::ten_clusters_reconnecting_at_once_keep_the_api_p95_below_1_s` (10 clusters, about 500 containers each, at once; p95 minus the idle median of the test network, DW-129); `agent/src/report/tests.rs::{reconnect_waits_are_jittered_within_their_backoff, a_healthy_stream_resets_the_backoff, a_replaced_stream_is_not_an_ordinary_failure}`; `control-plane/tests/agent_port_limits.rs::{a_newer_stream_of_a_cluster_ends_the_older, a_report_connection_allows_8_concurrent_streams}` | served + unit | pass (`check:test-db` 170 of 170); the literal 1 s p95 against an in-cluster database is open in DW-129 for Daniel |
+| 3 | `control-plane/tests/agent_connection_states.rs::{a_quiet_cluster_is_stale_then_disconnected_and_keeps_its_rows, the_thresholds_are_settings}` (heartbeat time moved in the test database); `control-plane/src/agentgw/mod.rs::tests::{the_connection_thresholds_hold_to_their_ranges, the_connection_follows_the_age_of_the_last_heartbeat}`; `mise-tasks/check/chart-agent.test.mjs::control plane gets the agent listener address, the lifetimes and the connection thresholds`; `web/src/routes/(app)/settings/connections/clusters.test.ts::{an enrolled cluster reads its connection, and a quiet one since when, a quiet cluster shows amber with a clock and its words, a reporting one neither}` | served + unit + chart + component | pass: `mise run check` exit 0 (Rust 272 of 272, Vitest 543 of 543, chart tests); `check:test-db` 170 of 170 |
+| DW-122 | `control-plane/tests/agent_port_limits.rs::{a_silent_client_is_dropped_at_the_handshake_limit, a_connection_without_a_request_is_dropped, a_trickled_enrolment_ends_at_its_deadline, a_silent_report_stream_ends_after_90_s, a_report_connection_allows_8_concurrent_streams}` | served | pass; the connection cap's test is in DW-130 |
+| DW-118 | `control-plane/tests/agent_reconnects.rs::sigterm_ends_report_streams_as_unavailable`; `control-plane/tests/agent_port_limits.rs::sigterm_closes_an_unfinished_request_at_the_drain_limit`; `agent/src/identity/tests.rs::token_used_after_a_failed_try_names_a_lost_answer` | served + unit | pass |
 
 ## Design Notes
 
@@ -146,6 +147,46 @@ The p95 test takes its timings from the REST client only; it fails when snapshot
 - 2026-12-09 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue": normal risk). Status `ready-for-dev`.
 - 2026-12-09 -- Sprint status `ready-for-dev`. Linear: drift gate `plan --check` exit 0; INF-46 moved to In Progress. The 10 task issues are not published: `save_issue` answered HTTP 400 (the free issue limit of the workspace), so they are `pending` in the manifest and Reconcile tries again.
 
+- 2026-12-09 -- Build (implementation stage `ooyqkrnz` `feat(story-3.3): implement reconnect by stateless re-derive without storms`, baseline `2b17c303`). A child session implemented T1 to T10 with their tests; it stopped at the end of its run and could not take the review patches, so this session applied them.
+- 2026-12-09 -- Build review (unattended): 21 findings, 14 patched, 6 rejected (2 false), and the deferred parts in DW-129 (raised to medium) and new DW-130 (Story 3.4); DW-122 has a review line. See the Review Triage Log.
+- 2026-12-09 -- Unattended: the high finding on the AC 2 test takes the recommended fix: a deterministic served test of the snapshot bound (`agent_snapshot_bound.rs`) and a corrected NOTE. The p95 test still subtracts the idle median of the test network (port-forward to the test database); whether that meets AC 2 as worded, or the 1 s check moves to the in-cluster scale-anchor driver, is Daniel's decision in DW-129.
+- 2026-12-09 -- Review patch inside the plan: the relist moved from `session` to `report::relisted`, which `stream()` calls before it connects, so neither the 30 s first-request limit nor the 90 s silence limit runs while a large cluster lists (Design Notes unchanged: a request and an answer). Tests corrected with that reason: the session tests take the listed set; `a_stopped_watch_task_opens_no_snapshot` became `a_stopped_watch_task_gives_no_list`; the renewal test's `AT_ONCE` is 2 s (below the shortest jittered first retry, 2.5 s).
+- 2026-12-09 -- Verification after the review patches: `mise run check` exit 0 (Rust 272 of 272, Vitest 543 of 543, `api` matches); `mise run check:test-db` 170 of 170 (896 s), with the 16 story tests; `cargo test -p armoury-agent` 36 of 36. The run before the patches was 167 of 167.
+- 2026-12-09 -- Dev check after `mise run dev:migrate` (exit 0, `/readyz` 200, new agent and control-plane images): `GET /api/v1/clusters` returns `connection` (the two old enrolled clusters without a heartbeat read `disconnected`). A new cluster `build-check-3-3` and its token on the dev agent (`kubectl set env`): the agent log shows "a new report stream asked for a new pod list" before the stream; the cluster reads `reporting` with `last_seen_at`; 4 rows (Deployment and StatefulSet, all with digests). A control-plane restart (`cargo watch` after a touched source): the stream ended, the agent waited a jittered 4 s, relisted, met "Connection refused", waited a jittered 9 s, relisted and reconnected; the cluster read `reporting` again, and the 4 rows kept their `first_seen_at`. The agent scaled to 0 for 5 min 45 s: the cluster read `stale`, kept its 4 rows, and `stale_as_of` equalled the last heartbeat. Then the token env was removed and the agent scaled back to 1; it keeps the identity of `build-check-3-3`. Not run: `mise run e2e` (close stage).
+- 2026-12-09 -- Unattended: spec status `done` (Build complete; normal risk, so the Build review layers are the story's code review). Sprint status `review`; the loop runs the close stage next. No push.
+- 2026-12-09 -- Linear: INF-46 moved from In Progress to In Review with its activity note (comment `517a8296`, marker `in-review:ooyqkrnz`), saved in the manifest. The 10 task issues stay pending: `save_issue` answered HTTP 400 again (the free issue limit); Reconcile retries.
+
 ## Review Triage Log
 
+Build review, 2026-12-09: four layers on `anthropic/claude-fable-5-2` (Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor); no launch failed. Diff `2b17c303..@` without generated code (145 kB).
+
+| # | Finding (layers) | Verdict | Evidence and route |
+| --- | --- | --- | --- |
+| 1 | The relist runs after the stream opens, so a list over 90 s never gives a snapshot; a new request drops the list in flight (BH, ECH, VG, AA) | medium | `session` relisted beside the open call, and the server's 90 s silence limit and the 30 s first-request limit ran meanwhile. Patch: `report::relisted` runs in `stream()` before `channel::connect`; one request at a time, so no list in flight is dropped. |
+| 2 | A 90 s stream before its snapshot counts as healthy and resets the backoff (ECH) | medium | Same cause as 1; after the patch the snapshot is the first message, so no stream is silent before it. Patch via 1. |
+| 3 | Each agent start lists twice (ECH, BH) | low | True: the start list, then the first stream's relist. Rejected: one extra list per start, no wrong data. |
+| 4 | The newest-stream check is not atomic with the write (BH, ECH, AA) | low | An older stream could pass the check, then wait for a slot and the row lock. Patch: `Gateway::store` checks `ticket.newest()` again under the cluster row lock. |
+| 5 | The 256-connection cap is one budget for peers with and without a certificate, and is silent (BH, ECH) | medium | The slot is taken before the handshake. Patch: a warning when no slot is free. Deferred: a separate budget and the cap test (new DW-130, Story 3.4). |
+| 6 | Shutdown does not reach a snapshot that waits for a slot; the semaphore error branch is dead (BH) | low | Nothing closed the semaphore. Patch: `serve` calls `Gateway::close_snapshot_slots` when it stops accepting. |
+| 7 | The job-queue stop waits for the agent drain (BH) | low | `main.rs` awaited the port first. Patch: `tokio::join!` of the drain and `jobs.stop_and_cancel()`. |
+| 8 | The AC 2 test asserts p95 minus the idle median, and it does not reliably fail without the bound; the NOTE contradicts DW-129 (BH, ECH, VG, AA) | high | DW-129 records the cause (port-forward latency) and a run below 1 s without the bound. Unattended, recommended fix: new deterministic `agent_snapshot_bound.rs`, NOTE corrected, length check before the index. The literal 1 s check stays for Daniel in DW-129 (raised to medium). |
+| 9 | No test for `MAX_STREAMS`, `MAX_CONNECTIONS`, `DRAIN_LIMIT`, the exit before the CA opens, or an enrol answered after SIGTERM (BH, VG, AA) | medium | Patch: `a_report_connection_allows_8_concurrent_streams` and `sigterm_closes_an_unfinished_request_at_the_drain_limit`. Deferred to DW-130: the cap test (macOS has 256 descriptors by default), the CA test and the in-flight answer. |
+| 10 | The agent treats `ABORTED` as an ordinary failure, so two agents with one identity replace each other (BH, ECH) | medium | Patch: `Ended::Replaced` waits `LONGEST_RETRY` with an error log; the server logs a warning; test `a_replaced_stream_is_not_an_ordinary_failure`. |
+| 11 | Settings → Connections does not refresh the time-derived state (BH, ECH) | medium | The clusters query had no interval. Patch: `refetchInterval: CLUSTERS_REFRESH_MS` (30 s). |
+| 12 | An enrolled cluster with rows but no heartbeat has no `stale_as_of` (BH) | low | Rejected: the session's first heartbeat follows the snapshot at once (the interval's first tick), so the window is a few milliseconds; a fix adds a query. |
+| 13 | A revoked cluster that was stale gets a later `stale_as_of` (ECH) | false | The frozen rule says a revoked cluster's `stale_as_of` stays `revoked_at`. |
+| 14 | `COLUMNS` adds heartbeat subqueries to `lock()` (BH) | low | Rejected: two primary-key lookups per message; no measured cost. |
+| 15 | The lost-answer log states a guess as fact and names DW-118 (BH) | low | Patch: "may have been used … whose answer did not arrive", no ledger ID. |
+| 16 | The limit tests start the 90 s clock at the send (BH) | false | The measured time is at least the server's; the 15 s slack covers the store time. |
+| 17 | The spec record (tasks, results, notes) is not filled (BH, AA) | medium | Patch: this record. |
+| 18 | `Server::terminate` sits in `agent_stream.rs`; `listener` and `report` refer to each other (BH) | low | Rejected: `blackbox/mod.rs` has 460 lines (the 500 limit); Rust allows the two-way reference; no named harm. |
+| 19 | SIGTERM while the CA open waits for the database (ECH, VG) | low | Patch: `serve` races `gateway.authority()` with the stop. Its test is in DW-130. |
+| 20 | The renewal test's 3 s does not separate "at once" from a jittered 2.5 s retry (AA) | low | Patch: `AT_ONCE` 2 s and `AT_ONCE < FIRST_RETRY / 2`. |
+| 21 | Some tests check an extracted function (`lost_answer`, `failures_after`, `jittered`), not `run` (AA) | low | Rejected: the functions hold the logic; a test of `run` needs a paused-time network run. |
+
+
 ## Implementation Notes
+
+- Agent: `watch/relist.rs` restarts the pod watcher on a relist request and answers at `InitDone`; `report::relisted` asks for it before each connection; `report::backoff` is "equal jitter" from `getrandom`; `Ended::Replaced` (`ABORTED`) waits `LONGEST_RETRY`. `identity::lost_answer` logs a likely lost enrolment answer (DW-118).
+- Control plane: `agentgw/report.rs` keeps the newest stream per cluster (`Streams`, `Ticket`), checked before the write and again under the row lock; snapshots take one of 2 semaphore slots before a pool connection. `agentgw/listener/` (split: `certificate.rs`) caps 256 connections, 8 HTTP/2 streams, a first request within 30 s for every connection, and drains at shutdown within 10 s. `store.rs` and `api.rs` derive `connection`, `last_seen_at` and `stale_as_of` from `agentgw.heartbeats` and `Config::{stale_after, disconnected_after}`. No migration.
+- Chart: `control-plane.agentPort.{staleAfter, disconnectedAfter}` to `ARMOURY_AGENT_{STALE,DISCONNECTED}_AFTER`. Web: Settings → Connections reads "Reporting", "Stale since …", "Disconnected since …" or "Disconnected: no heartbeat yet", amber with a clock, and reads the list again every 30 s.

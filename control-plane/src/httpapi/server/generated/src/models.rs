@@ -2838,6 +2838,17 @@ pub struct Cluster {
     #[serde(skip_serializing_if="Option::is_none")]
     pub revoked_at: Option<jiff::Timestamp>,
 
+    /// Present only while the cluster is `enrolled`.
+    #[serde(rename = "connection")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub connection: Option<models::ConnectionState>,
+
+    /// The arrival time of the agent's last heartbeat; absent before the first.
+    #[serde(rename = "last_seen_at")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub last_seen_at: Option<jiff::Timestamp>,
+
 }
 
 
@@ -2851,6 +2862,8 @@ impl Cluster {
  state,
  created_at,
  revoked_at: None,
+ connection: None,
+ last_seen_at: None,
         }
     }
 }
@@ -2872,6 +2885,10 @@ impl std::fmt::Display for Cluster {
             // Skipping created_at in query parameter serialization
 
             // Skipping revoked_at in query parameter serialization
+
+            // Skipping connection in query parameter serialization
+
+            // Skipping last_seen_at in query parameter serialization
 
         ];
 
@@ -2895,6 +2912,8 @@ impl std::str::FromStr for Cluster {
             pub state: Vec<models::ClusterState>,
             pub created_at: Vec<jiff::Timestamp>,
             pub revoked_at: Vec<jiff::Timestamp>,
+            pub connection: Vec<models::ConnectionState>,
+            pub last_seen_at: Vec<jiff::Timestamp>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -2922,6 +2941,10 @@ impl std::str::FromStr for Cluster {
                     "created_at" => intermediate_rep.created_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "revoked_at" => intermediate_rep.revoked_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "connection" => intermediate_rep.connection.push(<models::ConnectionState as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "last_seen_at" => intermediate_rep.last_seen_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing Cluster".to_string())
                 }
             }
@@ -2937,6 +2960,8 @@ impl std::str::FromStr for Cluster {
             state: intermediate_rep.state.into_iter().next().ok_or_else(|| "state missing in Cluster".to_string())?,
             created_at: intermediate_rep.created_at.into_iter().next().ok_or_else(|| "created_at missing in Cluster".to_string())?,
             revoked_at: intermediate_rep.revoked_at.into_iter().next(),
+            connection: intermediate_rep.connection.into_iter().next(),
+            last_seen_at: intermediate_rep.last_seen_at.into_iter().next(),
         })
     }
 }
@@ -4155,6 +4180,54 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ConnectionLi
     }
 }
 
+
+
+/// An enrolled cluster's connection, from the age of its last heartbeat at query time: `reporting`, `stale` (older than `control-plane.agentPort.staleAfter`, 5 min by default) or `disconnected` (older than `disconnectedAfter`, 60 min by default, or no heartbeat yet).
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum ConnectionState {
+    #[serde(rename = "reporting")]
+    Reporting,
+    #[serde(rename = "stale")]
+    Stale,
+    #[serde(rename = "disconnected")]
+    Disconnected,
+}
+
+impl validator::Validate for ConnectionState
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for ConnectionState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            ConnectionState::Reporting => write!(f, "reporting"),
+            ConnectionState::Stale => write!(f, "stale"),
+            ConnectionState::Disconnected => write!(f, "disconnected"),
+        }
+    }
+}
+
+impl std::str::FromStr for ConnectionState {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "reporting" => std::result::Result::Ok(ConnectionState::Reporting),
+            "stale" => std::result::Result::Ok(ConnectionState::Stale),
+            "disconnected" => std::result::Result::Ok(ConnectionState::Disconnected),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
 
 
 /// Enumeration of values.
@@ -9024,7 +9097,7 @@ pub struct RunningContainerList {
     #[serde(skip_serializing_if="Option::is_none")]
     pub last_heartbeat_at: Option<jiff::Timestamp>,
 
-    /// Present when the rows are no longer current: the revocation time of a revoked cluster.
+    /// Present when the rows are no longer current: the revocation time of a revoked cluster, or the last heartbeat of an enrolled cluster that is `stale` or `disconnected`. The rows stay; they read as of this time.
     #[serde(rename = "stale_as_of")]
     #[serde(skip_serializing_if="Option::is_none")]
     pub stale_as_of: Option<jiff::Timestamp>,

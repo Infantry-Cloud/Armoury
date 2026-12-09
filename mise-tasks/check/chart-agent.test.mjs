@@ -96,17 +96,17 @@ test('a new enrollment token rolls the agent Pod, so the agent reads it', () => 
 	assert.equal(agent(render('--set', `agent.controlPlane.address=${ADDRESS}`).docs).spec.strategy?.type, 'Recreate');
 });
 
-test('control plane gets the agent listener address and the lifetimes', () => {
+test('control plane gets the agent listener address, the lifetimes and the connection thresholds', () => {
 	const settings = (...args) => {
 		const { docs } = render(...args);
 		const env = environment(docs, armouryContainer(controlPlane(docs)));
-		return ['ARMOURY_AGENT_LISTEN_ADDR', 'ARMOURY_AGENT_CERTIFICATE_LIFETIME', 'ARMOURY_AGENT_TOKEN_LIFETIME', 'ARMOURY_AGENT_ADDRESS'].map((name) => env.get(name));
+		return ['ARMOURY_AGENT_LISTEN_ADDR', 'ARMOURY_AGENT_CERTIFICATE_LIFETIME', 'ARMOURY_AGENT_TOKEN_LIFETIME', 'ARMOURY_AGENT_ADDRESS', 'ARMOURY_AGENT_STALE_AFTER', 'ARMOURY_AGENT_DISCONNECTED_AFTER'].map((name) => env.get(name));
 	};
 	// 30 days and 1 hour are the defaults (architecture, Agent enrollment and identity); the one-liner
-	// address defaults to the in-cluster Service (Story 3.2).
-	assert.deepEqual(settings(), ['0.0.0.0:8443', '720h', '1h', 'armoury-agent-port.armoury.svc:8443']);
-	const changed = ['control-plane.agentPort.port=9443', 'control-plane.agentPort.certificateLifetime=24h', 'control-plane.agentPort.tokenLifetime=15m'].flatMap((value) => ['--set', value]);
-	assert.deepEqual(settings(...changed), ['0.0.0.0:9443', '24h', '15m', 'armoury-agent-port.armoury.svc:9443']);
+	// address defaults to the in-cluster Service (Story 3.2); stale after 5 min, disconnected after 60 min (Story 3.3).
+	assert.deepEqual(settings(), ['0.0.0.0:8443', '720h', '1h', 'armoury-agent-port.armoury.svc:8443', '5m', '60m']);
+	const changed = ['control-plane.agentPort.port=9443', 'control-plane.agentPort.certificateLifetime=24h', 'control-plane.agentPort.tokenLifetime=15m', 'control-plane.agentPort.staleAfter=10m', 'control-plane.agentPort.disconnectedAfter=2h'].flatMap((value) => ['--set', value]);
+	assert.deepEqual(settings(...changed), ['0.0.0.0:9443', '24h', '15m', 'armoury-agent-port.armoury.svc:9443', '10m', '2h']);
 	assert.equal(settings('--set', `control-plane.agentPort.address=${ADDRESS}`)[3], ADDRESS);
 });
 
@@ -118,6 +118,8 @@ test('README documents the agent values, the one Secret and TLS inspection', () 
 		'agent.enrollment.token',
 		'control-plane.agentPort.certificateLifetime',
 		'control-plane.agentPort.tokenLifetime',
+		'control-plane.agentPort.staleAfter',
+		'control-plane.agentPort.disconnectedAfter',
 		'control-plane.agentPort.address',
 		'agent.watch.scope',
 		// Story 3.2 (DW-121): the trust text of Settings → Connections.

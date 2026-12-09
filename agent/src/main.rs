@@ -38,11 +38,19 @@ async fn main() -> anyhow::Result<()> {
         let namespace = watch::namespace_from_env();
         tracing::info!(?namespace, "watching running pods");
         let (running_sender, running_receiver) = tokio::sync::watch::channel(None);
-        tasks.push(tokio::spawn(watch::run(client, namespace, running_sender)));
+        // Each new report stream asks the watch task for a new pod list (Story 3.3).
+        let (relist_sender, relist_receiver) = tokio::sync::mpsc::channel(1);
+        tasks.push(tokio::spawn(watch::run(
+            client,
+            namespace,
+            running_sender,
+            relist_receiver,
+        )));
         tasks.push(tokio::spawn(report::run(
             address,
             identity_receiver,
             running_receiver,
+            relist_sender,
         )));
     }
     // The identity task ends only when it needs an admin; the agent then waits without an error.

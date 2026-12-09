@@ -2,12 +2,16 @@
 
 mod blackbox;
 
+mod agent_connection_states;
 mod agent_enrollment;
 mod agent_gateway;
 mod agent_heartbeats;
+mod agent_port_limits;
+mod agent_reconnects;
 mod agent_report_refusals;
 mod agent_report_validity;
 mod agent_reports;
+mod agent_snapshot_bound;
 mod agent_unresolved;
 mod backlog;
 mod clusters;

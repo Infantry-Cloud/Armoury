@@ -1,43 +1,53 @@
 //! The agent port: TLS ends here with `rustls`, so the control plane reads the client certificate.
 //! A certificate is optional at the handshake (enrol has none); a refused cluster's connection ends.
-//! One connection serves HTTP/1.1 (enrol, renew) and HTTP/2 (the gRPC report stream).
+//! One connection serves HTTP/1.1 (enrol, renew) and HTTP/2 (the gRPC report stream). Story 3.3:
+//! bounded connections and streams, a first request within 30 s, and a drain at shutdown.
 
-use std::{
-    net::SocketAddr,
-    sync::{Arc, Mutex},
-    time::Duration,
+mod certificate;
+
+use std::{net::SocketAddr, sync::Arc, time::Duration};
+
+use axum::{
+    Extension, Router,
+    extract::Request,
+    middleware::{self, Next},
 };
-
-use axum::{Extension, Router};
 use hyper_util::{
     rt::{TokioExecutor, TokioIo, TokioTimer},
     server::conn::auto,
     service::TowerToHyperService,
 };
-use rustls::{
-    RootCertStore, ServerConfig,
-    crypto::CryptoProvider,
-    pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer},
-    server::{ClientHello, ResolvesServerCert, WebPkiClientVerifier},
-    sign::CertifiedKey,
+use rustls::{RootCertStore, ServerConfig, server::WebPkiClientVerifier};
+use tokio::{
+    net::{TcpListener, TcpStream},
+    sync::{Notify, OwnedSemaphorePermit, Semaphore, watch},
+    task::JoinSet,
 };
-use tokio::net::{TcpListener, TcpStream};
 use tokio_rustls::TlsAcceptor;
 
 use super::{
     Error, Gateway,
-    authority::{self, Authority, SERVER_LIFETIME},
+    authority::{self, Authority},
     enrol::{self, Peer},
     report, store,
 };
+use certificate::ServerCertificate;
 
 /// A client that does not finish its handshake in this time is dropped.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 /// A connection needs no certificate, so one that sends no request headers in this time is dropped.
 const HEADER_TIMEOUT: Duration = Duration::from_secs(30);
+/// Every connection, with or without a certificate, sends its first request in this time (DW-122).
+const FIRST_REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// HTTP/2 pings on a report connection; a peer that answers none in the timeout is dropped.
 const PING_INTERVAL: Duration = Duration::from_secs(60);
 const PING_TIMEOUT: Duration = Duration::from_secs(20);
+/// Ten clusters at the scale anchor need ten; the rest bounds what silent clients can hold.
+const MAX_CONNECTIONS: usize = 256;
+/// One report stream per agent, plus room for a renewal on the same connection.
+const MAX_STREAMS: u32 = 8;
+/// At shutdown, open requests get this long before the port closes (DW-118).
+const DRAIN_LIMIT: Duration = Duration::from_secs(10);
 /// How long the port waits before it tries to open the CA again (the database may be starting).
 const AUTHORITY_RETRY: Duration = Duration::from_secs(5);
 /// A failed accept (for example no file descriptors left) waits this long, so the loop never spins.
@@ -60,15 +70,21 @@ impl AgentPort {
         Ok(self.listener.local_addr()?)
     }
 
-    /// Serves until the process ends; each connection runs in its own task.
-    pub async fn serve(self, gateway: Gateway) {
+    /// Serves until `stopping` turns true, then stops accepting, ends each report stream as
+    /// `UNAVAILABLE`, lets enrol and renew requests finish, and returns within `DRAIN_LIMIT`.
+    pub async fn serve(self, gateway: Gateway, mut stopping: watch::Receiver<bool>) {
         let authority = loop {
-            match gateway.authority().await {
+            let opened = tokio::select! {
+                () = stopped(&mut stopping) => return,
+                opened = gateway.authority() => opened,
+            };
+            match opened {
                 Ok(authority) => break authority,
-                Err(error) => {
-                    tracing::warn!(%error, "the agent CA is not open yet; trying again");
-                    tokio::time::sleep(AUTHORITY_RETRY).await;
-                }
+                Err(error) => tracing::warn!(%error, "the agent CA is not open yet; trying again"),
+            }
+            tokio::select! {
+                () = stopped(&mut stopping) => return,
+                () = tokio::time::sleep(AUTHORITY_RETRY) => {}
             }
         };
         let acceptor = match server_config(authority) {
@@ -85,35 +101,88 @@ impl AgentPort {
         );
         // `enrol::routes` puts its request deadline on its own routes only, so a stream is not cut.
         let routes = enrol::routes(gateway.clone())
-            .route_service(&reports, report::service(gateway.clone()));
+            .route_service(&reports, report::service(gateway.clone(), stopping.clone()));
+        let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
+        let mut connections = JoinSet::new();
+        let mut stop = stopping.clone();
         loop {
-            match self.listener.accept().await {
-                Ok((stream, remote)) => {
-                    let routes = routes.clone();
-                    tokio::spawn(connection(
-                        acceptor.clone(),
-                        stream,
-                        remote,
-                        gateway.clone(),
-                        routes,
-                    ));
-                }
-                Err(error) => {
-                    tracing::warn!(%error, "accepting an agent connection failed");
-                    tokio::time::sleep(ACCEPT_RETRY).await;
-                }
+            tokio::select! {
+                () = stopped(&mut stop) => break,
+                Some(_) = connections.join_next(), if !connections.is_empty() => {}
+                (slot, accepted) = accept(&self.listener, &slots) => match accepted {
+                    Ok((stream, remote)) => {
+                        let serving = connection(
+                            acceptor.clone(),
+                            stream,
+                            remote,
+                            gateway.clone(),
+                            routes.clone(),
+                            stopping.clone(),
+                        );
+                        connections.spawn(async move {
+                            serving.await;
+                            drop(slot);
+                        });
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, "accepting an agent connection failed");
+                        tokio::time::sleep(ACCEPT_RETRY).await;
+                    }
+                },
             }
+        }
+        drop(self.listener);
+        // A snapshot that waits for a slot ends now instead of at the drain limit.
+        gateway.close_snapshot_slots();
+        tracing::info!(
+            connections = connections.len(),
+            "the agent port stopped accepting; draining"
+        );
+        let drained = async { while connections.join_next().await.is_some() {} };
+        if tokio::time::timeout(DRAIN_LIMIT, drained).await.is_err() {
+            tracing::warn!(
+                left = connections.len(),
+                "agent connections still open at the drain limit are closed"
+            );
         }
     }
 }
 
-/// One agent connection: the handshake, the revocation check, then HTTP/1.1 or HTTP/2 until it closes.
+/// Resolves at shutdown: when `stopping` turns true, or when its sender is gone.
+pub(super) async fn stopped(stopping: &mut watch::Receiver<bool>) {
+    let _ = stopping.wait_for(|stopping| *stopping).await;
+}
+
+/// The next connection, once one of the `MAX_CONNECTIONS` slots is free; the slot stays with it.
+async fn accept(
+    listener: &TcpListener,
+    slots: &Arc<Semaphore>,
+) -> (
+    Option<OwnedSemaphorePermit>,
+    std::io::Result<(TcpStream, SocketAddr)>,
+) {
+    let slot = match slots.clone().try_acquire_owned() {
+        Ok(slot) => Some(slot),
+        Err(_) => {
+            tracing::warn!(
+                limit = MAX_CONNECTIONS,
+                "the agent port holds its most connections; a new one waits"
+            );
+            slots.clone().acquire_owned().await.ok()
+        }
+    };
+    (slot, listener.accept().await)
+}
+
+/// One agent connection: the handshake, the revocation check, then HTTP/1.1 or HTTP/2 until it
+/// closes, its certificate expires, no first request comes in time, or a drain finishes it.
 async fn connection(
     acceptor: TlsAcceptor,
     stream: TcpStream,
     remote: SocketAddr,
     gateway: Gateway,
     routes: Router,
+    mut stopping: watch::Receiver<bool>,
 ) {
     let tls = match tokio::time::timeout(HANDSHAKE_TIMEOUT, acceptor.accept(stream)).await {
         Ok(Ok(tls)) => tls,
@@ -135,7 +204,15 @@ async fn connection(
             return;
         }
     };
-    let service = TowerToHyperService::new(routes.layer(Extension(peer)));
+    let requested = Arc::new(Notify::new());
+    let seen = requested.clone();
+    let routes = routes.layer(Extension(peer)).layer(middleware::from_fn(
+        move |request: Request, next: Next| {
+            seen.notify_one();
+            next.run(request)
+        },
+    ));
+    let service = TowerToHyperService::new(routes);
     let mut builder = auto::Builder::new(TokioExecutor::new());
     // Without a certificate only enrol is open: HTTP/1.1, whose header timeout ends an idle client.
     if peer.0.is_none() {
@@ -148,21 +225,41 @@ async fn connection(
     builder
         .http2()
         .timer(TokioTimer::new())
+        .max_concurrent_streams(MAX_STREAMS)
         .keep_alive_interval(PING_INTERVAL)
         .keep_alive_timeout(PING_TIMEOUT);
     let served = builder.serve_connection(TokioIo::new(tls), service);
+    let mut served = std::pin::pin!(served);
     // A certificate holds its connection only until it expires; the handshake checked it once.
-    let served = match expires.map(seconds_until) {
-        Some(left) => match tokio::time::timeout(left, served).await {
-            Ok(served) => served,
-            Err(_) => {
+    let expiry = async {
+        match expires.map(seconds_until) {
+            Some(left) => tokio::time::sleep(left).await,
+            None => std::future::pending().await,
+        }
+    };
+    let mut expiry = std::pin::pin!(expiry);
+    let first_request = std::pin::pin!(tokio::time::sleep(FIRST_REQUEST_TIMEOUT));
+    let mut first_request = first_request;
+    let (mut started, mut draining) = (false, false);
+    let ended = loop {
+        tokio::select! {
+            ended = served.as_mut() => break ended,
+            () = requested.notified(), if !started => started = true,
+            () = first_request.as_mut(), if !started => {
+                tracing::debug!(%remote, "an agent connection sent no request in time");
+                return;
+            }
+            () = expiry.as_mut() => {
                 tracing::info!(%remote, "an agent connection ended at its certificate's expiry");
                 return;
             }
-        },
-        None => served.await,
+            () = stopped(&mut stopping), if !draining => {
+                draining = true;
+                served.as_mut().graceful_shutdown();
+            }
+        }
     };
-    if let Err(error) = served {
+    if let Err(error) = ended {
         tracing::debug!(%remote, %error, "an agent connection ended with an error");
     }
 }
@@ -202,62 +299,6 @@ fn server_config(authority: Arc<Authority>) -> Result<ServerConfig, Error> {
     Ok(config)
 }
 
-/// The server certificate, issued in memory and again at half its lifetime.
-#[derive(Debug)]
-struct ServerCertificate {
-    authority: Arc<Authority>,
-    provider: Arc<CryptoProvider>,
-    /// The certificate and when it is due again, in Unix seconds.
-    current: Mutex<(Arc<CertifiedKey>, i64)>,
-}
-
-impl ServerCertificate {
-    fn new(authority: Arc<Authority>, provider: Arc<CryptoProvider>) -> Result<Self, Error> {
-        let current = issue(&authority, &provider)?;
-        Ok(Self {
-            authority,
-            provider,
-            current: Mutex::new(current),
-        })
-    }
-
-    /// The certificate at `now` (Unix seconds), issued again when it is due.
-    fn at(&self, now: i64) -> Option<Arc<CertifiedKey>> {
-        let mut current = self.current.lock().ok()?;
-        if now >= current.1 {
-            match issue(&self.authority, &self.provider) {
-                Ok(renewed) => *current = renewed,
-                Err(error) => {
-                    tracing::error!(%error, "re-issuing the agent port certificate failed")
-                }
-            }
-        }
-        Some(current.0.clone())
-    }
-}
-
-impl ResolvesServerCert for ServerCertificate {
-    fn resolve(&self, _hello: ClientHello<'_>) -> Option<Arc<CertifiedKey>> {
-        self.at(jiff::Timestamp::now().as_second())
-    }
-}
-
-fn issue(
-    authority: &Authority,
-    provider: &CryptoProvider,
-) -> Result<(Arc<CertifiedKey>, i64), Error> {
-    let (issued, key) = authority.issue_server()?;
-    let due = reissue_at(issued.not_after);
-    let chain = vec![CertificateDer::from(issued.der), authority.ca_der().clone()];
-    let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key));
-    Ok((Arc::new(CertifiedKey::from_der(chain, key, provider)?), due))
-}
-
-/// When the server certificate is issued again: at half its lifetime, in Unix seconds.
-fn reissue_at(not_after: i64) -> i64 {
-    not_after - i64::try_from(SERVER_LIFETIME.as_secs() / 2).unwrap_or(0)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -268,33 +309,5 @@ mod tests {
         assert_eq!(seconds_until(now - 60), Duration::ZERO);
         let left = seconds_until(now + 3_600);
         assert!(left > Duration::from_secs(3_590) && left <= Duration::from_secs(3_600));
-    }
-
-    #[test]
-    fn the_server_certificate_is_issued_again_at_half_its_lifetime() {
-        let not_after = 1_000_000_000;
-        let half = i64::try_from(SERVER_LIFETIME.as_secs() / 2).unwrap_or(0);
-        assert!(half > 0);
-        assert_eq!(reissue_at(not_after), not_after - half);
-        assert!(reissue_at(not_after) < not_after);
-    }
-
-    #[test]
-    fn a_due_server_certificate_is_replaced_and_a_current_one_is_kept() -> Result<(), Error> {
-        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-        let resolver = ServerCertificate::new(Arc::new(Authority::generated()?), provider)?;
-        let due = resolver.current.lock().map_err(|_| Error::StoredCa)?.1;
-        let first = resolver.at(due - 1).ok_or(Error::StoredCa)?;
-        let kept = resolver.at(due - 1).ok_or(Error::StoredCa)?;
-        assert!(Arc::ptr_eq(&first, &kept), "not due yet");
-        let renewed = resolver.at(due).ok_or(Error::StoredCa)?;
-        assert_ne!(renewed.cert[0], first.cert[0], "a new certificate when due");
-        let next_due = resolver.current.lock().map_err(|_| Error::StoredCa)?.1;
-        let after = resolver.at(next_due - 1).ok_or(Error::StoredCa)?;
-        assert!(
-            Arc::ptr_eq(&renewed, &after),
-            "the new one is kept until its own due time"
-        );
-        Ok(())
     }
 }

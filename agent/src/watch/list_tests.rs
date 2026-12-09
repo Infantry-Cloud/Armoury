@@ -11,7 +11,7 @@ use super::{
 };
 
 /// A list answer of `kind` with `items`.
-fn list(kind: &str, items: Vec<Value>) -> Vec<u8> {
+pub(super) fn list(kind: &str, items: Vec<Value>) -> Vec<u8> {
     json!({"apiVersion": "v1", "kind": kind, "metadata": {"resourceVersion": "1"}, "items": items})
         .to_string()
         .into_bytes()
@@ -59,7 +59,8 @@ async fn first_list(
     });
     let client = kube::Client::new(service, "shop");
     let (sender, mut receiver) = tokio::sync::watch::channel(None);
-    let task = tokio::spawn(run(client, namespace.map(str::to_owned), sender));
+    let (_relists, asked) = tokio::sync::mpsc::channel(1);
+    let task = tokio::spawn(run(client, namespace.map(str::to_owned), sender, asked));
     let listed =
         tokio::time::timeout(Duration::from_secs(10), receiver.wait_for(Option::is_some)).await;
     let running = listed??.clone().ok_or("a first list")?;

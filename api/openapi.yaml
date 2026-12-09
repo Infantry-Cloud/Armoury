@@ -2379,6 +2379,16 @@ components:
         - pending
         - enrolled
         - revoked
+    ConnectionState:
+      description: >-
+        An enrolled cluster's connection, from the age of its last heartbeat at query time:
+        `reporting`, `stale` (older than `control-plane.agentPort.staleAfter`, 5 min by default) or
+        `disconnected` (older than `disconnectedAfter`, 60 min by default, or no heartbeat yet).
+      type: string
+      enum:
+        - reporting
+        - stale
+        - disconnected
     Cluster:
       description: A cluster whose agent enrols at the agent port; it never holds a token or a key.
       type: object
@@ -2400,6 +2410,14 @@ components:
           format: date-time
         revoked_at:
           description: Present only while the cluster is `revoked`.
+          type: string
+          format: date-time
+        connection:
+          description: Present only while the cluster is `enrolled`.
+          allOf:
+            - $ref: '#/components/schemas/ConnectionState'
+        last_seen_at:
+          description: The arrival time of the agent's last heartbeat; absent before the first.
           type: string
           format: date-time
     ClusterList:
@@ -2473,7 +2491,9 @@ components:
           format: date-time
         stale_as_of:
           description: >-
-            Present when the rows are no longer current: the revocation time of a revoked cluster.
+            Present when the rows are no longer current: the revocation time of a revoked cluster,
+            or the last heartbeat of an enrolled cluster that is `stale` or `disconnected`. The rows
+            stay; they read as of this time.
           type: string
           format: date-time
     ClusterInput:

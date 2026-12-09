@@ -18,6 +18,10 @@ agentPort:
   certificateLifetime: 720h
   # Lifetime of a single-use enrollment token (above `0s`, at most `24h`).
   tokenLifetime: 1h
+  # A cluster whose last heartbeat is older reads stale (`1m` to `24h`), then disconnected (above
+  # staleAfter, at most `720h`); its running data stays, marked stale as of that heartbeat.
+  staleAfter: 5m
+  disconnectedAfter: 60m
   service:
     # LoadBalancer or NodePort; ClusterIP when the Ingress below is enabled.
     type: LoadBalancer

@@ -44,6 +44,10 @@ spec:
               value: {{ .Values.agentPort.certificateLifetime | toString | quote }}
             - name: ARMOURY_AGENT_TOKEN_LIFETIME
               value: {{ .Values.agentPort.tokenLifetime | toString | quote }}
+            - name: ARMOURY_AGENT_STALE_AFTER
+              value: {{ .Values.agentPort.staleAfter | toString | quote }}
+            - name: ARMOURY_AGENT_DISCONNECTED_AFTER
+              value: {{ .Values.agentPort.disconnectedAfter | toString | quote }}
             - name: ARMOURY_AGENT_ADDRESS
               value: {{ include "control-plane.agentAddress" . | quote }}
             - name: ARMOURY_REENUMERATE_INTERVAL

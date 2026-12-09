@@ -8,7 +8,7 @@ mod settings;
 
 use std::time::Duration;
 
-use agent_proto::port::TOKEN_PREFIX;
+use agent_proto::{port::TOKEN_PREFIX, v1::IdentityErrorCode};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use rcgen::{CertificateParams, KeyPair};
 use sha2::{Digest, Sha256};
@@ -148,6 +148,11 @@ async fn enrol_until_done(address: &str, token: &str) -> Option<Identity> {
                 });
             }
             Ok((_, Outcome::Refused(code))) => {
+                if lost_answer(code, failures) {
+                    tracing::error!(
+                        "the token may have been used by an earlier try of this run whose answer did not arrive; an admin issues a new token"
+                    );
+                }
                 tracing::error!(
                     code = code.as_str_name(),
                     "the control plane refused the enrollment token; an admin issues a new one"
@@ -169,6 +174,11 @@ async fn enrol_until_done(address: &str, token: &str) -> Option<Identity> {
             }
         }
     }
+}
+
+/// True when `TOKEN_USED` follows a failed try of the same run: that try may have enrolled, unanswered.
+fn lost_answer(code: IdentityErrorCode, failures: u32) -> bool {
+    code == IdentityErrorCode::TokenUsed && failures > 0
 }
 
 /// The wait after the `failures`-th failure: 1 min, doubled each time, at most 1 h.

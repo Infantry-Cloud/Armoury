@@ -92,6 +92,8 @@ pub(super) fn api(address_attempts: usize) -> Api {
                 listen: "127.0.0.1:0".parse().unwrap(),
                 certificate_lifetime: Duration::from_secs(3600),
                 token_lifetime: Duration::from_secs(3600),
+                stale_after: Duration::from_secs(300),
+                disconnected_after: Duration::from_secs(3600),
             },
         ),
         inventory: crate::inventory::Inventory::new(

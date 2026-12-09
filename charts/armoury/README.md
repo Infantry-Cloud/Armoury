@@ -99,6 +99,8 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `control-plane.agentPort.address` | `""` | `host:port` that agents dial; Settings → Connections puts it in the agent install one-liner. Empty: the in-cluster Service address `<release>-agent-port.<namespace>.svc:<port>`, which works for an agent in the same cluster only. |
 | `control-plane.agentPort.certificateLifetime` | `720h` | Lifetime of an agent's client certificate, `1h` to `2160h` (90 days); the agent renews at half of it. A value out of range refuses the start. |
 | `control-plane.agentPort.tokenLifetime` | `1h` | Lifetime of a single-use enrollment token, above `0s` and at most `24h`. |
+| `control-plane.agentPort.staleAfter` | `5m` | A cluster whose last agent heartbeat is older reads `stale` in Settings → Connections and the API, `1m` to `24h`. Its running data stays, marked stale as of that heartbeat. |
+| `control-plane.agentPort.disconnectedAfter` | `60m` | A cluster whose last heartbeat is older reads `disconnected`; above `staleAfter`, at most `720h`. An invalid pair refuses the start. |
 | `control-plane.agentPort.service.type` | `LoadBalancer` | `LoadBalancer` or `NodePort`; the Service is `ClusterIP` when the Ingress is enabled. |
 | `control-plane.agentPort.service.nodePort` | `""` | Fixed node port for `NodePort`; empty lets Kubernetes choose. |
 | `control-plane.agentPort.service.annotations` | `{}` | Annotations of the agent Service. |

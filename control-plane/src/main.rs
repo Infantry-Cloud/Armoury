@@ -143,7 +143,9 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         .await
         .with_context(|| format!("binding the agent port {}", agent_port.listen))?;
     tracing::info!(addr = ?agent_listener.local_addr().ok(), "agent port listening");
-    tokio::spawn(agent_listener.serve(agents.clone()));
+    // One shutdown signal for both servers; a dropped sender stops the agent port too.
+    let (stop, stopping) = tokio::sync::watch::channel(false);
+    let agent_port = tokio::spawn(agent_listener.serve(agents.clone(), stopping));
     let inventory = inventory::Inventory::new(
         inventory::Store::new(pool.clone()),
         keys,
@@ -242,13 +244,19 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     let app = httpapi::router(&web_root, api, policies, role_settings)
         .into_make_service_with_connect_info::<SocketAddr>();
     let served = axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(async move {
+            shutdown_signal().await;
+            let _ = stop.send(true);
+        })
         .await
         .context("serving HTTP");
-    // Kubernetes kills the Pod 30 s after SIGTERM: running jobs stop now (Syft is killed) and resume later.
-    jobs.stop_and_cancel()
-        .await
-        .context("stopping the job queue")?;
+    // Kubernetes kills the Pod 30 s after SIGTERM: running jobs stop now (Syft is killed) and resume
+    // later, while the agent port drains within its own limit (DW-118).
+    let (drained, stopped) = tokio::join!(agent_port, jobs.stop_and_cancel());
+    if let Err(error) = drained {
+        tracing::warn!(%error, "the agent port task ended abnormally");
+    }
+    stopped.context("stopping the job queue")?;
     served
 }
 

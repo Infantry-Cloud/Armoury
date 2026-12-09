@@ -6,12 +6,17 @@ use serde_json::json;
 use sqlx::{FromRow, PgConnection};
 use uuid::Uuid;
 
-use super::{Error, authority::Issued};
+use super::{Config, Connection, Error, authority::Issued};
 use crate::evidence;
 
+/// The cluster columns, with its last heartbeat and that heartbeat's age by the database clock.
 const COLUMNS: &str = "id, name, state, generation, \
      floor(extract(epoch FROM created_at) * 1000000)::bigint AS created_us, \
-     floor(extract(epoch FROM revoked_at) * 1000000)::bigint AS revoked_us";
+     floor(extract(epoch FROM revoked_at) * 1000000)::bigint AS revoked_us, \
+     (SELECT floor(extract(epoch FROM h.last_heartbeat_at) * 1000000)::bigint \
+        FROM agentgw.heartbeats h WHERE h.cluster_id = clusters.id) AS last_seen_us, \
+     (SELECT floor(extract(epoch FROM now() - h.last_heartbeat_at) * 1000000)::bigint \
+        FROM agentgw.heartbeats h WHERE h.cluster_id = clusters.id) AS quiet_us";
 
 /// One cluster as stored; it never holds a token or a key.
 #[derive(Clone, Debug, FromRow)]
@@ -22,12 +27,32 @@ pub struct Cluster {
     pub generation: i64,
     pub created_us: i64,
     pub revoked_us: Option<i64>,
+    /// The last heartbeat in Unix µs, and how long ago the database clock says it was.
+    pub last_seen_us: Option<i64>,
+    pub quiet_us: Option<i64>,
 }
 
 impl Cluster {
     /// True when a certificate of `generation` is current: the same rule as `admitted`, on a read row.
     pub fn admits(&self, generation: i64) -> bool {
         self.state == "enrolled" && self.generation == generation
+    }
+
+    /// The connection of an enrolled cluster; `None` in another state.
+    pub fn connection(&self, config: &Config) -> Option<Connection> {
+        // A heartbeat ahead of the database clock (a clock step) is as fresh as now.
+        let quiet = self
+            .quiet_us
+            .map(|quiet| Duration::from_micros(u64::try_from(quiet).unwrap_or(0)));
+        (self.state == "enrolled").then(|| config.connection(quiet))
+    }
+
+    /// Since when the rows read stale: the revocation, else the last heartbeat of a quiet cluster.
+    pub fn stale_as_of_us(&self, config: &Config) -> Option<i64> {
+        match self.connection(config) {
+            Some(Connection::Stale | Connection::Disconnected) => self.last_seen_us,
+            _ => self.revoked_us,
+        }
     }
 }
 

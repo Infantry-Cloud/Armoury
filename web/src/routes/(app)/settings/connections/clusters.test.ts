@@ -1,5 +1,6 @@
 // Story 3.1: the clusters in Settings → Connections: each state in words, the token block that shows one time, and the admin-only controls.
 // Story 3.2 (AC 6, UX-DR28): the agent's trust text and rules show before any token, to every role, one time.
+// Story 3.3 (AC 3, UX-DR30): an enrolled cluster reads Reporting, Stale since or Disconnected since, amber with a clock.
 import { QueryClient } from '@tanstack/svelte-query';
 import type { Component } from 'svelte';
 import { render } from 'svelte/server';
@@ -7,7 +8,7 @@ import { expect, test } from 'vitest';
 import type { User } from '$lib/auth/session';
 import Harness from '../../query-harness.svelte';
 import Page from './+page.svelte';
-import { type Cluster, clusterState, clustersKey } from './clusters';
+import { type Cluster, clusterQuiet, clusterState, clustersKey } from './clusters';
 import { connectionsPageKey } from './connections';
 import EnrollmentToken from './EnrollmentToken.svelte';
 import { oneLiner } from '$lib/clusters/install';
@@ -25,7 +26,16 @@ const enrolled: Cluster = {
 	...pending,
 	id: pending.id.replace('a1', 'a2'),
 	name: 'prod-us-east',
-	state: 'enrolled'
+	state: 'enrolled',
+	connection: 'reporting',
+	last_seen_at: '2026-12-08T09:59:30Z'
+};
+const stale: Cluster = {
+	...enrolled,
+	id: pending.id.replace('a1', 'a4'),
+	name: 'prod-ap-south',
+	connection: 'stale',
+	last_seen_at: '2026-12-08T09:40:00Z'
 };
 const revoked: Cluster = {
 	...pending,
@@ -48,7 +58,7 @@ const RULE_LINES = [
 function page(user: User): string {
 	const client = new QueryClient();
 	client.setQueryData(connectionsPageKey(), { items: [], page: { total: 0 } });
-	client.setQueryData(clustersKey, { items: [pending, enrolled, revoked] });
+	client.setQueryData(clustersKey, { items: [pending, enrolled, revoked, stale] });
 	const { body } = render(Harness, {
 		props: { client, page: Page as unknown as Component<{ data: unknown }>, data: { user } }
 	});
@@ -68,16 +78,42 @@ test('each cluster state has its own words, and a revoked cluster shows when', (
 	const words = [pending, enrolled, revoked].map((cluster) => clusterState(cluster, 'UTC'));
 	expect(words).toEqual([
 		'Waiting for its agent to enrol',
-		'Enrolled',
+		'Reporting',
 		'Revoked 8 Dec 2026, 10:00'
 	]);
+});
+
+test('an enrolled cluster reads its connection, and a quiet one since when', () => {
+	const at = (connection: Cluster['connection'], last_seen_at?: string) =>
+		clusterState({ ...enrolled, connection, last_seen_at }, 'UTC');
+	expect(at('reporting', '2026-12-08T09:59:30Z')).toBe('Reporting');
+	expect(at('stale', '2026-12-08T09:40:00Z')).toBe('Stale since 8 Dec 2026, 09:40');
+	expect(at('disconnected', '2026-12-08T08:00:00Z')).toBe('Disconnected since 8 Dec 2026, 08:00');
+	expect(at('disconnected')).toBe('Disconnected: no heartbeat yet');
+	expect(
+		[enrolled, stale, { ...stale, connection: 'disconnected' as const }].map(clusterQuiet)
+	).toEqual([false, true, true]);
+	expect([pending, revoked].map(clusterQuiet)).toEqual([false, false]);
+});
+
+test('a quiet cluster shows amber with a clock and its words, a reporting one neither', () => {
+	const html = page({ username: 'ada', role: 'auditor' });
+	const row = (name: string) => html.slice(html.indexOf(`aria-label="${name}"`)).split('</li>')[0];
+	const quiet = row(stale.name);
+	expect(quiet).toContain('text-amber');
+	expect(quiet).toMatch(/<svg[^>]*lucide-clock/);
+	expect(withoutTags(quiet)).toContain('Stale since 8 Dec 2026');
+	const current = row(enrolled.name);
+	expect(current).not.toContain('text-amber');
+	expect(current).not.toMatch(/lucide-clock/);
+	expect(withoutTags(current)).toContain('Reporting');
 });
 
 test('the list shows each cluster with its state, to every role', () => {
 	const body = withoutTags(page({ username: 'ada', role: 'auditor' }));
 	for (const [cluster, state] of [
 		[pending, 'Waiting for its agent to enrol'],
-		[enrolled, 'Enrolled'],
+		[enrolled, 'Reporting'],
 		[revoked, 'Revoked 8 Dec 2026']
 	] as const) {
 		expect(body).toContain(cluster.name);
@@ -92,9 +128,9 @@ test('analysts and auditors see no cluster control; an admin adds a cluster and 
 	const controls = buttons(page({ username: 'ada', role: 'admin' }));
 	expect(controls.filter((label) => /cluster/i.test(label))).toHaveLength(1);
 	// Pending and enrolled clusters can be revoked; a revoked one has no second revocation.
-	expect(controls.filter((label) => /revoke/i.test(label))).toHaveLength(2);
+	expect(controls.filter((label) => /revoke/i.test(label))).toHaveLength(3);
 	// Each cluster can get a new token, also after a revocation.
-	expect(controls.filter((label) => /token/i.test(label))).toHaveLength(3);
+	expect(controls.filter((label) => /token/i.test(label))).toHaveLength(4);
 });
 
 // Story 3.2: the token shows inside the agent install one-liner (lib/clusters/install.test.ts).

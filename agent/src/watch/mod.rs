@@ -1,12 +1,13 @@
 //! The agent's cluster reads (Story 3.2): reflectors on ReplicaSets and Jobs resolve owner chains,
 //! and a Pod watcher keeps the set of running containers. Only `list` and `watch` are used.
 
+mod relist;
 mod scope;
 
 use std::{collections::BTreeMap, sync::Arc};
 
 use agent_proto::v1::{Container, PodContainers};
-use futures::{StreamExt, TryStreamExt};
+use futures::StreamExt;
 use k8s_openapi::{
     api::{apps::v1::ReplicaSet, batch::v1::Job, core::v1::Pod},
     apimachinery::pkg::apis::meta::v1::{ObjectMeta, OwnerReference},
@@ -19,8 +20,9 @@ use kube::{
         watcher,
     },
 };
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch};
 
+pub use relist::Relist;
 use scope::api;
 pub use scope::namespace_from_env;
 
@@ -144,11 +146,13 @@ pub fn digest(image_id: &str) -> Option<String> {
 }
 
 /// Watches ReplicaSets and Jobs first, then Pods (in `namespace`, or all), and publishes the
-/// running set at each full list and each change. Runs for ever; the watchers retry with backoff.
+/// running set at each full list and each change; each request on `relists` lists the pods again.
+/// Runs for ever; the watchers retry with backoff.
 pub async fn run(
     client: kube::Client,
     namespace: Option<String>,
     running: watch::Sender<Option<Running>>,
+    relists: mpsc::Receiver<Relist>,
 ) {
     let namespace = namespace.as_deref();
     // The stores keep only the metadata that owner resolution reads, so a large cluster fits.
@@ -176,22 +180,7 @@ pub async fn run(
         return;
     }
     let owners = Owners::new(replica_sets, jobs);
-    let pods: Api<Pod> = api(client, namespace);
-    let mut events = watcher(pods, watcher::Config::default())
-        .default_backoff()
-        .boxed();
-    let mut listing = BTreeMap::new();
-    loop {
-        let event = match events.try_next().await {
-            Ok(Some(event)) => event,
-            Ok(None) => return,
-            Err(error) => {
-                tracing::warn!(%error, "the pod watcher failed; it lists again");
-                continue;
-            }
-        };
-        apply(&event, &owners, &mut listing, &running);
-    }
+    relist::pods(api(client, namespace), owners, running, relists).await;
 }
 
 /// One pod event: a full list is collected and published at its end; a change is published at once.
@@ -276,5 +265,7 @@ where
 mod change_tests;
 #[cfg(test)]
 mod list_tests;
+#[cfg(test)]
+mod relist_tests;
 #[cfg(test)]
 mod tests;

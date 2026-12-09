@@ -1,12 +1,12 @@
 //! The cursor pages of `listClusterContainers`: one cluster's open rows by namespace, pod and container,
-//! with its last heartbeat and its revocation time, and the page as the REST API answers it.
+//! with its last heartbeat and the time its rows read stale as of, and the page as the REST API answers it.
 
 use armoury_httpapi::models;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use sqlx::{FromRow, PgConnection};
 use uuid::Uuid;
 
-use super::super::{Error, Gateway, store};
+use super::super::{Config, Error, Gateway, store};
 
 /// One open row as `listClusterContainers` shows it.
 #[derive(Debug, FromRow)]
@@ -31,13 +31,14 @@ pub struct After {
     pub id: i64,
 }
 
-/// A page of one cluster's open rows, with its heartbeat and revocation times in Unix µs.
+/// A page of one cluster's open rows, with its heartbeat and stale-as-of times in Unix µs.
 #[derive(Debug)]
 pub struct Page {
     pub rows: Vec<Row>,
     pub next: Option<String>,
     pub last_heartbeat_us: Option<i64>,
-    pub revoked_us: Option<i64>,
+    /// The revocation of a revoked cluster, or the last heartbeat of a stale or disconnected one.
+    pub stale_as_of_us: Option<i64>,
 }
 
 fn timestamp(microseconds: i64) -> Result<jiff::Timestamp, Error> {
@@ -73,7 +74,7 @@ impl Page {
         cursor.next_cursor = self.next;
         let mut list = models::RunningContainerList::new(items, cursor);
         list.last_heartbeat_at = self.last_heartbeat_us.map(timestamp).transpose()?;
-        list.stale_as_of = self.revoked_us.map(timestamp).transpose()?;
+        list.stale_as_of = self.stale_as_of_us.map(timestamp).transpose()?;
         Ok(list)
     }
 }
@@ -106,7 +107,16 @@ impl Gateway {
             .execute(&mut *transaction)
             .await
             .map_err(|error| Some(error.into()))?;
-        let read = read(&mut transaction, cluster, namespace, after.as_ref(), limit).await;
+        let config = &self.config;
+        let read = read(
+            &mut transaction,
+            config,
+            cluster,
+            namespace,
+            after.as_ref(),
+            limit,
+        )
+        .await;
         transaction
             .commit()
             .await
@@ -117,6 +127,7 @@ impl Gateway {
 
 async fn read(
     sql: &mut PgConnection,
+    config: &Config,
     cluster: Uuid,
     namespace: Option<&str>,
     after: Option<&After>,
@@ -142,13 +153,6 @@ async fn read(
     .bind(i64::from(limit))
     .fetch_all(&mut *sql)
     .await?;
-    let last_heartbeat_us: Option<i64> = sqlx::query_scalar(
-        "SELECT floor(extract(epoch FROM last_heartbeat_at) * 1000000)::bigint \
-         FROM agentgw.heartbeats WHERE cluster_id = $1",
-    )
-    .bind(cluster)
-    .fetch_optional(sql)
-    .await?;
     let next = if rows.len() == limit as usize {
         rows.last().and_then(|row| {
             encode(&After {
@@ -164,8 +168,8 @@ async fn read(
     Ok(Some(Page {
         rows,
         next,
-        last_heartbeat_us,
-        revoked_us: found.revoked_us,
+        last_heartbeat_us: found.last_seen_us,
+        stale_as_of_us: found.stale_as_of_us(config),
     }))
 }
 

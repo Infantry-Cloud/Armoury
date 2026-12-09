@@ -1,5 +1,6 @@
 <!-- The cluster agents in Settings → Connections: the agent's rules and each cluster's state, to every role; an admin adds one, issues a new token (in the install one-liner) and revokes. -->
 <script lang="ts">
+	import Clock from '@lucide/svelte/icons/clock';
 	import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import AgentRules from '$lib/clusters/AgentRules.svelte';
 	import { agentAddressKey, loadAgentAddress } from '$lib/clusters/install';
@@ -12,6 +13,8 @@
 	import {
 		type Cluster,
 		type ClusterEnrollment,
+		CLUSTERS_REFRESH_MS,
+		clusterQuiet,
 		clusterState,
 		clustersKey,
 		createCluster,
@@ -25,7 +28,9 @@
 	const queryClient = useQueryClient();
 	const list = createQuery(() => ({
 		queryKey: clustersKey,
-		queryFn: () => loadClusters(globalThis.fetch)
+		queryFn: () => loadClusters(globalThis.fetch),
+		// The connection state follows the clock, so an open page reads it again at each heartbeat.
+		refetchInterval: CLUSTERS_REFRESH_MS
 	}));
 
 	// Only an admin sees a token, so only an admin needs the address of the one-liner.
@@ -139,7 +144,18 @@
 					<li class="flex flex-col gap-2" aria-label={cluster.name}>
 						<div class="flex flex-col gap-0.5">
 							<h4 class="text-17 font-semibold break-all">{cluster.name}</h4>
-							<p class="text-14 text-text-2">{clusterState(cluster)}</p>
+							<!-- A quiet agent reads amber with a clock, and its words say stale or disconnected (never colour alone). -->
+							<p
+								class={[
+									'inline-flex items-center gap-1.5 text-14',
+									clusterQuiet(cluster) ? 'text-amber' : 'text-text-2'
+								]}
+							>
+								{#if clusterQuiet(cluster)}
+									<Clock class="size-3.5 shrink-0" aria-hidden="true" />
+								{/if}
+								{clusterState(cluster)}
+							</p>
 						</div>
 						{#if admin}
 							{#if confirming === cluster.id}

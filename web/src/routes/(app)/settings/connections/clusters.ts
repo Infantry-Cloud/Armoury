@@ -2,7 +2,14 @@
 import createClient from 'openapi-fetch';
 import type { components, paths } from '$lib/api/schema';
 import { apiError } from '$lib/envelope';
-import { CLUSTER_STATES, revokedAt } from '$lib/messages/catalogue';
+import {
+	CLUSTER_STATES,
+	disconnectedSince,
+	noHeartbeatYet,
+	reporting,
+	revokedAt,
+	staleSince
+} from '$lib/messages/catalogue';
 
 type Schemas = components['schemas'];
 export type Cluster = Schemas['Cluster'];
@@ -12,6 +19,9 @@ export type ClusterEnrollment = Schemas['ClusterEnrollment'];
 const LIST = '/api/v1/clusters';
 const ENROLLMENTS = '/api/v1/clusters/{id}/enrollments';
 const REVOCATIONS = '/api/v1/clusters/{id}/revocations';
+
+/** The agent heartbeat interval: the list is read again this often while the page is open. */
+export const CLUSTERS_REFRESH_MS = 30_000;
 
 /** The cluster list; it has no pages (ten clusters at most at the scale anchor). */
 export const clustersKey = ['clusters'] as const;
@@ -57,10 +67,24 @@ export const shownTime = (iso: string, timeZone?: string): string =>
 		new Date(iso)
 	);
 
-/** A cluster's state in words; a revoked cluster with its revocation time. */
+/** True for an enrolled cluster whose agent is stale or disconnected: its row shows amber with a clock. */
+export const clusterQuiet = (cluster: Cluster): boolean =>
+	cluster.connection === 'stale' || cluster.connection === 'disconnected';
+
+/** A cluster's state in words: a revoked cluster with its revocation time, an enrolled one by its connection. */
 export function clusterState(cluster: Cluster, timeZone?: string): string {
 	if (cluster.state === 'revoked' && cluster.revoked_at) {
 		return revokedAt(shownTime(cluster.revoked_at, timeZone));
 	}
-	return CLUSTER_STATES[cluster.state];
+	const seen = cluster.last_seen_at && shownTime(cluster.last_seen_at, timeZone);
+	switch (cluster.connection) {
+		case 'reporting':
+			return reporting;
+		case 'stale':
+			return seen ? staleSince(seen) : noHeartbeatYet;
+		case 'disconnected':
+			return seen ? disconnectedSince(seen) : noHeartbeatYet;
+		default:
+			return CLUSTER_STATES[cluster.state];
+	}
 }

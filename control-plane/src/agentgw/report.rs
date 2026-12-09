@@ -1,7 +1,13 @@
 //! The report stream (Story 3.2): `AgentReports.Report` over gRPC on the agent port. The cluster comes
 //! from the connection's client certificate; each write checks again that it is still admitted.
+//! Story 3.3: the newest stream of a cluster serves, snapshots store two at a time, and a shutdown
+//! ends each stream as `UNAVAILABLE`.
 
-use std::time::Duration;
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex, PoisonError},
+    time::Duration,
+};
 
 use agent_proto::{
     port::REPORT_LIMIT,
@@ -11,12 +17,14 @@ use agent_proto::{
         report::Kind,
     },
 };
+use tokio::sync::watch;
 use tonic::{Request, Response, Status, Streaming};
 use uuid::Uuid;
 
 use super::{
     Error, Gateway,
     enrol::Peer,
+    listener::stopped,
     running::{self, Scope, Sighting},
     store,
 };
@@ -25,13 +33,66 @@ use super::{
 const SILENCE_LIMIT: Duration = Duration::from_secs(90);
 
 /// The tonic service of the agent port; `listener` routes `/armoury.agent.v1.AgentReports/*` here.
-pub fn service(gateway: Gateway) -> AgentReportsServer<Reports> {
-    AgentReportsServer::new(Reports { gateway }).max_decoding_message_size(REPORT_LIMIT)
+/// `stopping` turns true at shutdown.
+pub fn service(gateway: Gateway, stopping: watch::Receiver<bool>) -> AgentReportsServer<Reports> {
+    AgentReportsServer::new(Reports { gateway, stopping }).max_decoding_message_size(REPORT_LIMIT)
 }
 
 #[derive(Debug)]
 pub struct Reports {
     gateway: Gateway,
+    stopping: watch::Receiver<bool>,
+}
+
+/// The newest report stream of each cluster; an older one ends at its next message.
+#[derive(Clone, Debug, Default)]
+pub struct Streams(Arc<Mutex<Registry>>);
+
+#[derive(Debug, Default)]
+struct Registry {
+    opened: u64,
+    newest: HashMap<Uuid, u64>,
+}
+
+/// One stream's place in `Streams`; dropping it forgets the stream if it is still the newest.
+struct Ticket {
+    streams: Streams,
+    cluster: Uuid,
+    id: u64,
+}
+
+impl Streams {
+    fn registry(&self) -> std::sync::MutexGuard<'_, Registry> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Makes a new stream of `cluster` the newest.
+    fn open(&self, cluster: Uuid) -> Ticket {
+        let mut registry = self.registry();
+        registry.opened += 1;
+        let id = registry.opened;
+        registry.newest.insert(cluster, id);
+        Ticket {
+            streams: self.clone(),
+            cluster,
+            id,
+        }
+    }
+}
+
+impl Ticket {
+    fn newest(&self) -> bool {
+        self.streams.registry().newest.get(&self.cluster) == Some(&self.id)
+    }
+}
+
+impl Drop for Ticket {
+    fn drop(&mut self) {
+        let mut registry = self.streams.registry();
+        if registry.newest.get(&self.cluster) == Some(&self.id) {
+            registry.newest.remove(&self.cluster);
+        }
+    }
 }
 
 /// The certificate of the stream: its cluster and generation.
@@ -53,6 +114,12 @@ enum Write {
 fn internal(cluster: Uuid, error: &Error) -> Status {
     tracing::error!(%error, cluster_id = %cluster, "an agent report failed");
     Status::internal("the report was not stored")
+}
+
+/// An older stream of a cluster ends when a newer one opens; two agents with one identity show here.
+fn replaced(cluster: Uuid) -> Status {
+    tracing::warn!(cluster_id = %cluster, "a newer report stream of this cluster replaced an older one");
+    Status::aborted("a newer report stream of this cluster replaced this one")
 }
 
 const REFUSED: &str = "the certificate is revoked or of an earlier generation";
@@ -86,10 +153,17 @@ impl AgentReports for Reports {
             return Err(Status::permission_denied(REFUSED));
         }
         drop(sql);
+        let ticket = self.gateway.streams.open(cluster);
+        let mut stopping = self.stopping.clone();
         let mut stream = request.into_inner();
         let mut snapshot_seen = false;
         loop {
-            let next = tokio::time::timeout(SILENCE_LIMIT, stream.message()).await;
+            let next = tokio::select! {
+                () = stopped(&mut stopping) => {
+                    return Err(Status::unavailable("the control plane is shutting down"));
+                }
+                next = tokio::time::timeout(SILENCE_LIMIT, stream.message()) => next,
+            };
             let report = match next {
                 Ok(Ok(Some(report))) => report,
                 Ok(Ok(None)) => break,
@@ -99,6 +173,9 @@ impl AgentReports for Reports {
                 }
                 Err(_) => return Err(Status::deadline_exceeded("no report or heartbeat in 90 s")),
             };
+            if !ticket.newest() {
+                return Err(replaced(cluster));
+            }
             // The protocol (`agent.proto`): a delta changes the snapshot that opened its stream.
             match report.kind {
                 Some(Kind::Snapshot(_)) => snapshot_seen = true,
@@ -107,7 +184,7 @@ impl AgentReports for Reports {
                 }
                 _ => {}
             }
-            self.gateway.store(caller, report).await?;
+            self.gateway.store(caller, &ticket, report).await?;
         }
         Ok(Response::new(ReportReceipt::default()))
     }
@@ -140,12 +217,22 @@ fn validated(kind: Kind) -> Result<Write, running::Invalid> {
 
 impl Gateway {
     /// Stores one report in its own transaction, after the cluster row lock shows it still admitted.
-    async fn store(&self, caller: Caller, report: Report) -> Result<(), Status> {
+    async fn store(&self, caller: Caller, ticket: &Ticket, report: Report) -> Result<(), Status> {
         let Some(kind) = report.kind else {
             return Err(Status::invalid_argument("a report without a kind"));
         };
         let write = validated(kind).map_err(|error| Status::invalid_argument(error.0))?;
         let internal = |error: Error| internal(caller.cluster, &error);
+        // A snapshot waits for a slot before it takes a pool connection, so reconnects never hold them all.
+        let _slot = match &write {
+            Write::Rows { pods: None, .. } => Some(
+                self.snapshots
+                    .acquire()
+                    .await
+                    .map_err(|_| Status::unavailable("the control plane is shutting down"))?,
+            ),
+            _ => None,
+        };
         let mut transaction = self
             .pool
             .begin()
@@ -158,6 +245,10 @@ impl Gateway {
         if !current.is_some_and(|row| row.admits(caller.generation)) {
             tracing::info!(cluster_id = %caller.cluster, "a report stream of a refused certificate ended");
             return Err(Status::permission_denied(REFUSED));
+        }
+        // Checked again under the lock: a newer stream may have opened while this write waited.
+        if !ticket.newest() {
+            return Err(replaced(caller.cluster));
         }
         let written = match &write {
             Write::Rows { seen, pods } => {

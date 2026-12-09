@@ -1,4 +1,5 @@
 //! Story 3.2 helpers: the agent's report stream, as gRPC over HTTP/2 on the agent port.
+//! Story 3.3: a longer wait for a stream's end, and a control plane stopped by SIGTERM.
 
 use std::{
     convert::Infallible,
@@ -21,7 +22,7 @@ use tokio::{
 use tokio_rustls::TlsConnector;
 
 use super::{
-    TestResult,
+    Server, TestResult,
     agent_identity::AgentKey,
     agent_port::{AgentPort, Trust},
     running::encode_report,
@@ -35,8 +36,8 @@ pub const WITHIN: Duration = Duration::from_secs(30);
 /// How a report stream ended.
 #[derive(Debug)]
 pub enum Ended {
-    /// The gRPC status: 0 is OK, 3 INVALID_ARGUMENT, 7 PERMISSION_DENIED, 9 FAILED_PRECONDITION,
-    /// 16 UNAUTHENTICATED.
+    /// The gRPC status: 0 is OK, 3 INVALID_ARGUMENT, 4 DEADLINE_EXCEEDED, 7 PERMISSION_DENIED,
+    /// 9 FAILED_PRECONDITION, 10 ABORTED, 14 UNAVAILABLE, 16 UNAUTHENTICATED.
     Status { code: u32, message: String },
     /// No gRPC status: the handshake failed, or the connection ended first.
     Closed(String),
@@ -86,18 +87,52 @@ impl Reports {
 
     /// Waits for the server to end the stream while the agent's side stays open.
     pub async fn ended(self) -> TestResult<Ended> {
+        self.ended_within(WITHIN).await
+    }
+
+    /// As `ended`, for a server limit longer than `WITHIN`.
+    pub async fn ended_within(self, limit: Duration) -> TestResult<Ended> {
         let Self { frames, ended } = self;
-        let answer = wait(ended).await;
+        let answer = wait_for(ended, limit).await;
         drop(frames);
         answer
     }
 }
 
 async fn wait(ended: oneshot::Receiver<Ended>) -> TestResult<Ended> {
-    match tokio::time::timeout(WITHIN, ended).await {
+    wait_for(ended, WITHIN).await
+}
+
+async fn wait_for(ended: oneshot::Receiver<Ended>, limit: Duration) -> TestResult<Ended> {
+    match tokio::time::timeout(limit, ended).await {
         Ok(Ok(answer)) => Ok(answer),
         Ok(Err(_)) => Err("the stream thread stopped without an answer".into()),
-        Err(_) => Err(format!("the report stream did not end within {WITHIN:?}").into()),
+        Err(_) => Err(format!("the report stream did not end within {limit:?}").into()),
+    }
+}
+
+impl Server {
+    /// Sends SIGTERM, as Kubernetes does when it stops the Pod.
+    pub fn terminate(&self) -> TestResult {
+        let status = std::process::Command::new("kill")
+            .args(["-TERM", &self.child.id().to_string()])
+            .status()?;
+        if !status.success() {
+            return Err(format!("kill -TERM answered {status}").into());
+        }
+        Ok(())
+    }
+
+    /// True when the process exits within `limit`.
+    pub fn exits_within(&mut self, limit: Duration) -> TestResult<bool> {
+        let started = std::time::Instant::now();
+        while started.elapsed() < limit {
+            if self.child.try_wait()?.is_some() {
+                return Ok(true);
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        Ok(false)
     }
 }
 

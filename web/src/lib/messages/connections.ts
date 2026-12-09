@@ -103,6 +103,12 @@ export const CLUSTER_STATES: Record<Schemas['ClusterState'], string> = {
 /** A revoked cluster's state with its revocation time. */
 export const revokedAt = (when: string): string => `Revoked ${when}`;
 
+/** An enrolled cluster's connection (Story 3.3): its last heartbeat is recent, or since when it is quiet. */
+export const reporting = 'Reporting';
+export const staleSince = (when: string): string => `Stale since ${when}`;
+export const disconnectedSince = (when: string): string => `Disconnected since ${when}`;
+export const noHeartbeatYet = 'Disconnected: no heartbeat yet';
+
 /** Over the token: the cluster that it enrols. */
 export const tokenFor = (cluster: string): string => `Enrolment token for ${cluster}`;
 

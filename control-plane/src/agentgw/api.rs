@@ -15,7 +15,7 @@ use http::Method;
 use uuid::Uuid;
 
 use super::{
-    Error, Gateway,
+    Config, Connection, Error, Gateway,
     running::Page,
     store::{self, Cluster},
     token::Token,
@@ -40,7 +40,8 @@ fn timestamp(microseconds: i64) -> Result<jiff::Timestamp, Error> {
     jiff::Timestamp::from_microsecond(microseconds).map_err(|_| Error::Validity)
 }
 
-fn model(cluster: &Cluster) -> Result<models::Cluster, Error> {
+/// The cluster as the API shows it, with its connection derived under `config`'s thresholds.
+fn model(cluster: &Cluster, config: &Config) -> Result<models::Cluster, Error> {
     let state = match cluster.state.as_str() {
         "enrolled" => models::ClusterState::Enrolled,
         "revoked" => models::ClusterState::Revoked,
@@ -49,6 +50,14 @@ fn model(cluster: &Cluster) -> Result<models::Cluster, Error> {
     let created_at = timestamp(cluster.created_us)?;
     let mut shown = models::Cluster::new(cluster.id, cluster.name.clone(), state, created_at);
     shown.revoked_at = cluster.revoked_us.map(timestamp).transpose()?;
+    shown.connection = cluster
+        .connection(config)
+        .map(|connection| match connection {
+            Connection::Reporting => models::ConnectionState::Reporting,
+            Connection::Stale => models::ConnectionState::Stale,
+            Connection::Disconnected => models::ConnectionState::Disconnected,
+        });
+    shown.last_seen_at = cluster.last_seen_us.map(timestamp).transpose()?;
     Ok(shown)
 }
 
@@ -64,7 +73,11 @@ fn cluster_name(name: &str) -> Option<&str> {
 impl Gateway {
     async fn list(&self) -> Result<Vec<models::Cluster>, Error> {
         let mut sql = self.pool.acquire().await?;
-        store::list(&mut sql).await?.iter().map(model).collect()
+        let clusters = store::list(&mut sql).await?;
+        clusters
+            .iter()
+            .map(|cluster| model(cluster, &self.config))
+            .collect()
     }
 
     /// A pending cluster and its first token; `None` when the name is in use.
@@ -85,7 +98,7 @@ impl Gateway {
         transaction.commit().await?;
         let text = token.text(authority.fingerprint());
         Ok(Some(models::ClusterEnrollment::new(
-            model(&cluster)?,
+            model(&cluster, &self.config)?,
             text,
             timestamp(expires)?,
         )))
@@ -109,7 +122,7 @@ impl Gateway {
         transaction.commit().await?;
         let text = token.text(authority.fingerprint());
         Ok(Some(models::ClusterEnrollment::new(
-            model(&cluster)?,
+            model(&cluster, &self.config)?,
             text,
             timestamp(expires)?,
         )))
@@ -129,7 +142,7 @@ impl Gateway {
             store::revoke(&mut transaction, &cluster, actor).await?
         };
         transaction.commit().await?;
-        model(&revoked).map(Some)
+        model(&revoked, &self.config).map(Some)
     }
 }
 

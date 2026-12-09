@@ -18,7 +18,7 @@ use tokio_rustls::{TlsAcceptor, server::TlsStream};
 
 use super::{
     FIRST_RETRY, run,
-    tests::{pod, set},
+    tests::{answered, pod, set},
 };
 use crate::identity::Identity;
 
@@ -26,8 +26,8 @@ type TestResult<T = ()> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 /// Long enough for a loaded runner.
 const WITHIN: Duration = Duration::from_secs(10);
-/// The reporter reconnects at once after a renewal: sooner than its first retry after a failure.
-const AT_ONCE: Duration = Duration::from_secs(3);
+/// The reporter reconnects at once after a renewal: sooner than the shortest jittered first retry.
+const AT_ONCE: Duration = Duration::from_secs(2);
 
 /// A test CA, which signs the agent port's certificate and each agent certificate.
 struct Ca {
@@ -109,7 +109,7 @@ async fn a_renewed_identity_opens_a_new_stream_with_its_certificate() -> TestRes
     let (first, renewed) = (ca.identity("agent-1")?, ca.identity("agent-2")?);
     let (identity_sender, identity) = watch::channel(Some(first.clone()));
     let (_running_sender, running) = watch::channel(set(&[pod("a", "web:1")]));
-    let reporter = tokio::spawn(run(address, identity, running));
+    let reporter = tokio::spawn(run(address, identity, running, answered()));
 
     let (presented, mut open) = next_stream(&listener, &acceptor, WITHIN).await?;
     assert!(presented == first.certificate_der, "the first stream");
@@ -120,7 +120,7 @@ async fn a_renewed_identity_opens_a_new_stream_with_its_certificate() -> TestRes
         "the control: the first connection is open before the renewal"
     );
     identity_sender.send_replace(Some(renewed.clone()));
-    assert!(AT_ONCE < FIRST_RETRY);
+    assert!(AT_ONCE < FIRST_RETRY / 2);
     let (presented, _reopened) = next_stream(&listener, &acceptor, AT_ONCE).await?;
     assert!(
         presented == renewed.certificate_der,
