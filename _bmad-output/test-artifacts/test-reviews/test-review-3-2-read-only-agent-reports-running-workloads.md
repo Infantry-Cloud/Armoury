@@ -16,11 +16,11 @@ inputDocuments:
 
 # Test Quality Review: Story 3.2 (read-only agent reports running workloads)
 
-**Quality Score**: 76/100 (C - Acceptable)
-**Raw Deduction Score**: 76/100
-**Score Cap**: 79 (highest severity HIGH); min(76, 79) = 76
-**Review Date**: 2026-12-09
-**Review Scope**: directory (the 35 test and test-support files that the story range `bebd479d..cb9d92d5` adds or changes)
+**Quality Score**: 83/100 (B - Good)
+**Raw Deduction Score**: 83/100
+**Score Cap**: 89 (highest severity MEDIUM); min(83, 89) = 83
+**Review Date**: 2026-12-09 (second run; the first run gave 76/100, C, Request Changes)
+**Review Scope**: directory (the story's test files); the second run checked the fix change `nymvntnl` (`19b19fa0`) against each finding of the first run
 **Reviewer**: TEA Agent (unattended loop run)
 
 ---
@@ -30,64 +30,66 @@ Coverage mapping and coverage gates are out of scope here. Use `trace` for cover
 
 ## Executive Summary
 
-**Overall Assessment**: Acceptable
+**Overall Assessment**: Good
 
-**Recommendation**: Request Changes
-**Verdict Rule**: Critical = 0 and High > 0 => Request Changes (1 High).
+**Recommendation**: Approve with Comments
+**Verdict Rule**: No Critical or High, effective score >= 70, and findings remain => Approve with Comments.
 
 **Context Basis**: pr_diff
 **Execution Mode**: subagent
 
-The story's tests are strong at the security rules. Every rule of the spec's Always list has a test that fails under its direct mutation. Each test that the `## AC-to-test` table names exists, the test runner reaches it, and it exercises its AC.
+The second run found all 20 findings of the first run fixed in `nymvntnl`: the eight at medium or above and the twelve low ones. The change holds test code only, plus one product line (`report::session` reads `HEARTBEAT`).
 
-Eight findings are open at medium or above. Six of them are AC rules that survive a one-line product change; four of the six were proven by a mutation run in a copy of the repository (see "Mutation runs"). The other two are timing defects in the Playwright specs. Each fix is a small change in an existing test, except the renewal test (finding 4).
+This run did not rely on the record of Build. It ran 21 product mutations in a copy of the repository; each one fails a test of the story (see "Mutation runs"). It also ran `mise run ci:e2e` on the workstation. That run is the first run of `web/e2e/agent.spec.ts` in any environment, and the test passed.
+
+Only structure and naming rows stay open (M2, M3, M4, L1, L6). They do not change whether a test can fail, so the team verdict counts them as low.
 
 ### Key Strengths
 
-- Refusals are enclosed by controls: a valid stream before, the current certificate after, and a row count after every refused stream (`agent_report_refusals.rs:91-146`).
-- The handler's own statuses are exact: `PERMISSION_DENIED` on an open stream of an earlier generation and of a revoked cluster, `UNAUTHENTICATED` over HTTP/1.1.
-- Cluster isolation is tested on writes, on removals (a delta names the other cluster's pod UID), on reads and on heartbeats.
-- The RBAC test is an allow-list: the flattened rule set of each binding of the agent's ServiceAccount is compared for equality, in both scopes.
-- The identity Secret tests record what the mocked API server saw (method, path, content type, whole body), so a create or a replace fails.
-- Agent timing tests run on paused tokio time with exact instants; the heartbeat test of the control plane reads the database clock on both sides.
+- Each AC rule that the first run found unprotected now has a test that fails under its direct mutation (21 of 21 mutations fail a test).
+- The renewal test reads the client certificate of each connection at an in-process TLS acceptor. It fails for no reconnect, a late reconnect, a reconnect with the old certificate and an old connection that stays open.
+- The protocol test is an allow-list of the whole package `armoury.agent.v1`: its one service, its one method, each message, each field and each enum.
+- The RBAC test compares the bound rules for equality with no values and with the values of the one-liner, in both scopes.
+- The "Copied" check runs on a paused page clock: 1,999 ms keeps "Copied", one more millisecond gives "Copy".
+- The inventory test separates a digest change from an image change, and reports an unresolved container two times.
 
 ### Key Weaknesses
 
-- [H2] `web/e2e/connections.spec.ts:96`: the 2 s life of "Copied" is measured in real time and accepted from 1.5 s to 3.0 s.
-- [M3] `control-plane/tests/agent_reports.rs:34`: one 228-line test asserts eight subjects.
-- [M3] `control-plane/tests/agent_report_refusals.rs:60`: one test covers five refusal behaviours.
-- [M3] `web/e2e/connections.spec.ts:82`: the story adds four subjects to a test of two earlier stories.
-- [M1] `web/e2e/connections.spec.ts:87`: a one-shot read of the command with no readiness signal for the instance call.
+- [M3] `control-plane/tests/agent_reports.rs:34`: one test of about 240 lines asserts eight subjects (the table rights are a new one).
+- [M3] `control-plane/tests/agent_report_refusals.rs:55`: one test covers five refusal behaviours.
+- [M3] `control-plane/tests/agent_report_refusals.rs:200`: the revocation test also asserts the 404 of an unknown cluster.
+- [M3] `web/e2e/connections.spec.ts:84`: the story adds five subjects to a test of two earlier stories.
+- [M4] `mise-tasks/check/chart-agent-rbac.test.mjs:69`: six tests without a `describe` group.
 
 ### Advisory Observations
 
-- `web/e2e/home.spec.ts:165` stubs the posture but not the findings call, so the new test reads the deployment's real findings.
-- `web/e2e/agent.spec.ts` signs in at line 39 but opens its `try` at line 70; the revoke and the sign-out in `finally` are not guarded.
-- `a_bad_page_of_running_containers_is_refused` enrols an agent that it does not need; `create_cluster` is sufficient.
-- The trust sentence is copied into five test files, and the gRPC status codes are named in two files and bare in `blackbox/agent_stream.rs:57`.
-- `agent/src/report/channel/tests.rs:58` frees a port and then expects a refusal, while other tests of the same program bind port 0.
-- `install.test.ts:63` finds the scroll block with a structural regex. The worker reported it as L1; it is not a DOM locator, so it has no deduction.
+- `agent/src/report/renewal_tests.rs:131`: the message "the first connection stays open" states the failure. The other messages of the test state the expected result.
+- `agent/src/report/renewal_tests.rs:124`: the reconnect has 3 s of real time, which must stay below the 5 s first retry. A runner without CPU time for 3 s fails the test with no defect.
+- `control-plane/tests/agent_heartbeats.rs:71`: `assert!(later > first)` repeats the filter of the poll before it.
+- `control-plane/tests/agent_report_refusals.rs:242`: the valid 5 MiB report now stores one row. No served test stores a report of many rows; DW-122 holds the 30 s observation.
+- `control-plane/tests/agent_report_refusals.rs:259` enrols an agent that it does not need; `create_cluster` is sufficient.
+- `web/e2e/agent.spec.ts:52-59` repeats the sign-in and the cookie parse of five other specs.
 
 ### Summary
 
-No test is disabled, focused, tautological or without an assertion. No mock is asserted against itself. The registry found 1 HIGH, 10 MEDIUM and 4 LOW rows. The AC audit found 6 surviving mutations at medium and 2 timing defects at medium (one is the registry HIGH), plus 12 low findings. The team verdict is `changes-requested`.
+No test is disabled, focused, tautological or without an assertion. No mock is asserted against itself. The registry found 0 HIGH, 9 MEDIUM and 4 LOW rows (first run: 1 HIGH, 10 MEDIUM, 4 LOW). The registry HIGH row (H2) and the M1 row are closed. The team verdict is `passed`: no high or medium finding is open.
 
 ## Quality Criteria Assessment
 
 | Criterion | Status | Violations | Notes |
 | --- | --- | --- | --- |
-| Disabled or focused tests (C1, C2) | PASS | 0 | `requireDisposableNamespace` throws, it does not skip |
-| Explicit assertions (C3, C4, C6, H10, M6) | PASS | 0 | every async call in the story hunks is awaited |
-| Mock asserted against itself (C5) | PASS | 0 | every mock has a call into the code under test before the assertion |
-| Hard waits (H1) | PASS | 0 | bounded condition polls only in the story hunks |
-| Wall-clock fixture (H2) | FAIL | 1 | `connections.spec.ts:96` |
+| Disabled or focused tests (C1, C2) | PASS | 0 | `agent.spec.ts` is left out of `mise run e2e` with a true reason; `ci:e2e` runs it |
+| Explicit assertions (C3, C4, C6, H10, M6) | PASS | 0 | each spawned task is joined or aborted |
+| Mock asserted against itself (C5) | PASS | 0 | each test double is read by the code under test first |
+| Hard waits (H1) | PASS | 0 | the one `sleep` is the 250 ms interval of a bounded condition poll |
+| Wall-clock fixture (H2) | PASS | 0 | fixed: `connections.spec.ts:100-108` uses the paused page clock |
 | Conditional assertions (H3) | PASS | 0 | loops run over fixed tables |
-| Shared state (H4) | PASS | 0 | each served test has its own database, server and folder |
-| File size (H5) | PASS | 0 | largest file 433 lines |
-| Network-first (M1) | WARN | 1 | `connections.spec.ts:87` |
-| Repeated payload (M2) | WARN | 1 | `clusters.test.ts:131` |
-| Test checks unrelated things (M3) | WARN | 4 | see Recommendations |
-| No describe grouping (M4) | WARN | 4 | two new files, two files that the story extends |
+| Shared state (H4) | PASS | 0 | each served test has its own database, server and port |
+| File size (H5) | PASS | 0 | largest file 277 lines |
+| Network-first (M1) | PASS | 0 | fixed: `toContainText(filled)` waits for the address before the one read |
+| Repeated payload (M2) | WARN | 1 | `clusters.test.ts:131` (unchanged file) |
+| Test checks unrelated things (M3) | WARN | 4 | see Key Weaknesses |
+| No describe grouping (M4) | WARN | 4 | `chart-agent-rbac.test.mjs:69` and three unchanged files |
 | Fragile selector (L1) | WARN | 2 | `page.locator('code')` in two e2e specs |
 | Unexplained values (L6) | WARN | 2 | cursor and limit probes |
 | BDD naming (L5), assertion style (L7) | PASS | 0 | established 8 of 8 sampled |
@@ -95,15 +97,17 @@ No test is disabled, focused, tautological or without an assertion. No mock is a
 | Playwright Utils (M9, L9), Pact.js Utils (M10) | n/a | 0 | the flag is on, the package is not installed: run `framework` if the utilities are wanted |
 | Mobile and Pact rows (C7, H6-H9, M8, L4, L8) | PASS (n/a) | 0 | no Maestro flow, no Pact file |
 
-Convention baseline: 153 test files outside the review set, 40 scanned, 8 read (`control-plane/tests/{agent_enrollment,enumeration_failures,evidence_ledger,feed_kinds,health_storage,migrate,onboarding_runs,readiness_store}.rs`).
+Convention baseline: 174 test files outside the review set, 40 scanned, 8 read (`control-plane/tests/{agent_enrollment,enumeration_failures,evidence_ledger,feed_kinds,health_storage,migrate,onboarding_runs,readiness_store}.rs`).
+
+The four workers scored the 13 test files that `nymvntnl` changed (5 MEDIUM, 3 LOW after the removal of one duplicate M4). The rows of the files that the change did not touch come from the first run (4 MEDIUM, 1 LOW): M4 at `install.test.ts:24`, `home.spec.ts:165` and `clusters.test.ts:118`, M2 at `clusters.test.ts:131`, L1 at `home.spec.ts:214`.
 
 ## Quality Score Breakdown
 
 ```text
 Starting Score:          100
 Critical Violations:     -0 × 10 = -0
-High Violations:         -1 × 5 = -5
-Medium Violations:       -10 × 2 = -20
+High Violations:         -0 × 5 = -0
+Medium Violations:       -9 × 2 = -18
 Low Violations:          -4 × 1 = -4
 
 Bonus Points:
@@ -116,148 +120,111 @@ Bonus Points:
                          --------
 Total Bonus:             +5
 
-Raw Deduction Score:     76/100
-Score Cap:               79
-Effective Score:         76/100
-Grade:                   C
+Raw Deduction Score:     83/100
+Score Cap:               89
+Effective Score:         83/100
+Grade:                   B
 ```
 
-Dimension scores of the workers (information only): determinism 90, isolation 80, maintainability 55, performance 95.
+Dimension scores of the workers on the 13 changed files (information only): determinism 100, isolation 95, maintainability 69, performance 100.
 
 ## Critical Issues (Must Fix)
 
-No registry CRITICAL row fired. The findings below are the ones that the team verdict counts at medium or above. Finding 7 is the registry HIGH row.
+None open. No registry CRITICAL or HIGH row fired. The first run's eight findings at medium or above are fixed (see "Fixed since the first run").
 
-### 1. A digest-only change of a container has no test (AC 2, AC 3; matrix "Pod change")
+## Fixed since the first run
 
-**Location**: `control-plane/tests/agent_reports.rs:175`
-**Problem**: The one changed pod of the delta changes the image reference and the digest of `app` together. So each comparison in `running.rs:140` hides the other. A moved tag that runs on a new digest is the main datum of the story.
-**Surviving mutation** (by reading the SQL): delete `AND i.digest IS NOT DISTINCT FROM c.digest` in `running.rs:140`. The old row stays open, `ON CONFLICT DO NOTHING` drops the new sighting, and the inventory shows a digest that does not run.
-**Fix**: In `changed`, keep the `app` image `registry.example/shop/web:1.4` and change only its digest to `rolled`. Give `proxy` a new image with its old digest. Update `after_delta`.
+Checked in `nymvntnl` (`test(story-3.2): address test review findings`, `19b19fa0`). "Fails now" names a mutation that this run made in a copy of the repository.
 
-### 2. No unresolved container is reported two times (AC 2; matrix "Snapshot again")
+| First-run finding | Fix seen in the code | Can the test fail now? |
+| --- | --- | --- |
+| 1. A digest-only change has no test (`agent_reports.rs:175`) | The delta keeps the image of `app` on a new digest and gives `proxy` a new image on its old digest; `uid-web` is `(2, 2)` after it (`agent_reports.rs:170-214`) | Yes. Without the digest comparison, and without the image comparison, "the inventory after the delta" does not arrive in 30 s |
+| 2. No unresolved container is reported two times (`agent_reports.rs:73`) | The `shell` container of `debug_pod` is unresolved and is in both snapshots (`:66-74`, `:230-253`) | Yes. `i.digest = c.digest` gives `uid-debug` `(1, 1)` in place of `(1, 0)` (`:243`) |
+| 3. No change inside a listed pod in the agent (`change_tests.rs:58`) | After `Apply(b)`, the test applies `b` on a new digest and then with a second container, and compares the published containers with their digests (`:105-129`) | Yes. `set.contains_key(&uid) == found.is_some()` fails at `:113` |
+| 4. No test shows that a renewed identity opens a new stream (`report/tests.rs:112`) | New `report/renewal_tests.rs`: `run` against an in-process TLS acceptor that reads the client certificate of each connection | Yes. `Ended::Renewed => return`, a 5 s wait before the reconnect, the first identity used again and a leaked first channel each fail it |
+| 5. The protocol test reads only the `Report` call (`report_fields.rs:36`) | Exactly the service `AgentReports` with the method `Report`; the exact set of messages and fields of `armoury.agent.v1`; the enum list; the banned words over all of them and over the enum values (`:33-42`, `:82-131`) | Yes. `packages` on `RenewRequest`, a second `rpc`, an enum value with "SCAN", a new unused message and a streamed receipt each fail it |
+| 6. The exact-rule checks never render the one-liner's values (`chart-agent-rbac.test.mjs:122`) | The scope checks and the Secret check run with no values and with the one-liner values from `agent-install.json`; the on-screen check renders the one-liner values (`:12-17`, `:69-88`, `:105-125`, `:134-146`) | Yes. A Role with `get`, `list`, `delete` on Secrets under the token condition fails three tests |
+| 7. [H2] The 2 s of "Copied" is measured in real time (`connections.spec.ts:96`) | `page.clock.install()` before the page loads, `pauseAt` before the click, `runFor(1_999)` keeps "Copied", `runFor(1)` gives "Copy" (`:56`, `:98-108`) | Yes, by construction: with the clock paused, a reset at any time other than 2,000 ms fails one of the two checks. Build's run with `SHOWN_MS = 1_600` failed it against dev. This run: 3 of 3 passes against dev, 1 pass in `ci:e2e` |
+| 8. The agent's own row is asserted on an answer that did not wait for it (`agent.spec.ts:157`) | One poll waits for the control-plane row, the heartbeat and the agent's own row (`:121-142`) | The spec passed in `mise run ci:e2e` on the workstation (7.3 s): its first run in any environment |
 
-**Location**: `control-plane/tests/agent_reports.rs:73`
-**Problem**: "Present rows keep `first_seen_at`" is asserted only for a container with a digest. The comparison of two `NULL` digests is never exercised.
-**Surviving mutation** (by reading the SQL): `IS NOT DISTINCT FROM` becomes `=` in `running.rs:140`. Each snapshot then ends and opens every unresolved row again.
-**Fix**: Make the `shell` container of `debug_pod` unresolved (`None`) and update the expected lines. The assertions at lines 241-251 then fail under the mutation. As an alternative, add an unresolved container to `kept` in `agent_report_validity.rs:37`: the table dump comparison then fails.
-
-### 3. A change inside a listed pod has no test in the agent (AC 2; matrix "Pod change")
-
-**Location**: `agent/src/watch/change_tests.rs:58`
-**Problem**: The test reads only the key set of the published map and never applies a known pod with other containers.
-**Surviving mutation** (proven by a run, 28 of 28 pass): `agent/src/watch/mod.rs:230` `if set.contains_key(&uid) == found.is_some()`. A container that starts again on a new digest is then never published, so no delta is sent.
-**Fix**: After the `Apply(b)` step at line 85, apply pod `b` with a second running container or another `imageID`. Assert that the channel changed and that `uid-b` holds the new containers.
-
-### 4. No test shows that a renewed identity opens a new stream (AC 3, T7)
-
-**Location**: `agent/src/report/tests.rs:112`
-**Problem**: The test proves that `until_ended` returns `Ended::Renewed`. Nothing drives `run` to a second dial or shows that the new stream uses the renewed certificate. The e2e spec never renews.
-**Surviving mutation** (proven by a run, 28 of 28 pass): `agent/src/report/mod.rs:60` `Ended::Renewed => return,`. The agent then stops its reports at the first renewal.
-**Fix**: Add one `run`-level test. After the first stream opens, send a second identity and assert that a second connection arrives with the second certificate and without the 5 s backoff. This needs an in-process `rustls` and HTTP/2 acceptor, or a small product seam (pass the connect function into `run`).
-
-### 5. The protocol test reads only the `Report` call (AC 5; Always "no SBOM, package, finding or scan field in `proto/agent/v1`")
-
-**Location**: `agent-proto/tests/report_fields.rs:36`
-**Problem**: The allow-list holds the messages that `AgentReports.Report` reaches. The banned-word loop runs over the same set after the equality check, so it cannot fail by itself.
-**Surviving mutations** (both proven by a run): `repeated string packages = 2;` on `RenewRequest`; a second call `rpc Sboms(stream Sbom) returns (ReportReceipt)` with `message Sbom { bytes document = 1; repeated string packages = 2; }`. The control (`packages` on `Container`) fails the test.
-**Fix**: Assert that the services of the package are exactly `[AgentReports]` and its methods exactly `[Report]`. Run the banned-word loop over every field of every message of `armoury.agent.v1`.
-
-### 6. The exact-rule check never renders the one-liner's own values (AC 1, NFR9)
-
-**Location**: `mise-tasks/check/chart-agent-rbac.test.mjs:122`
-**Problem**: Each exact-rule assertion renders without `enrollment.token` and `controlPlane.address`, which the one-liner always sets. The render with both values (line 136) checks only the environment and the enrollment Secret.
-**Surviving mutation** (proven by a run, 43 of 43 pass): a Role and a RoleBinding for the agent's ServiceAccount with `get`, `list`, `delete` on `secrets`, inside `{{- if .Values.enrollment.token }}` of `enrollment-secret.yaml`. The real one-liner install grants it.
-**Fix**: At line 122, pass the one-liner values to `agentAlone` (`{ [install.values.address]: address, [install.values.token]: token }`). Run the two scope checks of the first test with `agent.enrollment.token` and `agent.controlPlane.address` set too.
-
-### 7. [H2] The 2 s life of "Copied" is measured in real time (AC 6, UX-DR42)
-
-**Location**: `web/e2e/connections.spec.ts:96`
-**Problem**: Two `Date.now()` readings bound the label's life to 1.5 s to 3.0 s. A slow `toHaveText('Copied')` round trip (more than 500 ms) or a late poll (more than 1 s) fails the test at random. A reset at 1.6 s or at 2.9 s passes.
-**Fix**: Use the Playwright clock (`@playwright/test` 1.65.1): `await page.clock.install()` before the click, `fastForward(1_999)` and expect "Copied", then `fastForward(1)` and expect "Copy". Delete the `Date.now()` arithmetic.
-
-### 8. The agent's own row is asserted on an answer that did not wait for it (AC 7)
-
-**Location**: `web/e2e/agent.spec.ts:157`
-**Problem**: The poll at lines 119-136 waits for the control-plane row and a heartbeat. The agent sends its first heartbeat at once (`tokio::time::interval`, first tick at 0). The agent's own Pod can be absent from the first snapshot and arrive as a later delta. Two workers found this independently. The spec runs first in `ci:e2e` at the close push, so a random failure there stops the close.
-**Fix**: Add the agent's own row to the polled value (`self: latest.rows.some(...)`) and expect `self: true`.
+The twelve low findings are fixed too. Checked: the page size error in `Server::running` (`LIMIT ($7 * 2)` fails `agent_reports`); `session` without `every` (`HEARTBEAT * 10` fails `heartbeats_are_due_every_30_seconds`); four owner cases (`owners.first()` fails); "no heartbeat yet" after the stored snapshot (a heartbeat at the snapshot fails at `agent_heartbeats.rs:41`); `uid-web` `(0, 4)` and no `DELETE` or `TRUNCATE` right; the last digest of a repeated container; `aggregationRule` (fails three chart tests); the 10 s control; `toContainText(filled)`; the guarded cleanup of `agent.spec.ts`; "the enrol half of DW-123" in the header and in row 7.
 
 ## Recommendations (Should Fix)
 
-### 1. Low findings of the AC audit
+### 1. New low findings of this run (optional)
 
-- `control-plane/tests/blackbox/running.rs:138`: `Server::running` asks for `limit=2` but never checks the page size. A dropped `LIMIT` (`running/page.rs:134`) passes. Fix: return an error when `items.len() > 2`.
-- `agent/src/report/mod.rs:91`: `HEARTBEAT * 10` at the one production call site passes (proven by a run); the constant itself is pinned. Fix: remove the `every` parameter so that `session` reads `HEARTBEAT`.
-- `agent/src/watch/tests.rs:24`: each owner fixture is one reference with `controller: true`. `owners.first()` in `controller()` passes (proven by a run). Fix: two table cases.
-- `control-plane/tests/agent_heartbeats.rs:28`: "no heartbeat yet" does not wait for the snapshot, so it cannot fail. Fix: wait for one row first, or delete the assertion.
-- `control-plane/tests/agent_reports.rs:236`: only the open count of `uid-web` is asserted. Fix: `(0, 3)`. No test pins the absent `DELETE` right on `agentgw.containers`.
-- `control-plane/src/agentgw/running/tests.rs:66`: the test says that the last duplicate wins but asserts only the count.
-- `mise-tasks/check/chart-agent-rbac.test.mjs:54`: `aggregationRule` on the agent ClusterRole is not read. Fix: one `assert.equal(role.aggregationRule, undefined)`.
-- `agent/src/report/tests.rs:158`: the positive control has the same 500 ms real-time window as the negative case. Fix: 10 s for the control.
-- `web/src/lib/clusters/install.test.ts:46`: the order "rules before the command" is asserted on a form of `AgentInstall` that no page renders. The rule that matters is covered: the rules show before a token exists.
-- `web/e2e/agent.spec.ts:57,119`: the Role form is read from an environment variable only; the test sees one snapshot and one heartbeat, no delta.
-- Spec `## AC-to-test` row 7 and `agent.spec.ts:1` say that the test settles DW-123. The renewal half of DW-123 is not in the test.
+- `agent/src/report/renewal_tests.rs:131`: change the message to the expected result, for example "the first connection closes after the renewal".
+- `control-plane/tests/agent_heartbeats.rs:71`: remove `assert!(later > first)`, or assert something that the poll does not.
 
 ### 2. Registry rows (triaged low for the team verdict)
 
-- [M3] `agent_reports.rs:34`, `agent_report_refusals.rs:60`, `agent_report_refusals.rs:205` (the 404 of an unknown cluster inside the revocation test), `connections.spec.ts:82`.
-- [M4] `chart-agent-rbac.test.mjs:61`, `install.test.ts:24`, `home.spec.ts:165`, `clusters.test.ts:118`.
+- [M3] `agent_reports.rs:34`, `agent_report_refusals.rs:55`, `agent_report_refusals.rs:200`, `connections.spec.ts:84`.
+- [M4] `chart-agent-rbac.test.mjs:69`, `install.test.ts:24`, `home.spec.ts:165`, `clusters.test.ts:118`. The repository's `node:test` files use no `describe`.
 - [M2] `clusters.test.ts:131`: the `EnrollmentToken` props are built inline three times.
-- [M1] `connections.spec.ts:87`: add `await expect(command).toContainText(filled)` before the read.
-- [L6] `running/tests.rs:138`, `agent_report_refusals.rs:267`. [L1] `home.spec.ts:214`, `connections.spec.ts:85`: use `getByRole('region', { name: 'The install command' })`.
+- [L6] `running/tests.rs:143`, `agent_report_refusals.rs:263`: name the refused cursors and the limit 501.
+- [L1] `connections.spec.ts:87`, `home.spec.ts:214`: use `getByRole('region', { name: 'The install command' })`.
 
 These rows do not change whether a test can fail.
 
 ## Mutation runs
 
-Run in a copy of the repository outside the synced folder (`/tmp/armoury-mut`, its own target folder, removed afterwards), so the dev deployment never saw a mutated file.
+Run in a copy of the repository outside the synced folder (`/tmp/armoury-mut`, its own target folder, removed afterwards), so the dev deployment never saw a mutated file. Each product file was restored from the workstation tree and compared with `cmp`. The served tests of the copy used their own database Pod (`armoury-test-db-tea-r2-2007` in `danielboothcloud`, deleted by name afterwards).
 
 | Mutation | Result |
 | --- | --- |
-| `watch/mod.rs:230` content comparison becomes key presence | survives: `cargo test -p armoury-agent` 28 of 28 |
-| `report/mod.rs:60` `Ended::Renewed => return` | survives: 28 of 28 |
-| `report/mod.rs:91` `HEARTBEAT * 10` | survives: 28 of 28 |
-| `watch/mod.rs:68` `owners.first()` | survives: 28 of 28 |
-| `agent.proto` `packages` on `RenewRequest`; a second `rpc Sboms` | survive: `report_fields` passes |
-| `enrollment-secret.yaml` extra Role and RoleBinding under the token condition | survives: chart tests 43 of 43 |
-| Control: `HEARTBEAT` 300 s | killed: `heartbeats_are_due_every_30_seconds` fails |
-| Control: `packages` on `Container` | killed: `the_report_carries_only_locations_and_digests` fails |
+| `watch/mod.rs:230` content comparison becomes key presence | fails `a_change_after_the_first_list_updates_the_running_set` (`change_tests.rs:113`) |
+| `watch/mod.rs:67` `owners.first()` | fails `owners_resolve_to_their_workload` |
+| `report/mod.rs:60` `Ended::Renewed` returns | fails the renewal test (no second connection) |
+| `report/mod.rs:60` `Ended::Renewed` waits `FIRST_RETRY` | fails the renewal test (no connection in 3 s) |
+| `report/mod.rs:56` the first identity is used for each stream | fails the renewal test (`renewal_tests.rs:125`, the certificate) |
+| `report/mod.rs:88` the first channel is leaked | fails the renewal test (`renewal_tests.rs:131`, the first connection stays open) |
+| `report/mod.rs:135` `interval(HEARTBEAT * 10)` | fails `heartbeats_are_due_every_30_seconds` |
+| `agent.proto` `repeated string packages` on `RenewRequest` | fails `the_report_carries_only_locations_and_digests` |
+| `agent.proto` a second `rpc` on `AgentReports` | fails it (the method list) |
+| `agent.proto` enum value `IDENTITY_ERROR_CODE_SCAN_PENDING` | fails it (the banned words) |
+| `agent.proto` a new message that nothing uses | fails it (the message set) |
+| `agent.proto` `returns (stream ReportReceipt)` | fails it |
+| `enrollment-secret.yaml` a Role and RoleBinding (`get`, `list`, `delete` on Secrets) under the token condition | fails three chart tests |
+| `rbac.yaml` `aggregationRule` on the workloads role | fails three chart tests |
+| `rbac.yaml` `patch` becomes `update` on the identity Secret | fails four chart tests |
+| `rbac.yaml` `get` added on pods | fails three chart tests |
+| `running.rs:140` no digest comparison | fails `a_snapshot_and_deltas_update_the_running_inventory` (the delta's digest never shows) |
+| `running.rs:140` `IS NOT DISTINCT FROM` becomes `=` | fails it (`uid-debug` `(1, 1)`) |
+| `running.rs:140` no image comparison | fails it (the delta's image never shows) |
+| `running/page.rs:134` `LIMIT ($7 * 2)` | fails it (the page size error of `Server::running`) |
+| `report.rs:163` a snapshot also records a heartbeat | fails `a_heartbeat_records_its_time` (`agent_heartbeats.rs:41`) |
 
-The two control-plane mutations (findings 1 and 2) were judged from the SQL text; their tests need the database Pod.
+Baselines of the copy before the mutations: agent 29 of 29, `report_fields` pass, the two agent chart files 11 of 11, the eight served tests of the story 8 of 8.
 
 ## Best Practices Found
 
-### 1. A delta that names another cluster's pod
+### 1. A TLS acceptor that reads the client certificate
 
-`agent_reports.rs:186` puts the bystander cluster's pod UID into the `removed_pod_uids` of the other cluster and asserts that the bystander's row stays.
+`renewal_tests.rs:87-103` accepts each connection of the real `run` loop and returns the certificate that the agent presented. The test needs no product seam.
 
-### 2. A size limit tested from both sides
+### 2. An allow-list of a whole protocol package
 
-`agent_report_refusals.rs:226-256` sends 4,300 valid pods (above 16 MiB, refused) and 1,300 valid pods (5 MiB, above tonic's default, stored).
+`report_fields.rs:82-131` compares every message and field of `armoury.agent.v1` with a fixed set. A new message, field, enum, service or method fails the test, whatever its name.
 
-### 3. A whole-table dump for "nothing was written"
+### 3. A paused page clock for an exact time
 
-`agent_report_validity.rs:17` compares every row as text, open or ended, after each of ten invalid reports.
+`connections.spec.ts:98-108` pauses the page clock before the click, then moves it by 1,999 ms and by 1 ms. The check does not depend on the load of the runner.
 
 ## Test File Analysis
 
 ### File Metadata
 
-- Served Rust tests (`check:test-db`): `agent_reports.rs` (262 lines, 1 test), `agent_report_refusals.rs` (281, 4), `agent_report_validity.rs` (128, 1), `agent_heartbeats.rs` (71, 1), `agent_unresolved.rs` (56, 1); changed hunks in `roles.rs`, `evidence_coverage.rs`, `instance.rs`.
-- Support: `tests/blackbox/{agent_stream,running}.rs` (new), `agent_port.rs`, `agent_messages.rs`.
-- Unit tests: `agent/src/{watch/{tests,list_tests,change_tests}.rs, report/tests.rs, report/channel/tests.rs, identity/{secret,renewal}/tests.rs}` (28 tests in the agent), `control-plane/src/agentgw/running/tests.rs`, `agent-proto/tests/{report_fields,val_2_roundtrip}.rs`.
-- Node: `mise-tasks/check/chart-agent-rbac.test.mjs` (148 lines, 6 tests); changed hunks in three chart test files.
-- Web: `install.test.ts` (82 lines, 5 tests), changed hunks in `clusters.test.ts`, `home.test.ts`, `surfaces.test.ts`; `web/e2e/agent.spec.ts` (180, 1 test), changed hunks in `connections.spec.ts`, `home.spec.ts`.
+Changed in `nymvntnl` (13 files): `agent/src/report/{renewal_tests.rs (134 lines, new, 1 test), tests.rs (175)}`, `agent/src/watch/{change_tests.rs (155), tests.rs (187)}`, `agent-proto/tests/report_fields.rs (132)`, `control-plane/src/agentgw/running/tests.rs (158)`, `control-plane/tests/{agent_heartbeats.rs (80), agent_report_refusals.rs (277), agent_reports.rs (277), blackbox/running.rs (178)}`, `mise-tasks/check/chart-agent-rbac.test.mjs (162)`, `web/e2e/{agent.spec.ts (188), connections.spec.ts (144)}`. The other 22 files of the first run's review set are unchanged.
 
 ### Assertions Analysis
 
-Std `assert!`/`assert_eq!` with a message that prints the answer; `node:assert/strict`; Vitest `expect`; Playwright web-first `expect` and `expect.poll`. No assertion is conditional or unreachable.
+Std `assert!`/`assert_eq!` with a message; `node:assert/strict`; Vitest `expect`; Playwright web-first `expect` and `expect.poll`. No assertion is conditional or unreachable.
 
 ## Context and Integration
 
 ### What the Context Said
 
-The spec's seven ACs, the I/O matrix, the Always list and the `## AC-to-test` table. Each row is true in this sense: the named tests exist, the runner reaches them, and they exercise the AC. Two rows claim more than the tests show: row 3 for "a renewed identity opens a new stream" (finding 4) and row 7 for DW-123 (the renewal half).
+The spec's seven ACs, the I/O matrix, the Always list and the `## AC-to-test` table. Each row is true: each named test exists (27 Rust test functions, 6 chart tests, 2 e2e tests checked by name), the runner reaches it (`tests/database.rs`, `tests/standalone.rs`, the `okteto.yaml` e2e command), and it exercises its AC. Row 3 now names the renewal test, and row 7 says "the enrol half of DW-123". Row 7 has a new result from this run: `agent.spec.ts` passed in `mise run ci:e2e`.
 
 ### Related Artifacts
 
@@ -266,18 +233,22 @@ The spec's seven ACs, the I/O matrix, the Always list and the `## AC-to-test` ta
 
 ### Excluded From Review Set
 
-None. `control-plane/tests/database.rs` and `control-plane/src/httpapi/tests.rs` changed by `mod` lines and one route line only; they were read.
+None.
 
 ### Test runs of this session
 
-- `cargo test -p armoury-agent`: 28 of 28. `cargo test -p agent-proto`: 2 of 2.
+All on the tree of `nymvntnl` (`19b19fa0`).
+
+- `cargo test -p armoury-agent`: 29 of 29. `cargo test -p agent-proto`: pass (2 test programs).
 - `node --test mise-tasks/check/chart*.test.mjs`: 43 of 43.
 - Vitest, the four story files: 69 of 69.
-- Not run here: `mise run check:test-db` (157 of 157) and the full `mise run check` are the Code Review runs of record on the same product code (`cb9d92d5`). `web/e2e/agent.spec.ts` has not run in any environment; it refuses the dev namespace.
+- The eight served tests of the story (`agent_reports`, `agent_heartbeats`, `agent_report_refusals`, `agent_report_validity`, `agent_unresolved`) with `cargo nextest --profile ci-db` and a filter, in the copy: 8 of 8 (47.5 s).
+- `mise run ci:e2e` on the workstation: exit 0. Namespace `armoury-ci-20261209201058-1080-24159` (created and deleted by the task). 56 of 56 e2e tests passed (5.9 min), with `agent.spec.ts` (7.3 s), `connections.spec.ts` (3.8 s) and the Home one-liner test (1.3 s); durability 1 of 1 (48.0 s); the air-gap spec 1 of 1 (20.1 s) after the air-gapped redeploy.
+- Not run here: the full `mise run check` and the full `mise run check:test-db` (Build's runs of record on this tree: exit 0, and 157 of 157); `mise run check:codeql` (close stage).
 
 ### Dev environment
 
-`localhost:8080/readyz` and `/api/v1/readyz` answered 200. The control-plane Pod holds the same 242 source files as the workstation (`control-plane/src`, migrations, `agent-proto/src`, `proto`, `web/build`, `Cargo.lock`; equal SHA-256 sum). `GET /api/v1/instance` names `armoury-agent-port.danielboothcloud.svc:8443`. `mise run e2e` passed 54 of 54 against the deployment (12.4 min), with `connections.spec.ts` (27.6 s) and the new Home test (5.1 s).
+`localhost:8080/readyz` and `/api/v1/readyz` answered 200. The control-plane Pod holds the workstation's files: equal SHA-256 sums for `control-plane/src/agentgw/running.rs`, `control-plane/tests/agent_reports.rs` (changed in this stage), `web/src/lib/design/CopyButton.svelte` and `web/build/index.html`. `GET /api/v1/instance` names `armoury-agent-port.danielboothcloud.svc:8443`. `web/e2e/connections.spec.ts` passed 3 of 3 against the deployment with `--repeat-each=3` (27.0 s, 19.6 s, 25.2 s). The product code that the deployment serves is unchanged since the first run (`cb9d92d5`).
 
 ## Knowledge Base References
 
@@ -287,15 +258,14 @@ None. `control-plane/tests/database.rs` and `control-plane/src/httpapi/tests.rs`
 
 ### Immediate Actions (Before Merge)
 
-1. Build fixes findings 1 to 8 as ordinary test changes (finding 4 can need a small product seam).
-2. Build runs `mise run check`, `mise run check:test-db` and `mise run e2e`, then the test review runs again.
+None. The close stage runs `mise run check:codeql`, `mise run e2e` and CI as the lifecycle says.
 
 ### Optional
 
-1. The low findings and the registry structure rows under Recommendations.
+1. The two new low findings and the structure rows under Recommendations, in a later story that changes these files.
 
 ## Decision
 
-**Recommendation**: Request Changes (team verdict `test_review: 'changes-requested'`: eight findings at medium or above are open).
+**Recommendation**: Approve with Comments (team verdict `test_review: 'passed'`: no high or medium finding is open).
 
-Model note: the seven read-only reviewers (four registry workers and three AC auditors) ran on `anthropic/claude-fable-5-2`, the model that the team policy names. No launch failed.
+Model note: the four registry workers ran on `anthropic/claude-fable-5-2`, the model that the team policy names. No launch failed. This session did the check of the fixes, the mutation runs and the test runs.
