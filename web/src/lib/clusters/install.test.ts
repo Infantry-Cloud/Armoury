@@ -60,7 +60,7 @@ test('the trust text and the rules stand alone, and a caller that shows them get
 test('a long command scrolls in a paper block that the keyboard reaches, and Copy stays beside it (UX-DR42)', () => {
 	const html = render(AgentInstall, { props: { address: ADDRESS, token: TOKEN } }).body;
 	const block =
-		/<div\b([^>]*)>\s*<code\b([^>]*)>[^<]*<\/code>\s*<\/div>\s*(?:<!--.*?-->)*\s*<button\b/.exec(
+		/<div\b([^>]*)>\s*<code\b([^>]*)>[^<]*<\/code>\s*<\/div>\s*(?:<!--[^-]*-->\s*)*<button\b/.exec(
 			html
 		);
 	const [, scroller = '', code = ''] = block ?? [];
