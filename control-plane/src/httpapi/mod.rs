@@ -41,6 +41,8 @@ use crate::{
 pub struct Api {
     pub readiness: Readiness,
     pub air_gapped: bool,
+    /// The agent port address that the install one-liner dials (`ARMOURY_AGENT_ADDRESS`).
+    pub agent_address: String,
     pub auth: Auth,
     pub preferences: preferences::Store,
     pub ledger: evidence::Ledger,

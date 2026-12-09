@@ -58,6 +58,9 @@ where
         .route("/api/v1/clusters",
             get(list_clusters::<I, A, E, C>).post(create_cluster::<I, A, E, C>)
         )
+        .route("/api/v1/clusters/{id}/containers",
+            get(list_cluster_containers::<I, A, E, C>)
+        )
         .route("/api/v1/clusters/{id}/enrollments",
             post(create_cluster_enrollment::<I, A, E, C>)
         )
@@ -1769,6 +1772,171 @@ where
                                                   response.body(Body::from(body_content))
                                                 },
                                                 apis::clusters::CreateClusterEnrollmentResponse::Status404_NoClusterHasThisID
+                                                    (body)
+                                                => {
+                                                let mut response = Response::builder();
+                                                  let mut response = response.status(404);
+                                                  {
+                                                    let mut response_headers = response.headers_mut().unwrap();
+                                                    response_headers.insert(
+                                                        CONTENT_TYPE,
+                                                        HeaderValue::from_static("application/json"));
+                                                  }
+
+                                                  let body_content =  tokio::task::spawn_blocking(move ||
+                                                      serde_json::to_vec(&body).map_err(|e| {
+                                                        error!(error = ?e);
+                                                        StatusCode::INTERNAL_SERVER_ERROR
+                                                      })).await.unwrap()?;
+                                                  response.body(Body::from(body_content))
+                                                },
+                                            },
+                                            Err(why) => {
+                                                    // Application code returned an error. This should not happen, as the implementation should
+                                                    // return a valid response.
+                                                    return api_impl.as_ref().handle_error(&method, &host, &cookies, why).await;
+                                            },
+                                        };
+
+
+                                        resp.map_err(|e| { error!(error = ?e); StatusCode::INTERNAL_SERVER_ERROR })
+}
+
+
+#[tracing::instrument(skip_all)]
+fn list_cluster_containers_validation(
+  path_params: models::ListClusterContainersPathParams,
+  query_params: models::ListClusterContainersQueryParams,
+) -> std::result::Result<(
+  models::ListClusterContainersPathParams,
+  models::ListClusterContainersQueryParams,
+), ValidationErrors>
+{
+  path_params.validate()?;
+  query_params.validate()?;
+
+Ok((
+  path_params,
+  query_params,
+))
+}
+/// ListClusterContainers - GET /api/v1/clusters/{id}/containers
+#[tracing::instrument(skip_all)]
+async fn list_cluster_containers<I, A, E, C>(
+  method: Method,
+  TypedHeader(host): TypedHeader<Host>,
+  cookies: CookieJar,
+  Path(path_params): Path<models::ListClusterContainersPathParams>,
+  QueryExtra(query_params): QueryExtra<models::ListClusterContainersQueryParams>,
+ State(api_impl): State<I>,
+) -> Result<Response, StatusCode>
+where
+    I: AsRef<A> + Send + Sync,
+    A: apis::clusters::Clusters<E, Claims = C>+ apis::CookieAuthentication<Claims = C> + Send + Sync,
+    E: std::fmt::Debug + Send + Sync + 'static,
+        {
+
+
+    // Authentication
+    let claims_in_cookie = api_impl.as_ref().extract_claims_from_cookie(&cookies, "armoury_session").await;
+    let claims = None
+             .or(claims_in_cookie)
+          ;
+    let Some(claims) = claims else {
+        return response_with_status_code_only(StatusCode::UNAUTHORIZED);
+    };
+
+
+      #[allow(clippy::redundant_closure)]
+      let validation = tokio::task::spawn_blocking(move ||
+    list_cluster_containers_validation(
+        path_params,
+        query_params,
+    )
+  ).await.unwrap();
+
+  let Ok((
+    path_params,
+    query_params,
+  )) = validation else {
+    return Response::builder()
+            .status(StatusCode::BAD_REQUEST)
+            .body(Body::from(validation.unwrap_err().to_string()))
+            .map_err(|_| StatusCode::BAD_REQUEST);
+  };
+
+
+
+  let result = api_impl.as_ref().list_cluster_containers(
+      
+      &method,
+      &host,
+      &cookies,
+        &claims,
+        &path_params,
+        &query_params,
+  ).await;
+
+  let resp = match result {
+                                            Ok(rsp) => match rsp {
+                                                apis::clusters::ListClusterContainersResponse::Status200_OnePageOfTheRunningContainers
+                                                    (body)
+                                                => {
+                                                let mut response = Response::builder();
+                                                  let mut response = response.status(200);
+                                                  {
+                                                    let mut response_headers = response.headers_mut().unwrap();
+                                                    response_headers.insert(
+                                                        CONTENT_TYPE,
+                                                        HeaderValue::from_static("application/json"));
+                                                  }
+
+                                                  let body_content =  tokio::task::spawn_blocking(move ||
+                                                      serde_json::to_vec(&body).map_err(|e| {
+                                                        error!(error = ?e);
+                                                        StatusCode::INTERNAL_SERVER_ERROR
+                                                      })).await.unwrap()?;
+                                                  response.body(Body::from(body_content))
+                                                },
+                                                apis::clusters::ListClusterContainersResponse::Status400_TheCursorOrLimitIsNotValid
+                                                    (body)
+                                                => {
+                                                let mut response = Response::builder();
+                                                  let mut response = response.status(400);
+                                                  {
+                                                    let mut response_headers = response.headers_mut().unwrap();
+                                                    response_headers.insert(
+                                                        CONTENT_TYPE,
+                                                        HeaderValue::from_static("application/json"));
+                                                  }
+
+                                                  let body_content =  tokio::task::spawn_blocking(move ||
+                                                      serde_json::to_vec(&body).map_err(|e| {
+                                                        error!(error = ?e);
+                                                        StatusCode::INTERNAL_SERVER_ERROR
+                                                      })).await.unwrap()?;
+                                                  response.body(Body::from(body_content))
+                                                },
+                                                apis::clusters::ListClusterContainersResponse::Status401_NoValidSession
+                                                    (body)
+                                                => {
+                                                let mut response = Response::builder();
+                                                  let mut response = response.status(401);
+                                                  {
+                                                    let mut response_headers = response.headers_mut().unwrap();
+                                                    response_headers.insert(
+                                                        CONTENT_TYPE,
+                                                        HeaderValue::from_static("application/json"));
+                                                  }
+
+                                                  let body_content =  tokio::task::spawn_blocking(move ||
+                                                      serde_json::to_vec(&body).map_err(|e| {
+                                                        error!(error = ?e);
+                                                        StatusCode::INTERNAL_SERVER_ERROR
+                                                      })).await.unwrap()?;
+                                                  response.body(Body::from(body_content))
+                                                },
+                                                apis::clusters::ListClusterContainersResponse::Status404_NoClusterHasThisID
                                                     (body)
                                                 => {
                                                 let mut response = Response::builder();

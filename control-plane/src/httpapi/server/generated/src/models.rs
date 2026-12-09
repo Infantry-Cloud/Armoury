@@ -204,6 +204,40 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
 
 
 
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct ListClusterContainersPathParams {
+                pub id: uuid::Uuid,
+    }
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct ListClusterContainersQueryParams {
+            /// Only the containers of this Kubernetes namespace.
+                #[serde(rename = "namespace")]
+                #[validate(
+                        length(max = 253),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub namespace: Option<String>,
+            /// The `next_cursor` of the previous page.
+                #[serde(rename = "cursor")]
+                #[validate(
+                        length(max = 2048),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub cursor: Option<String>,
+            /// Containers per page; 100 when omitted.
+                #[serde(rename = "limit")]
+                #[validate(
+                        range(min = 1u32, max = 500u32),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub limit: Option<u32>,
+    }
+
+
 
     #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
     #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
@@ -6961,16 +6995,22 @@ pub struct Instance {
     #[serde(rename = "oidc_sign_in")]
     pub oidc_sign_in: bool,
 
+    /// The `host:port` of the agent port that the agent install one-liner dials (Helm value `control-plane.agentPort.address`, else the in-cluster Service address).
+    #[serde(rename = "agent_address")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub agent_address: String,
+
 }
 
 
 
 impl Instance {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(air_gapped: bool, oidc_sign_in: bool, ) -> Instance {
+    pub fn new(air_gapped: bool, oidc_sign_in: bool, agent_address: String, ) -> Instance {
         Instance {
  air_gapped,
  oidc_sign_in,
+ agent_address,
         }
     }
 }
@@ -6988,6 +7028,10 @@ impl std::fmt::Display for Instance {
 
             Some("oidc_sign_in".to_string()),
             Some(self.oidc_sign_in.to_string()),
+
+
+            Some("agent_address".to_string()),
+            Some(self.agent_address.to_string()),
 
         ];
 
@@ -7008,6 +7052,7 @@ impl std::str::FromStr for Instance {
         struct IntermediateRep {
             pub air_gapped: Vec<bool>,
             pub oidc_sign_in: Vec<bool>,
+            pub agent_address: Vec<String>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -7029,6 +7074,8 @@ impl std::str::FromStr for Instance {
                     "air_gapped" => intermediate_rep.air_gapped.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "oidc_sign_in" => intermediate_rep.oidc_sign_in.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "agent_address" => intermediate_rep.agent_address.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing Instance".to_string())
                 }
             }
@@ -7041,6 +7088,7 @@ impl std::str::FromStr for Instance {
         std::result::Result::Ok(Instance {
             air_gapped: intermediate_rep.air_gapped.into_iter().next().ok_or_else(|| "air_gapped missing in Instance".to_string())?,
             oidc_sign_in: intermediate_rep.oidc_sign_in.into_iter().next().ok_or_else(|| "oidc_sign_in missing in Instance".to_string())?,
+            agent_address: intermediate_rep.agent_address.into_iter().next().ok_or_else(|| "agent_address missing in Instance".to_string())?,
         })
     }
 }
@@ -8732,6 +8780,502 @@ impl std::str::FromStr for Role {
         }
     }
 }
+
+
+/// One container that runs now, where it runs and the digest that runs. Without a digest it is `unresolved` and keeps its image reference.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct RunningContainer {
+    #[serde(rename = "namespace")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub namespace: String,
+
+    /// The kind at the top of the pod's owner chain, for example `Deployment`; `Pod` for a bare pod.
+    #[serde(rename = "workload_kind")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub workload_kind: String,
+
+    #[serde(rename = "workload_name")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub workload_name: String,
+
+    #[serde(rename = "pod")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub pod: String,
+
+    #[serde(rename = "container")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub container: String,
+
+    /// The image reference of the pod spec.
+    #[serde(rename = "image")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub image: String,
+
+    /// The running image digest, `sha256:<64 hex>`; absent when `unresolved`.
+    #[serde(rename = "digest")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub digest: Option<String>,
+
+    /// True when the container runtime reported no digest.
+    #[serde(rename = "unresolved")]
+    pub unresolved: bool,
+
+    #[serde(rename = "first_seen_at")]
+    pub first_seen_at: jiff::Timestamp,
+
+}
+
+
+
+impl RunningContainer {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(namespace: String, workload_kind: String, workload_name: String, pod: String, container: String, image: String, unresolved: bool, first_seen_at: jiff::Timestamp, ) -> RunningContainer {
+        RunningContainer {
+ namespace,
+ workload_kind,
+ workload_name,
+ pod,
+ container,
+ image,
+ digest: None,
+ unresolved,
+ first_seen_at,
+        }
+    }
+}
+
+/// Converts the RunningContainer value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for RunningContainer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("namespace".to_string()),
+            Some(self.namespace.to_string()),
+
+
+            Some("workload_kind".to_string()),
+            Some(self.workload_kind.to_string()),
+
+
+            Some("workload_name".to_string()),
+            Some(self.workload_name.to_string()),
+
+
+            Some("pod".to_string()),
+            Some(self.pod.to_string()),
+
+
+            Some("container".to_string()),
+            Some(self.container.to_string()),
+
+
+            Some("image".to_string()),
+            Some(self.image.to_string()),
+
+
+            self.digest.as_ref().map(|digest| {
+                [
+                    "digest".to_string(),
+                    digest.to_string(),
+                ].join(",")
+            }),
+
+
+            Some("unresolved".to_string()),
+            Some(self.unresolved.to_string()),
+
+            // Skipping first_seen_at in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a RunningContainer value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for RunningContainer {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub namespace: Vec<String>,
+            pub workload_kind: Vec<String>,
+            pub workload_name: Vec<String>,
+            pub pod: Vec<String>,
+            pub container: Vec<String>,
+            pub image: Vec<String>,
+            pub digest: Vec<String>,
+            pub unresolved: Vec<bool>,
+            pub first_seen_at: Vec<jiff::Timestamp>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing RunningContainer".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "namespace" => intermediate_rep.namespace.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "workload_kind" => intermediate_rep.workload_kind.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "workload_name" => intermediate_rep.workload_name.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "pod" => intermediate_rep.pod.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "container" => intermediate_rep.container.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "image" => intermediate_rep.image.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "digest" => intermediate_rep.digest.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "unresolved" => intermediate_rep.unresolved.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "first_seen_at" => intermediate_rep.first_seen_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing RunningContainer".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(RunningContainer {
+            namespace: intermediate_rep.namespace.into_iter().next().ok_or_else(|| "namespace missing in RunningContainer".to_string())?,
+            workload_kind: intermediate_rep.workload_kind.into_iter().next().ok_or_else(|| "workload_kind missing in RunningContainer".to_string())?,
+            workload_name: intermediate_rep.workload_name.into_iter().next().ok_or_else(|| "workload_name missing in RunningContainer".to_string())?,
+            pod: intermediate_rep.pod.into_iter().next().ok_or_else(|| "pod missing in RunningContainer".to_string())?,
+            container: intermediate_rep.container.into_iter().next().ok_or_else(|| "container missing in RunningContainer".to_string())?,
+            image: intermediate_rep.image.into_iter().next().ok_or_else(|| "image missing in RunningContainer".to_string())?,
+            digest: intermediate_rep.digest.into_iter().next(),
+            unresolved: intermediate_rep.unresolved.into_iter().next().ok_or_else(|| "unresolved missing in RunningContainer".to_string())?,
+            first_seen_at: intermediate_rep.first_seen_at.into_iter().next().ok_or_else(|| "first_seen_at missing in RunningContainer".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<RunningContainer> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<RunningContainer>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<RunningContainer>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for RunningContainer - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<RunningContainer> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <RunningContainer as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into RunningContainer - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct RunningContainerList {
+    #[serde(rename = "items")]
+          #[validate(nested)]
+    pub items: Vec<models::RunningContainer>,
+
+    #[serde(rename = "page")]
+          #[validate(nested)]
+    pub page: models::RunningContainerPage,
+
+    /// The arrival time of the agent's last heartbeat; absent before the first.
+    #[serde(rename = "last_heartbeat_at")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub last_heartbeat_at: Option<jiff::Timestamp>,
+
+    /// Present when the rows are no longer current: the revocation time of a revoked cluster.
+    #[serde(rename = "stale_as_of")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub stale_as_of: Option<jiff::Timestamp>,
+
+}
+
+
+
+impl RunningContainerList {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(items: Vec<models::RunningContainer>, page: models::RunningContainerPage, ) -> RunningContainerList {
+        RunningContainerList {
+ items,
+ page,
+ last_heartbeat_at: None,
+ stale_as_of: None,
+        }
+    }
+}
+
+/// Converts the RunningContainerList value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for RunningContainerList {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping items in query parameter serialization
+
+            // Skipping page in query parameter serialization
+
+            // Skipping last_heartbeat_at in query parameter serialization
+
+            // Skipping stale_as_of in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a RunningContainerList value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for RunningContainerList {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub items: Vec<Vec<models::RunningContainer>>,
+            pub page: Vec<models::RunningContainerPage>,
+            pub last_heartbeat_at: Vec<jiff::Timestamp>,
+            pub stale_as_of: Vec<jiff::Timestamp>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing RunningContainerList".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    "items" => return std::result::Result::Err("Parsing a container in this style is not supported in RunningContainerList".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "page" => intermediate_rep.page.push(<models::RunningContainerPage as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "last_heartbeat_at" => intermediate_rep.last_heartbeat_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "stale_as_of" => intermediate_rep.stale_as_of.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing RunningContainerList".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(RunningContainerList {
+            items: intermediate_rep.items.into_iter().next().ok_or_else(|| "items missing in RunningContainerList".to_string())?,
+            page: intermediate_rep.page.into_iter().next().ok_or_else(|| "page missing in RunningContainerList".to_string())?,
+            last_heartbeat_at: intermediate_rep.last_heartbeat_at.into_iter().next(),
+            stale_as_of: intermediate_rep.stale_as_of.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<RunningContainerList> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<RunningContainerList>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<RunningContainerList>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for RunningContainerList - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<RunningContainerList> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <RunningContainerList as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into RunningContainerList - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// The cursor page of the running containers; `next_cursor` is absent on the last page.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct RunningContainerPage {
+    #[serde(rename = "next_cursor")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub next_cursor: Option<String>,
+
+}
+
+
+
+impl RunningContainerPage {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new() -> RunningContainerPage {
+        RunningContainerPage {
+ next_cursor: None,
+        }
+    }
+}
+
+/// Converts the RunningContainerPage value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for RunningContainerPage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            self.next_cursor.as_ref().map(|next_cursor| {
+                [
+                    "next_cursor".to_string(),
+                    next_cursor.to_string(),
+                ].join(",")
+            }),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a RunningContainerPage value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for RunningContainerPage {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub next_cursor: Vec<String>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing RunningContainerPage".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "next_cursor" => intermediate_rep.next_cursor.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing RunningContainerPage".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(RunningContainerPage {
+            next_cursor: intermediate_rep.next_cursor.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<RunningContainerPage> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<RunningContainerPage>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<RunningContainerPage>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for RunningContainerPage - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<RunningContainerPage> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <RunningContainerPage as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into RunningContainerPage - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
 
 
 /// The session that a sign-in created.

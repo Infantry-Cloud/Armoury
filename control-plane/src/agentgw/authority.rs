@@ -190,6 +190,12 @@ pub fn cluster_of(certificate: &[u8]) -> Option<(Uuid, i64)> {
     Some((id.parse().ok()?, generation.parse().ok()?))
 }
 
+/// The end of a certificate's validity, in Unix seconds.
+pub fn not_after_of(certificate: &[u8]) -> Option<i64> {
+    let (_, parsed) = X509Certificate::from_der(certificate).ok()?;
+    Some(parsed.validity().not_after.timestamp())
+}
+
 /// A new CA: its record ID, certificate and key.
 fn create() -> Result<(Uuid, Vec<u8>, KeyPair), Error> {
     let key = KeyPair::generate()?;

@@ -51,7 +51,7 @@ export const connections = {
 export const clusters = {
 	title: 'Cluster agents',
 	summary:
-		'Each cluster’s agent enrols one time with a single-use token, then connects on its own. It is read-only on your workloads; it writes one Secret of its own.',
+		'Each cluster’s agent enrols one time with a single-use token, then connects on its own and reports what runs.',
 	readOnly: 'Read only. An admin adds clusters, issues their tokens and revokes them.',
 	none: 'No cluster is added yet.',
 	add: 'Add a cluster',
@@ -65,10 +65,25 @@ export const clusters = {
 		'Revoke this cluster? Its agent is refused at once. The cluster and its data stay, and a new token enrols it again.',
 	keep: 'Keep it',
 	tokenTitle: 'Enrolment token',
-	tokenOnce: 'Shown one time: copy it now. Armoury keeps only its hash.',
-	tokenHint: 'Give it to the agent as the Helm value agent.enrollment.token.',
-	copyToken: 'Copy the enrolment token'
+	tokenOnce: 'Shown one time: copy the command now. Armoury keeps only the token’s hash.'
 } as const;
+
+/** The agent install block (Story 3.2, UX-DR28): the trust text and the rules come before the command. */
+export const agentInstall = {
+	trust:
+		'Read-only on your workloads: list and watch only, never cluster-admin. It writes one Secret of its own.',
+	rules: 'The exact rules it gets in your cluster:',
+	command: 'Install it with Helm, in the cluster:',
+	copy: 'Copy the install command',
+	start: 'Install a cluster agent',
+	addressPlaceholder: '<agent-port-address>',
+	noAddress:
+		'Armoury does not know the address that agents dial. Put the agent port’s host:port in place of <agent-port-address>, or set the Helm value control-plane.agentPort.address.'
+} as const;
+
+/** One rule of the agent as it reads: "list, watch on apps/replicasets". */
+export const ruleLine = (verbs: string[], resource: string, names: string[] = []): string =>
+	`${verbs.join(', ')} on ${resource}${names.length > 0 ? ` named ${names.join(', ')}` : ''}`;
 
 export const CLUSTER_STATES: Record<Schemas['ClusterState'], string> = {
 	pending: 'Waiting for its agent to enrol',

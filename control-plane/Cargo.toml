@@ -59,6 +59,7 @@ thiserror.workspace = true
 time.workspace = true
 tokio = { workspace = true, features = ["sync", "time", "process", "io-util"] }
 tokio-rustls.workspace = true
+tonic.workspace = true
 tower-http.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

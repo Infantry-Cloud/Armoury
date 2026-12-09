@@ -263,7 +263,8 @@ test('okteto deploys the chart with one helm command and default values', () => 
 		assert.ok(!banned.includes(flag) && !flag.startsWith('--wait'), `the deploy command must not use ${token}`);
 	}
 
-	const allowed = ['control-plane.image.ref', 'agent.image.ref', 'airGapped', 'networkPolicy.extraEgress'];
+	// Story 3.2: an Okteto namespace cannot create a ClusterRole, so the agent runs in namespace scope and dials the in-cluster port.
+	const allowed = ['control-plane.image.ref', 'agent.image.ref', 'agent.controlPlane.address', 'agent.watch.scope', 'airGapped', 'networkPolicy.extraEgress'];
 	const assignments = tokens.flatMap((token, index) => {
 		if (token === '--set' || token === '--set-json') return [tokens[index + 1] ?? ''];
 		const inline = /^--set(?:-json)?=(.*)$/.exec(token);

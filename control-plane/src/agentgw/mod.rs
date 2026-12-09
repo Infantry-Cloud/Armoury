@@ -1,10 +1,13 @@
 //! Agent gateway capability: clusters, single-use enrollment tokens, the built-in CA and the mTLS
-//! agent port where agents enrol and renew (Story 3.1). Agents always connect; this never dials out.
+//! agent port where agents enrol and renew (Story 3.1) and report their running containers
+//! (Story 3.2). Agents always connect; this never dials out.
 
 mod api;
 mod authority;
 mod enrol;
 mod listener;
+mod report;
+mod running;
 mod store;
 mod token;
 

@@ -1,8 +1,62 @@
 // Agent to control-plane protocol (FR3/FR4). Enrol and renew are HTTPS POST bodies on the agent
-// port (Story 3.1); the gRPC service arrives with Story 3.2.
+// port (Story 3.1); running workloads stream over gRPC on the same port (Story 3.2).
 syntax = "proto3";
 
 package armoury.agent.v1;
+
+// One message of the report stream. The cluster comes from the client certificate, never from here.
+message Report {
+  oneof kind {
+    // The first message of each stream: every running container the agent sees.
+    Snapshot snapshot = 1;
+    // A change after the snapshot.
+    Delta delta = 2;
+    // Sent every 30 s; the control plane checks the certificate again at each one.
+    Heartbeat heartbeat = 3;
+  }
+}
+
+// Every running pod; a stored pod that is missing here has stopped.
+message Snapshot {
+  repeated PodContainers pods = 1;
+}
+
+// Pods whose running containers changed, and pods that are gone.
+message Delta {
+  repeated PodContainers upserted = 1;
+  repeated string removed_pod_uids = 2;
+}
+
+// A liveness report; the control plane records its arrival time.
+message Heartbeat {
+  // The Story 3.1 placeholder field; never reuse it.
+  reserved 1;
+  reserved "agent_id";
+}
+
+// One pod's running containers, at the workload that its owner chain resolves to.
+message PodContainers {
+  string pod_uid = 1;
+  string namespace = 2;
+  string pod = 3;
+  // `Deployment`, `CronJob`, `StatefulSet`, ... or `Pod` for a bare pod.
+  string workload_kind = 4;
+  string workload_name = 5;
+  repeated Container containers = 6;
+}
+
+// A running container: its image reference and the digest that runs, never anything derived from it.
+message Container {
+  string name = 1;
+  string image = 2;
+  // `sha256:<64 hex>`; empty when `unresolved`.
+  string digest = 3;
+  // True when the runtime reported no digest: the row keeps the image reference only.
+  bool unresolved = 4;
+}
+
+// The answer at the end of a stream.
+message ReportReceipt {}
 
 // Body of `POST /agent/v1/enroll`, the one call without a client certificate.
 message EnrollRequest {
@@ -48,7 +102,7 @@ message IdentityError {
   IdentityErrorCode code = 1;
 }
 
-// A liveness report from one cluster agent.
-message Heartbeat {
-  string agent_id = 1;
+// The agent streams its reports; it always dials out, the control plane never connects to it.
+service AgentReports {
+  rpc Report(stream Report) returns (ReportReceipt);
 }

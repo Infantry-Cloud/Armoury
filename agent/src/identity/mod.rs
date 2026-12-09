@@ -11,9 +11,11 @@ use agent_proto::{port::TOKEN_PREFIX, v1::IdentityErrorCode};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use rcgen::{CertificateParams, KeyPair};
 use sha2::{Digest, Sha256};
+use tokio::sync::watch;
 use x509_parser::{prelude::FromDer, prelude::X509Certificate};
 
 use client::Outcome;
+pub use client::mutual;
 pub use secret::Store;
 pub use settings::Settings;
 use settings::{ADDRESS, TOKEN};
@@ -77,8 +79,9 @@ fn start<'t>(stored: Option<&Identity>, token: Option<&'t str>) -> Start<'t> {
     }
 }
 
-/// Keeps the identity current, forever. Returns only when it cannot go on without an admin.
-pub async fn run(settings: Settings, store: Store) {
+/// Keeps the identity current, forever, and publishes each one for the reporter. Returns only when
+/// it cannot go on without an admin.
+pub async fn run(settings: Settings, store: Store, current: watch::Sender<Option<Identity>>) {
     let Some(address) = settings.address.clone() else {
         tracing::info!(
             variable = ADDRESS,
@@ -111,6 +114,7 @@ pub async fn run(settings: Settings, store: Store) {
         }
     };
     loop {
+        current.send_replace(Some(identity.clone()));
         // The floor stops a hot loop when the agent's clock runs ahead of the control plane's.
         let wait = renewal_due(&identity.certificate_der, now())
             .unwrap_or_default()

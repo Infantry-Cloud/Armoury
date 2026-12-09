@@ -230,6 +230,9 @@ async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Erro
         format!("GRANT SELECT, INSERT, UPDATE ON agentgw.clusters TO {app}"),
         format!("GRANT SELECT, INSERT, UPDATE, DELETE ON agentgw.enrollment_tokens TO {app}"),
         format!("GRANT SELECT, INSERT, UPDATE ON agentgw.authority TO {app}"),
+        // Running rows are never deleted: a stopped container gets an end time (Story 3.2).
+        format!("GRANT SELECT, INSERT, UPDATE ON agentgw.containers TO {app}"),
+        format!("GRANT SELECT, INSERT, UPDATE ON agentgw.heartbeats TO {app}"),
     ];
     let month_tables: Vec<String> =
         sqlx::query_scalar("SELECT t::text FROM evidence.month_partitioned_tables() AS t")

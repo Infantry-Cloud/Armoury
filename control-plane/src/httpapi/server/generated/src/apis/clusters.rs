@@ -49,6 +49,27 @@ pub enum CreateClusterEnrollmentResponse {
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 #[must_use]
 #[allow(clippy::large_enum_variant)]
+pub enum ListClusterContainersResponse {
+    /// One page of the running containers, by namespace, pod and container, with the time of the agent's last heartbeat. A revoked cluster keeps its rows, stale as of its revocation.
+    Status200_OnePageOfTheRunningContainers
+    (models::RunningContainerList)
+    ,
+    /// The cursor or limit is not valid (code `invalid_request`).
+    Status400_TheCursorOrLimitIsNotValid
+    (models::Error)
+    ,
+    /// No valid session (code `unauthenticated`).
+    Status401_NoValidSession
+    (models::Error)
+    ,
+    /// No cluster has this ID (code `not_found`).
+    Status404_NoClusterHasThisID
+    (models::Error)
+}
+
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[must_use]
+#[allow(clippy::large_enum_variant)]
 pub enum ListClustersResponse {
     /// Every cluster, oldest first (ten at most at the scale anchor, so no pages).
     Status200_EveryCluster
@@ -110,6 +131,20 @@ pub trait Clusters<E: std::fmt::Debug + Send + Sync + 'static = ()>: super::Erro
         claims: &Self::Claims,
       path_params: &models::CreateClusterEnrollmentPathParams,
     ) -> Result<CreateClusterEnrollmentResponse, E>;
+
+    /// List the containers that run in a cluster, as its agent reports them; never a secret.
+    ///
+    /// ListClusterContainers - GET /api/v1/clusters/{id}/containers
+    async fn list_cluster_containers(
+    &self,
+    
+    method: &Method,
+    host: &Host,
+    cookies: &CookieJar,
+        claims: &Self::Claims,
+      path_params: &models::ListClusterContainersPathParams,
+      query_params: &models::ListClusterContainersQueryParams,
+    ) -> Result<ListClusterContainersResponse, E>;
 
     /// List the clusters whose agents enrol, with their state; never a token.
     ///

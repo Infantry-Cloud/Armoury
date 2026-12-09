@@ -155,3 +155,30 @@ test('a Needs attention row selects its issue: the detail and the URL follow, an
 	await page.setViewportSize({ width: 1280, height: 720 });
 	await page.unroute(FINDINGS);
 });
+
+// Story 3.2 (AC 6, UX-DR29): with nothing connected, Home offers two setup actions; the agent one names
+// a cluster in place (a real cluster on the deployment) and then shows its one-liner with the address.
+test('the empty Home names a cluster in place and shows its agent one-liner', async () => {
+	await page.unroute(POSTURE);
+	await page.route(POSTURE, (route) =>
+		route.fulfill({ json: { ...answer(false), connections: 0 } })
+	);
+	await page.goto('/');
+	await expect(page.getByRole('link', { name: 'Connect a registry' })).toBeVisible();
+	await page.getByRole('button', { name: 'Install a cluster agent' }).click();
+	const cluster = `home-e2e-${Date.now()}`;
+	await page.getByLabel('Cluster name').fill(cluster);
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(page.getByText(`Enrolment token for ${cluster}`)).toBeVisible();
+	const instance = await page.request.get('/api/v1/instance');
+	const { agent_address: address } = (await instance.json()) as { agent_address: string };
+	expect(address).toMatch(/^[^\s:]+:\d+$/);
+	const command = page.locator('code').filter({ hasText: 'helm install armoury-agent' });
+	await expect(command).toContainText(
+		new RegExp(
+			`--set controlPlane\\.address=${address.replaceAll('.', '\\.')} --set enrollment\\.token=armoury-enroll-v1\\.`
+		)
+	);
+	await expect(page.getByRole('button', { name: 'Copy the install command' })).toBeVisible();
+	await page.unroute(POSTURE);
+});

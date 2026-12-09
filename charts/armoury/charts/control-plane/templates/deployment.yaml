@@ -44,6 +44,8 @@ spec:
               value: {{ .Values.agentPort.certificateLifetime | toString | quote }}
             - name: ARMOURY_AGENT_TOKEN_LIFETIME
               value: {{ .Values.agentPort.tokenLifetime | toString | quote }}
+            - name: ARMOURY_AGENT_ADDRESS
+              value: {{ include "control-plane.agentAddress" . | quote }}
             - name: ARMOURY_REENUMERATE_INTERVAL
               value: {{ .Values.enumeration.interval | toString | quote }}
             {{- /* not `with`: it drops 0, which the binary must see to refuse it */}}

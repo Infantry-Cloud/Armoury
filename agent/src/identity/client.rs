@@ -64,13 +64,20 @@ pub async fn renew(address: &str, identity: &Identity, csr_der: Vec<u8>) -> Resu
         csr_der,
         ..Default::default()
     };
+    let (config, verifier) = mutual(identity)?;
+    post(address, config, RENEW, body.encode_to_vec(), &verifier).await
+}
+
+/// The client configuration with the stored certificate, trusting only the stored CA; the report
+/// stream (Story 3.2) uses it too.
+pub fn mutual(identity: &Identity) -> Result<(ClientConfig, Arc<Gateway>), Error> {
     let verifier = Arc::new(Gateway::new(Anchor::Ca(CertificateDer::from(
         identity.ca_der.clone(),
     ))));
     let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(identity.key_der.clone()));
     let chain = vec![CertificateDer::from(identity.certificate_der.clone())];
     let config = config(verifier.clone())?.with_client_auth_cert(chain, key)?;
-    post(address, config, RENEW, body.encode_to_vec(), &verifier).await
+    Ok((config, verifier))
 }
 
 fn provider() -> Arc<CryptoProvider> {

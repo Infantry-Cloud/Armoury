@@ -1,5 +1,6 @@
 //! The agent port: TLS ends here with `rustls`, so the control plane reads the client certificate.
 //! A certificate is optional at the handshake (enrol has none); a refused cluster's connection ends.
+//! One connection serves HTTP/1.1 (enrol, renew) and HTTP/2 (the gRPC report stream).
 
 use std::{
     net::SocketAddr,
@@ -9,7 +10,8 @@ use std::{
 
 use axum::{Extension, Router};
 use hyper_util::{
-    rt::{TokioIo, TokioTimer},
+    rt::{TokioExecutor, TokioIo, TokioTimer},
+    server::conn::auto,
     service::TowerToHyperService,
 };
 use rustls::{
@@ -26,13 +28,16 @@ use super::{
     Error, Gateway,
     authority::{self, Authority, SERVER_LIFETIME},
     enrol::{self, Peer},
-    store,
+    report, store,
 };
 
 /// A client that does not finish its handshake in this time is dropped.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
 /// A connection needs no certificate, so one that sends no request headers in this time is dropped.
 const HEADER_TIMEOUT: Duration = Duration::from_secs(30);
+/// HTTP/2 pings on a report connection; a peer that answers none in the timeout is dropped.
+const PING_INTERVAL: Duration = Duration::from_secs(60);
+const PING_TIMEOUT: Duration = Duration::from_secs(20);
 /// How long the port waits before it tries to open the CA again (the database may be starting).
 const AUTHORITY_RETRY: Duration = Duration::from_secs(5);
 /// A failed accept (for example no file descriptors left) waits this long, so the loop never spins.
@@ -74,7 +79,13 @@ impl AgentPort {
             }
         };
         tracing::info!(addr = ?self.listener.local_addr().ok(), "agent port accepting agents");
-        let routes = enrol::routes(gateway.clone());
+        let reports = format!(
+            "/{}/{{*method}}",
+            agent_proto::v1::agent_reports_server::SERVICE_NAME
+        );
+        // `enrol::routes` puts its request deadline on its own routes only, so a stream is not cut.
+        let routes = enrol::routes(gateway.clone())
+            .route_service(&reports, report::service(gateway.clone()));
         loop {
             match self.listener.accept().await {
                 Ok((stream, remote)) => {
@@ -96,7 +107,7 @@ impl AgentPort {
     }
 }
 
-/// One agent connection: the handshake, the revocation check, then HTTP/1.1 until it closes.
+/// One agent connection: the handshake, the revocation check, then HTTP/1.1 or HTTP/2 until it closes.
 async fn connection(
     acceptor: TlsAcceptor,
     stream: TcpStream,
@@ -113,6 +124,7 @@ async fn connection(
         Err(_) => return,
     };
     let presented = tls.get_ref().1.peer_certificates().and_then(<[_]>::first);
+    let expires = presented.and_then(|certificate| authority::not_after_of(certificate));
     let peer = match presented.map(|certificate| authority::cluster_of(certificate)) {
         None => Peer(None),
         Some(Some((cluster, generation))) if admitted(&gateway, cluster, generation).await => {
@@ -124,14 +136,41 @@ async fn connection(
         }
     };
     let service = TowerToHyperService::new(routes.layer(Extension(peer)));
-    let served = hyper::server::conn::http1::Builder::new()
+    let mut builder = auto::Builder::new(TokioExecutor::new());
+    // Without a certificate only enrol is open: HTTP/1.1, whose header timeout ends an idle client.
+    if peer.0.is_none() {
+        builder = builder.http1_only();
+    }
+    builder
+        .http1()
         .timer(TokioTimer::new())
-        .header_read_timeout(HEADER_TIMEOUT)
-        .serve_connection(TokioIo::new(tls), service)
-        .await;
+        .header_read_timeout(HEADER_TIMEOUT);
+    builder
+        .http2()
+        .timer(TokioTimer::new())
+        .keep_alive_interval(PING_INTERVAL)
+        .keep_alive_timeout(PING_TIMEOUT);
+    let served = builder.serve_connection(TokioIo::new(tls), service);
+    // A certificate holds its connection only until it expires; the handshake checked it once.
+    let served = match expires.map(seconds_until) {
+        Some(left) => match tokio::time::timeout(left, served).await {
+            Ok(served) => served,
+            Err(_) => {
+                tracing::info!(%remote, "an agent connection ended at its certificate's expiry");
+                return;
+            }
+        },
+        None => served.await,
+    };
     if let Err(error) = served {
         tracing::debug!(%remote, %error, "an agent connection ended with an error");
     }
+}
+
+/// The time from now to `unix_seconds`; zero when it has passed.
+fn seconds_until(unix_seconds: i64) -> Duration {
+    let left = unix_seconds.saturating_sub(jiff::Timestamp::now().as_second());
+    Duration::from_secs(u64::try_from(left).unwrap_or(0))
 }
 
 async fn admitted(gateway: &Gateway, cluster: uuid::Uuid, generation: i64) -> bool {
@@ -159,7 +198,7 @@ fn server_config(authority: Arc<Authority>) -> Result<ServerConfig, Error> {
         .with_safe_default_protocol_versions()?
         .with_client_cert_verifier(verifier)
         .with_cert_resolver(Arc::new(resolver));
-    config.alpn_protocols = vec![b"http/1.1".to_vec()];
+    config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
     Ok(config)
 }
 
@@ -222,6 +261,14 @@ fn reissue_at(not_after: i64) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_connection_ends_at_its_certificate_expiry_and_an_expired_one_at_once() {
+        let now = jiff::Timestamp::now().as_second();
+        assert_eq!(seconds_until(now - 60), Duration::ZERO);
+        let left = seconds_until(now + 3_600);
+        assert!(left > Duration::from_secs(3_590) && left <= Duration::from_secs(3_600));
+    }
 
     #[test]
     fn the_server_certificate_is_issued_again_at_half_its_lifetime() {

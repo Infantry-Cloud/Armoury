@@ -1,10 +1,10 @@
-//! HTTP entrypoint of the clusters: list (every role), and create, new token and revoke (admin).
-//! The token is in the answer that creates it and nowhere else.
+//! HTTP entrypoint of the clusters: list them and their running containers (every role), and create,
+//! new token and revoke (admin). The token is in the answer that creates it and nowhere else.
 
 use armoury_httpapi::{
     apis::clusters::{
-        Clusters, CreateClusterEnrollmentResponse, CreateClusterResponse, ListClustersResponse,
-        RevokeClusterResponse,
+        Clusters, CreateClusterEnrollmentResponse, CreateClusterResponse,
+        ListClusterContainersResponse, ListClustersResponse, RevokeClusterResponse,
     },
     models,
 };
@@ -16,6 +16,7 @@ use uuid::Uuid;
 
 use super::{
     Error, Gateway,
+    running::{Page, Row},
     store::{self, Cluster},
     token::Token,
 };
@@ -25,6 +26,7 @@ use crate::{
 };
 
 const NAME_LIMIT: usize = 63;
+const DEFAULT_PAGE: u32 = 100;
 
 fn actor(claims: &Claims) -> String {
     format!("user:{}", claims.user_id)
@@ -48,6 +50,35 @@ fn model(cluster: &Cluster) -> Result<models::Cluster, Error> {
     let mut shown = models::Cluster::new(cluster.id, cluster.name.clone(), state, created_at);
     shown.revoked_at = cluster.revoked_us.map(timestamp).transpose()?;
     Ok(shown)
+}
+
+fn running(row: Row) -> Result<models::RunningContainer, Error> {
+    let mut shown = models::RunningContainer::new(
+        row.namespace,
+        row.workload_kind,
+        row.workload_name,
+        row.pod,
+        row.container,
+        row.image,
+        row.digest.is_none(),
+        timestamp(row.first_seen_us)?,
+    );
+    shown.digest = row.digest;
+    Ok(shown)
+}
+
+fn running_list(page: Page) -> Result<models::RunningContainerList, Error> {
+    let items = page
+        .rows
+        .into_iter()
+        .map(running)
+        .collect::<Result<_, _>>()?;
+    let mut cursor = models::RunningContainerPage::new();
+    cursor.next_cursor = page.next;
+    let mut list = models::RunningContainerList::new(items, cursor);
+    list.last_heartbeat_at = page.last_heartbeat_us.map(timestamp).transpose()?;
+    list.stale_as_of = page.revoked_us.map(timestamp).transpose()?;
+    Ok(list)
 }
 
 /// The outer spaces removed; `None` when the name is blank, too long or holds a control character.
@@ -200,6 +231,44 @@ impl Clusters for Api {
             }
             Err(error) => {
                 tracing::error!(%error, cluster_id = %path.id, "issuing an enrollment token failed");
+                Err(())
+            }
+        }
+    }
+
+    async fn list_cluster_containers(
+        &self,
+        _method: &Method,
+        _host: &Host,
+        _cookies: &CookieJar,
+        claims: &Claims,
+        path: &models::ListClusterContainersPathParams,
+        query: &models::ListClusterContainersQueryParams,
+    ) -> Result<ListClusterContainersResponse, ()> {
+        let limit = query.limit.unwrap_or(DEFAULT_PAGE).clamp(1, 500);
+        let namespace = query.namespace.as_deref();
+        let read = self
+            .agents
+            .containers(path.id, namespace, query.cursor.as_deref(), limit)
+            .await;
+        let failed = |error: Error| {
+            tracing::error!(%error, cluster_id = %path.id, user_id = claims.user_id, "listing running containers failed");
+        };
+        match read.and_then(|page| page.map(running_list).transpose().map_err(Some)) {
+            Ok(Some(list)) => {
+                Ok(ListClusterContainersResponse::Status200_OnePageOfTheRunningContainers(list))
+            }
+            Ok(None) => Ok(ListClusterContainersResponse::Status404_NoClusterHasThisID(
+                not_found(),
+            )),
+            Err(None) => Ok(
+                ListClusterContainersResponse::Status400_TheCursorOrLimitIsNotValid(error_body(
+                    "invalid_request",
+                    "The running containers list is not valid: the cursor is not one this list gave.",
+                )),
+            ),
+            Err(Some(error)) => {
+                failed(error);
                 Err(())
             }
         }

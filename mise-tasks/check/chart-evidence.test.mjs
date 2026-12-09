@@ -113,15 +113,20 @@ test('maintenance CronJob runs daily as the owner login', () => {
 	}
 });
 
-// Every Role and RoleBinding except the agent's own (a binding whose only subject is the agent ServiceAccount).
+// Every Role and binding except the agent's own (a binding whose only subject is the agent ServiceAccount);
+// Story 3.2 gives the agent a ClusterRole for its reads (chart-agent-rbac.test.mjs).
 function controlPlaneRights(docs) {
 	const agentAccount = podSpec(agent(docs)).serviceAccountName;
 	const agentOnly = (binding) => (binding.subjects ?? []).length > 0 && binding.subjects.every((subject) => subject.kind === 'ServiceAccount' && subject.name === agentAccount);
-	const agentRoles = new Set(ofKind(docs, 'RoleBinding').filter(agentOnly).map((binding) => binding.roleRef.name));
-	return {
-		roles: ofKind(docs, 'Role').filter((role) => !agentRoles.has(role.metadata.name)),
-		bindings: ofKind(docs, 'RoleBinding').filter((binding) => !agentOnly(binding))
+	const others = (roleKind) => {
+		const agentRoles = new Set(ofKind(docs, `${roleKind}Binding`).filter(agentOnly).map((binding) => binding.roleRef.name));
+		return {
+			roles: ofKind(docs, roleKind).filter((role) => !agentRoles.has(role.metadata.name)),
+			bindings: ofKind(docs, `${roleKind}Binding`).filter((binding) => !agentOnly(binding))
+		};
 	};
+	const cluster = others('ClusterRole');
+	return { ...others('Role'), clusterWide: [...cluster.roles, ...cluster.bindings] };
 }
 
 test('control plane may get only the database PVC', () => {
@@ -135,8 +140,8 @@ test('control plane may get only the database PVC', () => {
 	assert.equal(env.get('ARMOURY_DB_HEADROOM_WARN_PERCENT'), '80', 'the warning threshold defaults to 80 %');
 
 	// One namespaced rule, bound to the control-plane ServiceAccount only (the agent's own Role: chart-agent.test.mjs).
-	assert.deepEqual([...ofKind(docs, 'ClusterRole'), ...ofKind(docs, 'ClusterRoleBinding')], [], 'no cluster-wide right');
-	const { roles, bindings } = controlPlaneRights(docs);
+	const { roles, bindings, clusterWide } = controlPlaneRights(docs);
+	assert.deepEqual(clusterWide, [], 'no cluster-wide right');
 	const role = only(roles, 'Role');
 	assert.deepEqual(role.rules, [{ apiGroups: [''], resources: ['persistentvolumeclaims'], resourceNames: [claim], verbs: ['get'] }]);
 	const binding = only(bindings, 'RoleBinding');
@@ -162,8 +167,8 @@ test('an external database has a budget and no Kubernetes right', () => {
 	assert.equal(env.get('ARMOURY_DB_BUDGET'), undefined, 'no default budget');
 	assert.equal(env.get('ARMOURY_DB_VOLUME_CLAIM'), undefined, 'no claim to read');
 	assert.equal(env.get('ARMOURY_DB_HEADROOM_WARN_PERCENT'), '80');
-	const { roles, bindings } = controlPlaneRights(plain);
-	assert.deepEqual([...roles, ...bindings, ...ofKind(plain, 'ClusterRole'), ...ofKind(plain, 'ClusterRoleBinding')], [], 'no Kubernetes right');
+	const { roles, bindings, clusterWide } = controlPlaneRights(plain);
+	assert.deepEqual([...roles, ...bindings, ...clusterWide], [], 'no Kubernetes right');
 	assert.equal(mountsToken(plain, controlPlane(plain)), false, 'the control plane gets no token');
 
 	const budgeted = render('--values', EXTERNAL_VALUES, '--set', 'global.postgres.external.budget=200Gi').docs;

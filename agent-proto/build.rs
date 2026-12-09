@@ -9,6 +9,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo:rerun-if-changed={}", proto_root.display());
 
     let descriptors = protox::compile([&agent_proto], [&proto_root])?;
-    tonic_prost_build::compile_fds(descriptors)?;
+    // Each side brings its own transport: the agent its rustls channel, the control plane its port.
+    tonic_prost_build::configure()
+        .build_transport(false)
+        .compile_fds(descriptors)?;
     Ok(())
 }

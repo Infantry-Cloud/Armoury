@@ -1,6 +1,6 @@
 //! Story 3.2 refusal tests (`test-db` step, served binary, gRPC client; AC 2, AC 4): a report without a
 //! valid client certificate writes nothing, a revocation ends the stream and keeps the rows, and a
-//! malformed or oversized report writes nothing.
+//! malformed or oversized report or a bad page query writes or reads nothing.
 
 use crate::blackbox::{
     TestResult,
@@ -203,5 +203,21 @@ async fn a_malformed_or_oversized_report_writes_nothing(superuser: PgPool) -> Te
     .await?;
     let ended = stream.finish().await?;
     assert!(ended.is_ok(), "the control stream: {ended:?}");
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_bad_page_of_running_containers_is_refused(superuser: PgPool) -> TestResult {
+    let plane = Plane::start(&superuser, "pages", &[]).await?;
+    let agent = plane.enrolled("paged").await?;
+    let auditor = plane.store.session_for("auditor").await?;
+    for bad in ["cursor=not-a-cursor", "cursor=W10", "limit=0", "limit=501"] {
+        let path = format!("/api/v1/clusters/{}/containers?{bad}", agent.id);
+        let response = plane
+            .server
+            .json_call(&auditor, "GET", &path, &Value::Null)?;
+        assert_eq!(response.status, 400, "{bad}: {}", response.body);
+        assert_eq!(response.error()?.0, "invalid_request");
+    }
     Ok(())
 }

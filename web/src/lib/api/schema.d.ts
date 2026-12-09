@@ -450,6 +450,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clusters/{id}/containers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the containers that run in a cluster, as its agent reports them; never a secret */
+        get: operations["listClusterContainers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -554,6 +571,8 @@ export interface components {
             air_gapped: boolean;
             /** @description True when OIDC sign-in is configured (Helm value `global.auth.oidc.issuer`). */
             oidc_sign_in: boolean;
+            /** @description The `host:port` of the agent port that the agent install one-liner dials (Helm value `control-plane.agentPort.address`, else the in-cluster Service address). */
+            agent_address: string;
         };
         /** @description The resolved auth configuration from the Helm values; it never holds a secret value. */
         AuthConfig: {
@@ -1138,6 +1157,41 @@ export interface components {
         };
         ClusterList: {
             items: components["schemas"]["Cluster"][];
+        };
+        /** @description One container that runs now, where it runs and the digest that runs. Without a digest it is `unresolved` and keeps its image reference. */
+        RunningContainer: {
+            namespace: string;
+            /** @description The kind at the top of the pod's owner chain, for example `Deployment`; `Pod` for a bare pod. */
+            workload_kind: string;
+            workload_name: string;
+            pod: string;
+            container: string;
+            /** @description The image reference of the pod spec. */
+            image: string;
+            /** @description The running image digest, `sha256:<64 hex>`; absent when `unresolved`. */
+            digest?: string;
+            /** @description True when the container runtime reported no digest. */
+            unresolved: boolean;
+            /** Format: date-time */
+            first_seen_at: string;
+        };
+        /** @description The cursor page of the running containers; `next_cursor` is absent on the last page. */
+        RunningContainerPage: {
+            next_cursor?: string;
+        };
+        RunningContainerList: {
+            items: components["schemas"]["RunningContainer"][];
+            page: components["schemas"]["RunningContainerPage"];
+            /**
+             * Format: date-time
+             * @description The arrival time of the agent's last heartbeat; absent before the first.
+             */
+            last_heartbeat_at?: string;
+            /**
+             * Format: date-time
+             * @description Present when the rows are no longer current: the revocation time of a revoked cluster.
+             */
+            stale_as_of?: string;
         };
         ClusterInput: {
             /** @description Unique, for example `prod-eu-west`; outer spaces are removed. */
@@ -2301,6 +2355,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Cluster"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No cluster has this ID (code `not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listClusterContainers: {
+        parameters: {
+            query?: {
+                /** @description Only the containers of this Kubernetes namespace. */
+                namespace?: string;
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: string;
+                /** @description Containers per page; 100 when omitted. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the running containers, by namespace, pod and container, with the time of the agent's last heartbeat. A revoked cluster keeps its rows, stale as of its revocation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunningContainerList"];
+                };
+            };
+            /** @description The cursor or limit is not valid (code `invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description No valid session (code `unauthenticated`). */

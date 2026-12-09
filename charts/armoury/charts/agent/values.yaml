@@ -1,6 +1,7 @@
 # Values for the read-only cluster agent; the umbrella chart or `okteto.yaml` sets image.ref.
 image:
-  # Required: `repository@sha256:<digest>` (or `repository:tag@sha256:<digest>`).
+  # Required: `repository@sha256:<digest>` (or `repository:tag@sha256:<digest>`). An air-gapped
+  # install names its internal mirror here, for example `mirror.internal:5000/armoury-agent@sha256:...`.
   ref: ""
   pullPolicy: IfNotPresent
 
@@ -22,3 +23,8 @@ controlPlane:
 # certificate in its identity Secret, so the token is no longer needed.
 enrollment:
   token: ""
+
+# What the agent reads: `cluster` (a ClusterRole; every namespace) or `namespace` (a Role with the
+# same rules; only the release namespace, for a namespace that cannot create cluster objects).
+watch:
+  scope: cluster

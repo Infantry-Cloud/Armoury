@@ -24,3 +24,17 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{- end -}}
 {{- $ref -}}
 {{- end -}}
+
+{{/* The agent port's Service name; short, see agent-service.yaml. */}}
+{{- define "control-plane.agentServiceName" -}}
+{{- printf "%s-agent-port" .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{/* The address of the install one-liner: `agentPort.address`, else the in-cluster Service. */}}
+{{- define "control-plane.agentAddress" -}}
+{{- with .Values.agentPort.address -}}
+{{- . -}}
+{{- else -}}
+{{- printf "%s.%s.svc:%v" (include "control-plane.agentServiceName" .) .Release.Namespace .Values.agentPort.port -}}
+{{- end -}}
+{{- end -}}

@@ -9,6 +9,10 @@ import Page from './+page.svelte';
 import { type Cluster, clusterState, clustersKey } from './clusters';
 import { connectionsPageKey } from './connections';
 import EnrollmentToken from './EnrollmentToken.svelte';
+import { oneLiner } from '$lib/clusters/install';
+
+/** `text` as a literal in a regular expression. */
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 const pending: Cluster = {
 	id: '01930000-0000-7000-8000-0000000000a1',
@@ -84,15 +88,18 @@ test('analysts and auditors see no cluster control; an admin adds a cluster and 
 	expect(controls.filter((label) => /token/i.test(label))).toHaveLength(3);
 });
 
-test('the token block shows the token one time, in a code block with a Copy control', () => {
+// Story 3.2: the token shows inside the agent install one-liner (lib/clusters/install.test.ts).
+test('the token block shows the token one time, in the one-liner with a Copy control', () => {
+	const address = 'armoury-agent-port.armoury.svc:8443';
 	const { body } = render(EnrollmentToken, {
-		props: { token: TOKEN, expiresAt: '2026-12-08T11:00:00Z' }
+		props: { token: TOKEN, expiresAt: '2026-12-08T11:00:00Z', address }
 	});
-	expect(body).toMatch(new RegExp(`<code[^>]*>\\s*${TOKEN.replaceAll('.', '\\.')}\\s*</code>`));
+	const command = escape(oneLiner(address, TOKEN));
+	expect(body).toMatch(new RegExp(`<code[^>]*>\\s*${command}\\s*</code>`));
 	expect(body).toMatch(/<button[^>]*aria-label="[^"]*[Cc]opy[^"]*"/);
 	expect(withoutTags(body)).toMatch(/one time/i);
 	const named = render(EnrollmentToken, {
-		props: { token: TOKEN, expiresAt: '2026-12-08T11:00:00Z', cluster: 'prod-eu-west' }
+		props: { token: TOKEN, expiresAt: '2026-12-08T11:00:00Z', address, cluster: 'prod-eu-west' }
 	});
 	expect(withoutTags(named.body)).toContain('prod-eu-west');
 	// The page itself never renders a token from the list.

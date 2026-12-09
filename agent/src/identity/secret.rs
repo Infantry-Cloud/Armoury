@@ -1,12 +1,14 @@
 //! The agent's one Secret in its own namespace: its key, its certificate and the CA, so a Pod
-//! restart keeps the identity. The key never leaves the cluster.
+//! restart keeps the identity. The key never leaves the cluster. The chart makes the Secret empty;
+//! the agent only reads it and patches its `data` (DW-121), so it needs no `create`.
 
 use std::collections::BTreeMap;
 
-use k8s_openapi::{
-    ByteString, api::core::v1::Secret, apimachinery::pkg::apis::meta::v1::ObjectMeta,
+use k8s_openapi::{ByteString, api::core::v1::Secret};
+use kube::{
+    Api,
+    api::{Patch, PatchParams},
 };
-use kube::{Api, api::PostParams};
 
 use super::{Error, Identity, backoff};
 
@@ -36,30 +38,16 @@ impl Store {
         Ok(secret.and_then(|secret| identity(&secret.data.unwrap_or_default())))
     }
 
-    /// Writes `identity`: creates the Secret the first time, replaces it after that.
+    /// Writes `identity` into the chart-made Secret with a merge patch of its `data`; a missing
+    /// Secret is an error that `save_until_done` logs and tries again.
     pub async fn save(&self, identity: &Identity) -> Result<(), Error> {
-        let existing = self.secrets.get_opt(&self.name).await?;
-        let secret = Secret {
-            metadata: ObjectMeta {
-                name: Some(self.name.clone()),
-                resource_version: existing
-                    .as_ref()
-                    .and_then(|secret| secret.metadata.resource_version.clone()),
-                labels: Some(BTreeMap::from([(
-                    "app.kubernetes.io/component".to_owned(),
-                    "agent-identity".to_owned(),
-                )])),
-                ..ObjectMeta::default()
-            },
-            type_: Some("Opaque".to_owned()),
+        let patch = Secret {
             data: Some(data(identity)),
             ..Secret::default()
         };
-        let params = PostParams::default();
-        match existing {
-            Some(_) => self.secrets.replace(&self.name, &params, &secret).await?,
-            None => self.secrets.create(&params, &secret).await?,
-        };
+        self.secrets
+            .patch(&self.name, &PatchParams::default(), &Patch::Merge(&patch))
+            .await?;
         Ok(())
     }
 
@@ -84,7 +72,7 @@ impl Store {
         while let Err(error) = self.save(identity).await {
             failures += 1;
             let wait = backoff(failures);
-            tracing::warn!(%error, retry_in_s = wait.as_secs(), "storing the identity failed; trying again");
+            tracing::warn!(%error, secret = %self.name, retry_in_s = wait.as_secs(), "storing the identity in the chart-made Secret failed; trying again");
             tokio::time::sleep(wait).await;
         }
     }

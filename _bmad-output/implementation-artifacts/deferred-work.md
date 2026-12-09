@@ -997,6 +997,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: medium
 - Detail: Epic 2 AC 5 asks for "Connect a registry" with a copy-paste one-liner in a code block with Copy. No non-browser way to connect a registry exists yet (the API needs a browser session; no CLI, Helm-declared connections or CI tokens), so empty Home keeps only the admin's lime "Connect a registry" link to Settings → Connections. Add the code block, with Copy, with Story 3.2's agent one-liner, or when a non-browser connection path exists.
 - Progress (Story 3.2 plan, 2026-12-09, unattended): Story 3.2 adds the agent action with its one-liner in a code block on the empty Home. No non-browser registry connection exists yet, so "Connect a registry" stays a link; the registry one-liner goes to Correct Course with DW-67 (the AC 6 wording of Story 3.2). The close stage of Story 3.2 moves the owner.
+- Progress (Story 3.2 Build, 2026-12-09): the empty Home shows "Connect a registry" (the lime link) and "Install a cluster agent" (names a cluster in place, then its one-liner in a code block with Copy). The registry one-liner stays open for Correct Course with DW-67; the close stage moves the owner.
 
 ## DW-108: An unreachable registry's gap row says its checked software is "Not checked yet"
 
@@ -1137,14 +1138,17 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 3.1, code review (2026-12-09)
 - Severity: medium
 - Detail: `charts/armoury/charts/agent/templates/role.yaml` grants `create` on `secrets` without `resourceNames` (Kubernetes cannot limit `create` by name) and `get`/`update` on `<release>-agent-identity`. Before the agent stores its identity (or after an operator deletes the Secret), a compromised agent can create a `kubernetes.io/service-account-token` Secret under that name for any ServiceAccount of the namespace; the token controller fills it and the agent reads it. In the umbrella install the namespace also holds the control plane's ServiceAccount (today `get` on one PVC). The trust text "it writes one Secret of its own" overstates the limit. Fix: the chart makes the empty identity Secret (`helm.sh/resource-policy: keep`), the Role drops `create`, and `Store::save` (`agent/src/identity/secret.rs`) only replaces it and keeps its metadata (a replace with new metadata drops Helm's ownership annotations, and the next `helm upgrade` then refuses the object). Not patched at the review: a chart-made Secret collides with an agent-made one of the same name (the dev namespace has one from the Build check), and `helm upgrade` refuses to adopt it, so the change needs an adoption path (`--take-ownership`, a one-time delete by Daniel, or a new name). `chart-agent.test.mjs` then asserts that every rule names the one Secret.
+- Progress (Story 3.2 Build, 2026-12-09): settled by the new name. The chart makes `<release>-agent-credentials` empty (`helm.sh/resource-policy: keep`, no `data`), the Role grants only `get` and `patch` on that Secret, and `Store::save` is a merge patch of `data` (no create; a missing Secret is logged and tried again). `chart-agent-rbac.test.mjs` fails on any other verb or Secret. Dev check: the Secret shows `helm:Apply` and the agent's `Update`, with `key`, `certificate`, `ca` and `token-sha256`. The old agent-made `<release>-agent-identity` Secret stays in an upgraded namespace, unused. The close stage sets `resolved`.
 
 ## DW-122: The agent port's timeouts have no test
 
 - Status: open
 - Owner: Story 3.3 (connection rules of the agent port)
 - Source: Story 3.1, code review (2026-12-09)
-- Severity: low
+- Severity: medium (low before the Story 3.2 Build review added the stream limits)
 - Detail: `HANDSHAKE_TIMEOUT` (10 s) and `HEADER_TIMEOUT` (30 s) in `control-plane/src/agentgw/listener.rs` and `REQUEST_DEADLINE` (30 s, added at the review) in `enrol.rs` are the only limits on clients without a certificate; removing one fails no test (Verification Gap). A served test holds a connection silent, or trickles a body, and expects the connection to end; it waits 10 to 30 s, so it needs a shorter setting for tests or a place in the slow test group. The body limit got its test at the review (413 in `agent_enrollment.rs`). The port also has no connection cap (rejected at the review: the REST port has none either); Story 3.2's stream changes the connection model, so settle both together.
+- Also (Story 3.2 Build, 2026-12-09): the port now serves HTTP/2 too (hyper-util auto builder). A report stream ends after 90 s without a message (`SILENCE_LIMIT`, `report.rs`), untested like the other timeouts. Review patch: a connection without a certificate is HTTP/1.1 only (so `HEADER_TIMEOUT` ends an idle one), HTTP/2 pings every 60 s with a 20 s timeout, and a connection ends at its certificate's expiry; only `seconds_until` has a unit test.
+- Also (Story 3.2, Build review, 2026-12-09): nothing limits report streams per connection or per cluster. hyper allows 200 concurrent HTTP/2 streams per connection, each message takes a pool connection and the cluster row lock, so one valid agent key can hold many pool connections; two live streams of one cluster send competing snapshots. Settle with Story 3.3's rate bound: `http2().max_concurrent_streams` and one active stream per cluster (the newest replaces the older).
 
 ## DW-123: No automated check runs the agent's own client against the real agent port
 
@@ -1153,6 +1157,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 3.1, code review (2026-12-09)
 - Severity: medium
 - Detail: The served tests use their own client (`control-plane/tests/blackbox/agent_port.rs`); the agent's unit tests cover its verifier, start decision, answers and Secret data, but not `client::enrol`/`client::renew`/`post` (mTLS setup, the PKCS #8 key, the `WrongServer` mapping of a TLS failure) or `Settings::from_env`. `chart-agent.test.mjs` checks the chart's variable names as literals, not against `agent/src/identity/settings.rs`. The paths, token prefix and server name now come from `agent_proto::port` in both binaries (review patch), so they cannot drift apart. Proof that the real agent enrols and renews is the manual dev check of 2026-12-08. Settle: install the agent in the e2e namespace with `agent.controlPlane.address` and a fresh token and assert `GET /api/v1/clusters` shows `enrolled`; then renew with a short certificate lifetime.
+- Progress (Story 3.2 Build, 2026-12-09): `web/e2e/agent.spec.ts` (destructive, `ci:e2e` only) installs the token into the deployed agent and asserts `enrolled`, the namespace's containers with digests and a heartbeat. Not run locally (it refuses the dev namespace); the same flow passed by hand on the dev deployment. Renewal with a short lifetime is not in it. The close stage sets `resolved` after a green `ci:e2e`.
 
 ## DW-124: VAL-7 timed out in the `cluster` job of CI run 48286826083 (the Story 3.1 push)
 
@@ -1170,3 +1175,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 3.2 plan (2026-12-09)
 - Severity: medium
 - Detail: Settings → Connections shows `helm install armoury-agent oci://ghcr.io/infantry-cloud/charts/armoury-agent ... --set controlPlane.address=... --set enrollment.token=...`. Only the umbrella chart is packaged (`mise-tasks/ci/build`), nothing is published before Epic 10, and the agent subchart's `image.ref` has no default (the umbrella chart or `okteto.yaml` sets it). The umbrella chart cannot replace it in another cluster: `postgres-age` and `seaweedfs` have no `enabled` condition. Settle: publish `charts/armoury/charts/agent` as `armoury-agent` with its image digest as the default `image.ref`, and keep the one-liner text in step with that reference.
+- Also (Story 3.2, Build review, 2026-12-09): the one-liner is `helm install` with the fixed release `armoury-agent` (the plan decision), so it fails with "cannot re-use a name that is still in use" on a cluster that already has the agent, for example after a revocation and a new token. Settle with the published chart: offer `helm upgrade --install` (and keep the README's enrol-again path in step), which changes the decided one-liner text.
+
+## DW-126: Ended running rows grow without a limit
+
+- Status: open
+- Owner: Story 3.5 (shipped-vs-running reconciliation reads the running rows)
+- Source: Story 3.2, Build review (2026-12-09)
+- Severity: medium
+- Detail: `agentgw.containers` keeps every row and the app login has no `DELETE` (the spec: running rows are never deleted, they get `ended_at`). Each pod start adds rows, so a CronJob that runs every minute adds about 1,440 ended rows a day for ever. The indexes are partial on open rows, so ended rows only grow the heap that the snapshot `UPDATE ... NOT EXISTS` scans. Settle: a retention rule for ended rows (for example month partitions by `ended_at`, as the `evidence` schema has), decided with the history that Story 3.5 needs.

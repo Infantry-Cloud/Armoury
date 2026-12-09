@@ -57,6 +57,15 @@ pub async fn create(
         .await?)
 }
 
+/// The cluster `id`, read without a lock.
+pub async fn find(sql: &mut PgConnection, id: Uuid) -> Result<Option<Cluster>, Error> {
+    let statement = format!("SELECT {COLUMNS} FROM agentgw.clusters WHERE id = $1");
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(statement))
+        .bind(id)
+        .fetch_optional(sql)
+        .await?)
+}
+
 /// The cluster `id`, locked for this transaction.
 pub async fn lock(sql: &mut PgConnection, id: Uuid) -> Result<Option<Cluster>, Error> {
     let statement = format!("SELECT {COLUMNS} FROM agentgw.clusters WHERE id = $1 FOR UPDATE");

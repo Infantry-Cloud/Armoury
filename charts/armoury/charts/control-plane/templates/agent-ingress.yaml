@@ -4,7 +4,7 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: {{ printf "%s-agent-port" .Release.Name | trunc 63 | trimSuffix "-" }}
+  name: {{ include "control-plane.agentServiceName" . }}
   labels:
     {{- include "control-plane.labels" . | nindent 4 }}
   {{- with $agent.ingress.annotations }}
@@ -23,7 +23,7 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: {{ printf "%s-agent-port" .Release.Name | trunc 63 | trimSuffix "-" }}
+                name: {{ include "control-plane.agentServiceName" . }}
                 port:
                   number: {{ $agent.port }}
 {{- end }}

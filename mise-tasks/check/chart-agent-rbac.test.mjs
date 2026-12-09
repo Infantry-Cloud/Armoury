@@ -49,7 +49,7 @@ test('the agent reads only pods and their owners with list and watch', () => {
 	// Cluster scope (the default): the reads come from a ClusterRole, the identity from a namespaced Role.
 	const clusterScope = render();
 	const cluster = boundRules(clusterScope.docs);
-	assert.deepEqual(cluster.cluster, READS, 'the ClusterRole rules of the agent');
+	assert.deepEqual(cluster.cluster, [...READS].sort(), 'the ClusterRole rules of the agent');
 	assert.deepEqual(cluster.namespace, identityRules(IDENTITY_SECRET), 'the namespaced rules of the agent');
 	assert.ok(!environment(clusterScope.docs, agentContainer(clusterScope.docs)).get('ARMOURY_WATCH_NAMESPACE'), 'cluster scope watches every namespace');
 

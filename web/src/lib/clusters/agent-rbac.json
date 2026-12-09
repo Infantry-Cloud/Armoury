@@ -1,0 +1,11 @@
+[
+	{ "apiGroups": [""], "resources": ["pods"], "verbs": ["list", "watch"] },
+	{ "apiGroups": ["apps"], "resources": ["replicasets"], "verbs": ["list", "watch"] },
+	{ "apiGroups": ["batch"], "resources": ["jobs"], "verbs": ["list", "watch"] },
+	{
+		"apiGroups": [""],
+		"resources": ["secrets"],
+		"resourceNames": ["armoury-agent-credentials"],
+		"verbs": ["get", "patch"]
+	}
+]

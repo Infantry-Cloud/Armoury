@@ -219,6 +219,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
             postgres::compiled_schema_version(),
         ),
         air_gapped,
+        agent_address: instance::agent_address_from_env(),
         auth: auth::Auth::new(auth_config, pool.clone()).context("OIDC client")?,
         preferences: preferences::Store::new(pool.clone()),
         ledger: evidence::Ledger::new(pool.clone()),

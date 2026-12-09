@@ -1,6 +1,7 @@
-<!-- The cluster agents in Settings → Connections: each cluster's state; an admin adds one, issues a new token and revokes. -->
+<!-- The cluster agents in Settings → Connections: each cluster's state; an admin adds one, issues a new token (in the install one-liner) and revokes. -->
 <script lang="ts">
 	import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
+	import { agentAddressKey, loadAgentAddress } from '$lib/clusters/install';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import InlineError from '$lib/design/InlineError.svelte';
 	import Loaded from '$lib/design/Loaded.svelte';
@@ -24,6 +25,13 @@
 	const list = createQuery(() => ({
 		queryKey: clustersKey,
 		queryFn: () => loadClusters(globalThis.fetch)
+	}));
+
+	// Only an admin sees a token, so only an admin needs the address of the one-liner.
+	const address = createQuery(() => ({
+		queryKey: agentAddressKey,
+		queryFn: () => loadAgentAddress(globalThis.fetch),
+		enabled: admin
 	}));
 
 	let adding = $state(false);
@@ -109,6 +117,7 @@
 		<EnrollmentToken
 			token={issued.token}
 			expiresAt={issued.expires_at}
+			address={address.data ?? ''}
 			cluster={issued.cluster.name}
 		/>
 	{/if}

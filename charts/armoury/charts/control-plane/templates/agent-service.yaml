@@ -4,7 +4,7 @@ Okteto derives a host name of at most 63 characters from <service>-<namespace>. 
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ printf "%s-agent-port" .Release.Name | trunc 63 | trimSuffix "-" }}
+  name: {{ include "control-plane.agentServiceName" . }}
   labels:
     {{- include "control-plane.labels" . | nindent 4 }}
   {{- with $agent.service.annotations }}

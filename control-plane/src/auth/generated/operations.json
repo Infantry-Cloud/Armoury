@@ -268,5 +268,14 @@
     "public": false,
     "role_setting": null,
     "ci_token": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/clusters/{id}/containers",
+    "operation_id": "listClusterContainers",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
   }
 ]

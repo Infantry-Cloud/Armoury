@@ -1,4 +1,4 @@
-<!-- Home (FR16, UX-DR29, UX-DR22): the summary line and last check, the Checking band, Needs attention and Open issues; the selected issue or All clear, "Across all software" and the freshness strip. -->
+<!-- Home (FR16, UX-DR29, UX-DR22): the two setup actions when empty, the summary line and last check, the Checking band, Needs attention and Open issues; the selected issue or All clear, "Across all software" and the freshness strip. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { createQuery } from '@tanstack/svelte-query';
@@ -22,6 +22,7 @@
 	} from '$lib/posture/posture';
 	import AcrossAllSoftware from './AcrossAllSoftware.svelte';
 	import AllClear from './AllClear.svelte';
+	import InstallAgent from './InstallAgent.svelte';
 	import IssueOverview from './IssueOverview.svelte';
 	import NeedsAttention from './NeedsAttention.svelte';
 	import OpenIssues from './OpenIssues.svelte';
@@ -81,13 +82,15 @@
 			{#snippet children(loaded)}
 				{@const coverage = loaded.provenance.coverage}
 				{#if showConnect}
-					<div class="px-list-gutter pb-6">
+					<!-- Exactly two setup actions; the registry one stays a link (DW-107). -->
+					<div class="flex flex-col items-start gap-4 px-list-gutter pb-6">
 						<a
 							href={resolve('/settings/connections')}
 							class="inline-flex rounded-sm bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-lime-hover"
 						>
 							{connections.connectRegistry}
 						</a>
+						<InstallAgent />
 					</div>
 				{/if}
 				{#if loaded.checking.active}

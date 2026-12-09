@@ -17,4 +17,7 @@ pub mod port {
     pub const TOKEN_PREFIX: &str = "armoury-enroll-v1";
     /// The one DNS name of the port's certificate; the agent checks it, not the dialled address.
     pub const SERVER_NAME: &str = "agents.armoury.internal";
+    /// The largest report message, 16 MiB.
+    /// ponytail: one snapshot is one message, about 50 000 containers; split snapshots above that.
+    pub const REPORT_LIMIT: usize = 16 << 20;
 }

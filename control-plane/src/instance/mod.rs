@@ -1,4 +1,5 @@
-//! Instance capability: the deployment configuration that the API reports read-only (air-gap mode, OIDC).
+//! Instance capability: the deployment configuration that the API reports read-only (air-gap mode,
+//! OIDC, the agent address of the install one-liner).
 
 use armoury_httpapi::{
     apis::instance::{GetInstanceResponse, Instance},
@@ -29,6 +30,15 @@ pub fn air_gapped_from_env() -> Result<bool, Error> {
     }
 }
 
+/// `ARMOURY_AGENT_ADDRESS` (Helm value `control-plane.agentPort.address`, else the chart's Service
+/// address); empty when unset, so the install block shows no address to dial.
+pub fn agent_address_from_env() -> String {
+    std::env::var("ARMOURY_AGENT_ADDRESS")
+        .unwrap_or_default()
+        .trim()
+        .to_owned()
+}
+
 #[async_trait]
 impl Instance for Api {
     async fn get_instance(
@@ -38,7 +48,11 @@ impl Instance for Api {
         _cookies: &CookieJar,
     ) -> Result<GetInstanceResponse, ()> {
         Ok(GetInstanceResponse::Status200_TheDeploymentConfiguration(
-            models::Instance::new(self.air_gapped, self.auth.oidc_enabled()),
+            models::Instance::new(
+                self.air_gapped,
+                self.auth.oidc_enabled(),
+                self.agent_address.clone(),
+            ),
         ))
     }
 }

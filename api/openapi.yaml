@@ -999,6 +999,70 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/clusters/{id}/containers:
+    get:
+      operationId: listClusterContainers
+      x-armoury-role: auditor
+      tags:
+        - clusters
+      summary: List the containers that run in a cluster, as its agent reports them; never a secret
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: namespace
+          in: query
+          required: false
+          description: Only the containers of this Kubernetes namespace.
+          schema:
+            type: string
+            maxLength: 253
+        - name: cursor
+          in: query
+          required: false
+          description: The `next_cursor` of the previous page.
+          schema:
+            type: string
+            maxLength: 2048
+        - name: limit
+          in: query
+          required: false
+          description: Containers per page; 100 when omitted.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 500
+      responses:
+        '200':
+          description: >-
+            One page of the running containers, by namespace, pod and container, with the time of the
+            agent's last heartbeat. A revoked cluster keeps its rows, stale as of its revocation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunningContainerList'
+        '400':
+          description: The cursor or limit is not valid (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No cluster has this ID (code `not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     session:
@@ -1183,6 +1247,7 @@ components:
       required:
         - air_gapped
         - oidc_sign_in
+        - agent_address
       properties:
         air_gapped:
           description: True when the deployment allows no outbound connections (Helm value `airGapped`).
@@ -1190,6 +1255,11 @@ components:
         oidc_sign_in:
           description: True when OIDC sign-in is configured (Helm value `global.auth.oidc.issuer`).
           type: boolean
+        agent_address:
+          description: >-
+            The `host:port` of the agent port that the agent install one-liner dials (Helm value
+            `control-plane.agentPort.address`, else the in-cluster Service address).
+          type: string
     AuthConfig:
       description: The resolved auth configuration from the Helm values; it never holds a secret value.
       type: object
@@ -2341,6 +2411,71 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Cluster'
+    RunningContainer:
+      description: >-
+        One container that runs now, where it runs and the digest that runs. Without a digest it is
+        `unresolved` and keeps its image reference.
+      type: object
+      required:
+        - namespace
+        - workload_kind
+        - workload_name
+        - pod
+        - container
+        - image
+        - unresolved
+        - first_seen_at
+      properties:
+        namespace:
+          type: string
+        workload_kind:
+          description: The kind at the top of the pod's owner chain, for example `Deployment`; `Pod` for a bare pod.
+          type: string
+        workload_name:
+          type: string
+        pod:
+          type: string
+        container:
+          type: string
+        image:
+          description: The image reference of the pod spec.
+          type: string
+        digest:
+          description: The running image digest, `sha256:<64 hex>`; absent when `unresolved`.
+          type: string
+        unresolved:
+          description: True when the container runtime reported no digest.
+          type: boolean
+        first_seen_at:
+          type: string
+          format: date-time
+    RunningContainerPage:
+      description: The cursor page of the running containers; `next_cursor` is absent on the last page.
+      type: object
+      properties:
+        next_cursor:
+          type: string
+    RunningContainerList:
+      type: object
+      required:
+        - items
+        - page
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RunningContainer'
+        page:
+          $ref: '#/components/schemas/RunningContainerPage'
+        last_heartbeat_at:
+          description: The arrival time of the agent's last heartbeat; absent before the first.
+          type: string
+          format: date-time
+        stale_as_of:
+          description: >-
+            Present when the rows are no longer current: the revocation time of a revoked cluster.
+          type: string
+          format: date-time
     ClusterInput:
       type: object
       required:

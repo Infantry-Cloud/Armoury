@@ -7,7 +7,7 @@ metadata:
     {{- include "agent.labels" . | nindent 4 }}
 spec:
   replicas: 1
-  # One Pod at a time: two Pods would both write the one identity Secret.
+  # One Pod at a time: two Pods would both write the one identity Secret and both report.
   strategy:
     type: Recreate
   selector:
@@ -37,6 +37,10 @@ spec:
               value: {{ .Values.controlPlane.address | quote }}
             - name: ARMOURY_IDENTITY_SECRET
               value: {{ include "agent.identitySecret" . | quote }}
+            {{- if eq (include "agent.watchScope" .) "namespace" }}
+            - name: ARMOURY_WATCH_NAMESPACE
+              value: {{ .Release.Namespace | quote }}
+            {{- end }}
             {{- if .Values.enrollment.token }}
             - name: ARMOURY_ENROLLMENT_TOKEN
               valueFrom:

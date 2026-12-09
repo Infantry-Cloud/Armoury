@@ -29,17 +29,24 @@ test('the trust text and the rules show before install, with the one-liner in a 
 	expect(html).toMatch(/<button[^>]*aria-label="Copy the install command"/);
 	const words = text(html);
 	expect(words).toContain(TRUST);
-	// Every rule of agent-rbac.json shows: its resources and its verbs.
-	expect(rules.length).toBeGreaterThan(0);
-	for (const rule of rules as {
-		resources: string[];
-		verbs: string[];
-		resourceNames?: string[];
-	}[]) {
-		for (const word of [...rule.resources, ...rule.verbs, ...(rule.resourceNames ?? [])]) {
-			expect(words).toContain(word);
-		}
-	}
+	// Every rule of agent-rbac.json shows as one line, with its group, verbs and names.
+	expect(rules.length).toBe(4);
+	const lines = [...html.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map(([, inner]) => text(inner));
+	expect(lines).toEqual([
+		'list, watch on pods',
+		'list, watch on apps/replicasets',
+		'list, watch on batch/jobs',
+		'get, patch on secrets named armoury-agent-credentials'
+	]);
 	// The trust text comes before the command that installs the agent.
 	expect(words.indexOf(TRUST)).toBeLessThan(words.indexOf('helm install'));
+});
+
+test('an unknown address shows a placeholder and how to fill it, never a blank value', () => {
+	const html = render(AgentInstall, { props: { address: ' ', token: TOKEN } }).body;
+	// svelte/server escapes `<` and `>` in text.
+	const words = text(html).replaceAll('&lt;', '<').replaceAll('&gt;', '>');
+	expect(words).toContain(oneLiner('<agent-port-address>', TOKEN));
+	expect(words).not.toContain('controlPlane.address= ');
+	expect(words).toContain('control-plane.agentPort.address');
 });

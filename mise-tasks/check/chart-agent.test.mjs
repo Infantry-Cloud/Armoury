@@ -1,4 +1,5 @@
 // Story 3.1 chart render tests: the agent's address and enrollment token, its one Secret right, and the agent listener settings of the control plane.
+// Story 3.2: the chart makes the identity Secret, so the agent has no `create`; the control plane gets the one-liner address.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -102,22 +103,28 @@ test('control plane gets the agent listener address and the lifetimes', () => {
 	const settings = (...args) => {
 		const { docs } = render(...args);
 		const env = environment(docs, armouryContainer(controlPlane(docs)));
-		return ['ARMOURY_AGENT_LISTEN_ADDR', 'ARMOURY_AGENT_CERTIFICATE_LIFETIME', 'ARMOURY_AGENT_TOKEN_LIFETIME'].map((name) => env.get(name));
+		return ['ARMOURY_AGENT_LISTEN_ADDR', 'ARMOURY_AGENT_CERTIFICATE_LIFETIME', 'ARMOURY_AGENT_TOKEN_LIFETIME', 'ARMOURY_AGENT_ADDRESS'].map((name) => env.get(name));
 	};
-	// 30 days and 1 hour are the defaults (architecture, Agent enrollment and identity).
-	assert.deepEqual(settings(), ['0.0.0.0:8443', '720h', '1h']);
+	// 30 days and 1 hour are the defaults (architecture, Agent enrollment and identity); the one-liner
+	// address defaults to the in-cluster Service (Story 3.2).
+	assert.deepEqual(settings(), ['0.0.0.0:8443', '720h', '1h', 'armoury-agent-port.armoury.svc:8443']);
 	const changed = ['control-plane.agentPort.port=9443', 'control-plane.agentPort.certificateLifetime=24h', 'control-plane.agentPort.tokenLifetime=15m'].flatMap((value) => ['--set', value]);
-	assert.deepEqual(settings(...changed), ['0.0.0.0:9443', '24h', '15m']);
+	assert.deepEqual(settings(...changed), ['0.0.0.0:9443', '24h', '15m', 'armoury-agent-port.armoury.svc:9443']);
+	assert.equal(settings('--set', `control-plane.agentPort.address=${ADDRESS}`)[3], ADDRESS);
 });
 
 test('README documents the agent values, the one Secret and TLS inspection', () => {
-	const readme = readFileSync(join(REPO, CHART, 'README.md'), 'utf8');
+	// One space for each run of white space, so a wrapped sentence still matches.
+	const readme = readFileSync(join(REPO, CHART, 'README.md'), 'utf8').replace(/\s+/g, ' ');
 	for (const words of [
 		'agent.controlPlane.address',
 		'agent.enrollment.token',
 		'control-plane.agentPort.certificateLifetime',
 		'control-plane.agentPort.tokenLifetime',
-		'read-only on your workloads; it writes one Secret of its own',
+		'control-plane.agentPort.address',
+		'agent.watch.scope',
+		// Story 3.2 (DW-121): the trust text of Settings → Connections.
+		'Read-only on your workloads: list and watch only, never cluster-admin. It writes one Secret of its own.',
 		'TLS inspection'
 	]) {
 		assert.ok(readme.includes(words), `the README names ${words}`);

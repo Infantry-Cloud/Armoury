@@ -6,6 +6,7 @@ type Role = components['schemas']['Role'];
 // Settings → Connections lives in its own file (split by surface at 300 lines).
 export {
 	AUTH_TYPES,
+	agentInstall,
 	CLUSTER_STATES,
 	CONNECTION_FAILURES,
 	CONNECTION_KINDS,
@@ -16,6 +17,7 @@ export {
 	clusters,
 	connections,
 	revokedAt,
+	ruleLine,
 	softwareFound,
 	tokenFor,
 	tokenValidUntil,

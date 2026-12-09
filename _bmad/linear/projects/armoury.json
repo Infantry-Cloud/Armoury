@@ -2629,7 +2629,7 @@
         "story:3:3.1"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "published",
       "remote": {
         "id": "93f7aeab-a18e-4507-aa78-e1ab8f2bcbff",
@@ -2656,6 +2656,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "3d37be6f-b4e5-4fcf-b219-9915ca23b665"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:3:3.2:in-review:xusvlqys",
+          "kind": "comment",
+          "publication": "published",
+          "id": "a5b8f845-4746-4511-881c-5f3323eb1516"
         }
       ],
       "description_synced": "2026-11-06 (sprint-change-proposal-2026-11-06.md)",
@@ -13984,7 +13990,7 @@
       "remote": null,
       "milestone_key": "epic:3",
       "notes": [],
-      "publication_note": "2026-12-09: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+      "publication_note": "2026-12-09 (Build, again before In Review): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
       "key": "task:story:3:3.2:t2",
@@ -14003,7 +14009,7 @@
       "remote": null,
       "milestone_key": "epic:3",
       "notes": [],
-      "publication_note": "2026-12-09: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+      "publication_note": "2026-12-09 (Build, again before In Review): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
       "key": "task:story:3:3.2:t3",
@@ -14022,7 +14028,7 @@
       "remote": null,
       "milestone_key": "epic:3",
       "notes": [],
-      "publication_note": "2026-12-09: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+      "publication_note": "2026-12-09 (Build, again before In Review): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
       "key": "task:story:3:3.2:t4",
@@ -14041,7 +14047,7 @@
       "remote": null,
       "milestone_key": "epic:3",
       "notes": [],
-      "publication_note": "2026-12-09: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+      "publication_note": "2026-12-09 (Build, again before In Review): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
       "key": "task:story:3:3.2:t5",
@@ -14060,7 +14066,7 @@
       "remote": null,
       "milestone_key": "epic:3",
       "notes": [],
-      "publication_note": "2026-12-09: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+      "publication_note": "2026-12-09 (Build, again before In Review): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
       "key": "task:story:3:3.2:t6",
@@ -14079,7 +14085,7 @@
       "remote": null,
       "milestone_key": "epic:3",
       "notes": [],
-      "publication_note": "2026-12-09: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+      "publication_note": "2026-12-09 (Build, again before In Review): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
       "key": "task:story:3:3.2:t7",
@@ -14098,7 +14104,7 @@
       "remote": null,
       "milestone_key": "epic:3",
       "notes": [],
-      "publication_note": "2026-12-09: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+      "publication_note": "2026-12-09 (Build, again before In Review): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
       "key": "task:story:3:3.2:t8",
@@ -14117,7 +14123,7 @@
       "remote": null,
       "milestone_key": "epic:3",
       "notes": [],
-      "publication_note": "2026-12-09: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+      "publication_note": "2026-12-09 (Build, again before In Review): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
       "key": "task:story:3:3.2:t9",
@@ -14136,7 +14142,7 @@
       "remote": null,
       "milestone_key": "epic:3",
       "notes": [],
-      "publication_note": "2026-12-09: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+      "publication_note": "2026-12-09 (Build, again before In Review): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
       "key": "task:story:3:3.2:t10",
@@ -14155,7 +14161,7 @@
       "remote": null,
       "milestone_key": "epic:3",
       "notes": [],
-      "publication_note": "2026-12-09: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+      "publication_note": "2026-12-09 (Build, again before In Review): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
       "key": "task:story:3:3.2:t11",
@@ -14174,7 +14180,7 @@
       "remote": null,
       "milestone_key": "epic:3",
       "notes": [],
-      "publication_note": "2026-12-09: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+      "publication_note": "2026-12-09 (Build, again before In Review): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     },
     {
       "key": "task:story:3:3.2:t12",
@@ -14193,7 +14199,7 @@
       "remote": null,
       "milestone_key": "epic:3",
       "notes": [],
-      "publication_note": "2026-12-09: save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+      "publication_note": "2026-12-09 (Build, again before In Review): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     }
   ],
   "workspace": {

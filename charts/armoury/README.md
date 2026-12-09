@@ -96,6 +96,7 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `global.auth.oidc.roles` | `{admin: [], analyst: [], auditor: []}` | Claim values per role; the highest mapped role wins. A user with no mapped value is denied, never given a default role. A change of the role at the IdP or of this mapping applies at the next sign-in; a session keeps its role up to `session.maxLifetime`. |
 | `control-plane.image.ref` / `agent.image.ref` | `""` | Images by digest (`repository@sha256:<digest>`); a tag-only reference does not render. |
 | `control-plane.agentPort.port` | `8443` | The agent port (container port `agent`). |
+| `control-plane.agentPort.address` | `""` | `host:port` that agents dial; Settings → Connections puts it in the agent install one-liner. Empty: the in-cluster Service address `<release>-agent-port.<namespace>.svc:<port>`, which works for an agent in the same cluster only. |
 | `control-plane.agentPort.certificateLifetime` | `720h` | Lifetime of an agent's client certificate, `1h` to `2160h` (90 days); the agent renews at half of it. A value out of range refuses the start. |
 | `control-plane.agentPort.tokenLifetime` | `1h` | Lifetime of a single-use enrollment token, above `0s` and at most `24h`. |
 | `control-plane.agentPort.service.type` | `LoadBalancer` | `LoadBalancer` or `NodePort`; the Service is `ClusterIP` when the Ingress is enabled. |
@@ -106,7 +107,8 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `control-plane.agentPort.ingress.host` | `""` | Host name of the agent endpoint (required with the Ingress). |
 | `control-plane.agentPort.ingress.annotations` | `{}` | Annotations that turn on passthrough, for example `nginx.ingress.kubernetes.io/ssl-passthrough: "true"`. |
 | `agent.controlPlane.address` | `""` | `host:port` of the control plane's agent port, for example `agents.armoury.example:8443`. Empty: the agent starts and waits, with one log line. |
-| `agent.enrollment.token` | `""` | The single-use enrollment token from Settings → Connections. It goes into the Secret `<release>-agent-enrollment`, which only the agent reads. |
+| `agent.enrollment.token` | `""` | The single-use enrollment token from Settings → Connections. It goes into the Secret `<release>-agent-enrollment` (`armoury-agent-enrollment` for the one-liner's release), which only the agent reads. |
+| `agent.watch.scope` | `cluster` | What the agent reads: `cluster` (a ClusterRole; every namespace) or `namespace` (a Role with the same rules; the release namespace only, for a namespace that cannot create cluster objects). Any other value does not render. |
 | `control-plane.enumeration.interval` | `15m` | How often every connection is enumerated again (`30s`, `15m`, `1h`); new digests are then SBOM'd and scanned without a trigger, and digests the registry no longer lists (no tag points at them) are marked no longer present. Zero refuses the start. |
 | `control-plane.sbom.workers` | `""` | Concurrent Syft runs (SBOM jobs); empty: the CPU limit of the Pod, at least 2. See "SBOM generation". |
 | `control-plane.sbom.timeout` | `""` | How long one Syft run may take (`30s`, `20m`) before it is killed and the SBOM job retries; empty: 20 minutes. Zero refuses the start. A value above 24 minutes has no effect: an SBOM job attempt ends then. |
@@ -135,13 +137,24 @@ agent opens every connection; the control plane never connects to an agent.
   with `agent.controlPlane.address` and `agent.enrollment.token`. The token carries the fingerprint
   of the CA, so the agent checks the server before it sends the token. The agent makes its own key,
   which never leaves its cluster, and gets a client certificate for that cluster.
-- **The agent's rights.** The agent is read-only on your workloads; it writes one Secret of its own:
-  `<release>-agent-identity` in its namespace, with its key, its certificate and the CA, so a Pod
-  restart keeps the identity. Its namespaced Role allows `create` on Secrets and `get` and `update`
-  on that one Secret only. `helm uninstall` keeps it. To enrol again, set a new
-  `agent.enrollment.token`: the agent enrols when the token differs from the one that made its
-  identity. Do not delete the Secret while a spent token is in the values: the agent then has no
-  identity and its token is refused (`TOKEN_USED`).
+- **The agent's rights.** Read-only on your workloads: list and watch only, never cluster-admin. It
+  writes one Secret of its own. The agent lists and watches `pods`, `apps/replicasets` and
+  `batch/jobs` (a ClusterRole, or a Role with `agent.watch.scope=namespace`) and nothing else; Settings
+  → Connections shows these rules before install. Its only write is `get` and `patch` on
+  `<release>-agent-credentials` in its namespace: the chart makes that Secret empty and keeps it at
+  `helm uninstall`, and the agent patches in its key, its certificate and the CA, so a Pod restart
+  keeps the identity. To enrol again, set a new `agent.enrollment.token`: the agent enrols when the
+  token differs from the one that made its identity. Do not empty the Secret while a spent token is
+  in the values: the agent then has no identity and its token is refused (`TOKEN_USED`).
+  **Upgrade from an earlier agent:** it kept its identity in `<release>-agent-identity`, which the
+  agent no longer reads. Issue a new token for its cluster, upgrade the agent with it, then delete
+  the old Secret.
+- **Reports.** Over the same mutual TLS, the agent streams its running containers to the agent port
+  (gRPC on HTTP/2): a snapshot when it connects, then each change, and a heartbeat every 30 s. It
+  sends where each container runs and its image digest, never an SBOM or a finding. A container
+  without a digest is reported with its image reference as unresolved. A revoked cluster's stream
+  ends at its next heartbeat; its rows stay, stale as of the revocation. A connection also ends when
+  its certificate expires.
 - **Renewal and revocation.** The agent renews its certificate at half its lifetime. An admin can
   revoke a cluster: its certificates are then refused at once. An admin can also issue a new token
   for it (also after a revocation): when an agent enrols with that token, every earlier certificate

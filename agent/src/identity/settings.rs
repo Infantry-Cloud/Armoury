@@ -34,7 +34,7 @@ impl Settings {
         Self {
             address: read(ADDRESS),
             token: read(TOKEN),
-            secret: read(SECRET).unwrap_or_else(|| "armoury-agent-identity".to_owned()),
+            secret: read(SECRET).unwrap_or_else(|| "armoury-agent-credentials".to_owned()),
         }
     }
 }
