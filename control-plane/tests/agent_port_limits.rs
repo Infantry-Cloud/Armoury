@@ -169,20 +169,20 @@ async fn a_connection_without_a_request_is_dropped(superuser: PgPool) -> TestRes
     let plane = Plane::start(&superuser, "no-request", &[]).await?;
     let agent = plane.enrolled("prod-eu-west").await?;
     // An agent's connection (certificate, `h2`) and an enrol connection (none, `http/1.1`) at once.
-    let certified = tls(&plane, &agent.trust, agent.identity(), b"h2").await?;
-    let anonymous = tls(&plane, &agent.trust, None, b"http/1.1").await?;
+    let report_side = tls(&plane, &agent.trust, agent.identity(), b"h2").await?;
+    let enrol_side = tls(&plane, &agent.trust, None, b"http/1.1").await?;
     let limit = FIRST_REQUEST + SLACK;
-    let (certified, anonymous) = tokio::join!(
-        closes_after(certified, limit),
-        closes_after(anonymous, limit)
+    let (report_side, enrol_side) = tokio::join!(
+        closes_after(report_side, limit),
+        closes_after(enrol_side, limit)
     );
     within(
-        certified?,
+        report_side?,
         FIRST_REQUEST,
-        "a certified connection without a request",
+        "an agent connection without a request",
     );
     within(
-        anonymous?,
+        enrol_side?,
         FIRST_REQUEST,
         "a connection without a certificate or a request",
     );
