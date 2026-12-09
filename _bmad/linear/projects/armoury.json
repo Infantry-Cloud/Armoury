@@ -2714,7 +2714,7 @@
         "story:3:3.2"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "ceb2b8bb-a3b5-4983-8557-c138e70f1795",
@@ -2741,7 +2741,8 @@
         "source_id": "3.3",
         "source_title": "Reconnect by stateless re-derive, without storms",
         "source_digest": "sha256:ab1d859cc8414f4b"
-      }
+      },
+      "remote_status": "in-progress"
     },
     {
       "key": "story:3:3.4",
@@ -14224,6 +14225,196 @@
       "milestone_key": "epic:3",
       "notes": [],
       "publication_note": "2026-12-09 (Build, again before In Review): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.3:t1",
+      "kind": "task",
+      "title": "Task T1: relist on each new report stream",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-3-reconnect-by-stateless-re-derive-without-storms.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:3:3.3",
+      "after": [],
+      "done_when": "Story 3.3 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-09 (Build, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.3:t2",
+      "kind": "task",
+      "title": "Task T2: jittered reconnect backoff in the agent",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-3-reconnect-by-stateless-re-derive-without-storms.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:3:3.3",
+      "after": [],
+      "done_when": "Story 3.3 AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-09 (Build, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.3:t3",
+      "kind": "task",
+      "title": "Task T3: bounded snapshot reconciliations and one stream per cluster",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-3-reconnect-by-stateless-re-derive-without-storms.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:3:3.3",
+      "after": [],
+      "done_when": "Story 3.3 AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-09 (Build, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.3:t4",
+      "kind": "task",
+      "title": "Task T4: agent port connection and stream limits",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-3-reconnect-by-stateless-re-derive-without-storms.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:3:3.3",
+      "after": [],
+      "done_when": "Story 3.3 AC-2, DW-122 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-09 (Build, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.3:t5",
+      "kind": "task",
+      "title": "Task T5: stale and disconnected cluster states in the API",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-3-reconnect-by-stateless-re-derive-without-storms.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:3:3.3",
+      "after": [],
+      "done_when": "Story 3.3 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-09 (Build, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.3:t6",
+      "kind": "task",
+      "title": "Task T6: the stale and disconnect thresholds as Helm values",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-3-reconnect-by-stateless-re-derive-without-storms.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:3:3.3",
+      "after": [],
+      "done_when": "Story 3.3 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-09 (Build, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.3:t7",
+      "kind": "task",
+      "title": "Task T7: the connection state in Settings → Connections",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-3-reconnect-by-stateless-re-derive-without-storms.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:3:3.3",
+      "after": [],
+      "done_when": "Story 3.3 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-09 (Build, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.3:t8",
+      "kind": "task",
+      "title": "Task T8: agent port drain at shutdown and the lost-answer log",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-3-reconnect-by-stateless-re-derive-without-storms.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:3:3.3",
+      "after": [],
+      "done_when": "Story 3.3 DW-118 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-09 (Build, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.3:t9",
+      "kind": "task",
+      "title": "Task T9: unit, served, chart and component tests",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-3-reconnect-by-stateless-re-derive-without-storms.md",
+        "id": "task-t9"
+      },
+      "parent_key": "story:3:3.3",
+      "after": [],
+      "done_when": "Story 3.3 AC-1 to AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-09 (Build, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.3:t10",
+      "kind": "task",
+      "title": "Task T10: documents and ledger entries",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-3-reconnect-by-stateless-re-derive-without-storms.md",
+        "id": "task-t10"
+      },
+      "parent_key": "story:3:3.3",
+      "after": [],
+      "done_when": "Story 3.3 all ACs delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-09 (Build, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
     }
   ],
   "workspace": {
