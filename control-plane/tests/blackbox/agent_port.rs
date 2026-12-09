@@ -254,13 +254,16 @@ impl AgentPort {
             .body(body)
             .send()
             .await;
+        // A hung server is a failure of the test, not a refusal.
         let response = match sent {
             Ok(response) => response,
+            Err(error) if error.is_timeout() => return Err(error.into()),
             Err(error) => return Ok(Answer::Closed(format!("{error:?}"))),
         };
         let status = response.status().as_u16();
         let body = match response.bytes().await {
             Ok(body) => body,
+            Err(error) if error.is_timeout() => return Err(error.into()),
             Err(error) => return Ok(Answer::Closed(format!("{error:?}"))),
         };
         if status != 200 {

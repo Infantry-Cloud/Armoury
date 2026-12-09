@@ -105,9 +105,10 @@ async fn a_revoked_or_invalid_client_certificate_is_refused(superuser: PgPool) -
         generation > first.certificate.cluster()?.1,
         "the generation rises"
     );
+    // The handshake check ends it before any route can answer.
     let answer = renew(first.identity()).await?;
     assert!(
-        answer.is_refusal(),
+        matches!(answer, Answer::Closed(_)),
         "a certificate of an earlier generation: {answer:?}"
     );
     // A connection held open across the revocation gets the refusal on its next request.

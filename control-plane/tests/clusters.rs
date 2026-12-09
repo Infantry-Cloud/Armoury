@@ -4,11 +4,16 @@
 use crate::blackbox::{
     TestResult,
     agent_identity::AgentKey,
+    agent_port::Answer,
     assert_log_holds_none,
     clusters::{CLUSTERS, Plane, ledger_types, tables_holding},
 };
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool, query_scalar};
+
+/// Cluster entries under any subject but the one cluster's: a stray entry hides from `ledger_types`.
+const ELSEWHERE: &str = "SELECT count(*) FROM evidence.ledger \
+     WHERE entry_type LIKE 'cluster.%' AND subject <> 'cluster:' || $1";
 
 async fn count(sql: &mut PgConnection, statement: &str, id: &str) -> TestResult<i64> {
     Ok(query_scalar(sqlx::AssertSqlSafe(statement.to_owned()))
@@ -223,7 +228,7 @@ async fn a_revoked_cluster_is_refused_and_keeps_its_row(superuser: PgPool) -> Te
         .renew(&agent.trust, agent.identity(), &csr)
         .await?;
     assert!(
-        answer.is_refusal(),
+        matches!(answer, Answer::Closed(_)),
         "the certificate from before the revocation: {answer:?}"
     );
     Ok(())
@@ -256,6 +261,7 @@ async fn each_enrollment_renewal_and_revocation_has_one_entry(superuser: PgPool)
         "cluster.revoked",
     ];
     assert_eq!(ledger_types(&mut sql, &created.id).await?, events);
+    assert_eq!(count(&mut sql, ELSEWHERE, &created.id).await?, 0);
 
     // Each certificate entry names the certificate by its fingerprint, and the generation.
     let renewed_sha256 = hex::encode(<sha2::Sha256 as sha2::Digest>::digest(
@@ -318,5 +324,6 @@ async fn each_enrollment_renewal_and_revocation_has_one_entry(superuser: PgPool)
     let response = server.revoke_cluster(admin, &created.id)?;
     assert_eq!(response.status, 200, "{}", response.body);
     assert_eq!(ledger_types(&mut sql, &created.id).await?.len(), entries);
+    assert_eq!(count(&mut sql, ELSEWHERE, &created.id).await?, 0);
     Ok(())
 }

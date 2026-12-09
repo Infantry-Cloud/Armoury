@@ -7,10 +7,9 @@ use crate::blackbox::{
     TestResult,
     agent_identity::{AgentKey, Certificate},
     agent_port::{Answer, CERTIFICATE_LIFETIME, TOKEN_LIFETIME},
-    becomes_true,
     clusters::{Plane, ledger_types},
 };
-use sqlx::PgPool;
+use sqlx::{PgPool, query_scalar};
 
 const DAY: i64 = 24 * 60 * 60;
 /// How far a certificate time may be from the expected one: the issue takes time, and a CA may
@@ -194,10 +193,20 @@ async fn a_reused_or_expired_token_is_refused(superuser: PgPool) -> TestResult {
             .push((TOKEN_LIFETIME, Some("1s".to_owned())));
     })?;
     let short = plane.server.create_cluster(&plane.admin, "too-late")?;
-    let expired = becomes_true(Duration::from_secs(30), || {
-        Ok(jiff::Timestamp::now() > short.expires_at)
-    })?;
-    assert!(expired, "the token expires at {}", short.expires_at);
+    // The token expires on the database clock, which can run behind this host's clock.
+    let started = std::time::Instant::now();
+    while !query_scalar::<_, bool>("SELECT now() > $1::timestamptz")
+        .bind(short.expires_at.to_string())
+        .fetch_one(&mut sql)
+        .await?
+    {
+        assert!(
+            started.elapsed() < Duration::from_secs(30),
+            "the token expires at {}",
+            short.expires_at
+        );
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
     let late = plane
         .port
         .enrol(&trust, &short.token.text, &key.csr()?)

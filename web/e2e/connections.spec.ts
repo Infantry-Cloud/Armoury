@@ -3,12 +3,14 @@
 // Story 3.1 (AC 3, AC 5): the admin adds a cluster, sees its token one time and revokes it.
 // NOTE: it signs in once per run; the address limit allows 20 attempts in 15 minutes.
 import { expect, test } from '@playwright/test';
+import type { components } from '../src/lib/api/schema';
 import { SESSION_COOKIE as COOKIE, bootstrapAdmin } from './cluster';
 
 // NOTE: reading the credential through kubectl can take 10-20 s against a remote cluster.
 test.describe.configure({ timeout: 120_000 });
 
 const CONNECTIONS = '/api/v1/connections';
+const CLUSTERS = '/api/v1/clusters';
 // `.invalid` never resolves (RFC 2606), so the test fails the same way with or without egress.
 const UNREACHABLE = 'https://registry.invalid';
 
@@ -39,7 +41,9 @@ test('an admin tests an unreachable registry, then adds and revokes a cluster', 
 			sameSite: 'Strict'
 		}
 	]);
-	// A failed assertion must not leave the session in the deployment.
+	// NOTE: a cluster row is never deleted, so each run adds one with its own name.
+	const cluster = `e2e-${Date.now()}`;
+	// A failed assertion must not leave the session or a live token in the deployment.
 	try {
 		const page = await context.newPage();
 		await page.goto('/settings/connections');
@@ -65,8 +69,6 @@ test('an admin tests an unreachable registry, then adds and revokes a cluster', 
 		const host = new URL(UNREACHABLE).host;
 		expect(urls.some((saved) => new URL(saved).host === host)).toBe(false);
 
-		// NOTE: a cluster row is never deleted, so each run adds one with its own name.
-		const cluster = `e2e-${Date.now()}`;
 		await page.getByRole('button', { name: 'Add a cluster' }).click();
 		await page.getByLabel('Cluster name').fill(cluster);
 		await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -91,7 +93,21 @@ test('an admin tests an unreachable registry, then adds and revokes a cluster', 
 		await expect(page.getByRole('listitem', { name: cluster })).toContainText('Revoked');
 		await expect(page.locator('body')).not.toContainText('armoury-enroll-v1.');
 	} finally {
-		await request.delete('/api/v1/sessions/current', { headers });
-		await context.close();
+		// A revocation withdraws any unused token of the run. It only warns, so it never hides the first failure.
+		try {
+			const listed = await request.get(CLUSTERS, { headers });
+			const list = listed.ok()
+				? ((await listed.json()) as components['schemas']['ClusterList'])
+				: { items: [] };
+			const id = list.items.find((item) => item.name === cluster)?.id;
+			if (id !== undefined) {
+				const revoked = await request.post(`${CLUSTERS}/${id}/revocations`, { headers });
+				if (!revoked.ok())
+					console.warn(`cleanup: revoking ${cluster} answered ${revoked.status()}`);
+			}
+		} finally {
+			await request.delete('/api/v1/sessions/current', { headers });
+			await context.close();
+		}
 	}
 });
