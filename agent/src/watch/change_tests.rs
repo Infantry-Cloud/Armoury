@@ -7,8 +7,10 @@ use kube::runtime::watcher;
 use serde_json::json;
 use tokio::sync::watch;
 
+use agent_proto::v1::PodContainers;
+
 use super::{
-    apply,
+    Running, apply,
     tests::{HEX, TestResult, owners, pod},
 };
 
@@ -47,69 +49,106 @@ fn a_running_sidecar_or_debug_container_is_reported() -> TestResult {
     Ok(())
 }
 
+/// The pods of a published set, each as `uid: container@digest ...`.
+fn pods(set: Option<Running>) -> Option<Vec<String>> {
+    let line = |(uid, pod): (&String, &PodContainers)| {
+        let containers: Vec<String> = (pod.containers.iter())
+            .map(|c| format!("{}@{}", c.name, c.digest))
+            .collect();
+        format!("{uid}: {}", containers.join(" "))
+    };
+    set.map(|set| set.iter().map(line).collect())
+}
+
 #[test]
 fn a_change_after_the_first_list_updates_the_running_set() -> TestResult {
     let (owners, digest) = (owners()?, format!("registry.example/x@sha256:{HEX}"));
-    let pod_of = |name: &str, running: bool| -> Result<Pod, serde_json::Error> {
-        serde_json::from_value(pod(name, &[], &[("app", digest.as_str(), running)]))
-    };
+    let moved_hex = "f".repeat(64);
+    let moved = format!("registry.example/x@sha256:{moved_hex}");
+    let pod_with =
+        |name: &str, containers: &[(&str, &str, bool)]| -> Result<Pod, serde_json::Error> {
+            serde_json::from_value(pod(name, &[], containers))
+        };
+    let pod_of = |name: &str, running: bool| pod_with(name, &[("app", digest.as_str(), running)]);
     let (sender, mut published) = watch::channel(None);
     let mut listing = BTreeMap::new();
-    let mut uids = |event: watcher::Event<Pod>| -> Option<Vec<String>> {
+    let mut publish = |event: watcher::Event<Pod>| -> Option<Running> {
         apply(&event, &owners, &mut listing, &sender);
         let changed = published.has_changed().unwrap_or(false);
         changed
-            .then(|| {
-                published
-                    .borrow_and_update()
-                    .as_ref()
-                    .map(|set| set.keys().cloned().collect())
-            })
+            .then(|| published.borrow_and_update().clone())
             .flatten()
     };
+    let uids = |set: Option<Running>| set.map(|set| set.keys().cloned().collect::<Vec<_>>());
     assert_eq!(
-        uids(watcher::Event::Apply(pod_of("early", true)?)),
+        uids(publish(watcher::Event::Apply(pod_of("early", true)?))),
         None,
         "nothing before the first list"
     );
-    uids(watcher::Event::Init);
+    publish(watcher::Event::Init);
     assert_eq!(
-        uids(watcher::Event::InitApply(pod_of("a", true)?)),
+        uids(publish(watcher::Event::InitApply(pod_of("a", true)?))),
         None,
         "a list publishes at its end"
     );
     assert_eq!(
-        uids(watcher::Event::InitDone),
+        uids(publish(watcher::Event::InitDone)),
         Some(vec!["uid-a".to_owned()])
     );
     assert_eq!(
-        uids(watcher::Event::Apply(pod_of("b", true)?)),
+        uids(publish(watcher::Event::Apply(pod_of("b", true)?))),
         Some(vec!["uid-a".to_owned(), "uid-b".to_owned()])
     );
     assert_eq!(
-        uids(watcher::Event::Apply(pod_of("b", true)?)),
+        uids(publish(watcher::Event::Apply(pod_of("b", true)?))),
         None,
         "the same pod again is no change"
     );
-    // A list again (after a watch failure) replaces the set: b is gone, with no delete event.
-    uids(watcher::Event::Init);
-    assert_eq!(uids(watcher::Event::InitApply(pod_of("a", true)?)), None);
+    // A listed pod whose containers change: a new digest, then a second container.
+    let (old, new) = (
+        format!("app@sha256:{HEX}"),
+        format!("app@sha256:{moved_hex}"),
+    );
+    let rolled = pod_with("b", &[("app", moved.as_str(), true)])?;
     assert_eq!(
-        uids(watcher::Event::InitDone),
+        pods(publish(watcher::Event::Apply(rolled))),
+        Some(vec![format!("uid-a: {old}"), format!("uid-b: {new}")]),
+        "the same pod on a new digest is a change"
+    );
+    let grown = pod_with(
+        "b",
+        &[("app", moved.as_str(), true), ("log", moved.as_str(), true)],
+    )?;
+    assert_eq!(
+        pods(publish(watcher::Event::Apply(grown))),
+        Some(vec![
+            format!("uid-a: {old}"),
+            format!("uid-b: {new} log@sha256:{moved_hex}")
+        ]),
+        "a second container is a change"
+    );
+    // A list again (after a watch failure) replaces the set: b is gone, with no delete event.
+    publish(watcher::Event::Init);
+    assert_eq!(
+        uids(publish(watcher::Event::InitApply(pod_of("a", true)?))),
+        None
+    );
+    assert_eq!(
+        uids(publish(watcher::Event::InitDone)),
         Some(vec!["uid-a".to_owned()]),
         "only the pods of the new list remain"
     );
     assert_eq!(
-        uids(watcher::Event::Apply(pod_of("b", true)?)),
+        uids(publish(watcher::Event::Apply(pod_of("b", true)?))),
         Some(vec!["uid-a".to_owned(), "uid-b".to_owned()])
     );
     assert_eq!(
-        uids(watcher::Event::Apply(pod_of("a", false)?)),
+        uids(publish(watcher::Event::Apply(pod_of("a", false)?))),
         Some(vec!["uid-b".to_owned()]),
         "nothing runs in a"
     );
     assert_eq!(
-        uids(watcher::Event::Delete(pod_of("b", true)?)),
+        uids(publish(watcher::Event::Delete(pod_of("b", true)?))),
         Some(vec![])
     );
     Ok(())

@@ -37,11 +37,10 @@ async fn a_snapshot_and_deltas_update_the_running_inventory(superuser: PgPool) -
     let agent = plane.enrolled("prod-eu-west").await?;
     let bystander = plane.enrolled("prod-us-east").await?;
     let auditor = plane.store.session_for("auditor").await?;
-    let (web, sidecar, report, shell, rolled) = (
+    let (web, sidecar, report, rolled) = (
         digest_of("web"),
         digest_of("sidecar"),
         digest_of("report"),
-        digest_of("shell"),
         digest_of("web-2"),
     );
     let web_pod = pod(
@@ -70,11 +69,8 @@ async fn a_snapshot_and_deltas_update_the_running_inventory(superuser: PgPool) -
         "shop",
         "debug",
         ("Pod", "debug"),
-        &[container(
-            "shell",
-            "registry.example/tools/shell:1",
-            Some(&shell),
-        )],
+        // Unresolved, so each snapshot reports a row whose digest is NULL in both places.
+        &[container("shell", "registry.example/tools/shell:1", None)],
     );
 
     // The bystander cluster reports one pod first: no report of `agent` may change its row.
@@ -127,7 +123,7 @@ async fn a_snapshot_and_deltas_update_the_running_inventory(superuser: PgPool) -
             "shop/debug/shell",
             "Pod/debug",
             "registry.example/tools/shell:1",
-            Some(&shell),
+            None,
         ),
     ]);
     let seen = eventually("the snapshot's four rows", async || {
@@ -171,15 +167,16 @@ async fn a_snapshot_and_deltas_update_the_running_inventory(superuser: PgPool) -
     let shown: jiff::Timestamp = shown.ok_or("no first_seen_at")?.parse()?;
     assert_eq!(shown.as_microsecond(), debug_seen_us, "as stored");
 
-    // A delta replaces a changed pod's rows and ends the rows of a pod that is gone.
+    // A delta replaces a changed pod's rows and ends the rows of a pod that is gone. `app` keeps
+    // its image on a new digest, `proxy` keeps its digest under a new image: each is a change.
     let changed = pod(
         "uid-web",
         "shop",
         "web-7d9f-abcde",
         ("Deployment", "web"),
         &[
-            container("app", "registry.example/shop/web:1.5", Some(&rolled)),
-            container("proxy", "registry.example/mesh/proxy:2.0", Some(&sidecar)),
+            container("app", "registry.example/shop/web:1.4", Some(&rolled)),
+            container("proxy", "registry.example/mesh/proxy:2.1", Some(&sidecar)),
         ],
     );
     // The delta also names the bystander's pod UID: a UID is a pod of the certificate's cluster only.
@@ -189,20 +186,20 @@ async fn a_snapshot_and_deltas_update_the_running_inventory(superuser: PgPool) -
         (
             "shop/web-7d9f-abcde/app",
             "Deployment/web",
-            "registry.example/shop/web:1.5",
+            "registry.example/shop/web:1.4",
             Some(&rolled),
         ),
         (
             "shop/web-7d9f-abcde/proxy",
             "Deployment/web",
-            "registry.example/mesh/proxy:2.0",
+            "registry.example/mesh/proxy:2.1",
             Some(&sidecar),
         ),
         (
             "shop/debug/shell",
             "Pod/debug",
             "registry.example/tools/shell:1",
-            Some(&shell),
+            None,
         ),
     ]);
     eventually("the inventory after the delta", async || {
@@ -210,6 +207,11 @@ async fn a_snapshot_and_deltas_update_the_running_inventory(superuser: PgPool) -
         Ok((now == after_delta).then_some(()))
     })
     .await?;
+    assert_eq!(
+        rows_of(&mut sql, "uid-web").await?,
+        (2, 2),
+        "a new digest alone and a new image alone each end the old row"
+    );
     assert_eq!(
         rows_of(&mut sql, "uid-report").await?,
         (0, 1),
@@ -234,14 +236,14 @@ async fn a_snapshot_and_deltas_update_the_running_inventory(superuser: PgPool) -
     })
     .await?;
     assert_eq!(
-        rows_of(&mut sql, "uid-web").await?.0,
-        0,
-        "the web pod's rows end"
+        rows_of(&mut sql, "uid-web").await?,
+        (0, 4),
+        "the web pod's rows end, and every ended row stays"
     );
     assert_eq!(
         rows_of(&mut sql, "uid-debug").await?,
         (1, 0),
-        "one open row, never two"
+        "the unresolved row stays open, never ended and opened again"
     );
     let kept: String = query_scalar(
         "SELECT first_seen_at::text FROM agentgw.containers WHERE pod_uid = 'uid-debug'",
@@ -258,5 +260,18 @@ async fn a_snapshot_and_deltas_update_the_running_inventory(superuser: PgPool) -
     .await?;
     let ended = stream.finish().await?;
     assert!(ended.is_ok(), "{ended:?}");
+
+    // Running rows are never deleted: the application login has no right that removes one.
+    let mut app = plane.store.database.application().await?;
+    for privilege in ["DELETE", "TRUNCATE"] {
+        let held: bool = query_scalar("SELECT has_table_privilege('agentgw.containers', $1)")
+            .bind(privilege)
+            .fetch_one(&mut app)
+            .await?;
+        assert!(
+            !held,
+            "the application login has {privilege} on agentgw.containers"
+        );
+    }
     Ok(())
 }

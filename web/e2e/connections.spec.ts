@@ -52,6 +52,8 @@ test('an admin tests an unreachable registry, then adds and revokes a cluster', 
 	// A failed assertion must not leave the session or a live token in the deployment.
 	try {
 		const page = await context.newPage();
+		// The page clock flows as real time until the Copy check pauses it.
+		await page.clock.install();
 		await page.goto('/settings/connections');
 		await page.getByRole('button', { name: 'Add a connection' }).click();
 		await page.getByLabel('Registry URL').fill(UNREACHABLE);
@@ -83,23 +85,27 @@ test('an admin tests an unreachable registry, then adds and revokes a cluster', 
 		const address = ((await instance.json()) as components['schemas']['Instance']).agent_address;
 		expect(address, 'GET /api/v1/instance names the agent address').toMatch(/^[^\s:]+:\d+$/);
 		const command = page.locator('code').filter({ hasText: ONE_LINER });
+		const filled = `${ONE_LINER} --set controlPlane.address=${address} --set enrollment.token=`;
+		// The placeholder form is visible too, so wait for the filled address before one read.
+		await expect(command).toContainText(filled);
 		await expect(command).toBeVisible();
 		const text = (await command.textContent())?.trim() ?? '';
-		const filled = `${ONE_LINER} --set controlPlane.address=${address} --set enrollment.token=`;
 		expect(text.startsWith(filled), `${text} starts with ${filled}`).toBe(true);
 		expect(text.slice(filled.length)).toMatch(/^armoury-enroll-v1\.[\w-]+\.[\w-]+$/);
 		await expect(page.getByText(TRUST)).toBeVisible();
 		const copy = page.getByRole('button', { name: 'Copy the install command' });
 		const label = copy.locator('[aria-live="polite"]');
+		// A paused page clock measures the 2 s exactly, whatever the load of the runner. The 10 s
+		// margin keeps the pause time ahead of the page clock, which runs until the pause.
+		await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 10_000);
 		await copy.click();
 		await expect(label).toHaveText('Copied');
-		const copiedAt = Date.now();
 		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
-		// NOTE: a 50 ms poll; the default back-off reads again only near 2.9 s, at the 3 s ceiling.
-		await expect.poll(() => label.textContent(), { intervals: [50], timeout: 5_000 }).toBe('Copy');
-		const shown = Date.now() - copiedAt;
-		expect(shown, '"Copied" shows for 2 s').toBeGreaterThanOrEqual(1_500);
-		expect(shown).toBeLessThanOrEqual(3_000);
+		await page.clock.runFor(1_999);
+		await expect(label, '"Copied" still shows just before 2 s').toHaveText('Copied');
+		await page.clock.runFor(1);
+		await expect(label, '"Copied" ends at 2 s').toHaveText('Copy');
+		await page.clock.resume();
 		const row = page.getByRole('listitem', { name: cluster });
 		await expect(row).toContainText('Waiting for its agent to enrol');
 

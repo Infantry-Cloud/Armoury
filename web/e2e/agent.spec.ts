@@ -1,4 +1,4 @@
-// Story 3.2 (AC 7, AC 2, AC 3; settles DW-123): the deployed agent, with the Role form of its rules
+// Story 3.2 (AC 7, AC 2, AC 3; the enrol half of DW-123, not renewal): the deployed agent, with the Role form of its rules
 // (`agent.watch.scope=namespace`), enrols with a fresh token and reports the workloads of its namespace.
 // Destructive: it restarts the agent Pod with a new token, so it refuses every namespace except armoury-ci-* and pr-<n>.
 import { expect, test } from '@playwright/test';
@@ -35,17 +35,6 @@ interface StatusPod {
 test('an agent in its own namespace enrols and reports its workloads', async ({ request }) => {
 	requireDisposableNamespace();
 	const here = namespace();
-	const admin = bootstrapAdmin();
-	const signedIn = await request.post('/api/v1/sessions', {
-		data: { username: admin.username, password: admin.password }
-	});
-	expect(signedIn.status()).toBe(201);
-	const session = new RegExp(`${COOKIE}=([0-9a-f]{64})`).exec(
-		signedIn.headers()['set-cookie'] ?? ''
-	)?.[1];
-	expect(session).toBeDefined();
-	const headers = { cookie: `${COOKIE}=${session}` };
-
 	const agents = list<Workload>('deployments', AGENT);
 	expect(agents, 'one agent Deployment').toHaveLength(1);
 	const [agent] = agents;
@@ -58,16 +47,28 @@ test('an agent in its own namespace enrols and reports its workloads', async ({ 
 	expect(settings.ARMOURY_CONTROL_PLANE_ADDRESS, 'the deploy sets the agent address').toMatch(
 		/:\d+$/
 	);
-
-	const created = await request.post(CLUSTERS, {
-		headers,
-		data: { name: `e2e-agent-${Date.now()}` }
-	});
-	expect(created.status()).toBe(201);
-	const enrollment = (await created.json()) as components['schemas']['ClusterEnrollment'];
-	const id = enrollment.cluster.id;
 	const secret = `${agent.metadata.name}-e2e-enrollment`;
+
+	const admin = bootstrapAdmin();
+	const signedIn = await request.post('/api/v1/sessions', {
+		data: { username: admin.username, password: admin.password }
+	});
+	const session = new RegExp(`${COOKIE}=([0-9a-f]{64})`).exec(
+		signedIn.headers()['set-cookie'] ?? ''
+	)?.[1];
+	const headers = { cookie: `${COOKIE}=${session}` };
+	// Set once the cluster exists, so the cleanup revokes it and its unused token.
+	let id: string | undefined;
 	try {
+		expect(signedIn.status()).toBe(201);
+		expect(session).toBeDefined();
+		const created = await request.post(CLUSTERS, {
+			headers,
+			data: { name: `e2e-agent-${Date.now()}` }
+		});
+		expect(created.status()).toBe(201);
+		const enrollment = (await created.json()) as components['schemas']['ClusterEnrollment'];
+		id = enrollment.cluster.id;
 		// The token reaches the agent as the chart hands it over: from a Secret, read at the start.
 		kubectl(
 			['apply', '-f', '-'],
@@ -114,7 +115,8 @@ test('an agent in its own namespace enrols and reports its workloads', async ({ 
 		};
 		const controlPlane = servingControlPlane();
 		const [pod] = pods(controlPlane);
-		// NOTE: the first heartbeat is a later message than the snapshot, so one poll waits for both.
+		// NOTE: the first heartbeat is a later message than the snapshot, and the agent's own Pod can
+		// arrive in a later delta, so one poll waits for all three.
 		let latest: Inventory = { rows: [] };
 		await expect
 			.poll(
@@ -124,16 +126,20 @@ test('an agent in its own namespace enrols and reports its workloads', async ({ 
 						reported: latest.rows.some(
 							(row) => row.pod === pod.metadata.name && row.container === 'control-plane'
 						),
-						heartbeat: Boolean(latest.last_heartbeat_at)
+						heartbeat: Boolean(latest.last_heartbeat_at),
+						itself: latest.rows.some(
+							(row) =>
+								row.workload_kind === 'Deployment' && row.workload_name === agent.metadata.name
+						)
 					};
 				},
 				{
-					message: 'the agent reports the control plane and sent a heartbeat',
+					message: 'the agent reports the control plane and itself, and sent a heartbeat',
 					timeout: 240_000,
 					intervals: [2_000]
 				}
 			)
-			.toEqual({ reported: true, heartbeat: true });
+			.toEqual({ reported: true, heartbeat: true, itself: true });
 
 		const { rows } = latest;
 		// The Role form reaches its own namespace only.
@@ -153,14 +159,6 @@ test('an agent in its own namespace enrols and reports its workloads', async ({ 
 			digest: DIGEST.exec(imageID ?? '')?.[0]
 		});
 		expect(row?.digest).toMatch(DIGEST);
-		// The agent reports itself too.
-		expect(
-			rows.some(
-				(candidate) =>
-					candidate.workload_kind === 'Deployment' &&
-					candidate.workload_name === agent.metadata.name
-			)
-		).toBe(true);
 	} finally {
 		// Cleanup only warns, so it never hides the first failure.
 		for (const args of [
@@ -173,8 +171,18 @@ test('an agent in its own namespace enrols and reports its workloads', async ({ 
 				console.warn(`cleanup: kubectl ${args.join(' ')}: ${error}`);
 			}
 		}
-		const revoked = await request.post(`${CLUSTERS}/${id}/revocations`, { headers });
-		if (!revoked.ok()) console.warn(`cleanup: revoking ${id} answered ${revoked.status()}`);
-		await request.delete('/api/v1/sessions/current', { headers });
+		try {
+			if (id !== undefined) {
+				const revoked = await request.post(`${CLUSTERS}/${id}/revocations`, { headers });
+				if (!revoked.ok()) console.warn(`cleanup: revoking ${id} answered ${revoked.status()}`);
+			}
+		} catch (error) {
+			console.warn(`cleanup: revoking ${id}: ${error}`);
+		}
+		try {
+			await request.delete('/api/v1/sessions/current', { headers });
+		} catch (error) {
+			console.warn(`cleanup: signing out: ${error}`);
+		}
 	}
 });

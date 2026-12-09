@@ -67,7 +67,12 @@ fn a_repeated_container_keeps_the_last_and_a_bad_pod_is_refused() {
         pod("uid", vec![container("app", "", true)]),
         pod("uid", vec![container("app", DIGEST, false)]),
     ]);
-    assert_eq!(twice.map(|rows| rows.len()), Ok(1));
+    let digests = twice.map(|rows| rows.into_iter().map(|row| row.digest).collect::<Vec<_>>());
+    assert_eq!(
+        digests,
+        Ok(vec![Some(DIGEST.to_owned())]),
+        "one row, the last"
+    );
     assert_eq!(
         sightings(&[pod("", vec![])]),
         Err(Invalid("a pod without a UID"))

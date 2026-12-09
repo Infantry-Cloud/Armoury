@@ -24,6 +24,16 @@ fn owner_in(api_version: &str, kind: &str, name: &str) -> Value {
     json!({"apiVersion": api_version, "kind": kind, "name": name, "uid": format!("uid-{name}"), "controller": true})
 }
 
+/// An owner reference with the given `controller` flag (`None`: no flag).
+fn flagged(kind: &str, name: &str, controller: Option<bool>) -> Value {
+    let mut reference = owner(kind, name);
+    match (controller, reference.as_object_mut()) {
+        (None, Some(fields)) => _ = fields.remove("controller"),
+        _ => reference["controller"] = json!(controller),
+    }
+    reference
+}
+
 pub(super) fn object(kind: &str, name: &str, owners: &[Value]) -> Value {
     json!({
         "metadata": {"name": name, "namespace": "shop", "uid": format!("uid-{name}"), "ownerReferences": owners},
@@ -80,6 +90,33 @@ fn owners_resolve_to_their_workload() -> TestResult {
         (
             vec![owner("StatefulSet", "cache")],
             ("StatefulSet", "cache"),
+        ),
+        // The controller decides, not the order of the owners, whether the other is marked or not.
+        (
+            vec![
+                flagged("StatefulSet", "cache", Some(false)),
+                owner("ReplicaSet", "web-7d9f"),
+            ],
+            ("Deployment", "web"),
+        ),
+        (
+            vec![
+                flagged("StatefulSet", "cache", None),
+                owner("ReplicaSet", "web-7d9f"),
+            ],
+            ("Deployment", "web"),
+        ),
+        // Without a controller, the first owner manages the pod.
+        (
+            vec![flagged("Job", "report-28911", None)],
+            ("CronJob", "report"),
+        ),
+        (
+            vec![
+                flagged("Job", "report-28911", None),
+                flagged("StatefulSet", "cache", None),
+            ],
+            ("CronJob", "report"),
         ),
         // A `Job` of another API group with the name of a stored `batch/v1` Job: its direct owner.
         (

@@ -4,7 +4,7 @@
 use crate::blackbox::{
     TestResult,
     clusters::Plane,
-    running::{eventually, heartbeat, snapshot},
+    running::{container, eventually, heartbeat, pod, snapshot},
 };
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool, query_scalar};
@@ -24,12 +24,21 @@ async fn a_heartbeat_records_its_time(superuser: PgPool) -> TestResult {
     let agent = plane.enrolled("edge").await?;
     let quiet = plane.enrolled("quiet").await?;
     let stream = plane.port.open_reports(&agent.trust, agent.identity())?;
-    stream.send(&snapshot(&[])).await?;
-    assert_eq!(
-        server.running(admin, &agent.id, None)?.last_heartbeat_at,
-        Value::Null,
-        "no heartbeat yet"
+    let only = pod(
+        "uid-edge",
+        "edge",
+        "edge",
+        ("Pod", "edge"),
+        &[container("app", "registry.example/app:1", None)],
     );
+    stream.send(&snapshot(&[only])).await?;
+    // The stored snapshot shows that the stream is served; a snapshot is no heartbeat.
+    let served = eventually("the snapshot's row", async || {
+        let inventory = server.running(admin, &agent.id, None)?;
+        Ok((!inventory.rows.is_empty()).then_some(inventory))
+    })
+    .await?;
+    assert_eq!(served.last_heartbeat_at, Value::Null, "no heartbeat yet");
 
     let mut sql = plane.store.sql().await?;
     let before = database_now(&mut sql).await?;

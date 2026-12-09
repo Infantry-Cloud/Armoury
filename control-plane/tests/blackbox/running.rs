@@ -112,8 +112,11 @@ pub fn expected_lines(expected: &[(&str, &str, &str, Option<&str>)]) -> Vec<Stri
     lines
 }
 
+/// The rows a page that `Server::running` asks for: small, so each test reads several pages.
+const PAGE: usize = 2;
+
 impl Server {
-    /// `GET /api/v1/clusters/{id}/containers` with two rows a page, following `page.next_cursor`.
+    /// `GET /api/v1/clusters/{id}/containers` with `PAGE` rows a page, following `page.next_cursor`.
     pub fn running(
         &self,
         cookie: &str,
@@ -123,7 +126,7 @@ impl Server {
         let mut rows = Vec::new();
         let mut cursor: Option<String> = None;
         for _ in 0..50 {
-            let mut path = format!("{CLUSTERS}/{id}/containers?limit=2");
+            let mut path = format!("{CLUSTERS}/{id}/containers?limit={PAGE}");
             if let Some(namespace) = namespace {
                 path.push_str(&format!("&namespace={namespace}"));
             }
@@ -138,6 +141,11 @@ impl Server {
             let items = page["items"]
                 .as_array()
                 .ok_or_else(|| format!("GET {path}: no items in {page}"))?;
+            if items.len() > PAGE {
+                return Err(
+                    format!("GET {path}: {} rows above the limit {PAGE}", items.len()).into(),
+                );
+            }
             rows.extend(items.iter().cloned());
             cursor = page["page"]["next_cursor"].as_str().map(str::to_owned);
             if cursor.is_none() {

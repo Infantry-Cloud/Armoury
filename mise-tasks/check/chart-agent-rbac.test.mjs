@@ -9,6 +9,12 @@ import { AGENT_IMAGE, CHART, IMAGES, REPO, agent, environment, ofKind, only, pod
 const READS = ['|pods|list', '|pods|watch', 'apps|replicasets|list', 'apps|replicasets|watch', 'batch|jobs|list', 'batch|jobs|watch'];
 const IDENTITY_SECRET = 'armoury-agent-credentials';
 const agentContainer = (docs) => only(podSpec(agent(docs)).containers, 'agent container');
+const onScreen = (file) => JSON.parse(readFileSync(join(REPO, 'web/src/lib/clusters', file), 'utf8'));
+// The values that the one-liner sets: a template may add objects only when they are set.
+const INSTALL = onScreen('agent-install.json');
+const ONE_LINER = { [INSTALL.values.address]: 'agents.armoury.example:8443', [INSTALL.values.token]: `armoury-enroll-v1.${'A'.repeat(43)}.${'B'.repeat(43)}` };
+// The umbrella chart with the same values (none, or those of the one-liner) under `agent.`.
+const umbrella = (values, ...args) => render(...Object.entries(values).flatMap(([key, value]) => ['--set', `agent.${key}=${value}`]), ...args);
 
 // Each rule as `group|resource|verb` (and `|name` when it names objects), one entry per combination.
 function flatten(rules) {
@@ -51,6 +57,8 @@ function boundRules(docs, namespace = 'armoury') {
 					ofKind(docs, binding.roleRef.kind).filter((doc) => doc.metadata.name === binding.roleRef.name),
 					`${binding.roleRef.kind} ${binding.roleRef.name}`
 				);
+				// An aggregated ClusterRole takes the rules of other roles, which this test cannot see.
+				assert.equal(role.aggregationRule, undefined, `${role.kind} ${role.metadata.name} aggregates no rules`);
 				return role.rules ?? [];
 			});
 	return { cluster: flatten(rulesOf('ClusterRoleBinding')), namespace: flatten(rulesOf('RoleBinding')) };
@@ -59,20 +67,25 @@ function boundRules(docs, namespace = 'armoury') {
 const identityRules = (name) => [`|secrets|get|${name}`, `|secrets|patch|${name}`];
 
 test('the agent reads only pods and their owners with list and watch', () => {
-	// Cluster scope (the default): the reads come from a ClusterRole, the identity from a namespaced Role.
-	const clusterScope = render();
-	const cluster = boundRules(clusterScope.docs);
-	assert.deepEqual(cluster.cluster, [...READS].sort(), 'the ClusterRole rules of the agent');
-	assert.deepEqual(cluster.namespace, identityRules(IDENTITY_SECRET), 'the namespaced rules of the agent');
-	assert.ok(!environment(clusterScope.docs, agentContainer(clusterScope.docs)).get('ARMOURY_WATCH_NAMESPACE'), 'cluster scope watches every namespace');
+	for (const [values, what] of [
+		[{}, 'no values'],
+		[ONE_LINER, 'the one-liner values']
+	]) {
+		// Cluster scope (the default): the reads come from a ClusterRole, the identity from a namespaced Role.
+		const clusterScope = umbrella(values);
+		const cluster = boundRules(clusterScope.docs);
+		assert.deepEqual(cluster.cluster, [...READS].sort(), `the ClusterRole rules of the agent, ${what}`);
+		assert.deepEqual(cluster.namespace, identityRules(IDENTITY_SECRET), `the namespaced rules of the agent, ${what}`);
+		assert.ok(!environment(clusterScope.docs, agentContainer(clusterScope.docs)).get('ARMOURY_WATCH_NAMESPACE'), `cluster scope watches every namespace, ${what}`);
 
-	// Namespace scope (an Okteto namespace): the same reads in a Role, and nothing cluster-wide.
-	const namespaceScope = render('--set', 'agent.watch.scope=namespace');
-	const scoped = boundRules(namespaceScope.docs);
-	assert.deepEqual(scoped.cluster, [], 'no ClusterRole in namespace scope');
-	assert.deepEqual(scoped.namespace, [...READS, ...identityRules(IDENTITY_SECRET)].sort());
-	assert.equal(environment(namespaceScope.docs, agentContainer(namespaceScope.docs)).get('ARMOURY_WATCH_NAMESPACE'), 'armoury', 'the agent watches its own namespace');
-	assert.deepEqual(ofKind(namespaceScope.docs, 'ClusterRole').concat(ofKind(namespaceScope.docs, 'ClusterRoleBinding')).map((doc) => doc.metadata.name), []);
+		// Namespace scope (an Okteto namespace): the same reads in a Role, and nothing cluster-wide.
+		const namespaceScope = umbrella(values, '--set', 'agent.watch.scope=namespace');
+		const scoped = boundRules(namespaceScope.docs);
+		assert.deepEqual(scoped.cluster, [], `no ClusterRole in namespace scope, ${what}`);
+		assert.deepEqual(scoped.namespace, [...READS, ...identityRules(IDENTITY_SECRET)].sort(), `the Role rules, ${what}`);
+		assert.equal(environment(namespaceScope.docs, agentContainer(namespaceScope.docs)).get('ARMOURY_WATCH_NAMESPACE'), 'armoury', `the agent watches its own namespace, ${what}`);
+		assert.deepEqual(ofKind(namespaceScope.docs, 'ClusterRole').concat(ofKind(namespaceScope.docs, 'ClusterRoleBinding')).map((doc) => doc.metadata.name), [], `nothing cluster-wide, ${what}`);
+	}
 
 	// Any other scope refuses the render, so a typo never widens the rights; an empty or null value too.
 	for (const scope of ['everything', '', 'null']) {
@@ -90,19 +103,25 @@ test('two cluster-scope installs never share a ClusterRole name', () => {
 });
 
 test('the agent writes only its own identity Secret, which the chart makes empty and keeps', () => {
-	const { docs } = render();
-	const secret = only(
-		ofKind(docs, 'Secret').filter((doc) => doc.metadata.name === IDENTITY_SECRET),
-		`Secret ${IDENTITY_SECRET}`
-	);
-	assert.equal(secret.metadata.annotations?.['helm.sh/resource-policy'], 'keep', 'an uninstall keeps the identity');
-	assert.equal(secret.data, undefined, 'the chart writes no identity data');
-	assert.equal(secret.stringData, undefined, 'the chart writes no identity data');
-	assert.equal(environment(docs, agentContainer(docs)).get('ARMOURY_IDENTITY_SECRET'), IDENTITY_SECRET);
-	// No create, update or delete anywhere: only get and patch, on that one Secret.
-	const { cluster, namespace } = boundRules(docs);
-	const writes = [...cluster, ...namespace].filter((entry) => !READS.includes(entry));
-	assert.deepEqual(writes, identityRules(IDENTITY_SECRET));
+	// Without a token too: the Okteto deploy hands the token over in its own Secret.
+	for (const [values, what] of [
+		[{}, 'no values'],
+		[ONE_LINER, 'the one-liner values']
+	]) {
+		const { docs } = umbrella(values);
+		const secret = only(
+			ofKind(docs, 'Secret').filter((doc) => doc.metadata.name === IDENTITY_SECRET),
+			`Secret ${IDENTITY_SECRET}, ${what}`
+		);
+		assert.equal(secret.metadata.annotations?.['helm.sh/resource-policy'], 'keep', `an uninstall keeps the identity, ${what}`);
+		assert.equal(secret.data, undefined, `the chart writes no identity data, ${what}`);
+		assert.equal(secret.stringData, undefined, `the chart writes no identity data, ${what}`);
+		assert.equal(environment(docs, agentContainer(docs)).get('ARMOURY_IDENTITY_SECRET'), IDENTITY_SECRET);
+		// No create, update or delete anywhere: only get and patch, on that one Secret.
+		const { cluster, namespace } = boundRules(docs);
+		const writes = [...cluster, ...namespace].filter((entry) => !READS.includes(entry));
+		assert.deepEqual(writes, identityRules(IDENTITY_SECRET), `the writes of the agent, ${what}`);
+	}
 });
 
 test('a mirror image ref renders for an air-gapped install', () => {
@@ -112,14 +131,11 @@ test('a mirror image ref renders for an air-gapped install', () => {
 	assert.equal(only(workloads, 'agent Deployment from the mirror').metadata.name, 'armoury-agent');
 });
 
-const onScreen = (file) => JSON.parse(readFileSync(join(REPO, 'web/src/lib/clusters', file), 'utf8'));
-
 test('the rules on screen are the rendered rules of the one-liner install', () => {
 	const shown = onScreen('agent-rbac.json');
 	assert.ok(Array.isArray(shown), 'agent-rbac.json is a list of Kubernetes PolicyRules');
-	// The one-liner installs the agent chart alone, with its release and namespace, in cluster scope.
-	const install = onScreen('agent-install.json');
-	const { cluster, namespace } = boundRules(agentAlone(install.release, install.namespace), install.namespace);
+	// The one-liner installs the agent chart alone, with its release, namespace and values, in cluster scope.
+	const { cluster, namespace } = boundRules(agentAlone(INSTALL.release, INSTALL.namespace, ONE_LINER), INSTALL.namespace);
 	assert.deepEqual(flatten(shown), [...cluster, ...namespace].sort());
 	// The reach on screen is the kind that grants the rule: `cluster` a ClusterRole, `namespace` a Role.
 	for (const rule of shown) assert.match(rule.scope ?? '', /^(cluster|namespace)$/, `rule ${JSON.stringify(rule)} names its scope`);
@@ -130,15 +146,13 @@ test('the rules on screen are the rendered rules of the one-liner install', () =
 });
 
 test('the one-liner on screen sets the values that the agent chart reads', () => {
-	const install = onScreen('agent-install.json');
-	const address = 'agents.armoury.example:8443';
-	const token = `armoury-enroll-v1.${'A'.repeat(43)}.${'B'.repeat(43)}`;
-	const docs = agentAlone(install.release, install.namespace, { [install.values.address]: address, [install.values.token]: token });
+	const [address, token] = [ONE_LINER[INSTALL.values.address], ONE_LINER[INSTALL.values.token]];
+	const docs = agentAlone(INSTALL.release, INSTALL.namespace, ONE_LINER);
 	const settings = environment(docs, agentContainer(docs));
 	// A renamed chart value would leave these empty, and the agent would wait and never enrol.
-	assert.equal(settings.get('ARMOURY_CONTROL_PLANE_ADDRESS'), address, `--set ${install.values.address} reaches the agent`);
+	assert.equal(settings.get('ARMOURY_CONTROL_PLANE_ADDRESS'), address, `--set ${INSTALL.values.address} reaches the agent`);
 	const reference = settings.get('ARMOURY_ENROLLMENT_TOKEN') ?? '';
-	assert.match(reference, /^secret:.+/, `--set ${install.values.token} gives the agent an enrollment Secret`);
+	assert.match(reference, /^secret:.+/, `--set ${INSTALL.values.token} gives the agent an enrollment Secret`);
 	const secret = only(
 		ofKind(docs, 'Secret').filter((doc) => doc.metadata.name === reference.slice('secret:'.length)),
 		'enrollment Secret'

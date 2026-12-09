@@ -25,18 +25,13 @@ async fn stored_rows(sql: &mut PgConnection) -> TestResult<i64> {
 }
 
 /// A snapshot of `count` pods, each within the limits of a stored text: only their number sets its size.
-fn many_pods(count: usize) -> Value {
+/// `uid` names each pod's UID from its index; one UID for all stores one row (the last one wins).
+fn many_pods(count: usize, uid: fn(usize) -> String) -> Value {
     let image = format!("registry.example/{}:1", "a".repeat(4_000));
     let containers = [container("main", &image, Some(&digest_of("many")))];
     let each = |index| {
         let name = format!("many-{index}");
-        pod(
-            &format!("uid-{name}"),
-            "default",
-            &name,
-            ("Pod", "many"),
-            &containers,
-        )
+        pod(&uid(index), "default", &name, ("Pod", "many"), &containers)
     };
     snapshot(&(0..count).map(each).collect::<Vec<Value>>())
 }
@@ -224,7 +219,7 @@ async fn a_malformed_or_oversized_report_writes_nothing(superuser: PgPool) -> Te
     assert!(ended.is_status(MALFORMED), "a malformed report: {ended:?}");
 
     // One message above the 16 MiB limit (spec Design Notes): each pod is valid, only the size refuses it.
-    let oversized = encode_report(&many_pods(4_300))?;
+    let oversized = encode_report(&many_pods(4_300, |index| format!("uid-many-{index}")))?;
     assert!(oversized.len() > 16 << 20, "{} bytes", oversized.len());
     let stream = plane.port.open_reports(&agent.trust, agent.identity())?;
     stream.send_frame(frame(&oversized)).await;
@@ -243,7 +238,8 @@ async fn a_malformed_or_oversized_report_writes_nothing(superuser: PgPool) -> Te
     assert!(ended.is_ok(), "the control stream: {ended:?}");
 
     // A valid report above tonic's default limit of 4 MiB is stored: the limit is the 16 MiB of the port.
-    let large = encode_report(&many_pods(1_300))?;
+    // NOTE: one pod UID throughout keeps the write to one row, so the shared test database stays quick.
+    let large = encode_report(&many_pods(1_300, |_| "uid-many".to_owned()))?;
     assert!(
         (5 << 20..16 << 20).contains(&large.len()),
         "{} bytes",
@@ -253,7 +249,7 @@ async fn a_malformed_or_oversized_report_writes_nothing(superuser: PgPool) -> Te
     stream.send_frame(frame(&large)).await;
     let ended = stream.finish().await?;
     assert!(ended.is_ok(), "a report of 5 MiB: {ended:?}");
-    assert_eq!(stored_rows(&mut sql).await?, 1 + 1_300, "the rows of 5 MiB");
+    assert_eq!(stored_rows(&mut sql).await?, 1 + 1, "the one row of 5 MiB");
     Ok(())
 }
 

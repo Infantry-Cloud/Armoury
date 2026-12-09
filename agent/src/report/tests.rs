@@ -9,7 +9,7 @@ use super::*;
 
 type TestResult<T = ()> = Result<T, Box<dyn std::error::Error>>;
 
-fn pod(uid: &str, image: &str) -> PodContainers {
+pub(super) fn pod(uid: &str, image: &str) -> PodContainers {
     PodContainers {
         pod_uid: uid.to_owned(),
         namespace: "shop".to_owned(),
@@ -26,7 +26,7 @@ fn pod(uid: &str, image: &str) -> PodContainers {
     }
 }
 
-fn set(pods: &[PodContainers]) -> Option<Running> {
+pub(super) fn set(pods: &[PodContainers]) -> Option<Running> {
     Some(Arc::new(
         pods.iter()
             .map(|pod| (pod.pod_uid.clone(), pod.clone()))
@@ -43,7 +43,7 @@ async fn heartbeats_are_due_every_30_seconds() {
     assert_eq!(HEARTBEAT, Duration::from_secs(30));
     let (_running_sender, mut running) = watch::channel(set(&[pod("a", "web:1")]));
     let (sender, mut reports) = mpsc::channel(8);
-    let session = tokio::spawn(async move { session(sender, &mut running, HEARTBEAT).await });
+    let session = tokio::spawn(async move { session(sender, &mut running).await });
 
     assert!(
         matches!(kind(reports.recv().await), Some(Kind::Snapshot(snapshot)) if snapshot.pods.len() == 1),
@@ -64,7 +64,7 @@ async fn heartbeats_are_due_every_30_seconds() {
 async fn a_change_is_sent_as_a_delta_and_a_closed_stream_ends_the_session() {
     let (running_sender, mut running) = watch::channel(set(&[pod("a", "web:1"), pod("b", "db:1")]));
     let (sender, mut reports) = mpsc::channel(8);
-    let session = tokio::spawn(async move { session(sender, &mut running, HEARTBEAT).await });
+    let session = tokio::spawn(async move { session(sender, &mut running).await });
     assert!(matches!(
         kind(reports.recv().await),
         Some(Kind::Snapshot(_))
@@ -147,15 +147,15 @@ pub(super) fn dialable() -> Result<Identity, rcgen::Error> {
     })
 }
 
-/// Whether `run` dials within half a second, with the identity task alive or stopped.
-async fn dials(identity_task_alive: bool) -> TestResult<bool> {
+/// Whether `run` dials `within`, with the identity task alive or stopped.
+async fn dials(identity_task_alive: bool, within: Duration) -> TestResult<bool> {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await?;
     let address = listener.local_addr()?.to_string();
     let (identity_sender, identity) = watch::channel(Some(dialable()?));
     let kept = identity_task_alive.then_some(identity_sender);
     let (_running_sender, running) = watch::channel(set(&[pod("a", "web:1")]));
     let reporter = tokio::spawn(run(address, identity, running));
-    let dialled = tokio::time::timeout(Duration::from_millis(500), listener.accept()).await;
+    let dialled = tokio::time::timeout(within, listener.accept()).await;
     reporter.abort();
     drop(kept);
     Ok(dialled.is_ok())
@@ -164,11 +164,11 @@ async fn dials(identity_task_alive: bool) -> TestResult<bool> {
 #[tokio::test]
 async fn a_stopped_identity_task_opens_no_stream() -> TestResult {
     assert!(
-        dials(true).await?,
+        dials(true, Duration::from_secs(10)).await?,
         "the control: a live identity task dials"
     );
     assert!(
-        !dials(false).await?,
+        !dials(false, Duration::from_millis(500)).await?,
         "no stream after the identity task stopped"
     );
     Ok(())

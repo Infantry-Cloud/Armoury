@@ -88,7 +88,7 @@ async fn stream(
     let mut client = AgentReportsClient::new(channel).max_encoding_message_size(REPORT_LIMIT);
     let (sender, receiver) = mpsc::channel(4);
     let call = async move { client.report(ReceiverStream::new(receiver)).await.map(drop) };
-    until_ended(call, session(sender, running, HEARTBEAT), identity).await
+    until_ended(call, session(sender, running), identity).await
 }
 
 /// Runs one stream's `call` and `session` until either ends or the identity changes.
@@ -118,12 +118,11 @@ async fn until_ended(
     }
 }
 
-/// Sends a snapshot first, then a delta at each change and a heartbeat every `every`; returns when
-/// the stream closes or the running set is no longer watched.
+/// Sends a snapshot first, then a delta at each change and a heartbeat every `HEARTBEAT`; returns
+/// when the stream closes or the running set is no longer watched.
 pub async fn session(
     reports: mpsc::Sender<Report>,
     running: &mut watch::Receiver<Option<Running>>,
-    every: Duration,
 ) {
     let mut sent = running.borrow_and_update().clone().unwrap_or_default();
     let snapshot = Kind::Snapshot(Snapshot {
@@ -133,7 +132,7 @@ pub async fn session(
     if send(&reports, snapshot).await.is_err() {
         return;
     }
-    let mut heartbeat = tokio::time::interval(every);
+    let mut heartbeat = tokio::time::interval(HEARTBEAT);
     loop {
         let kind = tokio::select! {
             _ = heartbeat.tick() => Kind::Heartbeat(Heartbeat::default()),
@@ -193,5 +192,7 @@ fn backoff(failures: u32) -> Duration {
     (FIRST_RETRY * 2_u32.pow(doublings)).min(LONGEST_RETRY)
 }
 
+#[cfg(test)]
+mod renewal_tests;
 #[cfg(test)]
 mod tests;
