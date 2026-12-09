@@ -2,11 +2,12 @@
 title: 'Story 3.1: Agent enrollment and mTLS identity'
 type: 'feature'
 created: '2026-12-08'
-status: 'done'
+status: 'in-progress'
 baseline_commit: 'f0ca5c0b4c50c5a613e8611611afb9a9f52a6ba2'
 route: 'dispatch'
 risk: 'high'
 code_review: 'passed'
+test_review: 'changes-requested'
 review_loop_iteration: 0
 story_key: '3-1-agent-enrollment-and-mtls-identity'
 context:
@@ -188,6 +189,18 @@ Code Review (fresh session, unattended, 2026-12-09). Range `jj diff --git --from
 - low: A renewal that meets a wrong server logs the generic retry text. Rare (a new CA); the fix adds a branch.
 - low: The list test renders a time in the runner's zone. It fails only at UTC+14 or UTC−11; CI runs in UTC.
 
+### Test Review Findings
+
+TEA test review (fresh session, unattended, 2026-12-09) of the story's tests in the range `b73de866` to `ppnqxvsm`; report `_bmad-output/test-artifacts/test-reviews/test-review-3-1-agent-enrollment-and-mtls-identity.md` (79/100, C, Request Changes). Every test that the `## AC-to-test` table names exists and exercises its AC; the rows are true. Two findings are open at medium or above, so Build fixes them as ordinary test changes.
+
+- [ ] [TestReview][Fix] The expired-token case waits on the local clock, but the token expires on the database clock (another host); a test host that runs ahead gets a certificate and fails at `TOKEN_EXPIRED`. Fix: before the late enrolment, poll `SELECT now() > $1` (bound to `short.expires_at`) on the database (medium; registry H2) [control-plane/tests/agent_enrollment.rs:197]
+- [ ] [TestReview][Fix] No test fails when the generation check goes from `store::admitted` (the handshake and the `admit` layer): the earlier-generation certificate is checked with `is_refusal()`, and the renew handler's own check still answers 403. Fix: require `Answer::Closed` for that certificate, as the revoked loop at line 131 does; the same at `clusters.rs:224` (medium, AC 2) [control-plane/tests/agent_gateway.rs:108]
+- [ ] [TestReview][Fix] Each e2e run leaves a live token for a revoked cluster in the shared dev namespace ("New token" after the revocation); an enrolment with it clears the revocation. Fix: revoke the cluster again in `finally` (low) [web/e2e/connections.spec.ts:85]
+- [ ] [TestReview][Fix] The AC 3 row names no test of "single-use, time-limited". Fix: add `agent_enrollment.rs::a_reused_or_expired_token_is_refused` to that row (low) [this spec, `## AC-to-test`]
+- [ ] [TestReview][Fix] The one-entry check reads only the `cluster:<id>` subject, so a second entry under another subject passes. Fix: also count `entry_type LIKE 'cluster.%'` (low, AC 6) [control-plane/tests/clusters.rs:258]
+- [ ] [TestReview][Fix] The port client maps a client timeout to `Answer::Closed`, so a hung server reads as a refusal at the last call of a test. Fix: return an error on `error.is_timeout()` (low) [control-plane/tests/blackbox/agent_port.rs:257]
+- [x] [TestReview][Note] Registry structure rows, triaged low (they do not change whether a test can fail): M3 at `clusters.rs:21`, `agent_gateway.rs:21`, `connections.spec.ts:15`; M2 at `clusters.rs:46`; M4 at `clusters.test.ts:54`, `chart-agent.test.mjs:16` (the repository's `node:test` files use no `describe`); M1 at `connections.spec.ts:90` (web-first assertion retries); six L6 unnamed values. Optional.
+
 ## AC-to-test
 
 | AC | Planned test (`path::name`) | Level | Result |
@@ -250,6 +263,11 @@ Matrix row "Agent without settings" is a one-line branch of `identity::run` (no 
 - 2026-12-09 -- Verification after the last review patch: `mise run check:test-db` 149 of 149 passed (exit 0, 619 s; the new served assertions included). The first `mise run check` failed at `api`: `cargo fmt --all` had reformatted the generated server crate; `mise run gen:api` wrote it again (no generated file in the change now), and `mise run check` then passed (exit 0; Rust unit tests 234 of 234, web 534 of 534, `api` matches). `check:test-db` ran before that regeneration, on code that differed only in the formatting of generated files. `mise run check:codeql` was not run in this stage; the close stage runs it before the push. No CI run exists for this change (no push during a story).
 - 2026-12-09 -- Unattended: verdict `code_review: 'passed'`: no required finding is open (19 patched, 5 deferred with owners, no high). Spec status stays `done` and sprint status `review`; next: the TEA test review (`bmad-testarch-test-review`).
 - 2026-12-09 -- Linear: no write. The verdict is `passed`, so INF-44 stays In Review; the close stage publishes Done.
+- 2026-12-09 -- TEA test review (fresh session, unattended run) in the new change `xzwqwslv` (`docs(story-3.1): record the TEA test review`). Six read-only reviewers: four registry workers (determinism, isolation, maintainability, performance) and two AC auditors (AC 2 and 4; AC 1, 3, 5 and 6). Result: 79/100 (C), 1 registry HIGH, 7 MEDIUM, 6 LOW; the AC-to-test rows are true. Open at medium or above: the expired-token clock comparison and the untested generation check at the handshake (see "Test Review Findings"). Dev: `/readyz` 200; `mise run e2e` 53 of 53 passed against `localhost:8080`, `connections.spec.ts` included.
+- 2026-12-09 -- Unattended: mode Create (the first option of the workflow menu); execution mode subagent.
+- 2026-12-09 -- Unattended: `anthropic/claude-fable-5-2` answered HTTP 429 (rate limit) for all six launches and a one-word probe, so the reviewers ran on the session model (the policy fallback).
+- 2026-12-09 -- Unattended: the registry MEDIUM structure rows (M1, M2, M3, M4) are triaged low for the verdict; they do not change whether a test can fail. Verdict `test_review: 'changes-requested'` on the two medium findings; spec status `in-progress` so that Build fixes the tests. No finding needs a product decision, so no deferred entry is added.
+- 2026-12-09 -- Linear: drift gate `plan --check` exit 0; INF-44 moved from In Review to In Progress (open test findings) with its activity note (comment `7a2f58ae`, marker `in-progress:test-review-xzwqwslv`), saved in the manifest. Sprint status stays `review`.
 
 ## Review Triage Log
 
