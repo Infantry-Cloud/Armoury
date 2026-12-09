@@ -65,7 +65,7 @@ development_status:
 
   epic-3: in-progress
   3-1-agent-enrollment-and-mtls-identity: done
-  3-2-read-only-agent-reports-running-workloads: backlog
+  3-2-read-only-agent-reports-running-workloads: ready-for-dev
   3-3-reconnect-by-stateless-re-derive-without-storms: backlog
   3-4-https-long-poll-fallback-for-locked-down-networks: backlog
   3-5-shipped-vs-running-reconciliation: backlog
