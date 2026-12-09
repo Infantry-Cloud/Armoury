@@ -1,8 +1,14 @@
 [
-	{ "apiGroups": [""], "resources": ["pods"], "verbs": ["list", "watch"] },
-	{ "apiGroups": ["apps"], "resources": ["replicasets"], "verbs": ["list", "watch"] },
-	{ "apiGroups": ["batch"], "resources": ["jobs"], "verbs": ["list", "watch"] },
+	{ "scope": "cluster", "apiGroups": [""], "resources": ["pods"], "verbs": ["list", "watch"] },
 	{
+		"scope": "cluster",
+		"apiGroups": ["apps"],
+		"resources": ["replicasets"],
+		"verbs": ["list", "watch"]
+	},
+	{ "scope": "cluster", "apiGroups": ["batch"], "resources": ["jobs"], "verbs": ["list", "watch"] },
+	{
+		"scope": "namespace",
 		"apiGroups": [""],
 		"resources": ["secrets"],
 		"resourceNames": ["armoury-agent-credentials"],

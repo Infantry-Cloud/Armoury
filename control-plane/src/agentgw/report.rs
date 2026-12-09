@@ -17,7 +17,7 @@ use uuid::Uuid;
 use super::{
     Error, Gateway,
     enrol::Peer,
-    running::{self, Scope},
+    running::{self, Scope, Sighting},
     store,
 };
 
@@ -41,8 +41,17 @@ struct Caller {
     generation: i64,
 }
 
-fn internal(error: &Error) -> Status {
-    tracing::error!(%error, "an agent report failed");
+/// What a valid report writes: rows (`pods` is `None` for a snapshot of the whole cluster) or a heartbeat.
+enum Write {
+    Rows {
+        seen: Vec<Sighting>,
+        pods: Option<Vec<String>>,
+    },
+    Heartbeat,
+}
+
+fn internal(cluster: Uuid, error: &Error) -> Status {
+    tracing::error!(%error, cluster_id = %cluster, "an agent report failed");
     Status::internal("the report was not stored")
 }
 
@@ -69,15 +78,16 @@ impl AgentReports for Reports {
             .pool
             .acquire()
             .await
-            .map_err(|error| internal(&error.into()))?;
+            .map_err(|error| internal(cluster, &error.into()))?;
         if !store::admitted(&mut sql, cluster, generation)
             .await
-            .map_err(|error| internal(&error))?
+            .map_err(|error| internal(cluster, &error))?
         {
             return Err(Status::permission_denied(REFUSED));
         }
         drop(sql);
         let mut stream = request.into_inner();
+        let mut snapshot_seen = false;
         loop {
             let next = tokio::time::timeout(SILENCE_LIMIT, stream.message()).await;
             let report = match next {
@@ -89,10 +99,43 @@ impl AgentReports for Reports {
                 }
                 Err(_) => return Err(Status::deadline_exceeded("no report or heartbeat in 90 s")),
             };
+            // The protocol (`agent.proto`): a delta changes the snapshot that opened its stream.
+            match report.kind {
+                Some(Kind::Snapshot(_)) => snapshot_seen = true,
+                Some(Kind::Delta(_)) if !snapshot_seen => {
+                    return Err(Status::failed_precondition("a delta before the snapshot"));
+                }
+                _ => {}
+            }
             self.gateway.store(caller, report).await?;
         }
         Ok(Response::new(ReportReceipt::default()))
     }
+}
+
+/// The rows of a report, checked before any connection is taken.
+fn validated(kind: Kind) -> Result<Write, running::Invalid> {
+    Ok(match kind {
+        Kind::Snapshot(snapshot) => Write::Rows {
+            seen: running::sightings(&snapshot.pods)?,
+            pods: None,
+        },
+        Kind::Delta(delta) => {
+            running::pod_uids(&delta.removed_pod_uids)?;
+            let seen = running::sightings(&delta.upserted)?;
+            let mut pods: Vec<String> = delta
+                .upserted
+                .iter()
+                .map(|pod| pod.pod_uid.clone())
+                .collect();
+            pods.extend(delta.removed_pod_uids);
+            Write::Rows {
+                seen,
+                pods: Some(pods),
+            }
+        }
+        Kind::Heartbeat(_) => Write::Heartbeat,
+    })
 }
 
 impl Gateway {
@@ -101,46 +144,32 @@ impl Gateway {
         let Some(kind) = report.kind else {
             return Err(Status::invalid_argument("a report without a kind"));
         };
-        let invalid = |error: running::Invalid| Status::invalid_argument(error.0);
+        let write = validated(kind).map_err(|error| Status::invalid_argument(error.0))?;
+        let internal = |error: Error| internal(caller.cluster, &error);
         let mut transaction = self
             .pool
             .begin()
             .await
-            .map_err(|error| internal(&error.into()))?;
+            .map_err(|error| internal(error.into()))?;
         // The lock orders this write and a revocation, so nothing is stored after a revocation.
         let current = store::lock(&mut transaction, caller.cluster)
             .await
-            .map_err(|error| internal(&error))?;
-        if !current
-            .is_some_and(|row| row.state == "enrolled" && row.generation == caller.generation)
-        {
+            .map_err(internal)?;
+        if !current.is_some_and(|row| row.admits(caller.generation)) {
             tracing::info!(cluster_id = %caller.cluster, "a report stream of a refused certificate ended");
             return Err(Status::permission_denied(REFUSED));
         }
-        let written = match kind {
-            Kind::Snapshot(snapshot) => {
-                let seen = running::sightings(&snapshot.pods).map_err(invalid)?;
-                running::apply(&mut transaction, caller.cluster, Scope::Cluster, &seen).await
+        let written = match &write {
+            Write::Rows { seen, pods } => {
+                let scope = pods.as_deref().map_or(Scope::Cluster, Scope::Pods);
+                running::apply(&mut transaction, caller.cluster, scope, seen).await
             }
-            Kind::Delta(delta) => {
-                if delta.removed_pod_uids.iter().any(|uid| uid.contains('\0')) {
-                    return Err(invalid(running::Invalid("a text holds NUL")));
-                }
-                let seen = running::sightings(&delta.upserted).map_err(invalid)?;
-                let mut pods: Vec<String> = delta
-                    .upserted
-                    .iter()
-                    .map(|pod| pod.pod_uid.clone())
-                    .collect();
-                pods.extend(delta.removed_pod_uids);
-                running::apply(&mut transaction, caller.cluster, Scope::Pods(&pods), &seen).await
-            }
-            Kind::Heartbeat(_) => running::heartbeat(&mut transaction, caller.cluster).await,
+            Write::Heartbeat => running::heartbeat(&mut transaction, caller.cluster).await,
         };
-        written.map_err(|error| internal(&error))?;
+        written.map_err(internal)?;
         transaction
             .commit()
             .await
-            .map_err(|error| internal(&error.into()))
+            .map_err(|error| internal(error.into()))
     }
 }

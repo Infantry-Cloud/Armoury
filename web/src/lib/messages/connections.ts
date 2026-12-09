@@ -74,6 +74,7 @@ export const agentInstall = {
 		'Read-only on your workloads: list and watch only, never cluster-admin. It writes one Secret of its own.',
 	rules: 'The exact rules it gets in your cluster:',
 	command: 'Install it with Helm, in the cluster:',
+	commandBlock: 'The install command',
 	copy: 'Copy the install command',
 	start: 'Install a cluster agent',
 	addressPlaceholder: '<agent-port-address>',
@@ -81,9 +82,17 @@ export const agentInstall = {
 		'Armoury does not know the address that agents dial. Put the agent port’s host:port in place of <agent-port-address>, or set the Helm value control-plane.agentPort.address.'
 } as const;
 
-/** One rule of the agent as it reads: "list, watch on apps/replicasets". */
-export const ruleLine = (verbs: string[], resource: string, names: string[] = []): string =>
-	`${verbs.join(', ')} on ${resource}${names.length > 0 ? ` named ${names.join(', ')}` : ''}`;
+/** Where a rule reaches: a ClusterRole reads every namespace, a Role only the agent's own. */
+const RULE_SCOPES = { cluster: 'in every namespace', namespace: 'in its own namespace' } as const;
+
+/** One rule of the agent as it reads: "list, watch on apps/replicasets in every namespace". */
+export const ruleLine = (
+	verbs: string[],
+	resource: string,
+	scope: keyof typeof RULE_SCOPES,
+	names: string[] = []
+): string =>
+	`${verbs.join(', ')} on ${resource}${names.length > 0 ? ` named ${names.join(', ')}` : ''} ${RULE_SCOPES[scope]}`;
 
 export const CLUSTER_STATES: Record<Schemas['ClusterState'], string> = {
 	pending: 'Waiting for its agent to enrol',

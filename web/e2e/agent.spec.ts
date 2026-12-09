@@ -23,20 +23,10 @@ const CLUSTERS = '/api/v1/clusters';
 const AGENT = 'app.kubernetes.io/name=armoury-agent';
 const DIGEST = /sha256:[0-9a-f]{64}/;
 
-interface Row {
-	namespace: string;
-	workload_kind: string;
-	workload_name: string;
-	pod: string;
-	container: string;
-	image: string;
-	digest?: string;
-	unresolved: boolean;
-}
-interface Inventory {
-	rows: Row[];
-	last_heartbeat_at?: string;
-}
+type Row = components['schemas']['RunningContainer'];
+type Page = components['schemas']['RunningContainerList'];
+/** Every page's rows, with the heartbeat time of the last page. */
+type Inventory = { rows: Row[] } & Pick<Page, 'last_heartbeat_at'>;
 interface StatusPod {
 	metadata: { name: string };
 	status: { containerStatuses?: { name: string; imageID: string }[] };
@@ -53,6 +43,7 @@ test('an agent in its own namespace enrols and reports its workloads', async ({ 
 	const session = new RegExp(`${COOKIE}=([0-9a-f]{64})`).exec(
 		signedIn.headers()['set-cookie'] ?? ''
 	)?.[1];
+	expect(session).toBeDefined();
 	const headers = { cookie: `${COOKIE}=${session}` };
 
 	const agents = list<Workload>('deployments', AGENT);
@@ -110,12 +101,12 @@ test('an agent in its own namespace enrols and reports its workloads', async ({ 
 		const inventory = async (): Promise<Inventory> => {
 			const rows: Row[] = [];
 			let cursor: string | undefined;
-			let page: { items: Row[]; page: { next_cursor?: string }; last_heartbeat_at?: string };
+			let page: Page;
 			do {
 				const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
 				const answer = await request.get(`${CLUSTERS}/${id}/containers${query}`, { headers });
 				expect(answer.status()).toBe(200);
-				page = await answer.json();
+				page = (await answer.json()) as Page;
 				rows.push(...page.items);
 				cursor = page.page.next_cursor;
 			} while (cursor);
@@ -123,20 +114,30 @@ test('an agent in its own namespace enrols and reports its workloads', async ({ 
 		};
 		const controlPlane = servingControlPlane();
 		const [pod] = pods(controlPlane);
+		// NOTE: the first heartbeat is a later message than the snapshot, so one poll waits for both.
+		let latest: Inventory = { rows: [] };
 		await expect
 			.poll(
-				async () =>
-					(await inventory()).rows.some(
-						(row) => row.pod === pod.metadata.name && row.container === 'control-plane'
-					),
-				{ timeout: 240_000, intervals: [2_000] }
+				async () => {
+					latest = await inventory();
+					return {
+						reported: latest.rows.some(
+							(row) => row.pod === pod.metadata.name && row.container === 'control-plane'
+						),
+						heartbeat: Boolean(latest.last_heartbeat_at)
+					};
+				},
+				{
+					message: 'the agent reports the control plane and sent a heartbeat',
+					timeout: 240_000,
+					intervals: [2_000]
+				}
 			)
-			.toBe(true);
+			.toEqual({ reported: true, heartbeat: true });
 
-		const { rows, last_heartbeat_at } = await inventory();
+		const { rows } = latest;
 		// The Role form reaches its own namespace only.
 		expect(new Set(rows.map((row) => row.namespace))).toEqual(new Set([here]));
-		expect(last_heartbeat_at, 'the agent sent a heartbeat').toBeTruthy();
 		// The control-plane container: its owner chain resolves to the Deployment, its digest to the running image.
 		const live = JSON.parse(kubectl(['get', 'pod', pod.metadata.name, '-o', 'json'])) as StatusPod;
 		const imageID = live.status.containerStatuses?.find(

@@ -36,20 +36,21 @@ a new name, so it never meets the agent-made Secret of Story 3.1 (`<release>-age
 {{- printf "%s-credentials" (include "agent.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
-{{/* `cluster` or `namespace`; any other value refuses the render, so a typo never widens the rights. */}}
+{{/* `cluster` or `namespace`; any other value, also an empty one, refuses the render, so a typo
+never widens the rights. `values.yaml` holds the default. */}}
 {{- define "agent.watchScope" -}}
-{{- $scope := .Values.watch.scope | default "cluster" -}}
+{{- $scope := .Values.watch.scope | toString -}}
 {{- if not (has $scope (list "cluster" "namespace")) -}}
 {{- fail (printf "agent.watch.scope must be cluster or namespace, got %q" $scope) -}}
 {{- end -}}
 {{- $scope -}}
 {{- end -}}
 
-{{/* The workload reads: cluster-wide names carry the whole namespace (RBAC names allow 253
-characters), so two installs never share one. */}}
+{{/* The workload reads: the cluster-wide name is `<namespace>:<fullname>-workloads` (RBAC names
+allow a colon and 253 characters; a namespace holds no colon), so two installs never share one. */}}
 {{- define "agent.workloadsRole" -}}
 {{- if eq (include "agent.watchScope" .) "cluster" -}}
-{{- printf "%s-%s-workloads" .Release.Namespace (include "agent.fullname" .) -}}
+{{- printf "%s:%s-workloads" .Release.Namespace (include "agent.fullname" .) -}}
 {{- else -}}
 {{- printf "%s-workloads" (include "agent.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}

@@ -91,6 +91,18 @@ fn a_change_after_the_first_list_updates_the_running_set() -> TestResult {
         None,
         "the same pod again is no change"
     );
+    // A list again (after a watch failure) replaces the set: b is gone, with no delete event.
+    uids(watcher::Event::Init);
+    assert_eq!(uids(watcher::Event::InitApply(pod_of("a", true)?)), None);
+    assert_eq!(
+        uids(watcher::Event::InitDone),
+        Some(vec!["uid-a".to_owned()]),
+        "only the pods of the new list remain"
+    );
+    assert_eq!(
+        uids(watcher::Event::Apply(pod_of("b", true)?)),
+        Some(vec!["uid-a".to_owned(), "uid-b".to_owned()])
+    );
     assert_eq!(
         uids(watcher::Event::Apply(pod_of("a", false)?)),
         Some(vec!["uid-b".to_owned()]),

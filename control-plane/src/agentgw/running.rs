@@ -10,7 +10,7 @@ use uuid::Uuid;
 use super::Error;
 
 mod page;
-pub use page::{Page, Row};
+pub use page::Page;
 
 /// One running container as stored; `digest` is `None` exactly when it is unresolved.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,6 +30,26 @@ pub struct Sighting {
 #[error("{0}")]
 pub struct Invalid(pub &'static str);
 
+/// The longest Kubernetes name: a longer text overflows an index row and the cursor that the API accepts.
+const NAME_LIMIT: usize = 253;
+const IMAGE_LIMIT: usize = 4096;
+
+/// A text that an agent sent: PostgreSQL text refuses NUL, and `limit` is in bytes.
+fn checked(text: &str, limit: usize) -> Result<(), Invalid> {
+    if text.contains('\0') {
+        return Err(Invalid("a text holds NUL"));
+    }
+    if text.len() > limit {
+        return Err(Invalid("a text is too long"));
+    }
+    Ok(())
+}
+
+/// The pod UIDs that a delta removes, under the rules of a reported pod UID.
+pub fn pod_uids(uids: &[String]) -> Result<(), Invalid> {
+    uids.iter().try_for_each(|uid| checked(uid, NAME_LIMIT))
+}
+
 /// The rows of `pods`, one per pod UID and container (the last one wins).
 pub fn sightings(pods: &[PodContainers]) -> Result<Vec<Sighting>, Invalid> {
     let mut rows = BTreeMap::new();
@@ -37,20 +57,20 @@ pub fn sightings(pods: &[PodContainers]) -> Result<Vec<Sighting>, Invalid> {
         if pod.pod_uid.is_empty() {
             return Err(Invalid("a pod without a UID"));
         }
+        // NOTE: checked for each pod, so a pod without containers is checked too (its UID is bound).
+        let named = [
+            &pod.pod_uid,
+            &pod.namespace,
+            &pod.workload_kind,
+            &pod.workload_name,
+            &pod.pod,
+        ];
+        named
+            .iter()
+            .try_for_each(|text| checked(text, NAME_LIMIT))?;
         for container in &pod.containers {
-            let texts = [
-                &pod.pod_uid,
-                &pod.namespace,
-                &pod.workload_kind,
-                &pod.workload_name,
-                &pod.pod,
-                &container.name,
-                &container.image,
-            ];
-            // PostgreSQL text refuses NUL, so one would fail the whole transaction anyway.
-            if texts.iter().any(|text| text.contains('\0')) {
-                return Err(Invalid("a text holds NUL"));
-            }
+            checked(&container.name, NAME_LIMIT)?;
+            checked(&container.image, IMAGE_LIMIT)?;
             let sighting = Sighting {
                 pod_uid: pod.pod_uid.clone(),
                 namespace: pod.namespace.clone(),

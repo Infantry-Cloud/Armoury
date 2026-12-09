@@ -24,6 +24,13 @@ pub struct Cluster {
     pub revoked_us: Option<i64>,
 }
 
+impl Cluster {
+    /// True when a certificate of `generation` is current: the same rule as `admitted`, on a read row.
+    pub fn admits(&self, generation: i64) -> bool {
+        self.state == "enrolled" && self.generation == generation
+    }
+}
+
 /// Why a presented token gives no certificate.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TokenRefusal {

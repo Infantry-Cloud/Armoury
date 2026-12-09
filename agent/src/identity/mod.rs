@@ -2,17 +2,17 @@
 //! keeps the identity in its one Secret and renews it at half the lifetime.
 
 mod client;
+mod renewal;
 mod secret;
 mod settings;
 
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
-use agent_proto::{port::TOKEN_PREFIX, v1::IdentityErrorCode};
+use agent_proto::port::TOKEN_PREFIX;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use rcgen::{CertificateParams, KeyPair};
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
-use x509_parser::{prelude::FromDer, prelude::X509Certificate};
 
 use client::Outcome;
 pub use client::mutual;
@@ -90,21 +90,18 @@ pub async fn run(settings: Settings, store: Store, current: watch::Sender<Option
         return;
     };
     let stored = store.load_until_done().await;
-    let mut identity = match (start(stored.as_ref(), settings.token.as_deref()), stored) {
+    let (first, saved) = match (start(stored.as_ref(), settings.token.as_deref()), stored) {
         (Start::Enrol(token), stored) => match (enrol_until_done(&address, token).await, stored) {
-            (Some(identity), _) => {
-                // The token is consumed now, so a failed save must not lose the identity.
-                store.save_until_done(&identity).await;
-                identity
-            }
+            // The token is consumed now, so `keep_current` publishes the identity before its save.
+            (Some(identity), _) => (identity, false),
             // A refused new token leaves a working identity in use; renewal shows if it is revoked.
             (None, Some(identity)) => {
                 tracing::info!("the agent keeps its stored identity");
-                identity
+                (identity, true)
             }
             (None, None) => return,
         },
-        (Start::Keep, Some(identity)) => identity,
+        (Start::Keep, Some(identity)) => (identity, true),
         (Start::Keep | Start::Wait, _) => {
             tracing::info!(
                 variable = TOKEN,
@@ -113,20 +110,11 @@ pub async fn run(settings: Settings, store: Store, current: watch::Sender<Option
             return;
         }
     };
-    loop {
-        current.send_replace(Some(identity.clone()));
-        // The floor stops a hot loop when the agent's clock runs ahead of the control plane's.
-        let wait = renewal_due(&identity.certificate_der, now())
-            .unwrap_or_default()
-            .max(FIRST_RETRY);
-        tracing::info!(renew_in_s = wait.as_secs(), "agent identity ready");
-        tokio::time::sleep(wait).await;
-        let Some(renewed) = renew_until_done(&address, &identity).await else {
-            return;
-        };
-        store.save_until_done(&renewed).await;
-        identity = renewed;
-    }
+    let (address, store) = (&address, &store);
+    let renew =
+        |identity: Identity| async move { renewal::renew_until_done(address, &identity).await };
+    let save = |identity: Identity| async move { store.save_until_done(&identity).await };
+    renewal::keep_current(first, saved, &current, renew, save).await;
 }
 
 /// Enrols with `token`; `None` after a refusal or a wrong server, which another try cannot fix.
@@ -183,67 +171,10 @@ async fn enrol_until_done(address: &str, token: &str) -> Option<Identity> {
     }
 }
 
-/// Renews with a new key; `None` when the control plane refuses the certificate (revoked).
-async fn renew_until_done(address: &str, identity: &Identity) -> Option<Identity> {
-    let mut failures = 0;
-    loop {
-        let attempt = async {
-            let key = KeyPair::generate()?;
-            let csr = CertificateParams::default()
-                .serialize_request(&key)?
-                .der()
-                .to_vec();
-            Ok::<_, Error>((key, client::renew(address, identity, csr).await?))
-        };
-        match attempt.await {
-            Ok((key, Outcome::Issued(issued))) => {
-                tracing::info!(
-                    not_after = issued.not_after,
-                    "the agent certificate was renewed"
-                );
-                return Some(Identity {
-                    key_der: key.serialize_der(),
-                    certificate_der: issued.certificate_der,
-                    ca_der: issued.ca_der,
-                    token_sha256: identity.token_sha256.clone(),
-                });
-            }
-            Ok((_, Outcome::Refused(code))) => {
-                let revoked = code == IdentityErrorCode::CertificateRefused;
-                tracing::error!(
-                    code = code.as_str_name(),
-                    revoked,
-                    "the control plane refused the agent certificate; an admin issues a new token"
-                );
-                return None;
-            }
-            Err(error) => {
-                failures += 1;
-                let wait = backoff(failures);
-                // NOTE: the port ends a revoked, replaced or expired certificate's handshake, so it shows here.
-                tracing::warn!(%error, retry_in_s = wait.as_secs(), "renewal failed: the control plane is unreachable or refused this certificate (revoked, enrolled again or expired); trying again");
-                tokio::time::sleep(wait).await;
-            }
-        }
-    }
-}
-
 /// The wait after the `failures`-th failure: 1 min, doubled each time, at most 1 h.
 fn backoff(failures: u32) -> Duration {
     let doublings = failures.saturating_sub(1).min(6);
     (FIRST_RETRY * 2_u32.pow(doublings)).min(LONGEST_RETRY)
-}
-
-/// The time until half the certificate's lifetime; zero when that has passed.
-fn renewal_due(certificate: &[u8], now: i64) -> Option<Duration> {
-    let (_, parsed) = X509Certificate::from_der(certificate).ok()?;
-    let validity = parsed.validity();
-    let (start, end) = (
-        validity.not_before.timestamp(),
-        validity.not_after.timestamp(),
-    );
-    let due = start + (end - start) / 2;
-    Some(Duration::from_secs(u64::try_from(due - now).unwrap_or(0)))
 }
 
 /// The CA fingerprint that a token carries; `None` when the token is not in the v1 form.
@@ -259,13 +190,6 @@ fn token_fingerprint(token: &str) -> Option<[u8; 32]> {
 
 fn token_sha256(token: &str) -> String {
     hex::encode(Sha256::digest(token.as_bytes()))
-}
-
-fn now() -> i64 {
-    let elapsed = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX)
 }
 
 #[cfg(test)]

@@ -1,6 +1,4 @@
-//! Story 3.2 (AC 2, AC 7): owner chains, digests and the first list, against a mocked kube API.
-
-use std::time::Duration;
+//! Story 3.2 (AC 2, AC 7): owner chains and digests, and the objects that the watch tests share.
 
 use k8s_openapi::api::{apps::v1::ReplicaSet, batch::v1::Job, core::v1::Pod};
 use kube::runtime::{reflector, watcher};
@@ -12,11 +10,21 @@ pub(super) const HEX: &str = "0123456789abcdef0123456789abcdef0123456789abcdef01
 
 pub(super) type TestResult = Result<(), Box<dyn std::error::Error>>;
 
-fn owner(kind: &str, name: &str) -> Value {
-    json!({"apiVersion": "v1", "kind": kind, "name": name, "uid": format!("uid-{name}"), "controller": true})
+/// The managing owner `kind`/`name`, with the group version of that kind.
+pub(super) fn owner(kind: &str, name: &str) -> Value {
+    let api_version = match kind {
+        "ReplicaSet" | "Deployment" | "StatefulSet" => "apps/v1",
+        "Job" | "CronJob" => "batch/v1",
+        _ => "v1",
+    };
+    owner_in(api_version, kind, name)
 }
 
-fn object(kind: &str, name: &str, owners: &[Value]) -> Value {
+fn owner_in(api_version: &str, kind: &str, name: &str) -> Value {
+    json!({"apiVersion": api_version, "kind": kind, "name": name, "uid": format!("uid-{name}"), "controller": true})
+}
+
+pub(super) fn object(kind: &str, name: &str, owners: &[Value]) -> Value {
     json!({
         "metadata": {"name": name, "namespace": "shop", "uid": format!("uid-{name}"), "ownerReferences": owners},
         "kind": kind,
@@ -72,6 +80,11 @@ fn owners_resolve_to_their_workload() -> TestResult {
         (
             vec![owner("StatefulSet", "cache")],
             ("StatefulSet", "cache"),
+        ),
+        // A `Job` of another API group with the name of a stored `batch/v1` Job: its direct owner.
+        (
+            vec![owner_in("batch.volcano.sh/v1alpha1", "Job", "report-28911")],
+            ("Job", "report-28911"),
         ),
     ] {
         let owned: Pod = serde_json::from_value(pod("the-pod", &owned_by, &running))?;
@@ -132,98 +145,6 @@ fn a_container_without_a_digest_is_unresolved() -> TestResult {
         super::running(&idle, &owners),
         None,
         "a pod with nothing running"
-    );
-    Ok(())
-}
-
-/// A list answer of `kind` with `items`.
-fn list(kind: &str, items: Vec<Value>) -> Vec<u8> {
-    json!({"apiVersion": "v1", "kind": kind, "metadata": {"resourceVersion": "1"}, "items": items})
-        .to_string()
-        .into_bytes()
-}
-
-#[tokio::test]
-async fn a_mocked_api_lists_the_running_containers() -> TestResult {
-    let digest = format!("registry.example/app@sha256:{HEX}");
-    let pods = vec![
-        pod(
-            "web-7d9f-abcde",
-            &[owner("ReplicaSet", "web-7d9f")],
-            &[("app", &digest, true)],
-        ),
-        pod(
-            "report-28911-xyz",
-            &[owner("Job", "report-28911")],
-            &[("run", "", true)],
-        ),
-        pod("pending", &[], &[("app", &digest, false)]),
-    ];
-    let (replica_set, job) = (
-        object("ReplicaSet", "web-7d9f", &[owner("Deployment", "web")]),
-        object("Job", "report-28911", &[owner("CronJob", "report")]),
-    );
-    let service = tower::service_fn(move |request: http::Request<kube::client::Body>| {
-        let (path, query) = (
-            request.uri().path().to_owned(),
-            request.uri().query().unwrap_or_default().to_owned(),
-        );
-        let answer = match path.as_str() {
-            "/apis/apps/v1/namespaces/shop/replicasets" => {
-                Some(list("ReplicaSetList", vec![replica_set.clone()]))
-            }
-            "/apis/batch/v1/namespaces/shop/jobs" => Some(list("JobList", vec![job.clone()])),
-            "/api/v1/namespaces/shop/pods" => Some(list("PodList", pods.clone())),
-            _ => None,
-        };
-        let method = request.method().clone();
-        async move {
-            // A watch never answers, so the watchers sit still after their first list.
-            if query.contains("watch=true") {
-                std::future::pending::<()>().await;
-            }
-            assert_eq!(method, http::Method::GET, "the agent only reads");
-            let body = answer.ok_or_else(|| format!("unexpected request {path}"))?;
-            http::Response::builder()
-                .header("content-type", "application/json")
-                .body(kube::client::Body::from(body))
-                .map_err(|error| error.to_string())
-        }
-    });
-    let client = kube::Client::new(service, "shop");
-    let (sender, mut receiver) = tokio::sync::watch::channel(None);
-    let task = tokio::spawn(run(client, Some("shop".to_owned()), sender));
-    let listed =
-        tokio::time::timeout(Duration::from_secs(10), receiver.wait_for(Option::is_some)).await;
-    let running = listed??.clone().ok_or("a first list")?;
-    task.abort();
-    let shown: Vec<(String, String, String, bool)> = running
-        .values()
-        .flat_map(|pod| {
-            pod.containers.iter().map(|container| {
-                (
-                    format!("{}/{}", pod.namespace, pod.pod),
-                    format!("{}/{}", pod.workload_kind, pod.workload_name),
-                    container.name.clone(),
-                    container.unresolved,
-                )
-            })
-        })
-        .collect();
-    let line = |place: &str, workload: &str, name: &str, unresolved| {
-        (
-            place.to_owned(),
-            workload.to_owned(),
-            name.to_owned(),
-            unresolved,
-        )
-    };
-    assert_eq!(
-        shown,
-        [
-            line("shop/report-28911-xyz", "CronJob/report", "run", true),
-            line("shop/web-7d9f-abcde", "Deployment/web", "app", false),
-        ]
     );
     Ok(())
 }

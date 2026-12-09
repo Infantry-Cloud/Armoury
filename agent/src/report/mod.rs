@@ -3,7 +3,7 @@
 
 mod channel;
 
-use std::{collections::BTreeMap, time::Duration};
+use std::{collections::BTreeMap, error::Error as _, time::Duration};
 
 use agent_proto::{
     port::REPORT_LIMIT,
@@ -97,8 +97,10 @@ async fn until_ended(
     session: impl Future<Output = ()>,
     identity: &mut watch::Receiver<Option<Identity>>,
 ) -> Ended {
-    let failed =
-        |status: tonic::Status| Ended::Failed(format!("{}: {}", status.code(), status.message()));
+    let failed = |status: tonic::Status| {
+        let reason = format!("{}: {}", status.code(), status.message());
+        Ended::Failed(channel::with_causes(reason, status.source()))
+    };
     let mut call = std::pin::pin!(call);
     tokio::select! {
         answer = &mut call => match answer {

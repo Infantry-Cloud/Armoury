@@ -1,6 +1,7 @@
 //! The cursor pages of `listClusterContainers`: one cluster's open rows by namespace, pod and container,
-//! with its last heartbeat and its revocation time.
+//! with its last heartbeat and its revocation time, and the page as the REST API answers it.
 
+use armoury_httpapi::models;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use sqlx::{FromRow, PgConnection};
 use uuid::Uuid;
@@ -39,9 +40,47 @@ pub struct Page {
     pub revoked_us: Option<i64>,
 }
 
+fn timestamp(microseconds: i64) -> Result<jiff::Timestamp, Error> {
+    jiff::Timestamp::from_microsecond(microseconds).map_err(|_| Error::Validity)
+}
+
+impl Row {
+    fn shown(self) -> Result<models::RunningContainer, Error> {
+        let mut shown = models::RunningContainer::new(
+            self.namespace,
+            self.workload_kind,
+            self.workload_name,
+            self.pod,
+            self.container,
+            self.image,
+            self.digest.is_none(),
+            timestamp(self.first_seen_us)?,
+        );
+        shown.digest = self.digest;
+        Ok(shown)
+    }
+}
+
+impl Page {
+    /// The page as `listClusterContainers` answers it.
+    pub fn shown(self) -> Result<models::RunningContainerList, Error> {
+        let items = self
+            .rows
+            .into_iter()
+            .map(Row::shown)
+            .collect::<Result<_, _>>()?;
+        let mut cursor = models::RunningContainerPage::new();
+        cursor.next_cursor = self.next;
+        let mut list = models::RunningContainerList::new(items, cursor);
+        list.last_heartbeat_at = self.last_heartbeat_us.map(timestamp).transpose()?;
+        list.stale_as_of = self.revoked_us.map(timestamp).transpose()?;
+        Ok(list)
+    }
+}
+
 impl Gateway {
     /// One page of the open rows of `cluster`; `Ok(None)` when no cluster has this ID, and
-    /// `Err(None)` when the cursor is not one this list gave.
+    /// `Err(None)` when the cursor is not one this list gave or the namespace holds NUL.
     pub(in crate::agentgw) async fn containers(
         &self,
         cluster: Uuid,
@@ -60,6 +99,11 @@ impl Gateway {
         let mut transaction = self
             .pool
             .begin()
+            .await
+            .map_err(|error| Some(error.into()))?;
+        // One snapshot, so the cluster, the rows and the heartbeat agree.
+        sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            .execute(&mut *transaction)
             .await
             .map_err(|error| Some(error.into()))?;
         let read = read(&mut transaction, cluster, namespace, after.as_ref(), limit).await;

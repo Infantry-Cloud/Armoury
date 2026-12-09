@@ -135,7 +135,7 @@ async fn a_new_identity_ends_the_stream_and_a_stopped_identity_task_fails_it() -
 }
 
 /// An identity that `channel::connect` accepts, so a reporter that runs dials its address.
-fn dialable() -> Result<Identity, rcgen::Error> {
+pub(super) fn dialable() -> Result<Identity, rcgen::Error> {
     let key = rcgen::KeyPair::generate()?;
     let certificate =
         rcgen::CertificateParams::new(vec!["agent.test".to_owned()])?.self_signed(&key)?;

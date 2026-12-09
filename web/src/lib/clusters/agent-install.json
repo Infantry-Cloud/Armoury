@@ -1,0 +1,6 @@
+{
+	"release": "armoury-agent",
+	"namespace": "armoury-agent",
+	"chart": "oci://ghcr.io/infantry-cloud/charts/armoury-agent",
+	"values": { "address": "controlPlane.address", "token": "enrollment.token" }
+}

@@ -1,4 +1,5 @@
 // Story 3.1: the clusters in Settings → Connections: each state in words, the token block that shows one time, and the admin-only controls.
+// Story 3.2 (AC 6, UX-DR28): the agent's trust text and rules show before any token, to every role, one time.
 import { QueryClient } from '@tanstack/svelte-query';
 import type { Component } from 'svelte';
 import { render } from 'svelte/server';
@@ -34,6 +35,14 @@ const revoked: Cluster = {
 	revoked_at: '2026-12-08T10:00:00Z'
 };
 const TOKEN = `armoury-enroll-v1.${'A'.repeat(43)}.${'B'.repeat(42)}A`;
+const TRUST =
+	'Read-only on your workloads: list and watch only, never cluster-admin. It writes one Secret of its own.';
+const RULE_LINES = [
+	'list, watch on pods in every namespace',
+	'list, watch on apps/replicasets in every namespace',
+	'list, watch on batch/jobs in every namespace',
+	'get, patch on secrets named armoury-agent-credentials in its own namespace'
+];
 
 /** The Connections page for `user`, with three clusters and no connection in the cache. */
 function page(user: User): string {
@@ -104,4 +113,24 @@ test('the token block shows the token one time, in the one-liner with a Copy con
 	expect(withoutTags(named.body)).toContain('prod-eu-west');
 	// The page itself never renders a token from the list.
 	expect(page({ username: 'ada', role: 'admin' })).not.toContain('armoury-enroll-v1');
+});
+
+test('the trust text and the rules show when the page opens, one time, to every role', () => {
+	for (const role of ['admin', 'analyst', 'auditor'] as const) {
+		const body = page({ username: 'ada', role });
+		expect(body.split(TRUST)).toHaveLength(2);
+		for (const line of RULE_LINES) expect(body.split(`>${line}<`)).toHaveLength(2);
+		// No token exists yet: the rules come without a command.
+		expect(body).not.toContain('helm install');
+	}
+});
+
+// NOTE: the panel's token state needs a click, which a server render has not; connections.spec.ts counts the page with a token.
+test('the token block adds the command and no second copy of the trust text and the rules', () => {
+	const { body } = render(EnrollmentToken, {
+		props: { token: TOKEN, expiresAt: '2026-12-08T11:00:00Z', address: 'agents.example:8443' }
+	});
+	expect(body).toContain('helm install');
+	expect(body).not.toContain(TRUST);
+	for (const line of RULE_LINES) expect(body).not.toContain(line);
 });

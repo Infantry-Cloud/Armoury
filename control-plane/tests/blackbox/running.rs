@@ -96,6 +96,22 @@ pub fn line(row: &Value) -> String {
     )
 }
 
+/// The expected rows as `Inventory::lines` gives them: place, workload, image and digest (none: unresolved).
+pub fn expected_lines(expected: &[(&str, &str, &str, Option<&str>)]) -> Vec<String> {
+    let mut lines: Vec<String> = expected
+        .iter()
+        .map(|(place, workload, image, digest)| {
+            let (digest, unresolved) = match digest {
+                Some(digest) => (*digest, false),
+                None => ("<none>", true),
+            };
+            format!("{place} {workload} {image} {digest} {unresolved}")
+        })
+        .collect();
+    lines.sort();
+    lines
+}
+
 impl Server {
     /// `GET /api/v1/clusters/{id}/containers` with two rows a page, following `page.next_cursor`.
     pub fn running(

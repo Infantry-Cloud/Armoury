@@ -1,6 +1,8 @@
 //! The agent's cluster reads (Story 3.2): reflectors on ReplicaSets and Jobs resolve owner chains,
 //! and a Pod watcher keeps the set of running containers. Only `list` and `watch` are used.
 
+mod scope;
+
 use std::{collections::BTreeMap, sync::Arc};
 
 use agent_proto::v1::{Container, PodContainers};
@@ -18,6 +20,9 @@ use kube::{
     },
 };
 use tokio::sync::watch;
+
+use scope::api;
+pub use scope::namespace_from_env;
 
 /// The running pods by UID; `None` on the channel until the first full list.
 pub type Running = Arc<BTreeMap<String, PodContainers>>;
@@ -41,12 +46,13 @@ impl Owners {
         let Some(owner) = controller(pod.owner_references()) else {
             return ("Pod".to_owned(), pod.name_any());
         };
-        let above = match owner.kind.as_str() {
-            "ReplicaSet" => self
+        // The group counts too: another group's `Job` (Volcano) must not take a `batch/v1` Job's owner.
+        let above = match (owner.api_version.as_str(), owner.kind.as_str()) {
+            ("apps/v1", "ReplicaSet") => self
                 .replica_sets
                 .get(&ObjectRef::new(&owner.name).within(&namespace))
                 .and_then(|set| controller(set.owner_references()).cloned()),
-            "Job" => self
+            ("batch/v1", "Job") => self
                 .jobs
                 .get(&ObjectRef::new(&owner.name).within(&namespace))
                 .and_then(|job| controller(job.owner_references()).cloned()),
@@ -224,6 +230,8 @@ fn change(current: &mut Option<Running>, pod: &Pod, found: Option<PodContainers>
     if set.get(&uid) == found.as_ref() {
         return false;
     }
+    // ponytail: the reporter holds a clone, so this copies the set, O(pods) per pod change;
+    // upgrade path: send the changed pod on a channel and keep the map in the reporter.
     let set = Arc::make_mut(set);
     match found {
         Some(found) => set.insert(uid, found),
@@ -232,19 +240,8 @@ fn change(current: &mut Option<Running>, pod: &Pod, found: Option<PodContainers>
     true
 }
 
-/// The resource in `namespace`, or in every namespace.
-fn api<K>(client: kube::Client, namespace: Option<&str>) -> Api<K>
-where
-    K: Resource<Scope = k8s_openapi::NamespaceResourceScope>,
-    K::DynamicType: Default,
-{
-    match namespace {
-        Some(namespace) => Api::namespaced(client, namespace),
-        None => Api::all(client),
-    }
-}
-
-/// Keeps the name, namespace and owners only: owner resolution reads nothing else.
+/// Keeps the name, namespace and owners that owner resolution reads, and the UID and resource
+/// version that identify the object; drops labels, annotations and managed fields.
 fn slim(metadata: &mut ObjectMeta) {
     *metadata = ObjectMeta {
         name: metadata.name.take(),
@@ -277,5 +274,7 @@ where
 
 #[cfg(test)]
 mod change_tests;
+#[cfg(test)]
+mod list_tests;
 #[cfg(test)]
 mod tests;

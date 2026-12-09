@@ -1,6 +1,7 @@
-<!-- The cluster agents in Settings → Connections: each cluster's state; an admin adds one, issues a new token (in the install one-liner) and revokes. -->
+<!-- The cluster agents in Settings → Connections: the agent's rules and each cluster's state, to every role; an admin adds one, issues a new token (in the install one-liner) and revokes. -->
 <script lang="ts">
 	import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
+	import AgentRules from '$lib/clusters/AgentRules.svelte';
 	import { agentAddressKey, loadAgentAddress } from '$lib/clusters/install';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import InlineError from '$lib/design/InlineError.svelte';
@@ -70,6 +71,8 @@
 <section aria-labelledby="clusters-title" class="flex flex-col gap-4">
 	<h3 id="clusters-title" class="text-20 font-semibold">{words.title}</h3>
 	<p class="text-14 text-text-2">{admin ? words.summary : words.readOnly}</p>
+	<!-- Before any token, to every role; the token block below never repeats them. -->
+	<AgentRules />
 	{#if admin}
 		{#if adding}
 			<form

@@ -80,7 +80,7 @@ test('an admin tests an unreachable registry, then adds and revokes a cluster', 
 		await page.getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(page.getByText(`Enrolment token for ${cluster}`)).toBeVisible();
 		const instance = await request.get('/api/v1/instance', { headers });
-		const address = ((await instance.json()) as { agent_address?: string }).agent_address;
+		const address = ((await instance.json()) as components['schemas']['Instance']).agent_address;
 		expect(address, 'GET /api/v1/instance names the agent address').toMatch(/^[^\s:]+:\d+$/);
 		const command = page.locator('code').filter({ hasText: ONE_LINER });
 		await expect(command).toBeVisible();
@@ -90,11 +90,13 @@ test('an admin tests an unreachable registry, then adds and revokes a cluster', 
 		expect(text.slice(filled.length)).toMatch(/^armoury-enroll-v1\.[\w-]+\.[\w-]+$/);
 		await expect(page.getByText(TRUST)).toBeVisible();
 		const copy = page.getByRole('button', { name: 'Copy the install command' });
+		const label = copy.locator('[aria-live="polite"]');
 		await copy.click();
-		await expect(copy.locator('[aria-live="polite"]')).toHaveText('Copied');
+		await expect(label).toHaveText('Copied');
 		const copiedAt = Date.now();
 		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
-		await expect(copy).toHaveText('Copy', { timeout: 5_000 });
+		// NOTE: a 50 ms poll; the default back-off reads again only near 2.9 s, at the 3 s ceiling.
+		await expect.poll(() => label.textContent(), { intervals: [50], timeout: 5_000 }).toBe('Copy');
 		const shown = Date.now() - copiedAt;
 		expect(shown, '"Copied" shows for 2 s').toBeGreaterThanOrEqual(1_500);
 		expect(shown).toBeLessThanOrEqual(3_000);

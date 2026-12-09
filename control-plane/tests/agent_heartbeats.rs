@@ -7,7 +7,15 @@ use crate::blackbox::{
     running::{eventually, heartbeat, snapshot},
 };
 use serde_json::Value;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool, query_scalar};
+
+/// The database's `now()` in whole microseconds: the stored time of a heartbeat is its clock's.
+async fn database_now(sql: &mut PgConnection) -> TestResult<jiff::Timestamp> {
+    let now: i64 = query_scalar("SELECT floor(extract(epoch FROM now()) * 1000000)::bigint")
+        .fetch_one(sql)
+        .await?;
+    Ok(jiff::Timestamp::from_microsecond(now)?)
+}
 
 #[sqlx::test(migrations = false)]
 async fn a_heartbeat_records_its_time(superuser: PgPool) -> TestResult {
@@ -23,7 +31,8 @@ async fn a_heartbeat_records_its_time(superuser: PgPool) -> TestResult {
         "no heartbeat yet"
     );
 
-    let before = jiff::Timestamp::now();
+    let mut sql = plane.store.sql().await?;
+    let before = database_now(&mut sql).await?;
     stream.send(&heartbeat()).await?;
     let first = eventually("the first heartbeat", async || {
         let beat = &server.running(admin, &agent.id, None)?.last_heartbeat_at;
@@ -33,7 +42,7 @@ async fn a_heartbeat_records_its_time(superuser: PgPool) -> TestResult {
             .transpose()?)
     })
     .await?;
-    let after = jiff::Timestamp::now();
+    let after = database_now(&mut sql).await?;
     assert!(
         before <= first && first <= after,
         "{before} <= {first} <= {after}"

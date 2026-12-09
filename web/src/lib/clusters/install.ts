@@ -2,17 +2,17 @@
 import createClient from 'openapi-fetch';
 import type { paths } from '$lib/api/schema';
 import { apiError } from '$lib/envelope';
+// NOTE: the chart test renders the agent chart with these names and keys; Story 10.1 publishes the chart (DW-125).
+import install from './agent-install.json';
 
 const INSTANCE = '/api/v1/instance';
-/** The chart that the one-liner installs; Story 10.1 publishes it (DW-125). */
-const CHART = 'oci://ghcr.io/infantry-cloud/charts/armoury-agent';
 
 export const agentAddressKey = ['instance', 'agent-address'] as const;
 
 /** The `helm install` command that installs the agent with `address` and the single-use `token`. */
 export const oneLiner = (address: string, token: string): string =>
-	`helm install armoury-agent ${CHART} --namespace armoury-agent --create-namespace` +
-	` --set controlPlane.address=${address} --set enrollment.token=${token}`;
+	`helm install ${install.release} ${install.chart} --namespace ${install.namespace} --create-namespace` +
+	` --set ${install.values.address}=${address} --set ${install.values.token}=${token}`;
 
 /** The agent port address of the one-liner (`GET /api/v1/instance`). */
 export async function loadAgentAddress(fetch: typeof globalThis.fetch): Promise<string> {

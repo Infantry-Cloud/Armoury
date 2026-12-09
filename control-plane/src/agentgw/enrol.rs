@@ -194,7 +194,7 @@ impl Gateway {
         let mut transaction = self.pool.begin().await?;
         // The row lock orders a renewal and a revocation, so none issues after a revocation.
         let current = store::lock(&mut transaction, cluster).await?;
-        if !current.is_some_and(|row| row.state == "enrolled" && row.generation == generation) {
+        if !current.is_some_and(|row| row.admits(generation)) {
             tracing::info!(cluster_id = %cluster, generation, "a renewal was refused");
             return Err(CERTIFICATE_REFUSED);
         }

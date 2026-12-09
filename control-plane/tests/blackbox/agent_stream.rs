@@ -35,7 +35,8 @@ pub const WITHIN: Duration = Duration::from_secs(30);
 /// How a report stream ended.
 #[derive(Debug)]
 pub enum Ended {
-    /// The gRPC status: 0 is OK, 7 PERMISSION_DENIED, 16 UNAUTHENTICATED.
+    /// The gRPC status: 0 is OK, 3 INVALID_ARGUMENT, 7 PERMISSION_DENIED, 9 FAILED_PRECONDITION,
+    /// 16 UNAUTHENTICATED.
     Status { code: u32, message: String },
     /// No gRPC status: the handshake failed, or the connection ended first.
     Closed(String),
@@ -44,6 +45,11 @@ pub enum Ended {
 impl Ended {
     pub fn is_ok(&self) -> bool {
         matches!(self, Self::Status { code: 0, .. })
+    }
+
+    /// True when the stream ended with exactly the gRPC status `code`.
+    pub fn is_status(&self, code: u32) -> bool {
+        matches!(self, Self::Status { code: found, .. } if *found == code)
     }
 
     /// True when the server refused the caller: UNAUTHENTICATED, PERMISSION_DENIED or no answer.
@@ -118,6 +124,24 @@ impl AgentPort {
             let _ = answer.send(ended);
         });
         Ok(Reports { frames, ended })
+    }
+}
+
+impl AgentPort {
+    /// One report as an HTTP/1.1 `POST` without a client certificate: the port gives such a caller
+    /// no HTTP/2, so this is its only way to the report handler. The status is in the answer's headers.
+    pub async fn post_report(&self, trust: &Trust, report: &Value) -> TestResult<Ended> {
+        let url = format!("https://{}:{}{REPORT}", trust.server_name, self.addr.port());
+        let response = self
+            .connection(trust, None)?
+            .post(url)
+            .header("content-type", "application/grpc")
+            .body(frame(&encode_report(report)?))
+            .send()
+            .await?;
+        let status = response.status();
+        Ok(grpc_status(response.headers())
+            .unwrap_or_else(|| Ended::Closed(format!("HTTP {status} without a gRPC status"))))
     }
 }
 

@@ -63,8 +63,8 @@ web/                       SvelteKit SPA (adapter-static, SSR off), Tailwind v4,
   src/lib/posture/         the posture call, its words and the gap rows that Home and Software share
   src/lib/issues/          the findings call that Home and the Issues badge share, and its words
   src/lib/software/        the Software calls, query keys and the words of its rows and detail
-  src/lib/clusters/        the agent install block, its one-liner and the rules it shows (agent-rbac.json,
-                           which the chart test compares with the rendered rules)
+  src/lib/clusters/        the agent install block, its one-liner and the rules it shows (agent-rbac.json and
+                           agent-install.json, which the chart test compares with the rendered chart)
   src/routes/              each surface owns its components, loaders and tests
   e2e/                     Playwright specs (durability, airgap, object-store, agent: destructive, ci:e2e only)
   README.md                frontend guide: banned patterns and the guards that enforce them

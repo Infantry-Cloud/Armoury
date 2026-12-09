@@ -32,10 +32,11 @@ impl Store {
         }
     }
 
-    /// The stored identity; `None` when the Secret or one of its values is missing.
+    /// The stored identity; `None` when one of its values is missing. A missing Secret is an error:
+    /// `save` cannot create it, so the agent must not enrol (and spend its token) before it exists.
     pub async fn load(&self) -> Result<Option<Identity>, Error> {
-        let secret = self.secrets.get_opt(&self.name).await?;
-        Ok(secret.and_then(|secret| identity(&secret.data.unwrap_or_default())))
+        let secret = self.secrets.get(&self.name).await?;
+        Ok(identity(&secret.data.unwrap_or_default()))
     }
 
     /// Writes `identity` into the chart-made Secret with a merge patch of its `data`; a missing
@@ -51,7 +52,8 @@ impl Store {
         Ok(())
     }
 
-    /// Reads the stored identity; a failed read (the API, or a Role not bound yet) is tried again.
+    /// Reads the stored identity; a failed read (the API, a Role not bound yet, or the chart-made
+    /// Secret not there yet) is tried again.
     pub async fn load_until_done(&self) -> Option<Identity> {
         let mut failures = 0;
         loop {
@@ -60,7 +62,7 @@ impl Store {
                 Err(error) => {
                     failures += 1;
                     let wait = backoff(failures);
-                    tracing::warn!(%error, retry_in_s = wait.as_secs(), "reading the identity failed; trying again");
+                    tracing::warn!(%error, secret = %self.name, retry_in_s = wait.as_secs(), "reading the identity Secret failed; trying again");
                     tokio::time::sleep(wait).await;
                 }
             }
@@ -107,3 +109,6 @@ pub(super) fn identity(data: &BTreeMap<String, ByteString>) -> Option<Identity> 
         token_sha256: value(TOKEN_SHA256).and_then(|bytes| String::from_utf8(bytes).ok()),
     })
 }
+
+#[cfg(test)]
+mod tests;

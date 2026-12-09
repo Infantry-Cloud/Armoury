@@ -9,9 +9,6 @@ use anyhow::Context;
 use k8s_openapi::apimachinery::pkg::version::Info;
 use tracing_subscriber::EnvFilter;
 
-/// Set in namespace scope (`agent.watch.scope=namespace`): the agent reads only this namespace.
-const WATCH_NAMESPACE: &str = "ARMOURY_WATCH_NAMESPACE";
-
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()
@@ -34,19 +31,14 @@ async fn main() -> anyhow::Result<()> {
 
     let settings = identity::Settings::from_env();
     let store = identity::Store::new(client.clone(), settings.secret.clone());
-    let watch_namespace = std::env::var(WATCH_NAMESPACE)
-        .ok()
-        .map(|value| value.trim().to_owned())
-        .filter(|value| !value.is_empty());
-    tracing::info!(namespace = ?watch_namespace, "watching running pods");
     let (identity_sender, identity_receiver) = tokio::sync::watch::channel(None);
-    let (running_sender, running_receiver) = tokio::sync::watch::channel(None);
-    let mut tasks = vec![tokio::spawn(watch::run(
-        client,
-        watch_namespace,
-        running_sender,
-    ))];
+    let mut tasks = Vec::new();
+    // Without an address nothing can report, so the agent does not list or watch the cluster.
     if let Some(address) = settings.address.clone() {
+        let namespace = watch::namespace_from_env();
+        tracing::info!(?namespace, "watching running pods");
+        let (running_sender, running_receiver) = tokio::sync::watch::channel(None);
+        tasks.push(tokio::spawn(watch::run(client, namespace, running_sender)));
         tasks.push(tokio::spawn(report::run(
             address,
             identity_receiver,

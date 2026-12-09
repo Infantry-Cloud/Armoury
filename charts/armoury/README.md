@@ -149,6 +149,14 @@ agent opens every connection; the control plane never connects to an agent.
   **Upgrade from an earlier agent:** it kept its identity in `<release>-agent-identity`, which the
   agent no longer reads. Issue a new token for its cluster, upgrade the agent with it, then delete
   the old Secret.
+- **Cluster-scoped RBAC.** The default `agent.watch.scope: cluster` makes a ClusterRole and a
+  ClusterRoleBinding. So the person who installs the agent needs the right to create cluster-scoped
+  RBAC objects. `agent.watch.scope=namespace` avoids it: the chart then makes a Role and a
+  RoleBinding only, and the agent reads only its own namespace.
+- **Removing an agent for good.** `helm uninstall` keeps the identity Secret
+  `<release>-agent-credentials` (`helm.sh/resource-policy: keep`). It holds a client key that works
+  until its certificate expires. To remove an agent for good, revoke the cluster in Settings →
+  Connections, then delete that Secret.
 - **Reports.** Over the same mutual TLS, the agent streams its running containers to the agent port
   (gRPC on HTTP/2): a snapshot when it connects, then each change, and a heartbeat every 30 s. It
   sends where each container runs and its image digest, never an SBOM or a finding. A container

@@ -1,15 +1,17 @@
 //! Story 3.2 report tests (`test-db` step, served binary, gRPC client; AC 2, AC 3): snapshots and deltas
-//! keep the cluster's running inventory, and an unresolved container stays.
+//! keep the running inventory of the certificate's cluster, and of no other cluster.
 
 use std::collections::BTreeSet;
 
 use crate::blackbox::{
     TestResult,
     clusters::Plane,
-    running::{container, delta, digest_of, eventually, pod, snapshot},
+    running::{container, delta, digest_of, eventually, expected_lines as lines, pod, snapshot},
 };
-use serde_json::Value;
-use sqlx::{PgConnection, PgPool, query_scalar};
+use sqlx::{PgConnection, PgPool, query_as, query_scalar};
+
+/// The pod UID of the bystander cluster, which a delta of the other cluster also names.
+const BYSTANDER_POD: &str = "uid-bystander";
 
 /// The open and the ended rows of one pod, from the table itself: the API shows open rows only.
 async fn rows_of(sql: &mut PgConnection, pod_uid: &str) -> TestResult<(i64, i64)> {
@@ -26,22 +28,6 @@ async fn rows_of(sql: &mut PgConnection, pod_uid: &str) -> TestResult<(i64, i64)
     .fetch_one(&mut *sql)
     .await?;
     Ok((open, ended))
-}
-
-/// The expected rows as `Inventory::lines` gives them: place, workload, image and digest (none: unresolved).
-fn lines(expected: &[(&str, &str, &str, Option<&str>)]) -> Vec<String> {
-    let mut lines: Vec<String> = expected
-        .iter()
-        .map(|(place, workload, image, digest)| {
-            let (digest, unresolved) = match digest {
-                Some(digest) => (*digest, false),
-                None => ("<none>", true),
-            };
-            format!("{place} {workload} {image} {digest} {unresolved}")
-        })
-        .collect();
-    lines.sort();
-    lines
 }
 
 #[sqlx::test(migrations = false)]
@@ -91,6 +77,24 @@ async fn a_snapshot_and_deltas_update_the_running_inventory(superuser: PgPool) -
         )],
     );
 
+    // The bystander cluster reports one pod first: no report of `agent` may change its row.
+    let other = plane
+        .port
+        .open_reports(&bystander.trust, bystander.identity())?;
+    let own = [container("app", "registry.example/own/app:1", None)];
+    other
+        .send(&snapshot(&[pod(
+            BYSTANDER_POD,
+            "shop",
+            "own",
+            ("Pod", "own"),
+            &own,
+        )]))
+        .await?;
+    assert!(other.finish().await?.is_ok(), "the bystander's stream");
+    let untouched = server.running(admin, &bystander.id, None)?.lines();
+    assert_eq!(untouched.len(), 1, "the bystander's own row");
+
     // The first stream sends its snapshot: one row per running container, under the certificate's cluster.
     let stream = plane.port.open_reports(&agent.trust, agent.identity())?;
     stream
@@ -139,8 +143,8 @@ async fn a_snapshot_and_deltas_update_the_running_inventory(superuser: PgPool) -
         "no row repeats across pages"
     );
     assert_eq!(
-        server.running(admin, &bystander.id, None)?.rows,
-        Vec::<Value>::new(),
+        server.running(admin, &bystander.id, None)?.lines(),
+        untouched,
         "the report belongs to the certificate's cluster only"
     );
     let batch = server.running(&auditor, &agent.id, Some("batch"))?;
@@ -156,11 +160,16 @@ async fn a_snapshot_and_deltas_update_the_running_inventory(superuser: PgPool) -
     );
 
     let mut sql = plane.store.sql().await?;
-    let debug_seen_at: String = query_scalar(
-        "SELECT first_seen_at::text FROM agentgw.containers WHERE pod_uid = 'uid-debug'",
+    let (debug_seen_at, debug_seen_us): (String, i64) = query_as(
+        "SELECT first_seen_at::text, floor(extract(epoch FROM first_seen_at) * 1000000)::bigint \
+         FROM agentgw.containers WHERE pod_uid = 'uid-debug'",
     )
     .fetch_one(&mut sql)
     .await?;
+    let shown = seen.rows.iter().find(|row| row["pod"] == "debug");
+    let shown = shown.and_then(|row| row["first_seen_at"].as_str());
+    let shown: jiff::Timestamp = shown.ok_or("no first_seen_at")?.parse()?;
+    assert_eq!(shown.as_microsecond(), debug_seen_us, "as stored");
 
     // A delta replaces a changed pod's rows and ends the rows of a pod that is gone.
     let changed = pod(
@@ -173,7 +182,9 @@ async fn a_snapshot_and_deltas_update_the_running_inventory(superuser: PgPool) -
             container("proxy", "registry.example/mesh/proxy:2.0", Some(&sidecar)),
         ],
     );
-    stream.send(&delta(&[changed], &["uid-report"])).await?;
+    // The delta also names the bystander's pod UID: a UID is a pod of the certificate's cluster only.
+    let removed = ["uid-report", BYSTANDER_POD];
+    stream.send(&delta(&[changed], &removed)).await?;
     let after_delta = lines(&[
         (
             "shop/web-7d9f-abcde/app",
@@ -203,6 +214,11 @@ async fn a_snapshot_and_deltas_update_the_running_inventory(superuser: PgPool) -
         rows_of(&mut sql, "uid-report").await?,
         (0, 1),
         "the gone pod's row ends, and stays"
+    );
+    assert_eq!(
+        server.running(admin, &bystander.id, None)?.lines(),
+        untouched,
+        "a removed pod UID ends no row of another cluster"
     );
     let ended = stream.finish().await?;
     assert!(ended.is_ok(), "the agent ends its stream: {ended:?}");
@@ -240,53 +256,6 @@ async fn a_snapshot_and_deltas_update_the_running_inventory(superuser: PgPool) -
         Ok((rows_of(&mut sql, "uid-report").await? == (1, 1)).then_some(()))
     })
     .await?;
-    let ended = stream.finish().await?;
-    assert!(ended.is_ok(), "{ended:?}");
-    Ok(())
-}
-
-#[sqlx::test(migrations = false)]
-async fn an_unresolved_container_is_kept(superuser: PgPool) -> TestResult {
-    let plane = Plane::start(&superuser, "unresolved", &[]).await?;
-    let agent = plane.enrolled("edge").await?;
-    let resolved = digest_of("cache");
-    let stream = plane.port.open_reports(&agent.trust, agent.identity())?;
-    stream
-        .send(&snapshot(&[pod(
-            "uid-cache",
-            "edge",
-            "cache-0",
-            ("StatefulSet", "cache"),
-            &[
-                container("redis", "registry.example/cache/redis:7", Some(&resolved)),
-                container("exporter", "registry.example/cache/exporter:latest", None),
-            ],
-        )]))
-        .await?;
-    let inventory = eventually("both containers", async || {
-        let inventory = plane.server.running(&plane.admin, &agent.id, None)?;
-        Ok((inventory.rows.len() >= 2).then_some(inventory))
-    })
-    .await?;
-    assert_eq!(
-        inventory.lines(),
-        lines(&[
-            (
-                "edge/cache-0/exporter",
-                "StatefulSet/cache",
-                "registry.example/cache/exporter:latest",
-                None
-            ),
-            (
-                "edge/cache-0/redis",
-                "StatefulSet/cache",
-                "registry.example/cache/redis:7",
-                Some(&resolved)
-            ),
-        ]),
-        "the unresolved container keeps its image reference, without a digest: {:#?}",
-        inventory.rows
-    );
     let ended = stream.finish().await?;
     assert!(ended.is_ok(), "{ended:?}");
     Ok(())

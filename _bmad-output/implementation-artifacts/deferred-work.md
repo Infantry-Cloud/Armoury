@@ -1149,6 +1149,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Detail: `HANDSHAKE_TIMEOUT` (10 s) and `HEADER_TIMEOUT` (30 s) in `control-plane/src/agentgw/listener.rs` and `REQUEST_DEADLINE` (30 s, added at the review) in `enrol.rs` are the only limits on clients without a certificate; removing one fails no test (Verification Gap). A served test holds a connection silent, or trickles a body, and expects the connection to end; it waits 10 to 30 s, so it needs a shorter setting for tests or a place in the slow test group. The body limit got its test at the review (413 in `agent_enrollment.rs`). The port also has no connection cap (rejected at the review: the REST port has none either); Story 3.2's stream changes the connection model, so settle both together.
 - Also (Story 3.2 Build, 2026-12-09): the port now serves HTTP/2 too (hyper-util auto builder). A report stream ends after 90 s without a message (`SILENCE_LIMIT`, `report.rs`), untested like the other timeouts. Review patch: a connection without a certificate is HTTP/1.1 only (so `HEADER_TIMEOUT` ends an idle one), HTTP/2 pings every 60 s with a 20 s timeout, and a connection ends at its certificate's expiry; only `seconds_until` has a unit test.
 - Also (Story 3.2, Build review, 2026-12-09): nothing limits report streams per connection or per cluster. hyper allows 200 concurrent HTTP/2 streams per connection, each message takes a pool connection and the cluster row lock, so one valid agent key can hold many pool connections; two live streams of one cluster send competing snapshots. Settle with Story 3.3's rate bound: `http2().max_concurrent_streams` and one active stream per cluster (the newest replaces the older).
+- Also (Story 3.2, code review, 2026-12-09): a connection with an admitted certificate that sends nothing has no limit before its first request: the hyper-util auto builder reads the HTTP version without a timer (`listener.rs`), so `HEADER_TIMEOUT` starts only after it; the connection then lives until the certificate expires. Before Story 3.2 every connection had the 30 s header timeout. The agent's backoff reset (`HEALTHY`, 60 s, `agent/src/report/mod.rs`) has no test either: inverting the comparison fails nothing. Settle both with Story 3.3's connection rules and its backoff with jitter.
 
 ## DW-123: No automated check runs the agent's own client against the real agent port
 
@@ -1176,6 +1177,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: medium
 - Detail: Settings → Connections shows `helm install armoury-agent oci://ghcr.io/infantry-cloud/charts/armoury-agent ... --set controlPlane.address=... --set enrollment.token=...`. Only the umbrella chart is packaged (`mise-tasks/ci/build`), nothing is published before Epic 10, and the agent subchart's `image.ref` has no default (the umbrella chart or `okteto.yaml` sets it). The umbrella chart cannot replace it in another cluster: `postgres-age` and `seaweedfs` have no `enabled` condition. Settle: publish `charts/armoury/charts/agent` as `armoury-agent` with its image digest as the default `image.ref`, and keep the one-liner text in step with that reference.
 - Also (Story 3.2, Build review, 2026-12-09): the one-liner is `helm install` with the fixed release `armoury-agent` (the plan decision), so it fails with "cannot re-use a name that is still in use" on a cluster that already has the agent, for example after a revocation and a new token. Settle with the published chart: offer `helm upgrade --install` (and keep the README's enrol-again path in step), which changes the decided one-liner text.
+- Also (Story 3.2, code review, 2026-12-09): T10 replaced the bare token and its Copy by the one-liner (plan). The umbrella chart's own agent (`agent.enrollment.token`) and the "New token" path of an installed agent need the token alone, and the admin must now select it by hand from the end of the command; `charts/armoury/README.md` still says to copy the token. Settle with the re-runnable one-liner: a second Copy for the token with a hint that names `agent.enrollment.token`, or a `helm upgrade` command for an installed agent.
 
 ## DW-126: Ended running rows grow without a limit
 
@@ -1184,3 +1186,19 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 3.2, Build review (2026-12-09)
 - Severity: medium
 - Detail: `agentgw.containers` keeps every row and the app login has no `DELETE` (the spec: running rows are never deleted, they get `ended_at`). Each pod start adds rows, so a CronJob that runs every minute adds about 1,440 ended rows a day for ever. The indexes are partial on open rows, so ended rows only grow the heap that the snapshot `UPDATE ... NOT EXISTS` scans. Settle: a retention rule for ended rows (for example month partitions by `ended_at`, as the `evidence` schema has), decided with the history that Story 3.5 needs.
+
+## DW-127: The default agent address works in the control plane's own cluster only
+
+- Status: open
+- Owner: Story 3.4 (agents in other networks: the proxy settings and the CA bundle)
+- Source: Story 3.2, code review (2026-12-09)
+- Severity: medium
+- Detail: With `control-plane.agentPort.address` empty, the chart sets `ARMOURY_AGENT_ADDRESS` to `<release>-agent-port.<namespace>.svc:8443` (the Story 3.2 plan decision), also when `agentPort.ingress.enabled` has a `host` (`charts/armoury/charts/control-plane/templates/_helpers.tpl`, `control-plane.agentAddress`; a render with `ci/agent-ingress-values.yaml` shows it). The install block shows that address as a known one under "Install it with Helm, in the cluster:", so an admin who pastes the command into another cluster gets an agent that never connects, with no reason on screen. Settle: default to `<ingress.host>:443` when the Ingress is on (or refuse the render without `agentPort.address`), add that case to `chart-agent.test.mjs`, and show a note in `AgentInstall.svelte` when the address is a `.svc` name. The decision changes the frozen default, so Daniel decides.
+
+## DW-128: `GET /api/v1/instance` names the agent address without a session
+
+- Status: open
+- Owner: `api/openapi.yaml` (`getInstance`)
+- Source: Story 3.2, code review (2026-12-09)
+- Severity: low
+- Detail: `getInstance` has `security: []` and now returns `agent_address` (the Story 3.2 plan decision). The default value holds the release name and the namespace, so any caller of the web origin reads them. Only an admin who installs an agent needs the address. Settle: accept it (the address is what agents dial, not a secret), or return it from an authenticated operation, for example the enrollment answer of `createCluster` and `createClusterEnrollment`.

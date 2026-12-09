@@ -9,11 +9,12 @@ use rustls::{
     pki_types::{CertificateDer, ServerName, UnixTime},
 };
 
-use agent_proto::v1::{IdentityError, IdentityResponse};
+use agent_proto::v1::{IdentityError, IdentityErrorCode, IdentityResponse};
 use prost::Message;
 
 use super::{
     client::{Anchor, Gateway, Outcome, SERVER_NAME, outcome, spki_sha256},
+    renewal::renewal_due,
     *,
 };
 

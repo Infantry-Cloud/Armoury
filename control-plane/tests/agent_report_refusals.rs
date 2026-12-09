@@ -12,10 +12,33 @@ use crate::blackbox::{
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool, query_scalar};
 
+const PERMISSION_DENIED: u32 = 7;
+const UNAUTHENTICATED: u32 = 16;
+/// What tonic 0.14.9 answers to bytes that are no `Report`, and to a message above the limit.
+const MALFORMED: u32 = 13;
+const OVERSIZED: u32 = 11;
+
 async fn stored_rows(sql: &mut PgConnection) -> TestResult<i64> {
     Ok(query_scalar("SELECT count(*) FROM agentgw.containers")
         .fetch_one(sql)
         .await?)
+}
+
+/// A snapshot of `count` pods, each within the limits of a stored text: only their number sets its size.
+fn many_pods(count: usize) -> Value {
+    let image = format!("registry.example/{}:1", "a".repeat(4_000));
+    let containers = [container("main", &image, Some(&digest_of("many")))];
+    let each = |index| {
+        let name = format!("many-{index}");
+        pod(
+            &format!("uid-{name}"),
+            "default",
+            &name,
+            ("Pod", "many"),
+            &containers,
+        )
+    };
+    snapshot(&(0..count).map(each).collect::<Vec<Value>>())
 }
 
 /// A snapshot of one pod with one resolved container, unique to `name`.
@@ -39,8 +62,24 @@ async fn a_report_without_a_valid_client_certificate_is_refused(superuser: PgPoo
     let (server, admin) = (&plane.server, &plane.admin);
     let control = plane.enrolled("control").await?;
     let earlier = plane.enrolled("renewed").await?;
+    // A stream of the earlier certificate, open before the second enrolment: its heartbeat is stored.
+    let open = plane
+        .port
+        .open_reports(&earlier.trust, earlier.identity())?;
+    open.send(&heartbeat()).await?;
+    let beat = eventually("the earlier certificate's heartbeat", async || {
+        let beat = server.running(admin, &earlier.id, None)?.last_heartbeat_at;
+        Ok((!beat.is_null()).then_some(beat))
+    })
+    .await?;
     let renewal = server.new_token(admin, &earlier.id)?;
     let current = plane.enrol(&renewal).await?;
+    // The check at each write: the open stream ends at its next report, and that report is not stored.
+    open.send(&heartbeat()).await?;
+    let ended = open.ended().await?;
+    assert!(ended.is_status(PERMISSION_DENIED), "{ended:?}");
+    let now = server.running(admin, &earlier.id, None)?.last_heartbeat_at;
+    assert_eq!(now, beat, "no heartbeat of the earlier generation");
     let revoked = plane.enrolled("revoked").await?;
     let response = server.revoke_cluster(admin, &revoked.id)?;
     assert_eq!(response.status, 200, "{}", response.body);
@@ -75,6 +114,11 @@ async fn a_report_without_a_valid_client_certificate_is_refused(superuser: PgPoo
         let ended = stream.ended().await?;
         assert!(ended.is_refusal(), "{what}: {ended:?}");
     }
+
+    // Without a certificate the port serves HTTP/1.1 only, so this call reaches the handler's own refusal.
+    let intruder = one_pod("intruder");
+    let ended = plane.port.post_report(&control.trust, &intruder).await?;
+    assert!(ended.is_status(UNAUTHENTICATED), "HTTP/1.1: {ended:?}");
 
     // No refused stream wrote a row: the table holds the control row only.
     let mut sql = plane.store.sql().await?;
@@ -136,7 +180,7 @@ async fn a_revoked_cluster_keeps_its_rows_stale_as_of_the_revocation(
     stream.send(&heartbeat()).await?;
     let ended = stream.ended().await?;
     assert!(
-        ended.is_refusal(),
+        ended.is_status(PERMISSION_DENIED),
         "the stream of a revoked cluster: {ended:?}"
     );
 
@@ -177,21 +221,15 @@ async fn a_malformed_or_oversized_report_writes_nothing(superuser: PgPool) -> Te
         .send_frame(frame(&[0x0a, 0xff, 0xff, 0xff, 0x0f, 0x01]))
         .await;
     let ended = stream.finish().await?;
-    assert!(!ended.is_ok(), "a malformed report: {ended:?}");
+    assert!(ended.is_status(MALFORMED), "a malformed report: {ended:?}");
 
-    // One message above the 16 MiB limit (spec Design Notes), with a valid form.
-    let huge = format!("registry.example/{}:1", "a".repeat(17 << 20));
-    let oversized = snapshot(&[pod(
-        "uid-huge",
-        "default",
-        "huge",
-        ("Pod", "huge"),
-        &[container("main", &huge, Some(&digest_of("huge")))],
-    )]);
+    // One message above the 16 MiB limit (spec Design Notes): each pod is valid, only the size refuses it.
+    let oversized = encode_report(&many_pods(4_300))?;
+    assert!(oversized.len() > 16 << 20, "{} bytes", oversized.len());
     let stream = plane.port.open_reports(&agent.trust, agent.identity())?;
-    stream.send_frame(frame(&encode_report(&oversized)?)).await;
+    stream.send_frame(frame(&oversized)).await;
     let ended = stream.finish().await?;
-    assert!(!ended.is_ok(), "an oversized report: {ended:?}");
+    assert!(ended.is_status(OVERSIZED), "an oversized report: {ended:?}");
     assert_eq!(stored_rows(&mut sql).await?, 0, "no row from either report");
 
     // The control: a valid report on a new stream is stored.
@@ -203,6 +241,19 @@ async fn a_malformed_or_oversized_report_writes_nothing(superuser: PgPool) -> Te
     .await?;
     let ended = stream.finish().await?;
     assert!(ended.is_ok(), "the control stream: {ended:?}");
+
+    // A valid report above tonic's default limit of 4 MiB is stored: the limit is the 16 MiB of the port.
+    let large = encode_report(&many_pods(1_300))?;
+    assert!(
+        (5 << 20..16 << 20).contains(&large.len()),
+        "{} bytes",
+        large.len()
+    );
+    let stream = plane.port.open_reports(&agent.trust, agent.identity())?;
+    stream.send_frame(frame(&large)).await;
+    let ended = stream.finish().await?;
+    assert!(ended.is_ok(), "a report of 5 MiB: {ended:?}");
+    assert_eq!(stored_rows(&mut sql).await?, 1 + 1_300, "the rows of 5 MiB");
     Ok(())
 }
 
@@ -211,7 +262,14 @@ async fn a_bad_page_of_running_containers_is_refused(superuser: PgPool) -> TestR
     let plane = Plane::start(&superuser, "pages", &[]).await?;
     let agent = plane.enrolled("paged").await?;
     let auditor = plane.store.session_for("auditor").await?;
-    for bad in ["cursor=not-a-cursor", "cursor=W10", "limit=0", "limit=501"] {
+    let bad_queries = [
+        "cursor=not-a-cursor",
+        "cursor=W10",
+        "limit=0",
+        "limit=501",
+        "namespace=%00",
+    ];
+    for bad in bad_queries {
         let path = format!("/api/v1/clusters/{}/containers?{bad}", agent.id);
         let response = plane
             .server

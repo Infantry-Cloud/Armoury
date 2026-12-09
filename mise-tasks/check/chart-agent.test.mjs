@@ -62,15 +62,12 @@ test('agent may write one Secret of its own, in its namespace only', () => {
 	for (const rule of role.rules) {
 		assert.deepEqual(rule.apiGroups, [''], 'core API group only');
 		assert.deepEqual(rule.resources, ['secrets'], 'Secrets only');
+		// Every verb names the one identity Secret, which the chart makes: the agent never creates one.
+		assert.equal(rule.resourceNames?.length, 1, `rule ${JSON.stringify(rule)} names one Secret`);
+		named.add(rule.resourceNames[0]);
 		for (const verb of rule.verbs) verbs.add(verb);
-		// `create` cannot name its object; every other verb names the one identity Secret.
-		if (rule.verbs.some((verb) => verb !== 'create')) {
-			assert.equal(rule.resourceNames?.length, 1, `rule ${JSON.stringify(rule)} names one Secret`);
-			named.add(rule.resourceNames[0]);
-		}
 	}
-	assert.deepEqual([...verbs].filter((verb) => !['get', 'create', 'update', 'patch'].includes(verb)), [], 'no list, watch or delete');
-	assert.ok(verbs.has('get') && (verbs.has('update') || verbs.has('patch')), 'the agent reads and writes its identity');
+	assert.deepEqual([...verbs].sort(), ['get', 'patch'], 'the agent reads and patches its identity: no create, update, list, watch or delete');
 	const identity = only([...named], 'identity Secret name');
 	assert.equal(environment(docs, agentContainer(docs)).get('ARMOURY_IDENTITY_SECRET'), identity, 'the agent stores its identity in the Secret that its Role names');
 	// With both in one namespace, the agent must not reach the master key or a database password.
@@ -125,6 +122,9 @@ test('README documents the agent values, the one Secret and TLS inspection', () 
 		'agent.watch.scope',
 		// Story 3.2 (DW-121): the trust text of Settings → Connections.
 		'Read-only on your workloads: list and watch only, never cluster-admin. It writes one Secret of its own.',
+		// The installer's rights in cluster scope, and what stays after an uninstall.
+		'needs the right to create cluster-scoped RBAC objects',
+		'revoke the cluster in Settings → Connections, then delete that Secret',
 		'TLS inspection'
 	]) {
 		assert.ok(readme.includes(words), `the README names ${words}`);

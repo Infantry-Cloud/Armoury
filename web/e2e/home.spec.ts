@@ -3,12 +3,16 @@
 // them, and the stubbed Home passes axe. Both answers are stubs through `page.route`, so the cluster's state does not matter.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import type { components } from '../src/lib/api/schema';
 import { signInAdmin, signOut, type AdminSession } from './session';
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 const POSTURE = '**/api/v1/posture';
 const FINDINGS = '**/api/v1/findings?*';
+const CLUSTERS = '/api/v1/clusters';
+const TRUST =
+	'Read-only on your workloads: list and watch only, never cluster-admin. It writes one Secret of its own.';
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 let session: AdminSession;
@@ -156,29 +160,85 @@ test('a Needs attention row selects its issue: the detail and the URL follow, an
 	await page.unroute(FINDINGS);
 });
 
-// Story 3.2 (AC 6, UX-DR29): with nothing connected, Home offers two setup actions; the agent one names
-// a cluster in place (a real cluster on the deployment) and then shows its one-liner with the address.
+// Story 3.2 (AC 6, UX-DR28, UX-DR29): with nothing connected, Home offers two setup actions; the agent one shows
+// the trust text and the rules, names a cluster in place (a real one on the deployment) and then shows its one-liner.
 test('the empty Home names a cluster in place and shows its agent one-liner', async () => {
+	const CREATE = `**${CLUSTERS}`;
 	await page.unroute(POSTURE);
 	await page.route(POSTURE, (route) =>
 		route.fulfill({ json: { ...answer(false), connections: 0 } })
 	);
-	await page.goto('/');
-	await expect(page.getByRole('link', { name: 'Connect a registry' })).toBeVisible();
-	await page.getByRole('button', { name: 'Install a cluster agent' }).click();
+	// NOTE: a cluster row is never deleted, so each run adds one with its own name.
 	const cluster = `home-e2e-${Date.now()}`;
-	await page.getByLabel('Cluster name').fill(cluster);
-	await page.getByRole('button', { name: 'Add', exact: true }).click();
-	await expect(page.getByText(`Enrolment token for ${cluster}`)).toBeVisible();
-	const instance = await page.request.get('/api/v1/instance');
-	const { agent_address: address } = (await instance.json()) as { agent_address: string };
-	expect(address).toMatch(/^[^\s:]+:\d+$/);
-	const command = page.locator('code').filter({ hasText: 'helm install armoury-agent' });
-	await expect(command).toContainText(
-		new RegExp(
-			`--set controlPlane\\.address=${address.replaceAll('.', '\\.')} --set enrollment\\.token=armoury-enroll-v1\\.`
-		)
-	);
-	await expect(page.getByRole('button', { name: 'Copy the install command' })).toBeVisible();
-	await page.unroute(POSTURE);
+	// A failed assertion must not leave a live token in the deployment.
+	try {
+		await page.goto('/');
+		await expect(page.getByRole('link', { name: 'Connect a registry' })).toBeVisible();
+		await page.getByRole('button', { name: 'Install a cluster agent' }).click();
+		// The click removed the focused button, so the focus is in the field that replaced it.
+		const name = page.getByLabel('Cluster name');
+		await expect(name).toBeFocused();
+		// The trust text and the rules show before any token exists.
+		await expect(page.getByText(TRUST)).toBeVisible();
+		await expect(page.getByText('list, watch on pods in every namespace')).toBeVisible();
+		await expect(page.locator('code')).toHaveCount(0);
+
+		// A refused create says why in the form, and the form keeps the name.
+		await page.route(CREATE, (route) =>
+			route.request().method() === 'POST'
+				? route.fulfill({
+						status: 409,
+						json: { error: { code: 'name_in_use', message: 'Another cluster has this name.' } }
+					})
+				: route.fallback()
+		);
+		await name.fill(cluster);
+		const add = page.getByRole('button', { name: 'Add', exact: true });
+		await add.click();
+		await expect(
+			page.getByRole('alert').filter({ hasText: 'Another cluster has this name.' })
+		).toBeVisible();
+		await expect(name).toHaveValue(cluster);
+		await expect(page.getByText(`Enrolment token for ${cluster}`)).toHaveCount(0);
+		await page.unroute(CREATE);
+
+		await add.click();
+		const title = page.getByText(`Enrolment token for ${cluster}`);
+		await expect(title).toBeVisible();
+		// The submit removed the form, so the focus is on the token block.
+		await expect(title).toBeFocused();
+		await expect(page.getByRole('alert')).toHaveCount(0);
+		const instance = await page.request.get('/api/v1/instance');
+		const { agent_address: address } = (await instance.json()) as components['schemas']['Instance'];
+		expect(address).toMatch(/^[^\s:]+:\d+$/);
+		const command = page.locator('code').filter({ hasText: 'helm install armoury-agent' });
+		await expect(command).toContainText(
+			new RegExp(
+				`--set controlPlane\\.address=${address.replaceAll('.', '\\.')} --set enrollment\\.token=armoury-enroll-v1\\.`
+			)
+		);
+		await expect(page.getByRole('button', { name: 'Copy the install command' })).toBeVisible();
+		// The token block adds no second copy of the trust text.
+		await expect(page.getByText(TRUST)).toHaveCount(1);
+		await expect(page.getByText(TRUST)).toBeVisible();
+	} finally {
+		// A revocation withdraws the unused token of the run. It only warns, so it never hides the first failure.
+		try {
+			const listed = await page.request.get(CLUSTERS, { headers: session.headers });
+			const list = listed.ok()
+				? ((await listed.json()) as components['schemas']['ClusterList'])
+				: { items: [] };
+			const id = list.items.find((item) => item.name === cluster)?.id;
+			if (id !== undefined) {
+				const revoked = await page.request.post(`${CLUSTERS}/${id}/revocations`, {
+					headers: session.headers
+				});
+				if (!revoked.ok())
+					console.warn(`cleanup: revoking ${cluster} answered ${revoked.status()}`);
+			}
+		} finally {
+			await page.unroute(CREATE);
+			await page.unroute(POSTURE);
+		}
+	}
 });
