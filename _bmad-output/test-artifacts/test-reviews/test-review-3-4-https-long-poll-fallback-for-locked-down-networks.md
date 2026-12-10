@@ -16,13 +16,13 @@ inputDocuments:
 
 # Test Quality Review: Story 3.4 (HTTPS long-poll fallback for locked-down networks)
 
-**Quality Score**: 62/100 (D - Needs Improvement)
-**Raw Deduction Score**: 62/100
+**Quality Score**: 61/100 (D - Needs Improvement; registry structure and wait rows only, see "Registry rows")
+**Raw Deduction Score**: 61/100
 **Score Cap**: 79/100
-**Score Override Rule**: Highest severity HIGH caps effective score at 79: min(raw deduction score 62, 79) = 62.
-**Review Date**: 2026-12-10
-**Review Scope**: directory (the 40 test and test-support files of the story range `79ece8c135cc..83b13158d16f`: plan `puxruyyz`, ATDD `llpwvkxk`, implementation `wzrukzly`, code review `ovunrptx`)
-**Reviewer**: TEA Agent (unattended loop run, stage `test-review`, change `lwykxxvx`)
+**Score Override Rule**: Highest severity HIGH caps effective score at 79: min(raw deduction score 61, 79) = 61.
+**Review Date**: 2026-12-10 (second run; the first run gave 62/100, D, Request Changes)
+**Review Scope**: directory (the story's test files); the second run checked the fix change `nunkltyu` (`279d3c03b0bd`, `test(story-3.4): address the TEA test review findings`) against each finding of the first run
+**Reviewer**: TEA Agent (unattended loop run, stage `test-review`, change `yrxwsqty`)
 
 ---
 
@@ -31,10 +31,10 @@ Coverage mapping and coverage gates are out of scope here. Use `trace` for cover
 
 ## Executive Summary
 
-**Overall Assessment**: Needs Improvement
+**Overall Assessment**: The tests of the story's rules are good. The registry score stays low for structure rows and three fixed waits that the first run triaged low.
 
-**Recommendation**: Request Changes
-**Verdict Rule**: Critical = 0 and High > 0 => Request Changes (3 High).
+**Recommendation**: Approve with Comments (team verdict `test_review: 'passed'`)
+**Verdict Rule**: The team rule decides the verdict of the spec: no high or medium finding is open. The registry rule alone (Critical = 0 and High > 0) gives Request Changes, because three H1 rows stay. The first run triaged these rows low and left them optional (finding TR18). This run keeps that decision and records it as an unattended decision.
 
 **Context Basis**: pr_diff
 
@@ -42,70 +42,102 @@ Coverage mapping and coverage gates are out of scope here. Use `trace` for cover
 
 **Execution Mode**: subagent
 
-The story has 102 test functions in 40 files. Every test that the `## AC-to-test` table names exists under its exact name, the runner reaches it, and it exercises its criterion. The tests are strong where the story is most at risk: 49 of 67 product mutations of this session fail a test, and each of the three criteria has a test that fails when its main rule breaks.
+The second run found all 17 findings of the first run fixed in `nunkltyu`: the 4 medium findings and the 13 low ones. The change holds test code, one moved expression in the agent (`report::healthy_for`, same behaviour) and one wider visibility (`poll::REQUEST_TIMEOUT` is `pub(super)`).
 
-The review is `changes-requested` because 4 rules of the story's frozen block have no test that can fail. This session proved each one with a mutation run: the product change keeps every test of its program green. The 4 rules are the answer of a refused store on the long-poll route, the proxy and the CA bundle at a renewal, the wait after a 409, and the refusal of an `https://` proxy.
+This run did not rely on the record of Build. It made 27 product mutations in a copy of the repository. 24 of them fail a test of the story, and each mutation that the first run found green now fails a test. One mutation is a control that must stay green and does. Two mutations stay green; they are low and are new residual gaps of two fixed findings (see "Open after the second run").
 
-This session also ran `mise run ci:e2e` on the workstation. That run is the first run of the two tests of `web/e2e/agent.spec.ts` with the Story 3.4 code in any environment, and both passed.
-
-The registry score is low mainly for structure: 11 MEDIUM rows are test size and grouping rows (M3, M4, M2). 2 of the 3 HIGH rows are in tests of earlier stories whose files this story changed.
+The story now has 110 test functions (8 new). Every test that the `## AC-to-test` table names exists under its exact name, and the runner reaches it.
 
 ### Key Strengths
 
-- The agent tests run the built binary against a fake Kubernetes API, agent port and proxy (`agent/tests/locked_down/`). They assert what the port and the proxy received, the agent's log and its exit status. The fake port drops a ClientHello that offers `h2`, as a DPI proxy does.
-- Each refusal test has a control: the same client is served first, so a refusal is not a closed port (`agent_long_poll_refusals.rs:40-46`, `bundle.rs:99-103`, `agent_long_poll.rs:136-145`).
-- The served tests read the stored rows and the API after each refused request, so "nothing was stored" is asserted, not assumed.
-- `fallback_tests.rs` counts the new pod lists of one `transport::stream` call. It separates "the same list after a failed connect" from "a new list after an early stream failure".
-- The chart tests follow the reference: the variable, the Secret key that it reads, and the value of that key (`chart-agent.test.mjs:147-158`).
-- `agent_transports.rs` runs the previous binary's `INSERT` and a value outside the `CHECK`, so migrations `0020` and `0021` are held at the database.
+- Each rule that the first run found without a test now has a test that fails under its direct mutation: the refused store on the long-poll route, the proxy and the CA bundle at a scheduled renewal, the wait after a 409, and the refusal of an `https://` proxy.
+- The renewal test runs `identity::run` itself. The proxy is its only listener, so the `CONNECT` assertion cannot hold without the proxy setting, and the TLS handshake fails without the bundle.
+- The two `Expect: 100-continue` tests read the `100` before they change the state. hyper sends the `100` only when the handler first reads the body, so the route's `gate` has passed. The 403 then comes from the check that the test names.
+- The proxy URL test gives each refused URL one fault and asserts the words of its rule, so each rule is the only one that can refuse its case.
+- The three new tests with a paused clock cost no wall time, and the product registers its timer before the test moves the clock. 75 of 75 repeat runs passed.
 
 ### Key Weaknesses
 
-- [H1] `control-plane/tests/agent_long_poll.rs:224`: a fixed 95 s sleep in a served test; the limit already has a unit test with an injected clock.
-- [H1] `control-plane/tests/agent_port_limits.rs:203`: a fixed 1 s sleep before SIGTERM (Story 3.3 test).
-- [H1] `control-plane/tests/blackbox/mod.rs:215`: a fixed 100 ms sleep after the readiness loop (Story 2.1 helper).
-- [M3] `control-plane/tests/agent_operator_certificate.rs:23`: one test asserts seven behaviours.
-- [M3] `control-plane/tests/agent_long_poll.rs:36`: one test asserts six behaviours.
+- [H1] `control-plane/tests/agent_long_poll.rs:224`: a fixed 95 s sleep in a served test (unchanged; triaged low in the first run, TR18).
+- [H1] `control-plane/tests/agent_port_limits.rs:203`: a fixed 1 s sleep before SIGTERM (Story 3.3 test; DW-130).
+- [H1] `control-plane/tests/blackbox/mod.rs:215`: a fixed 100 ms sleep after the readiness loop (Story 2.1 helper; DW-80).
+- [M3] `mise-tasks/check/chart-agent.test.mjs:129`: one test asserts three settings (unchanged).
+- [M2] `web/src/routes/(app)/settings/connections/clusters.test.ts:101`: the user payload is written seven times (unchanged).
 
 ### Advisory Observations
 
-- `agent/src/report/renewal_tests.rs:30`: the 2 s reconnect deadline leaves 0.5 s of real time below the shortest retry (2.5 s). It is the most fragile timing in the set (Story 3.2 test).
-- `control-plane/tests/agent_long_poll_limits.rs:40-43` and `agent_port_limits.rs:63-68`: the window `limit - 2 s <= elapsed <= limit + 15 s` is measured on the served binary; a loaded runner can leave it.
-- `agent/tests/locked_down/settings.rs:54` and `control-plane/src/agentgw/listener/certificate.rs:233` remove their temporary folder only when the test passes.
-- `agent/tests/locked_down/port.rs:44` defines `REPORTS` again; `agent_proto::port` exports it and line 17 imports its neighbours.
-- The TLS `ServerConfig` setup is written four times in the agent unit tests (`egress_tests.rs:127`, `channel/tests.rs:133`, `fallback_tests.rs:60`, `renewal_tests.rs:77`).
+- `agent/tests/locked_down/fallback.rs:240`: the quiet window after a 409 costs 10 s of real time in each run. It can only pass wrongly, never fail wrongly.
+- `agent/src/identity/run_tests.rs:83-91` is the fourth copy of the TLS `ServerConfig` setup in the agent unit tests, `CREDENTIALS` (line 33) is the third copy of the Basic value, and `WITHIN` has five copies.
+- `head` (`run_tests.rs:73`) and `answer_head` (`agent_long_poll_store.rs:21`) are the same HTTP head reader in two crates.
+- `mise-tasks/check/chart-agent.test.mjs:261` holds the sentence on TLS inspection in the test of the fallback; the older test at line 267 is the one named for TLS inspection and keeps only the two words (line 284).
+- `agent_long_poll_refusals.rs:200-217` asserts that a 15.5 MiB request is stored, in a test named `..._writes_nothing`.
+- Older awaits without a test timeout: `agent/src/identity/egress_tests.rs:103`, `:146`, `:147`, `:152`, `:166`, `:167` (the product's 30 s timeout ends them) and `control-plane/tests/blackbox/agent_raw.rs:27-31`. `.config/nextest.toml` has no `slow-timeout`.
+- `clusters.test.ts:106` (Story 3.3 test) expects "8 Dec 2026" from a render in the time zone of the process. A runner at UTC-10 or further west fails it.
 - `mise run check` does not run the chart tests: its steps hold `chart` (lint and render), not `test-tasks`. `mise run check:fast` and CI run them.
 
 ### Summary
 
-No test is disabled, focused, tautological or without an assertion, and no mock is asserted against itself. The registry found 0 CRITICAL, 3 HIGH, 11 MEDIUM and 6 LOW rows. Three AC auditors and this session's mutation runs found 4 medium gaps and 13 low gaps that the registry has no row for; they are in "Acceptance-criteria findings". The team verdict is `changes-requested`: 4 medium findings are open.
+No test is disabled, focused, tautological or without an assertion, and no mock is asserted against itself. The registry found 0 CRITICAL, 3 HIGH, 11 MEDIUM and 7 LOW rows (first run: 0, 3, 11, 6). None of these rows is new at HIGH or MEDIUM; one LOW row is new. The AC audit found no high or medium finding. The team verdict is `passed`.
+
+## Fixed since the first run
+
+Checked in `nunkltyu` (`279d3c03b0bd`). "Fails now" names a mutation that this run made in a copy of the repository; the run IDs are in "Mutation runs".
+
+| First-run finding | Fix seen in the code | Can the test fail now? |
+| --- | --- | --- |
+| TR1 (medium). No test runs the refused-store branch of the long-poll route (`poll.rs:175`) | Served `agent_long_poll_store.rs::a_certificate_revoked_while_its_body_arrives_stores_nothing` (a raw connection, `Expect: 100-continue`, the cluster revoked between the `100` and the body); unit `poll.rs::a_failed_store_answers_500_and_ends_the_session` (a lazy pool on `127.0.0.1:9`) | Yes. A store result that is ignored gives `HTTP/1.1 200 OK` (served) and `Ok(session)` (unit): C1. Without `end_session` the session resumes: C2. A fixed 500 gives `HTTP/1.1 500`: C3 |
+| TR2 (medium). A renewal can ignore the proxy and the CA bundle (`identity/mod.rs:142`) | `identity/run_tests.rs::the_scheduled_renewal_uses_the_proxy_and_the_bundle`: `identity::run` with a stored identity that is due, a proxy listener that is also the TLS port; it asserts the `CONNECT` head, the credentials, the handshake with the operator chain and `POST /agent/v1/renew` | Yes. `Egress::default()`: no tunnel in 10 s (A1). No proxy, bundle kept: no tunnel (A1b). Proxy kept, no bundle: "the agent refused the operator chain: ... UnknownCA" (A1c) |
+| TR3 (medium). The wait after a 409 has no test (`report/mod.rs:76`) | Binary `fallback.rs::a_replaced_session_waits_the_longest_retry`: forced `long-poll`, a 409 on the next delta, the ERROR line with `only one agent may run per cluster` and `"retry_in_s":300`, no report for 10 s | Yes. Without the sleep a new snapshot arrives inside the window (A2). A 409 read as 412 logs no ERROR line (A3) |
+| TR4 (medium). The refusal of an `https://` proxy cannot fail its test (`settings.rs:214`) | One fault for each URL, the secret in the user info, the words of the rule asserted; a fragment case, a non-UTF-8 user info case and a secret in the URL that does not parse | Yes. Each of six mutations fails it: no scheme check (A4a), no path check (A4b), no query check (A4c), no fragment check (A4d), lossy UTF-8 (A4e), the value in the parse error (A4f) |
+| TR5 (low). `HEALTHY` is held only in `falls_back` | `assert_eq!(HEALTHY, 60 s)`; `fallback_tests.rs::auto_keeps_to_grpc_after_a_stream_that_failed_once_healthy` (a held gRPC call, the clock moved by `HEALTHY`) | Yes. `Duration::ZERO` for the age of the gRPC try (A5a); `HEALTHY` of 600 s (A5b) |
+| TR6 (low). "A try without a stored report is not healthy" is not held | The expression is `report::healthy_for`; `transport_tests.rs::a_try_without_a_stored_report_is_never_healthy` | Yes for the function: `map_or(HEALTHY, …)` (A6). Not for its one call in `run` (A8, open low item 1) |
+| TR7 (low). A test hangs instead of failing | `timeout(WITHIN, proxy.accept())` and `timeout(WITHIN, tunnel.read(..))` (`egress_tests.rs:97`, `:99`) | By reading; the new renewal test ended in 10 s under A1 and A1b |
+| TR8 (low). The long-poll request timeout is not pinned | `transport_tests.rs::a_long_poll_request_outlasts_the_ports_90_s_deadline` | Yes. 80 s fails it (A7). The 90 is a copy of the port's value (open low item 3) |
+| TR9 (low). The second admission check at a session open has no test | Served `agent_long_poll_store.rs::an_earlier_generation_whose_snapshot_arrives_late_ends_no_live_session` | Yes. Without the check the live session's next heartbeat gets 409 (C4) |
+| TR10 (low). An assertion that is always true; a silent session can live again | The place of the third session, resumed late two times (`streams.rs:191-197`) | Yes. `forget_session` only for `Replaced` gives `Ok(place)` at line 196 (C5) |
+| TR11 (low). The body limit is held only between 5.4 MiB and 17.1 MiB | 3,900 pods; the body is measured in `15 MiB..REPORT_LIMIT` before it is sent | Yes. `REPORT_LIMIT / 2` answers 413 (C6) |
+| TR12 (low). An assertion that cannot fail | The line is removed (`agent_long_poll_limits.rs`) | Not applicable. Nothing is lost: the elapsed time and the 408 are still asserted |
+| TR13 (low). A folder name without the process ID | `armoury-agent-tls-<pid>-<nanos>` (`blackbox/agent_operator.rs:77`) | By reading |
+| TR14 (low). "Under an enrolled cluster's state" is not held | `toMatch(/Reporting[\s\S]*Transport: gRPC stream/)` and the same for `Stale since` | Yes. The transport line above the state line fails it (W2) |
+| TR15 (low). Two README sentences are not held | Both sentences are in the list (`chart-agent.test.mjs:259-261`) | Yes. Each sentence, when it is changed, fails the test (W1a, W1b) |
+| TR16 (low). The proxy assertion reads `stringData` only | It reads `stringData` or base64 `data` (`chart-agent.test.mjs:158`) | Control: a template that writes base64 `data` keeps the 9 tests green (W3) |
+| TR17 (low). The table leaves out two Story 3.4 tests | Row 2 names both | Both titles exist one time each |
+
+## Open after the second run
+
+No high or medium finding is open. These items are low and optional. Nothing blocks the close stage.
+
+1. **The call of `healthy_for` in `run` has no test.** Proven: `failures_after(failures, HEALTHY)` at `agent/src/report/mod.rs:79` keeps all 63 agent tests green (A8); the backoff then never grows. The Build review saw this (TBH7) and rejected a fix as low. Fix: a paused-clock test of `report::run` over two failed tries, or accept.
+2. **The wait after a 409 is held only for 10 s.** Proven: `sleep(Duration::from_secs(30))` with the log unchanged keeps `a_replaced_session_waits_the_longest_retry` green (A9). The logged 300 s (`mod.rs:73`) and the sleep (`mod.rs:76`) are two uses of the constant. Fix: bind one value for the log and the sleep, as the `Failed` arm does; or accept.
+3. **The 90 s of `a_long_poll_request_outlasts_the_ports_90_s_deadline` is a copy.** A higher `REQUEST_DEADLINE` in `control-plane/src/agentgw/poll.rs:33` does not fail it. TR8 allowed "or accept"; the Build review rejected a shared constant (TBH4).
+4. **`end_session` after a failed store of a session that the same request opened has no test** (`control-plane/src/agentgw/poll.rs:177`; by reading). The unit test resumes an open session. The Build review rejected a fix (TBH9): the case needs a revocation between two statements.
+5. **[L6, new registry row]** `agent/src/identity/run_tests.rs:95`: the bare value `946_684_800` (2000-01-01). Fix: a named constant.
+6. **Structure of the new test code** (no registry row): the copies named in "Advisory Observations", and `const QUIET` between two `use` groups (`fallback.rs:8-9`).
 
 ## Quality Criteria Assessment
 
 | Criterion | Status | Violations | Notes |
 | --- | --- | --- | --- |
-| Disabled or focused tests (C1, C2) | PASS | 0 | `agent.spec.ts` is left out of `mise run e2e` with a true reason; `ci:e2e` runs it |
-| Explicit assertions (C3, C4, C6, H10, M6) | PASS | 0 | each spawned task that an assertion needs is joined first |
-| Mock asserted against itself (C5) | PASS | 0 | each test double is read by the code under test first |
-| Hard waits (H1) | FAIL | 3 | `agent_long_poll.rs:224` (95 s), `agent_port_limits.rs:203` (1 s), `blackbox/mod.rs:215` (100 ms); the poll-interval sleeps are bounded condition waits and do not fire |
-| Wall-clock fixture (H2) | PASS | 0 | `streams.rs` and `certificate.rs` inject every `now` |
+| Disabled or focused tests (C1, C2) | PASS | 0 | no `#[ignore]`, `skip` or `only` in the story's files |
+| Explicit assertions (C3, C4, C6, H10, M6) | PASS | 0 | the two tests of a constant can fail when the constant changes |
+| Mock asserted against itself (C5) | PASS | 0 | each test double is read after a call into the code under test |
+| Hard waits (H1) | FAIL | 3 | unchanged: `agent_long_poll.rs:224` (95 s), `agent_port_limits.rs:203` (1 s), `blackbox/mod.rs:215` (100 ms). The new 10 s window of `fallback.rs:240` wraps an event wait, and its end is the assertion: H1 does not fire |
+| Wall-clock fixture (H2) | PASS | 0 | `streams.rs` injects every `now`; the new tests move a paused clock |
 | Conditional assertions (H3) | PASS | 0 | loops run over fixed tables |
-| Shared state (H4) | PASS | 0 | each test builds its own servers, database and files; `agent.spec.ts` restores the Deployment in `finally` and runs with one worker |
-| File size (H5) | PASS | 0 | largest file 463 lines (`blackbox/mod.rs`) |
-| Network-first (M1) | PASS (n/a) | 0 | no file navigates; `agent.spec.ts` uses the `request` fixture only |
+| Shared state (H4) | PASS | 0 | every listener binds port 0; `localhost:1` and `127.0.0.1:9` are never bound and do not change a result |
+| File size (H5) | PASS | 0 | largest changed file 288 lines (`chart-agent.test.mjs`) |
+| Network-first (M1) | PASS (n/a) | 0 | no file navigates |
 | Repeated payload (M2) | WARN | 1 | `clusters.test.ts:101` |
 | Test checks unrelated things (M3) | WARN | 6 | see "Registry rows" |
 | No describe grouping (M4) | WARN | 4 | the two chart test files and the two Vitest files |
-| Fragile selector (L1) | PASS | 0 | rows are found by `aria-label` or by tag |
-| Unexplained values (L6) | WARN | 6 | see "Registry rows" |
-| BDD naming (L5), assertion style (L7) | PASS | 0 | established 8 of 8 sampled |
+| Fragile selector (L1) | PASS | 0 | rows are found by `aria-label` |
+| Unexplained values (L6) | WARN | 7 | 6 of the first run and `run_tests.rs:95` |
+| BDD naming (L5), assertion style (L7) | PASS | 0 | established 8 of 8 sampled; the 8 new names state behaviour |
 | Priority markers (L2), test IDs (L3) | PASS (n/a) | 0 | the repo uses no such convention (0 of 8 sampled) |
 | Playwright Utils (M9, L9), Pact.js Utils (M10) | n/a | 0 | the flag is on, the package is not installed: run `framework` if the utilities are wanted |
 | Mobile and Pact rows (C7, H6-H9, M8, L4, L8) | PASS (n/a) | 0 | no Maestro flow, no Pact file |
 
-Convention baseline: 179 test files outside the review set, 40 scanned, 8 read (`control-plane/tests/{agent_connection_states,agent_report_validity,clusters,evidence_credentials,evidence_rights,feed_runs,issues_trend,oci_artifacts}.rs`).
-
-The isolation worker and the maintainability worker both reported the 4 M4 rows; they count one time each.
+The four workers of this run read the 15 test files that `nunkltyu` changed. The rows of the 27 unchanged files are those of the first run. The convention baseline is that of the first run (8 files read outside the review set).
 
 ## Quality Score Breakdown
 
@@ -114,7 +146,7 @@ Starting Score:          100
 Critical Violations:     -0 × 10 = -0
 High Violations:         -3 × 5 = -15
 Medium Violations:       -11 × 2 = -22
-Low Violations:          -6 × 1 = -6
+Low Violations:          -7 × 1 = -7
 
 Bonus Points:
   Excellent BDD:         +5
@@ -126,201 +158,99 @@ Bonus Points:
                          --------
 Total Bonus:             +5
 
-Raw Deduction Score:     62/100
+Raw Deduction Score:     61/100
 Score Cap:               79
-Effective Score:         62/100
+Effective Score:         61/100
 Grade:                   D
 ```
 
-Dimension scores of the workers (information only): determinism 70, isolation 80, maintainability 33, performance 100.
+For the 15 changed files alone the ledger is 0 HIGH, 4 MEDIUM, 3 LOW (89 after the MEDIUM cap). Dimension scores of the workers on these files (information only): determinism 100, isolation 90, maintainability 81, performance 100.
 
 ## Critical Issues (Must Fix)
 
-No registry CRITICAL row fired. The team verdict needs the 4 medium findings below fixed; they come from the AC audit and the mutation runs, and the registry has no row for them.
-
-## Acceptance-criteria findings
-
-"Proven" means a mutation run of this session in a copy of the repository: with the product change, every test of the named program stays green. The copy and its runs are in "Mutation runs".
-
-### Medium (open; Build fixes them as ordinary test changes)
-
-#### 1. No test runs the refused-store branch of the long-poll route
-
-- Rule: Always "No resend: a failed long-poll request ends the session"; the ATDD interface "a 200 means stored".
-- Where: `control-plane/src/agentgw/poll.rs:175-179`. In every test an earlier check answers first: the 403 of `agent_long_poll_refusals.rs:102-107` comes from `gate` (`poll.rs:70`), and the 409 of `agent_transports.rs:41-49` comes from `resume` (`poll.rs:171`).
-- Proven: `let _ = self.store(caller, place, write).await;` (a refused or failed store answers 200) keeps 12 served tests and the 19 unit tests green. So does the removal of `self.streams.end_session(session);`, and so does a fixed 500 for every refused store.
-- Smallest fix: one served test in `agent_long_poll_refusals.rs` on a raw connection (`blackbox::agent_raw::tls`). Open a session. Send the head of a heartbeat in that session with `Expect: 100-continue` and read `HTTP/1.1 100` (hyper sends it when the handler first reads the body, so `gate` has passed; confirm this first). Revoke the cluster, send the body, and assert `HTTP/1.1 403` and no heartbeat. For `end_session` (line 177), a `#[tokio::test]` in `poll.rs` with a lazy pool that cannot connect: `open_session`, `poll` a heartbeat, then assert 500 and `resume(..) == Err(Lost::Gone)`.
-
-#### 2. A renewal can ignore the proxy and the CA bundle
-
-- Rule: AC 2; Decision "Proxy" ("gRPC, long-poll, enrol and renew all tunnel"); matrix rows "Proxy" ("every call") and "Operator CA" ("Enrol, renew, both transports verify bundle + host").
-- Where: `agent/src/identity/egress_tests.rs:75`, `:168`, `:183` call `client::renew` directly. No test reaches `renewal::renew_until_done` or the call in `identity::run` (`agent/src/identity/mod.rs:142`). The binary test `egress.rs::every_call_goes_through_the_proxy_with_basic_auth` sees enrolment, the gRPC try and the long-poll session, not a renewal.
-- Proven: `renewal::renew_until_done(address, &Egress::default(), &identity)` at `mod.rs:142` keeps all 58 agent tests green. With that change an agent behind a proxy never renews, and its identity expires.
-- Smallest fix: an in-process test of `identity::run` with a paused clock (`#[tokio::test(start_paused = true)]`), a `Store` on the mocked Kubernetes API of `identity/secret/tests.rs` that holds a certificate past half its lifetime, and a proxy listener: assert the `CONNECT` head with the credentials. If the paused clock does not work with the sockets, use a binary test in `egress.rs` (a stored certificate past half its lifetime, `proxy.asked()` gets one more tunnel); it waits the 60 s floor of `renewal.rs:32`. DW-123 holds the same gap for the real port.
-
-#### 3. The wait after a 409 has no test
-
-- Rule: matrix row "Session lost": "409 waits `LONGEST_RETRY`"; Always "Newest wins across transports".
-- Where: `agent/src/report/transport_tests.rs:41` asserts only `poll::refused(409)`. `Port::fail_next_report` is called with 412 only (`fallback.rs:157`). `report/tests.rs:229` (Story 3.3) asserts the gRPC mapping only.
-- Proven: the removal of `tokio::time::sleep(LONGEST_RETRY).await;` (`agent/src/report/mod.rs:76`) keeps all 58 agent tests green; two agents with one identity then replace each other without a pause. `refused(412)` for a 409 at the call site (`poll.rs:77`) also keeps them green.
-- Smallest fix: one binary test in `fallback.rs`: forced `long-poll`, `fail_next_report(409)` on the first heartbeat, then assert that `agent.logged_error()` holds `only one agent may run per cluster` and `"retry_in_s":300`, and that no `Event::Report` arrives for 6 s (the longest first ordinary retry is 5 s).
-
-#### 4. The refusal of an `https://` proxy cannot fail its test
-
-- Rule: Never "No `https://` proxy"; Decision "Proxy" (`http://[user:password@]host:port`).
-- Where: `agent/src/identity/settings.rs:214`: `proxy(&format!("{refused}?s3cr3t"))`. Each refused case gets a query, so the query check of line 130 refuses all of them.
-- Proven: without the scheme check (`settings.rs:125-129`) all 58 agent tests stay green, and `https://proxy:3128` and `socks5://proxy:1080` are then taken as a plain-text `CONNECT` proxy. Without the path check of line 130 they stay green too.
-- Smallest fix: put the secret in the user info and give each case one fault: `https://u:s3cr3t@proxy:3128`, `socks5://u:s3cr3t@proxy:1080`, `http://u:s3cr3t@proxy:3128/path`, `http://proxy:3128?s3cr3t`, `proxy`; keep the assertion.
-
-### Low (optional; fix with the medium ones where the change is small)
-
-5. **The `HEALTHY` limit is held only in the pure function.** `transport_tests.rs:14` holds `falls_back`. Proven: `Duration::ZERO` in place of `opened.elapsed()` (`transport.rs:59`) and `HEALTHY` of 600 s (`report/mod.rs:28`) keep all agent tests green. Fix: `assert_eq!(HEALTHY, Duration::from_secs(60))`, and a `fallback_tests.rs` case in which the gRPC call fails after `HEALTHY` (paused clock) and no long-poll report follows.
-6. **`run` does not hold "a try without a stored report is not healthy".** Proven: `map_or(HEALTHY, …)` at `report/mod.rs:79` keeps all agent tests green; the backoff then never grows (the Build review finding BH3 again). Fix: move the expression beside `failures_after` and assert it.
-7. **A test hangs instead of failing.** `egress_tests.rs:94`: `proxy.accept().await?` has no timeout, and `.config/nextest.toml` has no `slow-timeout`. Seen two times in this session: with a client that does not use the proxy, `renewal_tunnels_through_the_proxy_with_its_credentials` ran for 7 min 40 s and 7 min 01 s until its process was killed. Fix: `tokio::time::timeout(Duration::from_secs(10), proxy.accept())`, as line 142 does.
-8. **The long-poll timeouts are not pinned.** Proven: `REQUEST_TIMEOUT` of 80 s, below the port's 90 s deadline (`agent/src/report/poll.rs:18`, code review CR15), keeps all agent tests green. Fix: a `const` assertion against the port's deadline, or accept.
-9. **The second admission check at a session open has no test.** Proven: without `self.admitted(...)` at `control-plane/src/agentgw/poll.rs:158` the served tests stay green; `agent_long_poll_refusals.rs:132-143` gets its 403 from `gate`. Fix: the `Expect: 100-continue` test of finding 1 with an opening snapshot and a second enrolment between the `100` and the body.
-10. **One assertion is always true, and a silent session can live again.** `control-plane/src/agentgw/report/streams.rs:195`: `assert!(!streams.is_newest(place))` reads the place of the first session, which the second session replaced at line 179. Proven: `if lost == Lost::Replaced { registry.forget_session(id); }` at `streams.rs:137` keeps all tests green; the second late request is then served. Fix: keep the place of the third session, resume it late a second time (`Err(Lost::Gone)`) and assert `!streams.is_newest(third_place)`.
-11. **The body limit is held only between 5.4 MiB and 17.1 MiB.** Proven: `BODY_LIMIT` of `REPORT_LIMIT / 2` keeps the served tests green (`agent_long_poll_refusals.rs:185`, `:202`). Fix: store about 3,900 pods with one UID (15.5 MiB) at line 202.
-12. **One assertion cannot fail.** `agent_long_poll_limits.rs:45`: the trickled body is `x` bytes, so it is never a heartbeat. Fix: remove the line.
-13. **A folder name without the process ID.** `control-plane/tests/blackbox/agent_operator.rs:76`: `armoury-agent-tls-<nanos>`; the two operator tests start in parallel processes (the class of code review CR17). Fix: add `std::process::id()`.
-14. **"Under an enrolled cluster's state" is not held.** `clusters.test.ts:138-139` checks that the row contains the line. Proven: the transport line above the state line keeps the 15 Vitest tests green. Fix: `toMatch(/Reporting[\s\S]*Transport: gRPC stream/)` and `toMatch(/Stale since[\s\S]*Transport: HTTPS long-poll/)`.
-15. **Two README sentences are not held.** Never "the agent port must be exempt; README says so". Proven: without "exempt the agent port from TLS inspection" and without the sentence on `HTTPS_PROXY`, the 16 chart tests stay green (`chart-agent.test.mjs:250`, `:272`). Fix: add `'exempt the agent port from TLS inspection'` and ``'never reads `HTTPS_PROXY`'`` to the list at line 250.
-16. **An assertion on the form of the Secret.** `chart-agent.test.mjs:158` reads `holder.stringData`; a template that writes base64 `data` is correct and fails it. Fix: read both forms, as `chart-agent-rbac.test.mjs:173` does.
-17. **The AC-to-test table leaves out two Story 3.4 tests:** `web/src/lib/clusters/install.test.ts::a .svc address says that it works only inside the control plane’s cluster` and `chart-agent.test.mjs::a new enrollment token rolls the agent Pod, so the agent reads it` (DW-127 and the roll of the Pod for a new proxy or bundle). Fix: name them in row 2.
+None. No registry CRITICAL row fired, and the AC audit found no high or medium finding.
 
 ## Registry rows (triaged low for the team verdict)
 
-- [H1] `control-plane/tests/agent_long_poll.rs:224`: the test `a_long_poll_session_silent_for_90_s_is_no_longer_live` waits a fixed 95 s. It cannot fail at random (the wait can only be longer than the limit) and it fails when the rule breaks (see C5 in "Mutation runs"). The unit test `streams.rs:168` holds the same limit to the millisecond with an injected clock. Story 3.3 has the same kind of served wait (`agent_port_limits.rs:219`). Options: keep it; or remove the served wait and let the unit test hold the limit.
-- [H1] `control-plane/tests/agent_port_limits.rs:203` (Story 3.3 test): a fixed 1 s before SIGTERM. If the request is not in flight then, the test passes without the drain of an unfinished request. Recorded in DW-130.
-- [H1] `control-plane/tests/blackbox/mod.rs:215` (Story 2.1 helper): a fixed 100 ms to detect another process on the released port. Recorded in DW-80.
-- [M3] `agent_long_poll.rs:36` (six behaviours), `agent_operator_certificate.rs:23` (seven), `agent_report_refusals.rs:136` (the 404 of an unknown cluster in the revocation test, Story 3.2), `agent_transports.rs:80` (the API value, the `0021` default, the `CHECK`), `agent-proto/tests/report_fields.rs:31`, `chart-agent.test.mjs:129` (three settings).
+- [H1] `control-plane/tests/agent_long_poll.rs:224`: `a_long_poll_session_silent_for_90_s_is_no_longer_live` waits a fixed 95 s. It cannot fail at random (a longer wait only makes the session more silent), and it fails when the rule breaks. It is the only test that shows the served route applies the limit with the real clock; the unit test `streams.rs:168` holds the limit itself with an injected clock. The cost is 95 s in a suite that runs in parallel.
+- [H1] `control-plane/tests/agent_port_limits.rs:203` (Story 3.3 test): a fixed 1 s before SIGTERM. Recorded in DW-130.
+- [H1] `control-plane/tests/blackbox/mod.rs:215` (Story 2.1 helper): a fixed 100 ms after the readiness loop. Recorded in DW-80.
+- [M3] `agent_long_poll.rs:36`, `agent_operator_certificate.rs:23`, `agent_report_refusals.rs:136`, `agent_transports.rs:80`, `agent-proto/tests/report_fields.rs:31`, `chart-agent.test.mjs:129`.
 - [M4] `chart-agent.test.mjs:20`, `chart-agent-rbac.test.mjs:69`, `install.test.ts:24`, `clusters.test.ts:78`. The repository's `node:test` files use no `describe`.
-- [M2] `clusters.test.ts:101`: the user `{ username: 'ada', role: … }` is written seven times; `home-fixtures.ts:12-13` exports `admin` and `auditor`.
-- [L6] `agent/src/identity/settings.rs:206` (the base64 of `scanner:s3cr:t`), `agent_port_limits.rs:65` and `agent_long_poll_limits.rs:41` (the bare 2 s), `agent_report_refusals.rs:253` (`cursor=W10`), `agent_operator_certificate.rs:186` (`http://127.0.0.1:9`; `maintenance.rs:29` names it `NO_OBJECT_STORE`), `chart-agent.test.mjs:121` (index 3).
+- [M2] `clusters.test.ts:101`.
+- [L6] `agent/src/identity/settings.rs:206`, `agent_port_limits.rs:65`, `agent_long_poll_limits.rs:40`, `agent_report_refusals.rs:253`, `agent_operator_certificate.rs:186`, `chart-agent.test.mjs:121`, and new `agent/src/identity/run_tests.rs:95`.
 
 These rows do not change whether a test of this story can fail.
 
 ## Mutation runs
 
-Run in a copy of the repository outside the synced folder (`/tmp/armoury-mut`, its own target folder), so the dev deployment never saw a mutated file. After each run the product file was restored from the workstation tree and compared. The served tests of the copy used their own database Pod (`armoury-test-db-tea34-62137` in `danielboothcloud`, deleted by name afterwards).
+Run in a copy of the repository outside the synced folder (`/tmp/armoury-mut`, its own target folder, removed after the runs), so the dev deployment never saw a mutated file. After each run the product file was restored from the workstation tree and compared; a last `diff -r` of the product folders showed no difference. The served runs used their own database Pod (`armoury-test-db-tea34b-48897` in `danielboothcloud`, deleted by name).
 
-Baselines of the copy: `cargo nextest run -p armoury-agent -p agent-proto` 60 of 60; the 14 served tests of the story 14 of 14 (130 s); the `agentgw` unit tests 19 of 19; the two agent chart files 16 of 16; the two Vitest files 15 of 15.
+Baselines of the copy: `cargo nextest run -p armoury-agent -p agent-proto` 65 of 65; the 16 served tests of the story 16 of 16 (127.8 s); the two agent chart files 16 of 16; the two Vitest files 15 of 15.
 
-### Agent: 23 mutations fail a test, 9 keep all 58 tests green
+| ID | Mutation | Result |
+| --- | --- | --- |
+| A1 | `identity/mod.rs:142` the renewal gets `Egress::default()` | fails `the_scheduled_renewal_uses_the_proxy_and_the_bundle` (no tunnel in 10 s) |
+| A1b | the renewal gets the bundle without the proxy | fails it (no tunnel in 10 s) |
+| A1c | the renewal gets the proxy without the bundle | fails it (`UnknownCA`) |
+| A2 | `report/mod.rs:76` no wait after `Replaced` | fails `a_replaced_session_waits_the_longest_retry` (a snapshot inside the window) |
+| A3 | `report/poll.rs:77` a 409 is read as 412 | fails it (no ERROR line in 30 s) |
+| A4a | `identity/settings.rs:125` no scheme check | fails `a_proxy_url_gives_its_tunnel_and_basic_credentials_and_hides_them` (`https://u:s3cr3t@proxy:3128` is taken) |
+| A4b | `settings.rs:130` no path check | fails it |
+| A4c | `settings.rs:130` no query check | fails it |
+| A4d | `settings.rs:130` no fragment check | fails it |
+| A4e | `settings.rs:138` the user info is decoded with replacement characters | fails it |
+| A4f | `settings.rs:124` the parse error carries the value | fails it (the error holds `s3cr3t`) |
+| A5a | `report/transport.rs:59` `Duration::ZERO` for the age of the gRPC try | fails `auto_keeps_to_grpc_after_a_stream_that_failed_once_healthy` |
+| A5b | `report/mod.rs:28` `HEALTHY` is 600 s | fails `auto_falls_back_after_an_unhealthy_grpc_try` (600 s, expected 60 s) |
+| A6 | `report/mod.rs:225` `map_or(HEALTHY, …)` in `healthy_for` | fails `a_try_without_a_stored_report_is_never_healthy` |
+| A7 | `report/poll.rs:18` `REQUEST_TIMEOUT` is 80 s | fails `a_long_poll_request_outlasts_the_ports_90_s_deadline` |
+| A8 | `report/mod.rs:79` `run` calls `failures_after(failures, HEALTHY)` | **63 of 63 pass** (open low item 1) |
+| A9 | `report/mod.rs:76` the wait after `Replaced` is 30 s, the log unchanged | **the test passes** (open low item 2) |
+| C1 | `agentgw/poll.rs:175` the store result is ignored | fails the unit test (`Ok(session)`, expected `Err(500)`) and the served test (`HTTP/1.1 200 OK`) |
+| C2 | `poll.rs:177` no `end_session` | fails the unit test (`Ok(Place)`, expected `Err(Gone)`) |
+| C3 | `poll.rs:178` a refused store always answers 500 | fails the served test (`HTTP/1.1 500`) |
+| C4 | `poll.rs:158` no second admission check at a session open | fails `an_earlier_generation_whose_snapshot_arrives_late_ends_no_live_session` (the live session gets 409) |
+| C5 | `report/streams.rs:137` a silent session is forgotten only when replaced | fails `the_newest_stream_wins_across_transports_and_a_silent_session_is_gone` (line 196) |
+| C6 | `poll.rs:35` the body limit is `REPORT_LIMIT / 2` | fails `a_malformed_or_oversized_long_poll_request_writes_nothing` (413 for 15.5 MiB) |
+| W1a | `README.md:195` other words for "exempt the agent port from TLS inspection" | fails `README documents the fallback, the proxy and the operator certificate` |
+| W1b | `README.md:194` other words for the sentence on the proxy variables | fails the same test |
+| W2 | `Clusters.svelte` the transport line above the state line | fails `an enrolled cluster shows the transport of its last heartbeat` |
+| W3 | agent `enrollment-secret.yaml` writes base64 `data` (control) | 9 of 9 pass, as they must (TR16) |
 
-Paths are under `agent/src/`. Each run had all 58 tests of `armoury-agent`.
+Paths of the A runs are under `agent/src/`, those of the C runs under `control-plane/src/agentgw/`. Each run had the named tests; A8 had all 63 tests of `armoury-agent`.
 
-| Mutation | Result |
-| --- | --- |
-| `report/poll.rs:37` the long-poll ClientHello also offers `h2` | fails the two `with_h2_blocked…` tests and `forced_transports_never_switch` |
-| `report/poll.rs:60` the session of the answer is never sent | fails `a_lost_session_starts_again_from_a_new_list`, `auto_follows_a_failed_grpc_connect…` and `with_h2_blocked_auto…` |
-| `report/poll.rs:96` a 409 is an ordinary failure | fails `a_long_poll_409_is_replaced_and_every_other_answer_fails_the_session` |
-| `report/poll.rs:76` a non-200 answer is ignored | fails `a_lost_session…` and the two `fallback_tests.rs` tests |
-| `report/poll.rs:86` a long-poll try is never healthy | fails `auto_follows_a_failed_grpc_connect…` |
-| `report/transport.rs:38` no fallback after a failed gRPC connect | fails `auto_follows_a_failed_grpc_connect…`, `auto_falls_back_after_an_unhealthy_grpc_try` and 5 binary tests |
-| `report/transport.rs:39` no fallback after an early stream failure | fails `auto_follows_an_early_grpc_failure…` and `auto_falls_back_after_an_unhealthy_grpc_try` |
-| `report/transport.rs:39` fallback also after a healthy stream | fails `auto_falls_back_after_an_unhealthy_grpc_try` |
-| `report/transport.rs:54` forced `long-poll` tries gRPC | fails `a_lost_session…` and `forced_transports_never_switch` |
-| `report/transport.rs:36` forced `grpc` falls back as `auto` does | fails `auto_follows_an_early_grpc_failure…`, `auto_falls_back_after_an_unhealthy_grpc_try` and `forced_transports_never_switch` |
-| `identity/client.rs:137` no `.no_proxy()` | fails `without_a_proxy_value_the_environment_proxy_is_ignored` |
-| `identity/client.rs:234` a bundle verifies the fixed name | fails `a_bundle_anchors_the_chain_for_the_dialled_host_only` and 6 other bundle tests |
-| `identity/client.rs:69` enrolment takes any returned CA | fails `enrol_refuses_a_ca_without_the_token_fingerprint` |
-| `identity/client.rs:87` a renewal with a bundle takes any returned CA | fails `renewal_with_a_bundle_keeps_the_stored_ca` |
-| `identity/client.rs:141` no proxy credentials in the reqwest tunnel | fails `every_call_goes_through_the_proxy_with_basic_auth` and `renewal_tunnels_through_the_proxy_with_its_credentials` |
-| `identity/client.rs:143` the reqwest clients dial directly with a proxy set | fails `every_call…`; the unit test `renewal_tunnels…` did not end (finding 7) |
-| `identity/client.rs:154` `post` ignores the egress settings | fails `every_call…`; `renewal_tunnels…` did not end (finding 7) |
-| `identity/client.rs:108` the report and renewal clients ignore the bundle | fails 3 bundle unit tests and `a_bundle_trusts_the_operator_chain_for_the_dialled_host` |
-| `identity/client.rs:61` enrolment ignores the bundle | fails the 3 tests of `bundle.rs` |
-| `report/channel.rs:75` no `Proxy-Authorization` in the gRPC tunnel | fails `every_call_goes_through_the_proxy_with_basic_auth` |
-| `report/channel.rs:56` the gRPC channel dials directly with a proxy set | fails `every_call_goes_through_the_proxy_with_basic_auth` |
-| `identity/settings.rs:110` an unknown transport is `auto` | fails `the_transport_is_one_of_three_words` and `settings_refuse_an_unreadable_bundle_and_a_bad_transport` |
-| `identity/settings.rs:167` an empty bundle is accepted | fails `settings_refuse_an_unreadable_bundle_and_a_bad_transport` |
-| `identity/mod.rs:142` the renewal gets `Egress::default()` | **58 of 58 pass** (finding 2) |
-| `report/mod.rs:76` no wait after `Replaced` | **58 of 58 pass** (finding 3) |
-| `report/poll.rs:77` a 409 is read as 412 | **58 of 58 pass** (finding 3) |
-| `identity/settings.rs:125` no scheme check of the proxy URL | **58 of 58 pass** (finding 4) |
-| `identity/settings.rs:130` no path check of the proxy URL | **58 of 58 pass** (finding 4) |
-| `report/transport.rs:59` `Duration::ZERO` for the age of the gRPC try | **58 of 58 pass** (finding 5) |
-| `report/mod.rs:28` `HEALTHY` is 600 s | **58 of 58 pass** (finding 5) |
-| `report/mod.rs:79` `map_or(HEALTHY, …)` | **58 of 58 pass** (finding 6) |
-| `report/poll.rs:18` `REQUEST_TIMEOUT` is 80 s | **58 of 58 pass** (finding 8) |
-
-### Control plane: 18 mutations fail a test, 6 keep all tests green
-
-| Mutation | Result |
-| --- | --- |
-| `poll.rs:94` a long-poll heartbeat records `grpc` | fails `each_transport_is_recorded_on_the_cluster` |
-| `poll.rs:70` the gate admits every certificate of the CA | fails `a_revoked_cluster_is_refused_over_long_poll` and `a_certificate_revoked_on_an_open_connection_is_refused_before_its_body` |
-| `report/streams.rs:125` a session serves another cluster's certificate | fails `a_delta_without_a_live_session_is_412` and the unit test `the_newest_stream_wins_across_transports_and_a_silent_session_is_gone` |
-| `report/streams.rs:130` a silent session stays live | fails the same unit test and `a_long_poll_session_silent_for_90_s_is_no_longer_live` |
-| `report/streams.rs:132` `resume` does not check the newest stream | fails the same unit test (the served tests get their 409 from `store`) |
-| `poll.rs:148` a delta or heartbeat without a session opens one | fails `a_delta_without_a_live_session_is_412` |
-| `poll.rs:171` a replaced session answers 412 | fails `a_newer_stream_on_either_transport_ends_the_older` |
-| `poll.rs:116` `ABORTED` answers 500 | fails `each_refusal_of_a_store_has_its_http_status` and `a_newer_stream_on_either_transport_ends_the_older` |
-| `running.rs:205` a later heartbeat keeps the first transport | fails `each_transport_is_recorded_on_the_cluster` |
-| `api.rs:60` the API shows no transport | fails `each_transport_is_recorded_on_the_cluster` |
-| `migrations/0021` sets no default | fails `each_transport_is_recorded_on_the_cluster` (the previous binary's `INSERT`) |
-| `listener/certificate.rs:150` the built-in chain with an operator pair | fails `the_port_presents_the_operator_chain_and_admits_built_in_clients` |
-| `listener/certificate.rs:158` the port offers `h2` only | fails `the_long_poll_connection_offers_http_1_1_only` |
-| `listener/certificate.rs:64` an empty certificate file is not refused by its name | fails `an_invalid_pair_refuses_the_start` |
-| `listener/certificate.rs:51` a certificate file without a key file starts | fails `an_invalid_pair_refuses_the_start` |
-| `poll.rs:50` the body limit is 64 MiB | fails `a_malformed_or_oversized_long_poll_request_writes_nothing` |
-| `poll.rs:50` no body limit layer (axum's 2 MiB) | fails `a_malformed_or_oversized_long_poll_request_writes_nothing` |
-| `poll.rs:33` the request deadline is 30 s | fails `a_trickled_long_poll_report_ends_at_its_deadline` |
-| `poll.rs:175-179` a refused or failed store answers 200 | **12 of 12 and 19 of 19 pass** (finding 1) |
-| `poll.rs:177` a refused store keeps its session | **12 of 12 and 19 of 19 pass** (finding 1) |
-| `poll.rs:178` a refused store always answers 500 | **12 of 12 and 19 of 19 pass** (finding 1) |
-| `poll.rs:158` no second admission check at a session open | **12 of 12 and 19 of 19 pass** (finding 9) |
-| `report/streams.rs:137` a silent session is forgotten only when replaced | **12 of 12 and 19 of 19 pass** (finding 10) |
-| `poll.rs:35` the body limit is `REPORT_LIMIT / 2` | **12 of 12 and 19 of 19 pass** (finding 11) |
-
-Paths are under `control-plane/src/agentgw/`. Each run had the 19 `agentgw` unit tests. The 6 runs that stay green and 13 of the other runs had the 12 served tests of the story without the two 90 s tests (`a_long_poll_session_silent_for_90_s_is_no_longer_live`, `a_trickled_long_poll_report_ends_at_its_deadline`). The other 5 runs had the served tests of their rule: `agent_long_poll.rs` (the silence run), `agent_long_poll_limits.rs` (the deadline run), `agent_operator_certificate.rs` (two runs) and the ALPN test. By reading, the two 90 s tests do not reach the lines of the 6 mutations that stay green: the first one ends at `resume` with one late request, the second one ends at the deadline before the handler runs.
-
-### Chart and web: 8 mutations fail a test, 3 keep all tests green
-
-| Mutation | Result |
-| --- | --- |
-| agent `_helpers.tpl:61` an empty `agent.transport` renders as `auto` | fails `the agent gets its transport, proxy and CA bundle` |
-| agent `deployment.yaml:59` the proxy URL is a plain value | fails the same test |
-| agent `deployment.yaml:66` the CA variable names another file | fails the same test |
-| control-plane `deployment.yaml:58` the key variable names `tls.crt` | fails `the control plane mounts the agent TLS Secret` |
-| control-plane `_helpers.tpl:39` the ingress default keeps port 8443 | fails `an ingress host is the default address` |
-| agent `deployment.yaml:3` no refusal of an `agent.` value | fails `the agent chart alone takes the Story 3.4 values…` |
-| `clusters.ts:77` a revoked cluster shows a transport | fails `an enrolled cluster shows the transport of its last heartbeat` |
-| `install.ts:20` only `.svc` gets the note | fails `a .svc address says that it works only inside the control plane’s cluster` |
-| `README.md:195` no "exempt the agent port from TLS inspection" | **16 of 16 pass** (finding 15) |
-| `README.md:193` no sentence on the proxy variables of the environment | **16 of 16 pass** (finding 15) |
-| `Clusters.svelte` the transport line above the state line | **15 of 15 pass** (finding 14) |
+Repeat runs: the five tests with a moved clock or a real-time window (`the_scheduled_renewal_uses_the_proxy_and_the_bundle`, `auto_keeps_to_grpc_after_a_stream_that_failed_once_healthy`, `a_try_without_a_stored_report_is_never_healthy`, `a_replaced_session_waits_the_longest_retry`, `renewal_tunnels_through_the_proxy_with_its_credentials`) passed 75 of 75 in `cargo nextest run --stress-count 15`.
 
 ## Best Practices Found
 
-### 1. A fake network that blocks HTTP/2 as a proxy does
+### 1. The `100 Continue` as a signal that a middleware passed
 
-`agent/tests/locked_down/port.rs` reads the ALPN list of each ClientHello before the handshake and drops the connection when it holds `h2`. The test then reads the order of the hellos: `h2` dropped first, `http/1.1` served last (`fallback.rs:82-97`).
+`agent_long_poll_store.rs:31-42` sends the request head with `Expect: 100-continue` and reads the `100`. The route's `gate` has then admitted the request, and the test can change the state before the body arrives. The check under the row lock is then the only check that can refuse.
 
-### 2. A control before each refusal
+### 2. One fault for each refused input
 
-`agent_long_poll.rs:136-145`, `agent_long_poll_refusals.rs:40-46` and `bundle.rs:99-103` first show that the same client is served. A refusal below is then the rule under test, not a closed port or a bad fixture.
+`settings.rs:208-224` gives each URL one fault and asserts the words of the rule that must refuse it. The removal of one rule fails exactly its cases.
 
-### 3. The list count separates two rules
+### 3. A paused clock around real sockets
 
-`fallback_tests.rs:155-196` counts the relist requests of one `transport::stream` call: 1 after an early gRPC stream failure, 0 after a failed connect. One number holds "a new list" against "the same list".
+`run_tests.rs:113-118` waits for the published identity, pauses the clock, moves it past the 60 s floor and resumes it before the first socket wait. The product registered its sleep in the same poll that published the identity, so the order cannot change.
 
 ## Test File Analysis
 
 ### File Metadata
 
-40 files, 7,122 lines: 36 test and test-support files and 4 product files with an inline test module (`control-plane/src/agentgw/{poll.rs, report/streams.rs, listener/certificate.rs}`, `agent/src/identity/settings.rs`; only the module was reviewed). 102 test functions: 69 Rust, 16 `node:test`, 15 Vitest, 2 Playwright. Frameworks: `cargo nextest` with `tokio` and `#[sqlx::test]`, `node:test`, Vitest (server render), Playwright (`request` fixture).
+Changed in `nunkltyu` (15 test files): `agent/src/identity/{egress_tests.rs, run_tests.rs (142 lines, new, 1 test), settings.rs (test module)}`, `agent/src/report/{fallback_tests.rs (251, 1 new test), transport_tests.rs (2 new tests)}`, `agent/tests/locked_down/fallback.rs (249, 1 new test)`, `control-plane/src/agentgw/{poll.rs (test module, 1 new test), report/streams.rs (test module)}`, `control-plane/tests/{agent_long_poll_limits.rs, agent_long_poll_refusals.rs, agent_long_poll_store.rs (91, new, 2 tests)}`, `control-plane/tests/blackbox/{agent_operator.rs, agent_poll.rs}`, `mise-tasks/check/chart-agent.test.mjs (288)`, `web/src/routes/(app)/settings/connections/clusters.test.ts`. The other 27 files of the first run's review set are unchanged; the set now has 42 files. The story has 110 test functions: 77 Rust, 16 `node:test`, 15 Vitest, 2 Playwright.
 
 ### Assertions Analysis
 
-Std `assert!`/`assert_eq!` with a message; `node:assert/strict`; Vitest `expect`; Playwright `expect` and `expect.poll`. No assertion is conditional or unreachable. Two assertions cannot fail (findings 10 and 12).
+Std `assert!`/`assert_eq!` with a message; `node:assert/strict`; Vitest `expect`; Playwright `expect` and `expect.poll`. No assertion is conditional or unreachable. The two assertions of the first run that could not fail are gone (TR10, TR12).
 
 ## Context and Integration
 
 ### What the Context Said
 
-The spec's three ACs, the Always, Never and Decisions lists, the I/O matrix and the `## AC-to-test` table. Each row is true: each named test exists under its exact name (19 control-plane tests, 22 agent tests, 5 chart tests, 1 Vitest test and 2 e2e tests checked), the runner reaches it (`tests/database.rs:9-12,19`, `locked_down/main.rs`, the `#[cfg(test)] mod` lines, the `test-tasks` and Vitest globs, the `e2e` test container of `okteto.yaml`), and it exercises its AC. The table leaves out two Story 3.4 tests (finding 17). `the_long_poll_connection_offers_http_1_1_only` holds that the port serves a client that offers only `http/1.1`; the rule "the fallback offers `http/1.1` only" is held on the agent side (`fallback.rs:82-97`).
+The spec's three ACs, the Always, Never and Decisions lists, the I/O matrix and the `## AC-to-test` table. Each row is true. The 47 Rust test names of the table each exist as a `fn` (checked by a script), the 6 chart titles, the 2 Vitest titles and the e2e title each exist one time, and the runner reaches each file (`tests/database.rs:9-13,20`, `locked_down/main.rs:11-14`, the `#[cfg(test)] mod` lines, the `test-tasks` and Vitest globs). Row 2 now names the two tests that the first run found missing. Each AC has tests at more than one level.
 
 ### Related Artifacts
 
@@ -329,19 +259,21 @@ The spec's three ACs, the Always, Never and Decisions lists, the I/O matrix and 
 
 ### Excluded From Review Set
 
-None. Two changed files hold no test of the story and are not in the set: `control-plane/tests/database.rs` (5 new `mod` lines; the reviewer checked that it declares each new test file) and `control-plane/src/httpapi/tests.rs` (one new field in a fixture of an earlier story).
+None. `control-plane/tests/database.rs` (one new `mod` line) holds no test; the reviewer checked that it declares `agent_long_poll_store`.
 
 ### Test runs of this session
 
-All on the tree of `ovunrptx` (`83b13158d16f`); the review change `lwykxxvx` holds documents only.
+All on the tree of `nunkltyu` (`279d3c03b0bd`), in the copy; the review change `yrxwsqty` holds documents only.
 
-- `mise run ci:e2e` on the workstation: exit 0. Namespace `armoury-ci-20261210043141-43370-2812` (created and deleted by the task). 57 of 57 e2e tests passed (6.2 min), with `agent.spec.ts::an agent in its own namespace enrols and reports its workloads` (9.0 s, `transport` `grpc`) and `agent.spec.ts::the agent forced to long-poll reports its workloads` (38.8 s, `transport` `long_poll`); durability 1 of 1 (1.0 min); the air-gap spec 1 of 1 (19.1 s) after the air-gapped redeploy.
-- In the copy: the baselines above.
-- Not run here: the full `mise run check` and the full `mise run check:test-db` (the code review's runs of record on this tree: exit 0, and 184 of 184); `mise run check:codeql` (close stage).
+- `cargo nextest run -p armoury-agent -p agent-proto`: 65 of 65.
+- The 16 served tests of the story (`agent_long_poll`, `agent_long_poll_limits`, `agent_long_poll_refusals`, `agent_long_poll_store`, `agent_operator_certificate`, `agent_transports`) with `--profile ci-db`: 16 of 16 (127.8 s).
+- `node --test` over the two agent chart files: 16 of 16. Vitest, the two story files: 15 of 15.
+- The repeat runs above: 75 of 75.
+- Not run here: the full `mise run check` and `mise run check:test-db` (Build's runs of record on this tree: exit 0, and 186 of 186); `mise run ci:e2e` (the first run passed 57 of 57 on `ovunrptx`; `nunkltyu` changes no e2e file and no served behaviour); `mise run check:codeql` (close stage).
 
 ### Dev environment
 
-`localhost:8080/readyz` and `/api/v1/readyz` answered 200. The control-plane Pod holds the workstation's files: equal SHA-256 sums for `control-plane/src/agentgw/poll.rs`, `report/streams.rs`, `listener/certificate.rs`, `control-plane/tests/agent_long_poll.rs` and `web/build/index.html`; `armoury` started at 03:56:56 UTC, after the last control-plane edit (03:52:23); the served `web/build` holds "HTTPS long-poll". `GET /api/v1/clusters` showed the dev agent's cluster `build-check-3-3` as `reporting`, `transport` `grpc` under `auto`. With `ARMOURY_AGENT_TRANSPORT=long-poll` (`kubectl set env`) it showed `long_poll`, 4 rows, and heartbeats at 04:39:13 and 04:39:43 (30 s apart). Back on `auto` it showed `grpc` (04:40:21), and the agent log had no WARN or ERROR line. The dev agent runs the image of the Build stage, so the agent-side review patches ran in the tests and in `ci:e2e` only.
+`localhost:8080/readyz` and `/api/v1/readyz` answered 200. The control-plane Pod holds the workstation's files: equal SHA-256 sums for `control-plane/src/agentgw/poll.rs`, `report/streams.rs`, `control-plane/tests/agent_long_poll_store.rs`, `agent_long_poll_refusals.rs`, `agent/src/report/mod.rs` and `web/build/index.html`; `armoury` started at 06:47:47 UTC. The served `web/build` holds "HTTPS long-poll". The database shows the dev agent's cluster `build-check-3-3` with `transport` `grpc` and a heartbeat 24 s old (08:22:23 UTC); the agent Deployment has `ARMOURY_AGENT_TRANSPORT=auto`, and its log of the last 30 minutes has no WARN or ERROR line. `web/e2e/connections.spec.ts` passed against the deployment (21.3 s): add a cluster, the token block, revoke. `nunkltyu` changes no served behaviour, so this run did not switch the dev agent to long-poll again (the first run did: `grpc`, `long_poll`, `grpc`).
 
 ## Knowledge Base References
 
@@ -351,19 +283,18 @@ All on the tree of `ovunrptx` (`83b13158d16f`); the review change `lwykxxvx` hol
 
 ### Immediate Actions (Before Merge)
 
-1. Build fixes findings 1 to 4 as ordinary test changes. A product change is allowed only where a new test shows a defect.
-2. Build fixes the low findings 5 to 17 where the change is small, and records the others.
-3. Run `cargo nextest run -p armoury-agent`, `mise run check:test-db`, `mise run check:test-tasks`, `mise run check` and the test review again.
+None. The close stage runs `mise run check:codeql`, `mise run e2e` and CI as the lifecycle says.
 
-### Follow-up Actions (Future PRs)
+### Optional
 
-1. The registry structure rows (M3, M4, M2, L6), in a later story that changes these files.
-2. The two H1 rows of earlier stories (DW-130, DW-80).
+1. The six low items of "Open after the second run", in a later change of these files.
+2. The registry structure rows and the 95 s served wait.
+3. The two H1 rows of earlier stories (DW-130, DW-80).
 
 ## Decision
 
-**Recommendation**: Request Changes
+**Recommendation**: Approve with Comments (team verdict `test_review: 'passed'`: no high or medium finding is open).
 
-Team verdict: `test_review: 'changes-requested'`. 4 medium findings are open (findings 1 to 4); each has a proven mutation that no test fails.
+The registry rule alone gives Request Changes for the three H1 rows. They are unchanged since the first run, which triaged them low and optional (TR18); two of them are in tests of earlier stories. Daniel can reverse this decision: the fix for the story's own row is to remove the served 95 s wait or to give the server a clock for its tests.
 
-Model note: the four registry workers and the three AC auditors ran on `anthropic/claude-fable-5-2`, the model that the team policy names. No launch failed. This session did the convention baseline, the mutation runs, the test runs and the dev checks.
+Model note: the four registry workers and the AC auditor ran on `anthropic/claude-fable-5-2`, the model that the team policy names. No launch failed. This session did the check of the fixes, the mutation runs, the test runs and the dev checks.
