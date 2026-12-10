@@ -2919,14 +2919,20 @@
         "story:3:3.5"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in_review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "2c651d27-0c76-4322-8e6a-623bb71e5425",
         "identifier": "INF-49",
         "url": "https://linear.app/infantry-cloud/issue/INF-49"
       },
-      "evidence": null,
+      "evidence": {
+        "ci_run": 48578952946,
+        "ci_attempt": 1,
+        "commit": "5a2b75e4b1b814bf484ec8f4b0fd7e30ea2046a6",
+        "record": "_bmad-output/implementation-artifacts/spec-3-6-runtime-coverage-on-home-and-software-and-minute-29-with-the.md#spec-change-log",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:3",
       "synced": {
         "title": "Story 3.6: Runtime coverage on Home and Software, and minute 29 with the agent",
@@ -2952,8 +2958,15 @@
           "remote": {
             "id": "ec4803a7-6aab-4e91-a142-0026dcc405b4"
           }
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:3:3.6:done:5a2b75e4b1b8",
+          "kind": "comment",
+          "publication": "published",
+          "id": "071619fd-8715-4116-9279-b264fb7204a9"
         }
-      ]
+      ],
+      "remote_status": "done"
     },
     {
       "key": "story:4:4.1",

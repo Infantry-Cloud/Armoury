@@ -1277,21 +1277,23 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-134: Software groups every running row on each list and detail read, and no load test has running rows
 
 - Status: open
-- Owner: Story 3.6 (extends the install-to-posture run with the agent; the scale anchor is `perf/scale-anchor/`)
+- Owner: `perf/scale-anchor/` (a release-build run with a reporting fleet of running rows; the epic 3 decision report lists it); was Story 3.6
 - Source: Story 3.5, Build review (2026-12-10)
 - Severity: medium (unverified)
 - Detail: `inventory/software/deployment.rs` `runtime` groups every `agentgw.containers` row with a digest, ended rows included. `store::page` runs it twice per list request (the counts and the page), and `store::detail` selects from the same `listed` CTE, so one detail read groups them too. The `ponytail:` named the scale anchor as its trigger, but `perf/scale-anchor/driver.mjs` seeds no cluster, heartbeat or running row, so `runtime` stays empty there and the list p95 cannot show the cost. Also, `containers_digest` (migration `0022`) indexes ended rows, unlike the open-row indexes that DW-126 describes. Settle: measure `listArtifacts` and `getArtifact` p95 with a reporting cluster and a fleet-sized set of open and ended rows (seed them in the anchor or in the Story 3.6 run); if the p95 misses, compute the counts and the page in one statement, restrict the detail to its digest, or store a per-digest summary.
 - Measured (Story 3.6 Build, 2026-12-10, T7): on the `mise run dev` deployment (a debug build under `cargo watch`, 473 artifacts in scope, 76 images), as the owner login: 10 enrolled clusters (8 reporting, 1 stale, 1 disconnected), 5,000 open and 50,000 ended rows over the 76 image digests (all matched), 34 unmatched digests and 250 unresolved open rows; p95 of 50 sequential requests each, then the seeded rows deleted. Before → after: `GET /api/v1/artifacts` 163 → 537 ms (median 139 → 474), `GET /api/v1/artifacts/{id}` (a deployed image) 162 → 513 ms (median 128 → 465), `GET /api/v1/posture` 825 → 975 ms (median 399 → 516). `EXPLAIN ANALYZE`: one `runtime` CTE 69 ms (the list runs it twice), the posture's runtime read 96 ms. All below the NFR3 p95 of 1 s on a debug build; the posture p95 is near it, mostly from its other parts (825 ms before any running row). For the close: resolve, or move to `perf/scale-anchor/` with these numbers for a release-build run.
 - Also (Story 3.6, Build review, 2026-12-10): the T7 seed (10 clusters, 55,000 rows by the owner login) and the timing loop were run by hand and not committed, so a release-build run in `perf/scale-anchor/` has no script to start from; the driver still seeds no cluster, heartbeat or running row. Settle with the move: commit the seed and timing as part of `perf/scale-anchor/`.
+- Owner change (Story 3.6 close, 2026-12-10): measured, not settled. The T7 numbers above are all below the NFR3 p95 of 1 s, but on a debug build, by hand, and with the posture p95 near the limit (975 ms). No Story 3.6 AC asks for a load test, and no later Epic 3 story has one. It moves to `perf/scale-anchor/`: seed clusters, heartbeats and open and ended running rows in the driver (the Also line above), measure `listArtifacts`, `getArtifact` and `getPosture` p95 on a release build, and apply a fix from the Detail if the p95 misses. Severity stays medium.
 
 ## DW-135: AC 2's unmatched count for coverage reporting is Story 3.6's posture work
 
-- Status: open
+- Status: resolved
 - Owner: Story 3.6 (`provenance.coverage` includes the unmatched and runtime counts)
 - Source: Story 3.5, Build review (2026-12-10)
 - Severity: medium
 - Detail: Story 3.5 AC 2 says an unmatched running digest is recorded "and counted for coverage reporting". Story 3.5 records each running row's match (`RunningContainer.match`, by the one rule `inventory::running_match`), and its frozen Never excludes posture coverage counts (Story 3.6). No query or API field counts unmatched or unresolved rows yet. Settle in Story 3.6: count them with `running_match` (open rows of clusters that are not revoked) into `provenance.coverage` and the gap row, with a served test.
 - Build (Story 3.6, 2026-12-10): `posture/runtime.rs` counts them with `running_match` over the copies into `provenance.coverage.runtime` (`unmatched`, `unresolved`), the `unmatched` gap row and the caveats; served test `posture_runtime.rs::a_quiet_cluster_and_unmatched_digests_are_gaps_with_caveats`. Ready to resolve at the close.
+- Resolution (Story 3.6 close, 2026-12-10): `GET /api/v1/posture` counts unmatched and unresolved running rows (open rows of clusters that are not revoked, by `running_match`) in `coverage.runtime`, with the `unmatched` gap row and the caveats. The served test passes in `cluster` (199 of 199) of CI run 48578952946 on `5a2b75e4b1b8`, and `ci-gate` is green.
 
 ## DW-136: `check:workflows` fails on a host with a stray `shellcheck` shim
 
@@ -1316,3 +1318,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 3.6, Build review (2026-12-10)
 - Severity: low
 - Detail: Story 3.6 runs `kubectl port-forward` in a loop that binds again on the first port, because the `agent` step's `okteto deploy` restarts the control plane. `minute-29.test.mjs` has a `kubectl` shim that prints one forward and exits, and no case checks that a second forward reuses the first port (removing `bind="$bound:8080"` fails no test). In `cleanup`, `pgrep -P` runs before `kill`, so a `kubectl` that the loop starts between them can outlive the task. The committed pass row (2026-12-10T14:20Z) exercised the loop. Settle: run the loop in its own process group and kill the group (or trap TERM in the subshell), and add a shim mode that exits once and asserts the port of the second forward.
+
+## DW-139: Two `tools` timing tests failed once when the host was under load
+
+- Status: open
+- Owner: `control-plane/src/tools/tests.rs`
+- Source: Story 3.6, close stage (2026-12-10)
+- Severity: low
+- Detail: The first `mise run check` of the Story 3.6 close failed at `test-rust` (305 of 307): `tools::tests::a_run_past_its_timeout_is_killed_and_reported` (`tests.rs:86`) and `tools::tests::dropping_a_running_run_kills_the_tool` (`tests.rs:147`) could not read the `pid` file ("No such file or directory"). Each test gives the fake tool 500 ms, and the tool writes `pid` as its first command; the host load average was 15 at the time. The unchanged second run passed 307 of 307, and Story 3.6 changes nothing in `tools`. Settle: wait for the `pid` file (with a bound) before the timeout starts, or make the timeout start after the spawn is proven, so that a slow spawn cannot fail the test; never lengthen the assertion only to pass.
