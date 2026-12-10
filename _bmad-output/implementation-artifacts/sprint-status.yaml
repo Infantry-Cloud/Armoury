@@ -68,7 +68,7 @@ development_status:
   3-2-read-only-agent-reports-running-workloads: done
   3-3-reconnect-by-stateless-re-derive-without-storms: done
   3-4-https-long-poll-fallback-for-locked-down-networks: done
-  3-5-shipped-vs-running-reconciliation: backlog
+  3-5-shipped-vs-running-reconciliation: ready-for-dev
   3-6-runtime-coverage-on-home-and-software-and-minute-29-with-the: backlog
   epic-3-retrospective: optional
 
