@@ -2919,7 +2919,7 @@
         "story:3:3.5"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in_progress",
       "publication": "published",
       "remote": {
         "id": "2c651d27-0c76-4322-8e6a-623bb71e5425",
@@ -14806,6 +14806,158 @@
       "milestone_key": "epic:3",
       "notes": [],
       "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67b819add221d4e); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.6:t1",
+      "kind": "task",
+      "title": "Task T1: OpenAPI runtime coverage schemas",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-6-runtime-coverage-on-home-and-software-and-minute-29-with-the.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:3:3.6",
+      "after": [],
+      "done_when": "Story 3.6 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67c9ad54eec9627); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.6:t2",
+      "kind": "task",
+      "title": "Task T2: posture runtime coverage, gaps and caveats",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-6-runtime-coverage-on-home-and-software-and-minute-29-with-the.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:3:3.6",
+      "after": [],
+      "done_when": "Story 3.6 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67c9ad54eec9627); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.6:t3",
+      "kind": "task",
+      "title": "Task T3: Software as-of marking",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-6-runtime-coverage-on-home-and-software-and-minute-29-with-the.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:3:3.6",
+      "after": [],
+      "done_when": "Story 3.6 AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67c9ad54eec9627); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.6:t4",
+      "kind": "task",
+      "title": "Task T4: web strip item, gap rows and As of words",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-6-runtime-coverage-on-home-and-software-and-minute-29-with-the.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:3:3.6",
+      "after": [],
+      "done_when": "Story 3.6 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67c9ad54eec9627); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.6:t5",
+      "kind": "task",
+      "title": "Task T5: tests of the AC-to-test table",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-6-runtime-coverage-on-home-and-software-and-minute-29-with-the.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:3:3.6",
+      "after": [],
+      "done_when": "Story 3.6 AC-1, AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67c9ad54eec9627); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.6:t6",
+      "kind": "task",
+      "title": "Task T6: minute 29 with the agent",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-6-runtime-coverage-on-home-and-software-and-minute-29-with-the.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:3:3.6",
+      "after": [],
+      "done_when": "Story 3.6 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67c9ad54eec9627); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.6:t7",
+      "kind": "task",
+      "title": "Task T7: DW-134 read cost with running rows",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-6-runtime-coverage-on-home-and-software-and-minute-29-with-the.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:3:3.6",
+      "after": [],
+      "done_when": "Story 3.6 DW-134 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67c9ad54eec9627); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.6:t8",
+      "kind": "task",
+      "title": "Task T8: documents and ledger",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-6-runtime-coverage-on-home-and-software-and-minute-29-with-the.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:3:3.6",
+      "after": [],
+      "done_when": "Story 3.6 AC-1, AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67c9ad54eec9627); nothing created. Reconcile retries."
     }
   ],
   "workspace": {

@@ -69,7 +69,7 @@ development_status:
   3-3-reconnect-by-stateless-re-derive-without-storms: done
   3-4-https-long-poll-fallback-for-locked-down-networks: done
   3-5-shipped-vs-running-reconciliation: done
-  3-6-runtime-coverage-on-home-and-software-and-minute-29-with-the: backlog
+  3-6-runtime-coverage-on-home-and-software-and-minute-29-with-the: ready-for-dev
   epic-3-retrospective: optional
 
   epic-4: backlog
