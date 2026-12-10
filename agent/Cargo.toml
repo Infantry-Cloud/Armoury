@@ -38,10 +38,16 @@ tracing-subscriber.workspace = true
 x509-parser.workspace = true
 
 [dev-dependencies]
+# The fake Kubernetes API and agent port of `tests/locked_down`.
+axum.workspace = true
 http.workspace = true
+prost-reflect.workspace = true
+protox.workspace = true
+# Signs the agent's CSR, as enrolment does.
+rcgen = { workspace = true, features = ["x509-parser"] }
 serde_json.workspace = true
 time.workspace = true
-tokio = { workspace = true, features = ["test-util"] }
+tokio = { workspace = true, features = ["io-util", "test-util"] }
 
 [lints]
 workspace = true

@@ -1,6 +1,7 @@
 // Story 3.1: the clusters in Settings → Connections: each state in words, the token block that shows one time, and the admin-only controls.
 // Story 3.2 (AC 6, UX-DR28): the agent's trust text and rules show before any token, to every role, one time.
 // Story 3.3 (AC 3, UX-DR30): an enrolled cluster reads Reporting, Stale since or Disconnected since, amber with a clock.
+// Story 3.4 (AC 3): an enrolled cluster shows the transport of its last heartbeat.
 import { QueryClient } from '@tanstack/svelte-query';
 import type { Component } from 'svelte';
 import { render } from 'svelte/server';
@@ -54,11 +55,11 @@ const RULE_LINES = [
 	'get, patch on secrets named armoury-agent-credentials in its own namespace'
 ];
 
-/** The Connections page for `user`, with three clusters and no connection in the cache. */
-function page(user: User): string {
+/** The Connections page for `user`, with `items` as its clusters and no connection in the cache. */
+function page(user: User, items: Cluster[] = [pending, enrolled, revoked, stale]): string {
 	const client = new QueryClient();
 	client.setQueryData(connectionsPageKey(), { items: [], page: { total: 0 } });
-	client.setQueryData(clustersKey, { items: [pending, enrolled, revoked, stale] });
+	client.setQueryData(clustersKey, { items });
 	const { body } = render(Harness, {
 		props: { client, page: Page as unknown as Component<{ data: unknown }>, data: { user } }
 	});
@@ -107,6 +108,35 @@ test('a quiet cluster shows amber with a clock and its words, a reporting one ne
 	expect(current).not.toContain('text-amber');
 	expect(current).not.toMatch(/lucide-clock/);
 	expect(withoutTags(current)).toContain('Reporting');
+});
+
+test('an enrolled cluster shows the transport of its last heartbeat', () => {
+	// As `listClusters` answers: `transport` comes with the first heartbeat.
+	const streamed = { ...enrolled, transport: 'grpc' as const };
+	const polled = { ...stale, transport: 'long_poll' as const };
+	const silent: Cluster = {
+		...enrolled,
+		id: pending.id.replace('a1', 'a5'),
+		name: 'prod-new',
+		connection: 'disconnected',
+		last_seen_at: undefined
+	};
+	const html = page({ username: 'ada', role: 'auditor' }, [
+		pending,
+		streamed,
+		polled,
+		silent,
+		revoked
+	]);
+	const row = (cluster: Cluster) => {
+		const start = html.indexOf(`aria-label="${cluster.name}"`);
+		expect(start, `the row of ${cluster.name}`).toBeGreaterThanOrEqual(0);
+		return withoutTags(html.slice(start).split('</li>')[0]);
+	};
+	expect(row(streamed)).toContain('Transport: gRPC stream');
+	expect(row(polled)).toContain('Transport: HTTPS long-poll');
+	// No heartbeat yet, no agent yet, or revoked: there is no transport to show.
+	for (const cluster of [silent, pending, revoked]) expect(row(cluster)).not.toContain('Transport');
 });
 
 test('the list shows each cluster with its state, to every role', () => {

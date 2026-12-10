@@ -8,7 +8,10 @@ use prost_reflect::DynamicMessage;
 use serde_json::{Value, json};
 
 use super::{
-    Server, TestResult, agent_messages::descriptor, agent_stream::WITHIN, clusters::CLUSTERS,
+    Server, TestResult,
+    agent_messages::descriptor,
+    agent_stream::WITHIN,
+    clusters::{Agent, CLUSTERS, Plane},
 };
 
 /// A `Report` from its JSON form; an unknown field is an error, so a renamed field fails here.
@@ -44,6 +47,30 @@ pub fn pod(
         "workload_name": workload.1,
         "containers": containers,
     })
+}
+
+/// A one-container pod `uid` of the Deployment `uid` in `shop`, running `image` at the digest of `seed`.
+pub fn deployment_pod(uid: &str, image: &str, seed: &str) -> Value {
+    let digest = digest_of(seed);
+    pod(
+        uid,
+        "shop",
+        uid,
+        ("Deployment", uid),
+        &[container("app", image, Some(&digest))],
+    )
+}
+
+/// A snapshot of `count` pods, each within the limits of a stored text: only their number sets its size.
+/// `uid` names each pod's UID from its index; one UID for all stores one row (the last one wins).
+pub fn many_pods(count: usize, uid: fn(usize) -> String) -> Value {
+    let image = format!("registry.example/{}:1", "a".repeat(4_000));
+    let containers = [container("main", &image, Some(&digest_of("many")))];
+    let each = |index| {
+        let name = format!("many-{index}");
+        pod(&uid(index), "default", &name, ("Pod", "many"), &containers)
+    };
+    snapshot(&(0..count).map(each).collect::<Vec<Value>>())
 }
 
 pub fn snapshot(pods: &[Value]) -> Value {
@@ -157,6 +184,25 @@ impl Server {
             }
         }
         Err(format!("{CLUSTERS}/{id}/containers: more than 50 pages").into())
+    }
+}
+
+impl Plane {
+    /// The pod names of the cluster's running rows, sorted.
+    pub fn pods(&self, agent: &Agent) -> TestResult<Vec<String>> {
+        let rows = self.server.running(&self.admin, &agent.id, None)?.rows;
+        let mut pods: Vec<String> = rows
+            .iter()
+            .map(|row| row["pod"].as_str().unwrap_or("<none>").to_owned())
+            .collect();
+        pods.sort();
+        Ok(pods)
+    }
+
+    /// `last_heartbeat_at` of the cluster's running inventory; null before the first heartbeat.
+    pub fn last_heartbeat(&self, agent: &Agent) -> TestResult<Value> {
+        let inventory = self.server.running(&self.admin, &agent.id, None)?;
+        Ok(inventory.last_heartbeat_at)
     }
 }
 

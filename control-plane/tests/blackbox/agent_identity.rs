@@ -54,11 +54,19 @@ pub fn foreign_identity(uri: &str) -> TestResult<(Vec<u8>, AgentKey)> {
     let ca_key = KeyPair::generate()?;
     let mut ca = CertificateParams::default();
     ca.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+    identity_signed_by(uri, &Issuer::from_params(&ca, &ca_key))
+}
+
+/// A client certificate with the URI name `uri` and a new key, signed by `issuer`.
+pub fn identity_signed_by(
+    uri: &str,
+    issuer: &Issuer<'_, &KeyPair>,
+) -> TestResult<(Vec<u8>, AgentKey)> {
     let key = AgentKey::generate()?;
     let mut leaf = CertificateParams::default();
     leaf.subject_alt_names = vec![SanType::URI(uri.try_into()?)];
     leaf.extended_key_usages = vec![ExtendedKeyUsagePurpose::ClientAuth];
-    let certificate = leaf.signed_by(&key.pair, &Issuer::from_params(&ca, &ca_key))?;
+    let certificate = leaf.signed_by(&key.pair, issuer)?;
     Ok((certificate.der().to_vec(), key))
 }
 

@@ -175,6 +175,7 @@ version = "0.1.0"
 dependencies = [
  "agent-proto",
  "anyhow",
+ "axum",
  "base64 0.22.1",
  "futures",
  "getrandom 0.4.3",
@@ -184,6 +185,8 @@ dependencies = [
  "k8s-openapi",
  "kube",
  "prost",
+ "prost-reflect",
+ "protox",
  "rcgen",
  "reqwest",
  "rustls",

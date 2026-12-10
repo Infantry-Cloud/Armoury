@@ -6,6 +6,8 @@
 
 pub mod agent_identity;
 pub mod agent_messages;
+pub mod agent_operator;
+pub mod agent_poll;
 pub mod agent_port;
 pub mod agent_stream;
 pub mod auth;

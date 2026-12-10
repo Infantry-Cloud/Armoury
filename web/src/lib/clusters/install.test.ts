@@ -80,3 +80,16 @@ test('an unknown address shows a placeholder and how to fill it, never a blank v
 	expect(words).not.toContain('controlPlane.address= ');
 	expect(words).toContain('control-plane.agentPort.address');
 });
+
+// Story 3.4 (DW-127): the default address is the in-cluster Service, which an agent in another cluster cannot dial.
+test('a .svc address says that it works only inside the control plane’s cluster', () => {
+	const NOTE = /works only inside the control plane[’']s cluster/;
+	const words = (address: string) =>
+		text(render(AgentInstall, { props: { address, token: TOKEN } }).body);
+	for (const address of [ADDRESS, 'armoury-agent-port.armoury.svc.cluster.local:8443']) {
+		expect(words(address), address).toMatch(NOTE);
+	}
+	for (const address of ['agents.armoury.example:8443', 'agents.external.example:443']) {
+		expect(words(address), address).not.toMatch(NOTE);
+	}
+});

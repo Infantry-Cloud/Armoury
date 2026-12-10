@@ -7,7 +7,9 @@ use crate::blackbox::{
     agent_identity::foreign_identity,
     agent_stream::frame,
     clusters::Plane,
-    running::{container, digest_of, encode_report, eventually, heartbeat, pod, snapshot},
+    running::{
+        container, digest_of, encode_report, eventually, heartbeat, many_pods, pod, snapshot,
+    },
 };
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool, query_scalar};
@@ -22,18 +24,6 @@ async fn stored_rows(sql: &mut PgConnection) -> TestResult<i64> {
     Ok(query_scalar("SELECT count(*) FROM agentgw.containers")
         .fetch_one(sql)
         .await?)
-}
-
-/// A snapshot of `count` pods, each within the limits of a stored text: only their number sets its size.
-/// `uid` names each pod's UID from its index; one UID for all stores one row (the last one wins).
-fn many_pods(count: usize, uid: fn(usize) -> String) -> Value {
-    let image = format!("registry.example/{}:1", "a".repeat(4_000));
-    let containers = [container("main", &image, Some(&digest_of("many")))];
-    let each = |index| {
-        let name = format!("many-{index}");
-        pod(&uid(index), "default", &name, ("Pod", "many"), &containers)
-    };
-    snapshot(&(0..count).map(each).collect::<Vec<Value>>())
 }
 
 /// A snapshot of one pod with one resolved container, unique to `name`.
