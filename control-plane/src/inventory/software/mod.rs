@@ -1,8 +1,9 @@
 //! Software (Story 2.11): the read-only list and detail of the artifacts in scope, their packages
-//! and audit trail, and the Check again and Try again writes.
+//! and audit trail, and the Check again and Try again writes; where each runs (Story 3.5).
 
 mod api;
 mod check;
+pub(crate) mod deployment;
 mod detail;
 mod row;
 mod store;
@@ -88,14 +89,17 @@ impl Software {
         }
         let db_present = self.db_present()?;
         let mut transaction = self.snapshot().await?;
-        let (rows, total) = store::page(&mut transaction, after.as_ref(), i64::from(limit)).await?;
+        let reported = deployment::reported(&mut transaction).await?;
+        let (rows, counts) =
+            store::page(&mut transaction, after.as_ref(), i64::from(limit)).await?;
         let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
         let jobs = store::jobs(&mut transaction, &ids).await?;
         transaction.commit().await?;
-        let mut page = models::Page::new(total);
+        let mut page = models::Page::new(counts.total);
         if rows.len() == limit as usize {
             page.next_cursor = rows.last().and_then(|row| {
                 encode(&After {
+                    deployed: row.deployed,
                     name: row.name.clone(),
                     version: row.version.clone(),
                     id: row.id,
@@ -106,10 +110,14 @@ impl Software {
             .into_iter()
             .map(|row| {
                 let open = jobs_of(&jobs, row.id);
-                item(row, &open, db_present)
+                item(row, &open, db_present, reported)
             })
             .collect::<Result<_, _>>()?;
-        Ok(Read::Found(models::ArtifactList::new(items, page)))
+        let mut list = models::ArtifactList::new(items, page);
+        list.deployment = reported.then(|| {
+            models::DeploymentCounts::new(counts.deployed, counts.total - counts.deployed)
+        });
+        Ok(Read::Found(list))
     }
 
     /// One artifact in scope with its packages, failure, trend and provenance.
@@ -119,6 +127,12 @@ impl Software {
         let Some(found) = store::detail(&mut transaction, id).await? else {
             return Ok(Read::NotFound);
         };
+        let reported = deployment::reported(&mut transaction).await?;
+        let locations = if reported && found.row.artifact_type == "image" {
+            Some(deployment::locations(&mut transaction, &found.digest).await?)
+        } else {
+            None
+        };
         let jobs = store::jobs(&mut transaction, &[id]).await?;
         let trend = trend::read(&mut transaction, Some(id)).await?;
         transaction.commit().await?;
@@ -127,8 +141,10 @@ impl Software {
             current_db: current.as_ref().map(|db| db.version.as_str()),
             air_gapped: self.feeds.air_gapped(),
             reenumerate: self.reenumerate,
+            reported,
         };
-        Ok(Read::Found(detail::answer(found, &open, &trend, &facts)?))
+        let answer = detail::answer(found, &open, &trend, locations, &facts)?;
+        Ok(Read::Found(answer))
     }
 
     /// One page of the stored SBOM's packages.

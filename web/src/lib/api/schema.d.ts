@@ -1037,10 +1037,54 @@ export interface components {
              * @description The packages in its stored SBOM; absent before one is stored.
              */
             package_count?: number;
+            deployment?: components["schemas"]["ArtifactDeployment"];
         };
+        /** @description Where an image runs, linked by digest (never by tag); only an `image` can run. Present after any cluster agent has reported. A copy is a running container in a cluster that is not revoked; stale and disconnected clusters still count. */
+        ArtifactDeployment: {
+            /** Format: int64 */
+            copies: number;
+            /**
+             * Format: int64
+             * @description The clusters where it has copies.
+             */
+            clusters: number;
+            /** @description The first of those clusters by name; absent without copies. */
+            cluster?: string;
+            /**
+             * Format: date-time
+             * @description Without copies: when its last copy ended (a revoked cluster's at its revocation); absent when it never ran.
+             */
+            last_deployed_at?: string;
+        };
+        /** @description The software in scope by whether it runs in a connected cluster. */
+        DeploymentCounts: {
+            /** Format: int64 */
+            deployed: number;
+            /** Format: int64 */
+            not_deployed: number;
+        };
+        /** @description One page of software; after any cluster agent has reported, deployed software comes first and `deployment` holds the fleet counts. */
         ArtifactList: {
             items: components["schemas"]["Artifact"][];
             page: components["schemas"]["Page"];
+            deployment?: components["schemas"]["DeploymentCounts"];
+        };
+        /** @description One workload where an image runs or ran. While it has copies `last_seen_at` is the cluster's last heartbeat (before the first one, its newest copy's first sighting) and `ended_at` is absent; after, both are when its last copy ended. */
+        RunningLocation: {
+            /** Format: uuid */
+            cluster_id: string;
+            cluster: string;
+            namespace: string;
+            workload_kind: string;
+            workload_name: string;
+            /** Format: int64 */
+            copies: number;
+            /** Format: date-time */
+            first_seen_at: string;
+            /** Format: date-time */
+            last_seen_at: string;
+            /** Format: date-time */
+            ended_at?: string;
         };
         /** @description The packages of the stored SBOM; `direct` are those no other package depends on, absent when the SBOM records no dependency (or was made before Armoury read them). */
         ArtifactPackageCounts: {
@@ -1100,6 +1144,9 @@ export interface components {
             failure?: components["schemas"]["ArtifactFailure"];
             issues_trend: components["schemas"]["TrendPoint"][];
             provenance: components["schemas"]["Provenance"];
+            deployment?: components["schemas"]["ArtifactDeployment"];
+            /** @description With `deployment`: where it runs, then where it ran by the latest end; at most 100. */
+            locations?: components["schemas"]["RunningLocation"][];
         };
         /** @description One package of a stored SBOM. */
         ArtifactPackage: {
@@ -1191,9 +1238,15 @@ export interface components {
             digest?: string;
             /** @description True when the container runtime reported no digest. */
             unresolved: boolean;
+            match: components["schemas"]["RunningMatch"];
             /** Format: date-time */
             first_seen_at: string;
         };
+        /**
+         * @description `matched` when its digest is the digest of an `image` in scope (never by tag), `unmatched` when no such image has it, `unresolved` without a digest.
+         * @enum {string}
+         */
+        RunningMatch: "matched" | "unmatched" | "unresolved";
         /** @description The cursor page of the running containers; `next_cursor` is absent on the last page. */
         RunningContainerPage: {
             next_cursor?: string;
@@ -1983,7 +2036,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of software, by name, version and ID. */
+            /** @description One page of software, by name, version and ID; after any cluster agent has reported, deployed software comes first. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1992,7 +2045,7 @@ export interface operations {
                     "application/json": components["schemas"]["ArtifactList"];
                 };
             };
-            /** @description The cursor or limit is not valid (code `invalid_request`). */
+            /** @description The cursor or limit is not valid (code `invalid_request`); a cursor from before Story 3.5 carries no `deployed` and is refused. */
             400: {
                 headers: {
                     [name: string]: unknown;

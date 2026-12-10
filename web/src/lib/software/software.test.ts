@@ -1,4 +1,4 @@
-// Story 2.11: a row's line 2 and right column, the step words, the Issues cell's gap, the source and DB words, the tab and the selection.
+// Stories 2.11 and 3.5: a row's line 2 and right column, where it runs, the step words, the Issues cell's gap, the source and DB words, the tab and the selection.
 import { expect, test } from 'vitest';
 import { ApiError } from '$lib/envelope';
 import {
@@ -17,6 +17,7 @@ import {
 	type ArtifactDetail,
 	type Connection
 } from './software';
+import { deploymentWords, groupStart, runningPaths, runsInWords } from './deployment';
 
 const row: Artifact = {
 	id: 'a',
@@ -109,4 +110,55 @@ test('the tab, the selection and the poll', () => {
 	expect(pendingFor({ isPending: false, variables: 'a' }, 'a')).toBe(false);
 	expect(stepping([row])).toBe(false);
 	expect(stepping([row, { step: 'waiting' }])).toBe(true);
+});
+
+test('deployment words: line 2, the groups, Runs in and Where it runs', () => {
+	const now = Date.parse('2026-12-07T12:00:00Z');
+	const one = { copies: 4, clusters: 1, cluster: 'prod-eu-west' };
+	expect(secondLine({ ...row, deployment: one }, [], undefined, now).text).toBe(
+		'prod-eu-west · 4 copies'
+	);
+	expect(deploymentWords({ ...one, copies: 1 }, now)).toBe('prod-eu-west · 1 copy');
+	expect(deploymentWords({ copies: 9, clusters: 3, cluster: 'a' }, now)).toBe(
+		'3 clusters · 9 copies'
+	);
+	const stopped = { copies: 0, clusters: 0, last_deployed_at: '2026-11-25T12:00:00Z' };
+	expect(deploymentWords(stopped, now)).toBe('Last deployed 12 days ago');
+	expect(deploymentWords({ copies: 0, clusters: 0 }, now)).toBe('Never deployed');
+	// The step and the amber "As of" come first; a package keeps its host.
+	expect(secondLine({ ...row, deployment: one, step: 'waiting' }, [], undefined, now).text).toBe(
+		'Waiting its turn'
+	);
+	expect(secondLine({ ...row, deployment: one }, [down], 'UTC', now).asOf).toBe(true);
+	expect(secondLine({ ...row, type: 'package' }, [], undefined, now).text).toBe('ghcr.io');
+	expect([runsInWords(one), runsInWords(stopped), runsInWords({ copies: 2, clusters: 2 })]).toEqual(
+		['prod-eu-west', 'Not deployed', '2 clusters']
+	);
+
+	const counts = { deployed: 2, not_deployed: 5 };
+	const rows = [{ deployment: one }, { deployment: one }, { deployment: stopped }, {}];
+	expect(rows.map((_, at) => groupStart(rows, at, counts))).toEqual([
+		'deployed',
+		undefined,
+		'not_deployed',
+		undefined
+	]);
+	expect(groupStart([{}], 0, counts)).toBe('not_deployed');
+	expect(groupStart(rows, 0, undefined)).toBeUndefined();
+
+	const at = (copies: number, cluster: string, ended?: string) => ({
+		cluster_id: 'c',
+		cluster,
+		namespace: 'payments',
+		workload_kind: 'Deployment',
+		workload_name: 'payments-api',
+		copies,
+		first_seen_at: '2026-11-01T00:00:00Z',
+		last_seen_at: ended ?? '2026-12-07T12:00:00Z',
+		ended_at: ended
+	});
+	expect(
+		runningPaths([at(4, 'prod-eu-west'), at(1, 'dev'), at(0, 'old', '2026-11-25T12:00:00Z')])
+	).toEqual(['prod-eu-west/payments/payments-api · 4 copies', 'dev/payments/payments-api']);
+	expect(runningPaths(undefined)).toEqual([]);
 });

@@ -281,3 +281,33 @@ test('the stubbed Software passes axe', async () => {
 	const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
 	expect(results.violations).toEqual([]);
 });
+
+test('once an agent reports, the Not deployed hint shows on focus and on hover (Story 3.5)', async () => {
+	await stub();
+	const [payments, ...rest] = LIST.items;
+	const reported = {
+		items: [
+			{ ...payments, deployment: { copies: 4, clusters: 1, cluster: 'prod-eu-west' } },
+			...rest.map((item) => ({ ...item, deployment: { copies: 0, clusters: 0 } }))
+		],
+		page: LIST.page,
+		deployment: { deployed: 1, not_deployed: 2 }
+	};
+	// A later route wins, so the list answers with deployment counts.
+	await page.route('**/api/v1/artifacts?*', (route) => route.fulfill({ json: reported }));
+	await page.goto('/software');
+	await expect(page.locator('[data-summary]')).toHaveText(
+		'3 pieces of software. 1 deployed, 2 not deployed.'
+	);
+	const hint = page.locator('[data-not-deployed-hint]');
+	const tooltip = page.getByRole('tooltip');
+	await hint.focus();
+	await expect(tooltip).toHaveText('Not seen running in any connected cluster.');
+	await page.keyboard.press('Escape');
+	await expect(tooltip).toHaveCount(0);
+	await page.locator('[data-summary]').hover();
+	await hint.hover();
+	await expect(tooltip).toHaveText('Not seen running in any connected cluster.');
+	const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
+	expect(results.violations).toEqual([]);
+});

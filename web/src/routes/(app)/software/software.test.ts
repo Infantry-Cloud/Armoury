@@ -27,7 +27,7 @@ describe('the list', () => {
 			'legacy-ftp 1.0.0 registry.acme.internal No issues',
 			'left-pad 1.0.0 registry.npmjs.org No packages found'
 		]);
-		// No data-quality reading in the list, and no Deployed / Not deployed groups before Epic 3.
+		// No data-quality reading in the list, and no Deployed / Not deployed groups before an agent reports.
 		const list = text(body.split('data-detail')[0]);
 		expect(list).not.toMatch(/data quality|grade|deployed/i);
 		// The first row is selected when `?software=` names none.

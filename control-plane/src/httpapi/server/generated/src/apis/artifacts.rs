@@ -70,11 +70,11 @@ pub enum ListArtifactPackagesResponse {
 #[must_use]
 #[allow(clippy::large_enum_variant)]
 pub enum ListArtifactsResponse {
-    /// One page of software, by name, version and ID.
+    /// One page of software, by name, version and ID; after any cluster agent has reported, deployed software comes first.
     Status200_OnePageOfSoftware
     (models::ArtifactList)
     ,
-    /// The cursor or limit is not valid (code `invalid_request`).
+    /// The cursor or limit is not valid (code `invalid_request`); a cursor from before Story 3.5 carries no `deployed` and is refused.
     Status400_TheCursorOrLimitIsNotValid
     (models::Error)
     ,

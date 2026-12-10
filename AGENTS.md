@@ -25,7 +25,8 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
                            feeds, archive checksum and safe unpack (Story 2.6), measured digests (Story 2.7);
                            registry/media.rs: OCI artifacts by manifest media type (Story 2.8);
                            software/: `/api/v1/artifacts` list, detail, packages and audit trail, Check
-                           again and the connection retry (Story 2.11)
+                           again and the connection retry (Story 2.11); deployment.rs: the digest match of
+                           running rows, Deployed first, copies and locations at query time (Story 3.5)
   src/feeds/               the Grype DB: fetched at a connected start into `<feeds-dir>/grype/<version>/`,
                            recorded once per version; the current DB (Story 2.4)
   src/scan/                the scan job: Grype's one fixed call on a stored SBOM, typed findings with

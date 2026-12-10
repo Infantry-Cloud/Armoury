@@ -1,5 +1,5 @@
-//! The cursor pages of `listClusterContainers`: one cluster's open rows by namespace, pod and container,
-//! with its last heartbeat and the time its rows read stale as of, and the page as the REST API answers it.
+//! The cursor pages of `listClusterContainers`: one cluster's open rows with their match (Story 3.5),
+//! its last heartbeat and the time its rows read stale as of, and the page as the REST API answers it.
 
 use armoury_httpapi::models;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -7,6 +7,7 @@ use sqlx::{FromRow, PgConnection};
 use uuid::Uuid;
 
 use super::super::{Config, Error, Gateway, store};
+use crate::inventory::running_match;
 
 /// One open row as `listClusterContainers` shows it.
 #[derive(Debug, FromRow)]
@@ -19,6 +20,8 @@ pub struct Row {
     pub container: String,
     pub image: String,
     pub digest: Option<String>,
+    /// `matched`, `unmatched` or `unresolved`, by the rule of Software's reconciliation.
+    pub reconciled: String,
     pub first_seen_us: i64,
 }
 
@@ -55,6 +58,7 @@ impl Row {
             self.container,
             self.image,
             self.digest.is_none(),
+            self.reconciled.parse().map_err(Error::Match)?,
             timestamp(self.first_seen_us)?,
         );
         shown.digest = self.digest;
@@ -136,23 +140,25 @@ async fn read(
     let Some(found) = store::find(sql, cluster).await? else {
         return Ok(None);
     };
-    let rows: Vec<Row> = sqlx::query_as(
+    let statement = format!(
         "SELECT id, namespace, workload_kind, workload_name, pod, container, image, digest, \
-           floor(extract(epoch FROM first_seen_at) * 1000000)::bigint AS first_seen_us \
+           {} AS reconciled, floor(extract(epoch FROM first_seen_at) * 1000000)::bigint AS first_seen_us \
          FROM agentgw.containers WHERE cluster_id = $1 AND ended_at IS NULL \
            AND ($2::text IS NULL OR namespace = $2) \
            AND ($3::text IS NULL OR (namespace, pod, container, id) > ($3, $4, $5, $6)) \
          ORDER BY namespace, pod, container, id LIMIT $7",
-    )
-    .bind(cluster)
-    .bind(namespace)
-    .bind(after.map(|after| &after.namespace))
-    .bind(after.map(|after| &after.pod))
-    .bind(after.map(|after| &after.container))
-    .bind(after.map(|after| after.id))
-    .bind(i64::from(limit))
-    .fetch_all(&mut *sql)
-    .await?;
+        running_match("agentgw.containers.digest")
+    );
+    let rows: Vec<Row> = sqlx::query_as(sqlx::AssertSqlSafe(statement))
+        .bind(cluster)
+        .bind(namespace)
+        .bind(after.map(|after| &after.namespace))
+        .bind(after.map(|after| &after.pod))
+        .bind(after.map(|after| &after.container))
+        .bind(after.map(|after| after.id))
+        .bind(i64::from(limit))
+        .fetch_all(&mut *sql)
+        .await?;
     let next = if rows.len() == limit as usize {
         rows.last().and_then(|row| {
             encode(&After {

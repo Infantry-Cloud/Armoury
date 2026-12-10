@@ -4,20 +4,23 @@
 use sqlx::{AssertSqlSafe, PgConnection};
 use uuid::Uuid;
 
+use super::deployment::{COLUMNS, joined, runtime};
 use crate::{inventory::Error, posture::SCOPE};
 
-const MICROS: &str = "* 1000000)::bigint";
+pub(super) const MICROS: &str = "* 1000000)::bigint";
 
-/// The artifacts in scope with their list fields. Version: the package version, else the lowest
-/// tag, else the short digest, so the sort key is never NULL.
+/// The artifacts in scope with their list fields and runtime. Version: the package version, else
+/// the lowest tag, else the short digest, so the sort key is never NULL.
 fn listed() -> String {
     format!(
-        "{SCOPE}, listed AS (SELECT s.id, a.repository AS name, coalesce(a.version, \
+        "{SCOPE}, {}, listed AS (SELECT s.id, a.repository AS name, coalesce(a.version, \
          (SELECT min(tag) FROM unnest(a.tags) AS tag), substr(split_part(a.digest, ':', 2), 1, 12)) \
          AS version, a.artifact_type, c.kind, c.id AS connection_id, c.url, s.state, \
-         sb.package_count FROM scope s JOIN inventory.artifacts a ON a.id = s.id \
+         sb.package_count, {COLUMNS} FROM scope s JOIN inventory.artifacts a ON a.id = s.id \
          JOIN inventory.connections c ON c.id = s.connection_id \
-         LEFT JOIN inventory.sboms sb ON sb.artifact_id = s.id AND sb.status = 'done') "
+         LEFT JOIN inventory.sboms sb ON sb.artifact_id = s.id AND sb.status = 'done' {}) ",
+        runtime(),
+        joined(),
     )
 }
 
@@ -38,31 +41,51 @@ pub struct Row {
     pub state: String,
     pub package_count: Option<i32>,
     pub issues: i64,
+    pub copies: i64,
+    pub clusters: i64,
+    pub cluster: Option<String>,
+    pub last_end_us: Option<i64>,
+    pub deployed: bool,
 }
 
 /// Where a page starts: the sort key of the last row of the previous page.
 #[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct After {
+    pub deployed: bool,
     pub name: String,
     pub version: String,
     pub id: Uuid,
 }
 
-/// One page after `after` (the first without one) and the total in scope.
+/// The software in scope, and how much of it is deployed.
+#[derive(Debug, sqlx::FromRow)]
+pub struct Counts {
+    pub total: i64,
+    pub deployed: i64,
+}
+
+/// One page after `after` (the first without one), deployed first, and the counts in scope.
 /// ponytail: the computed version sorts every row in scope per page; an expression index or a
 /// stored sort key is the upgrade if Story 2.13 misses the artifact list p95.
 pub async fn page(
     connection: &mut PgConnection,
     after: Option<&After>,
     limit: i64,
-) -> Result<(Vec<Row>, i64), Error> {
-    let total = sqlx::query_scalar(AssertSqlSafe(format!("{SCOPE}SELECT count(*) FROM scope")))
+) -> Result<(Vec<Row>, Counts), Error> {
+    let counts = format!(
+        "{SCOPE}, {}SELECT count(*) AS total, count(*) FILTER (WHERE r.copies > 0) AS deployed \
+         FROM scope s JOIN inventory.artifacts a ON a.id = s.id {}",
+        runtime(),
+        joined()
+    );
+    let counts = sqlx::query_as(AssertSqlSafe(counts))
         .fetch_one(&mut *connection)
         .await?;
     let statement = format!(
         "{}, page AS (SELECT * FROM listed WHERE $1::text IS NULL \
-         OR (name, version, id) > ($1, $2, $3) ORDER BY name, version, id LIMIT $4) \
-         SELECT l.*, {ISSUES} FROM page l ORDER BY l.name, l.version, l.id",
+         OR (NOT deployed, name, version, id) > (NOT $5, $1, $2, $3) \
+         ORDER BY deployed DESC, name, version, id LIMIT $4) \
+         SELECT l.*, {ISSUES} FROM page l ORDER BY l.deployed DESC, l.name, l.version, l.id",
         listed()
     );
     let rows = sqlx::query_as(AssertSqlSafe(statement))
@@ -70,9 +93,10 @@ pub async fn page(
         .bind(after.map(|after| after.version.as_str()))
         .bind(after.map(|after| after.id))
         .bind(limit)
+        .bind(after.map(|after| after.deployed))
         .fetch_all(connection)
         .await?;
-    Ok((rows, total))
+    Ok((rows, counts))
 }
 
 /// What the detail adds to the list fields: the fingerprint, the SBOM and scan rows, the DB, the

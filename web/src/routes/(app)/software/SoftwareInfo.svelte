@@ -3,21 +3,28 @@
 	import type { CreateMutationResult } from '@tanstack/svelte-query';
 	import type { Snippet } from 'svelte';
 	import CopyButton from '$lib/design/CopyButton.svelte';
-	import { ageWords } from '$lib/messages/home';
+	import { ageWords, number } from '$lib/messages/home';
 	import { STEP_WORDS, TYPE_WORDS, software } from '$lib/messages/software';
+	import { runsInWords } from '$lib/software/deployment';
 	import { builtWords, howWeKnow, sourceWords, type ArtifactDetail } from '$lib/software/software';
 	import CheckAgain from './CheckAgain.svelte';
 
 	let {
 		detail,
 		now,
+		reported = false,
 		check
 	}: {
 		detail: ArtifactDetail;
 		now: number;
+		/** Any cluster agent has reported: without `deployment` the software cannot run. */
+		reported?: boolean;
 		/** Absent below analyst: Check again is not offered (O4). */
 		check?: CreateMutationResult<void, Error, string>;
 	} = $props();
+
+	// An image without `deployment` has a cached answer from before any report, so it stays unknown.
+	const cannotRun = $derived(reported && detail.type !== 'image');
 
 	const lastChecked = $derived(
 		detail.last_checked_at
@@ -47,8 +54,12 @@
 		{/snippet}
 		{@render row(software.fingerprint, fingerprint)}
 		{#snippet unknown()}<span class="text-text-3">{software.unknown}</span>{/snippet}
-		{@render row(software.runsIn, unknown)}
-		{@render row(software.copies, unknown)}
+		{#snippet runsIn()}{detail.deployment
+				? runsInWords(detail.deployment)
+				: software.notDeployed}{/snippet}
+		{#snippet copies()}{number(detail.deployment?.copies ?? 0)}{/snippet}
+		{@render row(software.runsIn, detail.deployment || cannotRun ? runsIn : unknown)}
+		{@render row(software.copies, detail.deployment || cannotRun ? copies : unknown)}
 		{#snippet built()}{builtWords(detail.built_at, now)}{/snippet}
 		{@render row(software.built, built)}
 		{#snippet checked()}

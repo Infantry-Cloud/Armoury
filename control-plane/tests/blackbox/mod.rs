@@ -15,6 +15,7 @@ pub mod auth;
 pub mod clusters;
 pub mod connections;
 pub mod database;
+pub mod deployment;
 pub mod evidence;
 pub mod evidence_search;
 pub mod feed_archives;

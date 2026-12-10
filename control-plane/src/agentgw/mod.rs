@@ -55,6 +55,8 @@ pub enum Error {
     StoredCa,
     #[error("a certificate lifetime is out of range")]
     Validity,
+    #[error("a running match {0:?} is not in the contract")]
+    Match(String),
     #[error("the operating system gave no randomness")]
     Random,
     #[error("the agent port: {0}")]

@@ -39,10 +39,24 @@ export const entries = {
 	checkRequested: 'Check again requested'
 } as const;
 
-/** Software copy (EXPERIENCE Software; Story 2.11 Decisions). */
+/** Software copy (EXPERIENCE Software; Story 2.11 and 3.5 Decisions). */
 export const software = {
 	summary: (count: number): string =>
 		count === 0 ? 'No software found yet.' : `${pieces(count)}.`,
+	summaryDeployed: (count: number, deployed: number, notDeployed: number): string =>
+		`${pieces(count)}. ${number(deployed)} deployed, ${number(notDeployed)} not deployed.`,
+	deployedGroup: 'Deployed',
+	notDeployedGroup: 'Not deployed',
+	notSeenRunning: 'Not seen running in any connected cluster.',
+	notDeployed: 'Not deployed',
+	neverDeployed: 'Never deployed',
+	lastDeployed: (age: string): string => `Last deployed ${age}`,
+	clusters: (count: number): string => plural(count, 'cluster', 'clusters'),
+	runsWhere: (where: string, copies: number): string =>
+		`${where} · ${plural(copies, 'copy', 'copies')}`,
+	locationPath: (cluster: string, namespace: string, workload: string): string =>
+		`${cluster}/${namespace}/${workload}`,
+	locationCopies: (copies: number): string => `· ${plural(copies, 'copy', 'copies')}`,
 	addSoftware: 'Add software',
 	issues: (count: number): string => (count === 0 ? 'No issues' : plural(count, 'issue', 'issues')),
 	noPackages: 'No packages found',

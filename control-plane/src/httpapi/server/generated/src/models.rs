@@ -435,6 +435,11 @@ pub struct Artifact {
     #[serde(skip_serializing_if="Option::is_none")]
     pub package_count: Option<i64>,
 
+    #[serde(rename = "deployment")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub deployment: Option<models::ArtifactDeployment>,
+
 }
 
 
@@ -452,6 +457,7 @@ impl Artifact {
  step: None,
  issues: None,
  package_count: None,
+ deployment: None,
         }
     }
 }
@@ -500,6 +506,8 @@ impl std::fmt::Display for Artifact {
                 ].join(",")
             }),
 
+            // Skipping deployment in query parameter serialization
+
         ];
 
         write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
@@ -526,6 +534,7 @@ impl std::str::FromStr for Artifact {
             pub step: Vec<models::ArtifactStep>,
             pub issues: Vec<i64>,
             pub package_count: Vec<i64>,
+            pub deployment: Vec<models::ArtifactDeployment>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -561,6 +570,8 @@ impl std::str::FromStr for Artifact {
                     "issues" => intermediate_rep.issues.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "package_count" => intermediate_rep.package_count.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "deployment" => intermediate_rep.deployment.push(<models::ArtifactDeployment as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing Artifact".to_string())
                 }
             }
@@ -580,6 +591,7 @@ impl std::str::FromStr for Artifact {
             step: intermediate_rep.step.into_iter().next(),
             issues: intermediate_rep.issues.into_iter().next(),
             package_count: intermediate_rep.package_count.into_iter().next(),
+            deployment: intermediate_rep.deployment.into_iter().next(),
         })
     }
 }
@@ -609,6 +621,166 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Artifact> {
                     match <Artifact as std::str::FromStr>::from_str(value) {
                         std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
                         std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into Artifact - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// Where an image runs, linked by digest (never by tag); only an `image` can run. Present after any cluster agent has reported. A copy is a running container in a cluster that is not revoked; stale and disconnected clusters still count.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct ArtifactDeployment {
+    #[serde(rename = "copies")]
+    pub copies: i64,
+
+    /// The clusters where it has copies.
+    #[serde(rename = "clusters")]
+    pub clusters: i64,
+
+    /// The first of those clusters by name; absent without copies.
+    #[serde(rename = "cluster")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub cluster: Option<String>,
+
+    /// Without copies: when its last copy ended (a revoked cluster's at its revocation); absent when it never ran.
+    #[serde(rename = "last_deployed_at")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub last_deployed_at: Option<jiff::Timestamp>,
+
+}
+
+
+
+impl ArtifactDeployment {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(copies: i64, clusters: i64, ) -> ArtifactDeployment {
+        ArtifactDeployment {
+ copies,
+ clusters,
+ cluster: None,
+ last_deployed_at: None,
+        }
+    }
+}
+
+/// Converts the ArtifactDeployment value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for ArtifactDeployment {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("copies".to_string()),
+            Some(self.copies.to_string()),
+
+
+            Some("clusters".to_string()),
+            Some(self.clusters.to_string()),
+
+
+            self.cluster.as_ref().map(|cluster| {
+                [
+                    "cluster".to_string(),
+                    cluster.to_string(),
+                ].join(",")
+            }),
+
+            // Skipping last_deployed_at in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a ArtifactDeployment value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for ArtifactDeployment {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub copies: Vec<i64>,
+            pub clusters: Vec<i64>,
+            pub cluster: Vec<String>,
+            pub last_deployed_at: Vec<jiff::Timestamp>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing ArtifactDeployment".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "copies" => intermediate_rep.copies.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "clusters" => intermediate_rep.clusters.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "cluster" => intermediate_rep.cluster.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "last_deployed_at" => intermediate_rep.last_deployed_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing ArtifactDeployment".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(ArtifactDeployment {
+            copies: intermediate_rep.copies.into_iter().next().ok_or_else(|| "copies missing in ArtifactDeployment".to_string())?,
+            clusters: intermediate_rep.clusters.into_iter().next().ok_or_else(|| "clusters missing in ArtifactDeployment".to_string())?,
+            cluster: intermediate_rep.cluster.into_iter().next(),
+            last_deployed_at: intermediate_rep.last_deployed_at.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<ArtifactDeployment> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<ArtifactDeployment>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<ArtifactDeployment>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for ArtifactDeployment - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ArtifactDeployment> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <ArtifactDeployment as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into ArtifactDeployment - {err}"#))
                     }
              },
              std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
@@ -695,6 +867,20 @@ pub struct ArtifactDetail {
           #[validate(nested)]
     pub provenance: models::Provenance,
 
+    #[serde(rename = "deployment")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub deployment: Option<models::ArtifactDeployment>,
+
+    /// With `deployment`: where it runs, then where it ran by the latest end; at most 100.
+    #[serde(rename = "locations")]
+    #[validate(
+            length(max = 100),
+          nested,
+    )]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub locations: Option<Vec<models::RunningLocation>>,
+
 }
 
 
@@ -720,6 +906,8 @@ impl ArtifactDetail {
  failure: None,
  issues_trend,
  provenance,
+ deployment: None,
+ locations: None,
         }
     }
 }
@@ -788,6 +976,10 @@ impl std::fmt::Display for ArtifactDetail {
 
             // Skipping provenance in query parameter serialization
 
+            // Skipping deployment in query parameter serialization
+
+            // Skipping locations in query parameter serialization
+
         ];
 
         write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
@@ -822,6 +1014,8 @@ impl std::str::FromStr for ArtifactDetail {
             pub failure: Vec<models::ArtifactFailure>,
             pub issues_trend: Vec<Vec<models::TrendPoint>>,
             pub provenance: Vec<models::Provenance>,
+            pub deployment: Vec<models::ArtifactDeployment>,
+            pub locations: Vec<Vec<models::RunningLocation>>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -871,6 +1065,9 @@ impl std::str::FromStr for ArtifactDetail {
                     "issues_trend" => return std::result::Result::Err("Parsing a container in this style is not supported in ArtifactDetail".to_string()),
                     #[allow(clippy::redundant_clone)]
                     "provenance" => intermediate_rep.provenance.push(<models::Provenance as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "deployment" => intermediate_rep.deployment.push(<models::ArtifactDeployment as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "locations" => return std::result::Result::Err("Parsing a container in this style is not supported in ArtifactDetail".to_string()),
                     _ => return std::result::Result::Err("Unexpected key while parsing ArtifactDetail".to_string())
                 }
             }
@@ -898,6 +1095,8 @@ impl std::str::FromStr for ArtifactDetail {
             failure: intermediate_rep.failure.into_iter().next(),
             issues_trend: intermediate_rep.issues_trend.into_iter().next().ok_or_else(|| "issues_trend missing in ArtifactDetail".to_string())?,
             provenance: intermediate_rep.provenance.into_iter().next().ok_or_else(|| "provenance missing in ArtifactDetail".to_string())?,
+            deployment: intermediate_rep.deployment.into_iter().next(),
+            locations: intermediate_rep.locations.into_iter().next(),
         })
     }
 }
@@ -1107,6 +1306,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ArtifactFail
 
 
 
+/// One page of software; after any cluster agent has reported, deployed software comes first and `deployment` holds the fleet counts.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct ArtifactList {
@@ -1118,6 +1318,11 @@ pub struct ArtifactList {
           #[validate(nested)]
     pub page: models::Page,
 
+    #[serde(rename = "deployment")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub deployment: Option<models::DeploymentCounts>,
+
 }
 
 
@@ -1128,6 +1333,7 @@ impl ArtifactList {
         ArtifactList {
  items,
  page,
+ deployment: None,
         }
     }
 }
@@ -1141,6 +1347,8 @@ impl std::fmt::Display for ArtifactList {
             // Skipping items in query parameter serialization
 
             // Skipping page in query parameter serialization
+
+            // Skipping deployment in query parameter serialization
 
         ];
 
@@ -1161,6 +1369,7 @@ impl std::str::FromStr for ArtifactList {
         struct IntermediateRep {
             pub items: Vec<Vec<models::Artifact>>,
             pub page: Vec<models::Page>,
+            pub deployment: Vec<models::DeploymentCounts>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -1181,6 +1390,8 @@ impl std::str::FromStr for ArtifactList {
                     "items" => return std::result::Result::Err("Parsing a container in this style is not supported in ArtifactList".to_string()),
                     #[allow(clippy::redundant_clone)]
                     "page" => intermediate_rep.page.push(<models::Page as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "deployment" => intermediate_rep.deployment.push(<models::DeploymentCounts as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing ArtifactList".to_string())
                 }
             }
@@ -1193,6 +1404,7 @@ impl std::str::FromStr for ArtifactList {
         std::result::Result::Ok(ArtifactList {
             items: intermediate_rep.items.into_iter().next().ok_or_else(|| "items missing in ArtifactList".to_string())?,
             page: intermediate_rep.page.into_iter().next().ok_or_else(|| "page missing in ArtifactList".to_string())?,
+            deployment: intermediate_rep.deployment.into_iter().next(),
         })
     }
 }
@@ -4893,6 +5105,134 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Credentials>
                     match <Credentials as std::str::FromStr>::from_str(value) {
                         std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
                         std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into Credentials - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// The software in scope by whether it runs in a connected cluster.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct DeploymentCounts {
+    #[serde(rename = "deployed")]
+    pub deployed: i64,
+
+    #[serde(rename = "not_deployed")]
+    pub not_deployed: i64,
+
+}
+
+
+
+impl DeploymentCounts {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(deployed: i64, not_deployed: i64, ) -> DeploymentCounts {
+        DeploymentCounts {
+ deployed,
+ not_deployed,
+        }
+    }
+}
+
+/// Converts the DeploymentCounts value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for DeploymentCounts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("deployed".to_string()),
+            Some(self.deployed.to_string()),
+
+
+            Some("not_deployed".to_string()),
+            Some(self.not_deployed.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a DeploymentCounts value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for DeploymentCounts {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub deployed: Vec<i64>,
+            pub not_deployed: Vec<i64>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing DeploymentCounts".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "deployed" => intermediate_rep.deployed.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "not_deployed" => intermediate_rep.not_deployed.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing DeploymentCounts".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(DeploymentCounts {
+            deployed: intermediate_rep.deployed.into_iter().next().ok_or_else(|| "deployed missing in DeploymentCounts".to_string())?,
+            not_deployed: intermediate_rep.not_deployed.into_iter().next().ok_or_else(|| "not_deployed missing in DeploymentCounts".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<DeploymentCounts> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<DeploymentCounts>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<DeploymentCounts>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for DeploymentCounts - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<DeploymentCounts> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <DeploymentCounts as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into DeploymentCounts - {err}"#))
                     }
              },
              std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
@@ -8952,6 +9292,10 @@ pub struct RunningContainer {
     #[serde(rename = "unresolved")]
     pub unresolved: bool,
 
+    #[serde(rename = "match")]
+          #[validate(nested)]
+    pub r_match: models::RunningMatch,
+
     #[serde(rename = "first_seen_at")]
     pub first_seen_at: jiff::Timestamp,
 
@@ -8961,7 +9305,7 @@ pub struct RunningContainer {
 
 impl RunningContainer {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(namespace: String, workload_kind: String, workload_name: String, pod: String, container: String, image: String, unresolved: bool, first_seen_at: jiff::Timestamp, ) -> RunningContainer {
+    pub fn new(namespace: String, workload_kind: String, workload_name: String, pod: String, container: String, image: String, unresolved: bool, r_match: models::RunningMatch, first_seen_at: jiff::Timestamp, ) -> RunningContainer {
         RunningContainer {
  namespace,
  workload_kind,
@@ -8971,6 +9315,7 @@ impl RunningContainer {
  image,
  digest: None,
  unresolved,
+ r_match,
  first_seen_at,
         }
     }
@@ -9018,6 +9363,8 @@ impl std::fmt::Display for RunningContainer {
             Some("unresolved".to_string()),
             Some(self.unresolved.to_string()),
 
+            // Skipping match in query parameter serialization
+
             // Skipping first_seen_at in query parameter serialization
 
         ];
@@ -9045,6 +9392,7 @@ impl std::str::FromStr for RunningContainer {
             pub image: Vec<String>,
             pub digest: Vec<String>,
             pub unresolved: Vec<bool>,
+            pub r_match: Vec<models::RunningMatch>,
             pub first_seen_at: Vec<jiff::Timestamp>,
         }
 
@@ -9080,6 +9428,8 @@ impl std::str::FromStr for RunningContainer {
                     #[allow(clippy::redundant_clone)]
                     "unresolved" => intermediate_rep.unresolved.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
+                    "match" => intermediate_rep.r_match.push(<models::RunningMatch as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
                     "first_seen_at" => intermediate_rep.first_seen_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing RunningContainer".to_string())
                 }
@@ -9099,6 +9449,7 @@ impl std::str::FromStr for RunningContainer {
             image: intermediate_rep.image.into_iter().next().ok_or_else(|| "image missing in RunningContainer".to_string())?,
             digest: intermediate_rep.digest.into_iter().next(),
             unresolved: intermediate_rep.unresolved.into_iter().next().ok_or_else(|| "unresolved missing in RunningContainer".to_string())?,
+            r_match: intermediate_rep.r_match.into_iter().next().ok_or_else(|| "match missing in RunningContainer".to_string())?,
             first_seen_at: intermediate_rep.first_seen_at.into_iter().next().ok_or_else(|| "first_seen_at missing in RunningContainer".to_string())?,
         })
     }
@@ -9406,6 +9757,263 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<RunningConta
     }
 }
 
+
+
+/// One workload where an image runs or ran. While it has copies `last_seen_at` is the cluster's last heartbeat (before the first one, its newest copy's first sighting) and `ended_at` is absent; after, both are when its last copy ended.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct RunningLocation {
+    #[serde(rename = "cluster_id")]
+    pub cluster_id: uuid::Uuid,
+
+    #[serde(rename = "cluster")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub cluster: String,
+
+    #[serde(rename = "namespace")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub namespace: String,
+
+    #[serde(rename = "workload_kind")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub workload_kind: String,
+
+    #[serde(rename = "workload_name")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub workload_name: String,
+
+    #[serde(rename = "copies")]
+    pub copies: i64,
+
+    #[serde(rename = "first_seen_at")]
+    pub first_seen_at: jiff::Timestamp,
+
+    #[serde(rename = "last_seen_at")]
+    pub last_seen_at: jiff::Timestamp,
+
+    #[serde(rename = "ended_at")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub ended_at: Option<jiff::Timestamp>,
+
+}
+
+
+
+impl RunningLocation {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(cluster_id: uuid::Uuid, cluster: String, namespace: String, workload_kind: String, workload_name: String, copies: i64, first_seen_at: jiff::Timestamp, last_seen_at: jiff::Timestamp, ) -> RunningLocation {
+        RunningLocation {
+ cluster_id,
+ cluster,
+ namespace,
+ workload_kind,
+ workload_name,
+ copies,
+ first_seen_at,
+ last_seen_at,
+ ended_at: None,
+        }
+    }
+}
+
+/// Converts the RunningLocation value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for RunningLocation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping cluster_id in query parameter serialization
+
+
+            Some("cluster".to_string()),
+            Some(self.cluster.to_string()),
+
+
+            Some("namespace".to_string()),
+            Some(self.namespace.to_string()),
+
+
+            Some("workload_kind".to_string()),
+            Some(self.workload_kind.to_string()),
+
+
+            Some("workload_name".to_string()),
+            Some(self.workload_name.to_string()),
+
+
+            Some("copies".to_string()),
+            Some(self.copies.to_string()),
+
+            // Skipping first_seen_at in query parameter serialization
+
+            // Skipping last_seen_at in query parameter serialization
+
+            // Skipping ended_at in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a RunningLocation value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for RunningLocation {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub cluster_id: Vec<uuid::Uuid>,
+            pub cluster: Vec<String>,
+            pub namespace: Vec<String>,
+            pub workload_kind: Vec<String>,
+            pub workload_name: Vec<String>,
+            pub copies: Vec<i64>,
+            pub first_seen_at: Vec<jiff::Timestamp>,
+            pub last_seen_at: Vec<jiff::Timestamp>,
+            pub ended_at: Vec<jiff::Timestamp>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing RunningLocation".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "cluster_id" => intermediate_rep.cluster_id.push(<uuid::Uuid as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "cluster" => intermediate_rep.cluster.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "namespace" => intermediate_rep.namespace.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "workload_kind" => intermediate_rep.workload_kind.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "workload_name" => intermediate_rep.workload_name.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "copies" => intermediate_rep.copies.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "first_seen_at" => intermediate_rep.first_seen_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "last_seen_at" => intermediate_rep.last_seen_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "ended_at" => intermediate_rep.ended_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing RunningLocation".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(RunningLocation {
+            cluster_id: intermediate_rep.cluster_id.into_iter().next().ok_or_else(|| "cluster_id missing in RunningLocation".to_string())?,
+            cluster: intermediate_rep.cluster.into_iter().next().ok_or_else(|| "cluster missing in RunningLocation".to_string())?,
+            namespace: intermediate_rep.namespace.into_iter().next().ok_or_else(|| "namespace missing in RunningLocation".to_string())?,
+            workload_kind: intermediate_rep.workload_kind.into_iter().next().ok_or_else(|| "workload_kind missing in RunningLocation".to_string())?,
+            workload_name: intermediate_rep.workload_name.into_iter().next().ok_or_else(|| "workload_name missing in RunningLocation".to_string())?,
+            copies: intermediate_rep.copies.into_iter().next().ok_or_else(|| "copies missing in RunningLocation".to_string())?,
+            first_seen_at: intermediate_rep.first_seen_at.into_iter().next().ok_or_else(|| "first_seen_at missing in RunningLocation".to_string())?,
+            last_seen_at: intermediate_rep.last_seen_at.into_iter().next().ok_or_else(|| "last_seen_at missing in RunningLocation".to_string())?,
+            ended_at: intermediate_rep.ended_at.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<RunningLocation> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<RunningLocation>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<RunningLocation>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for RunningLocation - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<RunningLocation> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <RunningLocation as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into RunningLocation - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// `matched` when its digest is the digest of an `image` in scope (never by tag), `unmatched` when no such image has it, `unresolved` without a digest.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum RunningMatch {
+    #[serde(rename = "matched")]
+    Matched,
+    #[serde(rename = "unmatched")]
+    Unmatched,
+    #[serde(rename = "unresolved")]
+    Unresolved,
+}
+
+impl validator::Validate for RunningMatch
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for RunningMatch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            RunningMatch::Matched => write!(f, "matched"),
+            RunningMatch::Unmatched => write!(f, "unmatched"),
+            RunningMatch::Unresolved => write!(f, "unresolved"),
+        }
+    }
+}
+
+impl std::str::FromStr for RunningMatch {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "matched" => std::result::Result::Ok(RunningMatch::Matched),
+            "unmatched" => std::result::Result::Ok(RunningMatch::Unmatched),
+            "unresolved" => std::result::Result::Ok(RunningMatch::Unresolved),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
 
 
 /// The session that a sign-in created.

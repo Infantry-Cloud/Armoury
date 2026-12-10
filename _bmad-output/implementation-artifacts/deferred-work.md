@@ -1210,6 +1210,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 3.2, Build review (2026-12-09)
 - Severity: medium
 - Detail: `agentgw.containers` keeps every row and the app login has no `DELETE` (the spec: running rows are never deleted, they get `ended_at`). Each pod start adds rows, so a CronJob that runs every minute adds about 1,440 ended rows a day for ever. The indexes are partial on open rows, so ended rows only grow the heap that the snapshot `UPDATE ... NOT EXISTS` scans. Settle: a retention rule for ended rows (for example month partitions by `ended_at`, as the `evidence` schema has), decided with the history that Story 3.5 needs.
+- Also (Story 3.5 Build, 2026-12-10): Software now reads ended rows for history: `ArtifactDeployment.last_deployed_at` and `ArtifactDetail.locations` with `ended_at` (AC 4, "its past running locations remain queryable with their end times"), and the list groups every running row, ended ones included, by digest on each page (`inventory/software/deployment.rs` `runtime`, a `ponytail:`). So a retention rule must keep, for each (digest, cluster, namespace, workload), at least its first sighting and its latest end, for example a summary row written before old ended rows are dropped. Not in the Story 3.5 ACs; the close stage re-owns it. Migration `0022` adds `containers_digest`, which indexes ended rows too, so ended rows now also grow that index; Software regroups all of them per read (DW-134).
 
 ## DW-127: The default agent address works in the control plane's own cluster only
 
@@ -1262,3 +1263,36 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 3.4, code review (2026-12-10)
 - Severity: low
 - Detail: `falls_back` treats every gRPC stream that fails within `HEALTHY` (60 s) alike, as the Selection decision says. So a status that the port sends over a working HTTP/2 stream (`UNAVAILABLE` at a shutdown, `INTERNAL` for a database error, `PERMISSION_DENIED`) also starts a long-poll session when the stream was younger than 60 s, for example after two control-plane restarts in a row. The session then stays until it fails (the `ponytail:` in `transport.rs`), and Settings → Connections shows "HTTPS long-poll" on a network that passes HTTP/2; the data is the same, at one new TLS connection for each quiet heartbeat. The opposite case: the channel's keep-alive is 60 s with hyper's 20 s timeout, so a stream that the network drops without a reset ends after about 80 s, above `HEALTHY`, and `auto` never tries long-poll there. The README says how to return to gRPC (restart the agent Pod). Settle: fall back only for a failed connect or a status that tonic built from a transport error (`status.source().is_some()`), make keep-alive plus timeout shorter than `HEALTHY`, and end a long-poll session after a period so that the next reconnect tries gRPC; `fallback_tests.rs` then needs a port that resets the stream.
+
+## DW-133: A running platform-manifest or mirror digest never matches the indexed digest
+
+- Status: open
+- Owner: `control-plane/src/inventory/registry/` (the enumeration that records an image's digest; the epic 3 decision report lists it)
+- Source: Story 3.5, Build (2026-12-10)
+- Severity: medium
+- Detail: Reconciliation matches a running row to an `image` artifact by digest equality only (the frozen match rule). Enumeration records only the digest that a tag resolves to, which for a multi-platform image is the index (manifest list) digest. The kubelet reports the digest of the image it pulled (`imageID`), which can be the per-platform manifest digest, or the digest under a mirror or pull-through cache; such a row reads `unmatched` and its artifact reads Not deployed, although the same image runs. Story 3.6 counts unmatched rows as a coverage gap, so the miss is visible, not silent. Settle: record the platform manifest digests of each index at enumeration (`inventory.artifacts` or a child table) and let the match rule accept them, with a served test that runs a platform digest of an indexed tag.
+
+
+## DW-134: Software groups every running row on each list and detail read, and no load test has running rows
+
+- Status: open
+- Owner: Story 3.6 (extends the install-to-posture run with the agent; the scale anchor is `perf/scale-anchor/`)
+- Source: Story 3.5, Build review (2026-12-10)
+- Severity: medium (unverified)
+- Detail: `inventory/software/deployment.rs` `runtime` groups every `agentgw.containers` row with a digest, ended rows included. `store::page` runs it twice per list request (the counts and the page), and `store::detail` selects from the same `listed` CTE, so one detail read groups them too. The `ponytail:` named the scale anchor as its trigger, but `perf/scale-anchor/driver.mjs` seeds no cluster, heartbeat or running row, so `runtime` stays empty there and the list p95 cannot show the cost. Also, `containers_digest` (migration `0022`) indexes ended rows, unlike the open-row indexes that DW-126 describes. Settle: measure `listArtifacts` and `getArtifact` p95 with a reporting cluster and a fleet-sized set of open and ended rows (seed them in the anchor or in the Story 3.6 run); if the p95 misses, compute the counts and the page in one statement, restrict the detail to its digest, or store a per-digest summary.
+
+## DW-135: AC 2's unmatched count for coverage reporting is Story 3.6's posture work
+
+- Status: open
+- Owner: Story 3.6 (`provenance.coverage` includes the unmatched and runtime counts)
+- Source: Story 3.5, Build review (2026-12-10)
+- Severity: medium
+- Detail: Story 3.5 AC 2 says an unmatched running digest is recorded "and counted for coverage reporting". Story 3.5 records each running row's match (`RunningContainer.match`, by the one rule `inventory::running_match`), and its frozen Never excludes posture coverage counts (Story 3.6). No query or API field counts unmatched or unresolved rows yet. Settle in Story 3.6: count them with `running_match` (open rows of clusters that are not revoked) into `provenance.coverage` and the gap row, with a served test.
+
+## DW-136: `check:workflows` fails on a host with a stray `shellcheck` shim
+
+- Status: open
+- Owner: `mise-tasks/check/workflows` (gate step; a pin change in `mise.toml` is Daniel's decision)
+- Source: Story 3.5, Build (2026-12-10)
+- Severity: medium
+- Detail: `actionlint` runs `shellcheck` when one is on `PATH`. On this workstation `~/.local/share/mise/shims/shellcheck` exists (a global install of `shellcheck` 0.12.0, outside this repository) but no version is set for this project, so the shim exits 1 and `mise run check` fails at `workflows` ("No version is set for shim: shellcheck"). `mise.toml` pins `actionlint` but not `shellcheck`, so the gate's result depends on what else is installed on the host. With `MISE_SHELLCHECK_VERSION=0.12.0` the step runs `shellcheck` and passes. Settle: pin `shellcheck` in `mise.toml` (then CI runs it too), or run `actionlint` with `-shellcheck=` so it never uses an unpinned tool.

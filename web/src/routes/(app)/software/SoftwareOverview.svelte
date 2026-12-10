@@ -4,6 +4,7 @@
 	import Sparkline from '$lib/design/Sparkline.svelte';
 	import { number } from '$lib/messages/home';
 	import { software } from '$lib/messages/software';
+	import { lastDeployedWords, runningPaths } from '$lib/software/deployment';
 	import {
 		issuesGap,
 		type ArtifactDetail,
@@ -19,6 +20,7 @@
 		issues,
 		latest,
 		now,
+		reported = false,
 		check
 	}: {
 		detail: ArtifactDetail;
@@ -26,18 +28,23 @@
 		issues?: FindingList;
 		latest?: AuditEntry[];
 		now: number;
+		/** Any cluster agent has reported: without `deployment` the software cannot run. */
+		reported?: boolean;
 		check?: CreateMutationResult<void, Error, string>;
 	} = $props();
 
 	const gap = $derived(issuesGap(detail, now));
 	const trend = $derived(detail.issues_trend.map((point) => point.open));
 	const packages = $derived(detail.packages);
+	const paths = $derived(runningPaths(detail.locations));
 	const cell = 'px-detail-cell-x py-detail-cell-y';
 	const heading = 'text-17 font-semibold text-text';
 </script>
 
 <div class="grid border-b border-rule lg:grid-cols-[3fr_2fr]">
-	<div class="{cell} border-rule lg:border-r"><SoftwareInfo {detail} {now} {check} /></div>
+	<div class="{cell} border-rule lg:border-r">
+		<SoftwareInfo {detail} {now} {reported} {check} />
+	</div>
 	<div class="flex flex-col">
 		<section aria-labelledby="software-packages" class="{cell} border-b border-rule" data-packages>
 			<h3 id="software-packages" class={heading}>{software.packagesTab}</h3>
@@ -56,7 +63,20 @@
 		</section>
 		<section aria-labelledby="software-where" class={cell} data-where-it-runs>
 			<h3 id="software-where" class={heading}>{software.whereItRuns}</h3>
-			<p class="mt-2 text-14 text-text-2">{software.noAgent}</p>
+			{#if paths.length > 0}
+				<ul class="mt-2 flex flex-col gap-1 text-15 break-words text-text">
+					{#each paths as path, at (at)}
+						<li>{path}</li>
+					{/each}
+				</ul>
+			{:else if detail.deployment}
+				<p class="mt-2 text-14 text-text-2">{software.notSeenRunning}</p>
+				<p class="mt-1 text-14 text-text-3">{lastDeployedWords(detail.deployment, now)}</p>
+			{:else if reported && detail.type !== 'image'}
+				<p class="mt-2 text-14 text-text-2">{software.notSeenRunning}</p>
+			{:else}
+				<p class="mt-2 text-14 text-text-2">{software.noAgent}</p>
+			{/if}
 		</section>
 	</div>
 </div>

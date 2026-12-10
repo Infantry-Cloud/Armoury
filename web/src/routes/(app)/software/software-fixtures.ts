@@ -141,10 +141,11 @@ export const FAILING: Connection = {
 	created_at: '2026-12-01T09:00:00Z'
 };
 
-/** Seeds the Software queries: the list, the first row's detail, issues and trail, and the connections; `parts` holds a tab's first page by its key part. */
+/** Seeds the Software queries: the list (`LIST` unless given), the first row's detail, issues and trail, and the connections; `parts` holds a tab's first page by its key part. */
 export function seed(
 	client: QueryClient,
 	more: {
+		list?: ArtifactList;
 		detail?: ArtifactDetail;
 		connections?: Connection[];
 		posture?: Posture;
@@ -153,7 +154,7 @@ export function seed(
 ): QueryClient {
 	const detail = more.detail ?? DETAIL;
 	client.setQueryData(postureKey, more.posture ?? answer({ in_scope: 4, sbomd: 3, scanned: 3 }));
-	client.setQueryData(artifactsKey(), LIST);
+	client.setQueryData(artifactsKey(), more.list ?? LIST);
 	client.setQueryData(artifactKey(detail.id), detail);
 	client.setQueryData(artifactPartKey(detail.id, 'first-issues'), ISSUES);
 	client.setQueryData(artifactPartKey(detail.id, 'latest'), TRAIL);

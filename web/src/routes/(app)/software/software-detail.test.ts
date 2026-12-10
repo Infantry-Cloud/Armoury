@@ -1,9 +1,9 @@
-// Story 2.11 (AC 1, AC 2): the Software detail by type and source, Last checked, the mono fingerprint, no freshness strip, and the Issues, Packages and Audit trail tabs with rows.
+// Stories 2.11 (AC 1, AC 2) and 3.5 (AC 3): the Software detail, where it runs, by type and source, Last checked, the mono fingerprint, no freshness strip, and the Issues, Packages and Audit trail tabs with rows.
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { text } from '$lib/design/rendered';
 import type { AuditEntryList, FindingList, PackageList } from '$lib/software/software';
 import { AS_OF, answer, auditor, section } from '../home-fixtures';
-import { DETAIL, GHCR, ISSUES, TRAIL, softwareView } from './software-fixtures';
+import { DETAIL, GHCR, ISSUES, LIST, TRAIL, softwareView } from './software-fixtures';
 
 // Ages count from when the detail was read, so the clock stands at the fixtures' noon.
 beforeAll(() => {
@@ -156,5 +156,68 @@ describe('the tabs with rows', () => {
 				'Packages read armoury · 3 h ago'
 		);
 		expect(tab.pager).toBe('1–3 of 3 · page 1 of 1');
+	});
+});
+
+describe('where it runs (Story 3.5)', () => {
+	const where = (html: string) => text(section(html, 'data-where-it-runs').split('</section>')[0]);
+	const location = (cluster: string, copies: number, ended?: string) => ({
+		cluster_id: GHCR,
+		cluster,
+		namespace: 'payments',
+		workload_kind: 'Deployment',
+		workload_name: 'payments-api',
+		copies,
+		first_seen_at: '2026-11-01T00:00:00Z',
+		last_seen_at: ended ?? AS_OF,
+		ended_at: ended
+	});
+	const reported = { list: { ...LIST, deployment: { deployed: 1, not_deployed: 3 } } };
+
+	test('where it runs lists each location as a path', () => {
+		const running = {
+			...DETAIL,
+			deployment: { copies: 5, clusters: 2, cluster: 'dev' },
+			locations: [
+				location('prod-eu-west', 4),
+				location('dev', 1),
+				location('old', 0, '2026-11-25T12:00:00Z')
+			]
+		};
+		const body = softwareView(auditor, { ...reported, detail: running });
+		expect(where(body)).toBe(
+			'Where it runs prod-eu-west/payments/payments-api · 4 copies dev/payments/payments-api'
+		);
+		expect(text(info(body))).toContain('Runs in 2 clusters Copies 5 Built');
+		const one = { ...running, deployment: { copies: 4, clusters: 1, cluster: 'prod-eu-west' } };
+		expect(text(info(softwareView(auditor, { detail: one })))).toContain(
+			'Runs in prod-eu-west Copies 4 Built'
+		);
+	});
+
+	test('software that runs nowhere says so, with when it last ran', () => {
+		const stopped = {
+			...DETAIL,
+			deployment: { copies: 0, clusters: 0, last_deployed_at: '2026-11-25T12:00:00Z' },
+			locations: [location('old', 0, '2026-11-25T12:00:00Z')]
+		};
+		const body = softwareView(auditor, { ...reported, detail: stopped });
+		expect(where(body)).toBe(
+			'Where it runs Not seen running in any connected cluster. Last deployed 12 days ago'
+		);
+		expect(text(info(body))).toContain('Runs in Not deployed Copies 0 Built');
+		const never = { ...stopped, deployment: { copies: 0, clusters: 0 }, locations: [] };
+		expect(where(softwareView(auditor, { ...reported, detail: never }))).toMatch(/Never deployed$/);
+		// A package cannot run: once an agent reports it is not deployed, never "no agent".
+		const pkg = { ...DETAIL, type: 'package' as const };
+		const forPackage = softwareView(auditor, { ...reported, detail: pkg });
+		expect(where(forPackage)).toBe('Where it runs Not seen running in any connected cluster.');
+		expect(text(info(forPackage))).toContain('Runs in Not deployed Copies 0 Built');
+		// An image's detail read before the first report has no `deployment`: it stays unknown.
+		const cached = softwareView(auditor, { ...reported, detail: DETAIL });
+		expect(where(cached)).toBe(
+			'Where it runs No cluster agent connected — where it runs is unknown'
+		);
+		expect(text(info(cached))).toContain('Runs in Unknown Copies Unknown Built');
 	});
 });

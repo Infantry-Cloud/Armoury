@@ -198,6 +198,15 @@ pub async fn consume(
 
 /// Marks `cluster` enrolled under a new generation, which ends every earlier certificate.
 pub async fn enrolled(sql: &mut PgConnection, cluster: Uuid) -> Result<i64, Error> {
+    // The rows left open at a revocation ended then; without this they would run again until a snapshot.
+    sqlx::query(
+        "UPDATE agentgw.containers k SET ended_at = GREATEST(cl.revoked_at, k.first_seen_at) \
+         FROM agentgw.clusters cl WHERE cl.id = k.cluster_id AND k.cluster_id = $1 \
+         AND k.ended_at IS NULL AND cl.revoked_at IS NOT NULL",
+    )
+    .bind(cluster)
+    .execute(&mut *sql)
+    .await?;
     Ok(sqlx::query_scalar(
         "UPDATE agentgw.clusters SET state = 'enrolled', revoked_at = NULL, \
          generation = generation + 1 WHERE id = $1 RETURNING generation",

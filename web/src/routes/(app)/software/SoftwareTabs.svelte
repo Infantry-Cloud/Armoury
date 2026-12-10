@@ -26,11 +26,14 @@
 		detail,
 		tab,
 		now,
+		reported = false,
 		check
 	}: {
 		detail: ArtifactDetail;
 		tab: Tab;
 		now: number;
+		/** Any cluster agent has reported (Story 3.5). */
+		reported?: boolean;
 		check?: CreateMutationResult<void, Error, string>;
 	} = $props();
 
@@ -121,7 +124,14 @@
 		{/each}
 	</nav>
 	{#if tab === 'overview'}
-		<SoftwareOverview {detail} issues={issues.data} latest={trail.data?.items} {now} {check} />
+		<SoftwareOverview
+			{detail}
+			issues={issues.data}
+			latest={trail.data?.items}
+			{now}
+			{reported}
+			{check}
+		/>
 	{:else if tab === 'issues'}
 		<Loaded query={issues}>
 			{#snippet skeleton()}{@render rowsSkeleton()}{/snippet}

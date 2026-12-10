@@ -63,4 +63,6 @@ mod scan_feeds;
 mod sessions;
 mod software;
 mod software_check;
+mod software_deployment;
+mod software_deployment_history;
 mod val_3_age;

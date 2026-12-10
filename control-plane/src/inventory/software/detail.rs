@@ -1,12 +1,15 @@
 //! The detail answer of one artifact: the list fields, its fingerprint and packages, its failure
-//! with the retry, its own issue trend and its provenance (sources, coverage, freshness, caveats).
+//! with the retry, its own issue trend, its provenance (sources, coverage, freshness, caveats) and
+//! where it runs.
 
 use std::time::Duration;
 
 use armoury_httpapi::models::{self, ArtifactState};
 
 use super::{
-    at, posture_error,
+    at,
+    deployment::Location,
+    posture_error,
     row::{item, state},
     store::{Detail, Job, SBOM_JOB, SCAN_JOB},
 };
@@ -21,12 +24,15 @@ pub struct Facts<'a> {
     pub current_db: Option<&'a str>,
     pub air_gapped: bool,
     pub reenumerate: Duration,
+    /// Any cluster agent has reported, so the answer says where it runs.
+    pub reported: bool,
 }
 
 pub fn answer(
     found: Detail,
     jobs: &[&Job],
     trend: &[trend::Point],
+    locations: Option<Vec<Location>>,
     facts: &Facts<'_>,
 ) -> Result<models::ArtifactDetail, Error> {
     let db_present = facts.current_db.is_some();
@@ -61,7 +67,10 @@ pub fn answer(
     let last_checked_at = at(found
         .evaluated_us
         .filter(|_| state == ArtifactState::Checked))?;
-    let listed = item(found.row, jobs, db_present)?;
+    let listed = item(found.row, jobs, db_present, facts.reported)?;
+    let locations = locations
+        .map(|rows| rows.into_iter().map(Location::shown).collect())
+        .transpose()?;
     let mut detail = models::ArtifactDetail::new(
         listed.id,
         listed.name,
@@ -81,6 +90,8 @@ pub fn answer(
     detail.built_at = built_at;
     detail.last_checked_at = last_checked_at;
     detail.failure = failure;
+    detail.locations = locations.filter(|_| listed.deployment.is_some());
+    detail.deployment = listed.deployment;
     Ok(detail)
 }
 

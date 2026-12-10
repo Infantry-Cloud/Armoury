@@ -2,7 +2,8 @@
 title: 'Story 3.5: Shipped-vs-running reconciliation'
 type: 'feature'
 created: '2026-12-10'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: 'f7a2fa5f561f6d6cee5c7f6df46a409ba1ac5fc2'
 route: 'dispatch'
 risk: 'normal'
 review_loop_iteration: 0
@@ -68,13 +69,13 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `control-plane/migrations/0022_reconciliation_indexes.sql` -- the two digest indexes -- AC 1, AC 4
-- [ ] T2 `api/openapi.yaml` + `mise run gen:api` -- the schemas of the Decisions -- AC 1 to AC 4
-- [ ] T3 `control-plane/src/inventory/software/{deployment.rs,store.rs,mod.rs,row.rs,detail.rs}` -- the match predicate, runtime aggregates, order and cursor, locations, counts -- AC 1, AC 3, AC 4
-- [ ] T4 `control-plane/src/agentgw/running/page.rs` -- `match` on each running container -- AC 2
-- [ ] T5 `web/src/lib/messages/software.ts`, `lib/software/software.ts`, `routes/(app)/software/{+page.svelte,SoftwareList.svelte,SoftwareOverview.svelte,SoftwareInfo.svelte}` -- summary, groups and hint, line 2, Where it runs, Runs in and Copies -- AC 3
-- [ ] T6 the tests of the AC-to-test table, with the code
-- [ ] T7 `_bmad-output/planning-artifacts/architecture.md` (reconciliation storage), `AGENTS.md` (inventory/software line), `deferred-work.md` -- documents and ledger
+- [x] T1 `control-plane/migrations/0022_reconciliation_indexes.sql` -- the two digest indexes -- AC 1, AC 4
+- [x] T2 `api/openapi.yaml` + `mise run gen:api` -- the schemas of the Decisions -- AC 1 to AC 4
+- [x] T3 `control-plane/src/inventory/software/{deployment.rs,store.rs,mod.rs,row.rs,detail.rs}` -- the match predicate, runtime aggregates, order and cursor, locations, counts -- AC 1, AC 3, AC 4
+- [x] T4 `control-plane/src/agentgw/running/page.rs` -- `match` on each running container -- AC 2
+- [x] T5 `web/src/lib/messages/software.ts`, `lib/software/software.ts`, `routes/(app)/software/{+page.svelte,SoftwareList.svelte,SoftwareOverview.svelte,SoftwareInfo.svelte}` -- summary, groups and hint, line 2, Where it runs, Runs in and Copies -- AC 3
+- [x] T6 the tests of the AC-to-test table, with the code
+- [x] T7 `_bmad-output/planning-artifacts/architecture.md` (reconciliation storage), `AGENTS.md` (inventory/software line), `deferred-work.md` -- documents and ledger
 
 **Deferred work this story owns or touches:** DW-126 (medium, owner 3.5: retention of ended rows; not in these ACs, and AC 4 needs past locations, so Build records that history need in its Detail and the close re-owns it). Build records a new entry for running platform-manifest or mirror digests that cannot match an index digest (inventory stores only the tag's digest).
 
@@ -101,10 +102,10 @@ context:
 
 | AC | Planned test (`path::name`) | Level | Result |
 |----|------------------------------|-------|--------|
-| 1 | `control-plane/tests/software_deployment.rs::{a_running_digest_links_its_artifacts_and_their_locations, a_tag_never_links_another_digest, before_any_agent_reports_software_has_no_deployment}` | served | |
-| 2 | `software_deployment.rs::each_running_container_says_whether_it_matched` (unmatched with image and location, unresolved, removed artifact) | served | |
-| 3 | `software_deployment.rs::the_list_puts_deployed_first_with_fleet_counts_across_pages`; `web/src/routes/(app)/software/software.test.ts::{the list splits into Deployed and Not deployed with the summary, the Not deployed hint shows on focus}`; `software-detail.test.ts::where it runs lists each location as a path`; `lib/software/software.test.ts::deployment words` | served + component + unit | |
-| 4 | `software_deployment.rs::{a_stopped_artifact_keeps_its_past_locations_with_end_times, a_revoked_cluster_ends_its_copies_at_revocation}` | served | |
+| 1 | `control-plane/tests/software_deployment.rs::{a_running_digest_links_its_artifacts_and_their_locations, a_tag_never_links_another_digest, before_any_agent_reports_software_has_no_deployment}`; review: `software_deployment_history.rs::a_running_location_before_its_first_heartbeat_was_last_seen_at_its_newest_copy` | served | Pass: `check:test-db` 193/193 (Build); after the review patches 195/195, the links test now also ages one cluster's heartbeat (2 h, still counted) and reads `matched` for the shared digest. Dev: a `ghcr.io/stefanprodan/podinfo:6.9.4` Pod matched the enumerated `6.9.4` image by the kubelet's digest. |
+| 2 | `software_deployment.rs::each_running_container_says_whether_it_matched` (unmatched with image and location, unresolved, removed artifact; review: an image whose connection was deleted) | served | Pass (195/195). The count for coverage reporting is Story 3.6 (DW-135). Dev: the agent, control plane, SeaweedFS and Postgres rows read `unmatched`, the podinfo Pod `matched`. |
+| 3 | `software_deployment.rs::the_list_puts_deployed_first_with_fleet_counts_across_pages` (review: an OCI artifact with a running digest stays Not deployed); `web/src/routes/(app)/software/software-deployment.test.ts::{the list splits into Deployed and Not deployed with the summary, the Not deployed hint shows on focus, a page of not deployed software only has one heading and no rule above it, with no software yet, the summary says so and the list has no heading}`; `software-detail.test.ts::{where it runs lists each location as a path, software that runs nowhere says so, with when it last ran}`; `lib/software/software.test.ts::deployment words: line 2, the groups, Runs in and Where it runs`; review: `web/e2e/software.spec.ts::once an agent reports, the Not deployed hint shows on focus and on hover (Story 3.5)` | served + component + unit + e2e (stubbed) | Pass: `check:web` 552/552; `software.spec.ts` 7/7 against the dev deployment, and the new e2e case fails when `Tooltip.Content` is removed. |
+| 4 | `software_deployment_history.rs::{a_stopped_artifact_keeps_its_past_locations_with_end_times, a_revoked_cluster_ends_its_copies_at_revocation}`; review: `a_revocation_still_ends_the_copies_after_the_cluster_enrols_again` | served | Pass (195/195). Dev: after the podinfo Pod was deleted, its location kept `ended_at` and the list read "Last deployed". |
 
 ## Design Notes
 
@@ -130,6 +131,13 @@ runtime AS (SELECT k.digest, count(*) FILTER (WHERE k.ended_at IS NULL AND cl.re
 
 ## Implementation Notes
 
+- The match rule has one home: `inventory/software/deployment.rs` `links` (an `image` in posture's scope with the digest) and `running_match` (`matched`, `unmatched`, `unresolved`), re-exported as `inventory::running_match` for `agentgw/running/page.rs`. The `runtime` CTE is empty until any heartbeat exists, so the list is not split and sorts as before; `reported` gates every API field.
+- Deployed: `copies > 0` (open rows in clusters that are not revoked). Packages and OCI content never join `runtime`, so they sort into Not deployed and keep their host on line 2. The cursor carries `deployed` (an old cursor without it is refused as 400).
+- Locations: while a location has copies, `last_seen_at` is the cluster's last heartbeat, else its newest copy's first sighting (the frozen rule; review R2 reverted a `GREATEST` variant). Running locations sort by name, past ones by latest end, 100 at most.
+- Re-enrolment (review R1): `agentgw/store.rs` `enrolled` first ends the rows that a revoked cluster left open at `GREATEST(revoked_at, first_seen_at)`, so the history keeps the revocation as their end.
+- Web (review R10): with agents reporting, a detail without `deployment` reads "Not deployed" only for a non-image; an image keeps "Unknown" and "No cluster agent connected" (its answer is from before the first report).
+- Web: `lib/software/deployment.ts` holds the words of line 2, the groups, Runs in and Where it runs (`software.ts` would pass 300 lines). The Not deployed hint is the shadcn Tooltip (bits-ui opens it on focus and hover); SSR tests can only assert the focusable trigger, so the dev check below confirmed the focus behaviour in a browser. A package's detail after any agent has reported says "Not seen running in any connected cluster." and Runs in "Not deployed" (the list's `deployment` counts tell the detail that an agent reported), not "No cluster agent connected".
+
 ## Spec Change Log
 
 - 2026-12-10 -- Plan (unattended run, BMAD loop stage `build`, planning change `krsxsokw` `docs(story-3.5): plan shipped-vs-running reconciliation`). The Epic 3 context was compiled again (`architecture.md` was newer than it); the jj snapshot put the new `epic-3-context.md` into the Story 3.4 closure change `unsvlpnu`, because it was written before this planning change started.
@@ -138,5 +146,44 @@ runtime AS (SELECT k.digest, count(*) FILTER (WHERE k.ended_at IS NULL AND cl.re
 - 2026-12-10 -- Spec size about 3,000 tokens (12,200 characters): inside the 4,000-token target, no split.
 - 2026-12-10 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"). Status `ready-for-dev`.
 - 2026-12-10 -- Sprint status `ready-for-dev`. Linear: drift gate `plan --check` exit 0; INF-48 moved to In Progress. The 7 task issues are not published: `save_issue` answered HTTP 400 (the free issue limit of the workspace), so they are `pending` in the manifest and Reconcile tries again.
+- 2026-12-10 -- Build: T1 to T7 done. A served test caught a real defect: `running_match("digest")` inside `EXISTS (SELECT 1 FROM inventory.artifacts m ...)` resolved the bare `digest` to `m.digest`, so every digested row read `matched`; `page.rs` now passes `agentgw.containers.digest`, and the helper has a NOTE. Change within the plan: the web tests of the list groups live in `software-deployment.test.ts` and the words in `lib/software/deployment.ts`, both split to stay under 300 lines; the AC-to-test table names them.
+- 2026-12-10 -- Build: `last_seen_at` of a running location is the later of the cluster's heartbeat and its newest open sighting (Implementation Notes), so it never precedes `first_seen_at` of a copy seen after the last heartbeat; within the Decisions' "else its latest first_seen_at".
+- 2026-12-10 -- Build checks: `mise run check:test-db` 193/193 pass (7 new); `check:pins`, `lob`, `secrets`, `rust`, `test-rust` (305/305), `web` (551/551), `chart`, `api` pass. `check:workflows` passes with `MISE_SHELLCHECK_VERSION=0.12.0`: on this host the `shellcheck` shim has no version (`mise.toml` pins `actionlint` only), an environment gap unrelated to the story.
+- 2026-12-10 -- Dev (`mise run dev:migrate`; `_sqlx_migrations` at 22, `containers_digest` and `artifacts_digest` present; `/readyz` 200): cluster `build-check-3-3` reports. One owner-login row (`inventory.artifacts` `01a26000-0000-7000-8000-00000000d3e5`, image `apache/age` with the running `armoury-postgres-age` digest, under the npm connection) was added and stays for the next stages. `GET /api/v1/artifacts`: `deployment {deployed 1, not_deployed 473}`, the image first with `{copies 2, clusters 1, cluster build-check-3-3}`; its detail lists 2 running locations then past ones with `ended_at` (including the revoked `review-check-3-2` ended at its revocation); `GET /api/v1/clusters/{id}/containers` shows `matched` for the two `apache/age` rows and `unmatched` for the agent, control plane and SeaweedFS. Software in Chromium: summary "474 pieces of software. 1 deployed, 473 not deployed.", headings "Deployed 1" and "Not deployed 473", line 2 "build-check-3-3 · 2 copies", Where it runs as two paths, Runs in "build-check-3-3", Copies 2, and focus on the Not deployed heading opens "Not seen running in any connected cluster.".
+- 2026-12-10 -- Deferred work: DW-126 records the history that Software now reads (Also line; the close re-owns it); DW-133 is new (a running platform-manifest or mirror digest never matches the indexed digest).
+- 2026-12-10 -- Review pass 1 (four layers on `anthropic/claude-fable-5-2`): 21 findings, triage in the Review Triage Log. Patched (applied by Build, as the implementation subagent cannot be continued): R1, R2, R3, R5, R6, R7, R10, R15, R16 (comments and `MICROS`), R20, R21. Deferred: R13 (DW-134, Story 3.6), R19 (DW-135, Story 3.6). Rejected: R4, R8, R9, R11, R12, R14, R16 (`links` part), R17, R18. No intent gap or spec defect: no loopback.
+- 2026-12-10 -- Correction to the Build line on `last_seen_at`: the `GREATEST` variant was outside the frozen rule (review R2); the code now follows it, and `api/openapi.yaml` says "before the first one, its newest copy's first sighting".
+- 2026-12-10 -- Test split: the history tests moved to `control-plane/tests/software_deployment_history.rs` (declared in `tests/database.rs`), so `software_deployment.rs` stays under 300 lines.
+- 2026-12-10 -- After the review patches: `check:test-db` 195/195; `check:web` 552/552; `cargo clippy -p armoury --tests` clean; `web/e2e/software.spec.ts` 7/7 against the dev deployment, and its new case fails with the hint's `Tooltip.Content` removed (then restored).
+- 2026-12-10 -- Dev after the review patches (the dev binary built at 11:16 UTC, after the 11:15 edits; `/readyz` 200): the owner-login artifact of the Build check had left scope (re-enumeration of its npm connection set `removed_at`), and the Postgres row then read `unmatched`: the scope rule live. A real match instead: Pod `s35-podinfo` (`ghcr.io/stefanprodan/podinfo:6.9.4`, created and then deleted by name in `danielboothcloud`) reported digest `sha256:b1e97402…`, which equals the enumerated `stefanprodan/podinfo 6.9.4` image: the list read `deployment {deployed 1, not_deployed 472}` with that image first (`copies 1, clusters 1, cluster build-check-3-3`), its detail one running location (`Pod/s35-podinfo`), and the containers API `matched`. After the delete: `copies 0`, `last_deployed_at` and the location's `ended_at` 11:36:56 UTC, counts back to 0 / 473.
+- 2026-12-10 -- `mise run check` on the final patch: first run failed at `workflows` because the host's `shellcheck` shim has no version (an environment gap outside the story; DW-136); with `MISE_SHELLCHECK_VERSION=0.12.0` (so `shellcheck` runs, nothing skipped) every step passed: pins, workflows, lob (warnings only: `web/e2e/software.spec.ts` 313 lines, `tests/blackbox/mod.rs` 464, DW-80), secrets, rust, test-rust 305/305, web 552/552, chart, api. Exit 0.
+- 2026-12-10 -- Build done: spec `done`, sprint status `review`. Next: the loop's close stage (`mise run e2e`, push `develop`, `ci-gate`).
+- 2026-12-10 -- Linear: INF-48 moved to In Review with its activity note (marker `...:story:3:3.5:in-review:a9af13701e20`); the 7 task issues stay `pending` (free issue limit).
 
 ## Review Triage Log
+
+Review pass 1 (2026-12-10; Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor on `anthropic/claude-fable-5-2`; diff `f7a2fa5f..@`).
+
+| # | Layer | Finding | Verdict | Evidence | Route |
+|---|-------|---------|---------|----------|-------|
+| R1 | blind, edge | Re-enrolment clears `revoked_at`, so rows left open at a revocation count as copies again and later end at the re-enrol time | medium | `agentgw/store.rs` `enrolled` set `revoked_at = NULL`; `deployment.rs` `COPY`/`END` read `cl.revoked_at` | patch: `enrolled` ends the open rows at `GREATEST(revoked_at, first_seen_at)` first; served test |
+| R2 | blind, auditor, gap | `last_seen_at` of a running location used `GREATEST(heartbeat, newest first sighting)`, not the frozen rule; neither branch tested | medium | `deployment.rs` `locations`; frozen Always says the heartbeat, else the latest `first_seen_at` | patch: `coalesce(heartbeat, newest copy's first sighting)`; OpenAPI text; served test without a heartbeat |
+| R3 | blind | `listArtifacts` still says "by name, version and ID" and does not name the old-cursor 400 | low | `api/openapi.yaml` operation 200 and 400 text | patch: operation text + `gen:api` |
+| R4 | blind, edge | An old cursor without `deployed` is refused (400) and untested | low | `store.rs` `After` requires `deployed`; met only by a client paging across the upgrade; a `serde(default)` would silently restart in the wrong group | reject: rare, and the 400 is the documented answer (R3) |
+| R5 | blind, gap, auditor | "Images only" has no served test | medium | all served artifacts were images; dropping `artifact_type = 'image'` failed nothing | patch: OCI artifact with a running digest in the paging test (no `deployment`, Not deployed, row `unmatched`) |
+| R6 | gap | `match` for an image whose connection was deleted is unpinned | medium | `links` `connection_id IS NOT NULL`; `0009` `ON DELETE SET NULL` | patch: orphaned row in the match test |
+| R7 | blind, auditor | Stale and disconnected clusters still count: no test | low | every test heartbeat was `now()` | patch: DEV heartbeat 2 h old in the links test, same counts |
+| R8 | blind, edge | The 100-location cap is silent; no history beyond it | low | frozen Decision "at most 100"; one digest in more than 100 workloads is rare | reject: the frozen ponytail; the fix adds API surface |
+| R9 | blind | Where it runs drops the workload kind: two kinds with one name show one path twice | low | `deployment.ts` `runningPaths`; frozen path is `cluster/namespace/workload` | reject: rare, and the path form is frozen |
+| R10 | blind | A detail cached before the first report reads an image as Not deployed | low | `+page.svelte` `reported` from the list; `SoftwareInfo`/`SoftwareOverview` fallback | patch: the fallback applies only to a non-image; component test |
+| R11 | edge | A package's detail before the list loads reads "No cluster agent connected" | low | transient: the Software surface loads the list with the detail | reject: transient; fix adds API surface |
+| R12 | blind | `reported` stays true after every cluster is revoked | false | the frozen rule: runtime shows after any agent has reported; "Not seen running in any connected cluster" stays true with none connected | reject |
+| R13 | blind, gap | Runtime grouping runs twice per list and once per detail; the scale anchor seeds no running rows, so the `ponytail:` trigger cannot fire; DW-126 index text outdated | maybe-false (medium) | cost unmeasured; `perf/scale-anchor/driver.mjs` has no agentgw rows | defer: DW-134 (Story 3.6); `ponytail:` and architecture point to it; DW-126 Also line |
+| R14 | blind | Dev check used a fabricated owner-login artifact row and left it | low | Change Log names the row; dev-only data, recorded for the close stage | reject: dev namespace only; the close stage may remove it |
+| R15 | blind, gap, auditor | "The Not deployed hint shows on focus" never observes the hint | medium | SSR test asserts only the trigger and the catalogue constant | patch: stubbed Playwright case in `web/e2e/software.spec.ts` (focus, Escape, hover, axe) |
+| R16 | blind | Comment length rules; `MICROS` third copy; `links` third copy of the scope predicate | low | `runtime()` doc 4 lines, `page.rs` header 3 lines; `MICROS` in three files | patch: comments to 2 lines, `MICROS` from `store.rs`; reject the `links` part (`SCOPE` is a CTE of another shape) |
+| R17 | blind | Spec `in-review` while sprint status is `in-progress` | low | step 5 sets the sprint status | reject: step 5 syncs it |
+| R18 | edge | Keyset order changes when `deployed` flips between page requests | low | any keyset over changing data; rows may repeat or skip once | reject: rare; no stable key without a snapshot cursor |
+| R19 | edge, auditor | AC 2's "counted for coverage reporting" has no count | medium | frozen Never excludes posture coverage counts (Story 3.6) | defer: DW-135 (Story 3.6) |
+| R20 | gap | Empty Software summary after a report is untested | low | `+page.svelte` `page.total > 0` | patch: component test |
+| R21 | auditor | Two-repositories matrix row never reads `match` | low | links test asserted only deployment | patch: all PROD rows `matched` |

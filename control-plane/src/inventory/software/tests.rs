@@ -24,6 +24,7 @@ fn job(kind: &str, state: &str) -> Job {
 #[test]
 fn a_cursor_reads_back_and_anything_else_is_refused() {
     let after = After {
+        deployed: true,
         name: "payments-api".to_owned(),
         version: "3.4.1".to_owned(),
         id: Uuid::now_v7(),

@@ -6,6 +6,7 @@ import { ApiError, apiError } from '$lib/envelope';
 import { dayWords } from '$lib/messages/issues';
 import { ageWords, shortDuration } from '$lib/messages/home';
 import { STATE_WORDS, STEP_WORDS, entries, software } from '$lib/messages/software';
+import { deploymentWords } from './deployment';
 
 type Schemas = components['schemas'];
 export type Artifact = Schemas['Artifact'];
@@ -160,10 +161,15 @@ export const clock = (at: string, timeZone?: string): string =>
 		new Date(at)
 	);
 
-/** Line 2 of a row: its step, else the amber "As of" of a failing connection, else the source host. */
+/** Line 2 of a row: its step, else the amber "As of" of a failing connection, else where it runs, else the source host. */
 export type SecondLine = { text: string; asOf: boolean };
 
-export function secondLine(row: Artifact, failing: Connection[], timeZone?: string): SecondLine {
+export function secondLine(
+	row: Artifact,
+	failing: Connection[],
+	timeZone?: string,
+	now: number = Date.now()
+): SecondLine {
 	if (row.step) return { text: STEP_WORDS[row.step], asOf: false };
 	const down = failing.find((connection) => connection.id === row.source.connection_id);
 	if (down) {
@@ -175,6 +181,7 @@ export function secondLine(row: Artifact, failing: Connection[], timeZone?: stri
 			asOf: true
 		};
 	}
+	if (row.deployment) return { text: deploymentWords(row.deployment, now), asOf: false };
 	return { text: row.source.host, asOf: false };
 }
 

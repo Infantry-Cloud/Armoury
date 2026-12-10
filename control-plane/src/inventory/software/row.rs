@@ -1,10 +1,13 @@
 //! One list row in contract words: its state as posture decides it, its step from the open jobs,
-//! its source host and its issue count.
+//! its source host, its issue count and where it runs.
 
 use armoury_httpapi::models::{self, ArtifactState, ArtifactStep};
 use uuid::Uuid;
 
-use super::store::{Job, Row, SBOM_JOB, SCAN_JOB};
+use super::{
+    deployment::deployment,
+    store::{Job, Row, SBOM_JOB, SCAN_JOB},
+};
 use crate::{inventory::Error, posture::gap_state};
 
 pub fn jobs_of(jobs: &[Job], id: Uuid) -> Vec<&Job> {
@@ -59,8 +62,14 @@ pub fn host(url: &str) -> String {
         .unwrap_or_else(|| url.to_owned())
 }
 
-pub fn item(row: Row, jobs: &[&Job], db_present: bool) -> Result<models::Artifact, Error> {
+pub fn item(
+    row: Row,
+    jobs: &[&Job],
+    db_present: bool,
+    reported: bool,
+) -> Result<models::Artifact, Error> {
     let state = state(&row, db_present)?;
+    let deployment = deployment(&row, reported)?;
     let kind = row.kind.parse().map_err(|value| Error::UnknownValue {
         field: "kind",
         value,
@@ -78,5 +87,6 @@ pub fn item(row: Row, jobs: &[&Job], db_present: bool) -> Result<models::Artifac
     item.step = step(jobs, state == ArtifactState::Checked);
     item.issues = (state == ArtifactState::Checked).then_some(row.issues);
     item.package_count = row.package_count.map(i64::from);
+    item.deployment = deployment;
     Ok(item)
 }

@@ -126,9 +126,16 @@
 		]);
 	});
 
-	const summary = $derived(
-		artifacts.data ? software.summary(artifacts.data.page.total) : undefined
-	);
+	// The counts are fleet-wide, so every page reads the same summary.
+	const summary = $derived.by(() => {
+		if (!artifacts.data) return undefined;
+		const { page, deployment } = artifacts.data;
+		return deployment && page.total > 0
+			? software.summaryDeployed(page.total, deployment.deployed, deployment.not_deployed)
+			: software.summary(page.total);
+	});
+	// Any cluster agent has reported: software that cannot run reads Not deployed, not unknown.
+	const reported = $derived(artifacts.data?.deployment !== undefined);
 	// Ages in the detail count from when it was read.
 	const now = $derived(detail.dataUpdatedAt || Date.now());
 	const addClass = $derived(
@@ -175,7 +182,12 @@
 				</div>
 			{/snippet}
 			{#snippet children(loaded)}
-				<SoftwareList rows={loaded.items} selectedId={selected} {failing} />
+				<SoftwareList
+					rows={loaded.items}
+					selectedId={selected}
+					{failing}
+					deployment={loaded.deployment}
+				/>
 				<Pager
 					total={loaded.page.total}
 					shown={loaded.items.length}
@@ -199,7 +211,13 @@
 		{/if}
 	{/snippet}
 	{#if shown}
-		<SoftwareTabs detail={shown} tab={data.tab} {now} check={analyst ? check : undefined} />
+		<SoftwareTabs
+			detail={shown}
+			tab={data.tab}
+			{now}
+			{reported}
+			check={analyst ? check : undefined}
+		/>
 	{:else if selected}
 		<div class="flex flex-col gap-3 px-detail-cell-x pt-6" aria-busy="true">
 			<Skeleton class="h-5 w-48" />
