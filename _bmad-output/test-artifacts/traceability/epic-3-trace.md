@@ -109,6 +109,7 @@ reads the AC as needing that run, P0 coverage is 92 % and the gate is **FAIL**. 
 | CI `codeql` | 48578952946 | `5a2b75e4b1b8` | success, no results |
 | CI `e2e` | 48578952946 | `5a2b75e4b1b8` | success: 58 of 58 (13 spec files, `agent.spec.ts` included), durability 1 of 1, air gap 1 of 1 |
 | CI `ci-gate` | 48578952946 | `5a2b75e4b1b8` | success |
+| CI, epic end push | 48618273724, attempt 1 | `17739992f35f` (this report) | success: `fast`, `cluster`, `codeql`, `e2e` and `ci-gate`; recorded after the push |
 | Local `mise run e2e` | 2026-12-10, this trace | dev deployment (`/readyz` 200) | 55 of 55 in 8.6 min |
 | `mise run perf:minute-29` | `perf/minute-29/record.md`, 2026-12-10T18:31Z, this trace | `669a3ff67ad5` (the code of `5a2b75e4b1b8`) | pass: 6m 32s against the 30-minute gate (agent 0m 47s, runtime 3m 45s), namespace deleted |
 
@@ -332,6 +333,13 @@ deferred entries), with the findings of this trace. Each line is one item that n
   check (review patch R16) had never run.
 - Unattended: the new low test gaps went to the ledger as DW-140, with progress lines on DW-24 and DW-123. The trace
   changed no code, no test and no spec table.
+- Unattended: the first `jj push --bookmark develop` stopped at `check:workflows` on the host's stray `shellcheck`
+  shim (DW-136). The second push set `MISE_SHELLCHECK_VERSION=0.12.0`, as the Story 3.6 stages did; no check was
+  skipped (task tests 107 of 107).
+- Epic end push (recorded after it): `develop` moved forward from `5a2b75e4b1b8` to `17739992f35f`. CI run 48618273724
+  is green: `fast`, `cluster`, `codeql`, `e2e` and `ci-gate`
+  (https://github.com/Infantry-Cloud/Armoury/actions/runs/48618273724); the `build` run 48618273512 is green too.
+  Linear: INF-15 is In Review (note `in-review:5a2b75e4`).
 
 ## Next Actions
 
