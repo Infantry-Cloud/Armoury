@@ -36,6 +36,7 @@ mod feed_findings;
 mod feed_kinds;
 mod feed_onboarding;
 mod feed_runs;
+mod feed_updates;
 mod feeds;
 mod grants;
 mod health_storage;

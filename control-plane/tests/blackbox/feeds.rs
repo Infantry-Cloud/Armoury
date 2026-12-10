@@ -35,6 +35,7 @@ pub fn served(
     grype: &FakeGrype,
     env: Vec<(&'static str, Option<String>)>,
 ) -> TestResult<Server> {
+    store.settings.serve_env.extend(grype.env());
     served_with(store, syft, &grype.program(), env)
 }
 

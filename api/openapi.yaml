@@ -1888,8 +1888,8 @@ components:
     FreshnessFeed:
       description: >-
         The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days
-        air-gapped) or when there is none. `sbom_index`: the oldest connection's last enumeration,
-        stale after 4 re-enumeration intervals.
+        air-gapped), when there is none, or when its last update failed. `sbom_index`: the oldest
+        connection's last enumeration, stale after 4 re-enumeration intervals.
       type: object
       required:
         - feed
@@ -1906,6 +1906,11 @@ components:
           format: date-time
         stale:
           type: boolean
+        reason:
+          description: >-
+            Why the last update of the source failed; absent when it succeeded or has not run. The
+            current data stays in use.
+          type: string
     TrendPoint:
       description: The open issues at one point in time.
       type: object

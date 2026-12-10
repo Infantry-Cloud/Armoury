@@ -1,7 +1,7 @@
-//! Story 2.4 DB tests (`test-db` step, served binary, a fake Grype): a connected start fetches the
-//! DB into its version folder and records it once, an air-gapped start without a DB reports it and
-//! runs no Grype, a scan waits for a failed download to succeed, and a start enqueues one scan for
-//! each stored SBOM without one.
+//! Story 2.4 and 4.1 DB tests (`test-db` step, served binary, a fake Grype and DB listing): a
+//! connected start downloads the DB into its version folder and records it once, an air-gapped
+//! start without a DB reports it and requests nothing, a scan waits for a failed download to
+//! succeed, and a start enqueues one scan for each stored SBOM without one.
 
 use std::time::Duration;
 
@@ -10,7 +10,7 @@ use crate::blackbox::{
     database::Store,
     logged_line,
     scan::{
-        DB_SOURCE, DB_VERSION, FakeGrype, fake_syft, open_scan_jobs, run_scan_jobs_now,
+        DB_BUILT, DB_SCHEMA, DB_VERSION, FakeGrype, fake_syft, open_scan_jobs, run_scan_jobs_now,
         scan_becomes, scan_job_becomes, served_with_sbom,
     },
 };
@@ -21,14 +21,13 @@ use sqlx::{PgPool, query, query_as, query_scalar};
 async fn a_connected_start_fetches_the_db_into_its_version_folder(superuser: PgPool) -> TestResult {
     let mut store = Store::create(&superuser, "feedsfetch").await?;
     let grype = FakeGrype::new()?;
+    let checksum = grype.listing.publish(DB_SCHEMA, DB_BUILT);
     let feeds = grype.folder.join("feeds");
-    store.settings.serve_env.extend([
-        (
-            "ARMOURY_TEST_GRYPE",
-            Some(grype.program().display().to_string()),
-        ),
-        ("ARMOURY_FEEDS_DIR", Some(feeds.display().to_string())),
-    ]);
+    store.settings.serve_env.extend(grype.env());
+    store
+        .settings
+        .serve_env
+        .push(("ARMOURY_FEEDS_DIR", Some(feeds.display().to_string())));
     let server = store.settings.serve()?;
     let database = feeds
         .join("grype")
@@ -36,7 +35,13 @@ async fn a_connected_start_fetches_the_db_into_its_version_folder(superuser: PgP
         .join("6/vulnerability.db");
     let fetched = becomes_true(Duration::from_secs(30), || Ok(database.is_file()))?;
     assert!(fetched, "no DB in its version folder:\n{}", server.log());
-    assert_eq!(grype.calls(), ["db update", "db status -o json"]);
+    let calls = grype.calls();
+    assert_eq!(calls.len(), 2, "{calls:?}");
+    assert!(
+        calls[0].starts_with("db import /") && calls[0].ends_with("/db.tar.zst"),
+        "Grype imports the downloaded archive: {calls:?}"
+    );
+    assert_eq!(calls[1], "db status -o json");
     let listing = || -> TestResult<Vec<String>> {
         Ok(std::fs::read_dir(feeds.join("grype"))?
             .flatten()
@@ -51,32 +56,39 @@ async fn a_connected_start_fetches_the_db_into_its_version_folder(superuser: PgP
     );
 
     let mut sql = store.sql().await?;
-    let row: (String, String, String) = query_as(
-        "SELECT schema_version, built::text, source FROM feeds.grype_databases WHERE version = $1",
+    let row: (String, String, String, Option<String>, bool) = query_as(
+        "SELECT schema_version, built::text, source, checksum, retrieved_at IS NOT NULL \
+         FROM feeds.grype_databases WHERE version = $1",
     )
     .bind(DB_VERSION)
     .fetch_one(&mut sql)
     .await?;
     assert_eq!(
         (row.0.as_str(), row.1.contains("2026-12-05 06:20:24")),
-        ("v6.1.10", true)
+        (DB_SCHEMA, true)
     );
-    assert_eq!(row.2, DB_SOURCE, "the listing URL with its checksum query");
-    let entries: Vec<(String, Value)> = query_as(
-        "SELECT subject, tool_versions FROM evidence.ledger \
+    assert_eq!(
+        row.2,
+        grype.listing.archive_url(DB_SCHEMA, DB_BUILT),
+        "the archive URL"
+    );
+    assert_eq!(row.3.as_deref(), Some(checksum.as_str()));
+    assert!(row.4, "the retrieval time is recorded");
+    let entries: Vec<(String, Value, Value)> = query_as(
+        "SELECT subject, tool_versions, payload FROM evidence.ledger \
          WHERE entry_type = 'feed.grype_db.activated'",
     )
     .fetch_all(&mut sql)
     .await?;
-    assert_eq!(
-        entries,
-        [(
-            format!("grype_db:{DB_VERSION}"),
-            json!({ "grype_db": DB_VERSION })
-        )]
-    );
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    let (subject, tools, payload) = &entries[0];
+    assert_eq!(subject, &format!("grype_db:{DB_VERSION}"));
+    assert_eq!(tools, &json!({ "grype_db": DB_VERSION }));
+    assert_eq!(payload["checksum"], json!(checksum));
+    assert_eq!(payload["source"], json!(row.2));
+    assert!(payload["retrieved_at"].is_string(), "{payload}");
 
-    // A restart with the DB present fetches nothing and records nothing again.
+    // A restart with the DB present reads the listing, downloads nothing and records nothing again.
     drop(server);
     let server = store.settings.serve()?;
     assert!(
@@ -84,7 +96,13 @@ async fn a_connected_start_fetches_the_db_into_its_version_folder(superuser: PgP
         "{}",
         server.log()
     );
-    assert_eq!(grype.calls().len(), 2, "no second download");
+    assert!(
+        logged_line(&server, &["Grype DB is current", DB_VERSION])?,
+        "{}",
+        server.log()
+    );
+    assert_eq!(grype.calls().len(), 2, "no second import");
+    assert_eq!(grype.listing.downloads(), 1, "no second download");
     let count: i64 = query_scalar(
         "SELECT count(*) FROM evidence.ledger WHERE entry_type = 'feed.grype_db.activated'",
     )
@@ -132,6 +150,11 @@ async fn an_air_gapped_start_without_a_db_reports_it_and_runs_no_grype(
         .await?;
     assert_eq!(findings, 0, "a gap, never zero findings of a scan");
     assert_eq!(grype.calls(), Vec::<String>::new(), "Grype never ran");
+    assert_eq!(
+        grype.listing.requests(),
+        Vec::<String>::new(),
+        "no request reaches the listing"
+    );
     Ok(())
 }
 
@@ -159,7 +182,7 @@ async fn a_start_enqueues_one_scan_for_an_sbom_without_one(superuser: PgPool) ->
     );
     assert!(logged_line(
         &server,
-        &["fetching the Grype DB failed", "unable to download"]
+        &["updating the Grype DB failed", "503 Service Unavailable"]
     )?);
 
     // As a Story 2.3 SBOM: stored, with neither a scan nor a job.
@@ -205,7 +228,7 @@ async fn a_scan_waits_for_a_failed_download_to_succeed(superuser: PgPool) -> Tes
         server.log()
     );
 
-    // The fetch retries after its first backoff minute, without a restart.
+    // The update retries after its first backoff minute, without a restart.
     grype.allow_update()?;
     let database = server.feeds.join("grype").join(DB_VERSION);
     let fetched = becomes_true(Duration::from_secs(90), || Ok(database.is_dir()))?;

@@ -178,6 +178,38 @@ async fn a_complete_answer_on_the_current_db_has_no_caveats() {
     assert_eq!(posture.provenance.sources[0].current, Some(true));
 }
 
+#[test]
+fn a_failed_update_names_its_reason_and_the_version_that_stays_active() {
+    let failure = feeds::UpdateFailure {
+        at: "2026-12-07T11:00:00Z".parse().unwrap(),
+        reason: "the DB listing: it answered HTTP 503 Service Unavailable".to_owned(),
+    };
+    let now = time(NOW_US).unwrap();
+    let freshness = [freshness::vulnerability_db(
+        feeds::built(DB),
+        now,
+        false,
+        Some(&failure),
+    )];
+    let coverage = models::Coverage::new(0, 0, 0, 0, 0, 0, 0);
+    let caveats = |current| {
+        let database = caveats::Database {
+            current,
+            missing: "no vulnerability database yet — the download has not finished",
+            failure: Some(&failure),
+        };
+        caveats::caveats(&coverage, &[], &freshness, &[], &database)
+    };
+    assert_eq!(
+        caveats(Some(DB)),
+        [format!(
+            "The vulnerability database update failed at 2026-12-07T11:00:00Z: the DB listing: it \
+             answered HTTP 503 Service Unavailable; {DB} stays active."
+        )]
+    );
+    assert!(caveats(None)[0].ends_with("; no vulnerability database is active yet."));
+}
+
 #[tokio::test]
 async fn with_a_current_db_no_database_scans_are_waiting() {
     let connection_id = uuid::Uuid::now_v7();

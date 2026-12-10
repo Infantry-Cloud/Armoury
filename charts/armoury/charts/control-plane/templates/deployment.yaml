@@ -59,6 +59,8 @@ spec:
             {{- end }}
             - name: ARMOURY_REENUMERATE_INTERVAL
               value: {{ .Values.enumeration.interval | toString | quote }}
+            - name: ARMOURY_FEEDS_UPDATE_INTERVAL
+              value: {{ .Values.feeds.updateInterval | toString | quote }}
             {{- /* not `with`: it drops 0, which the binary must see to refuse it */}}
             {{- $workers := .Values.sbom.workers }}
             {{- if and (not (kindIs "invalid" $workers)) (ne (toString $workers) "") }}
@@ -111,7 +113,8 @@ spec:
           emptyDir:
             sizeLimit: {{ .Values.sbom.scratchSizeLimit | quote }}
         # The Grype DB, one folder per version (ARMOURY_FEEDS_DIR default).
-        # ponytail: a Pod restart downloads the DB again; upgrade path: a volume claim (Stories 4.1, 4.6).
+        # ponytail: a Pod restart downloads only the newest DB again, so the previous one is gone until
+        # the next update; upgrade path: a volume claim (Story 4.6).
         - name: feeds
           emptyDir:
             sizeLimit: {{ .Values.feeds.sizeLimit | quote }}

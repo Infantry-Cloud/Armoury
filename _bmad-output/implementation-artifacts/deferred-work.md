@@ -792,6 +792,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 2.6, Build, 2026-12-06): a package SBOM is held in memory the same way. Its archive (at most 1 GiB) and the unpacked source (at most 4 GiB, 200 000 entries) also sit in the run folder under `/tmp` while Syft runs, beside any image layers; every SBOM job of a feed reads the package's listing again to find its archive. Measure the scratch use with the image figures.
 - Progress (Story 2.13 Build, 2026-12-08): during the full run (`perf/scale-anchor/record.md` row 2026-12-08T11:10Z) the control plane had 0 restarts and 0 OOM kills; `kubectl top` read 1,993m CPU (the 2-CPU limit) and 373 Mi working set at 37 min. Memory is not the limit at default values; CPU is (DW-111).
 - Progress (Story 2.13 close, 2026-12-08): the memory part is settled at default values. Owner moved from Story 2.13 to Story 4.1, because the open part (the scratch use of the largest images, the peak of a Grype DB download, `ephemeral-storage` requests or a volume claim) belongs with the DB download and staging that Story 4.1 changes.
+- Progress (Story 4.1, Build, 2026-12-10): the control plane now downloads the Grype DB archive itself (208 MB) on a schedule, checks its SHA-256 and imports it; the `feeds` emptyDir keeps the current and previous versions, so `control-plane.feeds.sizeLimit` is `14Gi` (7 GB for two versions plus a 3.7 GB staging import). A Pod restart still empties it. The volume claim part moves to Story 4.6 at the 4.1 close: an air-gapped import must survive a restart.
 
 ## DW-87: Signatures and attestations are enumerated as images and fail their SBOM for ever
 
@@ -1336,3 +1337,19 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Epic 3 trace (2026-12-10), `_bmad-output/test-artifacts/traceability/epic-3-trace.md` "Weak spots"
 - Severity: low
 - Detail: (1) No test presents an expired client certificate of the agent CA on the agent port (Story 3.1 AC 2). (2) No guard checks that the agent crate has no scanner dependency (Syft, Grype or an SBOM library); only the protocol shape proves Story 3.2 AC 5. (3) The `href` of the `not_reporting` and `unmatched` gap rows is not asserted; the tests read the link kind and the label (Story 3.6 AC 2). (4) The transport words in Settings → Connections have a component test only; both `agent.spec.ts` tests read the API (Story 3.4 AC 3). Each spec's `## AC-to-test` table also has errors (the trace JSON lists them); closed specs were not edited. Settle: add each test when its file next changes.
+
+## DW-141: The Grype DB archive cap and archive error paths have no test
+
+- Status: open
+- Owner: Story 4.6 (the bundle import reuses the feeds download and import)
+- Source: Story 4.1, Build review (2026-12-10)
+- Severity: low
+- Detail: `control-plane/src/feeds/update.rs::download` refuses an archive above `ARCHIVE_LIMIT` (2 GiB) by `Content-Length` and while it streams, and refuses a non-2xx answer. No test reaches these paths: the limit is a private constant and the test stub (`tests/blackbox/grype_listing.rs`) serves only small or tampered archives. The checksum check already blocks activation, so only the disk-fill risk of the `feeds` emptyDir stays. Upgrade path: pass the limit as a parameter, as `inventory/packages::download` does, and add stub modes (large `Content-Length`, archive 404).
+
+## DW-142: The AGENTS.md layout still describes the Story 2.4 Grype DB fetch
+
+- Status: open
+- Owner: `AGENTS.md` (the next change that edits it, or the Story 4.1 close)
+- Source: Story 4.1, Build review (2026-12-10)
+- Severity: low
+- Detail: `AGENTS.md` line 30 (`src/feeds/`) says the DB is "fetched at a connected start". Since Story 4.1 the feeds capability reads the listing and updates on a schedule (`listing.rs`, `update.rs`, `schedule.rs`), checks the archive SHA-256 and keeps the current and previous versions. The Build review defers edits to agent-context files.

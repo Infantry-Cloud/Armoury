@@ -3,6 +3,14 @@
 use armoury_httpapi::models::{self, GapKind};
 
 use super::{freshness, runtime};
+use crate::feeds::UpdateFailure;
+
+/// What the caveats need to know of the vulnerability database besides its freshness.
+pub struct Database<'a> {
+    pub current: Option<&'a str>,
+    pub missing: &'a str,
+    pub failure: Option<&'a UpdateFailure>,
+}
 
 /// Plain technical sentences for every part the answer does not cover; none when it is complete.
 pub fn caveats(
@@ -10,8 +18,9 @@ pub fn caveats(
     gaps: &[models::PostureGap],
     freshness: &[models::FreshnessFeed],
     sources: &[models::ProvenanceSource],
-    missing_db: &str,
+    database: &Database<'_>,
 ) -> Vec<String> {
+    let missing_db = database.missing;
     let mut caveats = Vec::new();
     for gap in gaps {
         let count = gap.count;
@@ -37,6 +46,7 @@ pub fn caveats(
     caveats.extend(runtime::unresolved(coverage));
     for feed in freshness.iter().filter(|feed| feed.stale) {
         caveats.push(match (feed.feed.as_str(), feed.as_of) {
+            ("vulnerability_db", _) if database.failure.is_some() => failed_update(database),
             ("vulnerability_db", None) => {
                 format!("No vulnerability database is present: {missing_db}.")
             }
@@ -64,4 +74,19 @@ pub fn caveats(
         ));
     }
     caveats
+}
+
+/// The failed update, and the version that stays active.
+fn failed_update(database: &Database<'_>) -> String {
+    let (at, reason) = database.failure.map_or((String::new(), ""), |failure| {
+        (failure.at.to_string(), failure.reason.as_str())
+    });
+    match database.current {
+        Some(version) => format!(
+            "The vulnerability database update failed at {at}: {reason}; {version} stays active."
+        ),
+        None => format!(
+            "The vulnerability database update failed at {at}: {reason}; no vulnerability database is active yet."
+        ),
+    }
 }

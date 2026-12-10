@@ -866,7 +866,7 @@ export interface components {
             /** Format: int64 */
             unresolved: number;
         };
-        /** @description The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped) or when there is none. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. */
+        /** @description The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped), when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. */
         FreshnessFeed: {
             /** @enum {string} */
             feed: "vulnerability_db" | "sbom_index";
@@ -876,6 +876,8 @@ export interface components {
              */
             as_of?: string;
             stale: boolean;
+            /** @description Why the last update of the source failed; absent when it succeeded or has not run. The current data stays in use. */
+            reason?: string;
         };
         /** @description The open issues at one point in time. */
         TrendPoint: {

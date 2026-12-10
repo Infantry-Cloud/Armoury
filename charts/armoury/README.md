@@ -119,7 +119,8 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `control-plane.sbom.workers` | `""` | Concurrent Syft runs (SBOM jobs); empty: the CPU limit of the Pod, at least 2. See "SBOM generation". |
 | `control-plane.sbom.timeout` | `""` | How long one Syft run may take (`30s`, `20m`) before it is killed and the SBOM job retries; empty: 20 minutes. Zero refuses the start. A value above 24 minutes has no effect: an SBOM job attempt ends then. |
 | `control-plane.sbom.scratchSizeLimit` | `20Gi` | Size limit of the `/tmp` emptyDir where Syft downloads image layers. |
-| `control-plane.feeds.sizeLimit` | `10Gi` | Size limit of the `feeds` emptyDir (`/var/lib/armoury/feeds`) that holds the Grype vulnerability DB. See "Vulnerability scanning". |
+| `control-plane.feeds.sizeLimit` | `14Gi` | Size limit of the `feeds` emptyDir (`/var/lib/armoury/feeds`) that holds the current and previous Grype vulnerability DBs and a staging import. See "Vulnerability scanning". |
+| `control-plane.feeds.updateInterval` | `6h` | How often a connected control plane checks the Grype DB listing for a newer DB (`30m`, `6h`); it also checks at start. Zero refuses the start. Air-gapped: never. |
 | `control-plane.resources` | requests `100m`/`128Mi`, limits `4` CPU/`5Gi` | The control-plane container; Syft and Grype run inside it and share its CPU and memory. |
 | `postgres-age.persistence.size` | `20Gi` | Bundled Postgres volume. |
 | `postgres-age.persistence.storageClass` | `""` | Empty: the cluster default StorageClass. |
@@ -318,17 +319,25 @@ configuration file, no automatic DB update and no per-artifact or API setting. N
 elsewhere is accepted.
 
 - **Vulnerability DB:** the `feeds` emptyDir at `/var/lib/armoury/feeds`
-  (`control-plane.feeds.sizeLimit`, default `10Gi`; the DB is about 3.5 GB unpacked) holds each DB
-  in its own version folder. A Pod restart empties it, so the DB downloads again.
-- **Connected mode:** at start, when no DB is present, the control plane downloads the DB from
-  `grype.anchore.io` (Grype checks the listing checksum and the schema) and retries after 1 min,
-  doubling to at most 1 h. Grype connects directly, with the image's CA certificates, and gets no
-  proxy settings. With `networkPolicy.enabled: true` in connected mode, admit
-  `grype.anchore.io` in `networkPolicy.extraEgress`. Until the download ends, each artifact reports
-  "no vulnerability database yet — the download has not finished".
-- **Air-gapped mode:** nothing is downloaded, so there is no DB and no scan runs; each artifact
-  reports "no vulnerability database — import a feed bundle", a coverage gap, never zero issues.
-  Feed bundle import comes with Story 4.6.
+  (`control-plane.feeds.sizeLimit`, default `14Gi`; each DB is about 3.5 GB unpacked) holds each DB
+  in its own version folder: the current one and the previous one, which the next re-evaluation
+  compares against. Older versions are removed. A Pod restart empties it, so the newest DB
+  downloads again and there is no previous one until the next update.
+- **Connected mode:** at start and then every `control-plane.feeds.updateInterval` (default `6h`),
+  the control plane reads the listing `https://grype.anchore.io/databases/v6/latest.json`. When it
+  names a newer DB, the control plane downloads the archive into a staging folder, checks its
+  SHA-256 against the listing, imports it with `grype db import`, checks that Grype reports the
+  listed schema version and build time, records the version (its checksum, archive URL and
+  retrieval time) with a `feed.grype_db.activated` ledger entry, and only then renames it into
+  place. Any failure keeps the current DB active: `GET /api/v1/posture` reports the vulnerability
+  data stale with the reason, and the next attempt follows after 1 min, doubling to at most 1 h or
+  the interval. The control plane connects directly, with the image's CA certificates, and ignores
+  `HTTP_PROXY`/`HTTPS_PROXY`. With `networkPolicy.enabled: true` in connected mode,
+  admit `grype.anchore.io` in `networkPolicy.extraEgress`. Until the first DB is active, each
+  artifact reports "no vulnerability database yet — the download has not finished".
+- **Air-gapped mode:** no update runs and no request reaches the listing, so there is no DB and
+  no scan runs; each artifact reports "no vulnerability database — import a feed bundle", a
+  coverage gap, never zero issues. Feed bundle import comes with Story 4.6.
 - **Workers:** two Grype runs at once (about 100 MB of memory each).
 - A failed scan marks the image `scan_failed` with the reason and retries after 1 min, doubling to
   at most 1 h; an earlier finished scan and its findings stay.

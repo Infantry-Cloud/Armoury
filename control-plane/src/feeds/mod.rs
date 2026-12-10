@@ -1,26 +1,28 @@
-//! Feeds capability: the Grype DB, fetched into its own version folder (`<feeds-dir>/grype/<version>/`)
-//! and recorded once per version; the current DB is the activated folder with the latest `built`.
+//! Feeds capability: the Grype DB, downloaded on a schedule into its own version folder
+//! (`<feeds-dir>/grype/<version>/`) and recorded once per version; the current DB is the activated
+//! folder with the latest `built`, and the previous one is kept.
+
+mod listing;
+mod schedule;
+mod update;
+
+pub use listing::{LISTING, Source};
+pub use schedule::interval_from_env;
 
 use std::{
     path::{Path, PathBuf},
-    time::Duration,
+    sync::{Arc, Mutex, PoisonError},
 };
 
 use jiff::Timestamp;
-use serde::Deserialize;
-use serde_json::json;
 use sqlx::PgPool;
 
-use crate::{evidence, inventory::backoff, tools};
+use crate::tools;
 
 /// The default of `ARMOURY_FEEDS_DIR` (the chart's `feeds` emptyDir).
 const DEFAULT_DIR: &str = "/var/lib/armoury/feeds";
-/// The prefix of a fetch's staging folder in the feeds dir; a start removes those a killed fetch left.
+/// The prefix of an update's staging folder in the feeds dir; a start removes those a killed update left.
 const STAGING: &str = ".staging-";
-/// The download is about 3.5 GB unpacked.
-const UPDATE_TIMEOUT: Duration = Duration::from_secs(30 * 60);
-const STATUS_TIMEOUT: Duration = Duration::from_secs(60);
-const ACTOR: &str = "system:feeds";
 const AIR_GAPPED_MISSING: &str = "no vulnerability database — import a feed bundle";
 const CONNECTED_MISSING: &str = "no vulnerability database yet — the download has not finished";
 
@@ -32,6 +34,10 @@ pub enum Error {
     Tool(#[from] tools::Error),
     #[error("the feeds folder: {0}")]
     Io(std::io::Error),
+    #[error("the DB listing: {0}")]
+    Listing(String),
+    #[error("the DB archive: {0}")]
+    Download(String),
     #[error("Grype's DB status is not usable: {0}")]
     Status(String),
 }
@@ -43,18 +49,11 @@ pub struct Database {
     pub folder: PathBuf,
 }
 
-/// What `grype db status -o json` reports.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Status {
-    #[serde(default)]
-    schema_version: String,
-    #[serde(default)]
-    from: String,
-    #[serde(default)]
-    built: String,
-    #[serde(default)]
-    valid: bool,
+/// The last update failed: when and why; the current DB stays active.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UpdateFailure {
+    pub at: Timestamp,
+    pub reason: String,
 }
 
 #[derive(Clone, Debug)]
@@ -64,19 +63,24 @@ pub struct Feeds {
     grype: PathBuf,
     air_gapped: bool,
     pool: PgPool,
+    /// Per process, like the folder it describes: the first update at start derives it again.
+    failure: Arc<Mutex<Option<UpdateFailure>>>,
 }
 
 impl Feeds {
-    /// Prepares `<dir>/grype`, removes the staging folders of a killed fetch and reports a missing DB.
+    /// Prepares `<dir>/grype`, removes the staging folders of a killed update and the versions past
+    /// the retention, and reports a missing DB.
     pub fn open(dir: &Path, grype: PathBuf, air_gapped: bool, pool: PgPool) -> Result<Self, Error> {
         let root = dir.join("grype");
         std::fs::create_dir_all(&root).map_err(Error::Io)?;
         tools::sweep(&root, STAGING);
+        update::prune(&root);
         let feeds = Self {
             root,
             grype,
             air_gapped,
             pool,
+            failure: Arc::default(),
         };
         match feeds.current()? {
             Some(database) => {
@@ -85,6 +89,18 @@ impl Feeds {
             None => tracing::warn!(air_gapped, "{}", feeds.missing_reason()),
         }
         Ok(feeds)
+    }
+
+    /// The failure of the last update; None after a success or before any update.
+    pub fn failure(&self) -> Option<UpdateFailure> {
+        self.failure
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn set_failure(&self, failure: Option<UpdateFailure>) {
+        *self.failure.lock().unwrap_or_else(PoisonError::into_inner) = failure;
     }
 
     pub fn air_gapped(&self) -> bool {
@@ -119,73 +135,6 @@ impl Feeds {
         }
         Ok(latest.map(|(_, database)| database))
     }
-
-    /// Connected mode, at start: fetches the DB when none is present, retrying with backoff.
-    pub async fn fetch_until_done(self) {
-        let mut failures = 0;
-        loop {
-            match self.current() {
-                Ok(Some(_)) => return,
-                Ok(None) => match self.fetch().await {
-                    Ok(version) => {
-                        tracing::info!(version, "Grype DB downloaded and activated");
-                        return;
-                    }
-                    Err(error) => {
-                        failures += 1;
-                        let wait = backoff(failures);
-                        tracing::warn!(%error, retry_in = ?wait, "fetching the Grype DB failed");
-                        tokio::time::sleep(wait).await;
-                    }
-                },
-                Err(error) => {
-                    failures += 1;
-                    let wait = backoff(failures);
-                    tracing::warn!(%error, retry_in = ?wait, "reading the feeds folder failed");
-                    tokio::time::sleep(wait).await;
-                }
-            }
-        }
-    }
-
-    /// `grype db update` into a staging folder, its status, the record, then the rename into place.
-    async fn fetch(&self) -> Result<String, Error> {
-        let staging = tools::RunFolder::create(&self.root, STAGING)?;
-        let (cache, home) = (staging.path().join("db"), staging.path().join("home"));
-        for folder in [&cache, &home] {
-            std::fs::create_dir(folder).map_err(Error::Io)?;
-        }
-        let env = db_env(&cache, &home);
-        let run = |args: &[&str], timeout| tools::Invocation {
-            program: &self.grype,
-            args: args.iter().map(|arg| (*arg).to_owned()).collect(),
-            env: env.clone(),
-            timeout,
-            workdir: &home,
-        };
-        tools::run(run(&["db", "update"], UPDATE_TIMEOUT))
-            .await
-            .map_err(|error| steady(error, staging.path()))?;
-        let output = tools::run(run(&["db", "status", "-o", "json"], STATUS_TIMEOUT))
-            .await
-            .map_err(|error| steady(error, staging.path()))?;
-        let status: Status = serde_json::from_slice(&output.stdout)
-            .map_err(|error| Error::Status(error.to_string()))?;
-        let version = version(&status)?;
-        // A database blip must not throw away the 3.5 GB download in the staging folder.
-        let mut failures = 0;
-        while let Err(error) = record(&self.pool, &status, &version).await {
-            failures += 1;
-            let wait = backoff(failures);
-            tracing::warn!(%error, retry_in = ?wait, version, "recording the Grype DB failed; the download is kept");
-            tokio::time::sleep(wait).await;
-        }
-        let target = self.root.join(&version);
-        if !target.exists() {
-            std::fs::rename(&cache, &target).map_err(Error::Io)?;
-        }
-        Ok(version)
-    }
 }
 
 /// `ARMOURY_FEEDS_DIR`, else the chart's `feeds` emptyDir.
@@ -193,22 +142,6 @@ pub fn dir_from_env() -> PathBuf {
     std::env::var_os("ARMOURY_FEEDS_DIR")
         .filter(|value| !value.is_empty())
         .map_or_else(|| PathBuf::from(DEFAULT_DIR), PathBuf::from)
-}
-
-/// The DB version `<schemaVersion>_<built>` of a valid status.
-fn version(status: &Status) -> Result<String, Error> {
-    if !status.valid {
-        return Err(Error::Status(
-            "Grype reports the DB as not valid".to_owned(),
-        ));
-    }
-    let version = format!("{}_{}", status.schema_version, status.built);
-    match built(&version) {
-        Some(_) if !status.from.is_empty() => Ok(version),
-        _ => Err(Error::Status(format!(
-            "no schema version, build time or source: {version:?}"
-        ))),
-    }
 }
 
 /// The `built` time of a version folder name like `v6.1.10_2026-12-05T06:20:24Z`; None otherwise.
@@ -245,39 +178,6 @@ fn steady(error: tools::Error, folder: &Path) -> Error {
         },
         other => other,
     })
-}
-
-/// The DB row and `feed.grype_db.activated`, once per version.
-async fn record(pool: &PgPool, status: &Status, version: &str) -> Result<(), Error> {
-    let mut transaction = pool.begin().await?;
-    let inserted: Option<String> = sqlx::query_scalar(
-        "INSERT INTO feeds.grype_databases (version, schema_version, built, source, activated_at) \
-         VALUES ($1, $2, $3::timestamptz, $4, now()) ON CONFLICT (version) DO NOTHING RETURNING version",
-    )
-    .bind(version)
-    .bind(&status.schema_version)
-    .bind(&status.built)
-    .bind(&status.from)
-    .fetch_optional(&mut *transaction)
-    .await?;
-    if inserted.is_some() {
-        let fact = evidence::Fact {
-            entry_type: "feed.grype_db.activated",
-            subject: format!("grype_db:{version}"),
-            payload: json!({
-                "version": version,
-                "schema_version": status.schema_version,
-                "built": status.built,
-                "source": status.from,
-            }),
-            payload_digest: None,
-            tool_versions: json!({ "grype_db": version }),
-            actor: ACTOR,
-        };
-        evidence::append(&mut transaction, &fact).await?;
-    }
-    transaction.commit().await?;
-    Ok(())
 }
 
 #[cfg(test)]

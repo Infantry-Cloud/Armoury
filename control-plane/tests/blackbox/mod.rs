@@ -24,6 +24,7 @@ pub mod feeds;
 pub mod file_feed;
 pub mod findings;
 pub mod form;
+pub mod grype_listing;
 pub mod idp;
 pub mod onboarding;
 pub mod posture;
@@ -50,6 +51,8 @@ use std::{
 
 pub type TestResult<T = ()> = Result<T, Box<dyn Error + Send + Sync>>;
 
+/// A listing URL on port 1, which refuses every connection.
+pub const NO_GRYPE_DB_LISTING: &str = "http://127.0.0.1:1/databases/v6/latest.json";
 pub const S3_ACCESS_KEY_ID: &str = "armourytestkey";
 pub const BUCKET: &str = "armoury";
 /// The bootstrap admin username (Helm default `global.auth.bootstrapAdmin.username`).
@@ -161,6 +164,8 @@ impl Settings {
             // NOTE: port 0, so parallel servers never share the default agent port; `serve_env` sets a known one.
             .env(agent_port::LISTEN_ADDR, "127.0.0.1:0")
             .env("ARMOURY_FEEDS_DIR", feeds)
+            // NOTE: a closed port, so no test reaches the real Grype DB listing; `FakeGrype::env` sets a stub.
+            .env("ARMOURY_TEST_GRYPE_DB_LISTING", NO_GRYPE_DB_LISTING)
             .env("ARMOURY_WEB_ROOT", std::env::temp_dir())
             .env("ARMOURY_BOOTSTRAP_ADMIN_USERNAME", &self.admin_username)
             .env("ARMOURY_BOOTSTRAP_ADMIN_PASSWORD", &self.admin_password)

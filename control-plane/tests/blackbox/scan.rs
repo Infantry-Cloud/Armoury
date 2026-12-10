@@ -1,5 +1,5 @@
-//! Story 2.4 helpers: a fake Grype script (DB update, status and scan), a served control plane
-//! with one enumerated image and a stored SBOM, and waiting for scan rows and jobs.
+//! Story 2.4 helpers: a fake Grype script (DB import, status and scan) with its DB listing stub, a
+//! served control plane with one enumerated image and a stored SBOM, and waiting for scan rows and jobs.
 
 use std::{os::unix::fs::PermissionsExt, path::PathBuf, time::Duration};
 
@@ -10,6 +10,7 @@ use super::{
     Server, TestResult,
     connections::body,
     database::Store,
+    grype_listing::GrypeListing,
     nanos,
     registry_image::Image,
     registry_stub::RegistryStub,
@@ -20,26 +21,32 @@ use super::{
 pub const SCAN_OUTPUT: &str = include_str!("../fixtures/grype-scan.json");
 /// The DB version that the fixture and the fake's `db status` name.
 pub const DB_VERSION: &str = "v6.1.10_2026-12-05T06:20:24Z";
-/// The listing URL of the fixture's DB, with the checksum query that real Grype reports.
+pub const DB_SCHEMA: &str = "v6.1.10";
+pub const DB_BUILT: &str = "2026-12-05T06:20:24Z";
+/// The source of a DB row before Story 4.1: the listing URL with the checksum query that Grype reported.
 pub const DB_SOURCE: &str = "https://grype.anchore.io/databases/v6/vulnerability-db_v6.1.10_2026-12-05T00:21:50Z_1796451624.tar.zst?checksum=sha256%3A78c1b988c512d760d6145213c05c28da0d95dca1c90db157dba3991354b56ea8";
 /// A syft-json SBOM with no package: enough for the SBOM job, which stores it as it is.
 const SBOM: &str = r#"{"descriptor": {"name": "syft", "version": "1.57.2"}, "artifacts": []}"#;
 /// How long a scan may take, the SBOM before it included.
 pub const SCANS_WITHIN: Duration = Duration::from_secs(120);
 
-/// A fake Grype: `db update` makes the DB file, `db status` and a scan print the files beside it.
+/// A fake Grype and its DB listing, which lists `DB_VERSION`: `db import <file>` makes the DB file
+/// and keeps the archive, whose JSON `db status` prints (or the file `status.json` beside, when set).
 /// Each call appends its argv to `calls`; a file `fail` makes a scan print it to stderr and exit 1,
-/// and a file `fail-update` makes `db update` fail. A scan logs its DB folder and auto-update value
+/// and a file `fail-import` makes `db import` fail. A scan logs its DB folder and auto-update value
 /// to `scan-env` and exits 8 unless the DB file is there and auto-update is `false`.
 pub struct FakeGrype {
     pub folder: PathBuf,
+    pub listing: GrypeListing,
 }
 
 impl FakeGrype {
     pub fn new() -> TestResult<Self> {
         let folder = std::env::temp_dir().join(format!("armoury-fake-grype-{}", nanos()));
         std::fs::create_dir_all(&folder)?;
-        let fake = Self { folder };
+        let listing = GrypeListing::start()?;
+        listing.publish(DB_SCHEMA, DB_BUILT);
+        let fake = Self { folder, listing };
         let script = format!(
             r#"#!/bin/sh
 here='{here}'
@@ -47,10 +54,13 @@ echo "$*" >> "$here/calls"
 case "$1" in
 db)
   case "$2" in
-  update)
-    if [ -f "$here/fail-update" ]; then echo "[0003] ERROR unable to download the listing" >&2; exit 1; fi
-    /bin/mkdir -p "$GRYPE_DB_CACHE_DIR/6" && : > "$GRYPE_DB_CACHE_DIR/6/vulnerability.db" ;;
-  status) /bin/cat "$here/status.json" ;;
+  import)
+    if [ -f "$here/fail-import" ]; then echo "[0001] ERROR unable to import the archive" >&2; exit 1; fi
+    /bin/mkdir -p "$GRYPE_DB_CACHE_DIR/6" && : > "$GRYPE_DB_CACHE_DIR/6/vulnerability.db" \
+      && /bin/cp "$3" "$GRYPE_DB_CACHE_DIR/6/status.json" ;;
+  status)
+    if [ -f "$here/status.json" ]; then /bin/cat "$here/status.json"; else /bin/cat "$GRYPE_DB_CACHE_DIR/6/status.json"; fi ;;
+  *) echo "ERROR unexpected grype db $2" >&2; exit 9 ;;
   esac ;;
 *)
   echo "$GRYPE_DB_CACHE_DIR $GRYPE_DB_AUTO_UPDATE" >> "$here/scan-env"
@@ -67,12 +77,19 @@ esac
         let path = fake.program();
         std::fs::write(&path, script)?;
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))?;
-        let status = format!(
-            r#"{{"schemaVersion": "v6.1.10", "from": "{DB_SOURCE}", "built": "2026-12-05T06:20:24Z", "path": "x", "valid": true}}"#
-        );
-        std::fs::write(fake.folder.join("status.json"), status)?;
         fake.output(SCAN_OUTPUT)?;
         Ok(fake)
+    }
+
+    /// The `serve` settings of this Grype and its listing.
+    pub fn env(&self) -> [(&'static str, Option<String>); 2] {
+        [
+            (
+                "ARMOURY_TEST_GRYPE",
+                Some(self.program().display().to_string()),
+            ),
+            ("ARMOURY_TEST_GRYPE_DB_LISTING", Some(self.listing.url())),
+        ]
     }
 
     pub fn program(&self) -> PathBuf {
@@ -97,15 +114,36 @@ esac
         Ok(())
     }
 
-    /// Makes `grype db update` fail.
+    /// Makes the DB listing answer 503, so no update succeeds.
     pub fn fail_update(&self) -> TestResult {
-        std::fs::write(self.folder.join("fail-update"), "")?;
+        self.listing.fail(true);
         Ok(())
     }
 
-    /// Makes `grype db update` succeed again.
+    /// Makes the DB listing answer again.
     pub fn allow_update(&self) -> TestResult {
-        std::fs::remove_file(self.folder.join("fail-update"))?;
+        self.listing.fail(false);
+        Ok(())
+    }
+
+    /// Makes `grype db import` fail, or succeed again.
+    pub fn fail_import(&self, failing: bool) -> TestResult {
+        let path = self.folder.join("fail-import");
+        if failing {
+            std::fs::write(path, "")?;
+        } else {
+            std::fs::remove_file(path)?;
+        }
+        Ok(())
+    }
+
+    /// What `db status` prints from now on, whatever was imported; None: the imported DB's status.
+    pub fn status(&self, status: Option<&str>) -> TestResult {
+        let path = self.folder.join("status.json");
+        match status {
+            Some(text) => std::fs::write(path, text)?,
+            None => std::fs::remove_file(path)?,
+        }
         Ok(())
     }
 
@@ -142,13 +180,11 @@ pub async fn served_with_sbom(
     syft: &FakeSyft,
     env: Vec<(&'static str, Option<String>)>,
 ) -> TestResult<(Server, RegistryStub, String)> {
-    store.settings.serve_env.extend([
-        ("ARMOURY_TEST_SYFT", Some(syft.path.display().to_string())),
-        (
-            "ARMOURY_TEST_GRYPE",
-            Some(grype.program().display().to_string()),
-        ),
-    ]);
+    store
+        .settings
+        .serve_env
+        .push(("ARMOURY_TEST_SYFT", Some(syft.path.display().to_string())));
+    store.settings.serve_env.extend(grype.env());
     store.settings.serve_env.extend(env);
     let server = store.settings.serve()?;
     let admin = store.session_for("admin").await?;

@@ -219,9 +219,11 @@ async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Erro
              inventory.connection_credentials, inventory.enumeration_progress, inventory.artifacts, \
              inventory.sboms, inventory.sbom_packages, inventory.repository_visits TO {app}"
         ),
-        // Feeds and scans: an activated DB is recorded once and never changed; scans replace findings.
+        // Feeds and scans: an activated DB is recorded once; only a row from before Story 4.1 gets
+        // its checksum and retrieval time once. Scans replace findings.
         format!("GRANT USAGE ON SCHEMA feeds, scan TO {app}"),
         format!("GRANT SELECT, INSERT ON feeds.grype_databases TO {app}"),
+        format!("GRANT UPDATE (checksum, retrieved_at) ON feeds.grype_databases TO {app}"),
         format!("GRANT SELECT, INSERT, UPDATE, DELETE ON scan.scans, scan.findings TO {app}"),
         format!("GRANT EXECUTE ON FUNCTION scan.backlog() TO {app}"),
         // Agent gateway: a cluster row is never deleted (a revocation keeps it); the CA is made once,

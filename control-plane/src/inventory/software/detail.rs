@@ -23,6 +23,8 @@ use crate::{
 pub struct Facts<'a> {
     pub current_db: Option<&'a str>,
     pub air_gapped: bool,
+    /// The last DB update failed: the vulnerability data is stale, with its reason.
+    pub db_failure: Option<feeds::UpdateFailure>,
     pub reenumerate: Duration,
     /// Any cluster agent has reported, so the answer says where it runs.
     pub reported: bool,
@@ -49,6 +51,7 @@ pub fn answer(
             facts.current_db.and_then(feeds::built),
             now,
             facts.air_gapped,
+            facts.db_failure.as_ref(),
         ),
         freshness::sbom_index(at(found.last_success_us)?, now, facts.reenumerate),
     ];

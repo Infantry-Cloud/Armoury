@@ -1,4 +1,5 @@
-//! Unit tests of the feeds folder: the current DB, staging clean-up and the version rule.
+//! Unit tests of the feeds folder: the current DB, staging clean-up, the listing and status checks
+//! and the retention.
 
 use super::*;
 
@@ -68,19 +69,114 @@ async fn a_missing_db_reads_by_mode() {
 }
 
 #[test]
-fn the_version_is_the_schema_and_the_build_time() {
-    let status = |valid, built: &str| Status {
-        schema_version: "v6.1.10".to_owned(),
-        from: "https://grype.anchore.io/databases/v6/db.tar.zst".to_owned(),
-        built: built.to_owned(),
-        valid,
-    };
-    assert_eq!(
-        version(&status(true, "2026-12-05T06:20:24Z")).unwrap(),
-        "v6.1.10_2026-12-05T06:20:24Z"
-    );
-    assert!(version(&status(false, "2026-12-05T06:20:24Z")).is_err());
-    assert!(version(&status(true, "")).is_err());
+fn a_version_folder_name_is_the_schema_and_the_build_time() {
+    assert!(built("v6.1.10_2026-12-05T06:20:24Z").is_some());
     assert!(built("v6.1_2026-12-05T06:20:24Z").is_none());
     assert!(built("../etc_2026-12-05T06:20:24Z").is_none());
+}
+
+const CHECKSUM: &str = "sha256:78c1b988c512d760d6145213c05c28da0d95dca1c90db157dba3991354b56ea8";
+
+fn listing(changes: serde_json::Value) -> Result<listing::Candidate, Error> {
+    let mut body = serde_json::json!({
+        "status": "active",
+        "schemaVersion": "v6.1.10",
+        "built": "2026-12-05T06:20:24Z",
+        "path": "vulnerability-db_v6.1.10_2026-12-05T00:21:50Z_1796451624.tar.zst",
+        "checksum": CHECKSUM,
+    });
+    for (name, value) in changes.as_object().unwrap() {
+        body[name] = value.clone();
+    }
+    let url = "https://grype.anchore.io/databases/v6/latest.json?x=1"
+        .parse()
+        .unwrap();
+    listing::candidate(serde_json::from_value(body).unwrap(), &url)
+}
+
+#[test]
+fn a_listing_is_checked_before_any_download() {
+    let candidate = listing(serde_json::json!({})).unwrap();
+    assert_eq!(candidate.version, "v6.1.10_2026-12-05T06:20:24Z");
+    assert_eq!(
+        candidate.archive.as_str(),
+        "https://grype.anchore.io/databases/v6/vulnerability-db_v6.1.10_2026-12-05T00:21:50Z_1796451624.tar.zst",
+        "the archive is beside the listing"
+    );
+    assert_eq!(candidate.checksum, CHECKSUM);
+    for (changes, reason) in [
+        (serde_json::json!({ "status": "deprecated" }), "status"),
+        (
+            serde_json::json!({ "schemaVersion": "v7.0.0" }),
+            "schema version",
+        ),
+        (
+            serde_json::json!({ "schemaVersion": "v6.1" }),
+            "schema version",
+        ),
+        (
+            serde_json::json!({ "built": "2026-12-05 06:20:24Z" }),
+            "build time",
+        ),
+        (serde_json::json!({ "built": "yesterday" }), "build time"),
+        (
+            serde_json::json!({ "built": "2026-12-05T06:20:24" }),
+            "build time",
+        ),
+        (serde_json::json!({ "checksum": "sha256:78C1" }), "checksum"),
+        (
+            serde_json::json!({ "checksum": format!("sha512:{}", &CHECKSUM[7..]) }),
+            "checksum",
+        ),
+        (serde_json::json!({ "path": "../db.tar.zst" }), "path"),
+        (serde_json::json!({ "path": "a%2Fb.tar.zst" }), "path"),
+        (serde_json::json!({ "path": "" }), "path"),
+    ] {
+        let error = listing(changes.clone()).unwrap_err().to_string();
+        assert!(error.contains(reason), "{changes}: {error}");
+    }
+}
+
+#[test]
+fn the_imported_db_must_be_the_listed_one() {
+    let candidate = listing(serde_json::json!({})).unwrap();
+    let status = |schema: &str, built: &str, valid: bool| -> update::Status {
+        serde_json::from_value(serde_json::json!({
+            "schemaVersion": schema, "built": built, "valid": valid, "from": "manual import",
+        }))
+        .unwrap()
+    };
+    let check = |status| update::check_status(&status, &candidate);
+    assert!(check(status("v6.1.10", "2026-12-05T06:20:24Z", true)).is_ok());
+    assert!(check(status("v6.1.10", "2026-12-05T06:20:24Z", false)).is_err());
+    assert!(check(status("v6.1.11", "2026-12-05T06:20:24Z", true)).is_err());
+    assert!(check(status("v6.1.10", "2026-12-06T06:20:24Z", true)).is_err());
+}
+
+#[tokio::test]
+async fn retention_keeps_the_current_and_previous_versions() {
+    let dir = temp();
+    let root = dir.join("grype");
+    let (oldest, previous, current) = (
+        "v6.1.10_2026-12-04T06:20:24Z",
+        "v6.1.9_2026-12-05T06:20:24Z",
+        "v6.1.10_2026-12-06T06:20:24Z",
+    );
+    for name in [previous, oldest, current, "notes"] {
+        std::fs::create_dir_all(root.join(name).join("6")).unwrap();
+    }
+    let feeds = feeds_in(&dir, false);
+    let mut left: Vec<String> = std::fs::read_dir(&root)
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect();
+    left.sort();
+    assert_eq!(
+        left,
+        ["notes", current, previous],
+        "the oldest version is removed at open"
+    );
+    assert_eq!(feeds.current().unwrap().unwrap().version, current);
+    std::fs::remove_dir_all(dir).unwrap();
 }

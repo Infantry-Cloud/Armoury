@@ -47,15 +47,28 @@ test('the Grype DB lives in the feeds emptyDir', () => {
 	const { docs } = render();
 	const plane = controlPlane(docs);
 	const container = armouryContainer(plane);
-	// The binary's default ARMOURY_FEEDS_DIR; a Pod restart downloads the DB again (Stories 4.1, 4.6).
+	// The binary's default ARMOURY_FEEDS_DIR; a Pod restart downloads the newest DB again (Story 4.6).
 	assert.equal(environment(docs, container).has('ARMOURY_FEEDS_DIR'), false);
 	const mount = container.volumeMounts.find((each) => each.mountPath === '/var/lib/armoury/feeds');
 	assert.ok(mount, 'the container mounts a volume at /var/lib/armoury/feeds');
 	const volume = podSpec(plane).volumes.find((each) => each.name === mount.name);
-	assert.deepEqual(volume.emptyDir, { sizeLimit: '10Gi' });
+	// Two DB versions and a staging import (Story 4.1).
+	assert.deepEqual(volume.emptyDir, { sizeLimit: '14Gi' });
 
 	const set = render('--set', 'control-plane.feeds.sizeLimit=20Gi');
 	assert.deepEqual(podSpec(controlPlane(set.docs)).volumes.find((each) => each.name === mount.name).emptyDir, { sizeLimit: '20Gi' });
+});
+
+test('the Grype DB listing is checked at the update interval', () => {
+	const { docs } = render();
+	assert.equal(environment(docs, armouryContainer(controlPlane(docs))).get('ARMOURY_FEEDS_UPDATE_INTERVAL'), '6h');
+
+	const set = render('--set', 'control-plane.feeds.updateInterval=30m');
+	assert.equal(environment(set.docs, armouryContainer(controlPlane(set.docs))).get('ARMOURY_FEEDS_UPDATE_INTERVAL'), '30m');
+
+	// 0 reaches the binary, which refuses it at start instead of taking the default.
+	const zero = render('--set', 'control-plane.feeds.updateInterval=0');
+	assert.equal(environment(zero.docs, armouryContainer(controlPlane(zero.docs))).get('ARMOURY_FEEDS_UPDATE_INTERVAL'), '0');
 });
 
 test('every connection is enumerated again at the interval', () => {

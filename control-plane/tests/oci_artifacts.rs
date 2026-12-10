@@ -175,16 +175,11 @@ async fn non_image_artifacts_are_recorded_with_their_media_type(superuser: PgPoo
 async fn a_model_is_pulled_sbomd_and_scanned(superuser: PgPool) -> TestResult {
     let mut store = Store::create(&superuser, "ocimodel").await?;
     let grype = FakeGrype::new()?;
-    store.settings.serve_env.extend([
-        (
-            "ARMOURY_TEST_SYFT",
-            Some(syft_binary()?.display().to_string()),
-        ),
-        (
-            "ARMOURY_TEST_GRYPE",
-            Some(grype.program().display().to_string()),
-        ),
-    ]);
+    store.settings.serve_env.push((
+        "ARMOURY_TEST_SYFT",
+        Some(syft_binary()?.display().to_string()),
+    ));
+    store.settings.serve_env.extend(grype.env());
     let server = store.settings.serve()?;
     let admin = store.session_for("admin").await?;
     let password = secret();

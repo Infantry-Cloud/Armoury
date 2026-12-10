@@ -149,6 +149,7 @@ impl Software {
         let facts = detail::Facts {
             current_db: current.as_ref().map(|db| db.version.as_str()),
             air_gapped: self.feeds.air_gapped(),
+            db_failure: self.feeds.failure(),
             reenumerate: self.reenumerate,
             reported,
         };

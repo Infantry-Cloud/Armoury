@@ -120,8 +120,9 @@ fn answer(
         waiting,
     );
     coverage.runtime = (facts.runtime.as_ref()).map(|running| runtime::coverage(running, agents));
+    let failure = feeds.failure();
     let freshness = vec![
-        freshness::vulnerability_db(built, now, feeds.air_gapped()),
+        freshness::vulnerability_db(built, now, feeds.air_gapped(), failure.as_ref()),
         freshness::sbom_index(optional_time(counts.oldest_success_us)?, now, reenumerate),
     ];
     let mut gaps = gaps(facts, current_db.is_some())?;
@@ -129,13 +130,12 @@ fn answer(
         gaps.extend(runtime::gaps(running, agents)?);
     }
     let sources = sources(facts, current_db)?;
-    let caveats = caveats::caveats(
-        &coverage,
-        &gaps,
-        &freshness,
-        &sources,
-        feeds.missing_reason(),
-    );
+    let database = caveats::Database {
+        current: current_db,
+        missing: feeds.missing_reason(),
+        failure: failure.as_ref(),
+    };
+    let caveats = caveats::caveats(&coverage, &gaps, &freshness, &sources, &database);
     let provenance = models::Provenance::new(sources, coverage, freshness, caveats);
     let mut checking = models::Checking::new(waiting > 0);
     checking.estimate_seconds = facts

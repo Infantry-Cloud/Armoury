@@ -5,6 +5,8 @@ use std::time::Duration;
 use armoury_httpapi::models;
 use jiff::{SignedDuration, Timestamp};
 
+use crate::feeds::UpdateFailure;
+
 // TODO(Story 4.7): the thresholds become settings; these are its defaults.
 /// Vulnerability data is stale 48 h after its DB was built when connected.
 pub const VULNERABILITY_DB_CONNECTED: Duration = Duration::from_secs(48 * 3600);
@@ -13,22 +15,22 @@ pub const VULNERABILITY_DB_AIR_GAPPED: Duration = Duration::from_secs(7 * 24 * 3
 /// The package index is stale after this many missed re-enumerations.
 pub const SBOM_INDEX_INTERVALS: u32 = 4;
 
-/// The vulnerability data by its DB `built` time; no current DB is stale, with no age.
+/// The vulnerability data by its DB `built` time; no current DB, or a failed update, is stale.
 pub fn vulnerability_db(
     built: Option<Timestamp>,
     now: Timestamp,
     air_gapped: bool,
+    failure: Option<&UpdateFailure>,
 ) -> models::FreshnessFeed {
     let limit = if air_gapped {
         VULNERABILITY_DB_AIR_GAPPED
     } else {
         VULNERABILITY_DB_CONNECTED
     };
-    feed(
-        "vulnerability_db",
-        built,
-        built.is_none_or(|at| older(at, now, limit)),
-    )
+    let stale = failure.is_some() || built.is_none_or(|at| older(at, now, limit));
+    let mut feed = feed("vulnerability_db", built, stale);
+    feed.reason = failure.map(|failure| failure.reason.clone());
+    feed
 }
 
 /// The packages by the oldest connection's last enumeration; none yet is not stale.
@@ -68,18 +70,38 @@ mod tests {
     fn vulnerability_data_is_stale_after_48_hours_or_7_days_air_gapped() {
         let now = at("2026-12-07T12:00:00Z");
         let built = Some(at("2026-12-05T11:59:59Z"));
-        assert!(vulnerability_db(built, now, false).stale, "48 h and 1 s");
-        assert!(!vulnerability_db(Some(at("2026-12-05T12:00:00Z")), now, false).stale);
         assert!(
-            !vulnerability_db(built, now, true).stale,
+            vulnerability_db(built, now, false, None).stale,
+            "48 h and 1 s"
+        );
+        assert!(!vulnerability_db(Some(at("2026-12-05T12:00:00Z")), now, false, None).stale);
+        assert!(
+            !vulnerability_db(built, now, true, None).stale,
             "air-gapped: 7 days"
         );
-        assert!(vulnerability_db(Some(at("2026-11-30T11:59:59Z")), now, true).stale);
-        let missing = vulnerability_db(None, now, true);
+        assert!(vulnerability_db(Some(at("2026-11-30T11:59:59Z")), now, true, None).stale);
+        let missing = vulnerability_db(None, now, true, None);
         assert!(
             missing.stale && missing.as_of.is_none(),
             "no DB: stale, no age"
         );
+    }
+
+    #[test]
+    fn a_failed_update_makes_the_vulnerability_data_stale_with_its_reason() {
+        let now = at("2026-12-07T12:00:00Z");
+        let built = Some(at("2026-12-07T06:00:00Z"));
+        assert!(!vulnerability_db(built, now, false, None).stale);
+        let failure = UpdateFailure {
+            at: at("2026-12-07T11:00:00Z"),
+            reason: "the DB archive: its checksum sha256:00 is not the listing's sha256:11"
+                .to_owned(),
+        };
+        let failed = vulnerability_db(built, now, false, Some(&failure));
+        assert!(failed.stale, "fresh by age, but the update failed");
+        assert_eq!(failed.as_of, built, "the DB that stays active");
+        assert_eq!(failed.reason.as_deref(), Some(failure.reason.as_str()));
+        assert_eq!(vulnerability_db(built, now, false, None).reason, None);
     }
 
     #[test]

@@ -6893,7 +6893,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingPlace
 
 
 
-/// The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped) or when there is none. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals.
+/// The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped), when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FreshnessFeed {
@@ -6910,6 +6910,12 @@ pub struct FreshnessFeed {
     #[serde(rename = "stale")]
     pub stale: bool,
 
+    /// Why the last update of the source failed; absent when it succeeded or has not run. The current data stays in use.
+    #[serde(rename = "reason")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub reason: Option<String>,
+
 }
 
 
@@ -6921,6 +6927,7 @@ impl FreshnessFeed {
  feed,
  as_of: None,
  stale,
+ reason: None,
         }
     }
 }
@@ -6940,6 +6947,14 @@ impl std::fmt::Display for FreshnessFeed {
 
             Some("stale".to_string()),
             Some(self.stale.to_string()),
+
+
+            self.reason.as_ref().map(|reason| {
+                [
+                    "reason".to_string(),
+                    reason.to_string(),
+                ].join(",")
+            }),
 
         ];
 
@@ -6961,6 +6976,7 @@ impl std::str::FromStr for FreshnessFeed {
             pub feed: Vec<String>,
             pub as_of: Vec<jiff::Timestamp>,
             pub stale: Vec<bool>,
+            pub reason: Vec<String>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -6984,6 +7000,8 @@ impl std::str::FromStr for FreshnessFeed {
                     "as_of" => intermediate_rep.as_of.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "stale" => intermediate_rep.stale.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "reason" => intermediate_rep.reason.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing FreshnessFeed".to_string())
                 }
             }
@@ -6997,6 +7015,7 @@ impl std::str::FromStr for FreshnessFeed {
             feed: intermediate_rep.feed.into_iter().next().ok_or_else(|| "feed missing in FreshnessFeed".to_string())?,
             as_of: intermediate_rep.as_of.into_iter().next(),
             stale: intermediate_rep.stale.into_iter().next().ok_or_else(|| "stale missing in FreshnessFeed".to_string())?,
+            reason: intermediate_rep.reason.into_iter().next(),
         })
     }
 }

@@ -178,6 +178,10 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         scan_workers = scan::WORKERS,
         "scanning configured"
     );
+    let feeds_update = feeds::interval_from_env().map_err(anyhow::Error::msg)?;
+    tracing::info!(interval = ?feeds_update, air_gapped, "vulnerability database updates configured");
+    // Air-gapped: no schedule, so no request reaches the listing; only a bundle import adds a DB.
+    let feeds_source = (!air_gapped).then(grype_db_source).transpose()?;
     let reenumerate = inventory::interval_from_env().map_err(anyhow::Error::msg)?;
     tracing::info!(interval = ?reenumerate, "re-enumeration configured");
     let mut workers = riverqueue::Workers::new();
@@ -213,8 +217,8 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     tools::sweep(&std::env::temp_dir(), scan::RUN_FOLDER);
     let mut jobs = queue.start().context("starting the job queue")?;
     tokio::spawn(scan::enqueue_missing(pool.clone(), queue.clone()));
-    if !air_gapped {
-        tokio::spawn(feeds.clone().fetch_until_done());
+    if let Some(source) = feeds_source {
+        tokio::spawn(feeds.clone().update_every(source, feeds_update));
     }
     let api = httpapi::Api {
         readiness: health::Readiness::new(
@@ -334,6 +338,29 @@ fn provider_endpoints() -> anyhow::Result<inventory::Endpoints> {
         docker_hub: required("ARMOURY_TEST_DOCKER_HUB_URL", "https://hub.docker.com")?,
         provider_registry: url("ARMOURY_TEST_PROVIDER_REGISTRY_URL", None)?,
     })
+}
+
+/// The Grype DB listing (`ARMOURY_TEST_GRYPE_DB_LISTING` exists for tests only) and its HTTP client.
+fn grype_db_source() -> anyhow::Result<feeds::Source> {
+    let name = "ARMOURY_TEST_GRYPE_DB_LISTING";
+    let set = std::env::var(name).ok().filter(|value| !value.is_empty());
+    if let Some(value) = &set {
+        tracing::warn!(
+            variable = name,
+            url = value,
+            "a test-only Grype DB listing is set"
+        );
+    }
+    let value = set.unwrap_or_else(|| feeds::LISTING.to_owned());
+    let listing = reqwest::Url::parse(&value).with_context(|| format!("{name} {value:?}"))?;
+    // Each request sets its own timeout: the archive download takes far longer than the listing.
+    // NOTE: direct, as `grype db update` connected before (README "Vulnerability scanning").
+    let http = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .no_proxy()
+        .build()
+        .context("Grype DB HTTP client")?;
+    Ok(feeds::Source { http, listing })
 }
 
 /// The Kubernetes client that reads the database volume claim; none when no configuration exists

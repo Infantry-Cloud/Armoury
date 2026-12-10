@@ -2,6 +2,7 @@
 
 mod blackbox;
 
+mod feed_settings;
 mod instance;
 mod oidc;
 mod oidc_callback;
