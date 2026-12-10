@@ -2776,7 +2776,7 @@
         "story:3:3.3"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in_progress",
       "publication": "published",
       "remote": {
         "id": "dbbd8db4-e9bb-4ad9-80a4-cc01f400bacf",
@@ -14433,6 +14433,196 @@
       "milestone_key": "epic:3",
       "notes": [],
       "publication_note": "2026-12-09 (Build, again before In Review): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.4:t1",
+      "kind": "task",
+      "title": "Task T1: long-poll protocol messages and path",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-4-https-long-poll-fallback-for-locked-down-networks.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:3:3.4",
+      "after": [],
+      "done_when": "Story 3.4 AC-1 delivered under story-lifecycle.md (Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67837307f6f4597); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.4:t2",
+      "kind": "task",
+      "title": "Task T2: long-poll route, sessions and transport on heartbeats",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-4-https-long-poll-fallback-for-locked-down-networks.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:3:3.4",
+      "after": [],
+      "done_when": "Story 3.4 AC-1, AC-3 delivered under story-lifecycle.md (Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67837307f6f4597); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.4:t3",
+      "kind": "task",
+      "title": "Task T3: transport column, API field and generated code",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-4-https-long-poll-fallback-for-locked-down-networks.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:3:3.4",
+      "after": [],
+      "done_when": "Story 3.4 AC-3 delivered under story-lifecycle.md (Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67837307f6f4597); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.4:t4",
+      "kind": "task",
+      "title": "Task T4: operator server certificate from files",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-4-https-long-poll-fallback-for-locked-down-networks.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:3:3.4",
+      "after": [],
+      "done_when": "Story 3.4 AC-2, DW-115 delivered under story-lifecycle.md (Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67837307f6f4597); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.4:t5",
+      "kind": "task",
+      "title": "Task T5: agent settings, proxy, CA bundle and enrol check",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-4-https-long-poll-fallback-for-locked-down-networks.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:3:3.4",
+      "after": [],
+      "done_when": "Story 3.4 AC-2 delivered under story-lifecycle.md (Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67837307f6f4597); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.4:t6",
+      "kind": "task",
+      "title": "Task T6: CONNECT tunnel, long-poll driver and auto selection",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-4-https-long-poll-fallback-for-locked-down-networks.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:3:3.4",
+      "after": [],
+      "done_when": "Story 3.4 AC-1, AC-2 delivered under story-lifecycle.md (Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67837307f6f4597); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.4:t7",
+      "kind": "task",
+      "title": "Task T7: chart values, README and chart tests",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-4-https-long-poll-fallback-for-locked-down-networks.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:3:3.4",
+      "after": [],
+      "done_when": "Story 3.4 AC-1, AC-2, DW-127 delivered under story-lifecycle.md (Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67837307f6f4597); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.4:t8",
+      "kind": "task",
+      "title": "Task T8: Settings transport line and the .svc note",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-4-https-long-poll-fallback-for-locked-down-networks.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:3:3.4",
+      "after": [],
+      "done_when": "Story 3.4 AC-3, DW-127 delivered under story-lifecycle.md (Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67837307f6f4597); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.4:t9",
+      "kind": "task",
+      "title": "Task T9: the tests of the AC-to-test table",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-4-https-long-poll-fallback-for-locked-down-networks.md",
+        "id": "task-t9"
+      },
+      "parent_key": "story:3:3.4",
+      "after": [],
+      "done_when": "Story 3.4 AC-1 to AC-3 delivered under story-lifecycle.md (Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67837307f6f4597); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:3:3.4:t10",
+      "kind": "task",
+      "title": "Task T10: architecture, AGENTS.md and deferred-work ledger",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-3-4-https-long-poll-fallback-for-locked-down-networks.md",
+        "id": "task-t10"
+      },
+      "parent_key": "story:3:3.4",
+      "after": [],
+      "done_when": "Story 3.4 documents delivered under story-lifecycle.md (Build review, Code Review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:3",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67837307f6f4597); nothing created. Reconcile retries."
     }
   ],
   "workspace": {
