@@ -29,3 +29,4 @@ Total runs to the failure. An interrupted run (Ctrl-C or SIGTERM) adds no row.
 | 2026-12-08T07:10Z | 332d4d3a9e73 | pass | 2m 36s | prepare 1m 44s (not counted) · install 2m 09s · ready 0m 08s · sign-in 0m 17s · connect 0m 00s · home 0m 00s · software 0m 00s |
 | 2026-12-08T07:15Z | 332d4d3a9e73 | pass | 1m 51s | prepare 1m 01s (not counted) · install 1m 25s · ready 0m 07s · sign-in 0m 17s · connect 0m 00s · home 0m 00s · software 0m 00s |
 | 2026-12-10T14:20Z | 28377a2d9743 | pass | 6m 54s | prepare 2m 10s (not counted) · install 1m 34s · ready 0m 10s · sign-in 0m 20s · connect 0m 00s · home 0m 00s · software 0m 00s · agent 0m 47s · runtime 4m 00s |
+| 2026-12-10T18:31Z | 669a3ff67ad5 | pass | 6m 32s | prepare 5m 07s (not counted) · install 1m 34s · ready 0m 08s · sign-in 0m 14s · connect 0m 00s · home 0m 00s · software 0m 00s · agent 0m 47s · runtime 3m 45s |

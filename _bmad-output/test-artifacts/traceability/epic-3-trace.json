@@ -1,0 +1,889 @@
+{
+  "epic": 3,
+  "date": "2026-12-10",
+  "codeUnderTrace": "5a2b75e4b1b8",
+  "ciRun": 48578952946,
+  "gateDecision": "CONCERNS",
+  "rationale": "P0 coverage is 100% and overall coverage is 88% (minimum: 80%), but P1 coverage is 83% (target: 90%).",
+  "summary": {
+    "P0": {
+      "criteria": 12,
+      "full": 12,
+      "pct": 100
+    },
+    "P1": {
+      "criteria": 12,
+      "full": 10,
+      "pct": 83
+    },
+    "P2": {
+      "criteria": 2,
+      "full": 1,
+      "pct": 50
+    },
+    "total": {
+      "criteria": 26,
+      "full": 23,
+      "pct": 88
+    }
+  },
+  "stories": [
+    {
+      "story": "3.1",
+      "acs": [
+        {
+          "ac": 1,
+          "priority": "P1",
+          "coverage": "DOCUMENT",
+          "tests": [
+            {
+              "ref": "_bmad-output/planning-artifacts/architecture.md:245 Agent enrollment and identity, points 1-12",
+              "ciJob": "document"
+            },
+            {
+              "ref": "_bmad-output/planning-artifacts/architecture.md:583 ARCH10 gap closed 2026-12-08",
+              "ciJob": "document"
+            },
+            {
+              "ref": "spec-3-1 Change Log: CHECKPOINT 1 approval 2026-12-08",
+              "ciJob": "document"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "Operator CA support landed in Story 3.4 (DW-115 resolved)."
+          ]
+        },
+        {
+          "ac": 2,
+          "priority": "P0",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "control-plane/tests/agent_gateway.rs:81 a_revoked_or_invalid_client_certificate_is_refused",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/agent_gateway.rs:21 enrolment_is_the_only_call_without_a_client_certificate",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/clusters.rs:138 a_revoked_cluster_is_refused_and_keeps_its_row",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "mise-tasks/check/chart-agent.test.mjs:110 control plane gets the agent listener address, the lifetimes and the connection thresholds",
+              "ciJob": "fast"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "No expired client certificate of the agent CA is tested (DW-140)."
+          ]
+        },
+        {
+          "ac": 3,
+          "priority": "P0",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "control-plane/tests/clusters.rs:26 a_token_is_shown_one_time_and_only_its_hash_is_stored",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/agent_enrollment.rs:101 a_reused_or_expired_token_is_refused",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/evidence_coverage.rs:235 no_cluster_secret_reaches_ledger_or_history",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/roles.rs:105 every_route_admits_its_role_and_above_and_refuses_every_other_caller",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "web/src/routes/(app)/settings/connections/clusters.test.ts:157,170",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "web/e2e/connections.spec.ts:22 an admin tests an unreachable registry, then adds and revokes a cluster",
+              "ciJob": "e2e"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "The raw-token table search covers the agentgw schema; the ledger, history and log are searched separately."
+          ]
+        },
+        {
+          "ac": 4,
+          "priority": "P0",
+          "coverage": "FULL",
+          "judgement": "Reviewer: PARTIAL (no run of the agent's real client::renew on the real port, DW-123). Trace: FULL by checklist.md Coverage Classification, because each part of the clause has a green test. If Daniel requires the whole run, the gate is FAIL.",
+          "tests": [
+            {
+              "ref": "control-plane/tests/agent_enrollment.rs:24 an_agent_enrols_with_its_own_key_and_the_token_is_consumed",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/agent_enrollment.rs:101 a_reused_or_expired_token_is_refused",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/agent_enrollment.rs:225 a_certificate_renews_without_a_token",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "web/e2e/agent.spec.ts:212 an agent in its own namespace enrols and reports its workloads",
+              "ciJob": "e2e"
+            },
+            {
+              "ref": "agent/tests/locked_down/bundle.rs:81 a_bundle_trusts_the_operator_chain_for_the_dialled_host",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "agent/src/identity/tests.rs:52 renewal_is_due_at_half_the_lifetime",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "agent/src/identity/run_tests.rs:82 the_scheduled_renewal_uses_the_proxy_and_the_bundle",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "agent/src/identity/egress_tests.rs:186 renewal_with_a_bundle_keeps_the_stored_ca",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "agent/src/report/renewal_tests.rs:104 a_renewed_identity_opens_a_new_stream_with_its_certificate",
+              "ciJob": "fast"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "W1: no run of the whole renewal on the real agent port (DW-123, medium)."
+          ],
+          "rejected": [
+            "agent/src/identity/tests.rs:73 a_server_outside_the_token_ca_is_refused",
+            "agent/src/identity/tests.rs:216 only_another_ca_or_name_is_a_wrong_server",
+            "control-plane/src/agentgw/listener/certificate.rs:176 a_due_server_certificate_is_replaced_and_a_current_one_is_kept"
+          ]
+        },
+        {
+          "ac": 5,
+          "priority": "P0",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "control-plane/tests/clusters.rs:138 a_revoked_cluster_is_refused_and_keeps_its_row",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/agent_gateway.rs:81",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/agent_report_refusals.rs:136 a_revoked_cluster_keeps_its_rows_stale_as_of_the_revocation",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "web/src/routes/(app)/settings/connections/clusters.test.ts:157",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "web/e2e/connections.spec.ts:22",
+              "ciJob": "e2e"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "The e2e revoke acts on a cluster that no agent uses."
+          ]
+        },
+        {
+          "ac": 6,
+          "priority": "P0",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "control-plane/tests/clusters.rs:238 each_enrollment_renewal_and_revocation_has_one_entry",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/evidence_coverage.rs:235 no_cluster_secret_reaches_ledger_or_history",
+              "ciJob": "cluster"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": []
+        }
+      ],
+      "tableErrors": [
+        "AC 4: listener.rs::a_due_server_certificate_is_replaced_and_a_current_one_is_kept moved to listener/certificate.rs:176 and asserts no AC 4 clause.",
+        "AC 4: chart test renamed to 'control plane gets the agent listener address, the lifetimes and the connection thresholds'.",
+        "AC 4: the row claims the agent's renewal; no listed test runs it on the real port.",
+        "AC 4: lists two server-trust tests that assert no AC 4 clause; omits agent.spec.ts:212 and locked_down/bundle.rs:81.",
+        "AC 5: omits agent_report_refusals.rs:136."
+      ]
+    },
+    {
+      "story": "3.2",
+      "acs": [
+        {
+          "ac": 1,
+          "priority": "P0",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "mise-tasks/check/chart-agent-rbac.test.mjs:69 the agent reads only pods and their owners with list and watch",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "mise-tasks/check/chart-agent-rbac.test.mjs:105 the agent writes only its own identity Secret",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "mise-tasks/check/chart-agent-rbac.test.mjs:140 a mirror image ref renders for an air-gapped install",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "mise-tasks/check/chart-agent-rbac.test.mjs:147 the rules on screen are the rendered rules of the one-liner install",
+              "ciJob": "fast"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "The agent chart has no imagePullSecrets value (DW-24)."
+          ],
+          "rejected": [
+            "agent/src/identity/secret/tests.rs:79,111 (agent write path, DW-121)",
+            "chart-agent-rbac.test.mjs:98 two cluster-scope installs never share a ClusterRole name",
+            "chart-agent-rbac.test.mjs:161 (AC 6 evidence)"
+          ]
+        },
+        {
+          "ac": 2,
+          "priority": "P0",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "control-plane/tests/agent_report_refusals.rs:45 a_report_without_a_valid_client_certificate_is_refused",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/agent_gateway.rs:21",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/agent_reports.rs:34 a_snapshot_and_deltas_update_the_running_inventory",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/agent_unresolved.rs:12 an_unresolved_container_is_kept",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "agent/src/watch/list_tests.rs:82,123",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "web/e2e/agent.spec.ts:212",
+              "ciJob": "e2e"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "Pods use a watcher folded into the agent's map; only owners use reflector stores.",
+            "The owner chain is proven against a mocked API; the e2e has a Deployment owner only."
+          ],
+          "rejected": [
+            "agent/src/report/channel/tests.rs:14,45 (SNI and port)"
+          ]
+        },
+        {
+          "ac": 3,
+          "priority": "P1",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "control-plane/tests/agent_reports.rs:34",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/agent_heartbeats.rs:21 a_heartbeat_records_its_time",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "agent/src/report/tests.rs:59 heartbeats_are_due_every_30_seconds",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "agent/src/report/tests.rs:82",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "agent/src/watch/change_tests.rs:64",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "web/e2e/agent.spec.ts:212",
+              "ciJob": "e2e"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "The 30 s interval is proven with a paused clock only."
+          ],
+          "rejected": [
+            "agent/src/identity/renewal/tests.rs:27,62",
+            "agent/src/report/tests.rs:252,314",
+            "agent/src/report/renewal_tests.rs:104"
+          ]
+        },
+        {
+          "ac": 4,
+          "priority": "P0",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "control-plane/tests/agent_report_refusals.rs:136 a_revoked_cluster_keeps_its_rows_stale_as_of_the_revocation",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/agent_reports.rs:264-275 no DELETE or TRUNCATE on agentgw.containers",
+              "ciJob": "cluster"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [],
+          "rejected": [
+            "control-plane/tests/agent_report_refusals.rs:247 a_bad_page_of_running_containers_is_refused",
+            "control-plane/tests/roles.rs:139,147"
+          ]
+        },
+        {
+          "ac": 5,
+          "priority": "P1",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "agent-proto/tests/report_fields.rs:31 the_report_carries_only_locations_and_digests",
+              "ciJob": "fast"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "No guard that the agent crate has no scanner dependency (DW-140)."
+          ]
+        },
+        {
+          "ac": 6,
+          "priority": "P1",
+          "coverage": "PARTIAL",
+          "tests": [
+            {
+              "ref": "web/src/lib/clusters/install.test.ts:24,32",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "web/src/routes/(app)/settings/connections/clusters.test.ts:187",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "mise-tasks/check/chart-agent-rbac.test.mjs:147,161",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "web/e2e/connections.spec.ts:22 (Copy, Copied 2 s, polite)",
+              "ciJob": "e2e"
+            },
+            {
+              "ref": "web/e2e/home.spec.ts:165 the empty Home names a cluster in place and shows its agent one-liner",
+              "ciJob": "e2e"
+            },
+            {
+              "ref": "web/src/routes/(app)/home.test.ts:254",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "control-plane/tests/instance.rs:40",
+              "ciJob": "fast"
+            }
+          ],
+          "gaps": [
+            {
+              "id": "G1",
+              "clause": "empty Home: each of the two setup actions with its one-liner in a code block; 'Connect a registry' is a link without a one-liner",
+              "risk": "medium",
+              "ledger": "DW-107, DW-67"
+            }
+          ],
+          "weakSpots": [
+            "Trust text differs from the AC words (spec Decision 'Trust text').",
+            "The one-liner names an unpublished chart (DW-125)."
+          ]
+        },
+        {
+          "ac": 7,
+          "priority": "P2",
+          "coverage": "PARTIAL",
+          "tests": [
+            {
+              "ref": "agent/src/watch/list_tests.rs:82",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "agent/src/identity/secret/tests.rs:79",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "web/e2e/agent.spec.ts:212 (armoury-ci-* namespace, ARC runner)",
+              "ciJob": "e2e"
+            }
+          ],
+          "gaps": [
+            {
+              "id": "G2",
+              "clause": "with the agent's own read-only ClusterRole: the integration test uses the Role form (agent.watch.scope=namespace)",
+              "risk": "medium",
+              "ledger": "DW-67"
+            }
+          ],
+          "weakSpots": []
+        }
+      ],
+      "tableErrors": [
+        "Row 1 lists tests that assert no AC 1 clause (secret/tests.rs, ClusterRole name, one-liner values).",
+        "Row 2 lists the SNI tests; it omits agent_gateway.rs:21, agentgw/running/tests.rs:36 and agent.spec.ts:212.",
+        "Row 3 lists renewal and stream-lifecycle tests; it omits watch/change_tests.rs:64 and agent.spec.ts:212.",
+        "Row 4 lists the paging and role tests; it omits agent_reports.rs:264-275.",
+        "Row 6 says met; the registry one-liner is not built.",
+        "Row 6 omits chart-agent-rbac.test.mjs:147.",
+        "Row 7 says met; the ClusterRole form does not run."
+      ]
+    },
+    {
+      "story": "3.3",
+      "acs": [
+        {
+          "ac": 1,
+          "priority": "P1",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "agent/src/watch/relist_tests.rs:30",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "agent/src/report/tests.rs:172 a_new_stream_asks_for_a_relist_before_its_snapshot_and_replays_no_delta",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "agent/src/report/tests.rs:211 a_stopped_watch_task_gives_no_list",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "control-plane/tests/agent_reconnects.rs:50 a_snapshot_after_a_restart_adds_updates_and_ends_rows",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "agent/tests/locked_down/fallback.rs:146 a_lost_session_starts_again_from_a_new_list",
+              "ciJob": "fast"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "No real agent across a real control-plane restart over gRPC."
+          ]
+        },
+        {
+          "ac": 2,
+          "priority": "P1",
+          "coverage": "PARTIAL",
+          "tests": [
+            {
+              "ref": "control-plane/tests/agent_reconnects.rs:154 ten_clusters_reconnecting_at_once_keep_the_api_p95_below_1_s",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/agent_snapshot_bound.rs:32",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "agent/src/report/tests.rs:131 reconnect_waits_are_jittered_within_their_backoff",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "agent/src/report/tests.rs:156",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "control-plane/tests/agent_port_limits.rs:71,126",
+              "ciJob": "cluster"
+            }
+          ],
+          "gaps": [
+            {
+              "id": "G3",
+              "clause": "asserts that API p95 stays below 1 s: the test asserts p95 minus the idle median; no restart before the reconnects",
+              "risk": "medium",
+              "ledger": "DW-129"
+            }
+          ],
+          "weakSpots": [
+            "Jitter is tested on the backoff functions only."
+          ]
+        },
+        {
+          "ac": 3,
+          "priority": "P0",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "control-plane/tests/agent_connection_states.rs:68,141",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/src/agentgw/mod.rs:226,244",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "mise-tasks/check/chart-agent.test.mjs:110",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "web/src/routes/(app)/settings/connections/clusters.test.ts:87,100",
+              "ciJob": "fast"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "Heartbeat age is set by SQL, not by time passing."
+          ]
+        }
+      ],
+      "tableErrors": [
+        "AC 2: Result says pass for an AC not met as worded (DW-129).",
+        "AC 1: omits agent/tests/locked_down/fallback.rs:146."
+      ]
+    },
+    {
+      "story": "3.4",
+      "acs": [
+        {
+          "ac": 1,
+          "priority": "P1",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "agent/tests/locked_down/fallback.rs:67 with_h2_blocked_auto_sends_the_snapshot_and_deltas_over_long_poll",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "agent/tests/locked_down/fallback.rs:119",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "control-plane/tests/agent_long_poll.rs:36",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/agent_transports.rs:15",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/agent_long_poll_refusals.rs:25",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "web/e2e/agent.spec.ts:220 the agent forced to long-poll reports its workloads",
+              "ciJob": "e2e"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "No real agent under auto falling back on the real port.",
+            "The fake port stands in for the proxy.",
+            "DW-132, DW-130."
+          ]
+        },
+        {
+          "ac": 2,
+          "priority": "P0",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "agent/tests/locked_down/egress.rs:28",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "agent/tests/locked_down/bundle.rs:86,102",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "agent/src/identity/run_tests.rs:82",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "mise-tasks/check/chart-agent.test.mjs:129",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "control-plane/tests/agent_operator_certificate.rs:23",
+              "ciJob": "cluster"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "Proxy and bundle together only for renewal; no e2e through a proxy."
+          ]
+        },
+        {
+          "ac": 3,
+          "priority": "P2",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "control-plane/tests/agent_transports.rs:80 each_transport_is_recorded_on_the_cluster",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "web/src/routes/(app)/settings/connections/clusters.test.ts:113",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "web/e2e/agent.spec.ts:212,220",
+              "ciJob": "e2e"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "The Settings words have a component test only (DW-140)."
+          ]
+        }
+      ],
+      "tableErrors": [
+        "AC 2: the two settings.rs unit tests are not named (the_transport_is_one_of_three_words, a_proxy_url_gives_its_tunnel_and_basic_credentials_and_hides_them).",
+        "AC 2: includes the DW-127 install.test.ts case, not AC 2.",
+        "AC 3: the e2e tests read the API value, not Settings."
+      ]
+    },
+    {
+      "story": "3.5",
+      "acs": [
+        {
+          "ac": 1,
+          "priority": "P1",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "control-plane/tests/software_deployment.rs:17",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/software_deployment.rs:102 a_tag_never_links_another_digest",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/software_deployment.rs:128",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/software_deployment_history.rs:140",
+              "ciJob": "cluster"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "'relational tables only' holds by construction, not by a test."
+          ]
+        },
+        {
+          "ac": 2,
+          "priority": "P0",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "control-plane/tests/software_deployment.rs:154 each_running_container_says_whether_it_matched",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/software_deployment.rs:200",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/posture_runtime.rs:120",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/src/posture/tests.rs:225",
+              "ciJob": "fast"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "Mirror and platform digests read unmatched (DW-133)."
+          ]
+        },
+        {
+          "ac": 3,
+          "priority": "P1",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "web/src/routes/(app)/software/software-deployment.test.ts:54",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "web/e2e/software.spec.ts:285 once an agent reports, the Not deployed hint shows on focus and on hover",
+              "ciJob": "e2e"
+            },
+            {
+              "ref": "web/src/routes/(app)/software/software-detail.test.ts:177,221",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "web/src/lib/software/software.test.ts:115",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "control-plane/tests/software_deployment.rs:200",
+              "ciJob": "cluster"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "Path words per spec Decision 'Words'.",
+            "Hint on focus proven by the stubbed e2e only."
+          ]
+        },
+        {
+          "ac": 4,
+          "priority": "P1",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "control-plane/tests/software_deployment_history.rs:16,70,103",
+              "ciJob": "cluster"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "Retention DW-126 (Story 9.7)."
+          ]
+        }
+      ],
+      "tableErrors": [
+        "AC 3: 'the Not deployed hint shows on focus' asserts the trigger and the constant only.",
+        "AC 2: names no test for 'counted for coverage reporting'.",
+        "AC 1: the relational-only clause has no test and the row does not say so."
+      ]
+    },
+    {
+      "story": "3.6",
+      "acs": [
+        {
+          "ac": 1,
+          "priority": "P1",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "control-plane/tests/posture_runtime.rs:59,90",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "web/src/routes/(app)/home.test.ts:197",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "web/src/lib/posture/posture.test.ts:210",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "web/src/routes/(app)/software/software-deployment.test.ts:54",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "control-plane/src/posture/tests.rs:225",
+              "ciJob": "fast"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "'R of N clusters reporting' with a quiet cluster; a reporting cluster shows no heartbeat time."
+          ]
+        },
+        {
+          "ac": 2,
+          "priority": "P0",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "control-plane/tests/posture_runtime.rs:120",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/software_as_of.rs:49",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "control-plane/tests/software_deployment.rs:17",
+              "ciJob": "cluster"
+            },
+            {
+              "ref": "web/src/routes/(app)/home.test.ts:225",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "web/src/routes/(app)/software/software-deployment.test.ts:113",
+              "ciJob": "fast"
+            },
+            {
+              "ref": "web/src/routes/(app)/software/software-detail.test.ts:198",
+              "ciJob": "fast"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "Runtime gap-row href not asserted (DW-140).",
+            "'As of' names no day (DW-137).",
+            "Unmatched copy waits for UX."
+          ]
+        },
+        {
+          "ac": 3,
+          "priority": "P1",
+          "coverage": "FULL",
+          "tests": [
+            {
+              "ref": "perf/minute-29/record.md 2026-12-10T18:31Z pass 6m 32s on 669a3ff67ad5 (code of 5a2b75e4)",
+              "ciJob": "perf-record"
+            },
+            {
+              "ref": "perf/minute-29/record.md 2026-12-10T14:20Z pass 6m 54s",
+              "ciJob": "perf-record"
+            },
+            {
+              "ref": "web/e2e/minute-29.spec.ts:153 runtime step",
+              "ciJob": "local-only (perf:minute-29)"
+            },
+            {
+              "ref": "mise-tasks/perf/minute-29.test.mjs:118",
+              "ciJob": "fast"
+            }
+          ],
+          "gaps": [],
+          "weakSpots": [
+            "The agent step is okteto deploy with the token, not the one-liner (spec Decision)."
+          ]
+        }
+      ],
+      "tableErrors": [
+        "AC 2: omits home.test.ts:225, software-deployment.test.ts:113, posture/tests.rs:225, software_deployment.rs:17.",
+        "AC 1: omits posture/tests.rs:225.",
+        "AC 3: minute-29.test.mjs asserts row recording and cleanup, not the AC.",
+        "Result column: Vitest 558/558 is stale (559/559)."
+      ]
+    }
+  ]
+}

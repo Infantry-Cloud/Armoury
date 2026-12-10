@@ -678,14 +678,30 @@
         "epic:2"
       ],
       "done_when": "All child stories accepted by Code Review; retrospective accepted by the user",
-      "local_status": "backlog",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "6fecc98c-5ba5-43cd-aabc-15d3d090180c",
         "identifier": "INF-15",
         "url": "https://linear.app/infantry-cloud/issue/INF-15/epic-3-running-inventory-from-read-only-cluster-agents"
       },
-      "evidence": null,
+      "evidence": {
+        "stage": "in-review",
+        "children": [
+          "story:3:3.1",
+          "story:3:3.2",
+          "story:3:3.3",
+          "story:3:3.4",
+          "story:3:3.5",
+          "story:3:3.6"
+        ],
+        "last_story_ci_run": 48578952946,
+        "commit": "5a2b75e4b1b8",
+        "trace": "_bmad-output/test-artifacts/traceability/epic-3-trace.md",
+        "trace_gate": "CONCERNS",
+        "decision_report": "_bmad-output/implementation-artifacts/epic-3-unattended-decisions.md",
+        "lifecycle": "_bmad/custom/story-lifecycle.md"
+      },
       "milestone_key": "epic:3",
       "synced": {
         "title": "Epic 3: Running inventory from read-only cluster agents",
@@ -704,6 +720,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "c508ee56-1452-4494-b95d-d3835cba62c7"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:epic:3:in-review:5a2b75e4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "ecce486a-5355-469f-a178-854d7938e4e0"
         }
       ]
     },

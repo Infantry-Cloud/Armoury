@@ -214,6 +214,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 1.2, code review (2026-12-03)
 - Severity: low
 - Detail: Air-gapped installs from a private registry: the chart has no `imagePullSecrets`, and the README does not list the bundled image values (`postgres-age.image`, `seaweedfs.image`) for a mirror. New public surface; decide in the air-gap journey (Epic 10).
+- Progress (Epic 3 trace, 2026-12-10): the agent subchart has no `imagePullSecrets` value either (`charts/armoury/charts/agent/templates/deployment.yaml`), so the agent cannot pull from a mirror that needs credentials (Story 3.2 AC 1 weak spot).
 
 ## DW-25: The application login cannot create new AGE labels
 
@@ -1181,6 +1182,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 3.4 TEA test review, 2026-12-10): `web/e2e/agent.spec.ts` passed in `mise run ci:e2e` on the workstation with the real agent on the real port, over gRPC and forced to long-poll (the enrol half and the reports). The renewal half is still open and now has a proven gap in Story 3.4's own rules: `renewal::renew_until_done(address, &Egress::default(), &identity)` in `agent/src/identity/mod.rs:142` keeps all 58 agent tests green, so no test shows that a renewal uses the proxy or the CA bundle (spec 3.4 `### Test Review Findings`, TR2; Build fixes it as a test change).
 - Progress (Story 3.4 TEA test review, second run, 2026-12-10): the gap in Story 3.4's own rules is closed. `agent/src/identity/run_tests.rs::the_scheduled_renewal_uses_the_proxy_and_the_bundle` runs `identity::run`, and three mutations of `identity/mod.rs:142` each fail it (`Egress::default()`, the bundle without the proxy, the proxy without the bundle). Its port is an in-process TLS acceptor. Still open at medium: the agent's real `client::renew` against the real agent port with a short certificate lifetime; the close stage settles it or moves it to an owner.
 - Owner change (Story 3.4 close, 2026-12-10): the renewal half is not in the Story 3.4 ACs. Story 3.4 proved the rest: `web/e2e/agent.spec.ts` ran the real agent on the real port over gRPC and forced to long-poll (CI run 48510365440, attempt 2, on `a02efedfb7f9`: `e2e` 57 of 57), and the scheduled renewal uses the proxy and the bundle (`identity/run_tests.rs`). No later story of Epic 3 changes the agent's client, and `certificateLifetime` is at least `1h` (renewal after 30 min), so an e2e renewal needs a test-only lifetime or a served test that runs the agent binary. It moves to the e2e agent spec, and Daniel decides the approach. Severity stays medium.
+- Progress (Epic 3 trace, 2026-12-10): the trace counts Story 3.1 AC 4 as FULL from tests of each part (renewal at half the lifetime, the scheduled renewal, the real `client::renew` against a fake port, the shared `mutual` configuration that the real agent's reports use on the real port, the served renewal without a token). One run of the whole renewal on the real port is still missing; if Daniel requires it for AC 4, the Epic 3 gate is FAIL (`_bmad-output/test-artifacts/traceability/epic-3-trace.md`).
 
 ## DW-124: VAL-7 timed out in the `cluster` job of CI run 48286826083 (the Story 3.1 push)
 
@@ -1326,3 +1328,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 3.6, close stage (2026-12-10)
 - Severity: low
 - Detail: The first `mise run check` of the Story 3.6 close failed at `test-rust` (305 of 307): `tools::tests::a_run_past_its_timeout_is_killed_and_reported` (`tests.rs:86`) and `tools::tests::dropping_a_running_run_kills_the_tool` (`tests.rs:147`) could not read the `pid` file ("No such file or directory"). Each test gives the fake tool 500 ms, and the tool writes `pid` as its first command; the host load average was 15 at the time. The unchanged second run passed 307 of 307, and Story 3.6 changes nothing in `tools`. Settle: wait for the `pid` file (with a bound) before the timeout starts, or make the timeout start after the spawn is proven, so that a slow spawn cannot fail the test; never lengthen the assertion only to pass.
+
+## DW-140: Low test gaps that the Epic 3 trace found in criteria that are FULL
+
+- Status: open
+- Owner: the next change of each named file (`control-plane/tests/agent_gateway.rs`, `agent/`, `web/src/routes/(app)/home.test.ts`, `web/e2e/agent.spec.ts`)
+- Source: Epic 3 trace (2026-12-10), `_bmad-output/test-artifacts/traceability/epic-3-trace.md` "Weak spots"
+- Severity: low
+- Detail: (1) No test presents an expired client certificate of the agent CA on the agent port (Story 3.1 AC 2). (2) No guard checks that the agent crate has no scanner dependency (Syft, Grype or an SBOM library); only the protocol shape proves Story 3.2 AC 5. (3) The `href` of the `not_reporting` and `unmatched` gap rows is not asserted; the tests read the link kind and the label (Story 3.6 AC 2). (4) The transport words in Settings → Connections have a component test only; both `agent.spec.ts` tests read the API (Story 3.4 AC 3). Each spec's `## AC-to-test` table also has errors (the trace JSON lists them); closed specs were not edited. Settle: add each test when its file next changes.
