@@ -8,7 +8,7 @@ use rcgen::{CertificateParams, KeyPair};
 use tokio::sync::watch;
 use x509_parser::{prelude::FromDer, prelude::X509Certificate};
 
-use super::{Error, FIRST_RETRY, Identity, backoff, client, client::Outcome};
+use super::{Error, FIRST_RETRY, Identity, backoff, client, client::Outcome, settings::Egress};
 
 /// Publishes `identity` and then each renewed one, for ever; `saved` says that the first is the
 /// stored one. Returns when `renew` gives `None`: only an admin helps then.
@@ -50,7 +50,11 @@ pub(super) async fn keep_current<Renewing, Saving>(
 }
 
 /// Renews with a new key; `None` when the control plane refuses the certificate (revoked).
-pub(super) async fn renew_until_done(address: &str, identity: &Identity) -> Option<Identity> {
+pub(super) async fn renew_until_done(
+    address: &str,
+    egress: &Egress,
+    identity: &Identity,
+) -> Option<Identity> {
     let mut failures = 0;
     loop {
         let attempt = async {
@@ -59,7 +63,7 @@ pub(super) async fn renew_until_done(address: &str, identity: &Identity) -> Opti
                 .serialize_request(&key)?
                 .der()
                 .to_vec();
-            Ok::<_, Error>((key, client::renew(address, identity, csr).await?))
+            Ok::<_, Error>((key, client::renew(address, egress, identity, csr).await?))
         };
         match attempt.await {
             Ok((key, Outcome::Issued(issued))) => {

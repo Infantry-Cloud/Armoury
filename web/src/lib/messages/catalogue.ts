@@ -25,6 +25,7 @@ export {
 	staleSince,
 	tokenFor,
 	tokenValidUntil,
+	TRANSPORTS,
 	useModeInstead,
 	versionsFound
 } from './connections';

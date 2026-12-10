@@ -177,13 +177,35 @@ const INCOMING: &str = "unnest($2::text[], $3::text[], $4::text[], $5::text[], $
      $7::text[], $8::text[], $9::text[]) AS i(pod_uid, namespace, workload_kind, workload_name, \
      pod, container, image, digest)";
 
-/// Records a heartbeat of `cluster` at the database's time.
-pub async fn heartbeat(sql: &mut PgConnection, cluster: Uuid) -> Result<(), Error> {
+/// How a report reached the agent port (Story 3.4); `agentgw.heartbeats.transport` holds its name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Transport {
+    Grpc,
+    LongPoll,
+}
+
+impl Transport {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Grpc => "grpc",
+            Self::LongPoll => "long_poll",
+        }
+    }
+}
+
+/// Records a heartbeat of `cluster` at the database's time, with the transport it came over.
+pub async fn heartbeat(
+    sql: &mut PgConnection,
+    cluster: Uuid,
+    transport: Transport,
+) -> Result<(), Error> {
     sqlx::query(
-        "INSERT INTO agentgw.heartbeats (cluster_id, last_heartbeat_at) VALUES ($1, now()) \
-         ON CONFLICT (cluster_id) DO UPDATE SET last_heartbeat_at = EXCLUDED.last_heartbeat_at",
+        "INSERT INTO agentgw.heartbeats (cluster_id, last_heartbeat_at, transport) \
+         VALUES ($1, now(), $2) ON CONFLICT (cluster_id) DO UPDATE SET \
+         last_heartbeat_at = EXCLUDED.last_heartbeat_at, transport = EXCLUDED.transport",
     )
     .bind(cluster)
+    .bind(transport.as_str())
     .execute(sql)
     .await?;
     Ok(())

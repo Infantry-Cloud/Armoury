@@ -108,7 +108,15 @@ fn the_report_carries_only_locations_and_digests() {
         "Container",
         "ReportReceipt",
     ];
-    let whole: BTreeSet<String> = (identity.iter().chain(&reports))
+    // Story 3.4: the long-poll fallback wraps the same `Report` with its session.
+    let long_poll = [
+        "ReportRequest",
+        "ReportRequest.session",
+        "ReportRequest.report",
+        "ReportResponse",
+        "ReportResponse.session",
+    ];
+    let whole: BTreeSet<String> = (identity.iter().chain(&reports).chain(&long_poll))
         .map(|name| (*name).to_owned())
         .chain(expected)
         .collect();

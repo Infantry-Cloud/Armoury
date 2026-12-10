@@ -184,6 +184,7 @@ dependencies = [
  "hyper-util",
  "k8s-openapi",
  "kube",
+ "percent-encoding",
  "prost",
  "prost-reflect",
  "protox",

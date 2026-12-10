@@ -11,8 +11,9 @@ service:
 # The separate port where cluster agents connect (mTLS, ended by the control plane itself).
 agentPort:
   port: 8443
-  # `host:port` that agents dial, shown in the install one-liner. Empty: the in-cluster Service
-  # address `<release>-agent-port.<namespace>.svc:<port>`, for an agent in the same cluster.
+  # `host:port` that agents dial, shown in the install one-liner. Empty: `<ingress.host>:443` when
+  # the Ingress below is enabled, else the in-cluster Service address
+  # `<release>-agent-port.<namespace>.svc:<port>`, for an agent in the same cluster.
   address: ""
   # Lifetime of an agent's client certificate (`1h` to `2160h`); the agent renews at half of it.
   certificateLifetime: 720h
@@ -34,6 +35,12 @@ agentPort:
     className: ""
     host: ""
     annotations: {}
+  tls:
+    # A `kubernetes.io/tls` Secret (for example from cert-manager) with the server certificate from
+    # your own CA, for the host that agents dial: the port presents its `tls.crt` chain instead of
+    # the built-in one. Agents then need that CA in `agent.controlPlane.caBundle`. Client
+    # certificates still come from the built-in CA. Read at the start: a renewed Secret needs a restart.
+    secretName: ""
 
 # Continuous onboarding (Story 2.5).
 enumeration:

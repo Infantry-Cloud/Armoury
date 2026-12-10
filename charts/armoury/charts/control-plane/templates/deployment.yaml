@@ -50,6 +50,13 @@ spec:
               value: {{ .Values.agentPort.disconnectedAfter | toString | quote }}
             - name: ARMOURY_AGENT_ADDRESS
               value: {{ include "control-plane.agentAddress" . | quote }}
+            {{- if .Values.agentPort.tls.secretName }}
+            # The operator's server chain (DW-115); only this Pod mounts its private key.
+            - name: ARMOURY_AGENT_TLS_CERT_FILE
+              value: /etc/armoury/agent-tls/tls.crt
+            - name: ARMOURY_AGENT_TLS_KEY_FILE
+              value: /etc/armoury/agent-tls/tls.key
+            {{- end }}
             - name: ARMOURY_REENUMERATE_INTERVAL
               value: {{ .Values.enumeration.interval | toString | quote }}
             {{- /* not `with`: it drops 0, which the binary must see to refuse it */}}
@@ -91,6 +98,11 @@ spec:
               mountPath: /tmp
             - name: feeds
               mountPath: /var/lib/armoury/feeds
+            {{- if .Values.agentPort.tls.secretName }}
+            - name: agent-tls
+              mountPath: /etc/armoury/agent-tls
+              readOnly: true
+            {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
       volumes:
@@ -103,3 +115,8 @@ spec:
         - name: feeds
           emptyDir:
             sizeLimit: {{ .Values.feeds.sizeLimit | quote }}
+        {{- with .Values.agentPort.tls.secretName }}
+        - name: agent-tls
+          secret:
+            secretName: {{ . | quote }}
+        {{- end }}

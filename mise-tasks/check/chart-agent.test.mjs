@@ -95,6 +95,14 @@ test('a new enrollment token rolls the agent Pod, so the agent reads it', () => 
 	const first = annotations(TOKEN);
 	assert.notDeepEqual(annotations(TOKEN.replace('A.', 'C.')), first);
 	assert.deepEqual(annotations(TOKEN), first, 'the same token keeps the Pod');
+	// Story 3.4: the agent reads its proxy and CA bundle at the start too, also without a token.
+	const settings = (...args) => agent(render('--set', `agent.controlPlane.address=${ADDRESS}`, ...args).docs).spec.template.metadata.annotations ?? {};
+	const proxied = settings('--set', 'agent.proxy.url=http://proxy.corp.example:3128');
+	assert.notDeepEqual(proxied, settings(), 'a proxy rolls the Pod');
+	assert.notDeepEqual(settings('--set', 'agent.proxy.url=http://proxy.corp.example:8080'), proxied, 'a new proxy rolls the Pod');
+	const bundled = settings('--set', 'agent.controlPlane.caBundle=one');
+	assert.notDeepEqual(bundled, settings(), 'a bundle rolls the Pod');
+	assert.notDeepEqual(settings('--set', 'agent.controlPlane.caBundle=two'), bundled, 'a new bundle rolls the Pod');
 	// The old Pod stops first, so two Pods never write the one identity Secret.
 	assert.equal(agent(render('--set', `agent.controlPlane.address=${ADDRESS}`).docs).spec.strategy?.type, 'Recreate');
 });
@@ -143,6 +151,11 @@ test('the agent gets its transport, proxy and CA bundle', () => {
 		'Secret with the proxy URL'
 	);
 	assert.equal(proxied.env.get('ARMOURY_PROXY_URL'), `secret:${holder.metadata.name}`, 'the proxy URL holds a password, so it comes from a Secret');
+	const reference = only(
+		(agentContainer(proxied.docs).env ?? []).filter((entry) => entry.name === 'ARMOURY_PROXY_URL'),
+		'agent variable of the proxy URL'
+	).valueFrom.secretKeyRef;
+	assert.equal(holder.stringData?.[reference.key], PROXY, 'the variable reads the key that holds the URL');
 	const others = proxied.docs.filter((doc) => doc !== holder).filter((doc) => JSON.stringify(doc).includes(PASSWORD));
 	assert.deepEqual(
 		others.map((doc) => `${doc.kind}/${doc.metadata.name}`),

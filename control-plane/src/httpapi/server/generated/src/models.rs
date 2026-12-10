@@ -346,6 +346,50 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
 
 
 
+/// How the agent's last heartbeat reached the agent port: `grpc` (the gRPC report stream) or `long_poll` (the HTTPS long-poll fallback, where HTTP/2 cannot pass).
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum AgentTransport {
+    #[serde(rename = "grpc")]
+    Grpc,
+    #[serde(rename = "long_poll")]
+    LongPoll,
+}
+
+impl validator::Validate for AgentTransport
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for AgentTransport {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            AgentTransport::Grpc => write!(f, "grpc"),
+            AgentTransport::LongPoll => write!(f, "long_poll"),
+        }
+    }
+}
+
+impl std::str::FromStr for AgentTransport {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "grpc" => std::result::Result::Ok(AgentTransport::Grpc),
+            "long_poll" => std::result::Result::Ok(AgentTransport::LongPoll),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
+
+
 /// One piece of software in scope (present under a connection).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
@@ -2849,6 +2893,12 @@ pub struct Cluster {
     #[serde(skip_serializing_if="Option::is_none")]
     pub last_seen_at: Option<jiff::Timestamp>,
 
+    /// The transport of the agent's last heartbeat; present with `last_seen_at`.
+    #[serde(rename = "transport")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub transport: Option<models::AgentTransport>,
+
 }
 
 
@@ -2864,6 +2914,7 @@ impl Cluster {
  revoked_at: None,
  connection: None,
  last_seen_at: None,
+ transport: None,
         }
     }
 }
@@ -2890,6 +2941,8 @@ impl std::fmt::Display for Cluster {
 
             // Skipping last_seen_at in query parameter serialization
 
+            // Skipping transport in query parameter serialization
+
         ];
 
         write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
@@ -2914,6 +2967,7 @@ impl std::str::FromStr for Cluster {
             pub revoked_at: Vec<jiff::Timestamp>,
             pub connection: Vec<models::ConnectionState>,
             pub last_seen_at: Vec<jiff::Timestamp>,
+            pub transport: Vec<models::AgentTransport>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -2945,6 +2999,8 @@ impl std::str::FromStr for Cluster {
                     "connection" => intermediate_rep.connection.push(<models::ConnectionState as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "last_seen_at" => intermediate_rep.last_seen_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "transport" => intermediate_rep.transport.push(<models::AgentTransport as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing Cluster".to_string())
                 }
             }
@@ -2962,6 +3018,7 @@ impl std::str::FromStr for Cluster {
             revoked_at: intermediate_rep.revoked_at.into_iter().next(),
             connection: intermediate_rep.connection.into_iter().next(),
             last_seen_at: intermediate_rep.last_seen_at.into_iter().next(),
+            transport: intermediate_rep.transport.into_iter().next(),
         })
     }
 }

@@ -1,6 +1,7 @@
 //! Story 3.3 agent port limits (`test-db` step, served binary; AC 2, DW-122): a newer report stream of
 //! a cluster ends the older one, and silent or slow clients end at their time limits; at SIGTERM an
-//! unfinished request holds the exit for at most the drain limit (DW-118).
+//! unfinished request holds the exit for at most the drain limit (DW-118). Story 3.4: a long-poll
+//! report ends at its 90 s deadline, and one without a certificate is refused before its body.
 
 use std::{
     sync::Arc,
@@ -10,6 +11,7 @@ use std::{
 use crate::blackbox::{
     TestResult,
     agent_identity::AgentKey,
+    agent_poll::REPORTS,
     agent_port::{ENROLL, Trust},
     clusters::Plane,
     running::{container, digest_of, eventually, heartbeat, pod, snapshot},
@@ -189,24 +191,35 @@ async fn a_connection_without_a_request_is_dropped(superuser: PgPool) -> TestRes
     Ok(())
 }
 
-/// An enrolment whose body arrives one byte a second, so it never completes by itself in 30 s.
-async fn trickled_enrolment(
-    plane: &Plane,
-) -> TestResult<(
+type Trickled = (
     tokio::io::ReadHalf<TlsStream<TcpStream>>,
     tokio::task::JoinHandle<()>,
-)> {
+);
+
+/// An enrolment whose body arrives one byte a second, so it never completes by itself in 30 s.
+async fn trickled_enrolment(plane: &Plane) -> TestResult<Trickled> {
     let created = plane.server.create_cluster(&plane.admin, "prod-eu-west")?;
     let trust = plane.port.trust(&created.token.ca_fingerprint).await?;
-    let connection = tls(plane, &trust, None, b"http/1.1").await?;
+    trickled(plane, &trust, None, ENROLL, 1000).await
+}
+
+/// A `POST` to `path` that announces `length` bytes and sends one a second.
+async fn trickled(
+    plane: &Plane,
+    trust: &Trust,
+    identity: Option<(&[u8], &AgentKey)>,
+    path: &str,
+    length: usize,
+) -> TestResult<Trickled> {
+    let connection = tls(plane, trust, identity, b"http/1.1").await?;
     let (read, mut write) = tokio::io::split(connection);
     let head = format!(
-        "POST {ENROLL} HTTP/1.1\r\nHost: {}\r\nContent-Type: application/x-protobuf\r\nContent-Length: 1000\r\n\r\n",
+        "POST {path} HTTP/1.1\r\nHost: {}\r\nContent-Type: application/x-protobuf\r\nContent-Length: {length}\r\n\r\n",
         trust.server_name
     );
     write.write_all(head.as_bytes()).await?;
     let trickle = tokio::spawn(async move {
-        for _ in 0..1000 {
+        for _ in 0..length.min(1000) {
             if write.write_all(b"x").await.is_err() {
                 break;
             }
@@ -264,5 +277,46 @@ async fn a_silent_report_stream_ends_after_90_s(superuser: PgPool) -> TestResult
     let ended = stream.ended_within(SILENCE + SLACK).await?;
     assert!(ended.is_status(DEADLINE_EXCEEDED), "{ended:?}");
     within(started.elapsed(), SILENCE, "a silent report stream");
+    Ok(())
+}
+
+/// The answer on `read` within `limit`, and how long it took.
+async fn answer_within(
+    mut read: impl AsyncReadExt + Unpin,
+    limit: Duration,
+) -> TestResult<(String, Duration)> {
+    let (started, mut answer) = (Instant::now(), Vec::new());
+    let read = tokio::time::timeout(limit, read.read_to_end(&mut answer)).await;
+    let answer = String::from_utf8_lossy(&answer).into_owned();
+    read.map_err(|_| format!("no end within {limit:?}: {answer}"))??;
+    Ok((answer, started.elapsed()))
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_trickled_long_poll_report_ends_at_its_deadline(superuser: PgPool) -> TestResult {
+    let plane = Plane::start(&superuser, "poll-trickle", &[]).await?;
+    let agent = plane.enrolled("prod-eu-west").await?;
+    let (read, trickle) = trickled(&plane, &agent.trust, agent.identity(), REPORTS, 1000).await?;
+    let ended = answer_within(read, SILENCE + SLACK).await;
+    trickle.abort();
+    let (answer, elapsed) = ended?;
+    within(elapsed, SILENCE, "a trickled long-poll report");
+    assert!(answer.starts_with("HTTP/1.1 408"), "{answer}");
+    assert_eq!(plane.last_heartbeat(&agent)?, Value::Null);
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_long_poll_report_without_a_certificate_is_refused_before_its_body(
+    superuser: PgPool,
+) -> TestResult {
+    let plane = Plane::start(&superuser, "poll-anonymous", &[]).await?;
+    let agent = plane.enrolled("prod-eu-west").await?;
+    // 16 MiB announced: the port answers at once instead of buffering the body for 90 s.
+    let (read, trickle) = trickled(&plane, &agent.trust, None, REPORTS, 16 << 20).await?;
+    let ended = answer_within(read, SLACK).await;
+    trickle.abort();
+    let (answer, _) = ended?;
+    assert!(answer.starts_with("HTTP/1.1 401"), "{answer}");
     Ok(())
 }

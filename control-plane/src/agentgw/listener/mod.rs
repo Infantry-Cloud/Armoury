@@ -1,7 +1,7 @@
 //! The agent port: TLS ends here with `rustls`, so the control plane reads the client certificate.
 //! A certificate is optional at the handshake (enrol has none); a refused cluster's connection ends.
-//! One connection serves HTTP/1.1 (enrol, renew) and HTTP/2 (the gRPC report stream). Story 3.3:
-//! bounded connections and streams, a first request within 30 s, and a drain at shutdown.
+//! One connection serves HTTP/1.1 (enrol, renew, the long-poll reports) and HTTP/2 (the gRPC report
+//! stream). Story 3.3: bounded connections and streams, a first request within 30 s, and a drain.
 
 mod certificate;
 
@@ -17,7 +17,6 @@ use hyper_util::{
     server::conn::auto,
     service::TowerToHyperService,
 };
-use rustls::{RootCertStore, ServerConfig, server::WebPkiClientVerifier};
 use tokio::{
     net::{TcpListener, TcpStream},
     sync::{Notify, OwnedSemaphorePermit, Semaphore, watch},
@@ -26,12 +25,12 @@ use tokio::{
 use tokio_rustls::TlsAcceptor;
 
 use super::{
-    Error, Gateway,
-    authority::{self, Authority},
+    Error, Gateway, authority,
     enrol::{self, Peer},
-    report, store,
+    poll, report, store,
 };
-use certificate::ServerCertificate;
+use certificate::server_config;
+pub use certificate::{CERT_FILE, KEY_FILE, OperatorChain, operator_chain};
 
 /// A client that does not finish its handshake in this time is dropped.
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -87,7 +86,7 @@ impl AgentPort {
                 () = tokio::time::sleep(AUTHORITY_RETRY) => {}
             }
         };
-        let acceptor = match server_config(authority) {
+        let acceptor = match server_config(authority, gateway.config.operator.clone()) {
             Ok(config) => TlsAcceptor::from(Arc::new(config)),
             Err(error) => {
                 tracing::error!(%error, "the agent port has no TLS configuration; it accepts no agent");
@@ -99,8 +98,9 @@ impl AgentPort {
             "/{}/{{*method}}",
             agent_proto::v1::agent_reports_server::SERVICE_NAME
         );
-        // `enrol::routes` puts its request deadline on its own routes only, so a stream is not cut.
+        // Each route set puts its deadline and body limit on its own routes only, so a stream is not cut.
         let routes = enrol::routes(gateway.clone())
+            .merge(poll::routes(gateway.clone(), stopping.clone()))
             .route_service(&reports, report::service(gateway.clone(), stopping.clone()));
         let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
         let mut connections = JoinSet::new();
@@ -279,24 +279,6 @@ async fn admitted(gateway: &Gateway, cluster: uuid::Uuid, generation: i64) -> bo
         tracing::warn!(%error, "the revocation check failed; the connection is refused");
         false
     })
-}
-
-/// Client certificates from the CA are verified when present; the server presents its chain.
-fn server_config(authority: Arc<Authority>) -> Result<ServerConfig, Error> {
-    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-    let mut roots = RootCertStore::empty();
-    roots.add(authority.ca_der().clone())?;
-    let verifier = WebPkiClientVerifier::builder_with_provider(Arc::new(roots), provider.clone())
-        .allow_unauthenticated()
-        .build()
-        .map_err(|error| rustls::Error::General(error.to_string()))?;
-    let resolver = ServerCertificate::new(authority, provider.clone())?;
-    let mut config = ServerConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()?
-        .with_client_cert_verifier(verifier)
-        .with_cert_resolver(Arc::new(resolver));
-    config.alpn_protocols = vec![b"h2".to_vec(), b"http/1.1".to_vec()];
-    Ok(config)
 }
 
 #[cfg(test)]

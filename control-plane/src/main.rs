@@ -138,10 +138,11 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     let keys = keyring::MasterKeys::from_env().context("master key (ARMOURY_MASTER_KEY)")?;
     tracing::info!(master_key = ?keys, "master key loaded");
     tokio::spawn(rewrap_previous_key(keys.clone(), pool.clone()));
+    let agent_listen = agent_port.listen;
     let agents = agentgw::Gateway::new(pool.clone(), keys.clone(), agent_port);
     let agent_listener = agentgw::AgentPort::bind(&agents)
         .await
-        .with_context(|| format!("binding the agent port {}", agent_port.listen))?;
+        .with_context(|| format!("binding the agent port {agent_listen}"))?;
     tracing::info!(addr = ?agent_listener.local_addr().ok(), "agent port listening");
     // One shutdown signal for both servers; a dropped sender stops the agent port too.
     let (stop, stopping) = tokio::sync::watch::channel(false);

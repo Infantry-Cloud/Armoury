@@ -130,8 +130,20 @@ async fn a_revoked_cluster_is_refused_over_long_poll(superuser: PgPool) -> TestR
     assert!(answer.is_status(403), "an earlier generation: {answer:?}");
     assert_eq!(plane.pods(&earlier)?, ["api"]);
     let renewed = plane.port.poller(&current.trust, current.identity())?;
-    renewed.send("", &first("api-2")).await?.session()?;
+    let current_session = renewed.send("", &first("api-2")).await?.session()?;
     assert_eq!(plane.pods(&current)?, ["api-2"]);
+    // A new session of the earlier generation, on its open connection, ends no live session.
+    let stale = poller.send("", &first("stale")).await?;
+    assert!(
+        stale.is_status(403),
+        "an earlier generation's new session: {stale:?}"
+    );
+    let next = renewed.send(&current_session, &heartbeat()).await?;
+    assert_eq!(
+        next.session()?,
+        current_session,
+        "the current session stays live"
+    );
     Ok(())
 }
 

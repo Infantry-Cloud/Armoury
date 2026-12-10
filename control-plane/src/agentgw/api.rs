@@ -50,14 +50,14 @@ fn model(cluster: &Cluster, config: &Config) -> Result<models::Cluster, Error> {
     let created_at = timestamp(cluster.created_us)?;
     let mut shown = models::Cluster::new(cluster.id, cluster.name.clone(), state, created_at);
     shown.revoked_at = cluster.revoked_us.map(timestamp).transpose()?;
-    shown.connection = cluster
-        .connection(config)
-        .map(|connection| match connection {
-            Connection::Reporting => models::ConnectionState::Reporting,
-            Connection::Stale => models::ConnectionState::Stale,
-            Connection::Disconnected => models::ConnectionState::Disconnected,
-        });
+    shown.connection = (cluster.connection(config)).map(|connection| match connection {
+        Connection::Reporting => models::ConnectionState::Reporting,
+        Connection::Stale => models::ConnectionState::Stale,
+        Connection::Disconnected => models::ConnectionState::Disconnected,
+    });
     shown.last_seen_at = cluster.last_seen_us.map(timestamp).transpose()?;
+    // The column holds only the names of the API's enum (migration 0020).
+    shown.transport = (cluster.transport.as_deref()).and_then(|name| name.parse().ok());
     Ok(shown)
 }
 

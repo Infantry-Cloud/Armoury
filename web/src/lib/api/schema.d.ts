@@ -1146,6 +1146,11 @@ export interface components {
          * @enum {string}
          */
         ConnectionState: "reporting" | "stale" | "disconnected";
+        /**
+         * @description How the agent's last heartbeat reached the agent port: `grpc` (the gRPC report stream) or `long_poll` (the HTTPS long-poll fallback, where HTTP/2 cannot pass).
+         * @enum {string}
+         */
+        AgentTransport: "grpc" | "long_poll";
         /** @description A cluster whose agent enrols at the agent port; it never holds a token or a key. */
         Cluster: {
             /** Format: uuid */
@@ -1166,6 +1171,8 @@ export interface components {
              * @description The arrival time of the agent's last heartbeat; absent before the first.
              */
             last_seen_at?: string;
+            /** @description The transport of the agent's last heartbeat; present with `last_seen_at`. */
+            transport?: components["schemas"]["AgentTransport"];
         };
         ClusterList: {
             items: components["schemas"]["Cluster"][];

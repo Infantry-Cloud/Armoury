@@ -15,10 +15,10 @@ spec:
       {{- include "agent.selectorLabels" . | nindent 6 }}
   template:
     metadata:
-      {{- with .Values.enrollment.token }}
+      {{- if or .Values.enrollment.token .Values.proxy.url .Values.controlPlane.caBundle }}
       annotations:
-        # The token is read once at the start, so a new one restarts the Pod.
-        checksum/enrollment: {{ . | sha256sum | quote }}
+        # Settings are read once at the start, so a new token, proxy or bundle restarts the Pod.
+        checksum/enrollment: {{ printf "%s\n%s\n%s" .Values.enrollment.token .Values.proxy.url .Values.controlPlane.caBundle | sha256sum | quote }}
       {{- end }}
       labels:
         {{- include "agent.labels" . | nindent 8 }}
@@ -37,6 +37,8 @@ spec:
               value: {{ .Values.controlPlane.address | quote }}
             - name: ARMOURY_IDENTITY_SECRET
               value: {{ include "agent.identitySecret" . | quote }}
+            - name: ARMOURY_AGENT_TRANSPORT
+              value: {{ include "agent.transport" . | quote }}
             {{- if eq (include "agent.watchScope" .) "namespace" }}
             - name: ARMOURY_WATCH_NAMESPACE
               value: {{ .Release.Namespace | quote }}
@@ -48,10 +50,33 @@ spec:
                   name: {{ include "agent.enrollmentSecret" . }}
                   key: token
             {{- end }}
+            {{- if .Values.proxy.url }}
+            - name: ARMOURY_PROXY_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "agent.enrollmentSecret" . }}
+                  key: proxyUrl
+            {{- end }}
+            {{- if .Values.controlPlane.caBundle }}
+            - name: ARMOURY_CONTROL_PLANE_CA_FILE
+              value: /etc/armoury/ca/ca.pem
+            {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+          {{- if .Values.controlPlane.caBundle }}
+          volumeMounts:
+            - name: ca-bundle
+              mountPath: /etc/armoury/ca
+              readOnly: true
+          {{- end }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
+      {{- if .Values.controlPlane.caBundle }}
+      volumes:
+        - name: ca-bundle
+          configMap:
+            name: {{ include "agent.caBundle" . }}
+      {{- end }}

@@ -1,12 +1,14 @@
 //! Agent gateway capability: clusters, single-use enrollment tokens, the built-in CA and the mTLS
 //! agent port where agents enrol and renew (Story 3.1) and report their running containers
-//! (Story 3.2); each cluster's connection state from its last heartbeat (Story 3.3). Agents always
-//! connect; this never dials out.
+//! (Story 3.2); each cluster's connection state from its last heartbeat (Story 3.3); the HTTPS
+//! long-poll fallback and an operator's server certificate (Story 3.4). Agents always connect; this
+//! never dials out.
 
 mod api;
 mod authority;
 mod enrol;
 mod listener;
+mod poll;
 mod report;
 mod running;
 mod store;
@@ -20,6 +22,7 @@ use tokio::sync::{OnceCell, Semaphore};
 use crate::keyring::MasterKeys;
 use authority::Authority;
 pub use listener::AgentPort;
+use listener::OperatorChain;
 
 const LISTEN_ADDR: &str = "ARMOURY_AGENT_LISTEN_ADDR";
 const CERTIFICATE_LIFETIME: &str = "ARMOURY_AGENT_CERTIFICATE_LIFETIME";
@@ -59,7 +62,7 @@ pub enum Error {
 }
 
 /// The settings of the agent port (Helm values `control-plane.agentPort.*`).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Config {
     pub listen: SocketAddr,
     pub certificate_lifetime: Duration,
@@ -67,6 +70,8 @@ pub struct Config {
     /// A cluster whose last heartbeat is older reads `stale`, then `disconnected`.
     pub stale_after: Duration,
     pub disconnected_after: Duration,
+    /// The server chain from `agentPort.tls.secretName`; `None` presents the built-in one.
+    pub operator: Option<OperatorChain>,
 }
 
 /// An enrolled cluster's connection, from the age of its last heartbeat; never stored.
@@ -113,12 +118,18 @@ impl Config {
         )?;
         let (stale_after, disconnected_after) =
             thresholds(read(STALE_AFTER, "5m").1, read(DISCONNECTED_AFTER, "60m").1)?;
+        // Read at the start, before the database: a bad pair refuses the start at once.
+        // ponytail: a renewed Secret takes effect at the next restart; upgrade path: watch the files.
+        let file = |name| std::env::var(name).ok().filter(|value| !value.is_empty());
+        let operator =
+            listener::operator_chain(file(listener::CERT_FILE), file(listener::KEY_FILE))?;
         Ok(Self {
             listen,
             certificate_lifetime,
             token_lifetime,
             stale_after,
             disconnected_after,
+            operator,
         })
     }
 }
@@ -229,6 +240,7 @@ mod tests {
             token_lifetime: HOUR,
             stale_after: 5 * MINUTE,
             disconnected_after: HOUR,
+            operator: None,
         };
         let at = |quiet: Option<Duration>| config.connection(quiet);
         assert_eq!(at(Some(Duration::ZERO)), Connection::Reporting);

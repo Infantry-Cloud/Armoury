@@ -1,5 +1,6 @@
 //! The agent's calls to the agent port: enrol with the token (the server checked against the token's
-//! CA fingerprint first) and renew with the client certificate. Bodies are `proto/agent/v1` messages.
+//! CA fingerprint, or the operator's CA bundle, first) and renew with the client certificate. Bodies
+//! are `proto/agent/v1` messages; with a proxy, each call tunnels through it.
 
 use std::sync::{
     Arc,
@@ -24,7 +25,7 @@ use rustls::{
 use sha2::{Digest, Sha256};
 use x509_parser::{prelude::FromDer, prelude::X509Certificate};
 
-use super::{Error, Identity, REQUEST_TIMEOUT};
+use super::{Error, Identity, REQUEST_TIMEOUT, settings::Egress};
 
 /// What the control plane trusts the agent with: a new certificate, or why not.
 #[derive(Debug)]
@@ -34,16 +35,20 @@ pub enum Outcome {
     Refused(IdentityErrorCode),
 }
 
-/// What the agent trusts: the CA that the token names, or the CA it stored at enrolment.
+/// What the agent trusts: the CA that the token names or the CA it stored at enrolment, each for
+/// the port's fixed name; or the operator's CA bundle for the dialled host (Story 3.4).
 #[derive(Clone, Debug)]
 pub enum Anchor {
     Fingerprint([u8; 32]),
     Ca(CertificateDer<'static>),
+    Bundle(Arc<[CertificateDer<'static>]>),
 }
 
-/// Sends the token and a CSR, after the server proved that its CA has the token's fingerprint.
+/// Sends the token and a CSR, after the server proved its chain; takes the answer only when its CA
+/// has the token's fingerprint, so a bundle never replaces the token's CA.
 pub async fn enrol(
     address: &str,
+    egress: &Egress,
     fingerprint: [u8; 32],
     token: &str,
     csr_der: Vec<u8>,
@@ -53,27 +58,60 @@ pub async fn enrol(
         csr_der,
         ..Default::default()
     };
-    let verifier = Arc::new(Gateway::new(Anchor::Fingerprint(fingerprint)));
+    let anchor = match &egress.bundle {
+        Some(bundle) => Anchor::Bundle(bundle.clone()),
+        None => Anchor::Fingerprint(fingerprint),
+    };
+    let verifier = Arc::new(Gateway::new(anchor));
     let config = config(verifier.clone())?.with_no_client_auth();
-    post(address, config, ENROLL, body.encode_to_vec(), &verifier).await
+    let outcome = post(
+        address,
+        egress,
+        config,
+        ENROLL,
+        body.encode_to_vec(),
+        &verifier,
+    )
+    .await?;
+    if let Outcome::Issued(issued) = &outcome
+        && spki_sha256(&issued.ca_der) != Some(fingerprint)
+    {
+        return Err(Error::WrongServer);
+    }
+    Ok(outcome)
 }
 
 /// Sends a CSR for a new key over a connection with the current certificate.
-pub async fn renew(address: &str, identity: &Identity, csr_der: Vec<u8>) -> Result<Outcome, Error> {
+pub async fn renew(
+    address: &str,
+    egress: &Egress,
+    identity: &Identity,
+    csr_der: Vec<u8>,
+) -> Result<Outcome, Error> {
     let body = RenewRequest {
         csr_der,
         ..Default::default()
     };
-    let (config, verifier) = mutual(identity)?;
-    post(address, config, RENEW, body.encode_to_vec(), &verifier).await
+    let (config, verifier) = mutual(identity, egress)?;
+    post(
+        address,
+        egress,
+        config,
+        RENEW,
+        body.encode_to_vec(),
+        &verifier,
+    )
+    .await
 }
 
-/// The client configuration with the stored certificate, trusting only the stored CA; the report
-/// stream (Story 3.2) uses it too.
-pub fn mutual(identity: &Identity) -> Result<(ClientConfig, Arc<Gateway>), Error> {
-    let verifier = Arc::new(Gateway::new(Anchor::Ca(CertificateDer::from(
-        identity.ca_der.clone(),
-    ))));
+/// The client configuration with the stored certificate, trusting the operator's bundle when set,
+/// else only the stored CA; both report transports use it too.
+pub fn mutual(identity: &Identity, egress: &Egress) -> Result<(ClientConfig, Arc<Gateway>), Error> {
+    let anchor = match &egress.bundle {
+        Some(bundle) => Anchor::Bundle(bundle.clone()),
+        None => Anchor::Ca(CertificateDer::from(identity.ca_der.clone())),
+    };
+    let verifier = Arc::new(Gateway::new(anchor));
     let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(identity.key_der.clone()));
     let chain = vec![CertificateDer::from(identity.certificate_der.clone())];
     let config = config(verifier.clone())?.with_client_auth_cert(chain, key)?;
@@ -93,15 +131,29 @@ fn config(
         .with_custom_certificate_verifier(verifier))
 }
 
+/// An HTTPS client with `config` that dials through the proxy of `egress`, or directly; never
+/// through the environment's proxy variables.
+pub fn http_client(config: ClientConfig, egress: &Egress) -> Result<reqwest::ClientBuilder, Error> {
+    let builder = reqwest::Client::builder().tls_backend_preconfigured(config);
+    let Some(proxy) = &egress.proxy else {
+        return Ok(builder.no_proxy());
+    };
+    let mut tunnel = reqwest::Proxy::all(format!("http://{}", proxy.authority))?;
+    if let Some(authorization) = &proxy.authorization {
+        tunnel = tunnel.custom_http_auth(authorization.clone());
+    }
+    Ok(builder.proxy(tunnel))
+}
+
 async fn post(
     address: &str,
+    egress: &Egress,
     config: ClientConfig,
     path: &str,
     body: Vec<u8>,
     verifier: &Gateway,
 ) -> Result<Outcome, Error> {
-    let client = reqwest::Client::builder()
-        .tls_backend_preconfigured(config)
+    let client = http_client(config, egress)?
         .timeout(REQUEST_TIMEOUT)
         .build()?;
     let sent = client
@@ -139,7 +191,7 @@ pub fn spki_sha256(certificate: &[u8]) -> Option<[u8; 32]> {
     Some(Sha256::digest(parsed.public_key().raw).into())
 }
 
-/// Verifies the agent port's chain against the anchor and the fixed server name.
+/// Verifies the agent port's chain against the anchor and its server name.
 #[derive(Debug)]
 pub struct Gateway {
     anchor: Anchor,
@@ -166,26 +218,31 @@ impl Gateway {
         &self,
         end_entity: &CertificateDer<'_>,
         intermediates: &[CertificateDer<'_>],
+        dialled: &ServerName<'_>,
         now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
-        let ca = match &self.anchor {
-            Anchor::Ca(ca) => Some(ca.clone()),
-            Anchor::Fingerprint(fingerprint) => intermediates
-                .iter()
-                .find(|certificate| spki_sha256(certificate) == Some(*fingerprint))
-                .map(|certificate| certificate.clone().into_owned()),
-        };
-        let ca = ca.ok_or(rustls::Error::InvalidCertificate(
-            rustls::CertificateError::UnknownIssuer,
-        ))?;
-        let mut roots = RootCertStore::empty();
-        roots.add(ca)?;
-        let name = ServerName::try_from(SERVER_NAME)
+        let unknown = rustls::Error::InvalidCertificate(CertificateError::UnknownIssuer);
+        let built_in = ServerName::try_from(SERVER_NAME)
             .map_err(|_| rustls::Error::General("server name".to_owned()))?;
+        let (anchors, name) = match &self.anchor {
+            Anchor::Ca(ca) => (vec![ca.clone()], &built_in),
+            Anchor::Fingerprint(fingerprint) => {
+                let ca = (intermediates.iter())
+                    .find(|certificate| spki_sha256(certificate) == Some(*fingerprint))
+                    .ok_or(unknown)?;
+                (vec![ca.clone().into_owned()], &built_in)
+            }
+            // The operator's certificate names the host that agents dial, not the fixed name.
+            Anchor::Bundle(bundle) => (bundle.to_vec(), dialled),
+        };
+        let mut roots = RootCertStore::empty();
+        for anchor in anchors {
+            roots.add(anchor)?;
+        }
         WebPkiServerVerifier::builder_with_provider(Arc::new(roots), self.provider.clone())
             .build()
             .map_err(|error| rustls::Error::General(error.to_string()))?
-            .verify_server_cert(end_entity, intermediates, &name, &[], now)
+            .verify_server_cert(end_entity, intermediates, name, &[], now)
     }
 }
 
@@ -194,11 +251,11 @@ impl ServerCertVerifier for Gateway {
         &self,
         end_entity: &CertificateDer<'_>,
         intermediates: &[CertificateDer<'_>],
-        _server_name: &ServerName<'_>,
+        server_name: &ServerName<'_>,
         _ocsp_response: &[u8],
         now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
-        let checked = self.check(end_entity, intermediates, now);
+        let checked = self.check(end_entity, intermediates, server_name, now);
         // A validity error (a clock behind or ahead) is tried again; only issuer or name are final.
         if matches!(
             checked,

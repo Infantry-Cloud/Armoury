@@ -8,7 +8,8 @@ import {
 	noHeartbeatYet,
 	reporting,
 	revokedAt,
-	staleSince
+	staleSince,
+	TRANSPORTS
 } from '$lib/messages/catalogue';
 
 type Schemas = components['schemas'];
@@ -70,6 +71,10 @@ export const shownTime = (iso: string, timeZone?: string): string =>
 /** True for an enrolled cluster whose agent is stale or disconnected: its row shows amber with a clock. */
 export const clusterQuiet = (cluster: Cluster): boolean =>
 	cluster.connection === 'stale' || cluster.connection === 'disconnected';
+
+/** The transport of an enrolled cluster's last heartbeat in words; none before the first. */
+export const clusterTransport = (cluster: Cluster): string | undefined =>
+	cluster.state === 'enrolled' && cluster.transport ? TRANSPORTS[cluster.transport] : undefined;
 
 /** A cluster's state in words: a revoked cluster with its revocation time, an enrolled one by its connection. */
 export function clusterState(cluster: Cluster, timeZone?: string): string {

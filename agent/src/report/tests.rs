@@ -253,7 +253,7 @@ async fn a_new_identity_ends_the_stream_and_a_stopped_identity_task_fails_it() -
     let (sender, mut identity) = watch::channel(None::<Identity>);
     let ended = tokio::spawn(async move {
         until_ended(
-            std::future::pending(),
+            std::future::pending::<Result<(), Ended>>(),
             std::future::pending(),
             &mut identity,
         )
@@ -265,13 +265,22 @@ async fn a_new_identity_ends_the_stream_and_a_stopped_identity_task_fails_it() -
     let (sender, mut identity) = watch::channel(None::<Identity>);
     drop(sender);
     let ended = until_ended(
-        std::future::pending(),
+        std::future::pending::<Result<(), Ended>>(),
         std::future::pending(),
         &mut identity,
     )
     .await;
     assert!(matches!(ended, Ended::Failed(_)));
     Ok(())
+}
+
+/// The gRPC transport to `address`, dialled directly.
+pub(super) fn grpc_to(address: String) -> Dial {
+    Dial {
+        address,
+        transport: crate::identity::Transport::Grpc,
+        egress: crate::identity::Egress::default(),
+    }
 }
 
 /// An identity that `channel::connect` accepts, so a reporter that runs dials its address.
@@ -294,7 +303,7 @@ async fn dials(identity_task_alive: bool, within: Duration) -> TestResult<bool> 
     let (identity_sender, identity) = watch::channel(Some(dialable()?));
     let kept = identity_task_alive.then_some(identity_sender);
     let (_running_sender, running) = watch::channel(set(&[pod("a", "web:1")]));
-    let reporter = tokio::spawn(run(address, identity, running, answered()));
+    let reporter = tokio::spawn(run(grpc_to(address), identity, running, answered()));
     let dialled = tokio::time::timeout(within, listener.accept()).await;
     reporter.abort();
     drop(kept);

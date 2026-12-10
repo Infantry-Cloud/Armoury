@@ -16,6 +16,7 @@
 		CLUSTERS_REFRESH_MS,
 		clusterQuiet,
 		clusterState,
+		clusterTransport,
 		clustersKey,
 		createCluster,
 		loadClusters,
@@ -156,6 +157,9 @@
 								{/if}
 								{clusterState(cluster)}
 							</p>
+							{#if clusterTransport(cluster)}
+								<p class="text-14 text-text-2">{clusterTransport(cluster)}</p>
+							{/if}
 						</div>
 						{#if admin}
 							{#if confirming === cluster.id}

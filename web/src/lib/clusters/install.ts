@@ -14,6 +14,12 @@ export const oneLiner = (address: string, token: string): string =>
 	`helm install ${install.release} ${install.chart} --namespace ${install.namespace} --create-namespace` +
 	` --set ${install.values.address}=${address} --set ${install.values.token}=${token}`;
 
+/** True for an in-cluster Service name, which an agent in another cluster cannot resolve (DW-127). */
+export const inClusterOnly = (address: string): boolean => {
+	const host = address.trim().replace(/:\d+$/, '');
+	return host.endsWith('.svc') || host.endsWith('.svc.cluster.local');
+};
+
 /** The agent port address of the one-liner (`GET /api/v1/instance`). */
 export async function loadAgentAddress(fetch: typeof globalThis.fetch): Promise<string> {
 	const { data, error, response } = await createClient<paths>({

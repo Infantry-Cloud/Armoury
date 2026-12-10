@@ -3,7 +3,7 @@
 	import CopyButton from '$lib/design/CopyButton.svelte';
 	import { agentInstall as words } from '$lib/messages/catalogue';
 	import AgentRules from './AgentRules.svelte';
-	import { oneLiner } from './install';
+	import { inClusterOnly, oneLiner } from './install';
 
 	/** `rules` is false where the caller already shows them, so a view holds them one time. */
 	let {
@@ -38,5 +38,7 @@
 	</div>
 	{#if !known}
 		<p class="text-12 text-text-2">{words.noAddress}</p>
+	{:else if inClusterOnly(address)}
+		<p class="text-12 text-text-2">{words.inClusterOnly}</p>
 	{/if}
 </div>

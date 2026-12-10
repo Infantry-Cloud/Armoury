@@ -18,11 +18,11 @@ use tokio_rustls::{TlsAcceptor, server::TlsStream};
 
 use super::{
     FIRST_RETRY, run,
-    tests::{answered, pod, set},
+    tests::{answered, grpc_to, pod, set},
 };
 use crate::identity::Identity;
 
-type TestResult<T = ()> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
+pub(super) type TestResult<T = ()> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 /// Long enough for a loaded runner.
 const WITHIN: Duration = Duration::from_secs(10);
@@ -30,14 +30,14 @@ const WITHIN: Duration = Duration::from_secs(10);
 const AT_ONCE: Duration = Duration::from_secs(2);
 
 /// A test CA, which signs the agent port's certificate and each agent certificate.
-struct Ca {
+pub(super) struct Ca {
     params: CertificateParams,
     key: KeyPair,
-    der: Vec<u8>,
+    pub(super) der: Vec<u8>,
 }
 
 impl Ca {
-    fn new() -> TestResult<Self> {
+    pub(super) fn new() -> TestResult<Self> {
         let mut params = CertificateParams::default();
         params.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
         let key = KeyPair::generate()?;
@@ -46,7 +46,7 @@ impl Ca {
     }
 
     /// A key and a certificate for `name`, signed by this CA.
-    fn leaf(&self, name: &str) -> TestResult<(KeyPair, Vec<u8>)> {
+    pub(super) fn leaf(&self, name: &str) -> TestResult<(KeyPair, Vec<u8>)> {
         let key = KeyPair::generate()?;
         let issuer = Issuer::from_params(&self.params, &self.key);
         let certificate =
@@ -54,7 +54,7 @@ impl Ca {
         Ok((key, certificate.der().to_vec()))
     }
 
-    fn identity(&self, name: &str) -> TestResult<Identity> {
+    pub(super) fn identity(&self, name: &str) -> TestResult<Identity> {
         let (key, certificate_der) = self.leaf(name)?;
         Ok(Identity {
             key_der: key.serialize_der(),
@@ -109,7 +109,7 @@ async fn a_renewed_identity_opens_a_new_stream_with_its_certificate() -> TestRes
     let (first, renewed) = (ca.identity("agent-1")?, ca.identity("agent-2")?);
     let (identity_sender, identity) = watch::channel(Some(first.clone()));
     let (_running_sender, running) = watch::channel(set(&[pod("a", "web:1")]));
-    let reporter = tokio::spawn(run(address, identity, running, answered()));
+    let reporter = tokio::spawn(run(grpc_to(address), identity, running, answered()));
 
     let (presented, mut open) = next_stream(&listener, &acceptor, WITHIN).await?;
     assert!(presented == first.certificate_der, "the first stream");

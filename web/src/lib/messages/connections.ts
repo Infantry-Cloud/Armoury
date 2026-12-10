@@ -79,7 +79,10 @@ export const agentInstall = {
 	start: 'Install a cluster agent',
 	addressPlaceholder: '<agent-port-address>',
 	noAddress:
-		'Armoury does not know the address that agents dial. Put the agent port’s host:port in place of <agent-port-address>, or set the Helm value control-plane.agentPort.address.'
+		'Armoury does not know the address that agents dial. Put the agent port’s host:port in place of <agent-port-address>, or set the Helm value control-plane.agentPort.address.',
+	// DW-127: an agent in another cluster cannot resolve a `.svc` name.
+	inClusterOnly:
+		'This address works only inside the control plane’s cluster. For an agent in another cluster, set the Helm value control-plane.agentPort.address, or enable the agent port’s Ingress.'
 } as const;
 
 /** Where a rule reaches: a ClusterRole reads every namespace, a Role only the agent's own. */
@@ -108,6 +111,12 @@ export const reporting = 'Reporting';
 export const staleSince = (when: string): string => `Stale since ${when}`;
 export const disconnectedSince = (when: string): string => `Disconnected since ${when}`;
 export const noHeartbeatYet = 'Disconnected: no heartbeat yet';
+
+/** How an enrolled cluster's last heartbeat arrived (Story 3.4). */
+export const TRANSPORTS: Record<Schemas['AgentTransport'], string> = {
+	grpc: 'Transport: gRPC stream',
+	long_poll: 'Transport: HTTPS long-poll'
+};
 
 /** Over the token: the cluster that it enrols. */
 export const tokenFor = (cluster: string): string => `Enrolment token for ${cluster}`;

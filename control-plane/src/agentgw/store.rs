@@ -9,14 +9,15 @@ use uuid::Uuid;
 use super::{Config, Connection, Error, authority::Issued};
 use crate::evidence;
 
-/// The cluster columns, with its last heartbeat and that heartbeat's age by the database clock.
+/// The cluster columns, with its last heartbeat, that heartbeat's age by the database clock and its transport.
 const COLUMNS: &str = "id, name, state, generation, \
      floor(extract(epoch FROM created_at) * 1000000)::bigint AS created_us, \
      floor(extract(epoch FROM revoked_at) * 1000000)::bigint AS revoked_us, \
      (SELECT floor(extract(epoch FROM h.last_heartbeat_at) * 1000000)::bigint \
         FROM agentgw.heartbeats h WHERE h.cluster_id = clusters.id) AS last_seen_us, \
      (SELECT floor(extract(epoch FROM now() - h.last_heartbeat_at) * 1000000)::bigint \
-        FROM agentgw.heartbeats h WHERE h.cluster_id = clusters.id) AS quiet_us";
+        FROM agentgw.heartbeats h WHERE h.cluster_id = clusters.id) AS quiet_us, \
+     (SELECT h.transport FROM agentgw.heartbeats h WHERE h.cluster_id = clusters.id) AS transport";
 
 /// One cluster as stored; it never holds a token or a key.
 #[derive(Clone, Debug, FromRow)]
@@ -30,6 +31,8 @@ pub struct Cluster {
     /// The last heartbeat in Unix µs, and how long ago the database clock says it was.
     pub last_seen_us: Option<i64>,
     pub quiet_us: Option<i64>,
+    /// `grpc` or `long_poll`: how the last heartbeat arrived (Story 3.4).
+    pub transport: Option<String>,
 }
 
 impl Cluster {

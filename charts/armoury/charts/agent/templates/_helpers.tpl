@@ -56,7 +56,21 @@ allow a colon and 253 characters; a namespace holds no colon), so two installs n
 {{- end -}}
 {{- end -}}
 
-{{/* The Secret with the enrollment token; rendered only when a token is set. */}}
+{{/* `auto`, `grpc` or `long-poll`; any other value, also an empty one, refuses the render. */}}
+{{- define "agent.transport" -}}
+{{- $transport := .Values.transport | toString -}}
+{{- if not (has $transport (list "auto" "grpc" "long-poll")) -}}
+{{- fail (printf "agent.transport must be auto, grpc or long-poll, got %q" $transport) -}}
+{{- end -}}
+{{- $transport -}}
+{{- end -}}
+
+{{/* The ConfigMap of the CA bundle; rendered only when a bundle is set. */}}
+{{- define "agent.caBundle" -}}
+{{- printf "%s-ca-bundle" (include "agent.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
+{{/* The agent's Secret: the enrollment token and the proxy URL; rendered only when one is set. */}}
 {{- define "agent.enrollmentSecret" -}}
 {{- printf "%s-enrollment" (include "agent.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}

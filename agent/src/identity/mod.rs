@@ -15,10 +15,10 @@ use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 
 use client::Outcome;
-pub use client::mutual;
+pub use client::{http_client, mutual};
 pub use secret::Store;
-pub use settings::Settings;
 use settings::{ADDRESS, TOKEN};
+pub use settings::{Egress, Proxy, Settings, Transport};
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 /// The retry rule of the control plane's connections (Story 2.2): 1 min, doubled, at most 1 h.
@@ -27,7 +27,9 @@ const LONGEST_RETRY: Duration = Duration::from_secs(60 * 60);
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("the control plane's certificate is not from the CA that the token names")]
+    #[error(
+        "the control plane's certificate is not from the CA that the token names (or from the CA bundle, for the dialled host), or enrolment returned another CA"
+    )]
     WrongServer,
     #[error("the control plane answered HTTP {0}")]
     Status(u16),
@@ -41,6 +43,25 @@ pub enum Error {
     Key(#[from] rcgen::Error),
     #[error("the identity Secret: {0}")]
     Kube(#[from] kube::Error),
+    /// A setting that cannot work (`Settings::from_env`); it refuses the start.
+    #[error("{name} {value:?} is not valid: {rule}")]
+    Setting {
+        name: &'static str,
+        value: String,
+        rule: &'static str,
+    },
+    /// A setting that may hold a password, so the error never shows its value.
+    #[error("{name} is not valid: {rule}")]
+    SecretSetting {
+        name: &'static str,
+        rule: &'static str,
+    },
+    #[error("{name} {path:?}: {reason}")]
+    SettingFile {
+        name: &'static str,
+        path: String,
+        reason: String,
+    },
 }
 
 /// The agent's key and certificate and the CA, as stored; `Debug` never shows the key.
@@ -90,17 +111,20 @@ pub async fn run(settings: Settings, store: Store, current: watch::Sender<Option
         return;
     };
     let stored = store.load_until_done().await;
+    let egress = &settings.egress;
     let (first, saved) = match (start(stored.as_ref(), settings.token.as_deref()), stored) {
-        (Start::Enrol(token), stored) => match (enrol_until_done(&address, token).await, stored) {
-            // The token is consumed now, so `keep_current` publishes the identity before its save.
-            (Some(identity), _) => (identity, false),
-            // A refused new token leaves a working identity in use; renewal shows if it is revoked.
-            (None, Some(identity)) => {
-                tracing::info!("the agent keeps its stored identity");
-                (identity, true)
+        (Start::Enrol(token), stored) => {
+            match (enrol_until_done(&address, egress, token).await, stored) {
+                // The token is consumed now, so `keep_current` publishes the identity before its save.
+                (Some(identity), _) => (identity, false),
+                // A refused new token leaves a working identity in use; renewal shows if it is revoked.
+                (None, Some(identity)) => {
+                    tracing::info!("the agent keeps its stored identity");
+                    (identity, true)
+                }
+                (None, None) => return,
             }
-            (None, None) => return,
-        },
+        }
         (Start::Keep, Some(identity)) => (identity, true),
         (Start::Keep | Start::Wait, _) => {
             tracing::info!(
@@ -111,14 +135,15 @@ pub async fn run(settings: Settings, store: Store, current: watch::Sender<Option
         }
     };
     let (address, store) = (&address, &store);
-    let renew =
-        |identity: Identity| async move { renewal::renew_until_done(address, &identity).await };
+    let renew = |identity: Identity| async move {
+        renewal::renew_until_done(address, egress, &identity).await
+    };
     let save = |identity: Identity| async move { store.save_until_done(&identity).await };
     renewal::keep_current(first, saved, &current, renew, save).await;
 }
 
 /// Enrols with `token`; `None` after a refusal or a wrong server, which another try cannot fix.
-async fn enrol_until_done(address: &str, token: &str) -> Option<Identity> {
+async fn enrol_until_done(address: &str, egress: &Egress, token: &str) -> Option<Identity> {
     let Some(fingerprint) = token_fingerprint(token) else {
         tracing::error!(
             variable = TOKEN,
@@ -134,7 +159,7 @@ async fn enrol_until_done(address: &str, token: &str) -> Option<Identity> {
                 .serialize_request(&key)?
                 .der()
                 .to_vec();
-            let outcome = client::enrol(address, fingerprint, token, csr).await?;
+            let outcome = client::enrol(address, egress, fingerprint, token, csr).await?;
             Ok::<_, Error>((key, outcome))
         };
         match attempt.await {
@@ -162,7 +187,7 @@ async fn enrol_until_done(address: &str, token: &str) -> Option<Identity> {
             Err(Error::WrongServer) => {
                 tracing::error!(
                     address,
-                    "the control plane's certificate is not from the CA that the token names; the token is not sent and not tried again"
+                    "the control plane's certificate is not from the CA that the token names (or the CA bundle, for the dialled host), or it returned another CA; the agent does not try again"
                 );
                 return None;
             }
@@ -202,5 +227,7 @@ fn token_sha256(token: &str) -> String {
     hex::encode(Sha256::digest(token.as_bytes()))
 }
 
+#[cfg(test)]
+mod egress_tests;
 #[cfg(test)]
 mod tests;

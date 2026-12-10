@@ -30,10 +30,13 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{- printf "%s-agent-port" .Release.Name | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
-{{/* The address of the install one-liner: `agentPort.address`, else the in-cluster Service. */}}
+{{/* The address of the install one-liner: `agentPort.address`; else the passthrough Ingress host on
+443 (DW-127); else the in-cluster Service, which only an agent in the same cluster can dial. */}}
 {{- define "control-plane.agentAddress" -}}
-{{- with .Values.agentPort.address -}}
-{{- . -}}
+{{- if .Values.agentPort.address -}}
+{{- .Values.agentPort.address -}}
+{{- else if and .Values.agentPort.ingress.enabled .Values.agentPort.ingress.host -}}
+{{- printf "%s:443" .Values.agentPort.ingress.host -}}
 {{- else -}}
 {{- printf "%s.%s.svc:%v" (include "control-plane.agentServiceName" .) .Release.Namespace .Values.agentPort.port -}}
 {{- end -}}

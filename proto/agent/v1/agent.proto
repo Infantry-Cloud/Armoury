@@ -1,5 +1,6 @@
 // Agent to control-plane protocol (FR3/FR4). Enrol and renew are HTTPS POST bodies on the agent
-// port (Story 3.1); running workloads stream over gRPC on the same port (Story 3.2).
+// port (Story 3.1); running workloads stream over gRPC on the same port (Story 3.2), or go as one
+// HTTPS POST each where HTTP/2 cannot pass (Story 3.4).
 syntax = "proto3";
 
 package armoury.agent.v1;
@@ -57,6 +58,20 @@ message Container {
 
 // The answer at the end of a stream.
 message ReportReceipt {}
+
+// Body of `POST /agent/v1/reports`, the long-poll fallback: one report of a session, over a
+// connection with the client certificate. The reports of a session are those of one gRPC stream.
+message ReportRequest {
+  // The session of the last answer; empty with the snapshot that opens a new session.
+  string session = 1;
+  Report report = 2;
+}
+
+// The answer (200) to a long-poll report: it is stored.
+message ReportResponse {
+  // The session to send the next report in.
+  string session = 1;
+}
 
 // Body of `POST /agent/v1/enroll`, the one call without a client certificate.
 message EnrollRequest {

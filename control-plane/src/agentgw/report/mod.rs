@@ -1,13 +1,9 @@
 //! The report stream (Story 3.2): `AgentReports.Report` over gRPC on the agent port. The cluster comes
 //! from the connection's client certificate; each write checks again that it is still admitted.
 //! Story 3.3: the newest stream of a cluster serves, snapshots store two at a time, and a shutdown
-//! ends each stream as `UNAVAILABLE`.
+//! ends each stream as `UNAVAILABLE`. Story 3.4: the long-poll fallback stores through `store` too.
 
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex, PoisonError},
-    time::Duration,
-};
+mod streams;
 
 use agent_proto::{
     port::REPORT_LIMIT,
@@ -25,12 +21,11 @@ use super::{
     Error, Gateway,
     enrol::Peer,
     listener::stopped,
-    running::{self, Scope, Sighting},
+    running::{self, Scope, Sighting, Transport},
     store,
 };
-
-/// Three missed heartbeats (one every 30 s) end a silent stream, so it holds no task for ever.
-const SILENCE_LIMIT: Duration = Duration::from_secs(90);
+use streams::SILENCE_LIMIT;
+pub use streams::{Lost, Place, Streams};
 
 /// The tonic service of the agent port; `listener` routes `/armoury.agent.v1.AgentReports/*` here.
 /// `stopping` turns true at shutdown.
@@ -44,66 +39,16 @@ pub struct Reports {
     stopping: watch::Receiver<bool>,
 }
 
-/// The newest report stream of each cluster; an older one ends at its next message.
-#[derive(Clone, Debug, Default)]
-pub struct Streams(Arc<Mutex<Registry>>);
-
-#[derive(Debug, Default)]
-struct Registry {
-    opened: u64,
-    newest: HashMap<Uuid, u64>,
-}
-
-/// One stream's place in `Streams`; dropping it forgets the stream if it is still the newest.
-struct Ticket {
-    streams: Streams,
-    cluster: Uuid,
-    id: u64,
-}
-
-impl Streams {
-    fn registry(&self) -> std::sync::MutexGuard<'_, Registry> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// Makes a new stream of `cluster` the newest.
-    fn open(&self, cluster: Uuid) -> Ticket {
-        let mut registry = self.registry();
-        registry.opened += 1;
-        let id = registry.opened;
-        registry.newest.insert(cluster, id);
-        Ticket {
-            streams: self.clone(),
-            cluster,
-            id,
-        }
-    }
-}
-
-impl Ticket {
-    fn newest(&self) -> bool {
-        self.streams.registry().newest.get(&self.cluster) == Some(&self.id)
-    }
-}
-
-impl Drop for Ticket {
-    fn drop(&mut self) {
-        let mut registry = self.streams.registry();
-        if registry.newest.get(&self.cluster) == Some(&self.id) {
-            registry.newest.remove(&self.cluster);
-        }
-    }
-}
-
-/// The certificate of the stream: its cluster and generation.
+/// The certificate of the stream (its cluster and generation) and the transport it reports over.
 #[derive(Clone, Copy, Debug)]
-struct Caller {
-    cluster: Uuid,
-    generation: i64,
+pub struct Caller {
+    pub cluster: Uuid,
+    pub generation: i64,
+    pub transport: Transport,
 }
 
 /// What a valid report writes: rows (`pods` is `None` for a snapshot of the whole cluster) or a heartbeat.
-enum Write {
+pub enum Write {
     Rows {
         seen: Vec<Sighting>,
         pods: Option<Vec<String>>,
@@ -111,13 +56,13 @@ enum Write {
     Heartbeat,
 }
 
-fn internal(cluster: Uuid, error: &Error) -> Status {
+pub fn internal(cluster: Uuid, error: &Error) -> Status {
     tracing::error!(%error, cluster_id = %cluster, "an agent report failed");
     Status::internal("the report was not stored")
 }
 
 /// An older stream of a cluster ends when a newer one opens; two agents with one identity show here.
-fn replaced(cluster: Uuid) -> Status {
+pub fn replaced(cluster: Uuid) -> Status {
     tracing::warn!(cluster_id = %cluster, "a newer report stream of this cluster replaced an older one");
     Status::aborted("a newer report stream of this cluster replaced this one")
 }
@@ -139,6 +84,7 @@ impl AgentReports for Reports {
         let caller = Caller {
             cluster,
             generation,
+            transport: Transport::Grpc,
         };
         let mut sql = self
             .gateway
@@ -176,22 +122,26 @@ impl AgentReports for Reports {
             if !ticket.newest() {
                 return Err(replaced(cluster));
             }
+            let Some(kind) = report.kind else {
+                return Err(Status::invalid_argument("a report without a kind"));
+            };
             // The protocol (`agent.proto`): a delta changes the snapshot that opened its stream.
-            match report.kind {
-                Some(Kind::Snapshot(_)) => snapshot_seen = true,
-                Some(Kind::Delta(_)) if !snapshot_seen => {
+            match kind {
+                Kind::Snapshot(_) => snapshot_seen = true,
+                Kind::Delta(_) if !snapshot_seen => {
                     return Err(Status::failed_precondition("a delta before the snapshot"));
                 }
-                _ => {}
+                Kind::Delta(_) | Kind::Heartbeat(_) => {}
             }
-            self.gateway.store(caller, &ticket, report).await?;
+            let write = validated(kind).map_err(|error| Status::invalid_argument(error.0))?;
+            self.gateway.store(caller, ticket.place(), write).await?;
         }
         Ok(Response::new(ReportReceipt::default()))
     }
 }
 
 /// The rows of a report, checked before any connection is taken.
-fn validated(kind: Kind) -> Result<Write, running::Invalid> {
+pub fn validated(kind: Kind) -> Result<Write, running::Invalid> {
     Ok(match kind {
         Kind::Snapshot(snapshot) => Write::Rows {
             seen: running::sightings(&snapshot.pods)?,
@@ -216,12 +166,9 @@ fn validated(kind: Kind) -> Result<Write, running::Invalid> {
 }
 
 impl Gateway {
-    /// Stores one report in its own transaction, after the cluster row lock shows it still admitted.
-    async fn store(&self, caller: Caller, ticket: &Ticket, report: Report) -> Result<(), Status> {
-        let Some(kind) = report.kind else {
-            return Err(Status::invalid_argument("a report without a kind"));
-        };
-        let write = validated(kind).map_err(|error| Status::invalid_argument(error.0))?;
+    /// Stores one report of the stream at `place` in its own transaction, after the cluster row lock
+    /// shows it still admitted; both transports store here.
+    pub async fn store(&self, caller: Caller, place: Place, write: Write) -> Result<(), Status> {
         let internal = |error: Error| internal(caller.cluster, &error);
         // A snapshot waits for a slot before it takes a pool connection, so reconnects never hold them all.
         let _slot = match &write {
@@ -247,7 +194,7 @@ impl Gateway {
             return Err(Status::permission_denied(REFUSED));
         }
         // Checked again under the lock: a newer stream may have opened while this write waited.
-        if !ticket.newest() {
+        if !self.streams.is_newest(place) {
             return Err(replaced(caller.cluster));
         }
         let written = match &write {
@@ -255,7 +202,9 @@ impl Gateway {
                 let scope = pods.as_deref().map_or(Scope::Cluster, Scope::Pods);
                 running::apply(&mut transaction, caller.cluster, scope, seen).await
             }
-            Write::Heartbeat => running::heartbeat(&mut transaction, caller.cluster).await,
+            Write::Heartbeat => {
+                running::heartbeat(&mut transaction, caller.cluster, caller.transport).await
+            }
         };
         written.map_err(internal)?;
         transaction

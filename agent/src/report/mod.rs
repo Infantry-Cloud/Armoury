@@ -1,20 +1,18 @@
-//! The agent's report stream (Story 3.2): outbound mTLS gRPC to the agent port. Each stream sends a
-//! snapshot of a new pod list first (Story 3.3), then deltas and a heartbeat every 30 s; a renewed
-//! identity opens a new stream at once, a failed one after a jittered backoff.
+//! The agent's report stream (Story 3.2): outbound mTLS gRPC to the agent port, or HTTPS long-poll
+//! where HTTP/2 cannot pass (Story 3.4). Each stream sends a snapshot of a new pod list first
+//! (Story 3.3), then deltas and a heartbeat every 30 s; a renewed identity opens a new stream at
+//! once, a failed one after a jittered backoff.
 
 mod channel;
+mod poll;
+mod transport;
 
 use std::{collections::BTreeMap, error::Error as _, time::Duration};
 
-use agent_proto::{
-    port::REPORT_LIMIT,
-    v1::{
-        Delta, Heartbeat, PodContainers, Report, Snapshot,
-        agent_reports_client::AgentReportsClient, report::Kind,
-    },
-};
+use agent_proto::v1::{Delta, Heartbeat, PodContainers, Report, Snapshot, report::Kind};
 use tokio::sync::{mpsc, oneshot, watch};
-use tokio_stream::wrappers::ReceiverStream;
+
+pub use transport::Dial;
 
 use crate::{
     identity::Identity,
@@ -43,7 +41,7 @@ enum Ended {
 
 /// Reports for ever once there is an identity and a first list of the running pods.
 pub async fn run(
-    address: String,
+    dial: Dial,
     mut identity: watch::Receiver<Option<Identity>>,
     mut running: watch::Receiver<Option<Running>>,
     relists: mpsc::Sender<Relist>,
@@ -63,8 +61,8 @@ pub async fn run(
         }
         let current = identity.borrow_and_update().clone();
         let Some(current) = current else { continue };
-        let opened = tokio::time::Instant::now();
-        let ended = stream(&address, &current, &mut identity, &mut running, &relists).await;
+        let (ended, healthy_since) =
+            stream(&dial, &current, &mut identity, &mut running, &relists).await;
         match ended {
             Ended::Renewed => {
                 tracing::info!("the agent identity was renewed; a new report stream opens");
@@ -78,7 +76,8 @@ pub async fn run(
                 tokio::time::sleep(LONGEST_RETRY).await;
             }
             Ended::Failed(reason) => {
-                failures = failures_after(failures, opened.elapsed());
+                let lasted = healthy_since.map_or(Duration::ZERO, |since| since.elapsed());
+                failures = failures_after(failures, lasted);
                 let wait = backoff(failures);
                 tracing::warn!(%reason, retry_in_s = wait.as_secs(), "the report stream ended; trying again");
                 tokio::time::sleep(wait).await;
@@ -87,50 +86,52 @@ pub async fn run(
     }
 }
 
-/// One stream with `current`: connect, then the session, until either side ends it.
+/// One stream with `current`: the new list, then the transport's session, until either side ends it.
 async fn stream(
-    address: &str,
+    dial: &Dial,
     current: &Identity,
     identity: &mut watch::Receiver<Option<Identity>>,
     running: &mut watch::Receiver<Option<Running>>,
     relists: &mpsc::Sender<Relist>,
-) -> Ended {
+) -> (Ended, Option<tokio::time::Instant>) {
     // The list comes before the connection, so no server limit runs while a large cluster lists.
     let Some(listed) = relisted(running, relists).await else {
-        return Ended::Failed("the running set is no longer watched".to_owned());
+        return (
+            Ended::Failed("the running set is no longer watched".to_owned()),
+            None,
+        );
     };
-    let channel = match channel::connect(address, current).await {
-        Ok(channel) => channel,
-        Err(error) => return Ended::Failed(format!("connecting: {error}")),
-    };
-    let mut client = AgentReportsClient::new(channel).max_encoding_message_size(REPORT_LIMIT);
-    let (sender, receiver) = mpsc::channel(4);
-    let call = async move { client.report(ReceiverStream::new(receiver)).await.map(drop) };
-    until_ended(call, session(sender, running, listed), identity).await
+    transport::stream(dial, current, identity, running, relists, listed).await
+}
+
+impl From<tonic::Status> for Ended {
+    fn from(status: tonic::Status) -> Self {
+        if status.code() == tonic::Code::Aborted {
+            return Self::Replaced;
+        }
+        let reason = format!("{}: {}", status.code(), status.message());
+        Self::Failed(channel::with_causes(reason, status.source()))
+    }
 }
 
 /// Runs one stream's `call` and `session` until either ends or the identity changes.
-async fn until_ended(
-    call: impl Future<Output = Result<(), tonic::Status>>,
+async fn until_ended<E>(
+    call: impl Future<Output = Result<(), E>>,
     session: impl Future<Output = ()>,
     identity: &mut watch::Receiver<Option<Identity>>,
-) -> Ended {
-    let failed = |status: tonic::Status| {
-        if status.code() == tonic::Code::Aborted {
-            return Ended::Replaced;
-        }
-        let reason = format!("{}: {}", status.code(), status.message());
-        Ended::Failed(channel::with_causes(reason, status.source()))
-    };
+) -> Ended
+where
+    Ended: From<E>,
+{
     let mut call = std::pin::pin!(call);
     tokio::select! {
         answer = &mut call => match answer {
             Ok(()) => Ended::Failed("the control plane closed the stream".to_owned()),
-            Err(status) => failed(status),
+            Err(error) => error.into(),
         },
         () = session => match call.await {
             Ok(()) => Ended::Failed("the running set is no longer watched".to_owned()),
-            Err(status) => failed(status),
+            Err(error) => error.into(),
         },
         changed = identity.changed() => match changed {
             Ok(()) => Ended::Renewed,
@@ -250,6 +251,10 @@ fn backoff(failures: u32) -> Duration {
 }
 
 #[cfg(test)]
+mod fallback_tests;
+#[cfg(test)]
 mod renewal_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod transport_tests;

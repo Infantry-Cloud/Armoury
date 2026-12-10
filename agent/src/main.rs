@@ -19,6 +19,9 @@ async fn main() -> anyhow::Result<()> {
         .init();
     // NOTE: the kube client takes the process default crypto provider, so it is set once first.
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    // A setting that cannot work refuses the start before anything runs.
+    let settings = identity::Settings::from_env().context("the agent settings (agent.*)")?;
+    tracing::info!(transport = ?settings.transport, proxy = ?settings.egress.proxy, bundle = settings.egress.bundle.is_some(), "agent settings");
 
     let client = kube::Client::try_default()
         .await
@@ -29,7 +32,6 @@ async fn main() -> anyhow::Result<()> {
         .context("reading the Kubernetes API version")?;
     tracing::info!(version = env!("CARGO_PKG_VERSION"), kubernetes = %cluster.git_version, "armoury-agent started");
 
-    let settings = identity::Settings::from_env();
     let store = identity::Store::new(client.clone(), settings.secret.clone());
     let (identity_sender, identity_receiver) = tokio::sync::watch::channel(None);
     let mut tasks = Vec::new();
@@ -46,8 +48,13 @@ async fn main() -> anyhow::Result<()> {
             running_sender,
             relist_receiver,
         )));
-        tasks.push(tokio::spawn(report::run(
+        let dial = report::Dial {
             address,
+            transport: settings.transport,
+            egress: settings.egress.clone(),
+        };
+        tasks.push(tokio::spawn(report::run(
+            dial,
             identity_receiver,
             running_receiver,
             relist_sender,

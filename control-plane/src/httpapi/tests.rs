@@ -94,6 +94,7 @@ pub(super) fn api(address_attempts: usize) -> Api {
                 token_lifetime: Duration::from_secs(3600),
                 stale_after: Duration::from_secs(300),
                 disconnected_after: Duration::from_secs(3600),
+                operator: None,
             },
         ),
         inventory: crate::inventory::Inventory::new(

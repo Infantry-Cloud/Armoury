@@ -121,12 +121,14 @@ test('an enrolled cluster shows the transport of its last heartbeat', () => {
 		connection: 'disconnected',
 		last_seen_at: undefined
 	};
+	// A revoked cluster keeps its last heartbeat row, so the API may still send a transport.
+	const once = { ...revoked, last_seen_at: '2026-12-08T09:50:00Z', transport: 'grpc' as const };
 	const html = page({ username: 'ada', role: 'auditor' }, [
 		pending,
 		streamed,
 		polled,
 		silent,
-		revoked
+		once
 	]);
 	const row = (cluster: Cluster) => {
 		const start = html.indexOf(`aria-label="${cluster.name}"`);
@@ -136,7 +138,7 @@ test('an enrolled cluster shows the transport of its last heartbeat', () => {
 	expect(row(streamed)).toContain('Transport: gRPC stream');
 	expect(row(polled)).toContain('Transport: HTTPS long-poll');
 	// No heartbeat yet, no agent yet, or revoked: there is no transport to show.
-	for (const cluster of [silent, pending, revoked]) expect(row(cluster)).not.toContain('Transport');
+	for (const cluster of [silent, pending, once]) expect(row(cluster)).not.toContain('Transport');
 });
 
 test('the list shows each cluster with its state, to every role', () => {

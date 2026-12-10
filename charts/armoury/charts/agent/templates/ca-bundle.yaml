@@ -1,0 +1,11 @@
+{{- /* The operator's CA bundle (agent.controlPlane.caBundle, DW-115): public certificates, so a ConfigMap. */ -}}
+{{- with .Values.controlPlane.caBundle }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "agent.caBundle" $ }}
+  labels:
+    {{- include "agent.labels" $ | nindent 4 }}
+data:
+  ca.pem: {{ . | quote }}
+{{- end }}
