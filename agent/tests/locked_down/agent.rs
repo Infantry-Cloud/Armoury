@@ -22,7 +22,9 @@ impl Agent {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_nanos());
-        let log = std::env::temp_dir().join(format!("armoury-agent-{nanos}.log"));
+        // The process ID too: tests run in parallel processes and can start in the same clock tick.
+        let name = format!("armoury-agent-{}-{nanos}.log", std::process::id());
+        let log = std::env::temp_dir().join(name);
         let output = File::create(&log)?;
         let child = Command::new(env!("CARGO_BIN_EXE_armoury-agent"))
             .env_clear()

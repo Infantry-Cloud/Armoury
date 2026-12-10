@@ -28,9 +28,12 @@ const LONGEST_RETRY: Duration = Duration::from_secs(60 * 60);
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error(
-        "the control plane's certificate is not from the CA that the token names (or from the CA bundle, for the dialled host), or enrolment returned another CA"
+        "the control plane's certificate is not from the CA that the token names (or from the CA bundle, for the dialled host)"
     )]
     WrongServer,
+    /// The answer names another CA than the token's or the stored one; the request was sent by then.
+    #[error("the control plane returned a CA that the agent does not trust")]
+    WrongCa,
     #[error("the control plane answered HTTP {0}")]
     Status(u16),
     #[error("the control plane: {0}")]
@@ -187,7 +190,14 @@ async fn enrol_until_done(address: &str, egress: &Egress, token: &str) -> Option
             Err(Error::WrongServer) => {
                 tracing::error!(
                     address,
-                    "the control plane's certificate is not from the CA that the token names (or the CA bundle, for the dialled host), or it returned another CA; the agent does not try again"
+                    "the control plane's certificate is not from the CA that the token names (or the CA bundle, for the dialled host); the token is not sent and the agent does not try again"
+                );
+                return None;
+            }
+            Err(Error::WrongCa) => {
+                tracing::error!(
+                    address,
+                    "enrolment returned a CA that the token does not name; the token was sent to this server, so an admin issues a new one; the agent does not try again"
                 );
                 return None;
             }

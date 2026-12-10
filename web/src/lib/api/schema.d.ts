@@ -571,7 +571,7 @@ export interface components {
             air_gapped: boolean;
             /** @description True when OIDC sign-in is configured (Helm value `global.auth.oidc.issuer`). */
             oidc_sign_in: boolean;
-            /** @description The `host:port` of the agent port that the agent install one-liner dials (Helm value `control-plane.agentPort.address`, else the in-cluster Service address). */
+            /** @description The `host:port` of the agent port that the agent install one-liner dials (Helm value `control-plane.agentPort.address`, else `<host>:443` of the agent Ingress, else the in-cluster Service address). */
             agent_address: string;
         };
         /** @description The resolved auth configuration from the Helm values; it never holds a secret value. */

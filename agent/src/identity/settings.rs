@@ -28,7 +28,7 @@ pub enum Transport {
     LongPoll,
 }
 
-/// An HTTP `CONNECT` proxy (`agent.proxy.url`): every call of the agent tunnels through it.
+/// An HTTP `CONNECT` proxy (`agent.proxy.url`): every call to the agent port tunnels through it.
 #[derive(Clone)]
 pub struct Proxy {
     /// `host:port` of the proxy.
@@ -181,6 +181,9 @@ mod tests {
     #[test]
     fn the_transport_is_one_of_three_words() {
         assert_eq!(transport(None).ok(), Some(Transport::Auto));
+        // The chart always sets the variable, so `auto` arrives as the word.
+        assert_eq!(transport(Some("auto")).ok(), Some(Transport::Auto));
+        assert_eq!(transport(Some("grpc")).ok(), Some(Transport::Grpc));
         assert_eq!(transport(Some("long-poll")).ok(), Some(Transport::LongPoll));
         assert!(transport(Some("long_poll")).is_err(), "the API's word");
     }

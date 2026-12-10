@@ -5,8 +5,9 @@
 use crate::blackbox::{
     TestResult,
     agent_identity::foreign_identity,
+    agent_poll::Polled,
     clusters::Plane,
-    running::{delta, deployment_pod, heartbeat, many_pods, snapshot},
+    running::{delta, deployment_pod, heartbeat, many_pods, one_deployment as first},
 };
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool, query_scalar};
@@ -16,10 +17,6 @@ async fn stored_rows(sql: &mut PgConnection) -> TestResult<i64> {
     Ok(query_scalar("SELECT count(*) FROM agentgw.containers")
         .fetch_one(sql)
         .await?)
-}
-
-fn first(name: &str) -> Value {
-    snapshot(&[deployment_pod(name, "registry.example/web:1", name)])
 }
 
 #[sqlx::test(migrations = false)]
@@ -188,8 +185,8 @@ async fn a_malformed_or_oversized_long_poll_request_writes_nothing(
     let oversized = many_pods(4_300, |index| format!("uid-many-{index}"));
     let answer = poller.send(&session, &oversized).await?;
     assert!(
-        !answer.is_status(200),
-        "a request above 16 MiB is stored: {answer:?}"
+        answer.is_status(413) || matches!(answer, Polled::Closed(_)),
+        "a request above 16 MiB: {answer:?}"
     );
     assert_eq!(
         plane.pods(&agent)?,

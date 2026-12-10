@@ -61,7 +61,8 @@ impl Polled {
     }
 }
 
-/// One agent's long-poll client. It keeps its connection open between requests, as the agent does.
+/// One agent's long-poll client. It keeps its connection open between requests; the agent does so
+/// for 20 s only, so each quiet heartbeat (every 30 s) arrives on a new connection.
 pub struct Poller {
     client: reqwest::Client,
     url: String,

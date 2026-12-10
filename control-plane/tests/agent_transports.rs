@@ -4,7 +4,7 @@
 use crate::blackbox::{
     TestResult,
     clusters::{Agent, Plane},
-    running::{deployment_pod, eventually, heartbeat, snapshot},
+    running::{deployment_pod, eventually, heartbeat, one_deployment, snapshot},
 };
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool, query, query_scalar};
@@ -15,7 +15,7 @@ const ABORTED: u32 = 10;
 async fn a_newer_stream_on_either_transport_ends_the_older(superuser: PgPool) -> TestResult {
     let plane = Plane::start(&superuser, "newest", &[]).await?;
     let agent = plane.enrolled("prod-eu-west").await?;
-    let first = |name: &str| snapshot(&[deployment_pod(name, "registry.example/web:1", name)]);
+    let first = one_deployment;
     let shown = async |name: &str| {
         eventually(name, async || {
             Ok((plane.pods(&agent)? == [name]).then_some(()))
@@ -127,6 +127,12 @@ async fn each_transport_is_recorded_on_the_cluster(superuser: PgPool) -> TestRes
     assert!(ended.is_ok(), "{ended:?}");
 
     assert_eq!(seen(&plane, &quiet)?.0, Value::Null, "the other cluster");
+    // The previous binary's heartbeat names no transport (an upgrade or a rollback): migration 0021.
+    let previous =
+        "INSERT INTO agentgw.heartbeats (cluster_id, last_heartbeat_at) VALUES ($1::uuid, now())";
+    query(previous).bind(&quiet.id).execute(&mut sql).await?;
+    assert_eq!(stored_transport(&mut sql, &quiet).await?, "grpc");
+    assert_eq!(seen(&plane, &quiet)?.0, "grpc");
     // The column holds only the two transports.
     let invalid = query("UPDATE agentgw.heartbeats SET transport = 'carrier-pigeon'")
         .execute(&mut sql)

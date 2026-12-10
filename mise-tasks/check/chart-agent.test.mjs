@@ -136,7 +136,7 @@ test('the agent gets its transport, proxy and CA bundle', () => {
 	for (const transport of ['websocket', 'long_poll', '']) {
 		const refused = spawnSync('helm', ['template', 'armoury', CHART, '--namespace', 'armoury', ...IMAGES, '--set', `agent.transport=${transport}`], { cwd: REPO, encoding: 'utf8', timeout: 60_000 });
 		assert.notEqual(refused.status, 0, `agent.transport=${transport} renders`);
-		assert.match(refused.stderr, /agent\.transport|transport/);
+		assert.match(refused.stderr, /agent\.transport must be auto, grpc or long-poll/);
 	}
 
 	// Without a proxy value the agent gets no proxy variable, also not an ambient one.
@@ -162,7 +162,7 @@ test('the agent gets its transport, proxy and CA bundle', () => {
 		[],
 		'the proxy password is in that Secret only'
 	);
-	for (const workload of [controlPlane(proxied.docs), migrationJob(proxied.docs)]) {
+	for (const workload of [controlPlane(proxied.docs), migrationJob(proxied.docs), only(ofKind(proxied.docs, 'CronJob'), 'maintenance CronJob')]) {
 		assert.ok(!secretNames(podSpec(workload)).has(holder.metadata.name), `${workload.kind} ${workload.metadata.name} reads no agent proxy URL`);
 	}
 
@@ -229,6 +229,7 @@ test('the control plane mounts the agent TLS Secret', () => {
 	);
 	// Only the serving Pod holds the port's private key.
 	assert.ok(!secretNames(podSpec(migrationJob(docs))).has(SECRET), 'the migration Job reads no agent TLS key');
+	assert.ok(!secretNames(podSpec(only(ofKind(docs, 'CronJob'), 'maintenance CronJob'))).has(SECRET), 'the maintenance CronJob reads no agent TLS key');
 	assert.ok(!secretNames(podSpec(agent(docs))).has(SECRET), 'the agent reads no agent TLS key');
 });
 

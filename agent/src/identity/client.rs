@@ -64,24 +64,13 @@ pub async fn enrol(
     };
     let verifier = Arc::new(Gateway::new(anchor));
     let config = config(verifier.clone())?.with_no_client_auth();
-    let outcome = post(
-        address,
-        egress,
-        config,
-        ENROLL,
-        body.encode_to_vec(),
-        &verifier,
-    )
-    .await?;
-    if let Outcome::Issued(issued) = &outcome
-        && spki_sha256(&issued.ca_der) != Some(fingerprint)
-    {
-        return Err(Error::WrongServer);
-    }
-    Ok(outcome)
+    let body = body.encode_to_vec();
+    let outcome = post(address, egress, config, ENROLL, body, &verifier).await?;
+    keeps_ca(outcome, Some(fingerprint))
 }
 
-/// Sends a CSR for a new key over a connection with the current certificate.
+/// Sends a CSR for a new key over a connection with the current certificate. With a bundle the
+/// stored CA does not prove the server, so the answer is taken only when it keeps that CA.
 pub async fn renew(
     address: &str,
     egress: &Egress,
@@ -93,15 +82,24 @@ pub async fn renew(
         ..Default::default()
     };
     let (config, verifier) = mutual(identity, egress)?;
-    post(
-        address,
-        egress,
-        config,
-        RENEW,
-        body.encode_to_vec(),
-        &verifier,
-    )
-    .await
+    let body = body.encode_to_vec();
+    let outcome = post(address, egress, config, RENEW, body, &verifier).await?;
+    if egress.bundle.is_none() {
+        return Ok(outcome);
+    }
+    keeps_ca(outcome, spki_sha256(&identity.ca_der))
+}
+
+/// `outcome`, unless it issues under a CA whose key is not `expected` (the SPKI hash).
+fn keeps_ca(outcome: Outcome, expected: Option<[u8; 32]>) -> Result<Outcome, Error> {
+    match &outcome {
+        Outcome::Issued(issued)
+            if expected.is_none() || spki_sha256(&issued.ca_der) != expected =>
+        {
+            Err(Error::WrongCa)
+        }
+        _ => Ok(outcome),
+    }
 }
 
 /// The client configuration with the stored certificate, trusting the operator's bundle when set,

@@ -124,6 +124,19 @@ test('the agent writes only its own identity Secret, which the chart makes empty
 	}
 });
 
+test('the agent chart alone takes the Story 3.4 values without the agent. prefix and refuses one with it', () => {
+	// The one-liner's chart: `agent.proxy.url` is the umbrella's name, and Helm would ignore it here without a word.
+	const docs = agentAlone('armoury-agent', 'armoury-agent', { transport: 'long-poll', 'proxy.url': 'http://proxy.corp.example:3128' });
+	const alone = environment(docs, agentContainer(docs));
+	assert.equal(alone.get('ARMOURY_AGENT_TRANSPORT'), 'long-poll');
+	assert.equal(alone.get('ARMOURY_PROXY_URL'), 'secret:armoury-agent-enrollment');
+	for (const value of ['agent.proxy.url=http://proxy.corp.example:3128', 'agent.transport=long-poll', 'agent.controlPlane.caBundle=pem']) {
+		const refused = spawnSync('helm', ['template', 'armoury-agent', `${CHART}/charts/agent`, '--namespace', 'armoury-agent', '--set', `image.ref=${AGENT_IMAGE}`, '--set', value], { cwd: REPO, encoding: 'utf8', timeout: 60_000 });
+		assert.notEqual(refused.status, 0, `${value} renders in the agent chart alone`);
+		assert.match(refused.stderr, /without the agent\. prefix/);
+	}
+});
+
 test('a mirror image ref renders for an air-gapped install', () => {
 	const mirror = `mirror.internal.example:5000/security/armoury-agent@sha256:${'1'.repeat(64)}`;
 	const { docs } = render('--set', `agent.image.ref=${mirror}`);

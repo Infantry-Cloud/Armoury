@@ -99,7 +99,8 @@ impl Streams {
     }
 
     /// Opens the long-poll session `id` of `cluster` at `now` as its newest stream.
-    /// ponytail: silent sessions are forgotten here only; their count is bounded by the snapshot rate.
+    /// ponytail: silent sessions go here only, in a scan of all sessions under the lock (their count
+    /// follows the snapshot rate); upgrade path: one session slot for each cluster.
     pub fn open_session(&self, id: Uuid, cluster: Uuid, now: Instant) -> Place {
         let mut registry = self.registry();
         let silent: Vec<Uuid> = (registry.sessions.iter())
@@ -212,5 +213,20 @@ mod tests {
             "a session within the limit stays"
         );
         assert_eq!(sessions.len(), 2);
+    }
+
+    #[test]
+    fn each_request_of_a_session_starts_its_silence_again() {
+        let (streams, start) = (Streams::default(), Instant::now());
+        let (session, cluster) = (Uuid::from_u128(1), Uuid::nil());
+        let place = streams.open_session(session, cluster, start);
+        // Heartbeats well inside the limit keep it live past 90 s after it opened.
+        let (second, third) = (Duration::from_secs(60), Duration::from_secs(120));
+        assert_eq!(streams.resume(session, cluster, start + second), Ok(place));
+        assert_eq!(streams.resume(session, cluster, start + third), Ok(place));
+        // Another cluster's new session forgets only the silent ones.
+        streams.open_session(Uuid::from_u128(2), Uuid::max(), start + third);
+        assert!(streams.registry().sessions.contains_key(&session));
+        assert!(streams.is_newest(place));
     }
 }

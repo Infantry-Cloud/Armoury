@@ -51,22 +51,26 @@ pub fn routes(gateway: Gateway, stopping: watch::Receiver<bool>) -> Router {
         .with_state(polling)
 }
 
-/// Refuses a caller without a certificate, and every caller at shutdown, before its body is read:
-/// only a certified agent may make the port buffer a report.
+/// Refuses a caller without an admitted certificate, and every caller at shutdown, before its body
+/// is read: only an admitted agent may make the port buffer a report (as `enrol::admit` does).
 async fn gate(
     State(polling): State<Polling>,
     Extension(peer): Extension<Peer>,
     request: Request,
     next: Next,
 ) -> Response {
-    if peer.0.is_none() {
+    let Some((cluster, generation)) = peer.0 else {
         return StatusCode::UNAUTHORIZED.into_response();
-    }
+    };
     // A dropped sender also means shutdown, as for the gRPC stream (`listener::stopped`).
     if *polling.stopping.borrow() || polling.stopping.has_changed().is_err() {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     }
-    next.run(request).await
+    // Each request: a certificate refused on an open connection gets 403, also after its session ended.
+    match polling.gateway.admitted(cluster, generation).await {
+        Ok(()) => next.run(request).await,
+        Err(status) => status.into_response(),
+    }
 }
 
 /// A late request stores nothing more: its transaction rolls back, and the agent starts a new session.
@@ -123,26 +127,35 @@ fn session_id() -> Option<Uuid> {
 }
 
 impl Gateway {
+    /// 403 for a certificate that is revoked or of an earlier generation.
+    async fn admitted(&self, cluster: Uuid, generation: i64) -> Result<(), StatusCode> {
+        let admitted = async {
+            let mut sql = self.pool.acquire().await?;
+            store::admitted(&mut sql, cluster, generation).await
+        };
+        match admitted.await {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(StatusCode::FORBIDDEN),
+            Err(error) => Err(http_status(&report::internal(cluster, &error))),
+        }
+    }
+
     /// Stores the report of `body` in its session, or in a new one for a snapshot without a session.
     async fn poll(&self, caller: Caller, body: &[u8]) -> Result<Uuid, StatusCode> {
         let request = ReportRequest::decode(body).map_err(|_| StatusCode::BAD_REQUEST)?;
         let kind =
             (request.report.and_then(|report| report.kind)).ok_or(StatusCode::BAD_REQUEST)?;
         let opens = request.session.is_empty() && matches!(kind, Kind::Snapshot(_));
-        let write = report::validated(kind).map_err(|_| StatusCode::BAD_REQUEST)?;
-        // Before a session opens: a refused certificate must not end the newest stream of its cluster.
-        // In a session it keeps a refused certificate at 403 after `store` has ended that session.
-        let admitted = async {
-            let mut sql = self.pool.acquire().await?;
-            store::admitted(&mut sql, caller.cluster, caller.generation).await
-        };
-        match admitted.await {
-            Ok(true) => {}
-            Ok(false) => return Err(StatusCode::FORBIDDEN),
-            Err(error) => return Err(http_status(&report::internal(caller.cluster, &error))),
-        }
+        let write = report::validated(kind).map_err(|invalid| {
+            // The gRPC status carries this reason to the agent; a 400 has no body, so it is logged here.
+            tracing::info!(cluster_id = %caller.cluster, reason = invalid.0, "a long-poll report is not valid");
+            StatusCode::BAD_REQUEST
+        })?;
         let now = Instant::now();
         let (session, place) = if opens {
+            // Again after the body arrived: a certificate refused since `gate` must not end the
+            // newest stream of its cluster.
+            self.admitted(caller.cluster, caller.generation).await?;
             let session = session_id().ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
             (
                 session,

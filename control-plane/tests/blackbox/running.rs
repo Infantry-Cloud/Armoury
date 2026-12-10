@@ -61,6 +61,11 @@ pub fn deployment_pod(uid: &str, image: &str, seed: &str) -> Value {
     )
 }
 
+/// A snapshot of the one pod `name` of the Deployment `name`.
+pub fn one_deployment(name: &str) -> Value {
+    snapshot(&[deployment_pod(name, "registry.example/web:1", name)])
+}
+
 /// A snapshot of `count` pods, each within the limits of a stored text: only their number sets its size.
 /// `uid` names each pod's UID from its index; one UID for all stores one row (the last one wins).
 pub fn many_pods(count: usize, uid: fn(usize) -> String) -> Value {

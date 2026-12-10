@@ -69,8 +69,12 @@ pub fn operator_chain(
         .map_err(|_| invalid(KEY_FILE, &key, "a readable PEM file of one private key"))?;
     let provider = rustls::crypto::aws_lc_rs::default_provider();
     let rule = "its first certificate is not for the key in ARMOURY_AGENT_TLS_KEY_FILE";
-    let certified = CertifiedKey::from_der(chain, private, &provider)
-        .map_err(|_| invalid(CERT_FILE, &certificate, rule))?;
+    let certified =
+        CertifiedKey::from_der(chain, private, &provider).map_err(|error| match error {
+            rustls::Error::InconsistentKeys(_) => invalid(CERT_FILE, &certificate, rule),
+            // Any other error is the key's: a kind that the port cannot sign with.
+            _ => invalid(KEY_FILE, &key, "an RSA, ECDSA or Ed25519 private key"),
+        })?;
     Ok(Some(OperatorChain(Arc::new(certified))))
 }
 
@@ -184,6 +188,49 @@ mod tests {
             Arc::ptr_eq(&renewed, &after),
             "the new one is kept until its own due time"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn the_operator_pair_takes_a_sec1_key_and_names_the_file_at_fault()
+    -> Result<(), Box<dyn std::error::Error>> {
+        use base64::{Engine, engine::general_purpose::STANDARD};
+        let folder = std::env::temp_dir().join(format!("armoury-pair-{}", std::process::id()));
+        std::fs::create_dir_all(&folder)?;
+        let write = |name: &str, label: &str, der: &[u8]| -> std::io::Result<Option<String>> {
+            let pem = format!(
+                "-----BEGIN {label}-----\n{}\n-----END {label}-----\n",
+                STANDARD.encode(der)
+            );
+            let file = folder.join(name);
+            std::fs::write(&file, pem)?;
+            Ok(Some(file.display().to_string()))
+        };
+        let key = rcgen::KeyPair::generate()?;
+        let host = vec!["agents.corp.example".to_owned()];
+        let leaf = rcgen::CertificateParams::new(host)?.self_signed(&key)?;
+        let certificate = write("tls.crt", "CERTIFICATE", leaf.der())?;
+        // cert-manager writes PKCS #1 or SEC1 by default; SEC1 is the octet string inside PKCS #8.
+        let pkcs8 = key.serialize_der();
+        let (_, parsed) = x509_parser::der_parser::parse_der(&pkcs8)?;
+        let sec1 = parsed.as_sequence()?.get(2).ok_or("no key")?.as_slice()?;
+        let sec1 = write("sec1.key", "EC PRIVATE KEY", sec1)?;
+        assert!(operator_chain(certificate.clone(), sec1)?.is_some());
+
+        let faulty = |key| operator_chain(certificate.clone(), key).map(|_| ());
+        let unusable = faulty(write("unusable.key", "PRIVATE KEY", &[0x30, 0x00])?);
+        let named = |name| move |error: &Error| matches!(error, Error::Setting { name: at, .. } if *at == name);
+        assert!(
+            unusable.as_ref().is_err_and(named(KEY_FILE)),
+            "{unusable:?}"
+        );
+        let other = rcgen::KeyPair::generate()?.serialize_der();
+        let mismatch = faulty(write("other.key", "PRIVATE KEY", &other)?);
+        assert!(
+            mismatch.as_ref().is_err_and(named(CERT_FILE)),
+            "{mismatch:?}"
+        );
+        let _ = std::fs::remove_dir_all(&folder);
         Ok(())
     }
 }

@@ -7125,7 +7125,7 @@ pub struct Instance {
     #[serde(rename = "oidc_sign_in")]
     pub oidc_sign_in: bool,
 
-    /// The `host:port` of the agent port that the agent install one-liner dials (Helm value `control-plane.agentPort.address`, else the in-cluster Service address).
+    /// The `host:port` of the agent port that the agent install one-liner dials (Helm value `control-plane.agentPort.address`, else `<host>:443` of the agent Ingress, else the in-cluster Service address).
     #[serde(rename = "agent_address")]
           #[validate(custom(function = "check_xss_string"))]
     pub agent_address: String,

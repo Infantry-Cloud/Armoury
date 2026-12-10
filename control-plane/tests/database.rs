@@ -7,6 +7,7 @@ mod agent_enrollment;
 mod agent_gateway;
 mod agent_heartbeats;
 mod agent_long_poll;
+mod agent_long_poll_limits;
 mod agent_long_poll_refusals;
 mod agent_operator_certificate;
 mod agent_port_limits;

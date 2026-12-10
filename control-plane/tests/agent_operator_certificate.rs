@@ -10,19 +10,14 @@ use crate::blackbox::{
     agent_operator::{CERT_FILE, KEY_FILE, Operator, pem},
     agent_port::{Answer, Trust},
     clusters::Plane,
-    running::{deployment_pod, eventually, heartbeat, snapshot},
+    running::{eventually, heartbeat, one_deployment as first},
     tls_capture::presented_chain,
 };
-use serde_json::Value;
 use sqlx::PgPool;
 
 /// The host that agents dial; the operator's certificate names it, not `agents.armoury.internal`.
 const HOST: &str = "agents.corp.example";
 const BUILT_IN_NAME: &str = "agents.armoury.internal";
-
-fn first(name: &str) -> Value {
-    snapshot(&[deployment_pod(name, "registry.example/web:1", name)])
-}
 
 #[sqlx::test(migrations = false)]
 async fn the_port_presents_the_operator_chain_and_admits_built_in_clients(

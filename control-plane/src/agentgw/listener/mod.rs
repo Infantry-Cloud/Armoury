@@ -70,7 +70,7 @@ impl AgentPort {
     }
 
     /// Serves until `stopping` turns true, then stops accepting, ends each report stream as
-    /// `UNAVAILABLE`, lets enrol and renew requests finish, and returns within `DRAIN_LIMIT`.
+    /// `UNAVAILABLE`, lets enrol, renew and long-poll requests finish, and returns within `DRAIN_LIMIT`.
     pub async fn serve(self, gateway: Gateway, mut stopping: watch::Receiver<bool>) {
         let authority = loop {
             let opened = tokio::select! {

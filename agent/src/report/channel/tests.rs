@@ -8,7 +8,7 @@ use tokio_rustls::LazyConfigAcceptor;
 use super::{connect, dial, with_causes};
 use crate::{identity::Egress, report::tests::dialable};
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
+type TestResult<T = ()> = crate::report::renewal_tests::TestResult<T>;
 
 #[test]
 fn the_sni_is_the_dialled_host_and_a_missing_port_is_443() -> TestResult {
@@ -115,7 +115,7 @@ async fn a_proxy_that_refuses_connect_is_an_error_that_names_its_answer() -> Tes
 }
 
 /// Connects the gRPC channel to an `h2` port on `localhost` that presents an operator's chain.
-async fn connect_to_operator_port(bundle: bool) -> Result<bool, Box<dyn std::error::Error>> {
+async fn connect_to_operator_port(bundle: bool) -> TestResult<bool> {
     use std::sync::Arc;
 
     use hyper_util::{
@@ -123,23 +123,19 @@ async fn connect_to_operator_port(bundle: bool) -> Result<bool, Box<dyn std::err
         server::conn::auto,
         service::TowerToHyperService,
     };
-    use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair};
     use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
 
-    let mut root = CertificateParams::default();
-    root.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
-    let root_key = KeyPair::generate()?;
-    let root_der = CertificateDer::from(root.self_signed(&root_key)?.der().to_vec());
-    let leaf_key = KeyPair::generate()?;
-    let leaf = CertificateParams::new(vec!["localhost".to_owned()])?
-        .signed_by(&leaf_key, &Issuer::from_params(&root, &root_key))?;
+    // The operator's CA: not the CA of the identity that `dialable` stores.
+    let operator = crate::report::renewal_tests::Ca::new()?;
+    let (leaf_key, leaf) = operator.leaf("localhost")?;
+    let root_der = CertificateDer::from(operator.der.clone());
     let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(leaf_key.serialize_der()));
     let mut config = rustls::ServerConfig::builder_with_provider(Arc::new(
         rustls::crypto::aws_lc_rs::default_provider(),
     ))
     .with_safe_default_protocol_versions()?
     .with_no_client_auth()
-    .with_single_cert(vec![CertificateDer::from(leaf.der().to_vec())], key)?;
+    .with_single_cert(vec![CertificateDer::from(leaf)], key)?;
     config.alpn_protocols = vec![b"h2".to_vec()];
     let acceptor = tokio_rustls::TlsAcceptor::from(Arc::new(config));
     let listener = TcpListener::bind("127.0.0.1:0").await?;

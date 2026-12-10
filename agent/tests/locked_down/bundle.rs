@@ -107,7 +107,8 @@ async fn a_bundle_with_another_host_is_a_wrong_server() -> TestResult {
     let hello = |event: &Event| matches!(event, Event::Hello { .. }).then_some(());
     let dialled = wrong.port.next("the agent's ClientHello", hello);
     or_log(dialled.await, &wrong.agent)?;
-    wrong.agent.logged_error().await?;
+    let error = wrong.agent.logged_error().await?;
+    assert!(error.contains("the token is not sent"), "{error}");
     assert!(!token_sent(&mut wrong.port), "the token is not sent");
     assert_eq!(wrong.kube.patches(), 0, "no identity is stored");
     Ok(())
@@ -128,7 +129,9 @@ async fn enrol_refuses_a_ca_without_the_token_fingerprint() -> TestResult {
     let mut lying = operated("localhost", Some(other.der.clone())).await?;
     let sent = lying.port.next("the enrolment", enrolment);
     or_log(sent.await, &lying.agent)?;
-    lying.agent.logged_error().await?;
+    // The log says that this server has the token, so the admin knows to issue a new one.
+    let error = lying.agent.logged_error().await?;
+    assert!(error.contains("the token was sent"), "{error}");
     assert_eq!(lying.kube.patches(), 0, "no identity is stored");
     let reported = |event: &Event| matches!(event, Event::Report(_));
     let seen = lying.port.drain();

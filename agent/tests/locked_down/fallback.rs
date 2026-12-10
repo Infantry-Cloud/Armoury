@@ -6,7 +6,7 @@ use std::sync::Arc;
 use agent_proto::v1::report::Kind;
 
 use crate::{
-    ADDRESS, TRANSPORT, TestResult,
+    ADDRESS, TOKEN, TRANSPORT, TestResult,
     agent::Agent,
     kube::{Kube, pod},
     or_log,
@@ -109,6 +109,33 @@ async fn with_h2_blocked_auto_sends_the_snapshot_and_deltas_over_long_poll() -> 
     assert_eq!(delta.removed_pod_uids, Vec::<String>::new());
     assert_eq!(change.session, "session-1");
     assert!(change.certificate_der == network.identity.certificate_der);
+    Ok(())
+}
+
+#[tokio::test]
+async fn with_h2_blocked_a_new_agent_enrols_and_reports_over_long_poll() -> TestResult {
+    // First contact in that network: no stored identity, only the token.
+    let agents = Arc::new(Ca::new("Armoury agent CA")?);
+    let kube = Kube::start(&[pod("web")]).await?;
+    let options = Options {
+        drop_h2: true,
+        ..Options::built_in(&agents)?
+    };
+    let mut port = Port::start(options).await?;
+    let address = format!("localhost:{}", port.addr.port());
+    let token = agents.token();
+    let agent = Agent::start(&kube, &[(ADDRESS, &address), (TOKEN, &token)])?;
+
+    // The port drops each ClientHello with `h2`, so an enrolment that arrives offered none.
+    let enrolled = |event: &Event| match event {
+        Event::Enrolled { token } => Some(token.clone()),
+        _ => None,
+    };
+    let sent = port.next("the enrolment", enrolled);
+    assert_eq!(or_log(sent.await, &agent)?, token);
+    let first = or_log(port.report("the snapshot over long-poll").await, &agent)?;
+    assert!(matches!(first.kind, Kind::Snapshot(_)), "{first:?}");
+    assert_eq!(pods(&first), ["web"]);
     Ok(())
 }
 

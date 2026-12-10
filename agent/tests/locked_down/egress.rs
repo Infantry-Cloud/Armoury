@@ -1,4 +1,4 @@
-//! AC 2: with `agent.proxy.url` every call of the agent tunnels through that proxy with `CONNECT`
+//! AC 2: with `agent.proxy.url` every call to the agent port tunnels through that proxy with `CONNECT`
 //! and Basic proxy authentication; without it the agent dials directly and ignores the environment's
 //! proxy variables.
 

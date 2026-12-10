@@ -18,6 +18,12 @@ async fn settings_refuse_an_unreadable_bundle_and_a_bad_transport() -> TestResul
     );
     std::fs::write(&empty, "")?;
     std::fs::write(&words, "not a certificate\n")?;
+    // A PEM block that is no certificate (base64 of "not a certificate"), and one that is no base64.
+    let (other, broken) = (folder.join("other.pem"), folder.join("broken.pem"));
+    let block =
+        |body: &str| format!("-----BEGIN CERTIFICATE-----\n{body}\n-----END CERTIFICATE-----\n");
+    std::fs::write(&other, block("bm90IGEgY2VydGlmaWNhdGU="))?;
+    std::fs::write(&broken, block("!!!!"))?;
     let path = |file: &std::path::Path| file.display().to_string();
     let cases = [
         ("an unknown transport", TRANSPORT, "websocket".to_owned()),
@@ -29,6 +35,8 @@ async fn settings_refuse_an_unreadable_bundle_and_a_bad_transport() -> TestResul
         ("a bundle file that is not there", CA_FILE, path(&missing)),
         ("an empty bundle", CA_FILE, path(&empty)),
         ("a bundle without a certificate", CA_FILE, path(&words)),
+        ("a PEM block that is no certificate", CA_FILE, path(&other)),
+        ("a PEM block that is no base64", CA_FILE, path(&broken)),
     ];
     for (what, variable, value) in &cases {
         let settings = [(ADDRESS, "localhost:9"), (*variable, value.as_str())];

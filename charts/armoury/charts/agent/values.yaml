@@ -1,4 +1,6 @@
 # Values for the read-only cluster agent; the umbrella chart or `okteto.yaml` sets image.ref.
+# The umbrella chart and its README name each value with the `agent.` prefix; this chart alone (the
+# install one-liner) takes the names below without it, and an `agent.` value refuses the render.
 image:
   # Required: `repository@sha256:<digest>` (or `repository:tag@sha256:<digest>`). An air-gapped
   # install names its internal mirror here, for example `mirror.internal:5000/armoury-agent@sha256:...`.
@@ -17,8 +19,9 @@ resources:
 controlPlane:
   address: ""
   # PEM certificates of the CA that issued `control-plane.agentPort.tls.secretName` (for example
-  # `--set-file agent.controlPlane.caBundle=ca.pem`). Set: the agent trusts that CA for the host of
-  # `address` instead of the built-in CA, and still enrols only with the CA that the token names.
+  # `--set-file agent.controlPlane.caBundle=ca.pem`; `controlPlane.caBundle` for this chart alone).
+  # Set: the agent trusts that CA for the host of `address` instead of the built-in CA, and still
+  # enrols only with the CA that the token names.
   # Put only that issuing CA here: enrolment sends the token to any server the bundle trusts.
   caBundle: ""
 
@@ -27,10 +30,11 @@ controlPlane:
 # report, for networks that block HTTP/2). Any other value refuses the render.
 transport: auto
 
-# An HTTP proxy for every call of the agent: `http://[user:password@]host:port` (percent-encode a
-# reserved character in the user or password). The agent opens a
-# `CONNECT` tunnel through it, so TLS stays end to end. Empty: the agent dials directly and ignores
-# the proxy variables of its environment. The URL goes into the agent's Secret.
+# An HTTP proxy for every call to the agent port (not to the Kubernetes API):
+# `http://[user:password@]host:port`. Percent-encode a reserved character in the user or password
+# (a comma also, as `%2C`: `--set` splits on it). The agent opens a `CONNECT` tunnel through it, so
+# TLS stays end to end. Another scheme or a path refuses the start. Empty: the agent dials directly
+# and ignores the proxy variables of its environment. The URL goes into the agent's Secret.
 proxy:
   url: ""
 

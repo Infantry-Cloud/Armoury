@@ -1258,7 +1258,8 @@ components:
         agent_address:
           description: >-
             The `host:port` of the agent port that the agent install one-liner dials (Helm value
-            `control-plane.agentPort.address`, else the in-cluster Service address).
+            `control-plane.agentPort.address`, else `<host>:443` of the agent Ingress, else the in-cluster
+            Service address).
           type: string
     AuthConfig:
       description: The resolved auth configuration from the Helm values; it never holds a secret value.

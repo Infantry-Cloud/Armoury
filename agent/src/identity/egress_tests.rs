@@ -1,9 +1,11 @@
-//! Story 3.4 (AC 2, DW-115): a CA bundle anchors the chain for the dialled host, renewal trusts the
-//! operator's chain only with the bundle, and renewal tunnels through the proxy with its credentials.
+//! Story 3.4 (AC 2, DW-115): a CA bundle anchors the chain for the dialled host; renewal trusts the
+//! operator's chain only with the bundle, keeps the stored CA, and tunnels through the proxy.
 
 use std::sync::Arc;
 
-use rcgen::{BasicConstraints, CertificateParams, IsCa, Issuer, KeyPair};
+use agent_proto::v1::IdentityResponse;
+use prost::Message;
+use rcgen::{BasicConstraints, CertificateParams, DnType, IsCa, Issuer, KeyPair};
 use rustls::{
     ServerConfig,
     client::danger::ServerCertVerifier,
@@ -17,8 +19,8 @@ use tokio::{
 use tokio_rustls::TlsAcceptor;
 
 use super::{
-    Identity,
-    client::{self, Anchor, Gateway, SERVER_NAME},
+    Error, Identity,
+    client::{self, Anchor, Gateway, Outcome, SERVER_NAME},
     settings::{Egress, Proxy},
 };
 
@@ -28,6 +30,8 @@ type TestResult = Result<(), Box<dyn std::error::Error>>;
 fn operator(host: &str) -> Result<(Vec<u8>, Vec<u8>, KeyPair), rcgen::Error> {
     let mut root = CertificateParams::default();
     root.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
+    // Its own name, so a client without the bundle finds no issuer (not a bad signature).
+    (root.distinguished_name).push(DnType::CommonName, "Operator root");
     let root_key = KeyPair::generate()?;
     let root_der = root.self_signed(&root_key)?.der().to_vec();
     let issuer = Issuer::from_params(&root, &root_key);
@@ -90,24 +94,34 @@ async fn renewal_tunnels_through_the_proxy_with_its_credentials() -> TestResult 
     let (mut tunnel, _) = proxy.accept().await?;
     let mut head = vec![0; 4096];
     let read = tunnel.read(&mut head).await?;
-    let head = String::from_utf8_lossy(&head[..read]).to_lowercase();
+    let head = String::from_utf8_lossy(&head[..read]).into_owned();
     // The proxy refuses: the renewal fails and is tried again later.
     drop(tunnel);
     assert!(renewing.await?.is_err());
     assert!(
-        head.starts_with("connect agents.unresolvable.test:8443 http/1.1\r\n"),
+        head.starts_with("CONNECT agents.unresolvable.test:8443 HTTP/1.1\r\n"),
         "{head}"
     );
-    assert!(
-        head.contains("proxy-authorization: basic c2nhbm5lcjpzm2nym3q="),
+    // The header name in any case; the base64 value exactly.
+    let sent = head.lines().find_map(|line| {
+        let (name, value) = line.split_once(':')?;
+        (name.eq_ignore_ascii_case("proxy-authorization")).then(|| value.trim().to_owned())
+    });
+    assert_eq!(
+        sent.as_deref(),
+        Some("Basic c2Nhbm5lcjpzM2NyM3Q="),
         "{head}"
     );
     Ok(())
 }
 
-/// Renews at an HTTP/1.1 port on `localhost` that presents the operator's chain and answers 403;
-/// true when the port's handshake completed, so the agent trusted the chain.
-async fn renew_at_operator_port(bundle: bool) -> Result<bool, Box<dyn std::error::Error>> {
+/// Renews `identity` at an HTTP/1.1 port on `localhost` that presents the operator's chain and
+/// answers with `returned_ca` (none: 403); `None` when the agent refused the chain at the handshake.
+async fn renew_at_operator_port(
+    bundle: bool,
+    identity: Identity,
+    returned_ca: Option<Vec<u8>>,
+) -> Result<Option<Result<Outcome, Error>>, Box<dyn std::error::Error>> {
     let (root, leaf, key) = operator("localhost")?;
     let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.serialize_der()));
     let config = ServerConfig::builder_with_provider(Arc::new(
@@ -123,29 +137,60 @@ async fn renew_at_operator_port(bundle: bool) -> Result<bool, Box<dyn std::error
         proxy: None,
         bundle: bundle.then(|| Arc::from([CertificateDer::from(root)])),
     };
-    let identity = self_signed()?;
     let renewing =
         tokio::spawn(async move { client::renew(&address, &egress, &identity, Vec::new()).await });
     let (tcp, _) = tokio::time::timeout(Duration::from_secs(10), listener.accept()).await??;
     let Ok(mut tls) = acceptor.accept(tcp).await else {
-        assert!(renewing.await?.is_err());
-        return Ok(false);
+        let refused = renewing.await?;
+        assert!(matches!(refused, Err(Error::WrongServer)), "{refused:?}");
+        return Ok(None);
     };
     let mut head = vec![0; 4096];
     let read = tls.read(&mut head).await?;
     assert!(String::from_utf8_lossy(&head[..read]).starts_with("POST /agent/v1/renew "));
-    tls.write_all(b"HTTP/1.1 403 Forbidden\r\ncontent-length: 0\r\n\r\n")
-        .await?;
-    drop(renewing.await?);
-    Ok(true)
+    let answer = match returned_ca {
+        None => b"HTTP/1.1 403 Forbidden\r\ncontent-length: 0\r\n\r\n".to_vec(),
+        Some(ca_der) => {
+            let issued = IdentityResponse {
+                ca_der,
+                ..Default::default()
+            };
+            let body = issued.encode_to_vec();
+            let head = format!("HTTP/1.1 200 OK\r\ncontent-length: {}\r\n\r\n", body.len());
+            [head.into_bytes(), body].concat()
+        }
+    };
+    tls.write_all(&answer).await?;
+    Ok(Some(renewing.await?))
 }
 
 #[tokio::test]
 async fn renewal_trusts_the_operator_chain_only_with_the_bundle() -> TestResult {
-    assert!(renew_at_operator_port(true).await?, "with the bundle");
+    let trusted = renew_at_operator_port(true, self_signed()?, None).await?;
     assert!(
-        !renew_at_operator_port(false).await?,
+        matches!(trusted, Some(Err(Error::Status(403)))),
+        "with the bundle the request reaches the port: {trusted:?}"
+    );
+    let refused = renew_at_operator_port(false, self_signed()?, None).await?;
+    assert!(
+        refused.is_none(),
         "the stored CA alone refuses the operator chain"
+    );
+    Ok(())
+}
+
+#[tokio::test]
+async fn renewal_with_a_bundle_keeps_the_stored_ca() -> TestResult {
+    let identity = self_signed()?;
+    let same = Some(identity.ca_der.clone());
+    let kept = renew_at_operator_port(true, identity, same).await?;
+    assert!(matches!(kept, Some(Ok(Outcome::Issued(_)))), "{kept:?}");
+    // A server that the bundle trusts returns another CA: the identity Secret must not take it.
+    let other = Some(self_signed()?.ca_der);
+    let replaced = renew_at_operator_port(true, self_signed()?, other).await?;
+    assert!(
+        matches!(replaced, Some(Err(Error::WrongCa))),
+        "{replaced:?}"
     );
     Ok(())
 }

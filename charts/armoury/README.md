@@ -113,7 +113,7 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `agent.controlPlane.caBundle` | `""` | PEM certificates of the CA that issued `control-plane.agentPort.tls.secretName` (`--set-file agent.controlPlane.caBundle=ca.pem`), in a ConfigMap. Set: the agent verifies the port's chain against this bundle and the host of `agent.controlPlane.address`. An unreadable or empty bundle refuses the start. |
 | `agent.enrollment.token` | `""` | The single-use enrollment token from Settings → Connections. It goes into the Secret `<release>-agent-enrollment` (`armoury-agent-enrollment` for the one-liner's release), which only the agent reads. |
 | `agent.transport` | `auto` | How the agent reports: `auto` (gRPC first at each reconnect; HTTPS long-poll at once when gRPC cannot connect or fails within 60 s), `grpc`, or `long-poll` (one HTTP/1.1 `POST` per report, for networks that block HTTP/2). Any other value does not render. |
-| `agent.proxy.url` | `""` | `http://[user:password@]host:port` of an egress proxy. Every call of the agent opens a `CONNECT` tunnel through it, with Basic proxy authentication from the user info. It goes into the agent's Secret `<release>-agent-enrollment`. Empty: the agent dials directly and ignores the proxy variables of its environment. |
+| `agent.proxy.url` | `""` | `http://[user:password@]host:port` of an egress proxy. Every call of the agent to the agent port opens a `CONNECT` tunnel through it, with Basic proxy authentication from the user info; calls to the Kubernetes API do not use it. It goes into the agent's Secret `<release>-agent-enrollment`. Another scheme (`https://`) or a path refuses the start. Empty: the agent dials directly and ignores the proxy variables of its environment. |
 | `agent.watch.scope` | `cluster` | What the agent reads: `cluster` (a ClusterRole; every namespace) or `namespace` (a Role with the same rules; the release namespace only, for a namespace that cannot create cluster objects). Any other value does not render. |
 | `control-plane.enumeration.interval` | `15m` | How often every connection is enumerated again (`30s`, `15m`, `1h`); new digests are then SBOM'd and scanned without a trigger, and digests the registry no longer lists (no tag points at them) are marked no longer present. Zero refuses the start. |
 | `control-plane.sbom.workers` | `""` | Concurrent Syft runs (SBOM jobs); empty: the CPU limit of the Pod, at least 2. See "SBOM generation". |
@@ -141,8 +141,14 @@ agent opens every connection; the control plane never connects to an agent.
 - **Enrolment.** An admin adds a cluster in Settings → Connections and copies its enrollment token
   (shown one time; single use; valid for `control-plane.agentPort.tokenLifetime`). Install the agent
   with `agent.controlPlane.address` and `agent.enrollment.token`. The token carries the fingerprint
-  of the CA, so the agent checks the server before it sends the token. The agent makes its own key,
-  which never leaves its cluster, and gets a client certificate for that cluster.
+  of the CA, so the agent checks the server before it sends the token (with a CA bundle it checks
+  the server against the bundle instead: see "A server certificate from your own CA"). The agent
+  makes its own key, which never leaves its cluster, and gets a client certificate for that cluster.
+- **Value names.** This README names each agent value as the umbrella chart takes it, with the
+  `agent.` prefix. The one-liner of Settings → Connections installs the agent chart alone, which
+  takes the same names without the prefix: `--set transport=long-poll`,
+  `--set proxy.url=http://proxy.corp.example:3128`, `--set-file controlPlane.caBundle=ca.pem`. That
+  chart refuses a value with the `agent.` prefix, so no setting is ignored without a message.
 - **The agent's rights.** Read-only on your workloads: list and watch only, never cluster-admin. It
   writes one Secret of its own. The agent lists and watches `pods`, `apps/replicasets` and
   `batch/jobs` (a ClusterRole, or a Role with `agent.watch.scope=namespace`) and nothing else; Settings
@@ -177,10 +183,13 @@ agent opens every connection; the control plane never connects to an agent.
 - **Locked-down networks: the long-poll fallback.** Where a proxy or firewall blocks HTTP/2, the agent
   reports over HTTPS long-poll on the same port with the same client certificate: each snapshot,
   change and heartbeat is one HTTP/1.1 `POST` in a session. With `agent.transport=auto` (the default)
-  each reconnect tries gRPC first. Settings → Connections shows the transport of each cluster's last
-  heartbeat ("Transport: gRPC stream" or "Transport: HTTPS long-poll").
+  each reconnect tries gRPC first. A long-poll session that works stays until it fails, also after
+  the network passes HTTP/2 again: restart the agent Pod to try gRPC at once. Settings → Connections
+  shows the transport of each cluster's last heartbeat ("Transport: gRPC stream" or "Transport:
+  HTTPS long-poll").
 - **Proxies.** Set `agent.proxy.url` (`http://[user:password@]host:port`; percent-encode a reserved
-  character such as `@`, `:` or `/` in the user or password): enrolment, renewal and both report
+  character such as `@`, `:` or `/` in the user or password, and a comma as `%2C`, because `--set`
+  splits a value at a comma): enrolment, renewal and both report
   transports tunnel through it with `CONNECT`, so the mutual TLS stays end to end. The agent
   never reads `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` or `NO_PROXY`. A proxy that opens TLS (TLS
   inspection) cannot carry the mutual TLS: exempt the agent port from TLS inspection.
@@ -189,7 +198,8 @@ agent opens every connection; the control plane never connects to an agent.
   set `control-plane.agentPort.tls.secretName`. Install the agents with that CA in
   `agent.controlPlane.caBundle`: they then check the chain against the bundle and the dialled host.
   Client certificates still come from the built-in CA, and an agent enrols only when the CA that
-  enrolment returns has the token's fingerprint. An agent without the bundle refuses such a port.
+  enrolment returns has the token's fingerprint; a renewal keeps that CA. An agent without the
+  bundle refuses such a port.
   The switch has no overlap: an agent with the bundle refuses the built-in chain, and an agent
   without it refuses yours. Set the Secret on the control plane, then upgrade each agent with the
   bundle at once; agents report again after their upgrade. The bundle must hold only the CA that

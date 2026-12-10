@@ -1,4 +1,8 @@
 {{- /* The cluster agent Deployment: it dials the control plane's agent port and keeps its identity in one Secret. */ -}}
+{{- /* An `agent.` value of the umbrella chart, given to this chart alone, would be ignored without a word. */ -}}
+{{- if hasKey .Values "agent" }}
+{{- fail "this chart takes its values without the agent. prefix (for example controlPlane.address, controlPlane.caBundle, proxy.url, transport); the agent. names belong to the umbrella chart" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:

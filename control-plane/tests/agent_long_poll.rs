@@ -97,8 +97,10 @@ async fn a_long_poll_session_stores_snapshot_deltas_and_heartbeats(
     assert_eq!(rows_of(&mut sql, "report").await?, (0, 1));
     assert_eq!(rows_of(&mut sql, "cache").await?, (1, 0));
 
-    // A heartbeat in the session records its time.
-    let beat = poller.send(&session, &heartbeat()).await?;
+    // A heartbeat in the session records its time. It comes on a new connection, as a quiet agent's
+    // does (its idle connection closes before the next heartbeat): a session is not a connection.
+    let reconnected = plane.port.poller(&agent.trust, agent.identity())?;
+    let beat = reconnected.send(&session, &heartbeat()).await?;
     assert_eq!(beat.session()?, session);
     let first = plane.last_heartbeat(&agent)?;
     let first: jiff::Timestamp = first.as_str().ok_or("a heartbeat time")?.parse()?;
@@ -141,22 +143,25 @@ async fn a_delta_without_a_live_session_is_412(superuser: PgPool) -> TestResult 
         .session()
         .map_err(|error| format!("{error}\n{}", plane.server.log()))?;
 
-    // A session that no cluster has.
+    // A session that no cluster has, and no session: only a snapshot opens one.
     let unknown = uuid::Uuid::now_v7().to_string();
-    for (what, report) in [("a delta", &change), ("a heartbeat", &heartbeat())] {
-        let answer = poller.send(&unknown, report).await?;
-        assert!(
-            answer.is_status(412),
-            "{what} in an unknown session: {answer:?}"
-        );
+    for session in [unknown.as_str(), ""] {
+        for (what, report) in [("a delta", &change), ("a heartbeat", &heartbeat())] {
+            let answer = poller.send(session, report).await?;
+            assert!(
+                answer.is_status(412),
+                "{what} in the session {session:?}: {answer:?}"
+            );
+        }
     }
 
     // A session ID belongs to its cluster: another cluster's certificate cannot use it.
     let intruder = plane.port.poller(&other.trust, other.identity())?;
     for (what, report) in [("a delta", &change), ("a heartbeat", &heartbeat())] {
         let answer = intruder.send(&session, report).await?;
+        // 412, as for an unknown session: the answer does not show that the session exists.
         assert!(
-            answer.is_status(412) || answer.is_status(403),
+            answer.is_status(412),
             "{what} in another cluster's session: {answer:?}"
         );
     }

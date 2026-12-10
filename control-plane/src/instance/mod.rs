@@ -30,8 +30,8 @@ pub fn air_gapped_from_env() -> Result<bool, Error> {
     }
 }
 
-/// `ARMOURY_AGENT_ADDRESS` (Helm value `control-plane.agentPort.address`, else the chart's Service
-/// address); empty when unset, so the install block shows no address to dial.
+/// `ARMOURY_AGENT_ADDRESS` (Helm value `control-plane.agentPort.address`, else the chart's Ingress
+/// host or Service address); empty when unset, so the install block shows no address to dial.
 pub fn agent_address_from_env() -> String {
     std::env::var("ARMOURY_AGENT_ADDRESS")
         .unwrap_or_default()
