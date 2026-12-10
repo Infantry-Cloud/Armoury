@@ -155,7 +155,8 @@ test('the agent gets its transport, proxy and CA bundle', () => {
 		(agentContainer(proxied.docs).env ?? []).filter((entry) => entry.name === 'ARMOURY_PROXY_URL'),
 		'agent variable of the proxy URL'
 	).valueFrom.secretKeyRef;
-	assert.equal(holder.stringData?.[reference.key], PROXY, 'the variable reads the key that holds the URL');
+	const held = holder.stringData?.[reference.key] ?? Buffer.from(holder.data?.[reference.key] ?? '', 'base64').toString('utf8');
+	assert.equal(held, PROXY, 'the variable reads the key that holds the URL');
 	const others = proxied.docs.filter((doc) => doc !== holder).filter((doc) => JSON.stringify(doc).includes(PASSWORD));
 	assert.deepEqual(
 		others.map((doc) => `${doc.kind}/${doc.metadata.name}`),
@@ -247,7 +248,18 @@ test('an ingress host is the default address', () => {
 
 test('README documents the fallback, the proxy and the operator certificate', () => {
 	const readme = readFileSync(join(REPO, CHART, 'README.md'), 'utf8').replace(/\s+/g, ' ');
-	for (const words of ['agent.transport', 'long-poll', 'agent.proxy.url', 'CONNECT', 'agent.controlPlane.caBundle', 'control-plane.agentPort.tls.secretName', 'kubernetes.io/tls']) {
+	for (const words of [
+		'agent.transport',
+		'long-poll',
+		'agent.proxy.url',
+		'CONNECT',
+		'agent.controlPlane.caBundle',
+		'control-plane.agentPort.tls.secretName',
+		'kubernetes.io/tls',
+		// The Never rows: no ambient proxy, and no TLS-inspecting proxy on the agent port.
+		'The agent never reads `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` or `NO_PROXY`.',
+		'exempt the agent port from TLS inspection'
+	]) {
 		assert.ok(readme.includes(words), `the README names ${words}`);
 	}
 });

@@ -1,5 +1,6 @@
 //! Story 3.4 (AC 1): under `auto`, long-poll follows at once a gRPC try that fails early (from a new
-//! list) or cannot connect (from the same list); a try counts as healthy only from a stored report.
+//! list) or cannot connect (from the same list), but not one that failed after `HEALTHY`; a try
+//! counts as healthy only from a stored report.
 
 use std::sync::{
     Arc,
@@ -30,13 +31,13 @@ use rustls::{
 };
 use tokio::{
     net::TcpListener,
-    sync::{mpsc, watch},
+    sync::{Notify, mpsc, watch},
     time::{Duration, Instant},
 };
 use tokio_rustls::TlsAcceptor;
 
 use super::{
-    Ended,
+    Ended, HEALTHY,
     renewal_tests::{Ca, TestResult},
     tests::{pod, set},
     transport::{self, Dial},
@@ -52,9 +53,26 @@ type Reports = mpsc::UnboundedReceiver<ReportRequest>;
 /// Where the port sends each long-poll report, and how many more it answers 200.
 type Answers = (mpsc::UnboundedSender<ReportRequest>, Arc<AtomicUsize>);
 
+/// Holds each gRPC call until the test lets it fail: `arrived` tells the test, `answer` releases it.
+#[derive(Clone, Default)]
+struct Hold {
+    arrived: Arc<Notify>,
+    answer: Arc<Notify>,
+}
+
 /// A port that offers `alpn`: each gRPC call fails at once with `INTERNAL`; each long-poll report is
 /// sent to the receiver, the first `stored` of them answered 200 in session `s-1`, the rest 412.
 async fn port(ca: &Ca, alpn: &[&[u8]], stored: usize) -> TestResult<(String, Reports)> {
+    held_port(ca, alpn, stored, None).await
+}
+
+/// As `port`, but each gRPC call fails only when `hold` releases it.
+async fn held_port(
+    ca: &Ca,
+    alpn: &[&[u8]],
+    stored: usize,
+    hold: Option<Hold>,
+) -> TestResult<(String, Reports)> {
     let (key, certificate) = ca.leaf(SERVER_NAME)?;
     let key = PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key.serialize_der()));
     let mut config = ServerConfig::builder_with_provider(Arc::new(
@@ -70,9 +88,16 @@ async fn port(ca: &Ca, alpn: &[&[u8]], stored: usize) -> TestResult<(String, Rep
     let (sender, reports) = mpsc::unbounded_channel();
     let routes = Router::new()
         .route(REPORTS, post(report))
-        .fallback(|| async {
-            let grpc = [("content-type", "application/grpc"), ("grpc-status", "13")];
-            (StatusCode::OK, grpc)
+        .fallback(move || {
+            let hold = hold.clone();
+            async move {
+                if let Some(hold) = hold {
+                    hold.arrived.notify_one();
+                    hold.answer.notified().await;
+                }
+                let grpc = [("content-type", "application/grpc"), ("grpc-status", "13")];
+                (StatusCode::OK, grpc)
+            }
         })
         .with_state((sender, Arc::new(AtomicUsize::new(stored))));
     tokio::spawn(async move {
@@ -115,6 +140,7 @@ async fn stream_once(
     ca: &Ca,
     address: String,
     transport: Transport,
+    within: Duration,
 ) -> TestResult<(Ended, Option<Instant>, usize)> {
     let dial = Dial {
         address,
@@ -142,7 +168,7 @@ async fn stream_once(
         &relists,
         listed,
     );
-    let (ended, healthy_since) = tokio::time::timeout(WITHIN, tried).await?;
+    let (ended, healthy_since) = tokio::time::timeout(within, tried).await?;
     drop(relists);
     Ok((ended, healthy_since, counted.await?))
 }
@@ -155,7 +181,8 @@ fn kind(request: ReportRequest) -> Option<Kind> {
 async fn auto_follows_an_early_grpc_failure_with_long_poll_from_a_new_list() -> TestResult {
     let ca = Ca::new()?;
     let (address, mut reports) = port(&ca, &[b"h2", b"http/1.1"], 0).await?;
-    let (ended, healthy_since, lists) = stream_once(&ca, address.clone(), Transport::Auto).await?;
+    let (ended, healthy_since, lists) =
+        stream_once(&ca, address.clone(), Transport::Auto, WITHIN).await?;
 
     let request = reports
         .try_recv()
@@ -168,7 +195,7 @@ async fn auto_follows_an_early_grpc_failure_with_long_poll_from_a_new_list() -> 
     assert!(healthy_since.is_none(), "a try without a stored report");
 
     // Forced gRPC: no long-poll try, and a stream that connected counts from its start.
-    let (ended, healthy_since, lists) = stream_once(&ca, address, Transport::Grpc).await?;
+    let (ended, healthy_since, lists) = stream_once(&ca, address, Transport::Grpc, WITHIN).await?;
     assert!(matches!(ended, Ended::Failed(_)), "{ended:?}");
     assert!(healthy_since.is_some(), "the gRPC stream connected");
     assert_eq!(lists, 0);
@@ -181,7 +208,7 @@ async fn auto_follows_a_failed_grpc_connect_with_long_poll_from_the_same_list() 
     let ca = Ca::new()?;
     // No `h2`, as behind a proxy that blocks HTTP/2: the gRPC handshake fails before any report.
     let (address, mut reports) = port(&ca, &[b"http/1.1"], 1).await?;
-    let (ended, healthy_since, lists) = stream_once(&ca, address, Transport::Auto).await?;
+    let (ended, healthy_since, lists) = stream_once(&ca, address, Transport::Auto, WITHIN).await?;
 
     let first = reports.try_recv().map_err(|_| "no long-poll snapshot")?;
     assert!(first.session.is_empty(), "a new session");
@@ -193,5 +220,32 @@ async fn auto_follows_a_failed_grpc_connect_with_long_poll_from_the_same_list() 
     assert_eq!(lists, 0, "the list that gRPC did not send");
     assert!(matches!(ended, Ended::Failed(_)), "{ended:?}");
     assert!(healthy_since.is_some(), "healthy from the stored snapshot");
+    Ok(())
+}
+
+#[tokio::test]
+async fn auto_keeps_to_grpc_after_a_stream_that_failed_once_healthy() -> TestResult {
+    let ca = Ca::new()?;
+    let hold = Hold::default();
+    let (address, mut reports) =
+        held_port(&ca, &[b"h2", b"http/1.1"], 0, Some(hold.clone())).await?;
+    // The test's own deadline runs on the clock that the stream ages by.
+    let tried = stream_once(&ca, address, Transport::Auto, HEALTHY + WITHIN);
+    let aged = async {
+        // A gRPC call that never arrives fails the test instead of hanging it.
+        tokio::time::timeout(WITHIN, hold.arrived.notified()).await?;
+        tokio::time::pause();
+        tokio::time::advance(HEALTHY).await;
+        tokio::time::resume();
+        hold.answer.notify_one();
+        Ok(())
+    };
+    let ((ended, healthy_since, lists), ()) = tokio::try_join!(tried, aged)?;
+
+    assert!(matches!(ended, Ended::Failed(_)), "{ended:?}");
+    let since = healthy_since.ok_or("the gRPC stream connected")?;
+    assert!(since.elapsed() >= HEALTHY);
+    assert_eq!(lists, 0, "no new list for a long-poll try");
+    assert!(reports.try_recv().is_err(), "no long-poll report");
     Ok(())
 }

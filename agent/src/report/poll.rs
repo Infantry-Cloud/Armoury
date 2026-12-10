@@ -15,7 +15,7 @@ use crate::identity::{self, Egress, Identity};
 
 /// Above the port's 90 s request deadline (a snapshot may wait for a slot there), so the agent
 /// reads the port's 408 instead of its own timeout.
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(100);
+pub(super) const REQUEST_TIMEOUT: Duration = Duration::from_secs(100);
 /// Below the port's 30 s header timeout, so the agent never sends on a connection the port closes.
 const IDLE_TIMEOUT: Duration = Duration::from_secs(20);
 /// As the gRPC channel's: an unreachable port fails the try fast, so the backoff grows.

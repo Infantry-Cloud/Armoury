@@ -189,10 +189,12 @@ mod tests {
         assert!(newer.newest(), "an older ticket leaves the newest");
 
         let third = Uuid::from_u128(3);
-        streams.open_session(third, cluster, start);
+        let third_place = streams.open_session(third, cluster, start);
         let late = start + SILENCE_LIMIT + Duration::from_millis(1);
         assert_eq!(streams.resume(third, cluster, late), Err(Lost::Gone));
-        assert!(!streams.is_newest(place));
+        // The refusal ends it: the late request must not bring it back to life.
+        assert_eq!(streams.resume(third, cluster, late), Err(Lost::Gone));
+        assert!(!streams.is_newest(third_place));
     }
 
     #[test]

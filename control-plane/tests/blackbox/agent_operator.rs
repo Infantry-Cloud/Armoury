@@ -73,7 +73,9 @@ impl Operator {
         let issuer = Issuer::from_params(&intermediate, &intermediate_key);
         let leaf_der = leaf.signed_by(&leaf_key, &issuer)?.der().to_vec();
 
-        let folder = std::env::temp_dir().join(format!("armoury-agent-tls-{}", nanos()));
+        // The process ID too: the tests run in parallel processes and can start in the same clock tick.
+        let name = format!("armoury-agent-tls-{}-{}", std::process::id(), nanos());
+        let folder = std::env::temp_dir().join(name);
         std::fs::create_dir_all(&folder)?;
         let (cert_file, key_file) = (folder.join("tls.crt"), folder.join("tls.key"));
         let chain = pem("CERTIFICATE", &leaf_der) + &pem("CERTIFICATE", &intermediate_der);

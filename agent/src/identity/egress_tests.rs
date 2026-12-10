@@ -26,8 +26,10 @@ use super::{
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+const WITHIN: Duration = Duration::from_secs(10);
+
 /// An operator root and a leaf for `host` that it signs: (root DER, leaf DER, leaf key).
-fn operator(host: &str) -> Result<(Vec<u8>, Vec<u8>, KeyPair), rcgen::Error> {
+pub(super) fn operator(host: &str) -> Result<(Vec<u8>, Vec<u8>, KeyPair), rcgen::Error> {
     let mut root = CertificateParams::default();
     root.is_ca = IsCa::Ca(BasicConstraints::Unconstrained);
     // Its own name, so a client without the bundle finds no issuer (not a bad signature).
@@ -91,9 +93,10 @@ async fn renewal_tunnels_through_the_proxy_with_its_credentials() -> TestResult 
         )
         .await
     });
-    let (mut tunnel, _) = proxy.accept().await?;
+    // A renewal that never dials the proxy fails the test instead of hanging it.
+    let (mut tunnel, _) = tokio::time::timeout(WITHIN, proxy.accept()).await??;
     let mut head = vec![0; 4096];
-    let read = tunnel.read(&mut head).await?;
+    let read = tokio::time::timeout(WITHIN, tunnel.read(&mut head)).await??;
     let head = String::from_utf8_lossy(&head[..read]).into_owned();
     // The proxy refuses: the renewal fails and is tried again later.
     drop(tunnel);
@@ -139,7 +142,7 @@ async fn renew_at_operator_port(
     };
     let renewing =
         tokio::spawn(async move { client::renew(&address, &egress, &identity, Vec::new()).await });
-    let (tcp, _) = tokio::time::timeout(Duration::from_secs(10), listener.accept()).await??;
+    let (tcp, _) = tokio::time::timeout(WITHIN, listener.accept()).await??;
     let Ok(mut tls) = acceptor.accept(tcp).await else {
         let refused = renewing.await?;
         assert!(matches!(refused, Err(Error::WrongServer)), "{refused:?}");

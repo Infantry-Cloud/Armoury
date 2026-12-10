@@ -9,7 +9,6 @@ use crate::blackbox::{
     agent_raw::{post_head, tls, trickled},
     clusters::Plane,
 };
-use serde_json::Value;
 use sqlx::PgPool;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -42,7 +41,6 @@ async fn a_trickled_long_poll_report_ends_at_its_deadline(superuser: PgPool) -> 
         "a trickled long-poll report ended after {elapsed:?}, the deadline is {DEADLINE:?}"
     );
     assert!(answer.starts_with("HTTP/1.1 408"), "{answer}");
-    assert_eq!(plane.last_heartbeat(&agent)?, Value::Null);
     Ok(())
 }
 

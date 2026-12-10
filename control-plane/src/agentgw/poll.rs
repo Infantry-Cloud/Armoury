@@ -183,7 +183,54 @@ impl Gateway {
 
 #[cfg(test)]
 mod tests {
+    use agent_proto::v1::{Heartbeat, Report};
+    use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+
     use super::*;
+    use crate::{agentgw::Config, keyring::MasterKeys};
+
+    /// A gateway whose database no request reaches: each store fails fast.
+    fn unreachable() -> Gateway {
+        let pool = PgPoolOptions::new()
+            .acquire_timeout(Duration::from_millis(200))
+            .connect_lazy_with(PgConnectOptions::new().host("127.0.0.1").port(9));
+        let keys = MasterKeys::new(&"k".repeat(64), None).unwrap();
+        let config = Config {
+            listen: ([127, 0, 0, 1], 0).into(),
+            certificate_lifetime: Duration::from_secs(3600),
+            token_lifetime: Duration::from_secs(3600),
+            stale_after: Duration::from_secs(300),
+            disconnected_after: Duration::from_secs(3600),
+            operator: None,
+        };
+        Gateway::new(pool, keys, config)
+    }
+
+    #[tokio::test]
+    async fn a_failed_store_answers_500_and_ends_the_session() {
+        let gateway = unreachable();
+        let (cluster, session) = (Uuid::from_u128(7), Uuid::from_u128(8));
+        gateway
+            .streams
+            .open_session(session, cluster, Instant::now());
+        let heartbeat = ReportRequest {
+            session: session.to_string(),
+            report: Some(Report {
+                kind: Some(Kind::Heartbeat(Heartbeat::default())),
+                ..Default::default()
+            }),
+        };
+        let caller = Caller {
+            cluster,
+            generation: 1,
+            transport: Transport::LongPoll,
+        };
+        let answer = gateway.poll(caller, &heartbeat.encode_to_vec()).await;
+        assert_eq!(answer, Err(StatusCode::INTERNAL_SERVER_ERROR));
+        // No resend: the agent's next request in this session is refused, so it relists.
+        let resumed = gateway.streams.resume(session, cluster, Instant::now());
+        assert_eq!(resumed, Err(Lost::Gone));
+    }
 
     #[test]
     fn each_refusal_of_a_store_has_its_http_status() {

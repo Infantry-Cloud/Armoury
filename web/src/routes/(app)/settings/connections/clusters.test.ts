@@ -135,8 +135,9 @@ test('an enrolled cluster shows the transport of its last heartbeat', () => {
 		expect(start, `the row of ${cluster.name}`).toBeGreaterThanOrEqual(0);
 		return withoutTags(html.slice(start).split('</li>')[0]);
 	};
-	expect(row(streamed)).toContain('Transport: gRPC stream');
-	expect(row(polled)).toContain('Transport: HTTPS long-poll');
+	// Under the state of the cluster, not above it.
+	expect(row(streamed)).toMatch(/Reporting[\s\S]*Transport: gRPC stream/);
+	expect(row(polled)).toMatch(/Stale since[\s\S]*Transport: HTTPS long-poll/);
 	// No heartbeat yet, no agent yet, or revoked: there is no transport to show.
 	for (const cluster of [silent, pending, once]) expect(row(cluster)).not.toContain('Transport');
 });

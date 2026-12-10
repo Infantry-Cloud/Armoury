@@ -240,4 +240,6 @@ fn token_sha256(token: &str) -> String {
 #[cfg(test)]
 mod egress_tests;
 #[cfg(test)]
+mod run_tests;
+#[cfg(test)]
 mod tests;

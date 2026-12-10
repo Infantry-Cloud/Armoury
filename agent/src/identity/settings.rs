@@ -205,16 +205,23 @@ mod tests {
             .ok_or(Error::SecretSetting { name: "", rule: "" })?;
         assert_eq!(header.to_str().ok(), Some("Basic c2Nhbm5lcjpzM2NyOnQ="));
         assert!(!format!("{with:?}").contains("Basic"));
-        for refused in [
-            "https://proxy:3128",
-            "socks5://proxy:1080",
-            "http://proxy:3128/path",
-            "proxy",
+        // One fault in each URL, so each rule is the only one that can refuse it.
+        for (refused, rule) in [
+            ("https://u:s3cr3t@proxy:3128", "an http:// URL"),
+            ("socks5://u:s3cr3t@proxy:1080", "an http:// URL"),
+            ("http://u:s3cr3t@proxy:3128/path", "without a path or query"),
+            ("http://proxy:3128?s3cr3t", "without a path or query"),
+            ("http://u:s3cr3t@proxy:3128#f", "without a path or query"),
+            ("http://%ff:s3cr3t@proxy:3128", "user info in UTF-8"),
+            ("proxy?s3cr3t", "a URL like"),
         ] {
-            let error = proxy(&format!("{refused}?s3cr3t"))
-                .err()
-                .map(|error| error.to_string());
-            assert!(error.is_some_and(|text| text.contains(PROXY_URL) && !text.contains("s3cr3t")));
+            let error = proxy(refused).err().map(|error| error.to_string());
+            assert!(
+                error.as_deref().is_some_and(|text| text.contains(PROXY_URL)
+                    && text.contains(rule)
+                    && !text.contains("s3cr3t")),
+                "{refused}: {error:?}"
+            );
         }
         Ok(())
     }

@@ -2,10 +2,12 @@
 //! a current client certificate of the built-in CA, checks it again at each request, and stores
 //! nothing from a malformed or oversized body.
 
+use agent_proto::port::REPORT_LIMIT;
+
 use crate::blackbox::{
     TestResult,
     agent_identity::foreign_identity,
-    agent_poll::Polled,
+    agent_poll::{Polled, report_request},
     clusters::Plane,
     running::{delta, deployment_pod, heartbeat, many_pods, one_deployment as first},
 };
@@ -195,15 +197,23 @@ async fn a_malformed_or_oversized_long_poll_request_writes_nothing(
     );
     assert_eq!(plane.last_heartbeat(&agent)?, Value::Null);
 
-    // A valid request above axum's default body limit of 2 MiB is stored: the limit is the port's 16 MiB.
+    // A valid request just below the port's 16 MiB limit (about 15.5 MiB) is stored.
     // NOTE: one pod UID throughout keeps the write to one row, so the shared test database stays quick.
     let large = plane.port.poller(&agent.trust, agent.identity())?;
-    let answer = large
-        .send("", &many_pods(1_300, |_| "uid-many".to_owned()))
-        .await?;
+    let body = report_request("", &many_pods(3_900, |_| "uid-many".to_owned()))?;
+    assert!(
+        (15 << 20..REPORT_LIMIT).contains(&body.len()),
+        "{} bytes",
+        body.len()
+    );
+    let answer = large.post(body).await?;
     answer
         .session()
-        .map_err(|error| format!("a request of 5 MiB: {error}"))?;
-    assert_eq!(plane.pods(&agent)?, ["many-1299"], "the one row of 5 MiB");
+        .map_err(|error| format!("a request of 15.5 MiB: {error}"))?;
+    assert_eq!(
+        plane.pods(&agent)?,
+        ["many-3899"],
+        "the one row of 15.5 MiB"
+    );
     Ok(())
 }

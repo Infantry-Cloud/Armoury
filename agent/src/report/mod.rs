@@ -76,8 +76,7 @@ pub async fn run(
                 tokio::time::sleep(LONGEST_RETRY).await;
             }
             Ended::Failed(reason) => {
-                let lasted = healthy_since.map_or(Duration::ZERO, |since| since.elapsed());
-                failures = failures_after(failures, lasted);
+                failures = failures_after(failures, healthy_for(healthy_since));
                 let wait = backoff(failures);
                 tracing::warn!(%reason, retry_in_s = wait.as_secs(), "the report stream ended; trying again");
                 tokio::time::sleep(wait).await;
@@ -219,6 +218,11 @@ pub fn delta(
         removed_pod_uids,
         ..Default::default()
     })
+}
+
+/// How long a try counted as healthy: a try without a start (no stored report) never did.
+fn healthy_for(since: Option<tokio::time::Instant>) -> Duration {
+    since.map_or(Duration::ZERO, |since| since.elapsed())
 }
 
 /// The failure count after a stream that lasted `lasted`: a healthy one starts the count again.

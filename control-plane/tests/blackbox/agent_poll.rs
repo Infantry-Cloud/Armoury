@@ -93,10 +93,7 @@ impl Poller {
     /// Sends `report` (its JSON form, as `encode_report` takes it) in `session`; an empty session
     /// with a snapshot opens a new one.
     pub async fn send(&self, session: &str, report: &Value) -> TestResult<Polled> {
-        let request = json!({ "session": session, "report": report });
-        let message = DynamicMessage::deserialize(descriptor("ReportRequest")?, request.clone())
-            .map_err(|error| format!("ReportRequest {request}: {error}"))?;
-        self.post(message.encode_to_vec()).await
+        self.post(report_request(session, report)?).await
     }
 
     /// Sends `body` as it is.
@@ -131,6 +128,14 @@ impl Poller {
             http1,
         })
     }
+}
+
+/// The encoded `ReportRequest` of `report` (its JSON form) in `session`.
+pub fn report_request(session: &str, report: &Value) -> TestResult<Vec<u8>> {
+    let request = json!({ "session": session, "report": report });
+    let message = DynamicMessage::deserialize(descriptor("ReportRequest")?, &request)
+        .map_err(|error| format!("ReportRequest {request}: {error}"))?;
+    Ok(message.encode_to_vec())
 }
 
 /// The session of a `ReportResponse`.

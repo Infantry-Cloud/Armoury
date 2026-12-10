@@ -1,9 +1,12 @@
 //! AC 1: where HTTP/2 cannot pass, the agent falls back to HTTPS long-poll on the same port with the
 //! same client certificate, and sends the same snapshot, deltas and heartbeats.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use agent_proto::v1::report::Kind;
+
+/// Twice the first plain backoff (at most 5 s), so a relist and reconnect after it still land inside.
+const QUIET: Duration = Duration::from_secs(10);
 
 use crate::{
     ADDRESS, TOKEN, TRANSPORT, TestResult,
@@ -207,5 +210,40 @@ async fn forced_transports_never_switch() -> TestResult {
     }
     let seen = &network.port.history;
     assert!(seen.iter().all(Event::offers_h2), "gRPC only: {seen:?}");
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_replaced_session_waits_the_longest_retry() -> TestResult {
+    let mut network = enrolled(false).await?;
+    let settings = [
+        (ADDRESS, network.address.as_str()),
+        (TRANSPORT, "long-poll"),
+    ];
+    let agent = Agent::start(&network.kube, &settings)?;
+    or_log(network.port.report("the snapshot").await, &agent)?;
+    let beat = or_log(network.port.report("the first heartbeat").await, &agent)?;
+    assert!(matches!(beat.kind, Kind::Heartbeat(_)), "{beat:?}");
+
+    // A newer stream of the cluster replaced the session: another agent holds this identity.
+    network.port.fail_next_report(409);
+    network.kube.add_pod(pod("cache"));
+    let refused = or_log(network.port.report("the refused delta").await, &agent)?;
+    assert!(matches!(refused.kind, Kind::Delta(_)), "{refused:?}");
+    let error = agent.logged_error().await?;
+    assert!(
+        error.contains("only one agent may run per cluster")
+            && error.contains(r#""retry_in_s":300"#),
+        "{error}"
+    );
+    // Not the plain backoff and not at once: the wait is `LONGEST_RETRY`.
+    let quiet = tokio::time::timeout(QUIET, network.port.report("a new session"));
+    if let Ok(next) = quiet.await {
+        return Err(format!(
+            "a report within {QUIET:?} of the 409: {next:?}\n{}",
+            agent.log()
+        )
+        .into());
+    }
     Ok(())
 }
