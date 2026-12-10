@@ -177,6 +177,21 @@ impl Settings {
     /// Starts the control plane on a free loopback port (`ARMOURY_LISTEN_ADDR`) and waits until
     /// it accepts connections.
     pub fn serve(&self) -> TestResult<Server> {
+        let mut attempts = 1;
+        loop {
+            match self.start() {
+                // NOTE: a released port can go to another bind, its own agent port included (port 0).
+                Err(error)
+                    if attempts < 3 && error.to_string().contains("Address already in use") =>
+                {
+                    attempts += 1;
+                }
+                started => return started,
+            }
+        }
+    }
+
+    fn start(&self) -> TestResult<Server> {
         let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, closed_port()?));
         let log = log_path("serve");
         let output = File::create(&log)?;
