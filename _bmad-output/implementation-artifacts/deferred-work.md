@@ -1206,11 +1206,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-126: Ended running rows grow without a limit
 
 - Status: open
-- Owner: Story 3.5 (shipped-vs-running reconciliation reads the running rows)
+- Owner: Story 9.7 (retention with archiving to the object store; the epic 3 decision report lists it); was Story 3.5
 - Source: Story 3.2, Build review (2026-12-09)
 - Severity: medium
 - Detail: `agentgw.containers` keeps every row and the app login has no `DELETE` (the spec: running rows are never deleted, they get `ended_at`). Each pod start adds rows, so a CronJob that runs every minute adds about 1,440 ended rows a day for ever. The indexes are partial on open rows, so ended rows only grow the heap that the snapshot `UPDATE ... NOT EXISTS` scans. Settle: a retention rule for ended rows (for example month partitions by `ended_at`, as the `evidence` schema has), decided with the history that Story 3.5 needs.
 - Also (Story 3.5 Build, 2026-12-10): Software now reads ended rows for history: `ArtifactDeployment.last_deployed_at` and `ArtifactDetail.locations` with `ended_at` (AC 4, "its past running locations remain queryable with their end times"), and the list groups every running row, ended ones included, by digest on each page (`inventory/software/deployment.rs` `runtime`, a `ponytail:`). So a retention rule must keep, for each (digest, cluster, namespace, workload), at least its first sighting and its latest end, for example a summary row written before old ended rows are dropped. Not in the Story 3.5 ACs; the close stage re-owns it. Migration `0022` adds `containers_digest`, which indexes ended rows too, so ended rows now also grow that index; Software regroups all of them per read (DW-134).
+- Owner change (Story 3.5 close, 2026-12-10): was Story 3.5. Retention is not in the Story 3.5 ACs, and Story 3.6 (the last story of Epic 3) adds no retention. Story 9.7 (retention with archiving to the object store) plans the retention rules, so it owns the rule for ended running rows too, and it must keep the history that Software reads (above). The epic 3 decision report lists it for Daniel. Severity stays medium.
 
 ## DW-127: The default agent address works in the control plane's own cluster only
 
