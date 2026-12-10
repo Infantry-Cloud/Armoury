@@ -3,7 +3,7 @@ import createClient from 'openapi-fetch';
 import type { components, paths } from '$lib/api/schema';
 import { apiError } from '$lib/envelope';
 import { surfaces } from '$lib/messages/catalogue';
-import { ageWords, estimateWords, home, whereWords } from '$lib/messages/home';
+import { ageWords, estimateWords, home, shortDuration, whereWords } from '$lib/messages/home';
 
 type Schemas = components['schemas'];
 export type Posture = Schemas['Posture'];
@@ -80,8 +80,25 @@ export function host(url: string): string {
 /** Where a gap row links: its cause. */
 export type GapLink = 'connections' | 'sources' | 'software';
 
-export const gapLink = (gap: PostureGap): GapLink =>
-	gap.kind === 'unreachable' ? 'connections' : gap.kind === 'no_database' ? 'sources' : 'software';
+/** Settings → Connections holds the failing connections and each cluster's last heartbeat. */
+const GAP_LINKS: Record<PostureGap['kind'], GapLink> = {
+	waiting: 'software',
+	failed: 'software',
+	unsupported: 'software',
+	no_database: 'sources',
+	unreachable: 'connections',
+	not_reporting: 'connections',
+	unmatched: 'connections'
+};
+
+export const gapLink = (gap: PostureGap): GapLink => GAP_LINKS[gap.kind];
+
+/** A cluster that is not reporting: for how long, and what its copies show; else that it never reported. */
+function notReporting(gap: PostureGap, asOf: string): string {
+	const name = gap.cluster?.name ?? '';
+	if (!gap.since) return home.gapNotReportedYet(name);
+	return home.gapNotReporting(name, shortDuration(secondsBefore(gap.since, asOf)), gap.count);
+}
 
 export const GAP_LINK_LABELS: Record<GapLink, string> = {
 	connections: home.openConnections,
@@ -91,6 +108,7 @@ export const GAP_LINK_LABELS: Record<GapLink, string> = {
 
 /** The sentence of a gap row, ending "Their issues are unknown, not absent.", or for an unreachable one what it shows. */
 export function gapSentence(gap: PostureGap, asOf: string): string {
+	if (gap.kind === 'not_reporting') return notReporting(gap, asOf);
 	const source = gap.source;
 	const where = source ? whereWords(source.count, gap.count, host(source.url)) : '';
 	const body = {
@@ -103,22 +121,42 @@ export function gapSentence(gap: PostureGap, asOf: string): string {
 				host(source?.url ?? ''),
 				gap.since ? age(gap.since, asOf) : undefined,
 				gap.count
-			)
+			),
+		unmatched: () => home.gapUnmatched(gap.count)
 	}[gap.kind]();
 	const known = gap.kind === 'unreachable' && gap.count > 0;
 	const ending = known ? home.knewWhenReached(host(source?.url ?? '')) : home.unknownNotAbsent;
 	return `${body} ${ending}`;
 }
 
-/** A gap row's heading: an unreachable connection's software is as of its last check (DW-108). */
-export const gapHeading = (gap: PostureGap): string =>
-	gap.kind === 'unreachable' ? home.cantBeUpdated : home.notCheckedYet;
+/** A gap row's heading: an unreachable connection's software and a quiet cluster's copies are as of their last check (DW-108). */
+const GAP_HEADINGS: Partial<Record<PostureGap['kind'], string>> = {
+	unreachable: home.cantBeUpdated,
+	not_reporting: home.cantBeUpdated,
+	unmatched: home.runningNotMatched
+};
 
-/** One freshness entry as the strip shows it: the label, its term, its age or none, and stale. */
-export type FreshnessItem = { label: string; term: string; age: string; stale: boolean };
+export const gapHeading = (gap: PostureGap): string => GAP_HEADINGS[gap.kind] ?? home.notCheckedYet;
+
+/** One freshness entry as the strip shows it: the label, its term, its age (none for the clusters), and stale. */
+export type FreshnessItem = { label: string; term: string; age?: string; stale: boolean };
+
+/** "N clusters reporting", once any agent has reported; each heartbeat is in Settings → Connections. */
+function clustersItem(posture: Posture): FreshnessItem[] {
+	const runtime = posture.provenance.coverage.runtime;
+	if (!runtime) return [];
+	const total = runtime.reporting + runtime.stale + runtime.disconnected;
+	return [
+		{
+			label: home.clustersReporting(runtime.reporting, total),
+			term: home.agentsTerm,
+			stale: runtime.reporting < total
+		}
+	];
+}
 
 export function freshnessItems(posture: Posture): FreshnessItem[] {
-	return posture.provenance.freshness.map((feed) => {
+	const feeds = posture.provenance.freshness.map((feed) => {
 		const vulnerability = feed.feed === 'vulnerability_db';
 		const missing = vulnerability ? home.notHereYet : home.notReadYet;
 		return {
@@ -128,4 +166,5 @@ export function freshnessItems(posture: Posture): FreshnessItem[] {
 			stale: feed.stale
 		};
 	});
+	return [...feeds, ...clustersItem(posture)];
 }

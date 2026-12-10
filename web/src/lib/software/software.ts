@@ -6,7 +6,7 @@ import { ApiError, apiError } from '$lib/envelope';
 import { dayWords } from '$lib/messages/issues';
 import { ageWords, shortDuration } from '$lib/messages/home';
 import { STATE_WORDS, STEP_WORDS, entries, software } from '$lib/messages/software';
-import { deploymentWords } from './deployment';
+import { clock, deploymentWords, type Line } from './deployment';
 
 type Schemas = components['schemas'];
 export type Artifact = Schemas['Artifact'];
@@ -155,21 +155,14 @@ export const pendingFor = (
 export const stepping = (rows: { step?: Artifact['step'] }[]): boolean =>
 	rows.some((row) => row.step !== undefined);
 
-/** "14:02", in the reader's time zone. */
-export const clock = (at: string, timeZone?: string): string =>
-	new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone }).format(
-		new Date(at)
-	);
-
-/** Line 2 of a row: its step, else the amber "As of" of a failing connection, else where it runs, else the source host. */
-export type SecondLine = { text: string; asOf: boolean };
+/** Line 2 of a row: its step, else the amber "As of" of a failing connection or a quiet cluster, else where it runs, else the source host. */
 
 export function secondLine(
 	row: Artifact,
 	failing: Connection[],
 	timeZone?: string,
 	now: number = Date.now()
-): SecondLine {
+): Line {
 	if (row.step) return { text: STEP_WORDS[row.step], asOf: false };
 	const down = failing.find((connection) => connection.id === row.source.connection_id);
 	if (down) {
@@ -181,7 +174,13 @@ export function secondLine(
 			asOf: true
 		};
 	}
-	if (row.deployment) return { text: deploymentWords(row.deployment, now), asOf: false };
+	if (row.deployment) {
+		const where = deploymentWords(row.deployment, now);
+		const quiet = row.deployment.copies > 0 ? row.deployment.as_of : undefined;
+		return quiet
+			? { text: software.asOf(clock(quiet, timeZone), where), asOf: true }
+			: { text: where, asOf: false };
+	}
 	return { text: row.source.host, asOf: false };
 }
 

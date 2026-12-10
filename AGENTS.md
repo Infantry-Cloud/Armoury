@@ -34,7 +34,9 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
   src/posture/             `GET /api/v1/posture`, read-only: fleet counts by state, coverage gaps,
                            provenance and the freshness rule (Story 2.9); trend.rs: the 30-day open-issue
                            trend from history; issues/: `GET /api/v1/findings`, the finding groups with
-                           fleet-wide counts, keyset pages and the issue sentence (Story 2.10)
+                           fleet-wide counts, keyset pages and the issue sentence (Story 2.10); runtime.rs:
+                           runtime coverage (clusters by connection, running digests by match), the
+                           `not_reporting` and `unmatched` gaps and their caveats (Story 3.6)
   src/tools/               runs pinned CLIs (Syft, Grype) with a cleared environment, a timeout, stderr
                            capture and a run folder
   src/agentgw/             agent gateway (Story 3.1): clusters and `/api/v1/clusters`, single-use enrollment

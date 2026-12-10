@@ -2919,7 +2919,7 @@
         "story:3:3.5"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in_progress",
+      "local_status": "in_review",
       "publication": "published",
       "remote": {
         "id": "2c651d27-0c76-4322-8e6a-623bb71e5425",
@@ -2944,6 +2944,14 @@
           "kind": "comment",
           "publication": "published",
           "id": "38558b69-a230-4d5b-ae75-b764b897d3a4"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:3:3.6:in-review:0829f73368d9",
+          "kind": "comment",
+          "publication": "published",
+          "remote": {
+            "id": "ec4803a7-6aab-4e91-a142-0026dcc405b4"
+          }
         }
       ]
     },

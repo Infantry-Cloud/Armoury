@@ -1,6 +1,8 @@
 //! The software reads: one page or one artifact in scope (state as posture decides it), and the
 //! open SBOM and scan jobs of a page; times in Unix microseconds.
 
+use std::time::Duration;
+
 use sqlx::{AssertSqlSafe, PgConnection};
 use uuid::Uuid;
 
@@ -11,7 +13,7 @@ pub(super) const MICROS: &str = "* 1000000)::bigint";
 
 /// The artifacts in scope with their list fields and runtime. Version: the package version, else
 /// the lowest tag, else the short digest, so the sort key is never NULL.
-fn listed() -> String {
+fn listed(stale_after: Duration) -> String {
     format!(
         "{SCOPE}, {}, listed AS (SELECT s.id, a.repository AS name, coalesce(a.version, \
          (SELECT min(tag) FROM unnest(a.tags) AS tag), substr(split_part(a.digest, ':', 2), 1, 12)) \
@@ -19,7 +21,7 @@ fn listed() -> String {
          sb.package_count, {COLUMNS} FROM scope s JOIN inventory.artifacts a ON a.id = s.id \
          JOIN inventory.connections c ON c.id = s.connection_id \
          LEFT JOIN inventory.sboms sb ON sb.artifact_id = s.id AND sb.status = 'done' {}) ",
-        runtime(),
+        runtime(stale_after),
         joined(),
     )
 }
@@ -46,6 +48,8 @@ pub struct Row {
     pub cluster: Option<String>,
     pub last_end_us: Option<i64>,
     pub deployed: bool,
+    /// With copies in a stale or disconnected cluster: the earliest of their last heartbeats.
+    pub as_of_us: Option<i64>,
 }
 
 /// Where a page starts: the sort key of the last row of the previous page.
@@ -71,11 +75,12 @@ pub async fn page(
     connection: &mut PgConnection,
     after: Option<&After>,
     limit: i64,
+    stale_after: Duration,
 ) -> Result<(Vec<Row>, Counts), Error> {
     let counts = format!(
         "{SCOPE}, {}SELECT count(*) AS total, count(*) FILTER (WHERE r.copies > 0) AS deployed \
          FROM scope s JOIN inventory.artifacts a ON a.id = s.id {}",
-        runtime(),
+        runtime(stale_after),
         joined()
     );
     let counts = sqlx::query_as(AssertSqlSafe(counts))
@@ -86,7 +91,7 @@ pub async fn page(
          OR (NOT deployed, name, version, id) > (NOT $5, $1, $2, $3) \
          ORDER BY deployed DESC, name, version, id LIMIT $4) \
          SELECT l.*, {ISSUES} FROM page l ORDER BY l.deployed DESC, l.name, l.version, l.id",
-        listed()
+        listed(stale_after)
     );
     let rows = sqlx::query_as(AssertSqlSafe(statement))
         .bind(after.map(|after| after.name.as_str()))
@@ -127,7 +132,11 @@ pub struct Detail {
 }
 
 /// One artifact in scope; None outside it.
-pub async fn detail(connection: &mut PgConnection, id: Uuid) -> Result<Option<Detail>, Error> {
+pub async fn detail(
+    connection: &mut PgConnection,
+    id: Uuid,
+    stale_after: Duration,
+) -> Result<Option<Detail>, Error> {
     let micros = |column: &str| format!("floor(extract(epoch FROM {column}) {MICROS}");
     let statement = format!(
         "{}SELECT l.*, {ISSUES}, a.digest, a.tags, {} AS now_us, {} AS last_success_us, \
@@ -140,7 +149,7 @@ pub async fn detail(connection: &mut PgConnection, id: Uuid) -> Result<Option<De
          LEFT JOIN inventory.sboms sb ON sb.artifact_id = l.id \
          LEFT JOIN scan.scans sc ON sc.artifact_id = l.id \
          LEFT JOIN feeds.grype_databases d ON d.version = sc.db_version WHERE l.id = $1",
-        listed(),
+        listed(stale_after),
         micros("now()"),
         micros("c.last_success_at"),
         micros("sb.generated_at"),

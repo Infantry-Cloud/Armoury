@@ -74,6 +74,14 @@ pub(super) fn api(address_attempts: usize) -> Api {
     let queue = riverqueue::Client::builder(crate::postgres::queue_database(pool.clone()).unwrap())
         .build()
         .unwrap();
+    let agents = crate::agentgw::Config {
+        listen: "127.0.0.1:0".parse().unwrap(),
+        certificate_lifetime: Duration::from_secs(3600),
+        token_lifetime: Duration::from_secs(3600),
+        stale_after: Duration::from_secs(300),
+        disconnected_after: Duration::from_secs(3600),
+        operator: None,
+    };
     Api {
         readiness: Readiness::new(pool.clone(), store.clone(), "127.0.0.1:9".to_owned(), 1),
         air_gapped: false,
@@ -82,20 +90,19 @@ pub(super) fn api(address_attempts: usize) -> Api {
         preferences: crate::preferences::Store::new(pool.clone()),
         ledger: crate::evidence::Ledger::new(pool.clone()),
         storage: crate::health::Storage::new(pool.clone(), crate::health::Capacity::Unknown, 80.0),
-        posture: crate::posture::Posture::new(pool.clone(), feeds.clone(), minutes),
+        posture: crate::posture::Posture::new(pool.clone(), feeds.clone(), minutes, agents.clone()),
         issues: crate::posture::Issues::new(pool.clone()),
-        software: crate::inventory::Software::new(pool.clone(), queue.clone(), feeds, minutes),
+        software: crate::inventory::Software::new(
+            pool.clone(),
+            queue.clone(),
+            feeds,
+            minutes,
+            &agents,
+        ),
         agents: crate::agentgw::Gateway::new(
             pool.clone(),
             crate::keyring::MasterKeys::new(&hex::encode(password), None).unwrap(),
-            crate::agentgw::Config {
-                listen: "127.0.0.1:0".parse().unwrap(),
-                certificate_lifetime: Duration::from_secs(3600),
-                token_lifetime: Duration::from_secs(3600),
-                stale_after: Duration::from_secs(300),
-                disconnected_after: Duration::from_secs(3600),
-                operator: None,
-            },
+            agents.clone(),
         ),
         inventory: crate::inventory::Inventory::new(
             crate::inventory::Store::new(pool.clone()),

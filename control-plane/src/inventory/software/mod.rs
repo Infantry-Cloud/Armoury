@@ -19,7 +19,7 @@ use uuid::Uuid;
 
 use super::Error;
 use crate::{
-    feeds,
+    agentgw, feeds,
     posture::{optional_time, time, trend},
 };
 pub use check::Requester;
@@ -35,6 +35,8 @@ pub struct Software {
     feeds: feeds::Feeds,
     /// The re-enumeration interval; the package index is stale after 4 of them (as posture).
     reenumerate: Duration,
+    /// A cluster's copies read "as of" its last heartbeat from this age (`agentPort.staleAfter`).
+    stale_after: Duration,
 }
 
 /// A read that the caller can refuse: a cursor this list did not give, or an artifact outside scope.
@@ -50,12 +52,14 @@ impl Software {
         queue: riverqueue::Client,
         feeds: feeds::Feeds,
         reenumerate: Duration,
+        agents: &agentgw::Config,
     ) -> Self {
         Self {
             pool,
             queue,
             feeds,
             reenumerate,
+            stale_after: agents.stale_after,
         }
     }
 
@@ -90,8 +94,13 @@ impl Software {
         let db_present = self.db_present()?;
         let mut transaction = self.snapshot().await?;
         let reported = deployment::reported(&mut transaction).await?;
-        let (rows, counts) =
-            store::page(&mut transaction, after.as_ref(), i64::from(limit)).await?;
+        let (rows, counts) = store::page(
+            &mut transaction,
+            after.as_ref(),
+            i64::from(limit),
+            self.stale_after,
+        )
+        .await?;
         let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
         let jobs = store::jobs(&mut transaction, &ids).await?;
         transaction.commit().await?;
@@ -124,12 +133,12 @@ impl Software {
     pub async fn detail(&self, id: Uuid) -> Result<Read<models::ArtifactDetail>, Error> {
         let current = self.feeds.current().map_err(posture_error)?;
         let mut transaction = self.snapshot().await?;
-        let Some(found) = store::detail(&mut transaction, id).await? else {
+        let Some(found) = store::detail(&mut transaction, id, self.stale_after).await? else {
             return Ok(Read::NotFound);
         };
         let reported = deployment::reported(&mut transaction).await?;
         let locations = if reported && found.row.artifact_type == "image" {
-            Some(deployment::locations(&mut transaction, &found.digest).await?)
+            Some(deployment::locations(&mut transaction, &found.digest, self.stale_after).await?)
         } else {
             None
         };

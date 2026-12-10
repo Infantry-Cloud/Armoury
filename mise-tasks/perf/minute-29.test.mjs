@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const TASK = fileURLToPath(new URL('./minute-29', import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const HEADER = '| Date (UTC) | Revision | Result | Total | Steps |\n| --- | --- | --- | --- | --- |\n';
-const SPEC_STEPS = ['ready', 'sign-in', 'connect', 'home', 'software'];
+const SPEC_STEPS = ['ready', 'sign-in', 'connect', 'home', 'software', 'agent', 'runtime'];
 
 const SH_SHIM = (tool) =>
 	[

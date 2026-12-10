@@ -30,7 +30,7 @@ pub use providers::Endpoints;
 pub use reenumerate::{Reenumerator, interval_from_env, periodic_job};
 pub use sbom::{Generator, SBOM_QUEUE, sweep_run_folders, syft_timeout, workers as sbom_workers};
 pub use software::Software;
-pub(crate) use software::deployment::running_match;
+pub(crate) use software::deployment::{COPY, running_match};
 pub use store::Store;
 
 use crate::{

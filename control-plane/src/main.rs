@@ -139,6 +139,8 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     tracing::info!(master_key = ?keys, "master key loaded");
     tokio::spawn(rewrap_previous_key(keys.clone(), pool.clone()));
     let agent_listen = agent_port.listen;
+    // Posture and Software read each cluster's connection by the same thresholds.
+    let agent_settings = agent_port.clone();
     let agents = agentgw::Gateway::new(pool.clone(), keys.clone(), agent_port);
     let agent_listener = agentgw::AgentPort::bind(&agents)
         .await
@@ -226,9 +228,20 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         auth: auth::Auth::new(auth_config, pool.clone()).context("OIDC client")?,
         preferences: preferences::Store::new(pool.clone()),
         ledger: evidence::Ledger::new(pool.clone()),
-        posture: posture::Posture::new(pool.clone(), feeds.clone(), reenumerate),
+        posture: posture::Posture::new(
+            pool.clone(),
+            feeds.clone(),
+            reenumerate,
+            agent_settings.clone(),
+        ),
         issues: posture::Issues::new(pool.clone()),
-        software: inventory::Software::new(pool.clone(), queue.clone(), feeds, reenumerate),
+        software: inventory::Software::new(
+            pool.clone(),
+            queue.clone(),
+            feeds,
+            reenumerate,
+            &agent_settings,
+        ),
         storage: health::Storage::new(pool, capacity, storage.warn_percent),
         agents,
         inventory,

@@ -23,6 +23,7 @@ use crate::keyring::MasterKeys;
 use authority::Authority;
 pub use listener::AgentPort;
 use listener::OperatorChain;
+pub(crate) use store::Cluster;
 
 const LISTEN_ADDR: &str = "ARMOURY_AGENT_LISTEN_ADDR";
 const CERTIFICATE_LIFETIME: &str = "ARMOURY_AGENT_CERTIFICATE_LIFETIME";
@@ -134,6 +135,11 @@ impl Config {
             operator,
         })
     }
+}
+
+/// Every cluster with its last heartbeat and its age by the database clock, in `sql`'s snapshot.
+pub(crate) async fn clusters(sql: &mut sqlx::PgConnection) -> Result<Vec<Cluster>, Error> {
+    store::list(sql).await
 }
 
 /// `staleAfter` from 1m to 24h, and `disconnectedAfter` above it, at most 720h.

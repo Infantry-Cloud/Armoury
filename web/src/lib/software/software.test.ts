@@ -1,4 +1,4 @@
-// Stories 2.11 and 3.5: a row's line 2 and right column, where it runs, the step words, the Issues cell's gap, the source and DB words, the tab and the selection.
+// Stories 2.11, 3.5 and 3.6: a row's line 2 and right column, where it runs, the step words, the Issues cell's gap, the source and DB words, the tab and the selection.
 import { expect, test } from 'vitest';
 import { ApiError } from '$lib/envelope';
 import {
@@ -157,8 +157,35 @@ test('deployment words: line 2, the groups, Runs in and Where it runs', () => {
 		last_seen_at: ended ?? '2026-12-07T12:00:00Z',
 		ended_at: ended
 	});
+	const texts = (lines: { text: string }[]) => lines.map((line) => line.text);
 	expect(
-		runningPaths([at(4, 'prod-eu-west'), at(1, 'dev'), at(0, 'old', '2026-11-25T12:00:00Z')])
+		texts(runningPaths([at(4, 'prod-eu-west'), at(1, 'dev'), at(0, 'old', '2026-11-25T12:00:00Z')]))
 	).toEqual(['prod-eu-west/payments/payments-api · 4 copies', 'dev/payments/payments-api']);
 	expect(runningPaths(undefined)).toEqual([]);
+	// Story 3.6: a quiet cluster's location reads as of its last heartbeat.
+	const quiet = { ...at(4, 'prod-eu-west'), as_of: '2026-12-07T14:02:00Z' };
+	expect(runningPaths([quiet, at(1, 'dev')], 'UTC')).toEqual([
+		{ text: 'prod-eu-west/payments/payments-api · 4 copies · as of 14:02', asOf: true },
+		{ text: 'dev/payments/payments-api', asOf: false }
+	]);
+	expect(runningPaths([{ ...at(1, 'dev'), as_of: '2026-12-07T14:02:00Z' }], 'UTC')[0].text).toBe(
+		'dev/payments/payments-api · as of 14:02'
+	);
+});
+
+test('line 2 of software in a quiet cluster reads As of', () => {
+	const now = Date.parse('2026-12-07T15:00:00Z');
+	const quiet = { copies: 4, clusters: 1, cluster: 'prod-eu-west', as_of: '2026-12-07T14:02:00Z' };
+	expect(secondLine({ ...row, deployment: quiet }, [], 'UTC', now)).toEqual({
+		text: 'As of 14:02 · prod-eu-west · 4 copies',
+		asOf: true
+	});
+	// The step still comes first; without copies there is nothing to read as of.
+	const waiting = { ...row, deployment: quiet, step: 'waiting' as const };
+	expect(secondLine(waiting, [], 'UTC', now)).toEqual({ text: 'Waiting its turn', asOf: false });
+	const stopped = { copies: 0, clusters: 0, as_of: '2026-12-07T14:02:00Z' };
+	expect(secondLine({ ...row, deployment: stopped }, [], 'UTC', now)).toEqual({
+		text: 'Never deployed',
+		asOf: false
+	});
 });

@@ -1,8 +1,10 @@
 //! Posture capability: the read-only Home summary — fleet counts, checking, coverage gaps, provenance and issues.
 
 mod api;
+mod caveats;
 pub(crate) mod freshness;
 mod issues;
+mod runtime;
 mod store;
 pub(crate) mod trend;
 
@@ -15,7 +17,7 @@ use armoury_httpapi::models::{self, GapKind};
 use jiff::Timestamp;
 use sqlx::PgPool;
 
-use crate::feeds;
+use crate::{agentgw, feeds};
 
 use store::{Facts, GapPart};
 
@@ -31,6 +33,8 @@ pub enum Error {
     Rank(i32),
     #[error("a review status: {0}")]
     Status(String),
+    #[error("the clusters: {0}")]
+    Agents(#[from] agentgw::Error),
 }
 
 /// The gap kinds that come from artifact states, in answer order; `unreachable` follows them.
@@ -47,14 +51,22 @@ pub struct Posture {
     feeds: feeds::Feeds,
     /// The re-enumeration interval; the package index is stale after 4 of them.
     reenumerate: Duration,
+    /// The agent port settings: a cluster's connection follows their thresholds.
+    agents: agentgw::Config,
 }
 
 impl Posture {
-    pub fn new(pool: PgPool, feeds: feeds::Feeds, reenumerate: Duration) -> Self {
+    pub fn new(
+        pool: PgPool,
+        feeds: feeds::Feeds,
+        reenumerate: Duration,
+        agents: agentgw::Config,
+    ) -> Self {
         Self {
             pool,
             feeds,
             reenumerate,
+            agents,
         }
     }
 
@@ -64,7 +76,14 @@ impl Posture {
         let version = current.as_ref().map(|database| database.version.as_str());
         let facts = store::read(&self.pool, version).await?;
         let built = version.and_then(feeds::built);
-        answer(&facts, version, built, &self.feeds, self.reenumerate)
+        answer(
+            &facts,
+            version,
+            built,
+            &self.feeds,
+            self.reenumerate,
+            &self.agents,
+        )
     }
 }
 
@@ -82,6 +101,7 @@ fn answer(
     built: Option<Timestamp>,
     feeds: &feeds::Feeds,
     reenumerate: Duration,
+    agents: &agentgw::Config,
 ) -> Result<models::Posture, Error> {
     let counts = &facts.counts;
     let now = time(counts.now_us)?;
@@ -90,7 +110,7 @@ fn answer(
         Some(_) => (0, counts.waiting + counts.no_database),
         None => (counts.no_database, counts.waiting),
     };
-    let coverage = models::Coverage::new(
+    let mut coverage = models::Coverage::new(
         counts.in_scope,
         counts.sbomd,
         counts.scanned,
@@ -99,13 +119,17 @@ fn answer(
         no_database,
         waiting,
     );
+    coverage.runtime = (facts.runtime.as_ref()).map(|running| runtime::coverage(running, agents));
     let freshness = vec![
         freshness::vulnerability_db(built, now, feeds.air_gapped()),
         freshness::sbom_index(optional_time(counts.oldest_success_us)?, now, reenumerate),
     ];
-    let gaps = gaps(facts, current_db.is_some())?;
+    let mut gaps = gaps(facts, current_db.is_some())?;
+    if let Some(running) = &facts.runtime {
+        gaps.extend(runtime::gaps(running, agents)?);
+    }
     let sources = sources(facts, current_db)?;
-    let caveats = caveats(
+    let caveats = caveats::caveats(
         &coverage,
         &gaps,
         &freshness,
@@ -217,66 +241,6 @@ fn sources(
         sources.push(source);
     }
     Ok(sources)
-}
-
-/// Plain technical sentences for every part the answer does not cover; none when it is complete.
-fn caveats(
-    coverage: &models::Coverage,
-    gaps: &[models::PostureGap],
-    freshness: &[models::FreshnessFeed],
-    sources: &[models::ProvenanceSource],
-    missing_db: &str,
-) -> Vec<String> {
-    let mut caveats = Vec::new();
-    for gap in gaps {
-        let count = gap.count;
-        let url = gap.source.as_ref().map_or("", |source| source.url.as_str());
-        caveats.push(match gap.kind {
-            GapKind::Waiting => format!(
-                "{count} of {} artifacts in scope are not scanned yet.",
-                coverage.in_scope
-            ),
-            GapKind::Failed => format!("{count} artifacts have a failed SBOM or scan."),
-            GapKind::Unsupported => {
-                format!("{count} artifacts are of a type that Syft cannot catalogue.")
-            }
-            GapKind::NoDatabase => {
-                format!("{count} artifacts are not scanned: {missing_db}.")
-            }
-            GapKind::Unreachable => format!(
-                "The connection {url} is failing; its {count} artifacts are as of its last enumeration."
-            ),
-        });
-    }
-    for feed in freshness.iter().filter(|feed| feed.stale) {
-        caveats.push(match (feed.feed.as_str(), feed.as_of) {
-            ("vulnerability_db", None) => {
-                format!("No vulnerability database is present: {missing_db}.")
-            }
-            ("vulnerability_db", Some(built)) => {
-                format!(
-                    "The vulnerability database was built at {built}, past its freshness threshold."
-                )
-            }
-            (_, as_of) => format!(
-                "The oldest enumeration finished at {}, more than {} re-enumeration intervals ago.",
-                as_of.map_or_else(String::new, |at| at.to_string()),
-                freshness::SBOM_INDEX_INTERVALS
-            ),
-        });
-    }
-    let older: i64 = sources
-        .iter()
-        .filter(|source| source.name == "grype_db" && source.current == Some(false))
-        .map(|source| source.count)
-        .sum();
-    let current_present = sources.iter().any(|source| source.current == Some(true));
-    if current_present && older > 0 {
-        caveats.push(format!(
-            "{older} artifacts were scanned with an older vulnerability database than the current one."
-        ));
-    }
-    caveats
 }
 
 #[cfg(test)]

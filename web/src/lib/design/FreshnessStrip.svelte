@@ -1,9 +1,9 @@
-<!-- Freshness strip (DESIGN.md freshness-strip): each source with its age; a stale one turns amber with an amber dot and its age in words. -->
+<!-- Freshness strip (DESIGN.md freshness-strip): each source with its age (the clusters with none); a stale one turns amber with an amber dot and its age in words. -->
 <script lang="ts">
 	import Clock from '@lucide/svelte/icons/clock';
 	import { home } from '$lib/messages/home';
 
-	type Item = { label: string; term: string; age: string; stale: boolean };
+	type Item = { label: string; term: string; age?: string; stale: boolean };
 	let { items, sourcesHref }: { items: Item[]; sourcesHref: string } = $props();
 </script>
 
@@ -23,7 +23,7 @@
 			{/if}
 			{item.label}
 			<span class="text-12 text-text-3">{item.term}</span>
-			{item.age}
+			{#if item.age}{item.age}{/if}
 			{#if item.stale}<span class="sr-only">{home.stale}</span>{/if}
 		</span>
 	{/each}

@@ -1,4 +1,4 @@
-// Stories 2.11 (AC 1, AC 2) and 3.5 (AC 3): the Software detail, where it runs, by type and source, Last checked, the mono fingerprint, no freshness strip, and the Issues, Packages and Audit trail tabs with rows.
+// Stories 2.11 (AC 1, AC 2), 3.5 (AC 3) and 3.6 (AC 2): the Software detail, where it runs, by type and source, Last checked, the mono fingerprint, no freshness strip, and the Issues, Packages and Audit trail tabs with rows.
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { text } from '$lib/design/rendered';
 import type { AuditEntryList, FindingList, PackageList } from '$lib/software/software';
@@ -192,6 +192,29 @@ describe('where it runs (Story 3.5)', () => {
 		const one = { ...running, deployment: { copies: 4, clusters: 1, cluster: 'prod-eu-west' } };
 		expect(text(info(softwareView(auditor, { detail: one })))).toContain(
 			'Runs in prod-eu-west Copies 4 Built'
+		);
+	});
+
+	test('where it runs marks a quiet cluster as of', () => {
+		const quiet = { ...location('prod-eu-west', 4), as_of: '2026-12-07T14:02:00Z' };
+		const running = {
+			...DETAIL,
+			deployment: { copies: 5, clusters: 2, cluster: 'dev', as_of: '2026-12-07T14:02:00Z' },
+			locations: [quiet, location('dev', 1)]
+		};
+		const body = softwareView(auditor, { ...reported, detail: running });
+		expect(where(body)).toMatch(
+			/^Where it runs prod-eu-west\/payments\/payments-api · 4 copies · as of \d{2}:02 dev\/payments\/payments-api$/
+		);
+		// Not by colour alone: the words, with the clock in amber.
+		const lines = [...section(body, 'data-where-it-runs').matchAll(/<li\b[^>]*>/g)].map(
+			(m) => m[0]
+		);
+		expect(lines[0]).toContain('text-amber');
+		expect(lines[0]).toContain('data-as-of');
+		expect(lines[1]).not.toMatch(/text-amber|data-as-of/);
+		expect(section(body, 'data-where-it-runs')).toMatch(
+			/<li[^>]*data-as-of[^>]*>(?:<!--[^>]*-->)?<svg[^>]*lucide-clock[^>]*aria-hidden="true"/
 		);
 	});
 

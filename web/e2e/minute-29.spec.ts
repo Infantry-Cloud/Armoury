@@ -1,6 +1,8 @@
-// Story 2.12 (NFR1): the timed customer steps of `mise run perf:minute-29`, until Home and Software visibly check.
-// Each step's end (epoch ms) goes to ARMOURY_MINUTE29_TIMINGS; Epic 3 adds the agent install as one more STEPS entry.
+// Stories 2.12 and 3.6 (NFR1): the timed customer steps of `mise run perf:minute-29`, until Home and Software
+// visibly check, then the agent install and its runtime coverage. Each step's end (epoch ms) goes to ARMOURY_MINUTE29_TIMINGS.
+import { execFile } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { bootstrapAdmin } from './cluster';
 
@@ -15,6 +17,9 @@ const TIMINGS = process.env.ARMOURY_MINUTE29_TIMINGS ?? '';
 const DEADLINE = Number(process.env.ARMOURY_MINUTE29_DEADLINE);
 /** How long one look at a page waits before the customer reloads it. */
 const LOOK = 10_000;
+/** The cluster the customer adds in Settings → Connections, and the repository root for `okteto deploy`. */
+const CLUSTER = 'minute-29';
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 const left = (): number => Math.max(DEADLINE - Date.now(), 1);
 
@@ -97,16 +102,87 @@ const software: Step = (page) =>
 		);
 	});
 
+/** `okteto deploy` again with the token: the agent's Helm install through Okteto, as `install` deployed the chart. */
+function deployAgent(token: string): Promise<void> {
+	const { ARMOURY_OKTETO_CONTEXT: context, ARMOURY_NAMESPACE: namespace } = process.env;
+	if (!context || !namespace)
+		throw new Error('ARMOURY_OKTETO_CONTEXT and ARMOURY_NAMESPACE are not set');
+	const args = [
+		'deploy',
+		'--context',
+		context,
+		'--namespace',
+		namespace,
+		'--file',
+		'okteto.yaml',
+		'--no-build',
+		'--wait',
+		'--timeout',
+		'20m',
+		'--var',
+		`ARMOURY_AGENT_TOKEN=${token}`
+	];
+	return new Promise((resolve, reject) => {
+		const child = execFile('okteto', args, { cwd: ROOT, maxBuffer: 64 << 20 }, (error) =>
+			error ? reject(error) : resolve()
+		);
+		// No prompt may wait for input.
+		child.stdin?.end();
+		child.stdout?.pipe(process.stdout);
+		child.stderr?.pipe(process.stderr);
+	});
+}
+
+// Add a cluster in Settings → Connections; the token from its one-liner goes to `okteto deploy`.
+const agent: Step = async (page) => {
+	await page.goto('/settings/connections');
+	await page.getByRole('button', { name: 'Add a cluster' }).click();
+	await page.getByLabel('Cluster name').fill(CLUSTER);
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(page.getByText(`Enrolment token for ${CLUSTER}`)).toBeVisible();
+	const command = page.locator('code').filter({ hasText: /enrollment\.token=armoury-enroll-v1\./ });
+	await expect(command).toBeVisible();
+	const token = (await command.textContent())?.match(
+		/enrollment\.token=(armoury-enroll-v1\.[\w.-]+)/
+	)?.[1];
+	if (!token) throw new Error('the one-liner holds no token');
+	await deployAgent(token);
+};
+
+// Home: the cluster reports and the unmatched fingerprints are a gap; Software: the seeded workload is deployed.
+const runtime: Step = async (page) => {
+	await until(page, '/', async (timeout) => {
+		// Not stale: "0 of 1 cluster reporting" (amber) also holds the words.
+		const reporting = page
+			.locator('[data-freshness] [data-stale="false"]')
+			.filter({ hasText: /^\s*1 cluster reporting\b/ });
+		await expect(reporting).toBeVisible({ timeout });
+		const unmatched = page.locator('[data-gap-row]').filter({ hasText: 'Running, not matched' });
+		await expect(unmatched).toBeVisible({ timeout });
+		console.log(`minute-29: Home shows "${(await unmatched.innerText()).replace(/\s+/g, ' ')}"`);
+	});
+	await until(page, '/software', async (timeout) => {
+		await expect(page.locator('[data-group="deployed"]')).toHaveText(/^\s*Deployed\s+1\s*$/, {
+			timeout
+		});
+		const row = page.locator('[data-software-row]').filter({ hasText: `${CLUSTER} · 1 copy` });
+		await expect(row).toBeVisible({ timeout });
+		console.log(`minute-29: Software shows "${(await row.innerText()).replace(/\s+/g, ' ')}"`);
+	});
+};
+
 /** In order; each one is timed from the end of the one before. */
 const STEPS: [string, Step][] = [
 	['ready', ready],
 	['sign-in', signIn],
 	['connect', connect],
 	['home', home],
-	['software', software]
+	['software', software],
+	['agent', agent],
+	['runtime', runtime]
 ];
 
-test('install to a visibly checking Home and Software within the deadline', async ({
+test('install to a visibly checking Home and Software with runtime coverage within the deadline', async ({
 	page,
 	request
 }) => {

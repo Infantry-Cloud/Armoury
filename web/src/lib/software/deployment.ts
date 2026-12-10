@@ -1,4 +1,5 @@
-// Where software runs (Story 3.5): the Deployed / Not deployed groups, line 2 of a row, Runs in and the Where it runs lines.
+// Where software runs (Story 3.5): the Deployed / Not deployed groups, line 2 of a row, Runs in and the Where it runs lines;
+// a quiet cluster's copies read "as of" its last heartbeat (Story 3.6).
 import type { components } from '$lib/api/schema';
 import { ageWords } from '$lib/messages/home';
 import { software } from '$lib/messages/software';
@@ -47,15 +48,24 @@ export const deploymentWords = (deployment: ArtifactDeployment, now: number): st
 		? software.runsWhere(runsInWords(deployment), deployment.copies)
 		: lastDeployedWords(deployment, now);
 
-/** Where it runs: one line per running location, "prod-eu-west/payments/payments-api · 4 copies". */
-export const runningPaths = (locations: RunningLocation[] | undefined): string[] =>
+/** "14:02", in the reader's time zone. */
+export const clock = (at: string, timeZone?: string): string =>
+	new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone }).format(
+		new Date(at)
+	);
+
+/** A line that may read "as of" a time: amber, with the clock, never by colour alone. */
+export type Line = { text: string; asOf: boolean };
+
+/** Where it runs: one line per running location, "prod-eu-west/payments/payments-api · 4 copies · as of 14:02". */
+export const runningPaths = (locations: RunningLocation[] | undefined, timeZone?: string): Line[] =>
 	(locations ?? [])
 		.filter((location) => location.copies > 0)
 		.map((location) => {
-			const path = software.locationPath(
-				location.cluster,
-				location.namespace,
-				location.workload_name
-			);
-			return location.copies > 1 ? `${path} ${software.locationCopies(location.copies)}` : path;
+			const parts = [
+				software.locationPath(location.cluster, location.namespace, location.workload_name)
+			];
+			if (location.copies > 1) parts.push(software.locationCopies(location.copies));
+			if (location.as_of) parts.push(software.locationAsOf(clock(location.as_of, timeZone)));
+			return { text: parts.join(' '), asOf: location.as_of !== undefined };
 		});

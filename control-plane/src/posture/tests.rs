@@ -22,6 +22,17 @@ fn part(state: &str, url: &str, count: i64) -> GapPart {
 
 const NOW_US: i64 = 1_796_644_800_000_000;
 
+fn agents() -> agentgw::Config {
+    agentgw::Config {
+        listen: ([127, 0, 0, 1], 0).into(),
+        certificate_lifetime: Duration::from_secs(3600),
+        token_lifetime: Duration::from_secs(3600),
+        stale_after: Duration::from_secs(300),
+        disconnected_after: Duration::from_secs(3600),
+        operator: None,
+    }
+}
+
 #[tokio::test]
 async fn gaps_name_the_biggest_source_and_follow_the_state_order() {
     let facts = Facts {
@@ -49,7 +60,15 @@ async fn gaps_name_the_biggest_source_and_follow_the_state_order() {
         estimate_seconds: Some(7_199.6),
         ..Facts::default()
     };
-    let posture = answer(&facts, None, None, &feeds(true), Duration::from_secs(900)).unwrap();
+    let posture = answer(
+        &facts,
+        None,
+        None,
+        &feeds(true),
+        Duration::from_secs(900),
+        &agents(),
+    )
+    .unwrap();
     let kinds: Vec<_> = posture
         .gaps
         .iter()
@@ -118,6 +137,7 @@ fn connected(facts: &Facts) -> models::Posture {
         feeds::built(DB),
         &feeds(false),
         Duration::from_secs(900),
+        &agents(),
     )
     .unwrap()
 }
@@ -185,4 +205,90 @@ async fn with_a_current_db_no_database_scans_are_waiting() {
         .map(|gap| (gap.kind, gap.count, gap.source.as_ref().map(|s| s.count)))
         .collect();
     assert_eq!(gaps, [(GapKind::Waiting, 3, Some(3))]);
+}
+
+fn cluster(name: &str, state: &str, quiet_s: Option<i64>) -> agentgw::Cluster {
+    agentgw::Cluster {
+        id: uuid::Uuid::now_v7(),
+        name: name.to_owned(),
+        state: state.to_owned(),
+        generation: 1,
+        created_us: NOW_US,
+        revoked_us: None,
+        last_seen_us: quiet_s.map(|quiet| NOW_US - quiet * 1_000_000),
+        quiet_us: quiet_s.map(|quiet| quiet * 1_000_000),
+        transport: None,
+    }
+}
+
+#[tokio::test]
+async fn runtime_coverage_counts_enrolled_clusters_and_gaps_follow_unreachable() {
+    let quiet = cluster("prod-eu-west", "enrolled", Some(2 * 3600));
+    let silent = cluster("new", "enrolled", None);
+    let mut facts = checked(DB, 1);
+    facts.failing = vec![Failing {
+        connection_id: uuid::Uuid::now_v7(),
+        url: "https://down.example".to_owned(),
+        since_us: None,
+        count: 1,
+    }];
+    facts.runtime = Some(runtime::Facts {
+        copies: [(quiet.id, 4)].into_iter().collect(),
+        clusters: vec![
+            cluster("dev", "enrolled", Some(30)),
+            quiet,
+            cluster("edge", "enrolled", Some(600)),
+            silent,
+            cluster("pending", "pending", None),
+            cluster("old", "revoked", Some(30)),
+        ],
+        digests: runtime::Digests {
+            matched: 3,
+            unmatched: 2,
+            unresolved: 1,
+        },
+    });
+    let posture = connected(&facts);
+    let runtime = posture.provenance.coverage.runtime.as_ref().unwrap();
+    let counted = (runtime.reporting, runtime.stale, runtime.disconnected);
+    assert_eq!(counted, (1, 1, 2), "pending and revoked are not counted");
+    assert_eq!(
+        (runtime.running, runtime.matched, runtime.unmatched),
+        (5, 3, 2)
+    );
+    let gaps: Vec<_> = posture
+        .gaps
+        .iter()
+        .map(|gap| {
+            let name = gap.cluster.as_ref().map(|cluster| cluster.name.as_str());
+            (gap.kind, gap.count, name, gap.since.is_some())
+        })
+        .collect();
+    assert_eq!(
+        gaps,
+        [
+            (GapKind::Unreachable, 1, None, false),
+            (GapKind::NotReporting, 4, Some("prod-eu-west"), true),
+            (GapKind::NotReporting, 0, Some("edge"), true),
+            (GapKind::NotReporting, 0, Some("new"), false),
+            (GapKind::Unmatched, 2, None, false),
+        ]
+    );
+    let caveats = &posture.provenance.caveats;
+    assert!(caveats[1].starts_with("The cluster prod-eu-west has not reported since 2026-"));
+    assert!(caveats[1].ends_with("; its 4 running containers are as of then."));
+    assert_eq!(caveats[3], "The cluster new has not reported yet.");
+    assert_eq!(
+        caveats[4..],
+        [
+            "2 running image digests match no image from a connected source.",
+            "1 running container has no image digest, so it matches no software."
+        ]
+    );
+}
+
+#[tokio::test]
+async fn before_any_report_the_answer_has_no_runtime() {
+    let posture = connected(&checked(DB, 2));
+    assert!(posture.provenance.coverage.runtime.is_none());
 }

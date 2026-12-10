@@ -769,26 +769,33 @@ export interface components {
             estimate_seconds?: number;
         };
         /**
-         * @description Why software is not checked: `waiting` its turn, `failed` (SBOM or scan), `unsupported` (a type Syft cannot catalogue), `no_database` (no vulnerability DB), `unreachable` (a failing connection).
+         * @description Why software is not checked: `waiting` its turn, `failed` (SBOM or scan), `unsupported` (a type Syft cannot catalogue), `no_database` (no vulnerability DB), `unreachable` (a failing connection). After any cluster agent has reported: `not_reporting` (an enrolled cluster that is `stale` or `disconnected`) and `unmatched` (running image digests that match no image in scope).
          * @enum {string}
          */
-        GapKind: "waiting" | "failed" | "unsupported" | "no_database" | "unreachable";
+        GapKind: "waiting" | "failed" | "unsupported" | "no_database" | "unreachable" | "not_reporting" | "unmatched";
         /** @description A coverage gap; its software is counted but its issues are unknown, not absent. */
         PostureGap: {
             kind: components["schemas"]["GapKind"];
             /**
              * Format: int64
-             * @description The artifacts in scope with this gap.
+             * @description The artifacts in scope with this gap; `not_reporting`: the cluster's running containers (copies); `unmatched`: the distinct running digests that match no image in scope.
              */
             count: number;
             source?: components["schemas"]["GapSource"];
+            cluster?: components["schemas"]["GapCluster"];
             /** @description `unsupported` only: up to 3 media types, the most common first. */
             media_types?: string[];
             /**
              * Format: date-time
-             * @description `unreachable` only: the connection's last failure.
+             * @description `unreachable`: the connection's last failure. `not_reporting`: the cluster's last heartbeat, absent before the first.
              */
             since?: string;
+        };
+        /** @description `not_reporting` only: the cluster that is not reporting. */
+        GapCluster: {
+            /** Format: uuid */
+            cluster_id: string;
+            name: string;
         };
         /** @description The connection with most of the gap's artifacts (`unreachable`: the failing connection). */
         GapSource: {
@@ -824,7 +831,7 @@ export interface components {
             /** @description `grype_db` only: true for the DB that new scans use. */
             current?: boolean;
         };
-        /** @description The artifacts in scope by state; `sbomd` counts those with a stored SBOM. */
+        /** @description The artifacts in scope by state; `sbomd` counts those with a stored SBOM. `runtime` is present after any cluster agent has reported. */
         Coverage: {
             /** Format: int64 */
             in_scope: number;
@@ -840,6 +847,24 @@ export interface components {
             no_database: number;
             /** Format: int64 */
             waiting: number;
+            runtime?: components["schemas"]["RuntimeCoverage"];
+        };
+        /** @description How complete the running inventory is. `reporting`, `stale` and `disconnected` count the enrolled clusters by connection (pending and revoked ones are not counted). `running`, `matched` and `unmatched` count distinct running image digests (`running` = `matched` + `unmatched`) among the running containers of clusters that are not revoked; `unresolved` counts those running containers without a digest. */
+        RuntimeCoverage: {
+            /** Format: int64 */
+            reporting: number;
+            /** Format: int64 */
+            stale: number;
+            /** Format: int64 */
+            disconnected: number;
+            /** Format: int64 */
+            running: number;
+            /** Format: int64 */
+            matched: number;
+            /** Format: int64 */
+            unmatched: number;
+            /** Format: int64 */
+            unresolved: number;
         };
         /** @description The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped) or when there is none. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. */
         FreshnessFeed: {
@@ -1055,6 +1080,11 @@ export interface components {
              * @description Without copies: when its last copy ended (a revoked cluster's at its revocation); absent when it never ran.
              */
             last_deployed_at?: string;
+            /**
+             * Format: date-time
+             * @description With copies in a `stale` or `disconnected` cluster: the earliest last heartbeat among those clusters. Its copies still count; they read as of this time.
+             */
+            as_of?: string;
         };
         /** @description The software in scope by whether it runs in a connected cluster. */
         DeploymentCounts: {
@@ -1085,6 +1115,11 @@ export interface components {
             last_seen_at: string;
             /** Format: date-time */
             ended_at?: string;
+            /**
+             * Format: date-time
+             * @description While it has copies in a `stale` or `disconnected` cluster: that cluster's last heartbeat. The copies still count; they read as of this time.
+             */
+            as_of?: string;
         };
         /** @description The packages of the stored SBOM; `direct` are those no other package depends on, absent when the SBOM records no dependency (or was made before Armoury read them). */
         ArtifactPackageCounts: {

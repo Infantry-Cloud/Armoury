@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { text } from '$lib/design/rendered';
 import { software } from '$lib/messages/software';
 import type { ArtifactList } from '$lib/software/software';
-import { auditor, section, summary } from '../home-fixtures';
+import { answer, auditor, section, summary } from '../home-fixtures';
 import { LIST, softwareView } from './software-fixtures';
 
 const rows = (html: string) =>
@@ -107,4 +107,54 @@ describe('once a cluster agent has reported (Story 3.5)', () => {
 		expect(headings.map((heading) => heading.group)).toEqual(['not-deployed']);
 		expect(headings[0].open).not.toMatch(/\bborder-dashed\b/);
 	});
+});
+
+// Story 3.6 (AC 2): a quiet cluster's copies read "as of" in amber with the clock, and the runtime gaps are rows on Software too.
+test('software in a quiet cluster reads As of, and the runtime gaps show on Software', () => {
+	const [payments, billing] = LIST.items;
+	// The first row is selected (sage); the quiet one is the second.
+	const quiet: ArtifactList = {
+		items: [
+			{ ...billing, step: undefined, deployment: { copies: 1, clusters: 1, cluster: 'dev' } },
+			{
+				...payments,
+				deployment: {
+					copies: 4,
+					clusters: 1,
+					cluster: 'prod-eu-west',
+					as_of: '2026-12-07T14:02:00Z'
+				}
+			}
+		],
+		page: { total: 2 },
+		deployment: { deployed: 2, not_deployed: 0 }
+	};
+	const posture = answer(
+		{ in_scope: 1, sbomd: 1, scanned: 1 },
+		{
+			gaps: [
+				{
+					kind: 'not_reporting',
+					count: 4,
+					since: '2026-12-07T10:00:00Z',
+					cluster: { cluster_id: 'c1', name: 'prod-eu-west' }
+				},
+				{ kind: 'unmatched', count: 37 }
+			]
+		}
+	);
+	const body = softwareView(auditor, { list: quiet, posture });
+	const line = body.match(/<p\b[^>]*data-as-of[^>]*>[\s\S]*?<\/p>/)?.[0] ?? '';
+	expect(text(line)).toMatch(/^As of \d{2}:02 · prod-eu-west · 4 copies$/);
+	expect(line).toContain('text-amber');
+	expect(line).toMatch(/<svg[^>]*lucide-clock[^>]*aria-hidden="true"/);
+	const gaps = body
+		.split('data-gap-row')
+		.slice(1)
+		.map((row) => text(`<div ${row.split('</a>')[0]}`));
+	expect(gaps.map((row) => row.split(' ').slice(0, 4).join(' '))).toEqual([
+		'Can’t be updated right',
+		'Running, not matched 37'
+	]);
+	expect(gaps.every((row) => row.endsWith('Open connection settings'))).toBe(true);
 });

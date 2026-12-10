@@ -1,4 +1,4 @@
-// Story 2.9 (FR16, UX-DR12, UX-DR13, UX-DR15): the posture words — ages from the server time, the estimate, the percent, the claim and the gap sentences.
+// Stories 2.9 and 3.6 (FR16, UX-DR12, UX-DR13, UX-DR15): the posture words — ages from the server time, the estimate, the percent, the claim and the gap sentences.
 import { describe, expect, test } from 'vitest';
 import {
 	age,
@@ -194,4 +194,60 @@ test('freshness items carry the age from the server time, or none, and stale', (
 		{ label: 'Vulnerability data', term: 'Grype DB', age: 'not here yet', stale: true },
 		{ label: 'Packages', term: 'SBOM index', age: '38 min ago', stale: false }
 	]);
+});
+
+describe('runtime coverage (Story 3.6)', () => {
+	const runtime = (reporting: number, stale: number, disconnected: number) => ({
+		reporting,
+		stale,
+		disconnected,
+		running: 40,
+		matched: 3,
+		unmatched: 37,
+		unresolved: 0
+	});
+
+	test('freshness: clusters reporting', () => {
+		const answer = posture({ runtime: runtime(2, 0, 0) });
+		expect(freshnessItems(answer)).toEqual([
+			{ label: '2 clusters reporting', term: 'agents', stale: false }
+		]);
+		answer.provenance.coverage.runtime = runtime(1, 0, 1);
+		expect(freshnessItems(answer)).toEqual([
+			{ label: '1 of 2 clusters reporting', term: 'agents', stale: true }
+		]);
+		answer.provenance.coverage.runtime = runtime(0, 1, 0);
+		expect(freshnessItems(answer)[0].label).toBe('0 of 1 cluster reporting');
+		answer.provenance.coverage.runtime = runtime(1, 0, 0);
+		expect(freshnessItems(answer)[0].label).toBe('1 cluster reporting');
+		// Before any agent has reported: no item.
+		expect(freshnessItems(posture())).toEqual([]);
+	});
+
+	test('gap rows: a cluster not reporting and unmatched fingerprints', () => {
+		const cluster = { cluster_id: 'c1', name: 'prod-eu-west' };
+		const quiet = {
+			kind: 'not_reporting' as const,
+			count: 4,
+			since: '2026-12-07T10:00:00Z',
+			cluster
+		};
+		const never = { kind: 'not_reporting' as const, count: 0, cluster };
+		const unmatched = { kind: 'unmatched' as const, count: 37 };
+		expect(gapSentence(quiet, AS_OF)).toBe(
+			'prod-eu-west has not reported for 2 h. Its 4 running copies show what we knew then. Anything started or stopped since then is unknown, not absent.'
+		);
+		expect(gapSentence(never, AS_OF)).toBe('prod-eu-west’s agent has not reported yet.');
+		expect(gapSentence(unmatched, AS_OF)).toBe(
+			'37 running fingerprints we can’t match to any connected source. Their issues are unknown, not absent.'
+		);
+		expect(gapSentence({ kind: 'unmatched', count: 1 }, AS_OF)).toMatch(
+			/^1 running fingerprint we can’t match/
+		);
+		expect([quiet, unmatched].map(gapHeading)).toEqual([
+			'Can’t be updated right now',
+			'Running, not matched'
+		]);
+		expect([quiet, unmatched].map(gapLink)).toEqual(['connections', 'connections']);
+	});
 });

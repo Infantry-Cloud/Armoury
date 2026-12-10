@@ -1,4 +1,4 @@
-<!-- Software's standard rows (UX-DR38): name and version; line 2 the step, the amber "As of" of an unreachable connection, where it runs, or the source host; one right column. Once an agent reports, the Deployed and Not deployed headings (UX-DR25). -->
+<!-- Software's standard rows (UX-DR38): name and version; line 2 the step, the amber "As of" of an unreachable connection or a quiet cluster, where it runs, or the source host; one right column. Once an agent reports, the Deployed and Not deployed headings (UX-DR25). -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Clock from '@lucide/svelte/icons/clock';

@@ -1,5 +1,6 @@
 <!-- Software Overview in UX-DR25 order: Info beside Packages over Where it runs; Issues (or why there are none to show); the Issues trend; the latest audit-trail entries. -->
 <script lang="ts">
+	import Clock from '@lucide/svelte/icons/clock';
 	import type { CreateMutationResult } from '@tanstack/svelte-query';
 	import Sparkline from '$lib/design/Sparkline.svelte';
 	import { number } from '$lib/messages/home';
@@ -66,7 +67,14 @@
 			{#if paths.length > 0}
 				<ul class="mt-2 flex flex-col gap-1 text-15 break-words text-text">
 					{#each paths as path, at (at)}
-						<li>{path}</li>
+						<!-- A quiet cluster's copies read as of its last heartbeat, in amber with the clock (Story 3.6). -->
+						<li
+							class={path.asOf ? 'flex items-center gap-1.5 text-amber' : undefined}
+							data-as-of={path.asOf || undefined}
+						>
+							{#if path.asOf}<Clock class="size-3.5 shrink-0" aria-hidden="true" />{/if}
+							{path.text}
+						</li>
 					{/each}
 				</ul>
 			{:else if detail.deployment}

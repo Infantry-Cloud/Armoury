@@ -652,6 +652,11 @@ pub struct ArtifactDeployment {
     #[serde(skip_serializing_if="Option::is_none")]
     pub last_deployed_at: Option<jiff::Timestamp>,
 
+    /// With copies in a `stale` or `disconnected` cluster: the earliest last heartbeat among those clusters. Its copies still count; they read as of this time.
+    #[serde(rename = "as_of")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub as_of: Option<jiff::Timestamp>,
+
 }
 
 
@@ -664,6 +669,7 @@ impl ArtifactDeployment {
  clusters,
  cluster: None,
  last_deployed_at: None,
+ as_of: None,
         }
     }
 }
@@ -692,6 +698,8 @@ impl std::fmt::Display for ArtifactDeployment {
 
             // Skipping last_deployed_at in query parameter serialization
 
+            // Skipping as_of in query parameter serialization
+
         ];
 
         write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
@@ -713,6 +721,7 @@ impl std::str::FromStr for ArtifactDeployment {
             pub clusters: Vec<i64>,
             pub cluster: Vec<String>,
             pub last_deployed_at: Vec<jiff::Timestamp>,
+            pub as_of: Vec<jiff::Timestamp>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -738,6 +747,8 @@ impl std::str::FromStr for ArtifactDeployment {
                     "cluster" => intermediate_rep.cluster.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "last_deployed_at" => intermediate_rep.last_deployed_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "as_of" => intermediate_rep.as_of.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing ArtifactDeployment".to_string())
                 }
             }
@@ -752,6 +763,7 @@ impl std::str::FromStr for ArtifactDeployment {
             clusters: intermediate_rep.clusters.into_iter().next().ok_or_else(|| "clusters missing in ArtifactDeployment".to_string())?,
             cluster: intermediate_rep.cluster.into_iter().next(),
             last_deployed_at: intermediate_rep.last_deployed_at.into_iter().next(),
+            as_of: intermediate_rep.as_of.into_iter().next(),
         })
     }
 }
@@ -4717,7 +4729,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ConnectionTe
 
 
 
-/// The artifacts in scope by state; `sbomd` counts those with a stored SBOM.
+/// The artifacts in scope by state; `sbomd` counts those with a stored SBOM. `runtime` is present after any cluster agent has reported.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct Coverage {
@@ -4742,6 +4754,11 @@ pub struct Coverage {
     #[serde(rename = "waiting")]
     pub waiting: i64,
 
+    #[serde(rename = "runtime")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub runtime: Option<models::RuntimeCoverage>,
+
 }
 
 
@@ -4757,6 +4774,7 @@ impl Coverage {
  unsupported,
  no_database,
  waiting,
+ runtime: None,
         }
     }
 }
@@ -4795,6 +4813,8 @@ impl std::fmt::Display for Coverage {
             Some("waiting".to_string()),
             Some(self.waiting.to_string()),
 
+            // Skipping runtime in query parameter serialization
+
         ];
 
         write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
@@ -4819,6 +4839,7 @@ impl std::str::FromStr for Coverage {
             pub unsupported: Vec<i64>,
             pub no_database: Vec<i64>,
             pub waiting: Vec<i64>,
+            pub runtime: Vec<models::RuntimeCoverage>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -4850,6 +4871,8 @@ impl std::str::FromStr for Coverage {
                     "no_database" => intermediate_rep.no_database.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "waiting" => intermediate_rep.waiting.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "runtime" => intermediate_rep.runtime.push(<models::RuntimeCoverage as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing Coverage".to_string())
                 }
             }
@@ -4867,6 +4890,7 @@ impl std::str::FromStr for Coverage {
             unsupported: intermediate_rep.unsupported.into_iter().next().ok_or_else(|| "unsupported missing in Coverage".to_string())?,
             no_database: intermediate_rep.no_database.into_iter().next().ok_or_else(|| "no_database missing in Coverage".to_string())?,
             waiting: intermediate_rep.waiting.into_iter().next().ok_or_else(|| "waiting missing in Coverage".to_string())?,
+            runtime: intermediate_rep.runtime.into_iter().next(),
         })
     }
 }
@@ -7011,7 +7035,134 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FreshnessFee
 
 
 
-/// Why software is not checked: `waiting` its turn, `failed` (SBOM or scan), `unsupported` (a type Syft cannot catalogue), `no_database` (no vulnerability DB), `unreachable` (a failing connection).
+/// `not_reporting` only: the cluster that is not reporting.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct GapCluster {
+    #[serde(rename = "cluster_id")]
+    pub cluster_id: uuid::Uuid,
+
+    #[serde(rename = "name")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub name: String,
+
+}
+
+
+
+impl GapCluster {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(cluster_id: uuid::Uuid, name: String, ) -> GapCluster {
+        GapCluster {
+ cluster_id,
+ name,
+        }
+    }
+}
+
+/// Converts the GapCluster value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for GapCluster {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping cluster_id in query parameter serialization
+
+
+            Some("name".to_string()),
+            Some(self.name.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a GapCluster value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for GapCluster {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub cluster_id: Vec<uuid::Uuid>,
+            pub name: Vec<String>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing GapCluster".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "cluster_id" => intermediate_rep.cluster_id.push(<uuid::Uuid as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "name" => intermediate_rep.name.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing GapCluster".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(GapCluster {
+            cluster_id: intermediate_rep.cluster_id.into_iter().next().ok_or_else(|| "cluster_id missing in GapCluster".to_string())?,
+            name: intermediate_rep.name.into_iter().next().ok_or_else(|| "name missing in GapCluster".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<GapCluster> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<GapCluster>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<GapCluster>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for GapCluster - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<GapCluster> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <GapCluster as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into GapCluster - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// Why software is not checked: `waiting` its turn, `failed` (SBOM or scan), `unsupported` (a type Syft cannot catalogue), `no_database` (no vulnerability DB), `unreachable` (a failing connection). After any cluster agent has reported: `not_reporting` (an enrolled cluster that is `stale` or `disconnected`) and `unmatched` (running image digests that match no image in scope).
 /// Enumeration of values.
 /// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
 /// which helps with FFI.
@@ -7030,6 +7181,10 @@ pub enum GapKind {
     NoDatabase,
     #[serde(rename = "unreachable")]
     Unreachable,
+    #[serde(rename = "not_reporting")]
+    NotReporting,
+    #[serde(rename = "unmatched")]
+    Unmatched,
 }
 
 impl validator::Validate for GapKind
@@ -7047,6 +7202,8 @@ impl std::fmt::Display for GapKind {
             GapKind::Unsupported => write!(f, "unsupported"),
             GapKind::NoDatabase => write!(f, "no_database"),
             GapKind::Unreachable => write!(f, "unreachable"),
+            GapKind::NotReporting => write!(f, "not_reporting"),
+            GapKind::Unmatched => write!(f, "unmatched"),
         }
     }
 }
@@ -7061,6 +7218,8 @@ impl std::str::FromStr for GapKind {
             "unsupported" => std::result::Result::Ok(GapKind::Unsupported),
             "no_database" => std::result::Result::Ok(GapKind::NoDatabase),
             "unreachable" => std::result::Result::Ok(GapKind::Unreachable),
+            "not_reporting" => std::result::Result::Ok(GapKind::NotReporting),
+            "unmatched" => std::result::Result::Ok(GapKind::Unmatched),
             _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
         }
     }
@@ -8416,7 +8575,7 @@ pub struct PostureGap {
           #[validate(nested)]
     pub kind: models::GapKind,
 
-    /// The artifacts in scope with this gap.
+    /// The artifacts in scope with this gap; `not_reporting`: the cluster's running containers (copies); `unmatched`: the distinct running digests that match no image in scope.
     #[serde(rename = "count")]
     pub count: i64,
 
@@ -8425,13 +8584,18 @@ pub struct PostureGap {
     #[serde(skip_serializing_if="Option::is_none")]
     pub source: Option<models::GapSource>,
 
+    #[serde(rename = "cluster")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub cluster: Option<models::GapCluster>,
+
     /// `unsupported` only: up to 3 media types, the most common first.
     #[serde(rename = "media_types")]
           #[validate(custom(function = "check_xss_vec_string"))]
     #[serde(skip_serializing_if="Option::is_none")]
     pub media_types: Option<Vec<String>>,
 
-    /// `unreachable` only: the connection's last failure.
+    /// `unreachable`: the connection's last failure. `not_reporting`: the cluster's last heartbeat, absent before the first.
     #[serde(rename = "since")]
     #[serde(skip_serializing_if="Option::is_none")]
     pub since: Option<jiff::Timestamp>,
@@ -8447,6 +8611,7 @@ impl PostureGap {
  kind,
  count,
  source: None,
+ cluster: None,
  media_types: None,
  since: None,
         }
@@ -8466,6 +8631,8 @@ impl std::fmt::Display for PostureGap {
             Some(self.count.to_string()),
 
             // Skipping source in query parameter serialization
+
+            // Skipping cluster in query parameter serialization
 
 
             self.media_types.as_ref().map(|media_types| {
@@ -8497,6 +8664,7 @@ impl std::str::FromStr for PostureGap {
             pub kind: Vec<models::GapKind>,
             pub count: Vec<i64>,
             pub source: Vec<models::GapSource>,
+            pub cluster: Vec<models::GapCluster>,
             pub media_types: Vec<Vec<String>>,
             pub since: Vec<jiff::Timestamp>,
         }
@@ -8522,6 +8690,8 @@ impl std::str::FromStr for PostureGap {
                     "count" => intermediate_rep.count.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "source" => intermediate_rep.source.push(<models::GapSource as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "cluster" => intermediate_rep.cluster.push(<models::GapCluster as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     "media_types" => return std::result::Result::Err("Parsing a container in this style is not supported in PostureGap".to_string()),
                     #[allow(clippy::redundant_clone)]
                     "since" => intermediate_rep.since.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
@@ -8538,6 +8708,7 @@ impl std::str::FromStr for PostureGap {
             kind: intermediate_rep.kind.into_iter().next().ok_or_else(|| "kind missing in PostureGap".to_string())?,
             count: intermediate_rep.count.into_iter().next().ok_or_else(|| "count missing in PostureGap".to_string())?,
             source: intermediate_rep.source.into_iter().next(),
+            cluster: intermediate_rep.cluster.into_iter().next(),
             media_types: intermediate_rep.media_types.into_iter().next(),
             since: intermediate_rep.since.into_iter().next(),
         })
@@ -9795,6 +9966,11 @@ pub struct RunningLocation {
     #[serde(skip_serializing_if="Option::is_none")]
     pub ended_at: Option<jiff::Timestamp>,
 
+    /// While it has copies in a `stale` or `disconnected` cluster: that cluster's last heartbeat. The copies still count; they read as of this time.
+    #[serde(rename = "as_of")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub as_of: Option<jiff::Timestamp>,
+
 }
 
 
@@ -9812,6 +9988,7 @@ impl RunningLocation {
  first_seen_at,
  last_seen_at,
  ended_at: None,
+ as_of: None,
         }
     }
 }
@@ -9850,6 +10027,8 @@ impl std::fmt::Display for RunningLocation {
 
             // Skipping ended_at in query parameter serialization
 
+            // Skipping as_of in query parameter serialization
+
         ];
 
         write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
@@ -9876,6 +10055,7 @@ impl std::str::FromStr for RunningLocation {
             pub first_seen_at: Vec<jiff::Timestamp>,
             pub last_seen_at: Vec<jiff::Timestamp>,
             pub ended_at: Vec<jiff::Timestamp>,
+            pub as_of: Vec<jiff::Timestamp>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -9911,6 +10091,8 @@ impl std::str::FromStr for RunningLocation {
                     "last_seen_at" => intermediate_rep.last_seen_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "ended_at" => intermediate_rep.ended_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "as_of" => intermediate_rep.as_of.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing RunningLocation".to_string())
                 }
             }
@@ -9930,6 +10112,7 @@ impl std::str::FromStr for RunningLocation {
             first_seen_at: intermediate_rep.first_seen_at.into_iter().next().ok_or_else(|| "first_seen_at missing in RunningLocation".to_string())?,
             last_seen_at: intermediate_rep.last_seen_at.into_iter().next().ok_or_else(|| "last_seen_at missing in RunningLocation".to_string())?,
             ended_at: intermediate_rep.ended_at.into_iter().next(),
+            as_of: intermediate_rep.as_of.into_iter().next(),
         })
     }
 }
@@ -10014,6 +10197,194 @@ impl std::str::FromStr for RunningMatch {
         }
     }
 }
+
+
+/// How complete the running inventory is. `reporting`, `stale` and `disconnected` count the enrolled clusters by connection (pending and revoked ones are not counted). `running`, `matched` and `unmatched` count distinct running image digests (`running` = `matched` + `unmatched`) among the running containers of clusters that are not revoked; `unresolved` counts those running containers without a digest.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct RuntimeCoverage {
+    #[serde(rename = "reporting")]
+    pub reporting: i64,
+
+    #[serde(rename = "stale")]
+    pub stale: i64,
+
+    #[serde(rename = "disconnected")]
+    pub disconnected: i64,
+
+    #[serde(rename = "running")]
+    pub running: i64,
+
+    #[serde(rename = "matched")]
+    pub matched: i64,
+
+    #[serde(rename = "unmatched")]
+    pub unmatched: i64,
+
+    #[serde(rename = "unresolved")]
+    pub unresolved: i64,
+
+}
+
+
+
+impl RuntimeCoverage {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(reporting: i64, stale: i64, disconnected: i64, running: i64, matched: i64, unmatched: i64, unresolved: i64, ) -> RuntimeCoverage {
+        RuntimeCoverage {
+ reporting,
+ stale,
+ disconnected,
+ running,
+ matched,
+ unmatched,
+ unresolved,
+        }
+    }
+}
+
+/// Converts the RuntimeCoverage value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for RuntimeCoverage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("reporting".to_string()),
+            Some(self.reporting.to_string()),
+
+
+            Some("stale".to_string()),
+            Some(self.stale.to_string()),
+
+
+            Some("disconnected".to_string()),
+            Some(self.disconnected.to_string()),
+
+
+            Some("running".to_string()),
+            Some(self.running.to_string()),
+
+
+            Some("matched".to_string()),
+            Some(self.matched.to_string()),
+
+
+            Some("unmatched".to_string()),
+            Some(self.unmatched.to_string()),
+
+
+            Some("unresolved".to_string()),
+            Some(self.unresolved.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a RuntimeCoverage value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for RuntimeCoverage {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub reporting: Vec<i64>,
+            pub stale: Vec<i64>,
+            pub disconnected: Vec<i64>,
+            pub running: Vec<i64>,
+            pub matched: Vec<i64>,
+            pub unmatched: Vec<i64>,
+            pub unresolved: Vec<i64>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing RuntimeCoverage".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "reporting" => intermediate_rep.reporting.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "stale" => intermediate_rep.stale.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "disconnected" => intermediate_rep.disconnected.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "running" => intermediate_rep.running.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "matched" => intermediate_rep.matched.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "unmatched" => intermediate_rep.unmatched.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "unresolved" => intermediate_rep.unresolved.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing RuntimeCoverage".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(RuntimeCoverage {
+            reporting: intermediate_rep.reporting.into_iter().next().ok_or_else(|| "reporting missing in RuntimeCoverage".to_string())?,
+            stale: intermediate_rep.stale.into_iter().next().ok_or_else(|| "stale missing in RuntimeCoverage".to_string())?,
+            disconnected: intermediate_rep.disconnected.into_iter().next().ok_or_else(|| "disconnected missing in RuntimeCoverage".to_string())?,
+            running: intermediate_rep.running.into_iter().next().ok_or_else(|| "running missing in RuntimeCoverage".to_string())?,
+            matched: intermediate_rep.matched.into_iter().next().ok_or_else(|| "matched missing in RuntimeCoverage".to_string())?,
+            unmatched: intermediate_rep.unmatched.into_iter().next().ok_or_else(|| "unmatched missing in RuntimeCoverage".to_string())?,
+            unresolved: intermediate_rep.unresolved.into_iter().next().ok_or_else(|| "unresolved missing in RuntimeCoverage".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<RuntimeCoverage> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<RuntimeCoverage>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<RuntimeCoverage>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for RuntimeCoverage - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<RuntimeCoverage> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <RuntimeCoverage as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into RuntimeCoverage - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
 
 
 /// The session that a sign-in created.

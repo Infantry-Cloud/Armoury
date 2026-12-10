@@ -26,7 +26,8 @@ import Connections from './settings/connections/+page.svelte';
 import { connectionsPageKey } from './settings/connections/connections';
 import { PANELS } from './settings/panels';
 import type { AuthConfig } from './settings/access/config';
-import { artifactsKey, bandConnectionsKey, clock } from '$lib/software/software';
+import { clock } from '$lib/software/deployment';
+import { artifactsKey, bandConnectionsKey } from '$lib/software/software';
 import { FAILING, seed } from './software/software-fixtures';
 
 const config: AuthConfig = {

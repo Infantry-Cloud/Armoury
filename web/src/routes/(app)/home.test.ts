@@ -1,4 +1,4 @@
-// Story 2.9 (FR16, UX-DR12, UX-DR13, UX-DR15, UX-DR29): Home's summary and last check, the Checking band, the Checked gauge and claim,
+// Stories 2.9 and 3.6 (FR16, UX-DR12, UX-DR13, UX-DR15, UX-DR29): Home's summary and last check, the Checking band, the Checked gauge and claim,
 // the gap rows (also on Software), the freshness strip, the empty Home and a failed answer.
 import { readFileSync } from 'node:fs';
 import { QueryClient } from '@tanstack/svelte-query';
@@ -191,6 +191,63 @@ test('the freshness strip lists each source with its age', () => {
 	expect(strip).toBe(
 		'Vulnerability data Grype DB 41 min ago · Packages SBOM index 38 min ago Sources'
 	);
+});
+
+// Story 3.6 (FR16, UX-DR15): the clusters that report, without a heartbeat; amber with the dot and clock while one is quiet.
+test('the freshness strip says how many clusters report', () => {
+	const runtime = { running: 2, matched: 1, unmatched: 1, unresolved: 0 };
+	const reporting = answer(
+		{
+			in_scope: 1,
+			sbomd: 1,
+			scanned: 1,
+			runtime: { reporting: 2, stale: 0, disconnected: 0, ...runtime }
+		},
+		{}
+	);
+	const strip = section(view(reporting), 'data-freshness');
+	expect(text(strip)).toBe(
+		'Vulnerability data Grype DB 41 min ago · Packages SBOM index 38 min ago · 2 clusters reporting agents Sources'
+	);
+	const quiet = structuredClone(reporting);
+	quiet.provenance.coverage.runtime = { reporting: 1, stale: 0, disconnected: 1, ...runtime };
+	const amber = section(view(quiet), 'data-freshness').split('data-stale="true">');
+	expect(amber).toHaveLength(2);
+	expect(text(amber[1].split('<a ')[0])).toBe('1 of 2 clusters reporting agents out of date');
+	expect(amber[1]).toMatch(/^(?:<!--[^>]*-->)?\s*<span class="[^"]*bg-amber-dot/);
+	expect(amber[1]).toMatch(/<svg[^>]*lucide-clock[^>]*>/);
+	// Before any agent reports, the strip is as before.
+	expect(
+		text(section(view(answer({ in_scope: 1, sbomd: 1, scanned: 1 })), 'data-freshness'))
+	).not.toContain('cluster');
+});
+
+test('a quiet cluster and unmatched fingerprints are gap rows that link to Settings → Connections', () => {
+	const body = view(
+		answer(
+			{ in_scope: 1, sbomd: 1, scanned: 1 },
+			{
+				gaps: [
+					{
+						kind: 'not_reporting',
+						count: 4,
+						since: '2026-12-07T10:00:00Z',
+						cluster: { cluster_id: 'c1', name: 'prod-eu-west' }
+					},
+					{ kind: 'unmatched', count: 37 }
+				]
+			}
+		),
+		auditor
+	);
+	const rows = body
+		.split('data-gap-row')
+		.slice(1)
+		.map((row) => text(`<div ${row.split('</a>')[0]}`));
+	expect(rows).toEqual([
+		'Can’t be updated right now 4 prod-eu-west has not reported for 2 h. Its 4 running copies show what we knew then. Anything started or stopped since then is unknown, not absent. Open connection settings',
+		'Running, not matched 37 37 running fingerprints we can’t match to any connected source. Their issues are unknown, not absent. Open connection settings'
+	]);
 });
 
 // Story 3.2 (AC 6, UX-DR29): exactly two setup actions; the agent action names a cluster in place, then shows its one-liner.

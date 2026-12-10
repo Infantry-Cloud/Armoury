@@ -1686,6 +1686,8 @@ components:
       description: >-
         Why software is not checked: `waiting` its turn, `failed` (SBOM or scan), `unsupported` (a type
         Syft cannot catalogue), `no_database` (no vulnerability DB), `unreachable` (a failing connection).
+        After any cluster agent has reported: `not_reporting` (an enrolled cluster that is `stale` or
+        `disconnected`) and `unmatched` (running image digests that match no image in scope).
       type: string
       enum:
         - waiting
@@ -1693,6 +1695,8 @@ components:
         - unsupported
         - no_database
         - unreachable
+        - not_reporting
+        - unmatched
     PostureGap:
       description: A coverage gap; its software is counted but its issues are unknown, not absent.
       type: object
@@ -1703,20 +1707,38 @@ components:
         kind:
           $ref: '#/components/schemas/GapKind'
         count:
-          description: The artifacts in scope with this gap.
+          description: >-
+            The artifacts in scope with this gap; `not_reporting`: the cluster's running containers
+            (copies); `unmatched`: the distinct running digests that match no image in scope.
           type: integer
           format: int64
         source:
           $ref: '#/components/schemas/GapSource'
+        cluster:
+          $ref: '#/components/schemas/GapCluster'
         media_types:
           description: '`unsupported` only: up to 3 media types, the most common first.'
           type: array
           items:
             type: string
         since:
-          description: '`unreachable` only: the connection''s last failure.'
+          description: >-
+            `unreachable`: the connection's last failure. `not_reporting`: the cluster's last
+            heartbeat, absent before the first.
           type: string
           format: date-time
+    GapCluster:
+      description: '`not_reporting` only: the cluster that is not reporting.'
+      type: object
+      required:
+        - cluster_id
+        - name
+      properties:
+        cluster_id:
+          type: string
+          format: uuid
+        name:
+          type: string
     GapSource:
       description: 'The connection with most of the gap''s artifacts (`unreachable`: the failing connection).'
       type: object
@@ -1789,7 +1811,9 @@ components:
           description: '`grype_db` only: true for the DB that new scans use.'
           type: boolean
     Coverage:
-      description: The artifacts in scope by state; `sbomd` counts those with a stored SBOM.
+      description: >-
+        The artifacts in scope by state; `sbomd` counts those with a stored SBOM. `runtime` is present
+        after any cluster agent has reported.
       type: object
       required:
         - in_scope
@@ -1819,6 +1843,46 @@ components:
           type: integer
           format: int64
         waiting:
+          type: integer
+          format: int64
+        runtime:
+          $ref: '#/components/schemas/RuntimeCoverage'
+    RuntimeCoverage:
+      description: >-
+        How complete the running inventory is. `reporting`, `stale` and `disconnected` count the
+        enrolled clusters by connection (pending and revoked ones are not counted). `running`,
+        `matched` and `unmatched` count distinct running image digests (`running` = `matched` +
+        `unmatched`) among the running containers of clusters that are not revoked; `unresolved`
+        counts those running containers without a digest.
+      type: object
+      required:
+        - reporting
+        - stale
+        - disconnected
+        - running
+        - matched
+        - unmatched
+        - unresolved
+      properties:
+        reporting:
+          type: integer
+          format: int64
+        stale:
+          type: integer
+          format: int64
+        disconnected:
+          type: integer
+          format: int64
+        running:
+          type: integer
+          format: int64
+        matched:
+          type: integer
+          format: int64
+        unmatched:
+          type: integer
+          format: int64
+        unresolved:
           type: integer
           format: int64
     FreshnessFeed:
@@ -2214,6 +2278,12 @@ components:
             absent when it never ran.
           type: string
           format: date-time
+        as_of:
+          description: >-
+            With copies in a `stale` or `disconnected` cluster: the earliest last heartbeat among those
+            clusters. Its copies still count; they read as of this time.
+          type: string
+          format: date-time
     DeploymentCounts:
       description: The software in scope by whether it runs in a connected cluster.
       type: object
@@ -2281,6 +2351,12 @@ components:
           type: string
           format: date-time
         ended_at:
+          type: string
+          format: date-time
+        as_of:
+          description: >-
+            While it has copies in a `stale` or `disconnected` cluster: that cluster's last heartbeat.
+            The copies still count; they read as of this time.
           type: string
           format: date-time
     ArtifactPackageCounts:

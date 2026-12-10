@@ -3,7 +3,7 @@
 use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 use uuid::Uuid;
 
-use super::{Error, trend};
+use super::{Error, runtime, trend};
 
 /// In scope: present (`removed_at` NULL) under a connection (DW-92); one state each, first match wins.
 pub(crate) const SCOPE: &str = "WITH scope AS (SELECT a.id, a.connection_id, a.media_type, \
@@ -76,6 +76,8 @@ pub struct Facts {
     pub current_db_at_us: Option<i64>,
     pub estimate_seconds: Option<f64>,
     pub trend: Vec<trend::Point>,
+    /// Absent before any cluster agent has reported.
+    pub runtime: Option<runtime::Facts>,
 }
 
 /// Reads the facts in one repeatable-read, read-only transaction, so the parts agree.
@@ -112,6 +114,7 @@ pub async fn read(pool: &PgPool, current_db: Option<&str>) -> Result<Facts, Erro
         .await?
         .flatten(),
         trend: trend::read(&mut transaction, None).await?,
+        runtime: runtime::read(&mut transaction).await?,
     };
     transaction.commit().await?;
     Ok(facts)

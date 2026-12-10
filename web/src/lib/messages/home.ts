@@ -74,6 +74,13 @@ export const home = {
 	cantBeUpdated: 'Can’t be updated right now',
 	knewWhenReached: (host: string): string =>
 		`They show what we knew when we last reached ${host}. Anything added since then is unknown, not absent.`,
+	/** Story 3.6: a cluster that is not reporting, and running fingerprints that match no source. */
+	gapNotReporting: (cluster: string, quiet: string, copies: number): string =>
+		`${cluster} has not reported for ${quiet}. Its ${plural(copies, 'running copy shows', 'running copies show')} what we knew then. Anything started or stopped since then is unknown, not absent.`,
+	gapNotReportedYet: (cluster: string): string => `${cluster}’s agent has not reported yet.`,
+	runningNotMatched: 'Running, not matched',
+	gapUnmatched: (count: number): string =>
+		`${plural(count, 'running fingerprint', 'running fingerprints')} we can’t match to any connected source.`,
 	seeInSoftware: 'See them in Software',
 	openConnections: 'Open connection settings',
 	openSources: 'Open Sources',
@@ -84,6 +91,12 @@ export const home = {
 	packagesTerm: 'SBOM index',
 	notHereYet: 'not here yet',
 	notReadYet: 'not read yet',
+	/** "2 clusters reporting", or "1 of 2 clusters reporting" while any is not. */
+	clustersReporting: (reporting: number, total: number): string =>
+		reporting === total
+			? `${plural(total, 'cluster', 'clusters')} reporting`
+			: `${number(reporting)} of ${plural(total, 'cluster', 'clusters')} reporting`,
+	agentsTerm: 'agents',
 	stale: 'out of date',
 	claimSame: (count: number, syft: string, grype: string): string =>
 		`All ${pieces(count)} checked the same way — Syft ${syft} · Grype ${grype}`,

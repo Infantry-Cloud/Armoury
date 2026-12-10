@@ -47,9 +47,26 @@ async fn a_running_digest_links_its_artifacts_and_their_locations(
         list["deployment"],
         json!({ "deployed": 2, "not_deployed": 1 })
     );
-    let deployed = json!({ "copies": 4, "clusters": 2, "cluster": "dev" });
+    let deployed = json!({ "copies": 4, "clusters": 2, "cluster": "dev", "as_of": null });
+    // DEV's copy reads as of its last heartbeat (Story 3.6).
+    let now = Timestamp::now();
+    let quiet = SignedDuration::from_hours(2);
+    let without_as_of = |deployment: &serde_json::Value| -> TestResult<serde_json::Value> {
+        let mut deployment = deployment.clone();
+        assert_ago(
+            now,
+            &deployment["as_of"].take(),
+            quiet,
+            "as of DEV's heartbeat",
+        )?;
+        Ok(deployment)
+    };
     for at in [0, 1] {
-        assert_eq!(list["items"][at]["deployment"], deployed, "{at}");
+        assert_eq!(
+            without_as_of(&list["items"][at]["deployment"])?,
+            deployed,
+            "{at}"
+        );
     }
     assert_eq!(list["items"][2]["name"], "app-03");
     assert_eq!(
@@ -58,7 +75,7 @@ async fn a_running_digest_links_its_artifacts_and_their_locations(
     );
 
     let one = detail(&server, 1, &auditor)?;
-    assert_eq!(one["deployment"], deployed);
+    assert_eq!(without_as_of(&one["deployment"])?, deployed);
     assert_eq!(
         paths(&one),
         [
@@ -67,8 +84,9 @@ async fn a_running_digest_links_its_artifacts_and_their_locations(
             "prod-eu-west/old/legacy 0 ended"
         ]
     );
-    let now = Timestamp::now();
+    assert_ago(now, &one["locations"][0]["as_of"], quiet, "DEV's location")?;
     let running = &one["locations"][1];
+    assert!(running.get("as_of").is_none(), "{running}");
     assert_eq!(running["cluster_id"], PROD);
     assert_eq!(running["workload_kind"], "Deployment");
     let (month, zero) = (SignedDuration::from_secs(30 * DAY), SignedDuration::ZERO);

@@ -57,6 +57,7 @@ export const software = {
 	locationPath: (cluster: string, namespace: string, workload: string): string =>
 		`${cluster}/${namespace}/${workload}`,
 	locationCopies: (copies: number): string => `· ${plural(copies, 'copy', 'copies')}`,
+	locationAsOf: (time: string): string => `· as of ${time}`,
 	addSoftware: 'Add software',
 	issues: (count: number): string => (count === 0 ? 'No issues' : plural(count, 'issue', 'issues')),
 	noPackages: 'No packages found',

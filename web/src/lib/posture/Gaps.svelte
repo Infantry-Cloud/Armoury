@@ -21,7 +21,7 @@
 	};
 </script>
 
-{#each posture.gaps as gap, index (`${gap.kind}-${gap.source?.connection_id ?? index}`)}
+{#each posture.gaps as gap, index (`${gap.kind}-${gap.source?.connection_id ?? gap.cluster?.cluster_id ?? index}`)}
 	<GapRow
 		heading={gapHeading(gap)}
 		count={gap.count}

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="NFR1 minute 29: deploy to a fresh armoury-perf-* namespace with a seeded registry, time the customer steps until Home and Software visibly check, append the row to perf/minute-29/record.md; a miss fails (not part of check, ci or e2e)"
+#MISE description="NFR1 minute 29: deploy to a fresh armoury-perf-* namespace with a seeded registry and workload, time the customer steps until Home and Software visibly check and show the agent's runtime coverage, append the row to perf/minute-29/record.md; a miss fails (not part of check, ci or e2e)"
 set -euo pipefail
 : "${ARMOURY_OKTETO_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
 : "${ARMOURY_KUBE_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
@@ -63,8 +63,12 @@ cleanup() {
   trap - EXIT
   # A second Ctrl-C must not kill `okteto namespace delete` and leave the namespace behind.
   trap '' INT TERM
+  # The loop and its port-forward together, so neither restarts nor outlives the other.
   # wait: bash would otherwise report the killed job ("Terminated").
-  if [ -n "$forward_pid" ]; then kill "$forward_pid" 2>/dev/null && wait "$forward_pid" 2>/dev/null || true; fi
+  if [ -n "$forward_pid" ]; then
+    # shellcheck disable=SC2046 # one PID per word
+    kill "$forward_pid" $(pgrep -P "$forward_pid" 2>/dev/null) 2>/dev/null && wait "$forward_pid" 2>/dev/null || true
+  fi
   if [ -n "$interrupted" ] || [ "$status" -eq 130 ]; then
     status="${interrupted:-130}"
   elif [ -z "$result" ]; then
@@ -95,7 +99,7 @@ trap cleanup EXIT
 trap 'interrupted=130; exit 130' INT
 trap 'interrupted=143; exit 143' TERM
 
-# prepare (not counted, D2): the namespace, the seeded registry, the image build and the browser.
+# prepare (not counted, D2): the namespace, the seeded registry and workload, the image build and the browser.
 cd "$root"
 current=prepare
 began="$(now_ms)"
@@ -110,6 +114,10 @@ okteto build "${okteto_flags[@]}" --namespace "$namespace"
 if ! kubectl wait pod/seed-registry "${kube[@]}" --for=condition=Ready --timeout=20m; then
   kubectl logs pod/seed-registry -c seed "${kube[@]}" >&2 || true
   echo "perf:minute-29: the seeded registry did not turn Ready" >&2
+  exit 1
+fi
+if ! kubectl wait deployment/seed-workload "${kube[@]}" --for=condition=Available --timeout=10m; then
+  echo "perf:minute-29: the seeded workload did not turn Available" >&2
   exit 1
 fi
 ended="$(now_ms)"
@@ -127,16 +135,30 @@ installed="$(now_ms)"
 steps+=("install $((installed - start_ms))")
 last_end="$installed"
 
-# ready and the customer steps run in the spec, through a port-forward on this machine's clock.
+# ready and the customer steps run in the spec, through a port-forward on this machine's clock; its
+# agent step runs `okteto deploy` with the token (ARMOURY_OKTETO_CONTEXT and ARMOURY_NAMESPACE).
 current=ready
-kubectl port-forward svc/armoury-control-plane "${kube[@]}" --address 127.0.0.1 :8080 >"$work/forward.log" 2>&1 &
+forwarded='s/^Forwarding from 127\.0\.0\.1:\([0-9][0-9]*\) -> [0-9][0-9]*$/\1/p'
+# The agent step's `okteto deploy` restarts the control plane (its release revision), which ends a
+# port-forward; the loop forwards again on the port it first bound, so the spec's base URL holds.
+(
+  bind=:8080
+  while :; do
+    kubectl port-forward svc/armoury-control-plane "${kube[@]}" --address 127.0.0.1 "$bind" || true
+    bound="$(sed -n "$forwarded" "$work/forward.log" | head -n 1)"
+    # Never forwarded: end, so the start fails as before.
+    [ -n "$bound" ] || exit 1
+    bind="$bound:8080"
+    sleep 1
+  done
+) >"$work/forward.log" 2>&1 &
 forward_pid=$!
 port=""
 for _ in $(seq 1 600); do
   # Check liveness before reading, so a port-forward that printed and exited is still read.
   alive=""
   if kill -0 "$forward_pid" 2>/dev/null; then alive=1; fi
-  port="$(sed -n 's/^Forwarding from 127\.0\.0\.1:\([0-9][0-9]*\) -> [0-9][0-9]*$/\1/p' "$work/forward.log" | head -n 1)"
+  port="$(sed -n "$forwarded" "$work/forward.log" | head -n 1)"
   if [ -n "$port" ] || [ -z "$alive" ]; then break; fi
   sleep 0.1
 done

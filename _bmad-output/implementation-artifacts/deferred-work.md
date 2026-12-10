@@ -1281,6 +1281,8 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 3.5, Build review (2026-12-10)
 - Severity: medium (unverified)
 - Detail: `inventory/software/deployment.rs` `runtime` groups every `agentgw.containers` row with a digest, ended rows included. `store::page` runs it twice per list request (the counts and the page), and `store::detail` selects from the same `listed` CTE, so one detail read groups them too. The `ponytail:` named the scale anchor as its trigger, but `perf/scale-anchor/driver.mjs` seeds no cluster, heartbeat or running row, so `runtime` stays empty there and the list p95 cannot show the cost. Also, `containers_digest` (migration `0022`) indexes ended rows, unlike the open-row indexes that DW-126 describes. Settle: measure `listArtifacts` and `getArtifact` p95 with a reporting cluster and a fleet-sized set of open and ended rows (seed them in the anchor or in the Story 3.6 run); if the p95 misses, compute the counts and the page in one statement, restrict the detail to its digest, or store a per-digest summary.
+- Measured (Story 3.6 Build, 2026-12-10, T7): on the `mise run dev` deployment (a debug build under `cargo watch`, 473 artifacts in scope, 76 images), as the owner login: 10 enrolled clusters (8 reporting, 1 stale, 1 disconnected), 5,000 open and 50,000 ended rows over the 76 image digests (all matched), 34 unmatched digests and 250 unresolved open rows; p95 of 50 sequential requests each, then the seeded rows deleted. Before → after: `GET /api/v1/artifacts` 163 → 537 ms (median 139 → 474), `GET /api/v1/artifacts/{id}` (a deployed image) 162 → 513 ms (median 128 → 465), `GET /api/v1/posture` 825 → 975 ms (median 399 → 516). `EXPLAIN ANALYZE`: one `runtime` CTE 69 ms (the list runs it twice), the posture's runtime read 96 ms. All below the NFR3 p95 of 1 s on a debug build; the posture p95 is near it, mostly from its other parts (825 ms before any running row). For the close: resolve, or move to `perf/scale-anchor/` with these numbers for a release-build run.
+- Also (Story 3.6, Build review, 2026-12-10): the T7 seed (10 clusters, 55,000 rows by the owner login) and the timing loop were run by hand and not committed, so a release-build run in `perf/scale-anchor/` has no script to start from; the driver still seeds no cluster, heartbeat or running row. Settle with the move: commit the seed and timing as part of `perf/scale-anchor/`.
 
 ## DW-135: AC 2's unmatched count for coverage reporting is Story 3.6's posture work
 
@@ -1289,6 +1291,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 3.5, Build review (2026-12-10)
 - Severity: medium
 - Detail: Story 3.5 AC 2 says an unmatched running digest is recorded "and counted for coverage reporting". Story 3.5 records each running row's match (`RunningContainer.match`, by the one rule `inventory::running_match`), and its frozen Never excludes posture coverage counts (Story 3.6). No query or API field counts unmatched or unresolved rows yet. Settle in Story 3.6: count them with `running_match` (open rows of clusters that are not revoked) into `provenance.coverage` and the gap row, with a served test.
+- Build (Story 3.6, 2026-12-10): `posture/runtime.rs` counts them with `running_match` over the copies into `provenance.coverage.runtime` (`unmatched`, `unresolved`), the `unmatched` gap row and the caveats; served test `posture_runtime.rs::a_quiet_cluster_and_unmatched_digests_are_gaps_with_caveats`. Ready to resolve at the close.
 
 ## DW-136: `check:workflows` fails on a host with a stray `shellcheck` shim
 
@@ -1297,3 +1300,19 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 3.5, Build (2026-12-10)
 - Severity: medium
 - Detail: `actionlint` runs `shellcheck` when one is on `PATH`. On this workstation `~/.local/share/mise/shims/shellcheck` exists (a global install of `shellcheck` 0.12.0, outside this repository) but no version is set for this project, so the shim exits 1 and `mise run check` fails at `workflows` ("No version is set for shim: shellcheck"). `mise.toml` pins `actionlint` but not `shellcheck`, so the gate's result depends on what else is installed on the host. With `MISE_SHELLCHECK_VERSION=0.12.0` the step runs `shellcheck` and passes. Settle: pin `shellcheck` in `mise.toml` (then CI runs it too), or run `actionlint` with `-shellcheck=` so it never uses an unpinned tool.
+
+## DW-137: "As of 14:02" names no day, so data that is days old reads as today
+
+- Status: open
+- Owner: `web/src/lib/software/deployment.ts` (`clock`; the next change of the "as of" words, with UX)
+- Source: Story 3.6, Build review (2026-12-10)
+- Severity: low
+- Detail: `clock()` formats only the hour and minute. Story 2.11 uses it for the line 2 of an unreachable connection's software ("As of 14:02 · registry"), and Story 3.6 for the copies of a stale or disconnected cluster ("As of 14:02 · prod-eu-west · 4 copies", Where it runs "· as of 14:02"). A cluster or connection that has been quiet for more than a day still reads "As of 14:02", which looks like today. Home's gap rows give the age in words ("has not reported for 2 days"), so the age is on screen, but not on the row. Settle: add the day when the time is not today in the reader's time zone (for example "As of 3 Dec, 14:02"), with a unit test, and confirm the words with UX (EXPERIENCE writes "as of 14:02").
+
+## DW-138: The minute-29 port-forward loop has no test, and its cleanup can leave one `kubectl`
+
+- Status: open
+- Owner: `mise-tasks/perf/minute-29` (the next change of the perf task)
+- Source: Story 3.6, Build review (2026-12-10)
+- Severity: low
+- Detail: Story 3.6 runs `kubectl port-forward` in a loop that binds again on the first port, because the `agent` step's `okteto deploy` restarts the control plane. `minute-29.test.mjs` has a `kubectl` shim that prints one forward and exits, and no case checks that a second forward reuses the first port (removing `bind="$bound:8080"` fails no test). In `cleanup`, `pgrep -P` runs before `kill`, so a `kubectl` that the loop starts between them can outlive the task. The committed pass row (2026-12-10T14:20Z) exercised the loop. Settle: run the loop in its own process group and kill the group (or trap TERM in the subshell), and add a shim mode that exits once and asserts the port of the second forward.

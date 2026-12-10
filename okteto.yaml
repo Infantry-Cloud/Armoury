@@ -17,7 +17,8 @@ build:
 # Runs remotely in the digest-pinned pipeline-runner image, which provides `helm4`.
 # The OKTETO_BUILD_<NAME>_IMAGE values are `<registry>/<namespace>/<name>@sha256:<digest>`.
 # The agent dials the in-cluster agent port and reads its own namespace only: an Okteto namespace
-# cannot create a ClusterRole (Story 3.2). Default values otherwise (no --wait: the migration hook
+# cannot create a ClusterRole (Story 3.2). `perf:minute-29` passes ARMOURY_AGENT_TOKEN (`okteto deploy
+# --var`) to enrol it; empty, the agent waits for a token as before (Story 3.6). Default values otherwise (no --wait: the migration hook
 # runs while the storage starts). `ci:e2e`
 # sets ARMOURY_AIR_GAPPED and ARMOURY_EXTRA_EGRESS (`okteto deploy --var`) for the air-gap run.
 # NOTE: the dev vCluster syncer rewrites `.spec.type` of the LoadBalancer agent Service, so Helm's
@@ -34,6 +35,7 @@ deploy:
         --set agent.image.ref="${OKTETO_BUILD_AGENT_IMAGE}"
         --set agent.controlPlane.address="armoury-agent-port.${OKTETO_NAMESPACE}.svc:8443"
         --set agent.watch.scope=namespace
+        --set agent.enrollment.token="${ARMOURY_AGENT_TOKEN:-}"
         --set airGapped="${ARMOURY_AIR_GAPPED:-false}"
         --set-json networkPolicy.extraEgress="${ARMOURY_EXTRA_EGRESS:-[]}"
 
