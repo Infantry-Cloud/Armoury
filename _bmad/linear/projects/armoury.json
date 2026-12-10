@@ -3002,14 +3002,14 @@
       "parent_key": "epic:4",
       "after": [],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "5abe0970-92dc-4460-86e7-9e182d1d2026",
         "identifier": "INF-50",
         "url": "https://linear.app/infantry-cloud/issue/INF-50"
       },
-      "evidence": null,
+      "evidence": "CI run 48643152216 attempt 2, ci-gate success on 54acae42ca9f7d4a857c0a411ae3c18c1b4f4274",
       "milestone_key": "epic:4",
       "notes": [
         {
@@ -3025,6 +3025,12 @@
           "remote": {
             "id": "57267896-eb8b-4bed-b065-9320615e8058"
           }
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:4:4.1:done:54acae42ca9f",
+          "kind": "comment",
+          "publication": "published",
+          "id": "ecbd4067-18c4-4e46-aa79-38997da20118"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",

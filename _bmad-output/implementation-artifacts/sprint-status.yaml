@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-06-2026 00:18
-last_updated: 12-10-2026 20:29
+last_updated: 12-11-2026 10:20
 project: Armoury
 project_key: NOKEY
 tracking_system: file-system
@@ -73,7 +73,7 @@ development_status:
   epic-3-retrospective: optional
 
   epic-4: in-progress
-  4-1-scheduled-vulnerability-database-updates-with-versioned-hist: review
+  4-1-scheduled-vulnerability-database-updates-with-versioned-hist: done
   4-2-feed-delta-re-evaluation-of-stored-sboms: backlog
   4-3-kev-and-epss-enrichment-with-source-attribution: backlog
   4-4-osv-and-cna-record-enrichment: backlog
