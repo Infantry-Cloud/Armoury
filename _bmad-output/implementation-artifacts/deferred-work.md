@@ -1110,12 +1110,13 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-118: A lost enrolment answer spends the token, and the agent port does not drain at shutdown
 
-- Status: open
+- Status: resolved
 - Owner: Story 3.3 (reconnect rules)
 - Source: Story 3.1, Build review (2026-12-08); Story 3.1, code review (2026-12-09)
 - Severity: medium
 - Detail: `Gateway::enrol` (`control-plane/src/agentgw/enrol.rs`) commits the token use, the new generation and the certificate before it answers. When the answer does not reach the agent (a control-plane rollout, a reset, the agent's 30 s timeout), the agent tries again with a new key, gets `TOKEN_USED` and stops (`agent/src/identity/mod.rs` `enrol_until_done`); on an enrolment again, the earlier certificate is already refused. An admin then issues a new token. The REST server drains its connections at shutdown (`main.rs`), but the agent port is a bare `tokio::spawn` (`AgentPort::serve`). Options: drain the agent port on the shutdown signal; let the same token and the same CSR public key repeat for a short window; or show the lost answer in the agent's log. Settle with Story 3.3, which owns how the agent reconnects. Code review (2026-12-09), Blind Hunter and Edge Case Hunter: the agent also makes a new key for each try (`enrol_until_done`), so a repeat window for the same public key needs one key for all tries of a run; and the 30 s request deadline of the agent port (added at that review) can also end an enrolment after its commit.
 - Progress (Story 3.3 Build, 2026-12-09): both parts are handled as the plan says. `main.rs` gives one shutdown signal to both servers; at SIGTERM `AgentPort::serve` (`control-plane/src/agentgw/listener/mod.rs`) stops accepting, ends each report stream with `UNAVAILABLE`, lets enrol and renew requests finish (graceful HTTP shutdown), and returns within 10 s; `main.rs` awaits it. `enrol_until_done` (`agent/src/identity/mod.rs`) logs a likely lost enrolment answer when `TOKEN_USED` follows a failed try of the same run (unit test `token_used_after_a_failed_try_names_a_lost_answer`). Served test: `agent_reconnects::sigterm_ends_report_streams_as_unavailable`. No repeat window for the token (plan). The close stage sets `resolved`.
+- Resolution (Story 3.3 close, 2026-12-10): both parts are settled. At SIGTERM the agent port stops accepting, ends each report stream with `UNAVAILABLE`, lets enrol and renew requests finish and returns within 10 s, and `main.rs` awaits it; the agent logs a likely lost enrolment answer. No repeat window for the token (plan). Served tests `agent_reconnects::sigterm_ends_report_streams_as_unavailable` and `agent_port_limits::sigterm_closes_an_unfinished_request_at_the_drain_limit` and unit test `token_used_after_a_failed_try_names_a_lost_answer` pass; CI run 48436642699 on `3d89d5876563` is green (`cluster` 170 of 170).
 
 ## DW-119: `enumeration::a_stopped_enumeration_resumes_at_its_cursor` failed once under load
 
@@ -1128,11 +1129,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-120: A leaked agent key of the current generation renews without end
 
 - Status: open
-- Owner: Story 3.3 (it owns the agent's connection and identity life after enrolment)
+- Owner: `_bmad-output/planning-artifacts/architecture.md` "Agent enrollment" point 12, through Correct Course (Daniel decides); was Story 3.3
 - Source: Story 3.1, code review (2026-12-09)
 - Severity: medium
 - Detail: `Gateway::renew` (`control-plane/src/agentgw/enrol.rs`) admits any valid certificate of the current generation and issues a new full-lifetime certificate; the old one stays valid (frozen I/O matrix, "Renew"). A thief with a copy of the key and certificate can renew again and again, so the accepted limit "a stolen agent key works until its certificate expires" holds only until the first renewal; only a revocation or a new enrolment stops it, and nothing shows that two agents renew. Options: store the serial (or SHA-256) of the latest certificate per cluster and refuse a renewal from an older one; record two renewals from one certificate as a ledger warning; or limit how long the old certificate renews. Each one changes the frozen design, so it goes through the story plan (or Correct Course for `architecture.md` point 8).
 - Progress (Story 3.3 Build, 2026-12-09): not settled, as the plan says: every fix changes the frozen identity design (architecture "Agent enrollment" point 12). The close moves it to Correct Course (owner `_bmad-output/planning-artifacts/architecture.md`, Daniel decides).
+- Owner change (Story 3.3 close, 2026-12-10): not settled. Each fix (refuse a renewal from an older certificate, a ledger warning for two renewals from one certificate, or a shorter renewal window for the old certificate) changes the frozen identity design, so it moves to Correct Course on the architecture, and Daniel decides. Severity stays medium.
 
 ## DW-121: The agent's Role creates any Secret, so the agent can read a service-account token
 
@@ -1146,7 +1148,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-122: The agent port's timeouts have no test
 
-- Status: open
+- Status: resolved
 - Owner: Story 3.3 (connection rules of the agent port)
 - Source: Story 3.1, code review (2026-12-09)
 - Severity: medium (low before the Story 3.2 Build review added the stream limits)
@@ -1157,11 +1159,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Also (Story 3.2 Build after the test review, 2026-12-09): a valid 5 MiB snapshot of 1,300 pods took about 30 s to store in the served tests (the cause was not measured; the test database is reached through `kubectl port-forward`). `running::apply` binds the same row arrays twice (the UPDATE, then the INSERT), so a 16 MiB snapshot sends about 32 MB to Postgres in one transaction. In the same runs, `a_heartbeat_records_its_time` timed out one time on a GET. The test now sends one pod UID 1,300 times (one row). For the reconciliation rate bound of Story 3.3: one statement (or a temporary table) halves the bound data.
 - Progress (Story 3.3 Build, 2026-12-09): the port accepts at most 256 connections and 8 HTTP/2 streams per connection; every connection, with or without a certificate, must send its first request within 30 s (a timer before the auto builder reads the version); the newest report stream of a cluster serves and an older one ends with `ABORTED`; snapshots store 2 at a time. Served tests in `control-plane/tests/agent_port_limits.rs`: the handshake limit, no request (with and without a certificate), a trickled enrolment (408), a silent report stream (90 s) and the newer stream; the agent's backoff reset has `a_healthy_stream_resets_the_backoff`. The one-statement `apply` (bound data twice) stays a note: the snapshot bound now caps how many such transactions run. The close stage sets `resolved`.
 - Also (Story 3.3 Build review, 2026-12-09): the 8-stream limit has a served test (`agent_port_limits.rs::a_report_connection_allows_8_concurrent_streams`, the server's SETTINGS frame), the snapshot bound has one (`agent_snapshot_bound.rs`), and the newest-stream check runs again under the cluster row lock. The connection cap's test and a separate budget for peers without a certificate move to DW-130 (Story 3.4).
+- Resolution (Story 3.3 close, 2026-12-10): every limit of the port now has a served test in `control-plane/tests/agent_port_limits.rs` (the handshake limit, no first request with and without a certificate, a trickled enrolment, a silent report stream, the newer stream of a cluster, 8 streams per connection, the drain limit) and `agent_snapshot_bound.rs` (2 snapshots at a time); the agent's backoff reset and jitter have unit tests. CI run 48436642699 on `3d89d5876563` is green (`cluster` 170 of 170). The connection cap's test and a separate budget for peers without a certificate stay open in DW-130 (Story 3.4). The one-statement `apply` (or a temporary table) stays a performance note: the 2-slot bound keeps snapshots from holding the shared pool.
 
 ## DW-123: No automated check runs the agent's own client against the real agent port
 
 - Status: open
-- Owner: Story 3.3 (it owns the agent's connection and identity life after enrolment); was Story 3.2
+- Owner: Story 3.4 (it changes the agent's client for the proxy and the CA bundle); was Story 3.3, earlier Story 3.2
 - Source: Story 3.1, code review (2026-12-09)
 - Severity: medium
 - Detail: The served tests use their own client (`control-plane/tests/blackbox/agent_port.rs`); the agent's unit tests cover its verifier, start decision, answers and Secret data, but not `client::enrol`/`client::renew`/`post` (mTLS setup, the PKCS #8 key, the `WrongServer` mapping of a TLS failure) or `Settings::from_env`. `chart-agent.test.mjs` checks the chart's variable names as literals, not against `agent/src/identity/settings.rs`. The paths, token prefix and server name now come from `agent_proto::port` in both binaries (review patch), so they cannot drift apart. Proof that the real agent enrols and renews is the manual dev check of 2026-12-08. Settle: install the agent in the e2e namespace with `agent.controlPlane.address` and a fresh token and assert `GET /api/v1/clusters` shows `enrolled`; then renew with a short certificate lifetime.
@@ -1171,6 +1174,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 3.2 TEA test review, second run, 2026-12-09): `web/e2e/agent.spec.ts` passed (7.3 s) in `mise run ci:e2e` on the workstation (namespace `armoury-ci-20261209201058-1080-24159`, 56 of 56 e2e tests): its first run in any environment, so the enrol half now has an automated check that ran. Four mutations of the renewal path in `agent/src/report/mod.rs` each fail `renewal_tests.rs`. The close stage still needs the green `ci:e2e` of CI. Still open: the agent's real `client::renew` against the real agent port.
 - Owner change (Story 3.2 close, 2026-12-09): the enrol half is settled. `web/e2e/agent.spec.ts` passed (12.3 s) in the `e2e` job of CI run 48404356771 on `b80d799e3aac` (56 of 56), and `ci-gate` is green. The renewal half stays open at medium: no automated check runs the agent's real `client::renew` against the real agent port with a short certificate lifetime. It moves to Story 3.3, which owns the agent's identity life after enrolment and DW-118 (renewal from an older certificate).
 - Progress (Story 3.3 Build, 2026-12-09): the renewal half is not in the Story 3.3 ACs; the close moves it to Story 3.4, which changes the agent's client for the proxy and the CA bundle.
+- Owner change (Story 3.3 close, 2026-12-10): the renewal half is not in the Story 3.3 ACs, and no check of this story runs the agent's real `client::renew` against the real agent port with a short certificate lifetime. It moves to Story 3.4, which changes the same client. Severity stays medium.
 
 ## DW-124: VAL-7 timed out in the `cluster` job of CI run 48286826083 (the Story 3.1 push)
 
