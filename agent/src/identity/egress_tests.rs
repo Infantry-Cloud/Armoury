@@ -169,14 +169,14 @@ async fn renew_at_operator_port(
 
 #[tokio::test]
 async fn renewal_trusts_the_operator_chain_only_with_the_bundle() -> TestResult {
-    let trusted = renew_at_operator_port(true, self_signed()?, None).await?;
+    let with_bundle = renew_at_operator_port(true, self_signed()?, None).await?;
     assert!(
-        matches!(trusted, Some(Err(Error::Status(403)))),
-        "with the bundle the request reaches the port: {trusted:?}"
+        matches!(with_bundle, Some(Err(Error::Status(403)))),
+        "with the bundle the request reaches the port: {with_bundle:?}"
     );
-    let refused = renew_at_operator_port(false, self_signed()?, None).await?;
+    let without_bundle = renew_at_operator_port(false, self_signed()?, None).await?;
     assert!(
-        refused.is_none(),
+        without_bundle.is_none(),
         "the stored CA alone refuses the operator chain"
     );
     Ok(())
