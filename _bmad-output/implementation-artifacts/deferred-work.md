@@ -782,7 +782,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-86: One SBOM run holds the whole SBOM in memory, per connection
 
 - Status: open
-- Owner: Story 4.1 (the Grype DB download, staging and its storage)
+- Owner: Story 4.6 (the feeds storage that an air-gapped import must keep across a restart)
 - Source: Story 2.3, Build (2026-12-05)
 - Severity: low
 - Detail: `tools::run` reads Syft's whole stdout into memory, and the worker parses it and uploads it in one PUT, so each worker holds up to about twice the SBOM size besides Syft itself (default limit 2 workers, `2Gi`). An image digest under two connections gets two Syft runs (spec decision, `ponytail:`); reusing a `done` SBOM of the same digest is the upgrade path. Each job also opens its own registry session (an ECR or Google token exchange per artifact). Measure memory and provider call rates at the scale anchor.
@@ -793,6 +793,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 2.13 Build, 2026-12-08): during the full run (`perf/scale-anchor/record.md` row 2026-12-08T11:10Z) the control plane had 0 restarts and 0 OOM kills; `kubectl top` read 1,993m CPU (the 2-CPU limit) and 373 Mi working set at 37 min. Memory is not the limit at default values; CPU is (DW-111).
 - Progress (Story 2.13 close, 2026-12-08): the memory part is settled at default values. Owner moved from Story 2.13 to Story 4.1, because the open part (the scratch use of the largest images, the peak of a Grype DB download, `ephemeral-storage` requests or a volume claim) belongs with the DB download and staging that Story 4.1 changes.
 - Progress (Story 4.1, Build, 2026-12-10): the control plane now downloads the Grype DB archive itself (208 MB) on a schedule, checks its SHA-256 and imports it; the `feeds` emptyDir keeps the current and previous versions, so `control-plane.feeds.sizeLimit` is `14Gi` (7 GB for two versions plus a 3.7 GB staging import). A Pod restart still empties it. The volume claim part moves to Story 4.6 at the 4.1 close: an air-gapped import must survive a restart.
+- Progress (Story 4.1 close, 2026-12-10): owner moved from Story 4.1 to Story 4.6. Story 4.1 settled the download, staging and the two-version size (`14Gi`); the open part (a volume claim or `ephemeral-storage` requests, the scratch use of the largest images, the peak of an import beside two Syft runs) belongs with the bundle import, whose DB must survive a Pod restart. Severity stays low.
 
 ## DW-87: Signatures and attestations are enumerated as images and fail their SBOM for ever
 
@@ -1348,8 +1349,9 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-142: The AGENTS.md layout still describes the Story 2.4 Grype DB fetch
 
-- Status: open
+- Status: resolved
 - Owner: `AGENTS.md` (the next change that edits it, or the Story 4.1 close)
 - Source: Story 4.1, Build review (2026-12-10)
 - Severity: low
 - Detail: `AGENTS.md` line 30 (`src/feeds/`) says the DB is "fetched at a connected start". Since Story 4.1 the feeds capability reads the listing and updates on a schedule (`listing.rs`, `update.rs`, `schedule.rs`), checks the archive SHA-256 and keeps the current and previous versions. The Build review defers edits to agent-context files.
+- Resolution (Story 4.1 close, 2026-12-10): the `src/feeds/` row of the `AGENTS.md` layout now names `listing.rs`, `update.rs` and `schedule.rs`: the scheduled listing (connected mode), the archive SHA-256, `grype db import`, activation by rename, the current and previous versions and the reported failure.

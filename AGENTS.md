@@ -27,8 +27,10 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
                            software/: `/api/v1/artifacts` list, detail, packages and audit trail, Check
                            again and the connection retry (Story 2.11); deployment.rs: the digest match of
                            running rows, Deployed first, copies and locations at query time (Story 3.5)
-  src/feeds/               the Grype DB: fetched at a connected start into `<feeds-dir>/grype/<version>/`,
-                           recorded once per version; the current DB (Story 2.4)
+  src/feeds/               the Grype DB in `<feeds-dir>/grype/<version>/`, recorded once per version; the
+                           current DB (Story 2.4); listing.rs, update.rs, schedule.rs: the listing on a
+                           schedule (connected mode), the archive SHA-256, `grype db import`, activation by
+                           rename, the current and previous versions kept, a failure reported (Story 4.1)
   src/scan/                the scan job: Grype's one fixed call on a stored SBOM, typed findings with
                            their aliases, `scan.completed` (Story 2.4)
   src/posture/             `GET /api/v1/posture`, read-only: fleet counts by state, coverage gaps,
