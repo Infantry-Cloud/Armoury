@@ -3002,7 +3002,7 @@
       "parent_key": "epic:4",
       "after": [],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "5abe0970-92dc-4460-86e7-9e182d1d2026",
@@ -15001,6 +15001,196 @@
       "milestone_key": "epic:3",
       "notes": [],
       "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67c9ad54eec9627); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.1:t1",
+      "kind": "task",
+      "title": "Task T1: Grype DB checksum and retrieved_at columns",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-1-scheduled-vulnerability-database-updates-with-versioned-hist.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:4:4.1",
+      "after": [],
+      "done_when": "Story 4.1 AC-1 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67e8b1e4a39beda); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.1:t2",
+      "kind": "task",
+      "title": "Task T2: feeds update: listing, checked download, import, activation, retention",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-1-scheduled-vulnerability-database-updates-with-versioned-hist.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:4:4.1",
+      "after": [],
+      "done_when": "Story 4.1 AC-1, AC-2, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67e8b1e4a39beda); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.1:t3",
+      "kind": "task",
+      "title": "Task T3: feeds update schedule and interval setting",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-1-scheduled-vulnerability-database-updates-with-versioned-hist.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:4:4.1",
+      "after": [],
+      "done_when": "Story 4.1 AC-1, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67e8b1e4a39beda); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.1:t4",
+      "kind": "task",
+      "title": "Task T4: feeds failure state and prune at open",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-1-scheduled-vulnerability-database-updates-with-versioned-hist.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:4:4.1",
+      "after": [],
+      "done_when": "Story 4.1 AC-2, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67e8b1e4a39beda); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.1:t5",
+      "kind": "task",
+      "title": "Task T5: main wiring of the feeds schedule",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-1-scheduled-vulnerability-database-updates-with-versioned-hist.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:4:4.1",
+      "after": [],
+      "done_when": "Story 4.1 AC-1, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67e8b1e4a39beda); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.1:t6",
+      "kind": "task",
+      "title": "Task T6: OpenAPI FreshnessFeed reason",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-1-scheduled-vulnerability-database-updates-with-versioned-hist.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:4:4.1",
+      "after": [],
+      "done_when": "Story 4.1 AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67e8b1e4a39beda); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.1:t7",
+      "kind": "task",
+      "title": "Task T7: posture stale vulnerability data with the failure reason",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-1-scheduled-vulnerability-database-updates-with-versioned-hist.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:4:4.1",
+      "after": [],
+      "done_when": "Story 4.1 AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67e8b1e4a39beda); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.1:t8",
+      "kind": "task",
+      "title": "Task T8: chart update interval and feeds size",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-1-scheduled-vulnerability-database-updates-with-versioned-hist.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:4:4.1",
+      "after": [],
+      "done_when": "Story 4.1 AC-1, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67e8b1e4a39beda); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.1:t9",
+      "kind": "task",
+      "title": "Task T9: Grype listing stub and fake Grype import",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-1-scheduled-vulnerability-database-updates-with-versioned-hist.md",
+        "id": "task-t9"
+      },
+      "parent_key": "story:4:4.1",
+      "after": [],
+      "done_when": "Story 4.1 AC-1, AC-2, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67e8b1e4a39beda); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.1:t10",
+      "kind": "task",
+      "title": "Task T10: tests of the AC-to-test table",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-1-scheduled-vulnerability-database-updates-with-versioned-hist.md",
+        "id": "task-t10"
+      },
+      "parent_key": "story:4:4.1",
+      "after": [],
+      "done_when": "Story 4.1 AC-1, AC-2, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67e8b1e4a39beda); nothing created. Reconcile retries."
     }
   ],
   "workspace": {
