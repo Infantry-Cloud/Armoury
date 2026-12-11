@@ -3059,7 +3059,7 @@
         "story:4:4.1"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "06d7b961-194b-418a-83d4-90427c574b8d",
@@ -15205,6 +15205,158 @@
       "milestone_key": "epic:4",
       "notes": [],
       "publication_note": "2026-12-10 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a67e8b1e4a39beda); nothing created. Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.2:t1",
+      "kind": "task",
+      "title": "Task T1: re-evaluation schema and grants",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-2-feed-delta-re-evaluation-of-stored-sboms.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:4:4.2",
+      "after": [],
+      "done_when": "Story 4.2 AC-1, AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-11 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a685b80c28f9654c); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.2:t2",
+      "kind": "task",
+      "title": "Task T2: SBOM match keys and their start backfill",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-2-feed-delta-re-evaluation-of-stored-sboms.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:4:4.2",
+      "after": [],
+      "done_when": "Story 4.2 AC-1, AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-11 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a685b80c28f9654c); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.2:t3",
+      "kind": "task",
+      "title": "Task T3: reeval loop: diff, selection, runs and the fleet entry",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-2-feed-delta-re-evaluation-of-stored-sboms.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:4:4.2",
+      "after": [],
+      "done_when": "Story 4.2 AC-1, AC-2, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-11 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a685b80c28f9654c); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.2:t4",
+      "kind": "task",
+      "title": "Task T4: resolved-by-feed findings and the re-evaluation ledger entry",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-2-feed-delta-re-evaluation-of-stored-sboms.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:4:4.2",
+      "after": [],
+      "done_when": "Story 4.2 AC-3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-11 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a685b80c28f9654c); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.2:t5",
+      "kind": "task",
+      "title": "Task T5: previous DB and main wiring",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-2-feed-delta-re-evaluation-of-stored-sboms.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:4:4.2",
+      "after": [],
+      "done_when": "Story 4.2 AC-1, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-11 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a685b80c28f9654c); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.2:t6",
+      "kind": "task",
+      "title": "Task T6: effective evaluation reads and Checking re-evaluation count",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-2-feed-delta-re-evaluation-of-stored-sboms.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:4:4.2",
+      "after": [],
+      "done_when": "Story 4.2 AC-3, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-11 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a685b80c28f9654c); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.2:t7",
+      "kind": "task",
+      "title": "Task T7: web re-check band and How we know with checked time",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-2-feed-delta-re-evaluation-of-stored-sboms.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:4:4.2",
+      "after": [],
+      "done_when": "Story 4.2 AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-11 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a685b80c28f9654c); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.2:t8",
+      "kind": "task",
+      "title": "Task T8: re-evaluation tests and the fake Grype diff",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-2-feed-delta-re-evaluation-of-stored-sboms.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:4:4.2",
+      "after": [],
+      "done_when": "Story 4.2 AC-1, AC-2, AC-3, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-11 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a685b80c28f9654c); Reconcile retries."
     }
   ],
   "workspace": {

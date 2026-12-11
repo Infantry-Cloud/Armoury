@@ -74,7 +74,7 @@ development_status:
 
   epic-4: in-progress
   4-1-scheduled-vulnerability-database-updates-with-versioned-hist: done
-  4-2-feed-delta-re-evaluation-of-stored-sboms: backlog
+  4-2-feed-delta-re-evaluation-of-stored-sboms: in-progress
   4-3-kev-and-epss-enrichment-with-source-attribution: backlog
   4-4-osv-and-cna-record-enrichment: backlog
   4-5-offline-feed-bundle-format-and-creation: backlog

@@ -1356,3 +1356,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: low
 - Detail: `AGENTS.md` line 30 (`src/feeds/`) says the DB is "fetched at a connected start". Since Story 4.1 the feeds capability reads the listing and updates on a schedule (`listing.rs`, `update.rs`, `schedule.rs`), checks the archive SHA-256 and keeps the current and previous versions. The Build review defers edits to agent-context files.
 - Resolution (Story 4.1 close, 2026-12-10): the `src/feeds/` row of the `AGENTS.md` layout now names `listing.rs`, `update.rs` and `schedule.rs`: the scheduled listing (connected mode), the archive SHA-256, `grype db import`, activation by rename, the current and previous versions and the reported failure.
+
+## DW-143: Exposure answers must read the effective evaluation and show "Answered N min ago"
+
+- Status: open
+- Owner: Story 6.3 (the Exposure answer and table)
+- Source: Story 4.2, plan (2026-12-11)
+- Severity: low
+- Detail: Story 4.2 AC 5 names "Answered N min ago" on Exposure after a re-evaluation. Exposure is an empty surface until Story 6.3 (`web/src/routes/(app)/exposure/+page.svelte`), so Story 4.2 provides the effective evaluation (`scan.evaluations`: a done scan's own DB version and time, or the latest finished re-evaluation run's version and finish time) and shows it on Software detail and in the posture provenance. Settle: Story 6.3 reads `scan.evaluations` for the answer's time, never `scan.scans.evaluated_at` alone.
