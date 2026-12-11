@@ -255,3 +255,42 @@ fn a_failure_reason_is_steady_and_at_most_500_bytes() {
     };
     assert_eq!(stderr, "bad byte", "Postgres refuses a NUL byte");
 }
+
+#[test]
+fn cvss_comes_from_the_own_record_then_the_related_ones() {
+    let scanned = parse(FIXTURE).unwrap();
+    let grpc = finding_of(&scanned, "GHSA-hrxh-6v49-42gf", "google.golang.org/grpc");
+    let entry = |record: &str, source: Option<&str>, version: &str, vector: &str, score| Cvss {
+        record: record.to_owned(),
+        source: source.map(str::to_owned),
+        version: version.to_owned(),
+        vector: vector.to_owned(),
+        base_score: cvss::Score(score),
+    };
+    let grpc_vector = "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:H/VA:H/SC:N/SI:N/SA:N";
+    assert_eq!(
+        grpc.cvss,
+        [entry("GHSA-hrxh-6v49-42gf", None, "4.0", grpc_vector, 8.8)]
+    );
+    let stdlib = finding_of(&scanned, "CVE-2023-45288", "stdlib");
+    let records: Vec<(&str, Option<&str>)> = stdlib
+        .cvss
+        .iter()
+        .map(|cvss| (cvss.record.as_str(), cvss.source.as_deref()))
+        .collect();
+    let nvd = Some("134c704f-9b21-4f2e-91b3-4a467353bcc0");
+    assert_eq!(records, [("CVE-2023-45288", nvd), ("GO-2024-2687", nvd)]);
+    let stored = serde_json::to_value(&grpc.cvss).unwrap();
+    assert_eq!(
+        stored,
+        json!([{ "record": "GHSA-hrxh-6v49-42gf", "version": "4.0", "vector": grpc_vector,
+            "base_score": 8.8 }]),
+        "no source key when the record names nobody"
+    );
+    // An entry without a vector or a score is dropped.
+    let partial = json!({ "id": "CVE-2026-0001", "cvss": [{ "version": "3.1", "vector": "",
+        "metrics": { "baseScore": 5.0 } }, { "version": "3.1", "vector": "CVSS:3.1/AV:N",
+        "metrics": {} }] });
+    let scanned = parse(&one_match(json!("High"), json!([partial]))).unwrap();
+    assert_eq!(scanned.findings[0].cvss, []);
+}

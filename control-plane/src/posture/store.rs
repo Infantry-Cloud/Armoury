@@ -68,6 +68,14 @@ pub struct Version {
     pub at_us: Option<i64>,
 }
 
+/// The current snapshot of one enrichment source (Story 4.3).
+#[derive(Debug, sqlx::FromRow)]
+pub struct Snapshot {
+    pub source: String,
+    pub version: String,
+    pub retrieved_us: i64,
+}
+
 /// Everything the answer is made from, read in one snapshot.
 #[derive(Debug, Default)]
 pub struct Facts {
@@ -82,6 +90,8 @@ pub struct Facts {
     /// While a re-evaluation run waits: its selection not yet checked against its DB; else None.
     pub reevaluating: Option<i64>,
     pub trend: Vec<trend::Point>,
+    /// The current KEV and EPSS snapshots; a source without one is absent.
+    pub snapshots: Vec<Snapshot>,
     /// Absent before any cluster agent has reported.
     pub runtime: Option<runtime::Facts>,
 }
@@ -123,6 +133,13 @@ pub async fn read(pool: &PgPool, current_db: Option<&str>) -> Result<Facts, Erro
             .fetch_one(&mut *transaction)
             .await?,
         trend: trend::read(&mut transaction, None).await?,
+        snapshots: sqlx::query_as(AssertSqlSafe(format!(
+            "SELECT DISTINCT ON (source) source, version, \
+             floor(extract(epoch FROM retrieved_at) {MICROS} AS retrieved_us \
+             FROM enrichment.snapshots ORDER BY source, id DESC"
+        )))
+        .fetch_all(&mut *transaction)
+        .await?,
         runtime: runtime::read(&mut transaction).await?,
     };
     transaction.commit().await?;

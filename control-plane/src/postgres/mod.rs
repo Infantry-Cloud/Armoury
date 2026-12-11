@@ -175,6 +175,24 @@ pub async fn schema_version(pool: &PgPool) -> Result<i64, Error> {
     }
 }
 
+/// An interval setting `name`, like `30s`, `15m` or `6h`; `default` when unset; Err for zero, no unit
+/// or an unreadable value, naming the setting and `examples`.
+pub fn interval_setting(
+    name: &str,
+    value: Option<&str>,
+    default: Duration,
+    examples: &str,
+) -> Result<Duration, String> {
+    let Some(value) = value else {
+        return Ok(default);
+    };
+    // `parse_timeout` reads a bare number as seconds; the documented form always has a unit.
+    let has_unit = value.trim().ends_with(['s', 'm', 'h']);
+    parse_timeout(value)
+        .filter(|interval| has_unit && !interval.is_zero())
+        .ok_or_else(|| format!("{name} {value:?} is not a positive time like {examples}"))
+}
+
 fn optional(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|value| !value.is_empty())
 }

@@ -74,5 +74,29 @@ export const issues = {
 	more: (count: number): string => `${number(count)} more`,
 	noChange: 'No change',
 	badge: (label: string, count: number): string =>
-		`${label}, ${plural(count, 'needs', 'need')} attention`
+		`${label}, ${plural(count, 'needs', 'need')} attention`,
+	kevTag: 'KEV'
+} as const;
+
+/** The technical-details block (UX-DR9, FR12): terms stay technical; EPSS is a raw value only. */
+export const technical = {
+	heading: 'Technical details',
+	vulnerability: 'Vulnerability',
+	aliases: 'Aliases',
+	kev: 'KEV',
+	cvss: 'CVSS',
+	epss: 'EPSS',
+	kevListed: (added: string): string => `listed, added ${added}`,
+	notListed: 'not listed',
+	noKevYet: 'no KEV data yet',
+	noEpssYet: 'no EPSS data yet',
+	notRecordedYet: 'not recorded yet',
+	noneInRecord: 'none in the record',
+	noScore: 'no score',
+	/** "KEV 2026.12.10 · retrieved 11 Dec" */
+	source: (term: string, version: string, retrievedAt: string): string =>
+		`${term} ${version} · retrieved ${dayWords(retrievedAt)}`,
+	/** "Grype DB · retrieved 6 Dec" */
+	grypeSource: (retrievedAt: string): string => `Grype DB · retrieved ${dayWords(retrievedAt)}`,
+	scoredBy: (source: string): string => `scored by ${source}`
 } as const;

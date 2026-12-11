@@ -121,6 +121,7 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `control-plane.sbom.scratchSizeLimit` | `20Gi` | Size limit of the `/tmp` emptyDir where Syft downloads image layers. |
 | `control-plane.feeds.sizeLimit` | `14Gi` | Size limit of the `feeds` emptyDir (`/var/lib/armoury/feeds`) that holds the current and previous Grype vulnerability DBs and a staging import. See "Vulnerability scanning". |
 | `control-plane.feeds.updateInterval` | `6h` | How often a connected control plane checks the Grype DB listing for a newer DB (`30m`, `6h`); it also checks at start. Zero refuses the start. Air-gapped: never. |
+| `control-plane.enrichment.updateInterval` | `6h` | How often a connected control plane fetches the CISA KEV catalogue and the EPSS scores (`30m`, `6h`); it also fetches at start. Zero refuses the start. Air-gapped: never. |
 | `control-plane.resources` | requests `100m`/`128Mi`, limits `4` CPU/`5Gi` | The control-plane container; Syft and Grype run inside it and share its CPU and memory. |
 | `postgres-age.persistence.size` | `20Gi` | Bundled Postgres volume. |
 | `postgres-age.persistence.storageClass` | `""` | Empty: the cluster default StorageClass. |
@@ -338,6 +339,17 @@ elsewhere is accepted.
 - **Air-gapped mode:** no update runs and no request reaches the listing, so there is no DB and
   no scan runs; each artifact reports "no vulnerability database — import a feed bundle", a
   coverage gap, never zero issues. Feed bundle import comes with Story 4.6.
+- **KEV and EPSS enrichment:** in connected mode, at start and then every
+  `control-plane.enrichment.updateInterval` (default `6h`), the control plane fetches the CISA KEV
+  catalogue (`https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json`)
+  and the EPSS scores (`https://epss.empiricalsecurity.com/epss_scores-current.csv.gz`). Each
+  document is validated whole; a new one (another SHA-256) becomes the current snapshot with its
+  version, retrieval time and an `enrichment.kev.activated` or `enrichment.epss.activated` ledger
+  entry, in one transaction. Issues join the current snapshots on any alias when they are read, so
+  no rescan runs. Any failure keeps the previous snapshot: `GET /api/v1/posture` reports the source
+  stale with the reason and retries after 1 min, doubling to at most 1 h or the interval. With
+  `networkPolicy.enabled: true` in connected mode, admit `www.cisa.gov` and
+  `epss.empiricalsecurity.com` in `networkPolicy.extraEgress`. Air-gapped: no request is made.
 - **Workers:** two Grype runs at once (about 100 MB of memory each).
 - A failed scan marks the image `scan_failed` with the reason and retries after 1 min, doubling to
   at most 1 h; an earlier finished scan and its findings stay.

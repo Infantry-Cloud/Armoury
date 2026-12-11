@@ -5,13 +5,16 @@ use std::time::Duration;
 use armoury_httpapi::models;
 use jiff::{SignedDuration, Timestamp};
 
-use crate::feeds::UpdateFailure;
+use crate::{enrichment::Check, feeds::UpdateFailure};
 
 // TODO(Story 4.7): the thresholds become settings; these are its defaults.
 /// Vulnerability data is stale 48 h after its DB was built when connected.
 pub const VULNERABILITY_DB_CONNECTED: Duration = Duration::from_secs(48 * 3600);
 /// An air-gapped DB arrives by bundle import, so it may be older before it is stale.
 pub const VULNERABILITY_DB_AIR_GAPPED: Duration = Duration::from_secs(7 * 24 * 3600);
+/// An enrichment source is stale 48 h after its last successful check when connected; air-gapped,
+/// it arrives by bundle import like the DB, so the DB's air-gapped limit applies.
+pub const ENRICHMENT_CONNECTED: Duration = Duration::from_secs(48 * 3600);
 /// The package index is stale after this many missed re-enumerations.
 pub const SBOM_INDEX_INTERVALS: u32 = 4;
 
@@ -22,11 +25,7 @@ pub fn vulnerability_db(
     air_gapped: bool,
     failure: Option<&UpdateFailure>,
 ) -> models::FreshnessFeed {
-    let limit = if air_gapped {
-        VULNERABILITY_DB_AIR_GAPPED
-    } else {
-        VULNERABILITY_DB_CONNECTED
-    };
+    let limit = limit(air_gapped, VULNERABILITY_DB_CONNECTED);
     let stale = failure.is_some() || built.is_none_or(|at| older(at, now, limit));
     let mut feed = feed("vulnerability_db", built, stale);
     feed.reason = failure.map(|failure| failure.reason.clone());
@@ -45,6 +44,33 @@ pub fn sbom_index(
         oldest,
         oldest.is_some_and(|at| older(at, now, limit)),
     )
+}
+
+/// An enrichment source (`kev`, `epss`) by its last successful check, else its snapshot's retrieval;
+/// stale without a snapshot, after a failed check, or 48 h (air-gapped 7 days) after the last success.
+pub fn enrichment(
+    name: &str,
+    retrieved: Option<Timestamp>,
+    check: &Check,
+    now: Timestamp,
+    air_gapped: bool,
+) -> models::FreshnessFeed {
+    let limit = limit(air_gapped, ENRICHMENT_CONNECTED);
+    let as_of =
+        retrieved.map(|retrieved| check.succeeded_at.map_or(retrieved, |at| at.max(retrieved)));
+    let stale = check.failure.is_some() || as_of.is_none_or(|at| older(at, now, limit));
+    let mut feed = feed(name, as_of, stale);
+    feed.reason = check.failure.as_ref().map(|failure| failure.reason.clone());
+    feed
+}
+
+/// The connected limit, else the air-gapped one: imported data may be older before it is stale.
+fn limit(air_gapped: bool, connected: Duration) -> Duration {
+    if air_gapped {
+        VULNERABILITY_DB_AIR_GAPPED
+    } else {
+        connected
+    }
 }
 
 fn feed(name: &str, as_of: Option<Timestamp>, stale: bool) -> models::FreshnessFeed {
@@ -102,6 +128,54 @@ mod tests {
         assert_eq!(failed.as_of, built, "the DB that stays active");
         assert_eq!(failed.reason.as_deref(), Some(failure.reason.as_str()));
         assert_eq!(vulnerability_db(built, now, false, None).reason, None);
+    }
+
+    #[test]
+    fn an_enrichment_source_is_stale_without_a_snapshot_after_a_failure_or_48_hours_or_7_days_air_gapped()
+     {
+        let now = at("2026-12-07T12:00:00Z");
+        let retrieved = Some(at("2026-12-05T11:59:59Z"));
+        let never = Check::default();
+        assert!(
+            enrichment("kev", retrieved, &never, now, false).stale,
+            "48 h and 1 s"
+        );
+        let imported = Some(at("2026-11-30T12:00:00Z"));
+        assert!(
+            !enrichment("kev", imported, &never, now, true).stale,
+            "air-gapped: exactly 7 days"
+        );
+        assert!(enrichment("kev", Some(at("2026-11-30T11:59:59Z")), &never, now, true).stale);
+        assert!(
+            enrichment("epss", None, &never, now, true).stale,
+            "air-gapped, no snapshot"
+        );
+        let checked = Check {
+            succeeded_at: Some(at("2026-12-07T06:00:00Z")),
+            failure: None,
+        };
+        let fresh = enrichment("kev", retrieved, &checked, now, false);
+        assert!(!fresh.stale, "an unchanged document checked 6 h ago");
+        assert_eq!(
+            fresh.as_of, checked.succeeded_at,
+            "the last successful check"
+        );
+        let missing = enrichment("epss", None, &checked, now, false);
+        assert!(missing.stale && missing.as_of.is_none(), "no snapshot");
+        let failed = Check {
+            failure: Some(UpdateFailure {
+                at: at("2026-12-07T11:00:00Z"),
+                reason: "the download: it answered HTTP 500 Internal Server Error".to_owned(),
+            }),
+            ..checked
+        };
+        let refused = enrichment("epss", retrieved, &failed, now, false);
+        assert!(refused.stale, "fresh by age, but the last check failed");
+        assert_eq!(
+            refused.reason.as_deref(),
+            Some("the download: it answered HTTP 500 Internal Server Error")
+        );
+        assert_eq!(refused.feed, "epss");
     }
 
     #[test]

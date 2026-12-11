@@ -10,7 +10,8 @@ use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use super::{Error, time};
+use super::{Error, optional_time, time};
+use crate::scan::Cvss;
 use store::{After, Counts, Row};
 
 /// The group of each rank, as `store::LISTED` numbers them.
@@ -137,7 +138,50 @@ fn item(row: Row) -> Result<models::FindingGroup, Error> {
         )),
         _ => None,
     };
+    issue.details = Some(details(&row)?);
     Ok(issue)
+}
+
+/// The technical details, each datum with its source's retrieval time (Story 4.3).
+fn details(row: &Row) -> Result<models::IssueDetails, Error> {
+    let mut details = models::IssueDetails::new(row.aliases.clone());
+    if let (Some(added), Some(version), Some(at)) = (
+        &row.kev_added,
+        &row.kev_version,
+        optional_time(row.kev_retrieved_us)?,
+    ) {
+        details.kev = Some(models::KevDetail::new(added.clone(), version.clone(), at));
+    }
+    if let (Some(value), Some(id), Some(version), Some(at)) = (
+        row.epss_value,
+        &row.epss_id,
+        &row.epss_version,
+        optional_time(row.epss_retrieved_us)?,
+    ) {
+        details.epss = Some(models::EpssDetail::new(
+            value,
+            id.clone(),
+            version.clone(),
+            at,
+        ));
+    }
+    // CVSS is the Grype record's, so it is as of the Grype DB that gave the record.
+    if let (Some(stored), Some(retrieved)) = (&row.cvss, optional_time(row.retrieved_us)?) {
+        let entries: Vec<Cvss> = serde_json::from_str(stored).map_err(Error::Cvss)?;
+        let cvss = entries.into_iter().map(|entry| {
+            let mut detail = models::CvssDetail::new(
+                entry.record,
+                entry.version,
+                entry.vector,
+                entry.base_score.0,
+                retrieved,
+            );
+            detail.source = entry.source;
+            detail
+        });
+        details.cvss = Some(cvss.collect());
+    }
+    Ok(details)
 }
 
 fn counts_of(counts: &Counts) -> models::FindingCounts {

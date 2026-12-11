@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::{Error, Store, enumerate::Enumerate};
-use crate::postgres::parse_timeout;
+use crate::postgres::interval_setting;
 
 /// The interval without `ARMOURY_REENUMERATE_INTERVAL` (chart `control-plane.enumeration.interval`).
 pub const DEFAULT_INTERVAL: Duration = Duration::from_secs(15 * 60);
@@ -35,16 +35,12 @@ pub fn interval_from_env() -> Result<Duration, String> {
 }
 
 fn interval(setting: Option<&str>) -> Result<Duration, String> {
-    let Some(value) = setting else {
-        return Ok(DEFAULT_INTERVAL);
-    };
-    // `parse_timeout` reads a bare number as seconds; the documented form always has a unit.
-    let has_unit = value.trim().ends_with(['s', 'm', 'h']);
-    parse_timeout(value)
-        .filter(|interval| has_unit && !interval.is_zero())
-        .ok_or_else(|| {
-            format!("{INTERVAL_SETTING} {value:?} is not a positive time like 30s, 15m or 1h")
-        })
+    interval_setting(
+        INTERVAL_SETTING,
+        setting,
+        DEFAULT_INTERVAL,
+        "30s, 15m or 1h",
+    )
 }
 
 /// The leader enqueues `Reenumerate` when it starts, so a restart never delays discovery, then

@@ -105,28 +105,30 @@ pub async fn done(pool: &PgPool, scan: &Done<'_>) -> Result<(), Error> {
     let written: Vec<Written> = sqlx::query_as(
         "INSERT INTO scan.findings (artifact_id, package_id, vulnerability_id, aliases, severity, \
          severity_source, description, package_name, package_version, package_type, purl, \
-         fix_state, fix_versions) \
+         fix_state, fix_versions, cvss) \
          SELECT $1, n.package_id, n.vulnerability_id, \
          ARRAY(SELECT a FROM jsonb_array_elements_text(n.aliases) WITH ORDINALITY AS e (a, i) ORDER BY i), \
          n.severity, n.severity_source, n.description, n.package_name, n.package_version, \
          n.package_type, n.purl, n.fix_state, \
-         ARRAY(SELECT v FROM jsonb_array_elements_text(n.fix_versions) WITH ORDINALITY AS e (v, i) ORDER BY i) \
+         ARRAY(SELECT v FROM jsonb_array_elements_text(n.fix_versions) WITH ORDINALITY AS e (v, i) ORDER BY i), \
+         n.cvss \
          FROM jsonb_to_recordset($2::jsonb) AS n (package_id text, vulnerability_id text, \
          aliases jsonb, severity text, severity_source text, description text, package_name text, \
-         package_version text, package_type text, purl text, fix_state text, fix_versions jsonb) \
+         package_version text, package_type text, purl text, fix_state text, fix_versions jsonb, \
+         cvss jsonb) \
          ON CONFLICT (artifact_id, vulnerability_id, package_id) DO UPDATE SET \
          aliases = EXCLUDED.aliases, severity = EXCLUDED.severity, \
          severity_source = EXCLUDED.severity_source, description = EXCLUDED.description, \
          package_name = EXCLUDED.package_name, package_version = EXCLUDED.package_version, \
          package_type = EXCLUDED.package_type, purl = EXCLUDED.purl, fix_state = EXCLUDED.fix_state, \
-         fix_versions = EXCLUDED.fix_versions \
+         fix_versions = EXCLUDED.fix_versions, cvss = EXCLUDED.cvss \
          WHERE (scan.findings.aliases, scan.findings.severity, scan.findings.severity_source, \
          scan.findings.description, scan.findings.package_name, scan.findings.package_version, \
          scan.findings.package_type, scan.findings.purl, scan.findings.fix_state, \
-         scan.findings.fix_versions) IS DISTINCT FROM (EXCLUDED.aliases, EXCLUDED.severity, \
-         EXCLUDED.severity_source, EXCLUDED.description, EXCLUDED.package_name, \
+         scan.findings.fix_versions, scan.findings.cvss) IS DISTINCT FROM (EXCLUDED.aliases, \
+         EXCLUDED.severity, EXCLUDED.severity_source, EXCLUDED.description, EXCLUDED.package_name, \
          EXCLUDED.package_version, EXCLUDED.package_type, EXCLUDED.purl, EXCLUDED.fix_state, \
-         EXCLUDED.fix_versions) \
+         EXCLUDED.fix_versions, EXCLUDED.cvss) \
          RETURNING vulnerability_id, package_id, xmax = 0 AS added",
     )
     .bind(scan.artifact_id)

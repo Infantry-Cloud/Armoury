@@ -9,6 +9,8 @@ type Schemas = components['schemas'];
 export type Posture = Schemas['Posture'];
 export type PostureGap = Schemas['PostureGap'];
 export type FreshnessFeed = Schemas['FreshnessFeed'];
+/** Whether each enrichment snapshot is loaded; before one, an issue's details claim no check. */
+export type EnrichmentLoaded = { kev: boolean; epss: boolean };
 
 const POSTURE = '/api/v1/posture';
 /** How often Home asks again while software waits its turn (EXPERIENCE Checking band). */
@@ -155,16 +157,38 @@ function clustersItem(posture: Posture): FreshnessItem[] {
 	];
 }
 
+type FeedName = Posture['provenance']['freshness'][number]['feed'];
+
+/** The strip words of each feed; EPSS has none until Story 4.4 sets its label (it stays in the caveats). */
+const FEED_WORDS: Partial<Record<FeedName, { label: string; term: string; missing: string }>> = {
+	vulnerability_db: {
+		label: home.vulnerabilityData,
+		term: home.vulnerabilityTerm,
+		missing: home.notHereYet
+	},
+	sbom_index: { label: home.packages, term: home.packagesTerm, missing: home.notReadYet },
+	kev: { label: home.exploitedList, term: home.exploitedTerm, missing: home.notHereYet }
+};
+
+/** A source is loaded when its freshness entry has an `as_of` (air-gapped or before a first fetch, none). */
+export function enrichmentLoaded(posture: Posture): EnrichmentLoaded {
+	const loaded = (name: FeedName) =>
+		posture.provenance.freshness.some((feed) => feed.feed === name && Boolean(feed.as_of));
+	return { kev: loaded('kev'), epss: loaded('epss') };
+}
+
 export function freshnessItems(posture: Posture): FreshnessItem[] {
-	const feeds = posture.provenance.freshness.map((feed) => {
-		const vulnerability = feed.feed === 'vulnerability_db';
-		const missing = vulnerability ? home.notHereYet : home.notReadYet;
-		return {
-			label: vulnerability ? home.vulnerabilityData : home.packages,
-			term: vulnerability ? home.vulnerabilityTerm : home.packagesTerm,
-			age: feed.as_of ? age(feed.as_of, posture.as_of) : missing,
-			stale: feed.stale
-		};
+	const feeds = posture.provenance.freshness.flatMap((feed) => {
+		const words = FEED_WORDS[feed.feed];
+		if (!words) return [];
+		return [
+			{
+				label: words.label,
+				term: words.term,
+				age: feed.as_of ? age(feed.as_of, posture.as_of) : words.missing,
+				stale: feed.stale
+			}
+		];
 	});
 	return [...feeds, ...clustersItem(posture)];
 }

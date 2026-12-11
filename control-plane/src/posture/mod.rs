@@ -17,7 +17,7 @@ use armoury_httpapi::models::{self, GapKind};
 use jiff::Timestamp;
 use sqlx::PgPool;
 
-use crate::{agentgw, feeds};
+use crate::{agentgw, enrichment, feeds};
 
 use store::{Facts, GapPart};
 
@@ -35,6 +35,8 @@ pub enum Error {
     Status(String),
     #[error("the clusters: {0}")]
     Agents(#[from] agentgw::Error),
+    #[error("a stored CVSS list: {0}")]
+    Cvss(serde_json::Error),
 }
 
 /// The gap kinds that come from artifact states, in answer order; `unreachable` follows them.
@@ -49,6 +51,8 @@ const STATE_GAPS: [(&str, GapKind); 4] = [
 pub struct Posture {
     pool: PgPool,
     feeds: feeds::Feeds,
+    /// The last check of each enrichment source; its snapshots are read with the facts.
+    enrichment: enrichment::Enrichment,
     /// The re-enumeration interval; the package index is stale after 4 of them.
     reenumerate: Duration,
     /// The agent port settings: a cluster's connection follows their thresholds.
@@ -59,12 +63,14 @@ impl Posture {
     pub fn new(
         pool: PgPool,
         feeds: feeds::Feeds,
+        enrichment: enrichment::Enrichment,
         reenumerate: Duration,
         agents: agentgw::Config,
     ) -> Self {
         Self {
             pool,
             feeds,
+            enrichment,
             reenumerate,
             agents,
         }
@@ -81,6 +87,7 @@ impl Posture {
             version,
             built,
             &self.feeds,
+            &self.enrichment,
             self.reenumerate,
             &self.agents,
         )
@@ -100,6 +107,7 @@ fn answer(
     current_db: Option<&str>,
     built: Option<Timestamp>,
     feeds: &feeds::Feeds,
+    enrichment: &enrichment::Enrichment,
     reenumerate: Duration,
     agents: &agentgw::Config,
 ) -> Result<models::Posture, Error> {
@@ -121,21 +129,51 @@ fn answer(
     );
     coverage.runtime = (facts.runtime.as_ref()).map(|running| runtime::coverage(running, agents));
     let failure = feeds.failure();
-    let freshness = vec![
+    let mut freshness = vec![
         freshness::vulnerability_db(built, now, feeds.air_gapped(), failure.as_ref()),
         freshness::sbom_index(optional_time(counts.oldest_success_us)?, now, reenumerate),
     ];
+    let checks = ENRICHED.map(|feed| (feed, enrichment.check(feed)));
+    for (feed, check) in &checks {
+        let retrieved = snapshot(facts, *feed)
+            .map(|found| time(found.retrieved_us))
+            .transpose()?;
+        freshness.push(freshness::enrichment(
+            feed.name(),
+            retrieved,
+            check,
+            now,
+            feeds.air_gapped(),
+        ));
+    }
     let mut gaps = gaps(facts, current_db.is_some())?;
     if let Some(running) = &facts.runtime {
         gaps.extend(runtime::gaps(running, agents)?);
     }
-    let sources = sources(facts, current_db)?;
+    let mut sources = sources(facts, current_db)?;
+    for (feed, _) in &checks {
+        if let Some(found) = snapshot(facts, *feed) {
+            // Every checked artifact's issues join the current snapshot when they are read.
+            let mut source = models::ProvenanceSource::new(
+                feed.name().to_owned(),
+                found.version.clone(),
+                counts.scanned,
+            );
+            source.at = Some(time(found.retrieved_us)?);
+            sources.push(source);
+        }
+    }
     let database = caveats::Database {
         current: current_db,
         missing: feeds.missing_reason(),
         failure: failure.as_ref(),
     };
-    let caveats = caveats::caveats(&coverage, &gaps, &freshness, &sources, &database);
+    let enriched = checks.each_ref().map(|(feed, check)| caveats::Enriched {
+        feed: feed.name(),
+        version: snapshot(facts, *feed).map(|found| found.version.as_str()),
+        failure: check.failure.as_ref(),
+    });
+    let caveats = caveats::caveats(&coverage, &gaps, &freshness, &sources, &database, &enriched);
     let provenance = models::Provenance::new(sources, coverage, freshness, caveats);
     // NOTE: a waiting re-evaluation run keeps the band up until it finishes (R2, NFR8).
     let mut checking = models::Checking::new(waiting > 0 || facts.reevaluating.is_some());
@@ -153,6 +191,17 @@ fn answer(
         models::Posture::new(now, counts.connections, checking, gaps, trend, provenance);
     posture.last_checked_at = optional_time(counts.last_checked_us)?;
     Ok(posture)
+}
+
+/// The enrichment sources, in freshness and source order.
+const ENRICHED: [enrichment::Feed; 2] = [enrichment::Feed::Kev, enrichment::Feed::Epss];
+
+/// The current snapshot of `feed`; None without one.
+fn snapshot(facts: &Facts, feed: enrichment::Feed) -> Option<&store::Snapshot> {
+    facts
+        .snapshots
+        .iter()
+        .find(|found| found.source == feed.name())
 }
 
 /// One gap per state with a count, naming the connection with most of it; one per failing connection.
@@ -245,5 +294,7 @@ fn sources(
     Ok(sources)
 }
 
+#[cfg(test)]
+mod enrichment_tests;
 #[cfg(test)]
 mod tests;

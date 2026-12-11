@@ -7,6 +7,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::tools;
 
+mod cvss;
+
+pub use cvss::Cvss;
+
 /// The SBOM's file name in the run folder; Grype's argv names only this path.
 pub const SBOM_FILE: &str = "sbom.json";
 /// vulnerability_id and purl share one btree entry of at most about 2.7 kB.
@@ -56,6 +60,8 @@ pub struct Finding {
     pub purl: Option<String>,
     pub fix_state: String,
     pub fix_versions: Vec<String>,
+    /// Each CVSS entry of the match's own record, then of its related records.
+    pub cvss: Vec<Cvss>,
 }
 
 /// What one scan yields: the Grype version, the DB version it used and the findings, sorted.
@@ -108,6 +114,8 @@ struct Record {
     severity: Option<String>,
     description: Option<String>,
     fix: Option<Fix>,
+    #[serde(default)]
+    cvss: Vec<cvss::Reported>,
 }
 
 #[derive(Default, Deserialize)]
@@ -242,6 +250,10 @@ fn finding(found: Match) -> Option<Finding> {
         .filter_map(|record| record.description.as_deref())
         .map(clean)
         .find(|text| !text.trim().is_empty());
+    let cvss = cvss::entries(
+        records().map(|record| (record.id.as_str(), record.cvss.as_slice())),
+        clean,
+    );
     let fix = found.vulnerability.fix.unwrap_or_default();
     let package = found.artifact;
     Some(Finding {
@@ -261,6 +273,7 @@ fn finding(found: Match) -> Option<Finding> {
             .filter(|purl| indexable(purl)),
         fix_state: clean(&fix.state),
         fix_versions: fix.versions.iter().map(|version| clean(version)).collect(),
+        cvss,
     })
 }
 

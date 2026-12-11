@@ -233,6 +233,10 @@ async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Erro
         format!("GRANT USAGE ON SCHEMA reeval TO {app}"),
         format!("GRANT SELECT, INSERT, UPDATE ON reeval.runs TO {app}"),
         format!("GRANT SELECT, INSERT ON reeval.selected TO {app}"),
+        // Enrichment (Story 4.3): a snapshot row is never changed; only its entries are replaced.
+        format!("GRANT USAGE ON SCHEMA enrichment TO {app}"),
+        format!("GRANT SELECT, INSERT ON enrichment.snapshots TO {app}"),
+        format!("GRANT SELECT, INSERT, DELETE ON enrichment.kev, enrichment.epss TO {app}"),
         // Agent gateway: a cluster row is never deleted (a revocation keeps it); the CA is made once,
         // and a master-key rotation updates only its sealed key.
         format!("GRANT USAGE ON SCHEMA agentgw TO {app}"),

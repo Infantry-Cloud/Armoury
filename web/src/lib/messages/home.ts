@@ -94,6 +94,8 @@ export const home = {
 	vulnerabilityTerm: 'Grype DB',
 	packages: 'Packages',
 	packagesTerm: 'SBOM index',
+	exploitedList: 'Exploited list',
+	exploitedTerm: 'KEV',
 	notHereYet: 'not here yet',
 	notReadYet: 'not read yet',
 	/** "2 clusters reporting", or "1 of 2 clusters reporting" while any is not. */

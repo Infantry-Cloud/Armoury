@@ -1407,3 +1407,27 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.2 close (2026-12-11), CI run 48854753002 on `6c85ec3c7118`
 - Severity: low
 - Detail: `control-plane/tests/reeval_fallbacks.rs::a_failed_diff_records_no_run_until_it_succeeds` took 252.6 s in the `cluster` job of CI run 48854753002 (attempt 1). It makes two diffs fail, then waits for the run with a 300 s limit, because `reeval/mod.rs` waits the fixed `inventory::backoff` (60 s, then 120 s) and a 30 s tick between starts. So the margin is about 47 s on a loaded lab. Settle: let the served binary take a shorter re-evaluation backoff and tick (a setting like the other `ARMOURY_TEST_*` knobs), so the test does not depend on wall-clock time near its limit. Do not raise the 300 s limit.
+
+## DW-149: Findings scanned before Story 4.3 show "CVSS not recorded yet" until a rescan
+
+- Status: open
+- Owner: Story 4.4 (OSV and CNA record enrichment, which adds CNA CVSS beside the Grype record's)
+- Source: Story 4.3, Build review (2026-12-11)
+- Severity: medium
+- Detail: Migration 0025 adds `scan.findings.cvss`; NULL means the finding was stored before the scan kept CVSS, and the technical-details block says "not recorded yet". Only a rescan fills it (a new digest, a feed-delta selection or Check again), so software that no delta selects keeps NULL for a long time. Each scan's Grype JSON is in the object store (`scan.scans.output_key`), so a one-time backfill could fill the column from it without a rescan (one history version per finding). Settle in Story 4.4: a backfill from the stored output, or the CNA CVSS that 4.4 joins at read time makes the Grype value secondary.
+
+## DW-150: The raw KEV and EPSS documents are not kept
+
+- Status: open
+- Owner: Story 4.5 (offline feed bundle format and creation)
+- Source: Story 4.3, Build review (2026-12-11)
+- Severity: medium
+- Detail: An activation keeps the checksum, URL, version, published time and entry count in the `enrichment.*.activated` ledger entry (`payload_digest` is null), and only the current snapshot's entries in `enrichment.kev` and `enrichment.epss`. An auditor cannot check an entry against its bytes or see what an earlier snapshot listed, except from the public source's own archive. Settle in Story 4.5: store each document in the content-addressed object store under its checksum and set `payload_digest`, if the bundle or the audit needs the bytes; else record the decision in the architecture.
+
+## DW-151: `AGENTS.md` layout lacks the enrichment module, schema and CVSS column
+
+- Status: open
+- Owner: Story 4.3 close stage
+- Source: Story 4.3, Build review (2026-12-11)
+- Severity: low
+- Detail: `AGENTS.md` "Layout" has no `src/enrichment/` row (KEV and EPSS snapshots, the schedule, the alias join at read time), no `enrichment` schema or `scan.findings.cvss` in the `migrations/` row, and no `scan/grype/cvss.rs`, `lib/design/ExploitedText.svelte` or `TechnicalDetails.svelte`. The Build review defers edits to agent-context files.

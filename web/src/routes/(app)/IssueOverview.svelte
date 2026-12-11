@@ -1,15 +1,17 @@
-<!-- The selected issue on Home (FR12, UX-DR9): a tab bar with Overview only, the title, the record's first sentence with its source, severity and the facts. -->
+<!-- The selected issue on Home (FR12, UX-DR9): a tab bar with Overview only, the title, the record's first sentence with its source, severity, the Actively exploited pill with its KEV tag, the facts and the technical details. -->
 <script lang="ts">
 	import Activity from '@lucide/svelte/icons/activity';
 	import Circle from '@lucide/svelte/icons/circle';
 	import Scale from '@lucide/svelte/icons/scale';
 	import SeverityMarker from '$lib/design/SeverityMarker.svelte';
+	import TechnicalDetails from '$lib/design/TechnicalDetails.svelte';
 	import { fixWords, type FindingGroup } from '$lib/issues/issues';
 	import { REVIEW_STATUSES } from '$lib/messages/catalogue';
 	import { pieces } from '$lib/messages/home';
 	import { GROUP_WORDS, issues, SOURCE_TERMS } from '$lib/messages/issues';
+	import type { EnrichmentLoaded } from '$lib/posture/posture';
 
-	let { issue }: { issue: FindingGroup } = $props();
+	let { issue, loaded }: { issue: FindingGroup; loaded: EnrichmentLoaded } = $props();
 
 	const title = $derived(`${issue.package.name} ${issue.package.version}`);
 </script>
@@ -61,6 +63,12 @@
 				>
 					<Activity class="size-3.5" aria-hidden="true" />{issues.exploited}
 				</span>
+				<span
+					class="rounded-xs bg-chip px-1.5 py-0.5 font-mono text-12 leading-none text-text-2"
+					data-kev-tag
+				>
+					{issues.kevTag}
+				</span>
 			{/if}
 		</div>
 		<dl
@@ -82,5 +90,6 @@
 				</span>
 			</dd>
 		</dl>
+		<TechnicalDetails {issue} {loaded} />
 	</div>
 </section>

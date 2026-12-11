@@ -7,7 +7,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { controls, text } from '$lib/design/rendered';
 import { ApiError } from '$lib/envelope';
 import { needsAttentionKey, type FindingGroup, type FindingList } from '$lib/issues/issues';
-import { postureKey } from '$lib/posture/posture';
+import { postureKey, type Posture } from '$lib/posture/posture';
 import { limeFills } from '$lib/theme/lime';
 import { admin, answer, asPage, counts, NO_ISSUES, section, summary, view } from './home-fixtures';
 import Harness from './query-harness.svelte';
@@ -18,6 +18,18 @@ import Home from './+page.svelte';
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/') } }));
 
 const checked = answer({ in_scope: 8, sbomd: 6, scanned: 6, waiting: 2 });
+/** `checked` with a KEV and an EPSS snapshot loaded. */
+const enriched: Posture = {
+	...checked,
+	provenance: {
+		...checked.provenance,
+		freshness: [
+			...checked.provenance.freshness,
+			{ feed: 'kev', as_of: '2026-12-07T11:00:00Z', stale: false },
+			{ feed: 'epss', as_of: '2026-12-07T11:00:00Z', stale: false }
+		]
+	}
+};
 
 function issue(id: string, more: Partial<FindingGroup> = {}): FindingGroup {
 	return {
@@ -98,11 +110,18 @@ describe('with issues that need attention', () => {
 			'pkg-q 2.17.0 Critical · payments-api 3.4.1 3 places'
 		]);
 		expect(found[0]).toMatch(
-			/<span class="[^"]*\btext-clay\b[^"]*">[\s\S]*?lucide-activity[\s\S]*?Actively exploited<\/span>/
+			/<span class="[^"]*\bshrink-0\b[^"]*\btext-clay\b[^"]*" data-exploited="">[\s\S]*?lucide-activity[\s\S]*?Actively exploited<\/span>/
 		);
 		expect(found[1]).not.toMatch(/data-severity|Actively exploited/);
 		expect(found[2]).toContain('data-severity="critical"');
 		expect(found[2]).not.toMatch(/Actively exploited|lucide-activity/);
+		// Selected, the marker turns sage-hi on the forest row, never clay.
+		const [chosen] = rows(
+			section(view(checked, admin, Home, { ...LIST, items }, 'k'), 'data-needs-attention')
+		);
+		const marker = chosen.match(/<span class="([^"]*)" data-exploited="">/)?.[1] ?? '';
+		expect(marker).toMatch(/\btext-sage-hi\b/);
+		expect(marker).not.toMatch(/\btext-clay\b/);
 	});
 
 	test('the first row is selected without ?issue= and with an unknown one; ?issue= selects its row', () => {
@@ -149,7 +168,7 @@ describe('with issues that need attention', () => {
 	});
 
 	test('the Overview: one tab, the title, the sentence and its source, severity and the facts', () => {
-		const overview = part(view(checked, admin, Home, LIST), 'data-issue-overview');
+		const overview = part(view(enriched, admin, Home, LIST), 'data-issue-overview');
 		const tabs = [...overview.matchAll(/role="tab"[^>]*>([\s\S]*?)<\/button>/g)];
 		expect(tabs.map((tab) => text(tab[1]))).toEqual(['Overview']);
 		expect(overview).toMatch(/role="tab"[^>]*aria-selected="true"/);
@@ -158,12 +177,61 @@ describe('with issues that need attention', () => {
 				'Apache Log4j2 JNDI features do not protect against attacker-controlled LDAP endpoints. ' +
 				'Vulnerability data · Grype DB · retrieved 6 Dec Critical ' +
 				'Vulnerability CVE-2021-44228 Found in 3 pieces of software The fix Fixed in 2.17.1 ' +
-				'Review status Not reviewed yet'
+				'Review status Not reviewed yet ' +
+				'Technical details Vulnerability CVE-2021-44228 KEV not listed CVSS not recorded yet EPSS no score'
 		);
+		expect(overview).not.toMatch(/data-kev-tag|Actively exploited/);
 		expect(overview).toMatch(/<dd class="font-mono[^"]*">CVE-2021-44228<\/dd>/);
 		expect(overview).not.toMatch(/Exposure|How to fix|Details/);
+		// No KEV or EPSS snapshot yet (air-gapped, before the first fetch): no check is claimed.
+		const before = part(view(checked, admin, Home, LIST), 'data-issue-overview');
+		expect(text(section(before, 'data-technical-details'))).toBe(
+			'Technical details Vulnerability CVE-2021-44228 KEV no KEV data yet CVSS not recorded yet EPSS no EPSS data yet'
+		);
 		const quiet = section(view(checked, admin, Home, LIST, 'b'), 'data-issue-overview');
 		expect(quiet).not.toContain('data-sentence');
+	});
+
+	test('a KEV-listed issue: the pill with a grey KEV tag, and the technical details with every source (Story 4.3)', () => {
+		const exploited = issue('x', {
+			kev: true,
+			vulnerability_id: 'CVE-2026-0042',
+			details: {
+				aliases: ['CVE-2026-0042', 'GHSA-hrxh-6v49-42gf'],
+				kev: { added: '2026-12-01', version: '2026.12.10', retrieved_at: '2026-12-11T08:00:00Z' },
+				epss: {
+					value: 0.94358,
+					vulnerability_id: 'CVE-2026-0042',
+					version: '2026-12-11',
+					retrieved_at: '2026-12-11T09:00:00Z'
+				},
+				cvss: [
+					{
+						record: 'CVE-2026-0042',
+						source: 'nvd@nist.gov',
+						version: '3.1',
+						vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H',
+						base_score: 9.8,
+						retrieved_at: '2026-12-06T08:00:00Z'
+					}
+				]
+			}
+		});
+		const body = view(checked, admin, Home, { ...LIST, items: [exploited] }, 'x');
+		const overview = part(body, 'data-issue-overview');
+		expect(overview).toMatch(
+			/rounded-pill bg-clay-wash[^"]*">[\s\S]*?lucide-activity[\s\S]*?Actively exploited<\/span>\s*<span class="[^"]*\bbg-chip\b[^"]*\bfont-mono\b[^"]*\btext-text-2\b[^"]*" data-kev-tag="">\s*KEV\s*<\/span>/
+		);
+		expect(text(section(overview, 'data-technical-details'))).toBe(
+			'Technical details Vulnerability CVE-2026-0042 Aliases GHSA-hrxh-6v49-42gf ' +
+				'KEV listed, added 2026-12-01 · KEV 2026.12.10 · retrieved 11 Dec ' +
+				'CVSS 3.1 9.8 · CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H · CVE-2026-0042 · scored by nvd@nist.gov · Grype DB · retrieved 6 Dec ' +
+				'EPSS 0.94358 · CVE-2026-0042 · EPSS 2026-12-11 · retrieved 11 Dec'
+		);
+		// EPSS is only the raw value in the block: never a rating, tag, column or hover.
+		expect(body.match(/0\.94358/g)).toHaveLength(1);
+		expect(body.match(/EPSS/g)).toHaveLength(2);
+		expect(body).not.toMatch(/title="[^"]*EPSS/);
 	});
 
 	test('Across all software adds Open issues with the sparkline, its label and the delta chip', () => {

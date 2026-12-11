@@ -16,6 +16,7 @@ pub mod clusters;
 pub mod connections;
 pub mod database;
 pub mod deployment;
+pub mod enrichment_stub;
 pub mod evidence;
 pub mod evidence_search;
 pub mod feed_archives;
@@ -54,6 +55,9 @@ pub type TestResult<T = ()> = Result<T, Box<dyn Error + Send + Sync>>;
 
 /// A listing URL on port 1, which refuses every connection.
 pub const NO_GRYPE_DB_LISTING: &str = "http://127.0.0.1:1/databases/v6/latest.json";
+/// KEV and EPSS URLs on port 1, which refuses every connection.
+pub const NO_KEV: &str = "http://127.0.0.1:1/known_exploited_vulnerabilities.json";
+pub const NO_EPSS: &str = "http://127.0.0.1:1/epss_scores-current.csv.gz";
 pub const S3_ACCESS_KEY_ID: &str = "armourytestkey";
 pub const BUCKET: &str = "armoury";
 /// The bootstrap admin username (Helm default `global.auth.bootstrapAdmin.username`).
@@ -167,6 +171,9 @@ impl Settings {
             .env("ARMOURY_FEEDS_DIR", feeds)
             // NOTE: a closed port, so no test reaches the real Grype DB listing; `FakeGrype::env` sets a stub.
             .env("ARMOURY_TEST_GRYPE_DB_LISTING", NO_GRYPE_DB_LISTING)
+            // NOTE: closed ports, so no test reaches the real KEV or EPSS; `EnrichmentStub::env` sets a stub.
+            .env("ARMOURY_TEST_KEV_URL", NO_KEV)
+            .env("ARMOURY_TEST_EPSS_URL", NO_EPSS)
             .env("ARMOURY_WEB_ROOT", std::env::temp_dir())
             .env("ARMOURY_BOOTSTRAP_ADMIN_USERNAME", &self.admin_username)
             .env("ARMOURY_BOOTSTRAP_ADMIN_PASSWORD", &self.admin_password)

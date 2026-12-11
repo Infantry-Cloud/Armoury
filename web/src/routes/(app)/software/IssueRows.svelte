@@ -1,6 +1,7 @@
-<!-- The issues of one piece of software as standard rows (EXPERIENCE Open item 15): package and version; line 2 severity and the vulnerability; the review chip. -->
+<!-- The issues of one piece of software as standard rows (EXPERIENCE Open item 15): package and version; line 2 severity, Actively exploited and the vulnerability; the review chip. -->
 <script lang="ts">
 	import Circle from '@lucide/svelte/icons/circle';
+	import ExploitedText from '$lib/design/ExploitedText.svelte';
 	import SeverityMarker from '$lib/design/SeverityMarker.svelte';
 	import type { FindingGroup } from '$lib/issues/issues';
 	import { REVIEW_STATUSES } from '$lib/messages/catalogue';
@@ -22,8 +23,12 @@
 					{:else}
 						<SeverityMarker level={row.group} />
 					{/if}
+					{#if row.kev}
+						<span aria-hidden="true" class="text-text-3">·</span>
+						<ExploitedText />
+					{/if}
 					<span aria-hidden="true" class="text-text-3">·</span>
-					<span class="font-mono text-13">{row.vulnerability_id}</span>
+					<span class="min-w-0 truncate font-mono text-13">{row.vulnerability_id}</span>
 				</p>
 			</div>
 			<span

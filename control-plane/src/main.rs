@@ -3,6 +3,7 @@
 mod agentgw;
 mod auth;
 mod blob;
+mod enrichment;
 mod evidence;
 mod feeds;
 mod health;
@@ -183,6 +184,11 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     tracing::info!(interval = ?feeds_update, air_gapped, "vulnerability database updates configured");
     // Air-gapped: no schedule, so no request reaches the listing; only a bundle import adds a DB.
     let feeds_source = (!air_gapped).then(grype_db_source).transpose()?;
+    let enrichment_update = enrichment::interval_from_env().map_err(anyhow::Error::msg)?;
+    tracing::info!(interval = ?enrichment_update, air_gapped, "KEV and EPSS enrichment configured");
+    // Air-gapped: no schedule, so no request reaches KEV or EPSS; only a bundle import adds a snapshot.
+    let enrichment_source = (!air_gapped).then(enrichment_source).transpose()?;
+    let enrichment = enrichment::Enrichment::new(pool.clone());
     let reenumerate = inventory::interval_from_env().map_err(anyhow::Error::msg)?;
     tracing::info!(interval = ?reenumerate, "re-enumeration configured");
     let mut workers = riverqueue::Workers::new();
@@ -222,6 +228,9 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     if let Some(source) = feeds_source {
         tokio::spawn(feeds.clone().update_every(source, feeds_update));
     }
+    if let Some(source) = enrichment_source {
+        tokio::spawn(enrichment.clone().update_every(source, enrichment_update));
+    }
     let reeval = reeval::Reeval::new(pool.clone(), store.clone(), feeds.clone(), queue.clone());
     tokio::spawn(reeval.follow());
     let api = httpapi::Api {
@@ -239,6 +248,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         posture: posture::Posture::new(
             pool.clone(),
             feeds.clone(),
+            enrichment,
             reenumerate,
             agent_settings.clone(),
         ),
@@ -365,6 +375,33 @@ fn grype_db_source() -> anyhow::Result<feeds::Source> {
         .build()
         .context("Grype DB HTTP client")?;
     Ok(feeds::Source { http, listing })
+}
+
+/// The KEV and EPSS URLs (`ARMOURY_TEST_KEV_URL` and `ARMOURY_TEST_EPSS_URL` exist for tests only)
+/// and their HTTP client; direct, as the Grype DB listing.
+fn enrichment_source() -> anyhow::Result<enrichment::Source> {
+    let url = |name: &str, default: &str| -> anyhow::Result<reqwest::Url> {
+        let set = std::env::var(name).ok().filter(|value| !value.is_empty());
+        if let Some(value) = &set {
+            tracing::warn!(
+                variable = name,
+                url = value,
+                "a test-only enrichment URL is set"
+            );
+        }
+        let value = set.unwrap_or_else(|| default.to_owned());
+        reqwest::Url::parse(&value).with_context(|| format!("{name} {value:?}"))
+    };
+    let http = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(10))
+        .no_proxy()
+        .build()
+        .context("enrichment HTTP client")?;
+    Ok(enrichment::Source {
+        http,
+        kev: url("ARMOURY_TEST_KEV_URL", enrichment::KEV_URL)?,
+        epss: url("ARMOURY_TEST_EPSS_URL", enrichment::EPSS_URL)?,
+    })
 }
 
 /// The Kubernetes client that reads the database volume claim; none when no configuration exists

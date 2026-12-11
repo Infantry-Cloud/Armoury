@@ -109,7 +109,8 @@ async fn the_posture_counts_states_gaps_and_sources(superuser: PgPool) -> TestRe
     assert!(reenumerated_at_start(&mut sql).await?, "{}", server.log());
     let auditor = store.session_for("auditor").await?;
 
-    // An empty instance: nothing in scope, and no DB is stale with no age.
+    // An empty instance: nothing in scope, and no DB is stale with no age; air-gapped, no KEV or EPSS
+    // snapshot either (Story 4.3).
     let empty = posture(&server, &auditor)?;
     assert_eq!(empty["connections"], 0);
     assert_eq!(empty["gaps"], json!([]));
@@ -117,7 +118,8 @@ async fn the_posture_counts_states_gaps_and_sources(superuser: PgPool) -> TestRe
     assert_eq!(empty["provenance"]["coverage"]["in_scope"], 0);
     assert_eq!(
         empty["provenance"]["freshness"],
-        json!([{ "feed": "vulnerability_db", "stale": true }, { "feed": "sbom_index", "stale": false }])
+        json!([{ "feed": "vulnerability_db", "stale": true }, { "feed": "sbom_index", "stale": false },
+            { "feed": "kev", "stale": true }, { "feed": "epss", "stale": true }])
     );
     let caveats = empty["provenance"]["caveats"].to_string();
     assert!(caveats.contains("import a feed bundle"), "{caveats}");
@@ -272,8 +274,8 @@ async fn the_posture_counts_states_gaps_and_sources(superuser: PgPool) -> TestRe
         .ok_or("no caveats")?;
     assert_eq!(
         caveats.len(),
-        5,
-        "one per gap and the stale packages: {caveats:?}"
+        7,
+        "one per gap, the stale packages, and no KEV or EPSS snapshot: {caveats:?}"
     );
     Ok(())
 }

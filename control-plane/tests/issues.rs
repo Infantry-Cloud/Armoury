@@ -182,6 +182,7 @@ async fn the_findings_list_groups_places_and_counts(superuser: PgPool) -> TestRe
             "sentence": { "text": "Apache Log4j2 JNDI features do not protect against attacker-controlled LDAP endpoints.",
                           "source": "grype_db", "retrieved_at": null },
             "fix": { "state": "fixed", "versions": ["2.17.1", "2.12.4"] },
+            "details": { "aliases": [LOG4J] },
         })
     );
     // Mixed severities: the group is the highest, and its sentence and fix come from that place.

@@ -3,12 +3,16 @@
 use std::path::PathBuf;
 
 use super::*;
-use store::{Counts, Failing, Version};
+use store::{Counts, Failing, Snapshot, Version};
 
 fn feeds(air_gapped: bool) -> feeds::Feeds {
     let dir = std::env::temp_dir().join(format!("armoury-posture-{}", uuid::Uuid::now_v7()));
     let pool = PgPool::connect_lazy("postgres://localhost/none").unwrap();
     feeds::Feeds::open(&dir, PathBuf::from("grype"), air_gapped, pool).unwrap()
+}
+
+pub(super) fn enrichment() -> enrichment::Enrichment {
+    enrichment::Enrichment::new(PgPool::connect_lazy("postgres://localhost/none").unwrap())
 }
 
 fn part(state: &str, url: &str, count: i64) -> GapPart {
@@ -20,7 +24,7 @@ fn part(state: &str, url: &str, count: i64) -> GapPart {
     }
 }
 
-const NOW_US: i64 = 1_796_644_800_000_000;
+pub(super) const NOW_US: i64 = 1_796_644_800_000_000;
 
 fn agents() -> agentgw::Config {
     agentgw::Config {
@@ -65,6 +69,7 @@ async fn gaps_name_the_biggest_source_and_follow_the_state_order() {
         None,
         None,
         &feeds(true),
+        &enrichment(),
         Duration::from_secs(900),
         &agents(),
     )
@@ -94,18 +99,24 @@ async fn gaps_name_the_biggest_source_and_follow_the_state_order() {
     assert!(posture.gaps[2].since.is_some());
     assert!(posture.checking.active);
     assert_eq!(posture.checking.estimate_seconds, Some(7_200));
-    // No DB: vulnerability data is stale and named; one caveat per gap too.
+    // No DB: vulnerability data is stale and named; one caveat per gap too. Story 4.3: no KEV or
+    // EPSS snapshot adds one caveat each.
     assert!(posture.provenance.freshness[0].stale);
     assert_eq!(
         posture.provenance.caveats.len(),
-        4,
+        6,
         "{:?}",
         posture.provenance.caveats
     );
     assert!(posture.provenance.caveats[3].contains("import a feed bundle"));
+    assert!(posture.provenance.caveats[4].starts_with("No KEV catalogue is present"));
+    assert_eq!(
+        posture.provenance.caveats[5],
+        "No EPSS scores are present, so no issue shows an EPSS value."
+    );
 }
 
-fn checked(db_version: &str, count: i64) -> Facts {
+pub(super) fn checked(db_version: &str, count: i64) -> Facts {
     Facts {
         counts: Counts {
             now_us: NOW_US,
@@ -124,18 +135,26 @@ fn checked(db_version: &str, count: i64) -> Facts {
         }],
         current_db_at_us: Some(NOW_US),
         estimate_seconds: Some(60.0),
+        snapshots: ["kev", "epss"]
+            .map(|source| Snapshot {
+                source: source.to_owned(),
+                version: "2026.12.06".to_owned(),
+                retrieved_us: NOW_US - 3_600_000_000,
+            })
+            .into(),
         ..Facts::default()
     }
 }
 
-const DB: &str = "v6.1.10_2026-12-07T06:20:24Z";
+pub(super) const DB: &str = "v6.1.10_2026-12-07T06:20:24Z";
 
-fn connected(facts: &Facts) -> models::Posture {
+pub(super) fn connected(facts: &Facts) -> models::Posture {
     answer(
         facts,
         Some(DB),
         feeds::built(DB),
         &feeds(false),
+        &enrichment(),
         Duration::from_secs(900),
         &agents(),
     )
@@ -159,6 +178,7 @@ async fn scans_on_an_older_db_give_one_caveat_and_the_current_db_is_listed() {
         .provenance
         .sources
         .iter()
+        .filter(|source| source.name == "grype_db")
         .map(|source| (source.version.as_str(), source.count, source.current))
         .collect();
     assert_eq!(
@@ -174,7 +194,8 @@ async fn scans_on_an_older_db_give_one_caveat_and_the_current_db_is_listed() {
 async fn a_complete_answer_on_the_current_db_has_no_caveats() {
     let posture = connected(&checked(DB, 2));
     assert_eq!(posture.provenance.caveats, Vec::<String>::new());
-    assert_eq!(posture.provenance.sources.len(), 1);
+    // The DB, then the KEV and EPSS snapshots that every checked artifact's issues join.
+    assert_eq!(posture.provenance.sources.len(), 3);
     assert_eq!(posture.provenance.sources[0].current, Some(true));
 }
 
@@ -220,7 +241,7 @@ fn a_failed_update_names_its_reason_and_the_version_that_stays_active() {
             missing: "no vulnerability database yet — the download has not finished",
             failure: Some(&failure),
         };
-        caveats::caveats(&coverage, &[], &freshness, &[], &database)
+        caveats::caveats(&coverage, &[], &freshness, &[], &database, &[])
     };
     assert_eq!(
         caveats(Some(DB)),

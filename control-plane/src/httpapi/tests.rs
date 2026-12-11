@@ -90,7 +90,13 @@ pub(super) fn api(address_attempts: usize) -> Api {
         preferences: crate::preferences::Store::new(pool.clone()),
         ledger: crate::evidence::Ledger::new(pool.clone()),
         storage: crate::health::Storage::new(pool.clone(), crate::health::Capacity::Unknown, 80.0),
-        posture: crate::posture::Posture::new(pool.clone(), feeds.clone(), minutes, agents.clone()),
+        posture: crate::posture::Posture::new(
+            pool.clone(),
+            feeds.clone(),
+            crate::enrichment::Enrichment::new(pool.clone()),
+            minutes,
+            agents.clone(),
+        ),
         issues: crate::posture::Issues::new(pool.clone()),
         software: crate::inventory::Software::new(
             pool.clone(),

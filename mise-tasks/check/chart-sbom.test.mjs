@@ -71,6 +71,14 @@ test('the Grype DB listing is checked at the update interval', () => {
 	assert.equal(environment(zero.docs, armouryContainer(controlPlane(zero.docs))).get('ARMOURY_FEEDS_UPDATE_INTERVAL'), '0');
 });
 
+test('KEV and EPSS are fetched at the enrichment interval', () => {
+	const { docs } = render();
+	assert.equal(environment(docs, armouryContainer(controlPlane(docs))).get('ARMOURY_ENRICHMENT_UPDATE_INTERVAL'), '6h');
+
+	const set = render('--set', 'control-plane.enrichment.updateInterval=30m');
+	assert.equal(environment(set.docs, armouryContainer(controlPlane(set.docs))).get('ARMOURY_ENRICHMENT_UPDATE_INTERVAL'), '30m');
+});
+
 test('every connection is enumerated again at the interval', () => {
 	const { docs } = render();
 	assert.equal(environment(docs, armouryContainer(controlPlane(docs))).get('ARMOURY_REENUMERATE_INTERVAL'), '15m');

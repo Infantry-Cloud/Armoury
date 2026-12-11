@@ -4,6 +4,8 @@
 mod grype;
 mod store;
 
+pub use grype::Cvss;
+
 use std::{path::PathBuf, time::Duration};
 
 use riverqueue::{

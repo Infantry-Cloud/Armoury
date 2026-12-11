@@ -821,10 +821,10 @@ export interface components {
             /** @description Plain technical sentences on what the answer does not cover. */
             caveats: string[];
         };
-        /** @description One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan (grype) with it, or when the DB was retrieved (grype_db). */
+        /** @description One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan (grype) with it, or when the DB (grype_db) or the current enrichment snapshot (kev, epss) was retrieved. In the posture answer, kev and epss are listed for every checked artifact, whose issues join the current snapshots at read time. */
         ProvenanceSource: {
             /** @enum {string} */
-            name: "syft" | "grype" | "grype_db";
+            name: "syft" | "grype" | "grype_db" | "kev" | "epss";
             version: string;
             /**
              * Format: int64
@@ -871,10 +871,10 @@ export interface components {
             /** Format: int64 */
             unresolved: number;
         };
-        /** @description The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped), when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. */
+        /** @description The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped), when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev` and `epss`: the last successful check of the source (else its current snapshot's retrieval), stale after 48 h (7 days air-gapped), when there is no snapshot, or when its last fetch or validation failed. */
         FreshnessFeed: {
             /** @enum {string} */
-            feed: "vulnerability_db" | "sbom_index";
+            feed: "vulnerability_db" | "sbom_index" | "kev" | "epss";
             /**
              * Format: date-time
              * @description Absent when the source has no data yet.
@@ -931,6 +931,53 @@ export interface components {
              */
             retrieved_at: string;
         };
+        /** @description The technical details of an issue, each datum with its source and retrieval time. `kev` and `epss` join the current snapshots on any alias of any place (the earliest KEV `dateAdded`, the highest EPSS value); `cvss` is the representative place's, absent when it was scanned before CVSS was recorded. EPSS is a raw value, never a rating. */
+        IssueDetails: {
+            /** @description The key ID and every related ID of every place, sorted. */
+            aliases: string[];
+            kev?: components["schemas"]["KevDetail"];
+            epss?: components["schemas"]["EpssDetail"];
+            cvss?: components["schemas"]["CvssDetail"][];
+        };
+        /** @description The KEV entry of the issue in the current KEV snapshot. */
+        KevDetail: {
+            /** @description The entry's `dateAdded` (YYYY-MM-DD). */
+            added: string;
+            /** @description The catalogue's `catalogVersion`. */
+            version: string;
+            /** Format: date-time */
+            retrieved_at: string;
+        };
+        /** @description The EPSS score of the issue in the current EPSS snapshot. */
+        EpssDetail: {
+            /**
+             * Format: double
+             * @description The raw EPSS probability, from 0 to 1.
+             */
+            value: number;
+            /** @description The alias (a CVE ID) that the score is for. */
+            vulnerability_id: string;
+            /** @description The score date of the snapshot (YYYY-MM-DD). */
+            version: string;
+            /** Format: date-time */
+            retrieved_at: string;
+        };
+        /** @description One CVSS entry of a Grype record of the issue. */
+        CvssDetail: {
+            /** @description The ID of the Grype record that carries it. */
+            record: string;
+            /** @description Who scored it, as the record names it; absent when the record names nobody. */
+            source?: string;
+            version: string;
+            vector: string;
+            /** Format: double */
+            base_score: number;
+            /**
+             * Format: date-time
+             * @description When the Grype DB that gave the record was retrieved (`activated_at`).
+             */
+            retrieved_at: string;
+        };
         /** @description The fix from the vulnerability record: `state` as Grype reports it (`fixed`, `not-fixed`, `wont-fix` or `unknown`) and the fixed versions. */
         FindingFix: {
             state: string;
@@ -944,7 +991,7 @@ export interface components {
             vulnerability_id: string;
             package: components["schemas"]["FindingPackage"];
             group: components["schemas"]["SeverityGroup"];
-            /** @description Actively exploited (on the KEV list); false until Epic 4 loads the list. */
+            /** @description Actively exploited: the current KEV snapshot lists any alias of the vulnerability at any place; false while there is no KEV snapshot. */
             kev: boolean;
             /**
              * Format: int64
@@ -957,6 +1004,7 @@ export interface components {
             needs_attention: boolean;
             sentence?: components["schemas"]["IssueSentence"];
             fix: components["schemas"]["FindingFix"];
+            details?: components["schemas"]["IssueDetails"];
         };
         /** @description The issues in each group. */
         SeverityGroupCounts: {

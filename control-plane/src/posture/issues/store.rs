@@ -7,15 +7,24 @@ use super::super::Error;
 
 /// The issues of the software in scope (the Story 2.9 rule): one row per key ID and package version.
 /// Rank 0 is reserved for licence groups (Epic 7); 1-6 are critical to unrated. A place is one
-/// artifact; an issue matches a status when any place has it.
-/// NOTE: no KEV list before Epic 4 and no decision before Story 5.3, so `kev` and `status` are fixed.
+/// artifact; an issue matches a status when any place has it. An issue is KEV-listed when the current
+/// KEV snapshot lists any alias of any place, joined at read time (Story 4.3: no re-match).
+/// NOTE: a hash join of the unnested aliases; a probe per finding cost about 1 s at 39k findings (JIT).
+/// NOTE: no decision before Story 5.3, so `status` is fixed.
 /// `artifact` is the placeholder of the artifact filter: `on_artifact` is NULL without one.
 fn listed(artifact: &str) -> String {
     format!(
-        "WITH places AS (SELECT f.artifact_id, f.vulnerability_id, f.package_type, \
+        "WITH snapshot_ids AS (SELECT max(id) FILTER (WHERE source = 'kev') AS kev, \
+     max(id) FILTER (WHERE source = 'epss') AS epss FROM enrichment.snapshots), \
+     kev_findings AS (SELECT DISTINCT f.artifact_id, f.vulnerability_id, f.package_id \
+     FROM scan.findings f CROSS JOIN LATERAL unnest(f.aliases) AS alias \
+     JOIN enrichment.kev k ON k.cve_id = alias WHERE k.snapshot_id = (SELECT kev FROM snapshot_ids)), \
+     places AS (SELECT f.artifact_id, f.vulnerability_id, f.package_type, \
      f.package_name, f.package_version, min({RANK}) AS rank, 'vulnerability'::text AS kind, \
-     false AS kev, 'untriaged'::text AS status \
+     bool_or(l.artifact_id IS NOT NULL) AS kev, 'untriaged'::text AS status \
      FROM scan.findings f JOIN inventory.artifacts a ON a.id = f.artifact_id \
+     LEFT JOIN kev_findings l ON l.artifact_id = f.artifact_id \
+     AND l.vulnerability_id = f.vulnerability_id AND l.package_id = f.package_id \
      WHERE a.removed_at IS NULL AND a.connection_id IS NOT NULL \
      GROUP BY f.artifact_id, f.vulnerability_id, f.package_type, f.package_name, f.package_version), \
      grouped AS (SELECT vulnerability_id, package_type, package_name, package_version, \
@@ -35,7 +44,7 @@ fn listed(artifact: &str) -> String {
 const RANK: &str = "CASE f.severity WHEN 'critical' THEN 1 WHEN 'high' THEN 2 \
      WHEN 'medium' THEN 3 WHEN 'low' THEN 4 WHEN 'negligible' THEN 5 ELSE 6 END";
 
-/// The places in scope of the page's issue `g`, for the two lookups below.
+/// The places in scope of the page's issue `g`, for the lookups below.
 const PLACES_OF: &str = "f.vulnerability_id = g.vulnerability_id AND f.package_type = g.package_type \
      AND f.package_name = g.package_name AND f.package_version = g.package_version \
      AND a.removed_at IS NULL AND a.connection_id IS NOT NULL";
@@ -70,8 +79,19 @@ pub struct Row {
     pub fix_state: String,
     pub fix_versions: Vec<String>,
     pub retrieved_us: Option<i64>,
+    /// The representative place's CVSS entries as stored JSON; None: scanned before Story 4.3.
+    pub cvss: Option<String>,
     pub place_name: String,
     pub place_version: Option<String>,
+    /// Every alias of every place, sorted.
+    pub aliases: Vec<String>,
+    pub kev_added: Option<String>,
+    pub kev_version: Option<String>,
+    pub kev_retrieved_us: Option<i64>,
+    pub epss_value: Option<f64>,
+    pub epss_id: Option<String>,
+    pub epss_version: Option<String>,
+    pub epss_retrieved_us: Option<i64>,
 }
 
 impl Row {
@@ -125,9 +145,11 @@ const COUNTS: &str = "SELECT count(*) FILTER (WHERE rank = 0) AS licence, \
      AS total FROM listed";
 
 /// Keyset, never offset: the row comparison follows the `ORDER BY` column for column. The record
-/// facts come per page row from one representative place (its effective evaluation, Story 4.2),
-/// and the first place by name.
+/// facts come per page row from one representative place (one with a CVSS first, then its effective
+/// evaluation, Story 4.2), and the first place by name; the KEV entry (earliest added) and EPSS score (highest) of any
+/// alias of any place from the current snapshots.
 fn page() -> String {
+    let retrieved = "floor(extract(epoch FROM s.retrieved_at) * 1000000)::bigint";
     format!(
         "page AS (SELECT * FROM listed WHERE (NOT $1 OR needs_attention) \
          AND ($10::uuid IS NULL OR on_artifact) \
@@ -135,19 +157,32 @@ fn page() -> String {
          package_version, package_type) > ($2, $3, $4, $5, $6, $7, $8)) \
          ORDER BY rank, kev_rank, -places, vulnerability_id, package_name, package_version, \
          package_type LIMIT $9) \
-         SELECT g.*, r.*, p.* FROM page g \
+         SELECT g.*, r.*, p.*, x.*, kv.*, ep.* FROM page g \
          CROSS JOIN LATERAL (SELECT split_part(split_part(f.purl, '?', 1), '#', 1) AS purl, \
-         f.description, f.fix_state, f.fix_versions, \
+         f.description, f.fix_state, f.fix_versions, f.cvss::text AS cvss, \
          floor(extract(epoch FROM d.activated_at) * 1000000)::bigint AS retrieved_us \
          FROM scan.findings f JOIN inventory.artifacts a ON a.id = f.artifact_id \
          JOIN scan.evaluations ev ON ev.artifact_id = f.artifact_id \
          LEFT JOIN feeds.grype_databases d ON d.version = ev.db_version WHERE {PLACES_OF} \
-         ORDER BY {RANK}, ev.evaluated_at DESC, \
+         ORDER BY {RANK}, (f.cvss IS NULL), ev.evaluated_at DESC, \
          f.artifact_id, f.package_id LIMIT 1) r \
          CROSS JOIN LATERAL (SELECT a.repository AS place_name, \
          coalesce(a.version, (SELECT min(tag) FROM unnest(a.tags) AS tag)) AS place_version \
          FROM scan.findings f JOIN inventory.artifacts a ON a.id = f.artifact_id \
          WHERE {PLACES_OF} ORDER BY 1, 2 NULLS LAST, a.id LIMIT 1) p \
+         CROSS JOIN LATERAL (SELECT array_agg(DISTINCT alias ORDER BY alias) AS aliases \
+         FROM scan.findings f JOIN inventory.artifacts a ON a.id = f.artifact_id \
+         CROSS JOIN LATERAL unnest(f.aliases) AS alias WHERE {PLACES_OF}) x \
+         LEFT JOIN LATERAL (SELECT to_char(k.date_added, 'YYYY-MM-DD') AS kev_added, \
+         s.version AS kev_version, {retrieved} AS kev_retrieved_us \
+         FROM enrichment.kev k JOIN enrichment.snapshots s ON s.id = k.snapshot_id \
+         WHERE k.snapshot_id = (SELECT kev FROM snapshot_ids) AND k.cve_id = ANY (x.aliases) \
+         ORDER BY k.date_added, k.cve_id LIMIT 1) kv ON true \
+         LEFT JOIN LATERAL (SELECT e.value::float8 AS epss_value, e.cve_id AS epss_id, \
+         s.version AS epss_version, {retrieved} AS epss_retrieved_us \
+         FROM enrichment.epss e JOIN enrichment.snapshots s ON s.id = e.snapshot_id \
+         WHERE e.snapshot_id = (SELECT epss FROM snapshot_ids) AND e.cve_id = ANY (x.aliases) \
+         ORDER BY e.value DESC, e.cve_id LIMIT 1) ep ON true \
          ORDER BY g.rank, g.kev_rank, -g.places, g.vulnerability_id, g.package_name, \
          g.package_version, g.package_type"
     )

@@ -12,6 +12,15 @@ pub struct Database<'a> {
     pub failure: Option<&'a UpdateFailure>,
 }
 
+/// What the caveats need to know of an enrichment source (Story 4.3) besides its freshness.
+pub struct Enriched<'a> {
+    /// `kev` or `epss`, as its freshness entry names it.
+    pub feed: &'a str,
+    /// The current snapshot's version; None without one.
+    pub version: Option<&'a str>,
+    pub failure: Option<&'a UpdateFailure>,
+}
+
 /// Plain technical sentences for every part the answer does not cover; none when it is complete.
 pub fn caveats(
     coverage: &models::Coverage,
@@ -19,6 +28,7 @@ pub fn caveats(
     freshness: &[models::FreshnessFeed],
     sources: &[models::ProvenanceSource],
     database: &Database<'_>,
+    enriched: &[Enriched<'_>],
 ) -> Vec<String> {
     let missing_db = database.missing;
     let mut caveats = Vec::new();
@@ -55,6 +65,10 @@ pub fn caveats(
                     "The vulnerability database was built at {built}, past its freshness threshold."
                 )
             }
+            (name @ ("kev" | "epss"), as_of) => {
+                let source = enriched.iter().find(|source| source.feed == name);
+                stale_enrichment(name, as_of, source)
+            }
             (_, as_of) => format!(
                 "The oldest enumeration finished at {}, more than {} re-enumeration intervals ago.",
                 as_of.map_or_else(String::new, |at| at.to_string()),
@@ -74,6 +88,39 @@ pub fn caveats(
         ));
     }
     caveats
+}
+
+/// A stale KEV or EPSS source: its failed check, its missing snapshot or its age.
+fn stale_enrichment(
+    feed: &str,
+    as_of: Option<jiff::Timestamp>,
+    source: Option<&Enriched<'_>>,
+) -> String {
+    let (what, was) = if feed == "kev" {
+        ("KEV catalogue", "was")
+    } else {
+        ("EPSS scores", "were")
+    };
+    let version = source.and_then(|source| source.version);
+    match (source.and_then(|source| source.failure), version, as_of) {
+        (Some(failure), Some(version), _) => format!(
+            "The {what} update failed at {}: {}; {version} stays active.",
+            failure.at, failure.reason
+        ),
+        (Some(failure), None, _) => format!(
+            "The {what} update failed at {}: {}; none is active yet.",
+            failure.at, failure.reason
+        ),
+        (None, None, _) | (None, Some(_), None) if feed == "kev" => {
+            "No KEV catalogue is present, so no issue is marked actively exploited.".to_owned()
+        }
+        (None, None, _) | (None, Some(_), None) => {
+            "No EPSS scores are present, so no issue shows an EPSS value.".to_owned()
+        }
+        (None, Some(_), Some(at)) => {
+            format!("The {what} {was} last checked at {at}, past its freshness threshold.")
+        }
+    }
 }
 
 /// The failed update, and the version that stays active.

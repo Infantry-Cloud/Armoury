@@ -154,8 +154,27 @@ describe('the tabs with rows', () => {
 				'readline 8.2 Licences · GPL-3.0-only Not reviewed yet'
 		);
 		expect(tab.html.match(/data-status-chip/g)).toHaveLength(3);
-		expect(tab.html).toMatch(/<span class="font-mono[^"]*">CVE-2024-0727<\/span>/);
+		expect(tab.html).toMatch(/<span class="[^"]*\bfont-mono\b[^"]*">CVE-2024-0727<\/span>/);
+		expect(tab.html).not.toMatch(/Actively exploited|lucide-activity/);
 		expect(tab.pager).toBe('1–3 of 3 · page 1 of 1');
+	});
+
+	test('Issues: a KEV-listed issue says Actively exploited in clay with the pulse icon, never shrunk (Story 4.3)', () => {
+		const exploited: FindingList = {
+			...THREE_ISSUES,
+			items: [{ ...THREE_ISSUES.items[0], kev: true }, ...THREE_ISSUES.items.slice(1)]
+		};
+		const tab = openTab('issues', exploited, { ...DETAIL, issues: 3 });
+		expect(text(tab.html)).toContain(
+			'log4j-core 2.14.1 Critical · Actively exploited · CVE-2021-44228 Not reviewed yet'
+		);
+		const marker = tab.html.match(/<span class="([^"]*)" data-exploited="">([\s\S]*?)<\/span>/);
+		expect(marker?.[1]).toMatch(/\btext-clay\b/);
+		expect(marker?.[1]).toMatch(/\bshrink-0\b/);
+		expect(marker?.[2]).toContain('lucide-activity');
+		expect(tab.html.match(/data-exploited/g)).toHaveLength(1);
+		// EPSS is never a column, tag or hover in a row.
+		expect(tab.html).not.toMatch(/EPSS|title=/);
 	});
 
 	test('Packages: name and version, then the type and the purl when the SBOM has one', () => {

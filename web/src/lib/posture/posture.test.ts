@@ -196,6 +196,26 @@ test('freshness items carry the age from the server time, or none, and stale', (
 	]);
 });
 
+test('the strip draws KEV as the Exploited list; EPSS has no strip entry until Story 4.4 (Story 4.3)', () => {
+	const answer = posture();
+	answer.provenance.freshness = [
+		{ feed: 'vulnerability_db', as_of: '2026-12-07T11:19:00Z', stale: false },
+		{ feed: 'sbom_index', as_of: '2026-12-07T11:22:00Z', stale: false },
+		{ feed: 'kev', as_of: '2026-12-07T11:00:00Z', stale: false },
+		{ feed: 'epss', stale: true, reason: 'the download: it answered HTTP 500' }
+	];
+	const items = freshnessItems(answer);
+	expect(items.map((item) => `${item.label} ${item.term} ${item.age}`)).toEqual([
+		'Vulnerability data Grype DB 41 min ago',
+		'Packages SBOM index 38 min ago',
+		'Exploited list KEV 1 h ago'
+	]);
+	answer.provenance.freshness = [{ feed: 'kev', stale: true }];
+	expect(freshnessItems(answer)).toEqual([
+		{ label: 'Exploited list', term: 'KEV', age: 'not here yet', stale: true }
+	]);
+});
+
 describe('runtime coverage (Story 3.6)', () => {
 	const runtime = (reporting: number, stale: number, disconnected: number) => ({
 		reporting,

@@ -61,6 +61,8 @@ spec:
               value: {{ .Values.enumeration.interval | toString | quote }}
             - name: ARMOURY_FEEDS_UPDATE_INTERVAL
               value: {{ .Values.feeds.updateInterval | toString | quote }}
+            - name: ARMOURY_ENRICHMENT_UPDATE_INTERVAL
+              value: {{ .Values.enrichment.updateInterval | toString | quote }}
             {{- /* not `with`: it drops 0, which the binary must see to refuse it */}}
             {{- $workers := .Values.sbom.workers }}
             {{- if and (not (kindIs "invalid" $workers)) (ne (toString $workers) "") }}

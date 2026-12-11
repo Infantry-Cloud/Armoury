@@ -12,6 +12,7 @@
 	import { home } from '$lib/messages/home';
 	import {
 		age,
+		enrichmentLoaded,
 		estimate,
 		freshnessItems,
 		loadPosture,
@@ -131,7 +132,7 @@
 	{/snippet}
 	{#if answer && connected}
 		{#if issue && checked > 0}
-			<IssueOverview {issue} />
+			<IssueOverview {issue} loaded={enrichmentLoaded(answer)} />
 		{:else if allClear && findings.data}
 			<AllClear
 				counts={findings.data.page.counts}

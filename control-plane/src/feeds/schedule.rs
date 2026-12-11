@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use super::{Feeds, Source, UpdateFailure, update::Outcome};
-use crate::{inventory::backoff, postgres::parse_timeout};
+use crate::{inventory::backoff, postgres::interval_setting};
 
 /// The interval without `ARMOURY_FEEDS_UPDATE_INTERVAL` (chart `control-plane.feeds.updateInterval`).
 pub const DEFAULT_INTERVAL: Duration = Duration::from_secs(6 * 3600);
@@ -16,16 +16,12 @@ pub fn interval_from_env() -> Result<Duration, String> {
 }
 
 fn interval(setting: Option<&str>) -> Result<Duration, String> {
-    let Some(value) = setting else {
-        return Ok(DEFAULT_INTERVAL);
-    };
-    // `parse_timeout` reads a bare number as seconds; the documented form always has a unit.
-    let has_unit = value.trim().ends_with(['s', 'm', 'h']);
-    parse_timeout(value)
-        .filter(|interval| has_unit && !interval.is_zero())
-        .ok_or_else(|| {
-            format!("{INTERVAL_SETTING} {value:?} is not a positive time like 30s, 15m or 6h")
-        })
+    interval_setting(
+        INTERVAL_SETTING,
+        setting,
+        DEFAULT_INTERVAL,
+        "30s, 15m or 6h",
+    )
 }
 
 impl Feeds {

@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import Activity from '@lucide/svelte/icons/activity';
+	import ExploitedText from '$lib/design/ExploitedText.svelte';
 	import SeverityMarker from '$lib/design/SeverityMarker.svelte';
 	import type { FindingGroup } from '$lib/issues/issues';
 	import { number } from '$lib/messages/home';
@@ -57,14 +57,7 @@
 					{/if}
 					{#if row.kev}
 						<span aria-hidden="true" class={current ? 'text-sage' : 'text-text-3'}>·</span>
-						<span
-							class={[
-								'inline-flex items-center gap-1 font-medium',
-								current ? 'text-sage-hi' : 'text-clay'
-							]}
-						>
-							<Activity class="size-3.25" aria-hidden="true" />{issues.exploited}
-						</span>
+						<ExploitedText selected={current} />
 					{/if}
 					<span aria-hidden="true" class={current ? 'text-sage' : 'text-text-3'}>·</span>
 					<span class="truncate">{where(row.first_place)}</span>

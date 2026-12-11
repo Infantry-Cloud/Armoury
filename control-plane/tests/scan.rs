@@ -83,6 +83,24 @@ async fn a_stored_sbom_gets_typed_findings_and_a_ledger_entry(superuser: PgPool)
     let aliases: Vec<&[String]> = rows.iter().map(|row| row.2.as_slice()).collect();
     assert_eq!(aliases[1], ["CVE-2023-44487", "GHSA-qppj-fm5r-hxr3"]);
     assert_eq!(aliases[4], ["GHSA-hrxh-6v49-42gf"]);
+    // The record's CVSS entry as stored: Grype names no source for it.
+    let cvss: Option<String> = query_scalar(
+        "SELECT cvss::text FROM scan.findings \
+         WHERE artifact_id = $1::uuid AND vulnerability_id = 'GHSA-hrxh-6v49-42gf'",
+    )
+    .bind(&artifact)
+    .fetch_one(&mut sql)
+    .await?;
+    let cvss: Value = serde_json::from_str(&cvss.ok_or("no CVSS stored")?)?;
+    assert_eq!(
+        cvss,
+        json!([{
+            "record": "GHSA-hrxh-6v49-42gf",
+            "version": "4.0",
+            "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:H/VA:H/SC:N/SI:N/SA:N",
+            "base_score": 8.8
+        }])
+    );
     // An alias lookup finds the CVE-keyed finding by its GHSA ID.
     let by_alias: Vec<String> = query_scalar(
         "SELECT package_name FROM scan.findings WHERE aliases @> ARRAY['GHSA-qppj-fm5r-hxr3']",
