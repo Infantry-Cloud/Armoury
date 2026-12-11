@@ -70,7 +70,7 @@ export const DETAIL: ArtifactDetail = {
 	provenance: {
 		sources: [
 			{ name: 'syft', version: '1.57.2', count: 1 },
-			{ name: 'grype', version: '0.122.1', count: 1 },
+			{ name: 'grype', version: '0.122.1', count: 1, at: '2026-12-07T11:55:00Z' },
 			{ name: 'grype_db', version: 'v6.1.10_2026-12-05T06:20:24Z', count: 1, current: true }
 		],
 		coverage: {

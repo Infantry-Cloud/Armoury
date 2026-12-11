@@ -223,3 +223,39 @@ fn the_image_config_gives_the_build_time_and_dependencies_the_direct_count() {
     let garbled = json!({ "metadata": { "config": "not base64!" } });
     assert_eq!(document(garbled, json!([])).built_at, None);
 }
+
+#[test]
+fn parse_indexes_cpe_products_and_java_names_and_tolerates_odd_shapes() {
+    let document = json!({
+        "descriptor": { "name": "syft", "version": "1.57.2" },
+        "artifacts": [
+            { "id": "a", "name": "node", "type": "binary",
+              "cpes": [{ "cpe": "cpe:2.3:a:nodejs:node\\.js:18.0.0:*:*:*:*:*:*:*", "source": "nvd-cpe-dictionary" }] },
+            { "id": "b", "name": "busybox", "type": "binary",
+              "cpes": ["cpe:2.3:a:busybox:busybox:1.36.1:*:*:*:*:*:*:*"] },
+            { "id": "c", "name": "spring-core", "type": "java-archive",
+              "purl": "pkg:maven/spring-core/spring-core@5.3.0",
+              "metadata": {
+                  "virtualPath": "/app.jar",
+                  "manifest": { "main": [{ "key": "Name", "value": "Spring Core" }] },
+                  "pomProperties": { "groupId": "org.springframework", "artifactId": "spring-core" } } },
+            // Shapes another Syft could write: no CPE list and no Java names, never a failed SBOM.
+            { "id": "d", "name": "musl", "type": "apk", "cpes": null, "metadata": { "manifest": 7 } }
+        ]
+    });
+    let generated = parse(document.to_string().into_bytes()).unwrap();
+    for key in [
+        "node-js",
+        "busybox",
+        "org-springframework:spring-core",
+        "org-springframework:spring core",
+        "musl",
+    ] {
+        assert!(
+            generated.keys.contains(&key.to_owned()),
+            "{key}: {:?}",
+            generated.keys
+        );
+    }
+    assert_eq!(generated.packages.len(), 4);
+}

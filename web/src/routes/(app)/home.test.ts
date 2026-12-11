@@ -1,4 +1,4 @@
-// Stories 2.9 and 3.6 (FR16, UX-DR12, UX-DR13, UX-DR15, UX-DR29): Home's summary and last check, the Checking band, the Checked gauge and claim,
+// Stories 2.9, 3.6 and 4.2 (FR16, UX-DR12, UX-DR13, UX-DR15, UX-DR29): Home's summary and last check, the Checking band, the Checked gauge and claim,
 // the gap rows (also on Software), the freshness strip, the empty Home and a failed answer.
 import { readFileSync } from 'node:fs';
 import { QueryClient } from '@tanstack/svelte-query';
@@ -69,6 +69,28 @@ describe('while software waits its turn', () => {
 		);
 		expect(view(checking)).toContain('aria-label="60% checked"');
 	});
+});
+
+test('a re-evaluation keeps the band up with its own words, never hidden', () => {
+	const all = { in_scope: 10, sbomd: 10, scanned: 10 };
+	const rechecking = answer(all, {
+		checking: { active: true, reevaluating: 3, estimate_seconds: 600 }
+	});
+	expect(text(section(view(rechecking), 'data-checking-band'))).toContain(
+		'Checking 3 pieces of software again against new vulnerability data… about 10 min left 10 of 10 checked (100%)'
+	);
+	const finishing = answer(all, { checking: { active: true, reevaluating: 0 } });
+	expect(text(section(view(finishing), 'data-checking-band'))).toContain(
+		'Finishing the check against new vulnerability data…'
+	);
+	// Software waiting its turn is named first.
+	const both = answer(
+		{ in_scope: 10, sbomd: 9, scanned: 9, waiting: 1 },
+		{ checking: { active: true, reevaluating: 3 } }
+	);
+	expect(text(section(view(both), 'data-checking-band'))).toContain(
+		'Checking 1 more piece of software…'
+	);
 });
 
 test('all checked: no band, no waiting line, and no summary until the issues answer', () => {

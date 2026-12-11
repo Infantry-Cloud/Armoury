@@ -1,6 +1,8 @@
 //! The SBOM job: Syft, run only here in the control plane, makes one SBOM per artifact; it is
 //! stored by digest, its packages are indexed and `sbom.generated` records it in the ledger.
 
+mod backfill;
+pub(crate) mod keys;
 mod published;
 mod store;
 pub(super) mod syft;
@@ -24,6 +26,7 @@ use super::{
     enumerate::backoff,
 };
 use crate::{postgres::parse_timeout, tools};
+pub use backfill::index_missing_keys;
 use published::supply;
 use syft::{artifact_source, parse, redact};
 
@@ -188,6 +191,7 @@ impl Generator {
             key: &key,
             syft_version: &generated.syft_version,
             packages: &generated.packages,
+            keys: &generated.keys,
             caveats: &input.caveats,
             built_at: generated.built_at,
             direct_count: generated.direct_count,

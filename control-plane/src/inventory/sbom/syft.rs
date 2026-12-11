@@ -1,7 +1,10 @@
 //! Syft's call for one image, OCI artifact or unpacked package (argv and its whole environment) and
 //! what Armoury reads of its output.
 
-use std::{collections::HashSet, path::Path};
+use std::{
+    collections::{BTreeSet, HashSet},
+    path::Path,
+};
 
 use armoury_httpapi::models::FailureCode;
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -9,7 +12,10 @@ use jiff::Timestamp;
 use oci_client::{manifest::OciManifest, secrets::RegistryAuth};
 use serde::Deserialize;
 
-use super::super::{Error, Failure, registry::PullAccess};
+use super::{
+    super::{Error, Failure, registry::PullAccess},
+    keys::{cpe_texts, java_names, package_keys},
+};
 use crate::tools;
 
 /// The platform taken from a multi-platform index that has it, so every node gets the same SBOM.
@@ -19,12 +25,13 @@ const MODEL_CONFIG_PREFIX: &str = "application/vnd.docker.ai.model.config.";
 /// Longer values do not fit the btree indexes on name and purl (about 2.7 kB per entry).
 const INDEXED_LIMIT: usize = 2000;
 
-/// What the stored SBOM yields: its bytes, the Syft version that made it, its packages, when its
-/// image was built and how many packages no other package depends on.
+/// What the stored SBOM yields: its bytes, the Syft version that made it, its packages and their
+/// match keys, when its image was built and how many packages no other package depends on.
 pub struct Generated {
     pub bytes: Vec<u8>,
     pub syft_version: String,
     pub packages: Vec<Package>,
+    pub keys: Vec<String>,
     pub built_at: Option<Timestamp>,
     pub direct_count: Option<i32>,
 }
@@ -52,13 +59,18 @@ struct Document {
     relationships: Vec<Relationship>,
 }
 
-/// A package with its ID in the SBOM, which the relationships name.
+/// A package with its ID in the SBOM, which the relationships name, its CPEs and the Java names
+/// Grype matches on; an unknown shape of either reads as none, never as a failed SBOM.
 #[derive(Deserialize)]
 struct Listed {
     #[serde(default)]
     id: String,
     #[serde(flatten)]
     package: Package,
+    #[serde(default, deserialize_with = "cpe_texts")]
+    cpes: Vec<String>,
+    #[serde(default, rename = "metadata", deserialize_with = "java_names")]
+    java_names: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -194,6 +206,16 @@ pub fn parse(bytes: Vec<u8>) -> Result<Generated, Error> {
         .filter(|listed| !listed.package.name.is_empty())
         .collect();
     let found = listed.len();
+    let mut keys = BTreeSet::new();
+    for each in &listed {
+        package_keys(
+            &each.package.name,
+            each.package.purl.as_deref(),
+            &each.cpes,
+            &each.java_names,
+            &mut keys,
+        );
+    }
     let stored: Vec<(&str, Package)> = listed
         .iter()
         .filter_map(|listed| Some((listed.id.as_str(), storable(&listed.package)?)))
@@ -216,6 +238,7 @@ pub fn parse(bytes: Vec<u8>) -> Result<Generated, Error> {
         bytes,
         syft_version,
         packages,
+        keys: keys.into_iter().collect(),
         built_at,
         direct_count,
     })

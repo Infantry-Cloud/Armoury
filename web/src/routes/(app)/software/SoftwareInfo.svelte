@@ -31,7 +31,7 @@
 			? ageWords(Math.max(0, (now - Date.parse(detail.last_checked_at)) / 1_000))
 			: software.never
 	);
-	const how = $derived(howWeKnow(detail));
+	const how = $derived(howWeKnow(detail, now));
 </script>
 
 {#snippet row(term: string, value: Snippet)}

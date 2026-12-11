@@ -38,6 +38,11 @@ async fn the_current_db_is_the_latest_built() {
             folder: root.join("v6.1.9_2026-12-06T06:20:24Z"),
         })
     );
+    assert_eq!(
+        feeds.latest_two().unwrap().1.map(|db| db.version),
+        Some("v6.1.10_2026-12-05T06:20:24Z".to_owned()),
+        "the previous DB is the next latest built"
+    );
     std::fs::remove_dir_all(dir).unwrap();
 }
 

@@ -2,7 +2,8 @@
 title: 'Story 4.2: Feed-delta re-evaluation of stored SBOMs'
 type: 'feature'
 created: '2026-12-11'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: '587bb2c3ff8a474acc47c9361a8c814490fa93ce'
 route: 'dispatch'
 risk: 'normal'
 review_loop_iteration: 0
@@ -90,14 +91,14 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1: `control-plane/migrations/0024_reeval.sql` -- `inventory.sbom_match_keys (artifact_id PK → sboms ON DELETE CASCADE, keys text[])` with a GIN index; schema `reeval`: `runs (version PK, previous_version, mode delta|full, selected, started_at, finished_at, outcome evaluated|superseded, not_reevaluated, diff_key)`, `selected (version, artifact_id)`; `scan.resolved_findings`; view `scan.evaluations` (provenance rule); grants in `migrate.rs`.
-- [ ] T2: `control-plane/src/inventory/sbom/keys.rs` (new) -- `match_key` normaliser, package keys; `syft.rs` and `store.rs` write the row; `inventory::index_missing_keys` (start backfill from stored SBOMs).
-- [ ] T3: `control-plane/src/reeval/{mod.rs,delta.rs,store.rs}` (new) -- `Reeval::follow` (tokio loop, 30 s tick): start a run for a current version without one (diff or full, selection, `selected` rows, scan jobs, diff output to the blob store); supersede older waiting runs; finish a run when none of its selection is still waiting (an open scan job without an error) and append `reeval.fleet_evaluated`.
-- [ ] T4: `control-plane/src/scan/store.rs` -- on a re-evaluation (same SBOM digest, other DB), `resolved_findings` rows and one `scan.reevaluated` entry.
-- [ ] T5: `control-plane/src/feeds/mod.rs` -- `previous()`; `control-plane/src/main.rs` -- spawn the backfill and `follow`.
-- [ ] T6: posture, issues and software stores -- read `scan.evaluations`; `Checking.reevaluating` (count of the waiting run's selection not yet done); `api/openapi.yaml` + `mise run gen:api`.
-- [ ] T7: web -- Checking band words for a re-check; `howWeKnow` adds "· checked <age>" from the Grype source time; tests.
-- [ ] T8: tests in the AC-to-test table; `FakeGrype` answers `db diff` with a set JSON and logs its argv.
+- [x] T1: `control-plane/migrations/0024_reeval.sql` -- `inventory.sbom_match_keys (artifact_id PK → sboms ON DELETE CASCADE, keys text[])` with a GIN index; schema `reeval`: `runs (version PK, previous_version, mode delta|full, selected, started_at, finished_at, outcome evaluated|superseded, not_reevaluated, diff_key)`, `selected (version, artifact_id)`; `scan.resolved_findings`; view `scan.evaluations` (provenance rule); grants in `migrate.rs`.
+- [x] T2: `control-plane/src/inventory/sbom/keys.rs` (new) -- `match_key` normaliser, package keys; `syft.rs` and `store.rs` write the row; `inventory::index_missing_keys` (start backfill from stored SBOMs).
+- [x] T3: `control-plane/src/reeval/{mod.rs,delta.rs,store.rs}` (new) -- `Reeval::follow` (tokio loop, 30 s tick): start a run for a current version without one (diff or full, selection, `selected` rows, scan jobs, diff output to the blob store); supersede older waiting runs; finish a run when none of its selection is still waiting (an open scan job without an error) and append `reeval.fleet_evaluated`.
+- [x] T4: `control-plane/src/scan/store.rs` -- on a re-evaluation (same SBOM digest, other DB), `resolved_findings` rows and one `scan.reevaluated` entry.
+- [x] T5: `control-plane/src/feeds/mod.rs` -- `previous()`; `control-plane/src/main.rs` -- spawn the backfill and `follow`.
+- [x] T6: posture, issues and software stores -- read `scan.evaluations`; `Checking.reevaluating` (count of the waiting run's selection not yet done); `api/openapi.yaml` + `mise run gen:api`.
+- [x] T7: web -- Checking band words for a re-check; `howWeKnow` adds "· checked <age>" from the Grype source time; tests.
+- [x] T8: tests in the AC-to-test table; `FakeGrype` answers `db diff` with a set JSON and logs its argv.
 
 **Acceptance Criteria:** see above and the I/O matrix.
 
@@ -105,11 +106,11 @@ context:
 
 | AC | Planned test (`path::name`) | Level | Result |
 |---|---|---|---|
-| 1 Delta through `tools`, index selection, scan re-match, no pull or SBOM | `control-plane/tests/reeval_runs.rs::a_new_db_rescans_only_the_software_its_delta_names`; `control-plane/src/reeval/delta/tests.rs::the_diff_gives_package_keys_and_record_ids`; `control-plane/src/inventory/sbom/keys.rs::keys_cover_the_names_grype_matches_on` | DB (served), unit | |
-| 2 Equivalence with a full rescan | `control-plane/src/reeval/tests.rs::delta_and_full_rescan_give_the_same_findings` (fixture fleet, two model DBs, real selection); manual: dev fleet, real 10 Dec → 11 Dec diff, against a full rescan | unit, manual | |
-| 3 Stored: time, version, resolved-by-feed, ledger, no history, run entry, provenance | `reeval_runs.rs::a_dropped_finding_is_resolved_by_the_new_version`; `reeval_runs.rs::unaffected_software_reads_the_run_without_a_history_version` | DB | |
-| 4 Coalesce and surfaced backlog | `reeval_runs.rs::a_newer_db_supersedes_a_waiting_run`; `control-plane/src/posture/tests.rs::a_waiting_run_keeps_checking_active` | DB, unit | |
-| 5 Inline evaluation (Software detail, posture; Exposure is Story 6.3) | `web/src/routes/(app)/software/software-detail.test.ts` (How we know with "checked"); `web/src/routes/(app)/home.test.ts` (re-check band); `reeval_runs.rs::unaffected_software_reads_the_run_without_a_history_version` (detail and posture sources) | unit, DB | |
+| 1 Delta through `tools`, index selection, scan re-match, no pull or SBOM | `control-plane/tests/reeval_runs.rs::a_new_db_rescans_only_the_software_its_delta_names`; `control-plane/src/reeval/delta/tests.rs::the_diff_gives_package_keys_and_record_ids`; `control-plane/src/inventory/sbom/keys.rs::keys_cover_the_names_grype_matches_on` | DB (served), unit | pass (`check:test-db`, unit) |
+| 2 Equivalence with a full rescan | `control-plane/src/reeval/tests/mod.rs::delta_and_full_rescan_give_the_same_findings` (fixture fleet with hand-stated Grype names, two model DBs, real match keys and diff reading; the SQL selection is covered by the DB tests of AC 1, 3, 4); `control-plane/src/reeval/delta/tests.rs::a_real_diff_gives_every_ecosystem_its_keys`; manual: real delta against a full rescan (DW-144) | unit, manual | unit pass; manual check open (DW-144) |
+| 3 Stored: time, version, resolved-by-feed, ledger, no history, run entry, provenance | `control-plane/tests/reeval_runs.rs::a_dropped_finding_is_resolved_by_the_new_version` (added, changed, resolved); `reeval_runs.rs::a_new_db_rescans_only_the_software_its_delta_names` (new time, no change entry); `reeval_runs.rs::unaffected_software_reads_the_run_without_a_history_version` | DB | pass (`check:test-db`) |
+| 4 Coalesce and surfaced backlog | `control-plane/tests/reeval_coalesce.rs::a_newer_db_supersedes_a_waiting_run`; `control-plane/src/posture/tests.rs::a_waiting_run_keeps_checking_active` | DB, unit | pass (`check:test-db`, unit) |
+| 5 Inline evaluation (Software detail, posture; Exposure is Story 6.3) | `web/src/routes/(app)/software/software-detail.test.ts::Story 4.2: after a re-evaluation, how we know…`; `web/src/routes/(app)/home.test.ts::a re-evaluation keeps the band up with its own words, never hidden`; `control-plane/tests/reeval_view.rs::each_scan_reads_its_own_or_the_runs_evaluation`; `reeval_runs.rs::unaffected_software_reads_the_run_without_a_history_version` (detail and posture sources) | unit, DB | pass (vitest, `check:test-db`); Exposure: DW-143 |
 
 ## Deferred work in scope
 
@@ -132,9 +133,60 @@ context:
 
 ## Spec Change Log
 
+## Review Triage Log
+
+Review pass 1 (2026-12-11), four layers on `anthropic/claude-fable-5-2`, diff 139 kB (`587bb2c3..@`). The implementation subagent's run had ended, so the patches were applied in this session.
+
+| # | Layer | Finding | Verdict | Evidence / route |
+|---|---|---|---|---|
+| 1 | blind, edge | A diff that keeps failing reruns every 30 s, never falls back, and is not shown | medium | `reeval/mod.rs` had no backoff. Patch: growing backoff between failed starts. Fallback to `full` and surfacing: defer DW-145 (Story 4.7). |
+| 2 | blind, edge, auditor | A start (diff) runs before finishing; a start error skips `finish_ready`, and a run ready during the 17-min diff is superseded without its entry | medium | `tick` did `start(..)?` then `finish_ready`. Patch: finish every tick, and once more after the diff, before the new run supersedes. |
+| 3 | blind, edge, gap | The diff parser reads any document with a `schema` field; renamed fields give an empty delta that selects nothing; no real fixture | medium | Every field but `schema` defaulted; tests used hand-written JSON. Patch: require the `db-diff/json/0.` schema, refuse a nameless package, golden fixture trimmed from the real 10 → 11 Dec diff. |
+| 4 | blind, auditor | The equivalence oracle reuses production helpers (`match_key`, `cpe_product`, the rpm source rule) | medium | `reeval/tests.rs` `matched_as`, `pep503`. Patch: each fixture package states by hand the names Grype 0.122.1 matches it on; real data stays DW-144. |
+| 5 | blind, auditor | Java names from SBOM metadata are not keys | medium | Verified in Grype v0.122.1 `grype/db/v6/name/java.go` (`PomGroupID:PomArtifactID`, `PomGroupID:ManifestName`) and `pkg/package.go`. While checking, `name/resolver.go` also matches Root.io packages with and without their prefix. Patch: Java metadata keys and Root.io-stripped keys on both sides; equivalence fixtures for both. |
+| 6 | blind, edge, auditor | A key over 2,000 bytes is dropped on the SBOM side only | low | `keys.rs` `add`. Patch: `match_key` cuts at 2,000 bytes on both sides. |
+| 7 | blind | Selection breadth and storage growth unmeasured | maybe-false (medium) | Needs the scale-anchor fleet. Defer DW-146 (Story 4.8). |
+| 8 | blind | Re-check jobs at default priority delay first scans of new software | medium | `insert_many` with default opts; 403 jobs in the dev `full` run. Patch: priority 2 (River runs 1 first). |
+| 9 | blind | A run finishes early when a rescan's first attempt errored but its retry later succeeds | low | `WAITING_JOB` per T3 ("without an error"); the artifact then reads its own newer scan. Rejected: low, the fix adds retry rules. |
+| 10 | blind, edge | `reevaluating` counts removed and connection-less software | low | `REEVALUATING` had no scope join. Patch: same scope as posture. |
+| 11 | edge, auditor | Rescans that a newer DB overtook count as not done (band and `not_reevaluated`) | low | `IS DISTINCT FROM r.version`. Patch: `reeval::NOT_OLDER` (built not older than the run's DB) in both. |
+| 12 | blind | The band's bar shows 100 % during a re-check, with no run total | low | Needs a new API field. Rejected: low, adds public surface; the band words name the re-check. |
+| 13 | blind, edge, gap | `scan.reevaluated` shows as its raw type in the Software audit trail | low | `ENTRY_WORDS` lacked it. Patch: "Issues changed with new vulnerability data" and a detail test. |
+| 14 | blind | `scan.resolved_findings` has no reader; the fleet entry lacks the Grype version | low | AC 3 asks for the mark and the ledger entries, which exist. Rejected: low. |
+| 15 | gap, auditor, blind | `added`/`changed` lists, no entry for an unchanged rescan, and a newer `evaluated_at` are untested | medium | Only `[]` was asserted. Patch: the dropped-finding test also raises a severity and adds a record; the delta test asserts B's new time, no findings version, no change entry. |
+| 16 | gap, blind | `parse` reaching CPE products (and Java names) is untested | medium | Patch: `syft/tests.rs::parse_indexes_cpe_products_and_java_names_and_tolerates_odd_shapes`. |
+| 17 | blind | No test that the app login cannot update or delete `resolved_findings`/`selected` | low | Grants are SELECT, INSERT only. Rejected: low. |
+| 18 | blind | The fixed 30 s tick slows the served tests | low | Rejected: test speed only. |
+| 19 | blind, edge | The backfill re-reads an unreadable SBOM every 60 s forever | low | `backfill.rs` retried all failures. Patch: a parse failure is logged once and left unindexed (always selected). |
+| 20 | blind | Third copy of the Grype environment list | low | `delta.rs`. Patch: reuse `feeds::db_env`. |
+| 21 | blind, edge | `current` and `previous` come from two folder reads | low | An activation between them diffs a DB against itself. Patch: `Feeds::latest_two`, one listing. |
+| 22 | blind, auditor | Files over the 300-line warning | low | Warn level. Patch where natural: `reeval/tests/{mod,fleet}.rs`, `keys/tests.rs`, `tests/reeval_coalesce.rs`. Rejected for `syft.rs` (307), `tests/reeval_runs.rs` (324) and `tests/blackbox/scan.rs` (364, 311 before). |
+| 23 | blind | Comments over two lines | low | Patch: `reeval/store.rs` SELECT doc, `scan::store::done` doc, the `FakeGrype` doc. Migration 0024's comment stays: it is applied in dev, and sqlx refuses a changed checksum. |
+| 24 | blind | `AGENTS.md` migrations line lacks `reeval` | low | Defer DW-147 (agent-context file). |
+| 25 | blind | Sprint status `in-progress` while the spec is `in-review` | false | Step 5 sets the sprint status at the end of Build. |
+| 26 | edge | `cpes: null` or an unknown CPE shape fails the whole SBOM parse | medium | `Vec<Cpe>` untagged enum. Patch: lenient readers (`keys::cpe_texts`, `keys::java_names`); test with `null`. |
+| 27 | gap | Issues' `retrieved_at` after a run is untested | medium | Patch: the unaffected test asserts C's finding reads V2's activation time. |
+| 28 | gap | The view's "scanned after the run started" and "selected" branches are untested | medium | Patch: `tests/reeval_view.rs::each_scan_reads_its_own_or_the_runs_evaluation` (rows by SQL, four branches). |
+| 29 | gap | The Software page's re-check band words are untested | low | Patch: `software.test.ts` case. |
+| 30 | auditor | The diff phase is not surfaced in Checking | low | Follows T3/T6. Folded into DW-145. |
+| 31 | auditor | AC 5 posture time not asserted; table rows lack web test names | low | Patch: the posture `grype` source time; table names filled. |
+
 ## Change Log
 
 - Unattended: plan approved (CHECKPOINT 1, standing approval; risk `normal`: no authentication, authorisation, signing or tamper evidence). Spec about 2,600 tokens, inside the 4,000 target.
 - Unattended: the Exposure "Answered N min ago" part of AC 5 goes to Story 6.3 (DW-143), because Exposure has no answers before it; this story provides the effective evaluation that it reads.
 - Plan: Linear INF-51 moved to In Progress; the eight task issues stay `pending` in the manifest (save_issue: workspace free issue limit, request a685b80c28f9654c), as Story 4.1's did.
 - Plan evidence: a real `grype db diff -o json` between the dev DBs of 10 and 11 Dec took 1,055 s and wrote 21 MB (Code Map).
+- Build: a scan that finishes after a newer DB activated stores its result and snoozes 1 s, so it runs again on the newest DB: a re-evaluation run cannot enqueue a scan job that is already running (unique while open), and without this its rescan would stay on the older DB (coalescing, AC 4).
+- Build: `scan.evaluations` and the run selection also keep a scan's own version when it was scanned after the run started, so a scan racing an activation never reads a version it was not checked against.
+- Build: `Checking.reevaluating` (OpenAPI) counts the waiting run's selection not yet on its DB; `active` is also true while a run waits. The Checking band reads "Checking N pieces of software again against new vulnerability data…" when nothing else waits.
+- Build: `mise run check:test-db` 206/206 passed (the 4 new `reeval_runs` tests included); `mise run check` passed (run with `MISE_SHELLCHECK_VERSION=0.12.0`: the host's global shellcheck shim has no version set, unrelated to this story).
+- Dev (`mise run dev:migrate`, 11 Dec): migration 24 applied; the start backfill indexed 403 of 403 stored SBOMs; the Pod restart left no previous DB folder, so a `full` run for v6.1.10_2026-12-11T06:24:32Z selected the 403 done scans not on it and re-matched them, writing `scan.reevaluated` entries. The manual delta-against-full check on the real 10 → 11 Dec DBs was not run: the restart removed the 10 Dec folder (open for the close stage or Story 4.8).
+- Build (matrix audit): four matrix rows had no test; added `tests/reeval_fallbacks.rs` (3 tests) and a `fail-diff` knob on `FakeGrype`. `mise run check:test-db` 209/209 passed, the 7 re-evaluation tests included.
+- Unattended: the real-data delta-against-full check moves to DW-144 (owner: the close stage when the dev Pod holds two consecutive DBs, else Story 4.8); the model equivalence test covers AC 2 meanwhile.
+- Unattended: review pass 1 (four layers on `anthropic/claude-fable-5-2`, 31 findings): 21 patched, 3 deferred (DW-145 to DW-147), 6 rejected, 1 false (Review Triage Log). No `intent_gap` or `bad_spec`: each fix stays inside the frozen intent ("over-select, never under-select"; the matrix's retry). The implementation subagent's run had ended, so the patches were applied in this session.
+- Review patch, beyond the reviewers: verifying finding 5 in Grype v0.122.1's source showed that `grype/db/v6/name/resolver.go` also matches Root.io packages with and without their prefix; `keys::match_keys` adds the prefix-stripped key on both sides.
+- Build: my `cargo fmt --all` also formatted the generated server crate; `mise run gen:api` regenerated it before the review diff (only the `Checking.reevaluating` change remains in `generated/`).
+- Gate after the patches: `mise run check:test-db` 210/210 (the run before failed three onboarding timing tests under load, which pass here: DW-98); `check:fast` passed (Rust 323, task and web tests).
+- Dev (`mise run dev`, binary rebuilt 18:06:41 UTC from the patched sources, same SHA-256 as local for `reeval/mod.rs`, `sbom/keys.rs`, `messages/software.ts`; readyz 200): `GET /api/v1/posture` reads all 403 scans on `v6.1.10_2026-12-11T06:24:32Z`, Grype time 17:18 (the full run); artifact `01a2449a-…` detail shows that DB and its audit trail lists `scan.reevaluated` (16 added, 2 changed since the 5 Dec DB); the served web build holds "Issues changed with new vulnerability data"; no re-evaluation warning since the restart. A delta run in dev waits for the next Anchore DB (DW-144).
+- Gate: `MISE_SHELLCHECK_VERSION=0.12.0 mise run check` passed (all steps, `api`: generated code matches) on the patched tree.

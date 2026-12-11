@@ -118,22 +118,41 @@ impl Feeds {
 
     /// The activated DB with the latest `built`; None before the first one.
     pub fn current(&self) -> Result<Option<Database>, Error> {
-        let mut latest: Option<(Timestamp, Database)> = None;
+        Ok(self.activated()?.pop())
+    }
+
+    /// The current DB and the one before it (the Story 4.2 delta) from one listing; no previous
+    /// after a Pod restart (the feeds folder is an emptyDir) or before a second version.
+    pub fn latest_two(&self) -> Result<(Option<Database>, Option<Database>), Error> {
+        let mut activated = self.activated()?;
+        let current = activated.pop();
+        Ok((current, activated.pop()))
+    }
+
+    /// The activated version folders, oldest `built` first.
+    fn activated(&self) -> Result<Vec<Database>, Error> {
+        let mut found: Vec<(Timestamp, Database)> = Vec::new();
         for entry in std::fs::read_dir(&self.root).map_err(Error::Io)?.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
             let Some(built) = built(&name) else {
                 continue;
             };
-            if !entry.path().is_dir() || latest.as_ref().is_some_and(|(at, _)| *at >= built) {
+            if !entry.path().is_dir() {
                 continue;
             }
             let database = Database {
                 version: name,
                 folder: entry.path(),
             };
-            latest = Some((built, database));
+            found.push((built, database));
         }
-        Ok(latest.map(|(_, database)| database))
+        found.sort_by(|(left, a), (right, b)| left.cmp(right).then(a.version.cmp(&b.version)));
+        Ok(found.into_iter().map(|(_, database)| database).collect())
+    }
+
+    /// The `grype` program, for the other `grype db` commands (the diff of Story 4.2).
+    pub fn grype(&self) -> &Path {
+        &self.grype
     }
 }
 
@@ -156,7 +175,7 @@ pub fn built(name: &str) -> Option<Timestamp> {
 }
 
 /// The environment of a `grype db` run: its own HOME and TMPDIR, no update or age check.
-fn db_env(cache: &Path, home: &Path) -> Vec<(String, String)> {
+pub(crate) fn db_env(cache: &Path, home: &Path) -> Vec<(String, String)> {
     let home = home.display().to_string();
     [
         ("HOME", home.clone()),

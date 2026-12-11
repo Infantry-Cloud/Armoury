@@ -919,7 +919,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 2.7 close, 2026-12-07): CI run 47813050011 (`604eb31c80d0`), job `cluster` 146608145537, failed 4 of 120 `check:test-db` tests in a 1968 s test step (84 slow; run 47734025293 took 976 s for 112): `readiness_store::readyz_is_not_ready_while_the_object_store_does_not_answer` (`tests/readiness_store.rs:51`, the message named the database, not the object store), `sbom_failures::a_failing_syft_marks_sbom_failed_and_retries` ("[54.431394, 118.41489]", `tests/sbom_failures.rs:101`), `sbom_runs::syft_on_path_makes_the_sbom` ("`armoury migrate` did not exit within 120s") and `scan::a_key_change_keeps_the_old_key_as_an_alias` (133 to 180 s each). The test database ran slow: plain `GRANT` and `REVOKE` statements took 1.0 to 2.5 s. The `armoury-arc` runner shares the cluster with the dev namespace, and the run overlapped an Okteto image build and two `mise run e2e` runs of the close stage. Locally, on a quiet cluster, `check:test-db` passed all four (65 s, 88 s, 81 s, 85 s). Do not run cluster work during a CI run; the margins stay thin.
 - Progress (Story 2.7 close, 2026-12-07): fixed in change `rxkopmyq`. Cause: the test database Pod requested 250m CPU, and the namespace LimitRange gave it a default limit of 2 CPUs, so under CI load each statement took 1 to 2.5 s. `mise-tasks/check/test-db.yaml` now requests 1 CPU (limit 4). Test changes, none weaker on what each test proves: `blackbox::database::MIGRATE_LIMIT` (300 s kill limit of `armoury migrate`, was 120 s in six places); `sbom_job_waits` measures from the failed attempt's start (River's stored error `at`) to `scheduled_at`, so the lower bound is now the exact backoff (was 5 s under) and the upper bound allows the attempt's run time (`ATTEMPT_RUNS_WITHIN`, 30 s); `logged_line` waits up to 60 s (every caller expects the line); `more_completed` needs each further run within 60 s of the last; the readyz object-store test polls until the 3 s database check passes, then asserts the same message. Reviewed in a fresh session (nothing blocking). Run 47826114114 on `5a3cae08`, with the cluster quiet, passed `cluster` (`test-db` green) before these changes. Resolve when `ci-gate` is green.
 - Resolution (Story 2.7 close, 2026-12-07): the test database CPU and served-test timing fixes (change `rxkopmyq`). CI run 47845062946 on `7a97b0830819`, attempt 2, passed `cluster` (`check:test-db` 120/120) on a runner that ran beside a cluster recovery; attempt 3 passed `ci-gate`. The ARC lab outage of 2026-12-07 (a Ceph OSD stopped by host memory pressure) failed attempt 1; that cause is in the IaC repository runbook `docs/microceph-host.md`, not in these tests.
-
+- Also (Story 4.2 Build, 2026-12-11): a local `check:test-db` run of 210 tests that took 1,211 s (the one before took 981 s) failed three served tests on timing: `onboarding_runs::a_cursor_without_a_run_restarts_from_the_first_page` (a fresh session answered 401), `onboarding::a_deleted_repository_is_marked_at_the_end_of_the_run` (the connection still `pending`) and `onboarding::the_sbom_job_of_a_removed_artifact_ends_without_syft` (no removal within the window). The next run passed 210 of 210 on the same code. None of them touches re-evaluation.
 ## DW-99: A Maven or Go version without a measurable digest is left out with only a warning
 
 - Status: open
@@ -1364,3 +1364,35 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.2, plan (2026-12-11)
 - Severity: low
 - Detail: Story 4.2 AC 5 names "Answered N min ago" on Exposure after a re-evaluation. Exposure is an empty surface until Story 6.3 (`web/src/routes/(app)/exposure/+page.svelte`), so Story 4.2 provides the effective evaluation (`scan.evaluations`: a done scan's own DB version and time, or the latest finished re-evaluation run's version and finish time) and shows it on Software detail and in the posture provenance. Settle: Story 6.3 reads `scan.evaluations` for the answer's time, never `scan.scans.evaluated_at` alone.
+
+## DW-144: The delta-against-full equivalence has no real-data check yet
+
+- Status: open
+- Owner: Story 4.2 close stage (when the dev Pod holds two consecutive DBs), else Story 4.8
+- Source: Story 4.2, Build (2026-12-11)
+- Severity: medium
+- Detail: AC 2's equivalence test (`control-plane/src/reeval/tests.rs::delta_and_full_rescan_give_the_same_findings`) runs the real selection on a model fleet and model DBs, so it shows that the selection rule is sound, not that the match keys cover every key Grype 0.122.1 matches on with real data. The planned dev check needs two consecutive DB folders; the Build's `dev:migrate` restart removed the 10 Dec folder, so the first dev run was `full`. Settle: after the next real delta run in dev (`reeval.runs.mode = 'delta'`), save `scan.findings`, enqueue a scan for every done artifact (a full rescan on the same DB), and compare the findings; any difference names a missing key kind in `inventory/sbom/keys.rs`.
+
+## DW-145: A re-evaluation whose diff keeps failing never falls back, and the diff phase is not shown
+
+- Status: open
+- Owner: Story 4.7 (honest feed staleness across Home and Issues)
+- Source: Story 4.2, Build review (2026-12-11)
+- Severity: medium
+- Detail: `control-plane/src/reeval/mod.rs::start_new` records nothing until `grype db diff` (17.6 min in dev) and its parse succeed. The Build review patch adds a growing backoff (60 s up to 1 h) between failed starts, but a diff that always fails (a timeout, a full `/tmp`, a schema that `delta::parse` refuses) never ends in a `full` run, so the fleet stays on the old DB. Neither the failure nor the running diff appears in posture: `checking.active` stays false until the run row exists, and only the generic "scanned with an older vulnerability database" caveat shows. Settle: after N failed diffs start a `full` run; hold the diff phase and the last failure (like `feeds::UpdateFailure`) and show them in `checking` and `provenance.caveats` with the Story 4.7 staleness rules.
+
+## DW-146: How much a daily delta selects, and how much storage its rescans add, is not measured
+
+- Status: open
+- Owner: Story 4.8 (prove one-hour re-evaluation at the scale anchor)
+- Source: Story 4.2, Build review (2026-12-11)
+- Severity: medium (unverified)
+- Detail: the match keys ignore ecosystem and distro, and keep every bare name and CPE product, so selection is broad by design (over-select, never under-select). The real 10 → 11 Dec diff named 8,930 packages and about 11,000 record IDs. Each selected rescan stores a new Grype output object and a `scan.completed` entry, with no retention. Settle: on the scale-anchor fleet, record the share selected by a daily delta, the run time and the object-store growth; if the one-hour gate or storage misses, key by ecosystem or distro, or keep only changed scan outputs.
+
+## DW-147: The AGENTS.md migrations line does not name the `reeval` schema
+
+- Status: open
+- Owner: `AGENTS.md` (the Story 4.2 close, or the next change that edits it)
+- Source: Story 4.2, Build review (2026-12-11)
+- Severity: low
+- Detail: `AGENTS.md` "Layout", `migrations/` row, lists the `evidence`, `inventory`, `feeds`, `scan` and `agentgw` schemas; migration 0024 adds `reeval` (runs and their selection), `inventory.sbom_match_keys`, `scan.resolved_findings` and the `scan.evaluations` view. The Build review defers edits to agent-context files.

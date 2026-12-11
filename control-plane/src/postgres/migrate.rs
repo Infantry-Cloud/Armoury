@@ -217,7 +217,8 @@ async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Erro
         format!(
             "GRANT SELECT, INSERT, UPDATE, DELETE ON inventory.connections, \
              inventory.connection_credentials, inventory.enumeration_progress, inventory.artifacts, \
-             inventory.sboms, inventory.sbom_packages, inventory.repository_visits TO {app}"
+             inventory.sboms, inventory.sbom_packages, inventory.sbom_match_keys, \
+             inventory.repository_visits TO {app}"
         ),
         // Feeds and scans: an activated DB is recorded once; only a row from before Story 4.1 gets
         // its checksum and retrieval time once. Scans replace findings.
@@ -226,6 +227,12 @@ async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Erro
         format!("GRANT UPDATE (checksum, retrieved_at) ON feeds.grype_databases TO {app}"),
         format!("GRANT SELECT, INSERT, UPDATE, DELETE ON scan.scans, scan.findings TO {app}"),
         format!("GRANT EXECUTE ON FUNCTION scan.backlog() TO {app}"),
+        // Re-evaluation (Story 4.2): a resolved finding and a run's selection are never changed.
+        format!("GRANT SELECT, INSERT ON scan.resolved_findings TO {app}"),
+        format!("GRANT SELECT ON scan.evaluations TO {app}"),
+        format!("GRANT USAGE ON SCHEMA reeval TO {app}"),
+        format!("GRANT SELECT, INSERT, UPDATE ON reeval.runs TO {app}"),
+        format!("GRANT SELECT, INSERT ON reeval.selected TO {app}"),
         // Agent gateway: a cluster row is never deleted (a revocation keeps it); the CA is made once,
         // and a master-key rotation updates only its sealed key.
         format!("GRANT USAGE ON SCHEMA agentgw TO {app}"),

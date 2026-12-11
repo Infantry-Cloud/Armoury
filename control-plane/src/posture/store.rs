@@ -4,11 +4,14 @@ use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::{Error, runtime, trend};
+use crate::reeval::NOT_OLDER;
 
 /// In scope: present (`removed_at` NULL) under a connection (DW-92); one state each, first match wins.
+/// The DB version and evaluation time are effective: after a re-evaluation run, unaffected software
+/// reads the run's (`scan.evaluations`, Story 4.2).
 pub(crate) const SCOPE: &str = "WITH scope AS (SELECT a.id, a.connection_id, a.media_type, \
      s.status AS sbom_status, s.syft_version, s.generated_at, \
-     sc.grype_version, sc.db_version, sc.evaluated_at, \
+     sc.grype_version, ev.db_version, ev.evaluated_at, \
      CASE WHEN sc.status = 'done' THEN 'checked' \
      WHEN s.status = 'sbom_failed' OR sc.status = 'scan_failed' THEN 'failed' \
      WHEN s.status = 'unsupported' THEN 'unsupported' \
@@ -17,6 +20,7 @@ pub(crate) const SCOPE: &str = "WITH scope AS (SELECT a.id, a.connection_id, a.m
      FROM inventory.artifacts a \
      LEFT JOIN inventory.sboms s ON s.artifact_id = a.id \
      LEFT JOIN scan.scans sc ON sc.artifact_id = a.id \
+     LEFT JOIN scan.evaluations ev ON ev.artifact_id = a.id \
      WHERE a.removed_at IS NULL AND a.connection_id IS NOT NULL) ";
 
 const MICROS: &str = "* 1000000)::bigint";
@@ -75,6 +79,8 @@ pub struct Facts {
     /// When the current DB was retrieved (`activated_at`); None without a current DB or its row.
     pub current_db_at_us: Option<i64>,
     pub estimate_seconds: Option<f64>,
+    /// While a re-evaluation run waits: its selection not yet checked against its DB; else None.
+    pub reevaluating: Option<i64>,
     pub trend: Vec<trend::Point>,
     /// Absent before any cluster agent has reported.
     pub runtime: Option<runtime::Facts>,
@@ -113,6 +119,9 @@ pub async fn read(pool: &PgPool, current_db: Option<&str>) -> Result<Facts, Erro
         .fetch_optional(&mut *transaction)
         .await?
         .flatten(),
+        reevaluating: sqlx::query_scalar(AssertSqlSafe(reevaluating()))
+            .fetch_one(&mut *transaction)
+            .await?,
         trend: trend::read(&mut transaction, None).await?,
         runtime: runtime::read(&mut transaction).await?,
     };
@@ -149,6 +158,19 @@ where
     Ok(sqlx::query_as(AssertSqlSafe(format!("{SCOPE}{tail}")))
         .fetch_all(connection)
         .await?)
+}
+
+/// The in-scope selection of the waiting run (Story 4.2) not yet on its DB or a newer one; NULL
+/// when no run waits.
+fn reevaluating() -> String {
+    format!(
+        "SELECT CASE WHEN EXISTS (SELECT 1 FROM reeval.runs WHERE finished_at IS NULL) \
+         THEN (SELECT count(*) FROM reeval.runs r JOIN reeval.selected s ON s.version = r.version \
+         JOIN inventory.artifacts a ON a.id = s.artifact_id \
+         LEFT JOIN scan.scans sc ON sc.artifact_id = s.artifact_id WHERE r.finished_at IS NULL \
+         AND a.removed_at IS NULL AND a.connection_id IS NOT NULL \
+         AND NOT (sc.status = 'done' AND coalesce({NOT_OLDER}, false))) END"
+    )
 }
 
 const GAPS: &str = "SELECT s.state, c.id AS connection_id, c.url, count(*) AS count \

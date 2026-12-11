@@ -1,5 +1,6 @@
 //! The scan job's rows: the stored SBOM it reads, a `done` scan with its findings and ledger entry in
-//! one transaction, a `no_database` or `scan_failed` reason, and the scans missing at a start.
+//! one transaction (on a re-evaluation also the findings it resolved and their changes), a
+//! `no_database` or `scan_failed` reason, and the scans missing at a start.
 
 use riverqueue::Client;
 use serde_json::json;
@@ -38,12 +39,43 @@ pub async fn sbom(pool: &PgPool, id: Uuid) -> Result<Option<Sbom>, Error> {
     .await?)
 }
 
-/// The scan `done`, its findings replaced (an unchanged one is not written, so it keeps its
-/// version) and `scan.completed`, in one transaction.
+/// A finding the scan dropped, as `scan.resolved_findings` keeps it.
+#[derive(sqlx::FromRow)]
+struct Dropped {
+    vulnerability_id: String,
+    package_id: String,
+    package_name: String,
+    package_version: String,
+}
+
+/// A finding the scan added (else changed).
+#[derive(sqlx::FromRow)]
+struct Written {
+    vulnerability_id: String,
+    package_id: String,
+    added: bool,
+}
+
+fn key(vulnerability_id: &str, package_id: &str) -> serde_json::Value {
+    json!({ "vulnerability_id": vulnerability_id, "package_id": package_id })
+}
+
+/// The scan `done`, changed findings written and `scan.completed`, in one transaction; on a
+/// re-evaluation (same SBOM, other DB) also the resolved findings and `scan.reevaluated` (FR8).
 pub async fn done(pool: &PgPool, scan: &Done<'_>) -> Result<(), Error> {
     let count = i32::try_from(scan.findings.len()).unwrap_or(i32::MAX);
     let findings = serde_json::to_string(scan.findings).map_err(Error::Json)?;
     let mut transaction = pool.begin().await?;
+    let before: Option<(String, String)> = sqlx::query_as(
+        "SELECT sbom_digest, db_version FROM scan.scans WHERE artifact_id = $1 \
+         AND status = 'done' FOR UPDATE",
+    )
+    .bind(scan.artifact_id)
+    .fetch_optional(&mut *transaction)
+    .await?;
+    let previous_db = before
+        .filter(|(digest, db)| digest == scan.sbom_digest && db != scan.db_version)
+        .map(|(_, db)| db);
     sqlx::query(
         "INSERT INTO scan.scans (artifact_id, status, sbom_digest, grype_version, db_version, \
          finding_count, output_key, evaluated_at) VALUES ($1, 'done', $2, $3, $4, $5, $6, now()) \
@@ -60,16 +92,17 @@ pub async fn done(pool: &PgPool, scan: &Done<'_>) -> Result<(), Error> {
     .bind(scan.output_key)
     .execute(&mut *transaction)
     .await?;
-    sqlx::query(
+    let dropped: Vec<Dropped> = sqlx::query_as(
         "DELETE FROM scan.findings f WHERE f.artifact_id = $1 AND NOT EXISTS (SELECT 1 \
          FROM jsonb_to_recordset($2::jsonb) AS n (vulnerability_id text, package_id text) \
-         WHERE n.vulnerability_id = f.vulnerability_id AND n.package_id = f.package_id)",
+         WHERE n.vulnerability_id = f.vulnerability_id AND n.package_id = f.package_id) \
+         RETURNING f.vulnerability_id, f.package_id, f.package_name, f.package_version",
     )
     .bind(scan.artifact_id)
     .bind(&findings)
-    .execute(&mut *transaction)
+    .fetch_all(&mut *transaction)
     .await?;
-    sqlx::query(
+    let written: Vec<Written> = sqlx::query_as(
         "INSERT INTO scan.findings (artifact_id, package_id, vulnerability_id, aliases, severity, \
          severity_source, description, package_name, package_version, package_type, purl, \
          fix_state, fix_versions) \
@@ -93,12 +126,16 @@ pub async fn done(pool: &PgPool, scan: &Done<'_>) -> Result<(), Error> {
          scan.findings.fix_versions) IS DISTINCT FROM (EXCLUDED.aliases, EXCLUDED.severity, \
          EXCLUDED.severity_source, EXCLUDED.description, EXCLUDED.package_name, \
          EXCLUDED.package_version, EXCLUDED.package_type, EXCLUDED.purl, EXCLUDED.fix_state, \
-         EXCLUDED.fix_versions)",
+         EXCLUDED.fix_versions) \
+         RETURNING vulnerability_id, package_id, xmax = 0 AS added",
     )
     .bind(scan.artifact_id)
     .bind(&findings)
-    .execute(&mut *transaction)
+    .fetch_all(&mut *transaction)
     .await?;
+    if let Some(previous_db) = previous_db {
+        reevaluated(&mut transaction, scan, &previous_db, &dropped, &written).await?;
+    }
     let fact = evidence::Fact {
         entry_type: "scan.completed",
         subject: format!("artifact:{}", scan.artifact_id),
@@ -115,6 +152,65 @@ pub async fn done(pool: &PgPool, scan: &Done<'_>) -> Result<(), Error> {
     };
     evidence::append(&mut transaction, &fact).await?;
     transaction.commit().await?;
+    Ok(())
+}
+
+/// The findings a re-evaluation resolved, and its `scan.reevaluated` entry when anything changed.
+async fn reevaluated(
+    connection: &mut sqlx::PgConnection,
+    scan: &Done<'_>,
+    previous_db: &str,
+    dropped: &[Dropped],
+    written: &[Written],
+) -> Result<(), Error> {
+    let column = |field: fn(&Dropped) -> &str| -> Vec<&str> { dropped.iter().map(field).collect() };
+    sqlx::query(
+        "INSERT INTO scan.resolved_findings (artifact_id, vulnerability_id, package_id, \
+         package_name, package_version, previous_version, resolved_by, resolved_at) \
+         SELECT $1, v, p, n, pv, $6, $7, now() \
+         FROM unnest($2::text[], $3::text[], $4::text[], $5::text[]) AS r (v, p, n, pv) \
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(scan.artifact_id)
+    .bind(column(|row| &row.vulnerability_id))
+    .bind(column(|row| &row.package_id))
+    .bind(column(|row| &row.package_name))
+    .bind(column(|row| &row.package_version))
+    .bind(previous_db)
+    .bind(scan.db_version)
+    .execute(&mut *connection)
+    .await?;
+    if dropped.is_empty() && written.is_empty() {
+        return Ok(());
+    }
+    let keys = |added: bool| -> Vec<serde_json::Value> {
+        written
+            .iter()
+            .filter(|row| row.added == added)
+            .map(|row| key(&row.vulnerability_id, &row.package_id))
+            .collect()
+    };
+    let resolved: Vec<serde_json::Value> = dropped
+        .iter()
+        .map(|row| key(&row.vulnerability_id, &row.package_id))
+        .collect();
+    let fact = evidence::Fact {
+        entry_type: "scan.reevaluated",
+        subject: format!("artifact:{}", scan.artifact_id),
+        payload: json!({
+            "artifact_id": scan.artifact_id,
+            "sbom_digest": scan.sbom_digest,
+            "previous_db_version": previous_db,
+            "db_version": scan.db_version,
+            "added": keys(true),
+            "changed": keys(false),
+            "resolved": resolved,
+        }),
+        payload_digest: Some(scan.output_key.replacen("sha256/", "sha256:", 1)),
+        tool_versions: json!({ "grype": scan.grype_version, "grype_db": scan.db_version }),
+        actor: ACTOR,
+    };
+    evidence::append(connection, &fact).await?;
     Ok(())
 }
 

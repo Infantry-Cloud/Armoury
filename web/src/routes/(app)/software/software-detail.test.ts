@@ -1,7 +1,12 @@
-// Stories 2.11 (AC 1, AC 2), 3.5 (AC 3) and 3.6 (AC 2): the Software detail, where it runs, by type and source, Last checked, the mono fingerprint, no freshness strip, and the Issues, Packages and Audit trail tabs with rows.
+// Stories 2.11 (AC 1, AC 2), 3.5 (AC 3), 3.6 (AC 2) and 4.2 (AC 5): the Software detail, where it runs, by type and source, Last checked, the mono fingerprint, no freshness strip, and the Issues, Packages and Audit trail tabs with rows.
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { text } from '$lib/design/rendered';
-import type { AuditEntryList, FindingList, PackageList } from '$lib/software/software';
+import type {
+	ArtifactDetail,
+	AuditEntryList,
+	FindingList,
+	PackageList
+} from '$lib/software/software';
 import { AS_OF, answer, auditor, section } from '../home-fixtures';
 import { DETAIL, GHCR, ISSUES, LIST, TRAIL, softwareView } from './software-fixtures';
 
@@ -13,7 +18,7 @@ afterAll(() => {
 	vi.useRealTimers();
 });
 
-const HOW = 'How we know: Syft v1.57.2 · Grype DB v6.1.10 (5 Dec)';
+const HOW = 'How we know: Syft v1.57.2 · Grype DB v6.1.10 (5 Dec) · checked 5 min ago';
 const THREE_ISSUES: FindingList = {
 	items: [
 		ISSUES.items[0],
@@ -107,6 +112,23 @@ describe('Overview', () => {
 		);
 	});
 
+	test('Story 4.2: after a re-evaluation, how we know names the new DB and when it was checked', () => {
+		const sources: ArtifactDetail['provenance']['sources'] = [
+			{ name: 'syft', version: '1.57.2', count: 1 },
+			{ name: 'grype', version: '0.122.1', count: 1, at: '2026-12-07T11:58:00Z' },
+			{ name: 'grype_db', version: 'v6.1.10_2026-12-07T06:20:24Z', count: 1, current: true }
+		];
+		const detail = {
+			...DETAIL,
+			last_checked_at: '2026-12-07T11:58:00Z',
+			provenance: { ...DETAIL.provenance, sources }
+		};
+		const cell = text(info(softwareView(auditor, { detail })));
+		expect(cell).toContain(
+			'Last checked 2 min ago How we know: Syft v1.57.2 · Grype DB v6.1.10 (7 Dec) · checked 2 min ago'
+		);
+	});
+
 	test('the fingerprint is in the mono face', () => {
 		const value = info(softwareView(auditor)).match(/<span class="([^"]*)">sha256:a{64}<\/span>/);
 		expect(value?.[1].split(' ')).toContain('font-mono');
@@ -156,6 +178,25 @@ describe('the tabs with rows', () => {
 				'Packages read armoury · 3 h ago'
 		);
 		expect(tab.pager).toBe('1–3 of 3 · page 1 of 1');
+	});
+
+	test('Audit trail: a re-evaluation that changed issues reads in plain words (Story 4.2)', () => {
+		const reevaluated: AuditEntryList = {
+			items: [
+				{
+					id: 't4',
+					recorded_at: '2026-12-07T11:55:00Z',
+					entry_type: 'scan.reevaluated',
+					actor: 'armoury',
+					tool_versions: { grype: '0.122.1' }
+				}
+			],
+			page: { total: 1 }
+		};
+		const tab = openTab('audit-trail', reevaluated);
+		expect(text(tab.html)).toBe(
+			'Entries are never edited or removed Issues changed with new vulnerability data armoury · 5 min ago'
+		);
 	});
 });
 

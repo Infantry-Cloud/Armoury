@@ -36,6 +36,7 @@ export const TYPE_WORDS: Record<ArtifactType, string> = {
 export const entries = {
 	sbomGenerated: 'Packages read',
 	scanCompleted: 'Checked for issues',
+	scanReevaluated: 'Issues changed with new vulnerability data',
 	checkRequested: 'Check again requested'
 } as const;
 
@@ -84,7 +85,8 @@ export const software = {
 	never: 'Not yet',
 	registry: 'Registry',
 	packageFeed: 'Package feed',
-	howWeKnow: (syft: string, db: string): string => `How we know: Syft ${syft} · Grype DB ${db}`,
+	howWeKnow: (syft: string, db: string, checked?: string): string =>
+		`How we know: Syft ${syft} · Grype DB ${db}${checked ? ` · checked ${checked}` : ''}`,
 	checkAgain: 'Check again',
 	copy: 'Copy',
 	copied: 'Copied',

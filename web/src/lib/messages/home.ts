@@ -47,6 +47,11 @@ export const home = {
 		waiting === 1
 			? 'Checking 1 more piece of software…'
 			: `Checking ${number(waiting)} more pieces of software…`,
+	/** Story 4.2: everything is checked, and new vulnerability data is being applied. */
+	rechecking: (count: number): string =>
+		count === 0
+			? 'Finishing the check against new vulnerability data…'
+			: `Checking ${pieces(count)} again against new vulnerability data…`,
 	progress: (checked: number, total: number, percent: number): string =>
 		`${number(checked)} of ${number(total)} checked (${percent}%)`,
 	keepWorking: 'You can keep working: numbers update as each one finishes.',

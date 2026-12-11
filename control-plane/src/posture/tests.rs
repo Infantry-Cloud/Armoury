@@ -178,6 +178,28 @@ async fn a_complete_answer_on_the_current_db_has_no_caveats() {
     assert_eq!(posture.provenance.sources[0].current, Some(true));
 }
 
+#[tokio::test]
+async fn a_waiting_run_keeps_checking_active() {
+    // Story 4.2: every piece of software is checked, but a re-evaluation still rescans 3 of them.
+    let waiting = Facts {
+        reevaluating: Some(3),
+        ..checked(DB, 2)
+    };
+    let posture = connected(&waiting);
+    assert!(posture.checking.active, "the backlog is surfaced");
+    assert_eq!(posture.checking.reevaluating, Some(3));
+    assert_eq!(posture.checking.estimate_seconds, Some(60));
+    // The run's last tick: nothing left to rescan, the run not yet finished.
+    let finishing = connected(&Facts {
+        reevaluating: Some(0),
+        ..checked(DB, 2)
+    });
+    assert!(finishing.checking.active);
+    let idle = connected(&checked(DB, 2));
+    assert!(!idle.checking.active);
+    assert_eq!(idle.checking.reevaluating, None);
+}
+
 #[test]
 fn a_failed_update_names_its_reason_and_the_version_that_stays_active() {
     let failure = feeds::UpdateFailure {

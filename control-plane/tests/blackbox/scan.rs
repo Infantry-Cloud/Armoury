@@ -1,5 +1,6 @@
-//! Story 2.4 helpers: a fake Grype script (DB import, status and scan) with its DB listing stub, a
-//! served control plane with one enumerated image and a stored SBOM, and waiting for scan rows and jobs.
+//! Story 2.4 helpers: a fake Grype script (DB import, status, diff and scan) with its DB listing
+//! stub, a served control plane with one enumerated image and a stored SBOM, and waiting for scan
+//! rows and jobs.
 
 use std::{os::unix::fs::PermissionsExt, path::PathBuf, time::Duration};
 
@@ -27,14 +28,16 @@ pub const DB_BUILT: &str = "2026-12-05T06:20:24Z";
 pub const DB_SOURCE: &str = "https://grype.anchore.io/databases/v6/vulnerability-db_v6.1.10_2026-12-05T00:21:50Z_1796451624.tar.zst?checksum=sha256%3A78c1b988c512d760d6145213c05c28da0d95dca1c90db157dba3991354b56ea8";
 /// A syft-json SBOM with no package: enough for the SBOM job, which stores it as it is.
 const SBOM: &str = r#"{"descriptor": {"name": "syft", "version": "1.57.2"}, "artifacts": []}"#;
+/// What an SBOM holds for the fake Grype to print no match (`clean.json`).
+pub const CLEAN_MARKER: &str = "armoury-test-clean";
+/// The diff the fake prints without a `diff.json`: no change.
+pub const EMPTY_DIFF: &str =
+    r#"{"schema": "anchore.io/schema/grype/db-diff/json/0.6.0/results", "databases": {}}"#;
 /// How long a scan may take, the SBOM before it included.
 pub const SCANS_WITHIN: Duration = Duration::from_secs(120);
 
-/// A fake Grype and its DB listing, which lists `DB_VERSION`: `db import <file>` makes the DB file
-/// and keeps the archive, whose JSON `db status` prints (or the file `status.json` beside, when set).
-/// Each call appends its argv to `calls`; a file `fail` makes a scan print it to stderr and exit 1,
-/// and a file `fail-import` makes `db import` fail. A scan logs its DB folder and auto-update value
-/// to `scan-env` and exits 8 unless the DB file is there and auto-update is `false`.
+/// A fake Grype and its DB listing (`DB_VERSION`): `db import`, `db status`, `db diff` and scans, each
+/// logged to `calls` and switched by files in `folder` (the methods below).
 pub struct FakeGrype {
     pub folder: PathBuf,
     pub listing: GrypeListing,
@@ -60,6 +63,9 @@ db)
       && /bin/cp "$3" "$GRYPE_DB_CACHE_DIR/6/status.json" ;;
   status)
     if [ -f "$here/status.json" ]; then /bin/cat "$here/status.json"; else /bin/cat "$GRYPE_DB_CACHE_DIR/6/status.json"; fi ;;
+  diff)
+    if [ -f "$here/fail-diff" ]; then echo "[0001] ERROR unable to diff the databases" >&2; exit 1; fi
+    if [ -f "$here/diff.json" ]; then /bin/cat "$here/diff.json"; else echo '{empty}'; fi ;;
   *) echo "ERROR unexpected grype db $2" >&2; exit 9 ;;
   esac ;;
 *)
@@ -69,15 +75,25 @@ db)
     echo "ERROR no DB at $GRYPE_DB_CACHE_DIR, or auto-update on" >&2; exit 8
   fi
   if [ -f "$here/fail" ]; then /bin/cat "$here/fail" >&2; exit 1; fi
-  /bin/cat "$here/scan.json" ;;
+  while [ -f "$here/slow" ]; do /bin/sleep 0.2; done
+  out="$here/scan.json"
+  if /usr/bin/grep -q '{clean}' "${{1#sbom:}}"; then out="$here/clean.json"; fi
+  built=$(/usr/bin/sed -n 's/.*"built":"\([^"]*\)".*/\1/p' "$GRYPE_DB_CACHE_DIR/6/status.json" 2>/dev/null)
+  if [ -n "$built" ]; then /usr/bin/sed "s/{built}/$built/" "$out"; else /bin/cat "$out"; fi ;;
 esac
 "#,
-            here = fake.folder.display()
+            here = fake.folder.display(),
+            empty = EMPTY_DIFF,
+            clean = CLEAN_MARKER,
+            built = DB_BUILT,
         );
         let path = fake.program();
         std::fs::write(&path, script)?;
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755))?;
         fake.output(SCAN_OUTPUT)?;
+        let mut clean: serde_json::Value = serde_json::from_str(SCAN_OUTPUT)?;
+        clean["matches"] = serde_json::json!([]);
+        std::fs::write(fake.folder.join("clean.json"), clean.to_string())?;
         Ok(fake)
     }
 
@@ -110,6 +126,38 @@ esac
         match stderr {
             Some(text) => std::fs::write(path, text)?,
             None => std::fs::remove_file(path)?,
+        }
+        Ok(())
+    }
+
+    /// What `db diff` prints from now on; None: `EMPTY_DIFF`.
+    pub fn diff(&self, diff: Option<&str>) -> TestResult {
+        let path = self.folder.join("diff.json");
+        match diff {
+            Some(text) => std::fs::write(path, text)?,
+            None => std::fs::remove_file(path)?,
+        }
+        Ok(())
+    }
+
+    /// Makes `grype db diff` exit 1, or succeed again.
+    pub fn fail_diff(&self, failing: bool) -> TestResult {
+        let path = self.folder.join("fail-diff");
+        if failing {
+            std::fs::write(path, "")?;
+        } else {
+            std::fs::remove_file(path)?;
+        }
+        Ok(())
+    }
+
+    /// Makes every scan wait until it is false again.
+    pub fn slow(&self, slow: bool) -> TestResult {
+        let path = self.folder.join("slow");
+        if slow {
+            std::fs::write(path, "")?;
+        } else {
+            std::fs::remove_file(path)?;
         }
         Ok(())
     }

@@ -216,13 +216,15 @@ export function dbWords(version: string): string {
 
 const withV = (value: string) => (value.startsWith('v') ? value : `v${value}`);
 
-/** "How we know: Syft v1.57.2 · Grype DB v6.1.10 (5 Dec)", when both are known. */
-export function howWeKnow(detail: ArtifactDetail): string | undefined {
-	const source = (name: string) =>
-		detail.provenance.sources.find((item) => item.name === name)?.version;
-	const syft = source('syft');
-	const db = source('grype_db');
-	return syft && db ? software.howWeKnow(withV(syft), dbWords(db)) : undefined;
+/** "How we know: Syft v1.57.2 · Grype DB v6.1.10 (5 Dec) · checked 5 min ago", when both are
+ * known; the age is the Grype source's time, which a re-evaluation run advances (Story 4.2). */
+export function howWeKnow(detail: ArtifactDetail, now: number): string | undefined {
+	const source = (name: string) => detail.provenance.sources.find((item) => item.name === name);
+	const syft = source('syft')?.version;
+	const db = source('grype_db')?.version;
+	const checkedAt = source('grype')?.at;
+	const checked = checkedAt ? ageWords(since(checkedAt, now)) : undefined;
+	return syft && db ? software.howWeKnow(withV(syft), dbWords(db), checked) : undefined;
 }
 
 /** What the Issues cell says instead of rows: the failure and its retry, a gap, or nothing. */
@@ -253,6 +255,7 @@ function inWords(at: string, now: number): string {
 const ENTRY_WORDS: Record<string, string> = {
 	'sbom.generated': entries.sbomGenerated,
 	'scan.completed': entries.scanCompleted,
+	'scan.reevaluated': entries.scanReevaluated,
 	'artifact.check_requested': entries.checkRequested
 };
 

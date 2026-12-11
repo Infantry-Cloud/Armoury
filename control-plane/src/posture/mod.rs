@@ -137,7 +137,9 @@ fn answer(
     };
     let caveats = caveats::caveats(&coverage, &gaps, &freshness, &sources, &database);
     let provenance = models::Provenance::new(sources, coverage, freshness, caveats);
-    let mut checking = models::Checking::new(waiting > 0);
+    // NOTE: a waiting re-evaluation run keeps the band up until it finishes (R2, NFR8).
+    let mut checking = models::Checking::new(waiting > 0 || facts.reevaluating.is_some());
+    checking.reevaluating = facts.reevaluating;
     checking.estimate_seconds = facts
         .estimate_seconds
         .filter(|seconds| checking.active && *seconds > 0.0)

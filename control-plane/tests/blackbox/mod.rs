@@ -29,6 +29,7 @@ pub mod idp;
 pub mod onboarding;
 pub mod posture;
 pub mod provider_stub;
+pub mod reeval;
 pub mod registry_image;
 pub mod registry_stub;
 pub mod running;

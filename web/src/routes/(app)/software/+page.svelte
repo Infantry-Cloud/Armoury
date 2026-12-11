@@ -169,6 +169,7 @@
 						waiting={coverage.waiting}
 						percent={percent(coverage.scanned, coverage.in_scope)}
 						estimate={estimate(loaded.checking.estimate_seconds)}
+						rechecking={loaded.checking.reevaluating}
 					/>
 				{/if}
 				<Gaps posture={loaded} here="software" />

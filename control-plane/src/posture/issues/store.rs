@@ -125,7 +125,8 @@ const COUNTS: &str = "SELECT count(*) FILTER (WHERE rank = 0) AS licence, \
      AS total FROM listed";
 
 /// Keyset, never offset: the row comparison follows the `ORDER BY` column for column. The record
-/// facts come per page row from one representative place, and the first place by name.
+/// facts come per page row from one representative place (its effective evaluation, Story 4.2),
+/// and the first place by name.
 fn page() -> String {
     format!(
         "page AS (SELECT * FROM listed WHERE (NOT $1 OR needs_attention) \
@@ -139,9 +140,9 @@ fn page() -> String {
          f.description, f.fix_state, f.fix_versions, \
          floor(extract(epoch FROM d.activated_at) * 1000000)::bigint AS retrieved_us \
          FROM scan.findings f JOIN inventory.artifacts a ON a.id = f.artifact_id \
-         JOIN scan.scans sc ON sc.artifact_id = f.artifact_id \
-         LEFT JOIN feeds.grype_databases d ON d.version = sc.db_version WHERE {PLACES_OF} \
-         ORDER BY {RANK}, sc.evaluated_at DESC, \
+         JOIN scan.evaluations ev ON ev.artifact_id = f.artifact_id \
+         LEFT JOIN feeds.grype_databases d ON d.version = ev.db_version WHERE {PLACES_OF} \
+         ORDER BY {RANK}, ev.evaluated_at DESC, \
          f.artifact_id, f.package_id LIMIT 1) r \
          CROSS JOIN LATERAL (SELECT a.repository AS place_name, \
          coalesce(a.version, (SELECT min(tag) FROM unnest(a.tags) AS tag)) AS place_version \

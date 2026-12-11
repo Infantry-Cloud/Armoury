@@ -758,15 +758,20 @@ export interface components {
             issues_trend: components["schemas"]["TrendPoint"][];
             provenance: components["schemas"]["Provenance"];
         };
-        /** @description The pipeline's work while artifacts wait their turn. */
+        /** @description The pipeline's work while artifacts wait their turn, or while a re-evaluation against a new vulnerability database waits for its rescans. */
         Checking: {
-            /** @description True while any artifact in scope is waiting (`provenance.coverage.waiting` above 0). */
+            /** @description True while any artifact in scope is waiting (`provenance.coverage.waiting` above 0) or a re-evaluation run waits (`reevaluating` present). */
             active: boolean;
             /**
              * Format: int64
              * @description The pipeline estimate of `scan.backlog()`; absent when idle or unknown.
              */
             estimate_seconds?: number;
+            /**
+             * Format: int64
+             * @description While a re-evaluation run waits: the software it selected that is not yet checked against its database (0 while the run finishes). Absent when no run waits.
+             */
+            reevaluating?: number;
         };
         /**
          * @description Why software is not checked: `waiting` its turn, `failed` (SBOM or scan), `unsupported` (a type Syft cannot catalogue), `no_database` (no vulnerability DB), `unreachable` (a failing connection). After any cluster agent has reported: `not_reporting` (an enrolled cluster that is `stale` or `disconnected`) and `unmatched` (running image digests that match no image in scope).

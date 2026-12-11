@@ -27,6 +27,8 @@ const DEADLINE: Duration = Duration::from_secs(11 * 60);
 /// The name prefix of the run folders, so a start can remove those a killed process left.
 pub const RUN_FOLDER: &str = "armoury-grype-";
 const ACTOR: &str = "system:scan";
+/// When a scan runs again after a newer DB activated during it.
+const NEWER_DB_AGAIN: Duration = Duration::from_secs(1);
 /// How long the start's backfill waits for the database before it tries again.
 const BACKFILL_RETRY: Duration = Duration::from_secs(10);
 
@@ -140,6 +142,15 @@ impl Scanner {
         };
         store::done(&self.pool, &done).await?;
         tracing::info!(artifact_id = %id, key, findings = scanned.findings.len(), spawn_ms = tools::millis(output.spawn), run_ms = tools::millis(output.elapsed), grype = scanned.grype_version, db = scanned.db_version, "SBOM scanned");
+        // NOTE: a newer DB activated during this run; its re-evaluation could not enqueue this job
+        // again while it ran (unique while open), so the job runs once more on the newest DB.
+        if self
+            .feeds
+            .current()?
+            .is_some_and(|current| current.version != database.version)
+        {
+            return Ok(WorkOutcome::Snooze(NEWER_DB_AGAIN));
+        }
         Ok(WorkOutcome::Complete)
     }
 

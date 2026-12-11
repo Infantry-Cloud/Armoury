@@ -13,6 +13,7 @@ mod keyring;
 mod postgres;
 mod posture;
 mod preferences;
+mod reeval;
 mod scan;
 mod tools;
 
@@ -217,9 +218,12 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     tools::sweep(&std::env::temp_dir(), scan::RUN_FOLDER);
     let mut jobs = queue.start().context("starting the job queue")?;
     tokio::spawn(scan::enqueue_missing(pool.clone(), queue.clone()));
+    tokio::spawn(inventory::index_missing_keys(pool.clone(), store.clone()));
     if let Some(source) = feeds_source {
         tokio::spawn(feeds.clone().update_every(source, feeds_update));
     }
+    let reeval = reeval::Reeval::new(pool.clone(), store.clone(), feeds.clone(), queue.clone());
+    tokio::spawn(reeval.follow());
     let api = httpapi::Api {
         readiness: health::Readiness::new(
             pool.clone(),

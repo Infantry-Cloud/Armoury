@@ -46,13 +46,14 @@ pub struct Done<'a> {
     pub key: &'a str,
     pub syft_version: &'a str,
     pub packages: &'a [Package],
+    pub keys: &'a [String],
     pub caveats: &'a [String],
     pub built_at: Option<Timestamp>,
     pub direct_count: Option<i32>,
 }
 
-/// The SBOM `done` (a failure reason cleared), its packages replaced, `sbom.generated` and the
-/// artifact's scan job (unique while not finalised).
+/// The SBOM `done` (a failure reason cleared), its packages and match keys replaced,
+/// `sbom.generated` and the artifact's scan job (unique while not finalised).
 pub async fn done(
     pool: &PgPool,
     queue: &Client,
@@ -102,6 +103,7 @@ pub async fn done(
     .bind(column(|package| package.purl.as_deref()))
     .execute(&mut *transaction)
     .await?;
+    write_keys(&mut transaction, artifact.id, sbom.keys).await?;
     let fact = evidence::Fact {
         entry_type: "sbom.generated",
         subject: format!("artifact:{}", artifact.id),
@@ -124,6 +126,23 @@ pub async fn done(
         .tx(&mut transaction)
         .await?;
     transaction.commit().await?;
+    Ok(())
+}
+
+/// The SBOM's match keys (Story 4.2), replaced.
+pub async fn write_keys(
+    connection: &mut sqlx::PgConnection,
+    id: Uuid,
+    keys: &[String],
+) -> Result<(), Error> {
+    sqlx::query(
+        "INSERT INTO inventory.sbom_match_keys (artifact_id, keys) VALUES ($1, $2) \
+         ON CONFLICT (artifact_id) DO UPDATE SET keys = EXCLUDED.keys",
+    )
+    .bind(id)
+    .bind(keys)
+    .execute(connection)
+    .await?;
     Ok(())
 }
 

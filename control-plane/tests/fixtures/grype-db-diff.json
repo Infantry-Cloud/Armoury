@@ -1,0 +1,226 @@
+{
+  "schema": "anchore.io/schema/grype/db-diff/json/0.6.0/results",
+  "databases": {
+    "before": {
+      "buildTimestamp": "2026-12-10T06:26:23Z",
+      "modelVersion": "v6.1.10",
+      "revision": 1,
+      "checksum": "xxh64:fc51474ce9695fed"
+    },
+    "after": {
+      "buildTimestamp": "2026-12-11T06:24:32Z",
+      "modelVersion": "v6.1.10",
+      "revision": 1,
+      "checksum": "xxh64:4b63ff92ba8c149a"
+    }
+  },
+  "packages": [
+    {
+      "ecosystem": "Bitnami",
+      "name": "airflow",
+      "vulnerabilities": {
+        "added": [
+          {
+            "provider": "bitnami",
+            "id": "BIT-airflow-2026-120351"
+          }
+        ]
+      }
+    },
+    {
+      "ecosystem": "UnknownPackage",
+      "name": "prometheus",
+      "vulnerabilities": {
+        "removed": [
+          {
+            "provider": "hummingbird",
+            "id": "CVE-2026-84304"
+          }
+        ]
+      }
+    },
+    {
+      "ecosystem": "apk",
+      "name": "7zip",
+      "vulnerabilities": {
+        "modified": [
+          {
+            "provider": "dhi",
+            "id": "DHI-3u4y-bvez-dhtq-vmui"
+          },
+          {
+            "provider": "dhi",
+            "id": "DHI-4mwt-rgzq-uegd-jzgv"
+          }
+        ]
+      }
+    },
+    {
+      "ecosystem": "cpe",
+      "name": "365_apps",
+      "cpe": "cpe:2.3:a:microsoft:365_apps:*:*:*:*:enterprise:*:x64:*",
+      "vulnerabilities": {
+        "added": [
+          {
+            "provider": "nvd",
+            "id": "CVE-2026-122613"
+          },
+          {
+            "provider": "nvd",
+            "id": "CVE-2026-122618"
+          }
+        ]
+      }
+    },
+    {
+      "ecosystem": "deb",
+      "name": "7zip",
+      "vulnerabilities": {
+        "added": [
+          {
+            "provider": "ubuntu",
+            "id": "CVE-2026-138296"
+          },
+          {
+            "provider": "ubuntu",
+            "id": "CVE-2026-139947"
+          }
+        ]
+      }
+    },
+    {
+      "ecosystem": "dotnet",
+      "name": "Microsoft.AspNetCore.App",
+      "vulnerabilities": {
+        "added": [
+          {
+            "provider": "github",
+            "id": "GHSA-jwq7-6cph-4ww8"
+          }
+        ]
+      }
+    },
+    {
+      "ecosystem": "gem",
+      "name": "net-imap",
+      "vulnerabilities": {
+        "modified": [
+          {
+            "provider": "github",
+            "id": "GHSA-46q3-7gv7-qmgg"
+          },
+          {
+            "provider": "github",
+            "id": "GHSA-8p34-64r3-mwg8"
+          }
+        ]
+      }
+    },
+    {
+      "ecosystem": "go-module",
+      "name": "d7y.io/dragonfly/v2",
+      "vulnerabilities": {
+        "modified": [
+          {
+            "provider": "github",
+            "id": "GHSA-hpc8-7wpm-889w"
+          }
+        ]
+      }
+    },
+    {
+      "ecosystem": "java-archive",
+      "name": "de.tk.opensource:secon-tool",
+      "vulnerabilities": {
+        "added": [
+          {
+            "provider": "github",
+            "id": "GHSA-2c7x-4vwq-c58v"
+          },
+          {
+            "provider": "github",
+            "id": "GHSA-qfq7-8jgh-2272"
+          }
+        ]
+      }
+    },
+    {
+      "ecosystem": "npm",
+      "name": "@highflame/overwatch-linux-x64",
+      "vulnerabilities": {
+        "added": [
+          {
+            "provider": "github",
+            "id": "GHSA-r366-6p3p-3qhw"
+          }
+        ]
+      }
+    },
+    {
+      "ecosystem": "php-composer",
+      "name": "riari/laravel-forum",
+      "vulnerabilities": {
+        "added": [
+          {
+            "provider": "github",
+            "id": "GHSA-xwh8-95w6-jjqc"
+          }
+        ]
+      }
+    },
+    {
+      "ecosystem": "python",
+      "name": "azio-perti",
+      "vulnerabilities": {
+        "added": [
+          {
+            "provider": "github",
+            "id": "GHSA-5mwf-q68j-7q85"
+          }
+        ]
+      }
+    },
+    {
+      "ecosystem": "rpm",
+      "name": "389-ds-base",
+      "vulnerabilities": {
+        "added": [
+          {
+            "provider": "rhel",
+            "id": "CVE-2026-147351"
+          }
+        ]
+      }
+    }
+  ],
+  "vulnerabilities": {
+    "added": [
+      {
+        "provider": "alma",
+        "id": "ALSA-2026:110541"
+      },
+      {
+        "provider": "alma",
+        "id": "ALSA-2026:110562"
+      }
+    ],
+    "modified": [
+      {
+        "id": "CVE-2026-0342"
+      },
+      {
+        "id": "CVE-2026-105519"
+      }
+    ],
+    "removed": [
+      {
+        "provider": "bitnami",
+        "id": "BIT-libpython-2026-124249"
+      },
+      {
+        "provider": "bitnami",
+        "id": "BIT-python-2026-124249"
+      }
+    ]
+  }
+}

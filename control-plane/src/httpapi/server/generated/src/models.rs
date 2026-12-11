@@ -2948,11 +2948,11 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<BrokenEntry>
 
 
 
-/// The pipeline's work while artifacts wait their turn.
+/// The pipeline's work while artifacts wait their turn, or while a re-evaluation against a new vulnerability database waits for its rescans.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct Checking {
-    /// True while any artifact in scope is waiting (`provenance.coverage.waiting` above 0).
+    /// True while any artifact in scope is waiting (`provenance.coverage.waiting` above 0) or a re-evaluation run waits (`reevaluating` present).
     #[serde(rename = "active")]
     pub active: bool,
 
@@ -2960,6 +2960,11 @@ pub struct Checking {
     #[serde(rename = "estimate_seconds")]
     #[serde(skip_serializing_if="Option::is_none")]
     pub estimate_seconds: Option<i64>,
+
+    /// While a re-evaluation run waits: the software it selected that is not yet checked against its database (0 while the run finishes). Absent when no run waits.
+    #[serde(rename = "reevaluating")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub reevaluating: Option<i64>,
 
 }
 
@@ -2971,6 +2976,7 @@ impl Checking {
         Checking {
  active,
  estimate_seconds: None,
+ reevaluating: None,
         }
     }
 }
@@ -2993,6 +2999,14 @@ impl std::fmt::Display for Checking {
                 ].join(",")
             }),
 
+
+            self.reevaluating.as_ref().map(|reevaluating| {
+                [
+                    "reevaluating".to_string(),
+                    reevaluating.to_string(),
+                ].join(",")
+            }),
+
         ];
 
         write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
@@ -3012,6 +3026,7 @@ impl std::str::FromStr for Checking {
         struct IntermediateRep {
             pub active: Vec<bool>,
             pub estimate_seconds: Vec<i64>,
+            pub reevaluating: Vec<i64>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -3033,6 +3048,8 @@ impl std::str::FromStr for Checking {
                     "active" => intermediate_rep.active.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "estimate_seconds" => intermediate_rep.estimate_seconds.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "reevaluating" => intermediate_rep.reevaluating.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing Checking".to_string())
                 }
             }
@@ -3045,6 +3062,7 @@ impl std::str::FromStr for Checking {
         std::result::Result::Ok(Checking {
             active: intermediate_rep.active.into_iter().next().ok_or_else(|| "active missing in Checking".to_string())?,
             estimate_seconds: intermediate_rep.estimate_seconds.into_iter().next(),
+            reevaluating: intermediate_rep.reevaluating.into_iter().next(),
         })
     }
 }

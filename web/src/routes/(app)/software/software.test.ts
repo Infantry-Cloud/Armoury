@@ -82,6 +82,16 @@ describe('the list', () => {
 		expect(body.indexOf('data-software-list')).toBeGreaterThan(gap);
 		expect(text(section(body, 'data-gap-row'))).toMatch(/^Not checked yet 4 4 are waiting/);
 	});
+
+	test('a re-evaluation shows its own words in the Checking band (Story 4.2)', () => {
+		const posture = answer(
+			{ in_scope: 10, sbomd: 10, scanned: 10 },
+			{ checking: { active: true, reevaluating: 3 } }
+		);
+		expect(text(section(softwareView(auditor, { posture }), 'data-checking-band'))).toContain(
+			'Checking 3 pieces of software again against new vulnerability data…'
+		);
+	});
 });
 
 describe('the detail', () => {

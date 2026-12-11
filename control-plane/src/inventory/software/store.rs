@@ -104,8 +104,8 @@ pub async fn page(
     Ok((rows, counts))
 }
 
-/// What the detail adds to the list fields: the fingerprint, the SBOM and scan rows, the DB, the
-/// connection's last enumeration and the database's `now()`.
+/// What the detail adds to the list fields: the fingerprint, the SBOM and scan rows with the
+/// effective evaluation (Story 4.2), the DB, the connection's last enumeration and the database's `now()`.
 #[derive(Debug, sqlx::FromRow)]
 pub struct Detail {
     #[sqlx(flatten)]
@@ -142,20 +142,21 @@ pub async fn detail(
         "{}SELECT l.*, {ISSUES}, a.digest, a.tags, {} AS now_us, {} AS last_success_us, \
          sb.status AS sbom_status, sb.syft_version, {} AS generated_us, {} AS built_us, \
          sb.direct_count, sb.caveats, sb.failure_reason AS sbom_reason, {} AS sbom_failed_us, \
-         sc.status AS scan_status, sc.grype_version, sc.db_version, {} AS evaluated_us, \
+         sc.status AS scan_status, sc.grype_version, ev.db_version, {} AS evaluated_us, \
          {} AS db_activated_us, sc.failure_reason AS scan_reason, {} AS scan_failed_us \
          FROM listed l JOIN inventory.artifacts a ON a.id = l.id \
          JOIN inventory.connections c ON c.id = l.connection_id \
          LEFT JOIN inventory.sboms sb ON sb.artifact_id = l.id \
          LEFT JOIN scan.scans sc ON sc.artifact_id = l.id \
-         LEFT JOIN feeds.grype_databases d ON d.version = sc.db_version WHERE l.id = $1",
+         LEFT JOIN scan.evaluations ev ON ev.artifact_id = l.id \
+         LEFT JOIN feeds.grype_databases d ON d.version = ev.db_version WHERE l.id = $1",
         listed(stale_after),
         micros("now()"),
         micros("c.last_success_at"),
         micros("sb.generated_at"),
         micros("sb.built_at"),
         micros("sb.failed_at"),
-        micros("sc.evaluated_at"),
+        micros("ev.evaluated_at"),
         micros("d.activated_at"),
         micros("sc.failed_at"),
     );

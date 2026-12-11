@@ -1,4 +1,4 @@
-<!-- Checking band (DESIGN.md checking-band): while software waits its turn, determinate progress and an estimate in words; never a spinner or a modal. -->
+<!-- Checking band (DESIGN.md checking-band): while software waits its turn or new vulnerability data is applied, determinate progress and an estimate in words; never a spinner or a modal. -->
 <script lang="ts">
 	import { home } from '$lib/messages/home';
 
@@ -7,11 +7,14 @@
 		total,
 		waiting,
 		percent,
-		estimate
+		estimate,
+		rechecking
 	}: {
 		checked: number;
 		total: number;
 		waiting: number;
+		/** Story 4.2: the software a re-evaluation still rechecks; absent when none runs. */
+		rechecking?: number;
 		/** Rounded down, as the words say it. */
 		percent: number;
 		/** The estimate in words; absent when the server has none. */
@@ -19,12 +22,16 @@
 	} = $props();
 
 	const progress = $derived(home.progress(checked, total, percent));
+	// Software waiting its turn comes first; a re-check alone gets its own words.
+	const heading = $derived(
+		waiting === 0 && rechecking !== undefined ? home.rechecking(rechecking) : home.checking(waiting)
+	);
 </script>
 
 <!-- theme.css stops the bar's transition under reduced motion. -->
 <div class="bg-paper px-list-gutter py-5" data-checking-band>
 	<p class="text-15 font-semibold text-text">
-		{home.checking(waiting)}
+		{heading}
 		{#if estimate}
 			<span class="font-normal text-text-2">{estimate}</span>
 		{/if}

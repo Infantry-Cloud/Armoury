@@ -28,7 +28,13 @@ use serde::{Deserialize, Serialize};
 pub use enumerate::{Enumerator, QUEUE, backoff};
 pub use providers::Endpoints;
 pub use reenumerate::{Reenumerator, interval_from_env, periodic_job};
-pub use sbom::{Generator, SBOM_QUEUE, sweep_run_folders, syft_timeout, workers as sbom_workers};
+#[cfg(test)]
+pub(crate) use sbom::keys::package_keys;
+pub(crate) use sbom::keys::{cpe_product, match_keys};
+pub use sbom::{
+    Generator, SBOM_QUEUE, index_missing_keys, sweep_run_folders, syft_timeout,
+    workers as sbom_workers,
+};
 pub use software::Software;
 pub(crate) use software::deployment::{COPY, running_match};
 pub use store::Store;

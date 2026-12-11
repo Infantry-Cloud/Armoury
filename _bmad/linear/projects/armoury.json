@@ -3059,7 +3059,7 @@
         "story:4:4.1"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "published",
       "remote": {
         "id": "06d7b961-194b-418a-83d4-90427c574b8d",
@@ -3080,6 +3080,14 @@
           "kind": "comment",
           "publication": "published",
           "id": "d1a0a412-4925-4acc-a66d-75a8a9916273"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:4:4.2:in-review:60018a7ec664",
+          "kind": "comment",
+          "publication": "published",
+          "remote": {
+            "id": "4b9c4855-b8cb-4549-a1b0-4f27d2db9683"
+          }
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
