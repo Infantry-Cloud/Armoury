@@ -62,7 +62,9 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
                            `evidence` schema: ledger, `enable_history`, month partitions; `inventory`,
                            `feeds`, `scan` (with `scan.backlog()`, the pipeline backlog, Story 2.5),
                            `agentgw` (clusters, token hashes, the CA, running containers, heartbeats and
-                           their transport)
+                           their transport), `reeval` (runs and their selection; with
+                           `inventory.sbom_match_keys`, `scan.resolved_findings` and the
+                           `scan.evaluations` view, Story 4.2)
   src/main.rs              wiring only
   src/httpapi/             router mount; server/generated/ is gen:api output (never edit)
 agent/                     `armoury-agent` binary: read-only cluster watcher; src/identity/: its own key,

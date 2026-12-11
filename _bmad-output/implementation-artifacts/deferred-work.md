@@ -1196,6 +1196,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 3.1 close, 2026-12-09): attempt 2 of run 48286826083 (all jobs rerun, unattended decision) passed `ci-gate` on the same commit; VAL-7 took 211.0 s, and `e2e` of that attempt ran at the same time (11:38Z to 11:52Z). So the timeout did not come back under the same load, and its cause is still not proven. Re-owned at low severity, not resolved: the DW-116 build moves more gate steps to `okteto test`, so it must log the `okteto test` output and the Pod events on a timeout. If VAL-7 times out again before that, set this entry to high.
 - Progress (Story 3.2 close, 2026-12-09): in CI run 48404356771 on `b80d799e3aac`, VAL-7 passed in 493.5 s in the `cluster` job, while the `e2e` job used the same lab. No timeout, so the severity stays low; the test time is near the sum of the two 300 s limits.
 - Progress (Story 3.4 close, 2026-12-10): VAL-7 timed out again. CI run 48510365440, attempt 1, on `a02efedfb7f9` (https://github.com/Infantry-Cloud/Armoury/actions/runs/48510365440/attempts/1): `cluster` failed at `mise-tasks/gen/api.cluster.test.mjs:107` with `{status: null, error: 'ETIMEDOUT'}` (test time 300.1 s), and `ci:cluster` stopped at `test-tasks-cluster`. In the same attempt the `e2e` job failed on the same lab: `okteto test e2e` printed "Executing test container 'e2e'" at 09:13:27Z and "Error executing test container 'e2e' ... verify the specified image is accessible" at 09:23:31Z, with no command started (no `npm ci` line, no Playwright output); `e2e-airgap` with the same image then passed. The workstation passed the same commit (`mise run check` exit 0, its `api` step runs `gen:api` on Okteto; `mise run e2e` 54 of 54 against the dev deployment). Attempt 2 (all jobs rerun, unattended decision as at the Story 3.1 close) passed `ci-gate`: VAL-7 227.9 s, `check:test-db` 186 of 186, `e2e` 57 of 57. So the cause is still the lab under load (the `okteto test` Pod does not start in time), and still not proven. As this entry says, the severity is now high. The fix stays: log the `okteto test` output and the Pod events on a failure (both jobs), then fix the cause. Do not raise the limits to make it pass.
+- Progress (Story 4.2 close, 2026-12-11): VAL-7 timed out again. CI run 48854753002, attempt 1, on `6c85ec3c7118` (https://github.com/Infantry-Cloud/Armoury/actions/runs/48854753002/attempts/1): the first `gen:api` run reached the 300 s limit (`mise-tasks/gen/api.cluster.test.mjs:107`, `{status: null, error: 'ETIMEDOUT'}`, 19:24:47Z to 19:29:47Z), while the `e2e` job of the same attempt used the lab (19:08Z to 19:37Z). `check:test-db` passed 210 of 210; `fast`, `codeql` and `e2e` succeeded. The workstation passed VAL-7 on the same tree (`mise run check:test-tasks-cluster` exit 0, 338.0 s, 19:39Z to 19:44Z). All jobs were rerun (`gh run rerun`, unattended decision as at the Story 3.1 and 3.4 closes). The severity stays high and the fix stays the same.
 
 ## DW-125: The agent one-liner names a chart that is not published yet
 
@@ -1368,10 +1369,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-144: The delta-against-full equivalence has no real-data check yet
 
 - Status: open
-- Owner: Story 4.2 close stage (when the dev Pod holds two consecutive DBs), else Story 4.8
+- Owner: Story 4.8 (prove one-hour re-evaluation at the scale anchor); moved at the Story 4.2 close
 - Source: Story 4.2, Build (2026-12-11)
 - Severity: medium
 - Detail: AC 2's equivalence test (`control-plane/src/reeval/tests.rs::delta_and_full_rescan_give_the_same_findings`) runs the real selection on a model fleet and model DBs, so it shows that the selection rule is sound, not that the match keys cover every key Grype 0.122.1 matches on with real data. The planned dev check needs two consecutive DB folders; the Build's `dev:migrate` restart removed the 10 Dec folder, so the first dev run was `full`. Settle: after the next real delta run in dev (`reeval.runs.mode = 'delta'`), save `scan.findings`, enqueue a scan for every done artifact (a full rescan on the same DB), and compare the findings; any difference names a missing key kind in `inventory/sbom/keys.rs`.
+- Moved (Story 4.2 close, 2026-12-11 19:00 UTC): the dev Pod still holds one DB folder (`v6.1.10_2026-12-11T06:24:32Z`), so no delta run exists yet. Story 4.8 measures delta runs on real DBs and owns this check.
 
 ## DW-145: A re-evaluation whose diff keeps failing never falls back, and the diff phase is not shown
 
@@ -1391,8 +1393,17 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-147: The AGENTS.md migrations line does not name the `reeval` schema
 
-- Status: open
+- Status: resolved
 - Owner: `AGENTS.md` (the Story 4.2 close, or the next change that edits it)
 - Source: Story 4.2, Build review (2026-12-11)
 - Severity: low
 - Detail: `AGENTS.md` "Layout", `migrations/` row, lists the `evidence`, `inventory`, `feeds`, `scan` and `agentgw` schemas; migration 0024 adds `reeval` (runs and their selection), `inventory.sbom_match_keys`, `scan.resolved_findings` and the `scan.evaluations` view. The Build review defers edits to agent-context files.
+- Resolution (Story 4.2 close, 2026-12-11): the `migrations/` row of the `AGENTS.md` layout now names `reeval` (runs and their selection), `inventory.sbom_match_keys`, `scan.resolved_findings` and the `scan.evaluations` view.
+
+## DW-148: The failed-diff re-evaluation test waits real backoff time, close to its own limit
+
+- Status: open
+- Owner: Story 4.8 (prove one-hour re-evaluation at the scale anchor), or the next change to `control-plane/src/reeval/`
+- Source: Story 4.2 close (2026-12-11), CI run 48854753002 on `6c85ec3c7118`
+- Severity: low
+- Detail: `control-plane/tests/reeval_fallbacks.rs::a_failed_diff_records_no_run_until_it_succeeds` took 252.6 s in the `cluster` job of CI run 48854753002 (attempt 1). It makes two diffs fail, then waits for the run with a 300 s limit, because `reeval/mod.rs` waits the fixed `inventory::backoff` (60 s, then 120 s) and a 30 s tick between starts. So the margin is about 47 s on a loaded lab. Settle: let the served binary take a shorter re-evaluation backoff and tick (a setting like the other `ARMOURY_TEST_*` knobs), so the test does not depend on wall-clock time near its limit. Do not raise the 300 s limit.
