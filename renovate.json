@@ -72,6 +72,11 @@
 			"groupName": "mise"
 		},
 		{
+			"description": "A SeaweedFS update needs `weed mini -h` checked for new ports to turn off (seaweedfs statefulset.yaml, chart-evidence.test.mjs) and the version in their comments and the chart README; its own pull request keeps the other updates green",
+			"matchDepNames": ["docker.io/chrislusf/seaweedfs"],
+			"groupName": "seaweedfs"
+		},
+		{
 			"description": "The generator image must stay in step with the committed generated code; bump with mise run gen:api",
 			"matchDepNames": ["docker.io/openapitools/openapi-generator-cli"],
 			"groupName": "openapi-generator"

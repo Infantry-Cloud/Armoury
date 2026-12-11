@@ -12,8 +12,9 @@ const PROBE = `sha256:${'0'.repeat(64)}`;
 export const CONTROL_PLANE_IMAGE = `registry.invalid/armoury-control-plane@${PROBE}`;
 export const AGENT_IMAGE = `registry.invalid/armoury-agent@${PROBE}`;
 export const IMAGES = ['--set', `control-plane.image.ref=${CONTROL_PLANE_IMAGE}`, '--set', `agent.image.ref=${AGENT_IMAGE}`];
-export const AGE_IMAGE = /(^|\/)apache\/age:release_PG18_1\.8\.0@sha256:[0-9a-f]{64}$/;
-export const SEAWEEDFS_IMAGE = /(^|\/)chrislusf\/seaweedfs:4\.56@sha256:[0-9a-f]{64}$/;
+// Any tag: Renovate bumps the tag in values.yaml; the tests require the digest pin, not a version.
+export const AGE_IMAGE = /(^|\/)apache\/age:[^@\s]+@sha256:[0-9a-f]{64}$/;
+export const SEAWEEDFS_IMAGE = /(^|\/)chrislusf\/seaweedfs:[^@\s]+@sha256:[0-9a-f]{64}$/;
 
 export function tool(command, args, input) {
 	const result = spawnSync(command, args, { cwd: REPO, encoding: 'utf8', input, maxBuffer: 64 << 20, timeout: 60_000 });
