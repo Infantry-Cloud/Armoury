@@ -38,13 +38,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # A valid shared binary first, so mise-action never copies one under a parallel job (ci:mise-binary).
+      # Not mise-action: its one shared binary on the cache volume breaks parallel jobs (ci:mise-binary).
       - run: mise-tasks/ci/mise-binary
-      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
-        with:
-          version: 2026.11.8
-          # ARC runners keep tools in MISE_DATA_DIR on the shared cache volume (GitOps devops/arc).
-          cache: false
+      # ARC runners keep tools in MISE_DATA_DIR on the shared cache volume (GitOps devops/arc).
+      - run: mise install --locked
+        env:
+          MISE_GITHUB_TOKEN: ${{ github.token }}
       - run: mise run ci:cluster
 
   e2e:
@@ -54,13 +53,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # A valid shared binary first, so mise-action never copies one under a parallel job (ci:mise-binary).
+      # Not mise-action: its one shared binary on the cache volume breaks parallel jobs (ci:mise-binary).
       - run: mise-tasks/ci/mise-binary
-      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
-        with:
-          version: 2026.11.8
-          # ARC runners keep tools in MISE_DATA_DIR on the shared cache volume (GitOps devops/arc).
-          cache: false
+      # ARC runners keep tools in MISE_DATA_DIR on the shared cache volume (GitOps devops/arc).
+      - run: mise install --locked
+        env:
+          MISE_GITHUB_TOKEN: ${{ github.token }}
       - run: mise run ci:e2e
 
   # The slowest job (about 15 min), on its own ARC runner so it overlaps cluster and e2e.
@@ -71,13 +69,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # A valid shared binary first, so mise-action never copies one under a parallel job (ci:mise-binary).
+      # Not mise-action: its one shared binary on the cache volume breaks parallel jobs (ci:mise-binary).
       - run: mise-tasks/ci/mise-binary
-      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
-        with:
-          version: 2026.11.8
-          # ARC runners keep tools in MISE_DATA_DIR on the shared cache volume (GitOps devops/arc).
-          cache: false
+      # ARC runners keep tools in MISE_DATA_DIR on the shared cache volume (GitOps devops/arc).
+      - run: mise install --locked
+        env:
+          MISE_GITHUB_TOKEN: ${{ github.token }}
       - run: mise run ci:codeql
 
   # Always runs (never skipped), so a ruleset can require it; fails unless every job succeeded.

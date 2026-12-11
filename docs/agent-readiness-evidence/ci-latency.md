@@ -22,3 +22,7 @@ Cause of the CodeQL time: the Rust database holds the type signatures of all 393
 Known limitation: the first job after a mise version change can fail with
 `mv: cannot create regular file '/cache/armoury/mise/bin/mise': File exists` when two jobs install
 the mise binary at the same time. A rerun passes.
+
+Resolved 2026-12-11: ARC jobs no longer use `mise-action`. `mise-tasks/ci/mise-binary` keeps each
+mise version in `$MISE_DATA_DIR/self/<version>/`, so a job that wants another version never replaces
+the file that a parallel job runs (CI run 48643152216, `e2e` attempt 1).

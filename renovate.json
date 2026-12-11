@@ -67,6 +67,11 @@
 			"groupName": "non-major dependencies"
 		},
 		{
+			"description": "A mise update needs the version and SHA-256 in mise-tasks/ci/mise-binary too, by hand; its own pull request keeps the other updates green",
+			"matchDepNames": ["jdx/mise"],
+			"groupName": "mise"
+		},
+		{
 			"description": "The generator image must stay in step with the committed generated code; bump with mise run gen:api",
 			"matchDepNames": ["docker.io/openapitools/openapi-generator-cli"],
 			"groupName": "openapi-generator"
