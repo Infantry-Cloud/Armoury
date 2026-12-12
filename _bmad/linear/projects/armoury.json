@@ -3191,7 +3191,7 @@
         "story:4:4.3"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "5b33fc40-f9f0-45e4-b141-c024cfde6b0f",
@@ -15537,6 +15537,158 @@
       "milestone_key": "epic:4",
       "notes": [],
       "publication_note": "2026-12-11 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a6872ef3cb34a5eb); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.4:t1",
+      "kind": "task",
+      "title": "Task T1: CVE and OSV record tables, snapshot sources and grants",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-4-osv-and-cna-record-enrichment.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:4:4.4",
+      "after": [],
+      "done_when": "Story 4.4 AC-2, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a688991deb699442); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.4:t2",
+      "kind": "task",
+      "title": "Task T2: CVE List v5 baseline and daily deltas",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-4-osv-and-cna-record-enrichment.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:4:4.4",
+      "after": [],
+      "done_when": "Story 4.4 AC-2, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a688991deb699442); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.4:t3",
+      "kind": "task",
+      "title": "Task T3: OSV fleet-scoped and full-mirror fetch",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-4-osv-and-cna-record-enrichment.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:4:4.4",
+      "after": [],
+      "done_when": "Story 4.4 AC-2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a688991deb699442); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.4:t4",
+      "kind": "task",
+      "title": "Task T4: enrichment feeds, record upserts with history, wiring and Helm values",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-4-osv-and-cna-record-enrichment.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:4:4.4",
+      "after": [],
+      "done_when": "Story 4.4 AC-2, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a688991deb699442); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.4:t5",
+      "kind": "task",
+      "title": "Task T5: issue reads: CNA and OSV joins, sentence precedence, details",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-4-osv-and-cna-record-enrichment.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:4:4.4",
+      "after": [],
+      "done_when": "Story 4.4 AC-2, AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a688991deb699442); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.4:t6",
+      "kind": "task",
+      "title": "Task T6: posture freshness, sources and caveats for CVE List and OSV",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-4-osv-and-cna-record-enrichment.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:4:4.4",
+      "after": [],
+      "done_when": "Story 4.4 AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a688991deb699442); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.4:t7",
+      "kind": "task",
+      "title": "Task T7: web: technical-details lines, sentence label, strip entries",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-4-osv-and-cna-record-enrichment.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:4:4.4",
+      "after": [],
+      "done_when": "Story 4.4 AC-3, AC-4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a688991deb699442); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.4:t8",
+      "kind": "task",
+      "title": "Task T8: record enrichment tests and the served stub",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-4-osv-and-cna-record-enrichment.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:4:4.4",
+      "after": [],
+      "done_when": "Story 4.4 AC-2, AC-3, AC-4, AC-5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a688991deb699442); Reconcile retries."
     }
   ],
   "workspace": {
