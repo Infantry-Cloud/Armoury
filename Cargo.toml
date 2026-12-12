@@ -12,26 +12,26 @@ publish = false
 [workspace.dependencies]
 armoury-httpapi = { path = "control-plane/src/httpapi/server" }
 agent-proto = { path = "agent-proto" }
-anyhow = "=1.0.104"
+anyhow = "=1.0.105"
 argon2 = { version = "=0.6.0", default-features = false, features = ["alloc"] }
 async-trait = "=0.1.92"
-aws-lc-rs = "=1.19.0"
+aws-lc-rs = "=1.20.0"
 axum = { version = "=0.8.9", features = ["multipart"] }
 axum-extra = { version = "=0.12.6", features = ["cookie", "query", "typed-header"] }
-base64 = "=0.22.1"
+base64 = "=0.23.1"
 bytes = "=1.12.2"
 flate2 = "=1.1.11"
 futures = { version = "=0.3.34", default-features = false, features = ["std"] }
-getrandom = "=0.4.3"
+getrandom = "=0.4.4"
 headers = "=0.4.2"
 hex = "=0.4.3"
-http = "=1.5.0"
+http = "=1.6.0"
 http-body = "=1.1.0"
-hyper = { version = "=1.12.0", default-features = false, features = ["http1", "http2", "server"] }
-hyper-util = { version = "=0.1.21", default-features = false, features = ["tokio", "service", "server-auto"] }
-jiff = "=1.0.3"
+hyper = { version = "=1.13.1", default-features = false, features = ["http1", "http2", "server"] }
+hyper-util = { version = "=0.1.22", default-features = false, features = ["tokio", "service", "server-auto"] }
+jiff = "=1.1.1"
 k8s-openapi = { version = "=0.29.0", features = ["v1_33"] }
-kube = { version = "=5.2.0", default-features = false, features = ["client", "runtime", "rustls-tls", "aws-lc-rs"] }
+kube = { version = "=5.3.0", default-features = false, features = ["client", "runtime", "rustls-tls", "aws-lc-rs"] }
 oci-client = { version = "=0.18.0", default-features = false, features = ["rustls-tls"] }
 openidconnect = { version = "=4.1.0", default-features = false }
 percent-encoding = "=2.3.2"
@@ -40,29 +40,29 @@ prost-reflect = "=0.16.5"
 protox = "=0.10.0"
 rcgen = { version = "=0.14.12", default-features = false, features = ["aws_lc_rs"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"] }
-riverqueue = "=0.5.0"
-riverqueue-migrate = "=0.5.0"
-rustls = { version = "=0.23.46", default-features = false, features = ["aws-lc-rs", "std"] }
+riverqueue = "=0.6.0"
+riverqueue-migrate = "=0.6.0"
+rustls = { version = "=0.23.49", default-features = false, features = ["aws-lc-rs", "std"] }
 rusty-s3 = { version = "=0.12.0", default-features = false, features = ["rustcrypto"] }
-serde = { version = "=1.0.229", features = ["derive"] }
+serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
-sha2 = "=0.11.1"
+sha2 = "=0.11.3"
 sqlx = { version = "=0.9.1", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls", "uuid", "migrate"] }
 tar = { version = "=0.4.46", default-features = false }
 thiserror = "=2.0.21"
 time = { version = "=0.3.55", default-features = false, features = ["std"] }
-tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread", "net", "signal"] }
+tokio = { version = "=1.54.2", features = ["macros", "rt-multi-thread", "net", "signal"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["aws_lc_rs"] }
 tokio-stream = { version = "=0.1.19", default-features = false }
-tonic = { version = "=0.14.9", default-features = false, features = ["codegen"] }
-tonic-prost = "=0.14.9"
-tonic-prost-build = "=0.14.9"
+tonic = { version = "=0.14.10", default-features = false, features = ["codegen"] }
+tonic-prost = "=0.14.10"
+tonic-prost-build = "=0.14.10"
 tower = { version = "=0.5.3", features = ["util"] }
 tower-http = { version = "=0.7.1", features = ["fs"] }
 tracing = "=0.1.44"
 tracing-subscriber = { version = "=0.3.23", features = ["env-filter", "json"] }
 uuid = { version = "=1.29.3", features = ["v7"] }
-validator = "=0.20.0"
+validator = "=0.21.0"
 x509-parser = "=0.18.1"
 zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
 
