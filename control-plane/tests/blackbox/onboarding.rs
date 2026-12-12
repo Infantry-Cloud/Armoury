@@ -8,7 +8,8 @@ use sqlx::{PgConnection, query_scalar};
 use super::TestResult;
 
 /// How long a change in the registry may take to show: a few 10 s intervals and their runs.
-pub const NOTICED_WITHIN: Duration = Duration::from_secs(60);
+// NOTE: well below the 15 min default interval; a run over a slow test-DB port-forward took more than 60 s (DW-119).
+pub const NOTICED_WITHIN: Duration = Duration::from_secs(180);
 
 /// The `serve` environment of a 10 s re-enumeration interval.
 /// NOTE: a run through the test database's port-forward takes 4 to 12 s; a shorter interval
