@@ -100,19 +100,26 @@ context:
 - [ ] T4 `control-plane/src/feeds/bundle/scope.rs` -- scope from the database.
 - [ ] T5 `control-plane/src/feeds/bundle/verify.rs` -- streamed verification.
 - [ ] T6 `control-plane/src/main.rs` -- `bundle` dispatch and usage.
-- [ ] T7 tests in the AC-to-test table; stub modes as needed.
+- [ ] T7 tests in the AC-to-test table; stub modes as needed. The ATDD tests below exist and fail; Build adds the unit tests (`feeds/bundle/tests.rs`: CVE plan, manifest rules and caps).
 - [ ] T8 `charts/armoury/README.md` ("Offline feed bundles": key pair, scope, create with the binary or the image, verify), `AGENTS.md` layout.
 
 **Acceptance Criteria:** as above (epics.md); the I/O matrix lists the edge cases.
+
+**ATDD tests (2026-12-12, failing before the code; `_bmad-output/test-artifacts/atdd-checklist-4-5-offline-feed-bundle-format-and-creation.md`):** black-box runs of the `armoury` binary with stubs of the five sources and the pinned cosign. Helpers: `control-plane/tests/blackbox/bundle/{mod.rs,sources.rs,archive.rs}`.
+- `control-plane/tests/bundle_create.rs` (AC 2, AC 3): `a_fleet_bundle_holds_every_feed_with_its_manifest`, `without_a_scope_the_bundle_is_complete`, `a_current_base_carries_no_cve_list_file`, `fleet_osv_asks_only_for_the_scope`.
+- `control-plane/tests/bundle_create_refusals.rs` (AC 2, AC 3, AC 4): `a_failed_source_leaves_no_bundle`, `air_gapped_refuses_to_create`, `a_bad_scope_is_refused_before_any_download`, `create_needs_the_key_password_in_the_environment`.
+- `control-plane/tests/bundle_signing.rs` (AC 4): `the_manifest_is_signed_and_the_printed_command_verifies`, `the_key_password_reaches_cosign_only_through_its_environment`, `the_image_and_the_gate_pin_the_same_cosign`.
+- `control-plane/tests/bundle_verify.rs` (AC 5): `any_changed_byte_fails_verification`, `an_added_removed_or_repeated_entry_fails`, `another_key_fails`.
+- `control-plane/tests/bundle_scope.rs` (AC 3, `test-db` step): `the_scope_lists_only_vulnerability_ids_and_package_coordinates`.
 
 ## AC-to-test
 
 | AC | Planned test (`path::name`) | Level | Result |
 | 1 Format recorded and approved | Manual: `architecture.md` "Offline feed bundles"; Change Log `Unattended: plan approved` | manual | |
-| 2 One archive, manifest, CVE deltas, OSV mode, size | `control-plane/tests/bundle_create.rs::a_fleet_bundle_holds_every_feed_with_its_manifest`, `::without_a_scope_the_bundle_is_complete`, `::a_failed_source_leaves_no_bundle`, `::air_gapped_refuses_to_create`; `control-plane/src/feeds/bundle/tests.rs` (CVE plan, manifest rules) | blackbox (stubs), unit | |
-| 3 Scope manifest: IDs and coordinates only, used by create | `control-plane/tests/bundle_scope.rs::the_scope_lists_only_vulnerability_ids_and_package_coordinates`; `bundle_create.rs::fleet_osv_asks_only_for_the_scope`; `feeds/bundle/tests.rs` (bad scope refused) | DB, blackbox, unit | |
-| 4 Signed with cosign, command printed; `signing` module; pinned cosign | `bundle_create.rs::the_manifest_is_signed_and_the_printed_command_verifies`; `control-plane/src/signing/tests.rs` (password not in argv, image pin and checksums) | blackbox (real cosign), unit | |
-| 5 Any tampered byte fails verification | `control-plane/tests/bundle_verify.rs::any_changed_byte_fails_verification` (each entry), `::an_added_removed_or_repeated_entry_fails`, `::another_key_fails` | blackbox (real cosign) | |
+| 2 One archive, manifest, CVE deltas, OSV mode, size | `control-plane/tests/bundle_create.rs::a_fleet_bundle_holds_every_feed_with_its_manifest`, `::without_a_scope_the_bundle_is_complete`, `::a_current_base_carries_no_cve_list_file`; `control-plane/tests/bundle_create_refusals.rs::a_failed_source_leaves_no_bundle`, `::air_gapped_refuses_to_create`; Build: `control-plane/src/feeds/bundle/tests.rs` (CVE plan, manifest rules) | blackbox (stubs, real cosign), unit | ATDD: red (unknown command `bundle`) |
+| 3 Scope manifest: IDs and coordinates only, used by create | `control-plane/tests/bundle_scope.rs::the_scope_lists_only_vulnerability_ids_and_package_coordinates` (also feeds the exported file to `create`); `bundle_create.rs::fleet_osv_asks_only_for_the_scope`; `bundle_create_refusals.rs::a_bad_scope_is_refused_before_any_download` | DB, blackbox | ATDD: red (unknown command `bundle`) |
+| 4 Signed with cosign, command printed; `signing` module; pinned cosign | `control-plane/tests/bundle_signing.rs::the_manifest_is_signed_and_the_printed_command_verifies`, `::the_key_password_reaches_cosign_only_through_its_environment`, `::the_image_and_the_gate_pin_the_same_cosign`; `bundle_create_refusals.rs::create_needs_the_key_password_in_the_environment` | blackbox (real cosign), file check | ATDD: red (unknown command `bundle`; the image has no cosign) |
+| 5 Any tampered byte fails verification | `control-plane/tests/bundle_verify.rs::any_changed_byte_fails_verification` (each entry, the signature included), `::an_added_removed_or_repeated_entry_fails`, `::another_key_fails` | blackbox (real cosign) | ATDD: red (unknown command `bundle`) |
 
 ## Deferred work in scope
 
@@ -131,6 +138,13 @@ context:
 - 2026-12-12 -- Unattended: the intent gaps (complete bundle without a scope, the printed verify command, staging next to the output, DW-150) took the recommended option; recorded under Boundaries "Decided".
 - 2026-12-12 -- Unattended: `risk: 'high'` (the recommended answer to the CHECKPOINT 1 risk question): the story adds cosign signing and the tamper check of bundles (story-lifecycle.md "High-risk stories": signing, tamper evidence). So Build stops after the plan; the next step is `bmad-testarch-atdd` with this spec.
 - 2026-12-12 -- Unattended: plan approved (CHECKPOINT 1, "Approve and stop": high risk), including the `architecture.md` amendment of AC 1 (Daniel's standing approval, story-lifecycle.md "Unattended loop"). Status `ready-for-dev`.
+
+- 2026-12-12 -- ATDD (`bmad-testarch-atdd`, change `qrozsntq`): 15 failing acceptance tests in five files (list under Tasks; checklist in `_bmad-output/test-artifacts/`). Red result: `test-rust` 368 run, 354 pass, 14 fail (the new tests, each on `unknown command "bundle"` or the missing cosign stage); the scope test fails the same way against an AGE Pod. The test files differ from the plan: `bundle_signing.rs` and `bundle_create_refusals.rs` are new, and the planned unit tests for the password, the image pin and a bad scope are black-box tests, because a unit test of a module that does not exist stops the build.
+- 2026-12-12 -- ATDD: the `"github:sigstore/cosign" = "3.1.6"` pin of T1 is in `mise.toml` and `mise.lock` already (this change): the tests run the real cosign from `PATH`. The lock's `linux-x64` and `linux-arm64` sums equal the two sums of the Boundaries, so the image test compares the Dockerfile with the lock. The Dockerfile stage and the copies stay with T1.
+- 2026-12-12 -- ATDD finding for T1 and T5: `cosign verify-blob` alone does not meet "a changed byte in any entry fails" for `manifest.json.sigstore.json`. Cosign 3.1.6 still verifies when the `publicKey.hint` changes, when `v0.3` in `mediaType` becomes `v0.2`, and when the unused bits of the last base64 character of the signature change (probe: each byte of a signature file changed in turn). `verify` needs its own strict check of that file: the exact `mediaType`, a hint equal to base64(SHA-256(DER of the public key)), and canonical base64. An ECDSA signature also has a second valid form (`s` and `n - s`) that no such check finds; the manifest and each component stay bound by the signature and the checksums.
+- 2026-12-12 -- Unattended: Create mode (the first option). The tamper test includes the signature entry, with one changed byte in the hint and in the `mediaType` version (the frozen matrix says "any entry"; a test that avoids the known gap is a weaker test). If Build decides that the signature file is out of the rule, it changes architecture item 7 and the test with a Change Log line.
+- 2026-12-12 -- Unattended: interfaces that the tests fix where the spec is silent. The scope manifest has a `format` field (`armoury-bundle-scope`), as the bundle manifest has. A `create` failure names the component by its manifest name (`grype_db`, `kev`, `epss`, `cve_list`, `osv`) and the reason on one stderr line; a `verify` failure names the entry path, and a signature failure names `manifest.json`. `bundle scope` writes only the manifest to stdout (no log line). The output folder holds only the bundle after a successful `create`. The Dockerfile uses `ARG COSIGN_VERSION`, `ARG COSIGN_SHA256_AMD64` and `ARG COSIGN_SHA256_ARM64`.
+- 2026-12-12 -- ATDD dev environment: `/readyz` 200. In the control-plane Pod of `mise run dev`, `armoury bundle scope` answers `unknown command "bundle"` and no `cosign` is on `PATH`. The red state matches the tests.
 
 ## Review Triage Log
 

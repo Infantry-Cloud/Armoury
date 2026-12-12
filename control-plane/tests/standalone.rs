@@ -2,6 +2,10 @@
 
 mod blackbox;
 
+mod bundle_create;
+mod bundle_create_refusals;
+mod bundle_signing;
+mod bundle_verify;
 mod feed_settings;
 mod instance;
 mod oidc;

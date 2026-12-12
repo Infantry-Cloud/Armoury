@@ -20,6 +20,7 @@ mod agent_snapshot_bound;
 mod agent_transports;
 mod agent_unresolved;
 mod backlog;
+mod bundle_scope;
 mod clusters;
 mod connections;
 mod enrichment_catch_up;

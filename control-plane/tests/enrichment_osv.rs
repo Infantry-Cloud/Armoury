@@ -18,7 +18,7 @@ use crate::{
 
 pub(crate) const A: &str = "00000000-0000-7000-8000-00000000000a";
 /// The finding alias of a removed artifact: out of scope, never asked.
-const REMOVED_ALIAS: &str = "CVE-2026-0999";
+pub(crate) const REMOVED_ALIAS: &str = "CVE-2026-0999";
 
 async fn osv_keys(sql: &mut PgConnection) -> TestResult<Vec<(String, Vec<String>)>> {
     Ok(
@@ -30,8 +30,8 @@ async fn osv_keys(sql: &mut PgConnection) -> TestResult<Vec<(String, Vec<String>
 
 /// Artifact 1 with npm `lib` 1.0.0 (qualifiers on its purl), Alpine `musl`, a generic package and a
 /// malformed purl, and the findings `GO-2026-0001` and `CVE-2026-0404`; artifact 2, removed, with its
-/// own package and finding.
-async fn fleet(sql: &mut PgConnection) -> TestResult {
+/// own package and finding. The scope test of Story 4.5 uses it too.
+pub(crate) async fn fleet(sql: &mut PgConnection) -> TestResult {
     let db = grype_db(sql).await?;
     connection(
         sql,

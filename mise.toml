@@ -27,3 +27,5 @@ rust = { version = "1.100.0", components = "rustfmt,clippy", profile = "minimal"
 # The image's Grype (Story 2.4; its Syft is 1.57.2 too): its checksum test reads this pin, and
 # local runs use it; the scan tests run a fake Grype.
 "aqua:anchore/grype" = "0.122.1"
+# The image's cosign (Story 4.5): the bundle tests sign and verify with it. NOTE: github backend, as yq above.
+"github:sigstore/cosign" = "3.1.6"

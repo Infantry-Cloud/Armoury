@@ -12,6 +12,7 @@ pub mod agent_port;
 pub mod agent_raw;
 pub mod agent_stream;
 pub mod auth;
+pub mod bundle;
 pub mod clusters;
 pub mod connections;
 pub mod database;
