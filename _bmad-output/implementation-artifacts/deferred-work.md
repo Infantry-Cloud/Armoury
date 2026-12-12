@@ -818,6 +818,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 2.3 close, 2026-12-06): on the larger volume, CI run 47595080138 (`94d6fc4bc4fa`) passed every job, `ci-gate` included, so the blocker is gone. The pruning item stays open with Daniel.
 - Progress (Story 4.4 close, 2026-12-12): the volume is full again and blocks the Story 4.4 close. Renovate run 48950566646 failed `cluster` at 08:17 UTC with "Disk quota exceeded" in `/cache/armoury/cargo-target`. The rerun (attempt 2) of the `develop` run 48950209286 (`7725ed6b`) failed `cluster`, `e2e` and `codeql` in `jdx/mise-action` with "Disk quota exceeded (os error 122)" under `/cache/armoury/xdg/mise/`. Attempt 1 of that run lost every test-DB connection from 08:24 UTC (`WouldBlock`, then `PoolTimedOut`, 52 tests), probably from the same cause. Needed from Daniel: free the volume, then rerun run 48950209286. Attempt 3 (09:10 UTC, failed jobs only) failed the same way, so the volume did not free itself.
 - Progress (Story 4.4 close, 2026-12-12, at Daniel's request): `/cache` was 60G of 60G; `/cache/armoury/cargo-target` held 50G, `xdg` 4.2G, `mise` 4.0G, `/cache/mise` 2.1G. After attempt 4 of run 48950209286 ended (no armoury runner Pod left), `rm -rf /cache/armoury/cargo-target` ran from `arc-runners-runner-td2cb` (context `omni-ops-microcloud-k8s`, namespace `arc-runners`) at 10:24 UTC: 11G used, 50G free. The next CI run builds from the start once. Still open: nothing prunes old Cargo units sooner than the fortnightly 7-day atime prune, so the volume fills again in about 10 days at this rate.
+- Progress (Story 4.4 close, 2026-12-12): after the cleanup, every ARC job installed its tools again; CI run 48999384455 (`0c37fa17`) passed `ci-gate`. `/cache` held 13G at 11:21 UTC. The owner stays Daniel: the volume needs a prune of old Cargo units.
 
 ## DW-89: Grype's coverage alerts are not kept
 
@@ -1129,13 +1130,14 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-119: `enumeration::a_stopped_enumeration_resumes_at_its_cursor` failed once under load
 
-- Status: open
+- Status: resolved
 - Owner: `control-plane/tests/enumeration.rs`
 - Source: Story 3.1, Build verification (2026-12-08)
 - Severity: low
 - Detail: One full `mise run check:test-db` (148 of 149, 753 s, 24 slow tests) failed this test after 98 s with "connection … is not failing" (the connection was still `pending`). The run before it (on the tree before the review patches) and the run after it on the same tree passed 149 of 149; Story 3.1 changes nothing in enumeration. The likely cause is the wait of the test under the load of more served tests (Story 3.1 adds three files). Settle: run the `enumeration` binary in a loop under a full `check:test-db` and lengthen the wait, or poll on the job state, if it fails again.
 - Progress (Story 4.4 close, 2026-12-12): it failed again, with three more tests that wait in `connections::wait_for_status` (`enumeration::a_prefix_of_many_pages_stops_at_its_end`, `onboarding::a_deleted_repository_is_marked_at_the_end_of_the_run`, `onboarding_runs::a_cursor_without_a_run_restarts_from_the_first_page`), in CI run 48950209286 attempts 5, 6 and 7 and in a local `check:test-db` on the same tree; attempt 1 of that run passed all four. In each, the connection was still `pending` when the 60 s `ENUMERATES_WITHIN` ended. Measured cause: the test database answers `CREATE DATABASE` in 135 ms and its sessions wait in `ClientRead`, but the port-forward path to it is slow (a new connection through the forward 380 to 860 ms; `kubectl get --raw /version` on the Okteto context 6 to 7 s), so database-only tests took 3 to 4 times longer (`evidence_history::unchanged_write_creates_no_version`: 18 s in attempt 1, 52 to 57 s in attempts 5 to 7, 86 s locally; 22 to 35 s in earlier local runs). The four tests do the most statements (up to 300 repositories). Fix taken (the recommended option above): `ENUMERATES_WITHIN` is 180 s (change `umnpmmry`); the tests still require the status, only a failure takes longer.
 - Progress (Story 4.4 close, 2026-12-12): CI run 48980174022 on `7097174a` passed three of the four (133 to 250 s) and failed `onboarding_runs::a_cursor_without_a_run_restarts_from_the_first_page` later, at `tests/onboarding_runs.rs:105`: its second job run was still `running` when the 60 s `NOTICED_WITHIN` ended (224 of 225, median passing test 69 s). Change `mpmnwpus`: `NOTICED_WITHIN` is 180 s too. Every use is a positive wait, and 180 s stays well below the 15 min default re-enumeration interval, so the tests still show the 10 s test interval.
+- Resolution (Story 4.4 close, 2026-12-12): `ENUMERATES_WITHIN` and `NOTICED_WITHIN` are 180 s (changes `umnpmmry`, `mpmnwpus`). On the slow lab, CI run 48986622901 attempt 2 (`c41e7602`) and run 48999384455 (`0c37fa17`) passed `check:test-db` 225/225, with the four tests at 175 to 250 s. The waits stay positive, and 180 s is well below the 15 min default re-enumeration interval.
 
 ## DW-120: A leaked agent key of the current generation renews without end
 
@@ -1416,11 +1418,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-149: Findings scanned before Story 4.3 show "CVSS not recorded yet" until a rescan
 
-- Status: open
+- Status: resolved
 - Owner: Story 4.4 (OSV and CNA record enrichment, which adds CNA CVSS beside the Grype record's)
 - Source: Story 4.3, Build review (2026-12-11)
 - Severity: medium
 - Detail: Migration 0025 adds `scan.findings.cvss`; NULL means the finding was stored before the scan kept CVSS, and the technical-details block says "not recorded yet". Only a rescan fills it (a new digest, a feed-delta selection or Check again), so software that no delta selects keeps NULL for a long time. Each scan's Grype JSON is in the object store (`scan.scans.output_key`), so a one-time backfill could fill the column from it without a rescan (one history version per finding). Settle in Story 4.4: a backfill from the stored output, or the CNA CVSS that 4.4 joins at read time makes the Grype value secondary.
+- Resolution (Story 4.4 close, 2026-12-12): settled as the Boundaries decided, with no backfill. Issue reads join the CNA CVSS (`details.cna`) and the OSV severity (`details.osv`) at read time, each with its own label, version and retrieval time, so a finding without a stored Grype CVSS still shows a score from its CVE record. On the dev deployment, 1,994 of 2,000 issues had `details.cna` (spec Change Log, Build verification). The Grype value stays "not recorded yet" until a rescan, which is now a secondary source. Pushed on `0c37fa17`, CI run 48999384455 green.
 
 ## DW-150: The raw KEV and EPSS documents are not kept
 
@@ -1449,17 +1452,19 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-153: In CI, the agent e2e specs did not see the control-plane container on the Story 4.4 commit
 
-- Status: open
+- Status: resolved
 - Owner: Story 4.4 close stage
 - Source: Story 4.4, close stage (2026-12-12)
 - Severity: medium (unverified)
 - Detail: In CI run 48950209286, attempt 1 (`7725ed6b`), both `agent.spec.ts` tests (`:212` gRPC, `:220` long-poll) kept `reported: false` for 240 s: the heartbeat and the agent's own Deployment row arrived, but no row for the serving control-plane Pod and its `control-plane` container. The agent reports only containers in the `running` state, and `cluster.ts::pods` keeps a Pod that failed or was evicted (it filters only `deletionTimestamp`), so `[pod]` can name a dead Pod. The same specs passed on `4034b59d` (CI run 48895534775). New in Story 4.4: the CI e2e deployment runs in connected mode, so the control plane downloads the CVE List baseline and imports about 445,000 records into the bundled Postgres (1 GiB limit) at start. The lab was under load at the same time (DW-88), and the CI namespace was deleted, so no Pod status or log is left. Hypothesis (2026-12-12, attempt 3 of the run): the baseline goes to the `/tmp` `emptyDir` (`enrichment::Source::scratch`), which uses node disk. The archive is 697,325,616 bytes (`2026-12-12_all_CVEs_at_midnight.zip.zip`), and `cve.rs` writes its inner archive beside it, so a start in connected mode uses about 1.4 GB of node disk. Under node disk pressure, the kubelet evicts the Pod with the most ephemeral use first. An evicted Pod stays in phase `Failed` with no `deletionTimestamp`, so `pods()` keeps it and the spec can wait for a container that never runs. Not proven: no Pod status is left. Settle: on the next CI run of the story commit (after DW-88), read the `e2e` result. If the specs fail again, deploy the chart in a fresh namespace in connected mode and watch the control-plane and Postgres Pods (restarts, evictions, memory) during the baseline import.
+- Resolution (Story 4.4 close, 2026-12-12): the failure did not repeat. Both `agent.spec.ts` tests passed in every later CI `e2e` job on the story's code: run 48950209286 attempt 5 (14 s and 10 s), run 48980174022 (58/58), run 48986622901 (attempts 1 and 2: 53 passed, including both agent specs; only the serial a11y file stopped after `a11y.spec.ts:203`) and run 48999384455 (58/58). Attempt 1 ran on a lab with a full ARC cache volume (DW-88) and a lost test database, so a lab fault is the likely cause. The baseline disk use (about 1.4 GB in `/tmp` at a connected start) stays a fact for the chart README if an eviction is ever seen.
 
 ## DW-154: The live-region e2e test counts the Checking band's status line as a second region
 
-- Status: open
+- Status: resolved
 - Owner: `web/e2e/a11y.spec.ts` (the next change to the a11y spec or the Checking band)
 - Source: Story 4.4, close stage (2026-12-12)
 - Severity: low
 - Detail: CI run 48986622901 (`c41e7602`), job `e2e`, failed `a11y.spec.ts:203` ("the polite live region announces each surface by title and summary"): `locator('[role="status"][aria-live="polite"]')` resolved to 2 elements for 5 s on `/`, expected 1. `CheckingBand.svelte` has its own `role="status" aria-live="polite"` progress line (Story 2.9), and Home shows the band while software waits for its SBOM or scan, which a fresh CI install can still do when the a11y spec runs first. The product code was the same as on `7725ed6b`, where the test passed (run 48950209286, attempt 5); only Rust test files changed in between. Settle: scope the locator to the shell's `LiveRegion` (for example a `data-` attribute or its `sr-only` class), or wait until the Checking band is gone before the count.
 - Progress (Story 4.4 close, 2026-12-12): attempt 2 of the run failed the same way, so the first settle option was taken in change `olxtpnwl`: the locator adds `[aria-atomic="true"]`, which only the shell's `LiveRegion` has (the Checking band line has none, and the palette's region exists only while the palette is open). The count still fails on a missing or a duplicated shell region. The same change makes `theme.spec.ts` read the admin credential one time per run: at 7 to 8 s per `kubectl` call on the slow lab API, three reads passed its 90 s limit locally (1.6 min; 42 s after the change).
+- Resolution (Story 4.4 close, 2026-12-12): change `olxtpnwl` scopes the count to the shell's atomic live region and makes `theme.spec.ts` read the credential one time. Local `mise run e2e` 55/55 and CI run 48999384455 `e2e` 58/58 on `0c37fa17`.
