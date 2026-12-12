@@ -11,7 +11,8 @@ use super::{Response, Server, TestResult, auth::COOKIE, becomes_true};
 pub const CONNECTIONS: &str = "/api/v1/connections";
 pub const TEST: &str = "/api/v1/connections/test";
 /// How long an enumeration of a stub registry may take.
-pub const ENUMERATES_WITHIN: Duration = Duration::from_secs(60);
+// NOTE: a 300-repository run took over 60 s when each test-DB statement crossed a slow port-forward (DW-119).
+pub const ENUMERATES_WITHIN: Duration = Duration::from_secs(180);
 
 /// A connection body; `credentials` is `{username, password}` or null.
 pub fn body(
