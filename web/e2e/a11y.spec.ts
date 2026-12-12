@@ -203,7 +203,8 @@ test('every route reflows with no horizontal scroll and every control is reachab
 test('the polite live region announces each surface by title and summary', async () => {
 	await page.setViewportSize({ width: 1440, height: 800 });
 	await visit('/');
-	const region = page.locator('[role="status"][aria-live="polite"]');
+	// NOTE: the Checking band has its own polite status line (Story 2.9); the shell's region alone is atomic (DW-154).
+	const region = page.locator('[role="status"][aria-live="polite"][aria-atomic="true"]');
 	await expect(region).toHaveCount(1);
 	await page
 		.getByRole('navigation', { name: 'Main' })
