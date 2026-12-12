@@ -1,5 +1,6 @@
 //! Story 4.5 `armoury bundle create` plans (no database; stubs of the five sources, the pinned
-//! cosign): the CVE List catch-up branches and a full-mode scope (architecture item 4).
+//! cosign): the CVE List catch-up branches, a scope without a base and a full-mode scope
+//! (architecture item 4).
 
 use serde_json::{Value, json};
 
@@ -52,6 +53,36 @@ fn a_base_over_thirty_days_old_gets_a_baseline() -> TestResult {
     assert!(cve_list.get("base").is_none(), "{cve_list}");
     assert_eq!(cve_list["version"], today);
     assert_eq!(component(&manifest, "osv")?["mode"], "fleet");
+    Ok(())
+}
+
+#[test]
+fn a_scope_without_a_base_gets_a_baseline() -> TestResult {
+    let operator = Operator::ready("nobase")?;
+    let today = operator.sources.today.to_string();
+    publish_baseline(&operator, &today)?;
+    // An instance with no CVE List yet exports no base (`sources::scope` always has one).
+    let mut fresh = scope(operator.sources.today);
+    fresh["cve_list_base"] = Value::Null;
+    // The Grype DB, KEV, EPSS, the CVE List baseline and the fleet OSV zip.
+    let manifest = created(&operator, Some(&fresh), 5)?;
+    assert_eq!(manifest["scope"]["cve_list_base"], Value::Null);
+    assert_eq!(manifest["scope"]["osv_mode"], "fleet");
+    let cve_list = component(&manifest, "cve_list")?;
+    assert_eq!(cve_list["kind"], "baseline");
+    assert!(cve_list.get("base").is_none(), "{cve_list}");
+    assert_eq!(cve_list["version"], today);
+    let osv = component(&manifest, "osv")?;
+    assert_eq!(osv["mode"], "fleet");
+    assert_eq!(osv["files"][0]["path"], "components/osv/fleet.zip");
+    let other: Vec<String> = operator
+        .sources
+        .records
+        .requests()
+        .into_iter()
+        .filter(|request| request.contains("_delta_") || request.contains("all.zip"))
+        .collect();
+    assert!(other.is_empty(), "no delta and no mirror: {other:?}");
     Ok(())
 }
 

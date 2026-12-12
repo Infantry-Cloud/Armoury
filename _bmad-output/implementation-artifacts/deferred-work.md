@@ -1254,6 +1254,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Also (Story 4.4 close, 2026-12-12): it failed again in CI run 48950209286, attempt 1 (`cluster`, p95 1.64 s over 25 requests, 405 ms of it the idle test network), on a lab that was under load (see DW-88).
 - Also (CI check, 2026-12-11): the test is flaky in CI. It failed in the `cluster` job of Renovate PR #7 (run 48781752338, job 149971689244, 92 s, 201 of 202 passed), with no product change in that PR, and passed in the `develop` run 48781172785 at the same time. Another cluster test ran slow there too (`scan_feeds::a_scan_waits_for_a_failed_download_to_succeed`, 79 s). The in-cluster measurement above would also end the flake.
 - Progress (Story 4.5, Build, 2026-12-12): `mise run check:test-db` failed this test once (225/226; API p95 3.64 s over 24 requests, 2.30 s of it the idle test network) in a run where 210 of 226 tests were slow; the same test alone on a new test Pod passed in 70 s. The floor subtraction does not hold under a slow lab network.
+- Progress (Story 4.5, Code Review, 2026-12-13): `mise run check:test-db` failed this test again (225/226 in 2,939 s; API p95 4.61 s over 21 requests, 2.83 s of it the idle test network). It was not run alone in this stage.
 
 ## DW-130: The agent port's connection cap is one budget for all peers and has no served test
 
@@ -1318,6 +1319,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 3.5, Build (2026-12-10)
 - Severity: medium
 - Detail: `actionlint` runs `shellcheck` when one is on `PATH`. On this workstation `~/.local/share/mise/shims/shellcheck` exists (a global install of `shellcheck` 0.12.0, outside this repository) but no version is set for this project, so the shim exits 1 and `mise run check` fails at `workflows` ("No version is set for shim: shellcheck"). `mise.toml` pins `actionlint` but not `shellcheck`, so the gate's result depends on what else is installed on the host. With `MISE_SHELLCHECK_VERSION=0.12.0` the step runs `shellcheck` and passes. Settle: pin `shellcheck` in `mise.toml` (then CI runs it too), or run `actionlint` with `-shellcheck=` so it never uses an unpinned tool.
+- Also (Story 4.5, Code Review, 2026-12-13): the plain `mise run check` failed at `workflows` again with the same message; the gate ran with `MISE_SHELLCHECK_VERSION=0.12.0`.
 
 ## DW-137: "As of 14:02" names no day, so data that is days old reads as today
 
@@ -1505,6 +1507,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.5, Build review (2026-12-12)
 - Severity: medium
 - Detail: `bundle_signing.rs::the_image_and_the_gate_pin_the_same_cosign` compares the Dockerfile text with `mise.toml` and `mise.lock`; the image build runs `sha256sum -c` and `cosign version` in the `cosign` stage. No test or manual check has run `armoury bundle create` or `verify` in the built image, and the Linux cosign may write the protojson form with spaces (`sign_blob` now normalises it, covered by a fixture only). Settle it by running `create` and the printed `verify` in the rebuilt dev Pod (Story 4.5 Code Review or close), and by Story 4.6's e2e import, which runs `verify` in the image.
+- Progress (Story 4.5, Code Review, 2026-12-13): `okteto build control-plane-dev` built the `dev` target, `cosign` stage included (image digest `sha256:2033cfceb12aa3bf748ef1f58411431fb1e8696c7b88edc26995e2d98dacffe3`). In a Pod from that image (x86_64), `/usr/local/bin/cosign` has SHA-256 `318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6`, the pinned `amd64` sum, and `cosign version` prints `v3.1.6`. Not seen: the stage's own `sha256sum -c` line (the kept build log starts after it). Not run: a bundle command in a built image; the `dev` image has no `armoury` binary, the release target was not built, and the running dev Pod still has the older image. That part stays open for Story 4.6's e2e import.
 
 ## DW-159: `main.rs` has five lines left before the 500-line limit
 
@@ -1513,3 +1516,27 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.5, Build review (2026-12-12)
 - Severity: low
 - Detail: After the `bundle` dispatch, `control-plane/src/main.rs` is 495 lines; `check/lob` fails above 500. The Story 4.6 import wiring will pass the limit unless the source constructors (`grype_db_source`, `enrichment_source`, `provider_endpoints`) move to a named wiring module first, as AGENTS.md "Locality of Behaviour" allows.
+
+## DW-160: One missing older CVE List delta fails the whole scoped bundle
+
+- Status: open
+- Owner: Story 4.6
+- Source: Story 4.5, Code Review (2026-12-13)
+- Severity: medium
+- Detail: `feeds/bundle/sources/records.rs::cve_list` fails `create` when a delta older than yesterday answers HTTP 404, and `try_join!` then drops the other four sources. The Story 4.5 spec says so ("a 404 on an older one fails `create`"), as the online catch-up stalls. Online, only the CVE List stalls; an air-gapped base moves only with a bundle, so the operator has no fleet bundle until the base is over 30 days old, or must create one without `--scope` (about 4.3 GB). `Manifest::check` already allows a baseline with a scope. Settle it when Story 4.6 writes the import rule: keep the refusal and name the way out in the README, or carry a baseline instead (a spec decision for Daniel).
+
+## DW-161: `bundle create` copies the online validation of the CVE List baseline and the OSV mirror
+
+- Status: open
+- Owner: Story 4.6
+- Source: Story 4.5, Code Review (2026-12-13)
+- Severity: low
+- Detail: `feeds/bundle/sources/records.rs` repeats `enrichment/cve/run.rs` (the baseline: today's, else yesterday's, unpack, every record, the minimum count; the delta loop and its error text) and `enrichment/osv/run.rs` (each `all.zip` record once), with their timeouts (`BASELINE_TIMEOUT`, `ALL_TIMEOUT`) declared a second time. Architecture item 4 says a bundle never carries a document that the import would refuse; that holds only while the copies stay equal. The Story 4.6 import is the third use: extract one validated-baseline and one validated-mirror function there, and export the two timeouts.
+
+## DW-162: `bundle verify` gives the import only the manifest
+
+- Status: open
+- Owner: Story 4.6
+- Source: Story 4.5, Code Review (2026-12-13)
+- Severity: medium
+- Detail: `feeds/bundle/verify.rs::verify` hashes each component while it streams the tar and returns the `Manifest`. The Story 4.6 import must open the tar a second time to extract, so the bytes it imports are not the bytes that `verify` hashed unless the import checks each extracted file against the returned manifest again (or `read_entries` writes the verified files into the caller's folder in the same pass). Every `verify` failure is also `Error::Entry(String, String)`: a missing cosign, the 120 s timeout and an unreadable key read "its signature does not verify", so the import cannot tell "tampered" from "could not check" without the text. Story 4.6 also decides whether `ARMOURY_TEST_COSIGN` may name the verifier in a release build (today any tool path from the environment is used, with a warning).

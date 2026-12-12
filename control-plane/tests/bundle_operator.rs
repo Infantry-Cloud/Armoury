@@ -3,14 +3,14 @@
 
 use std::{
     io::Read,
-    process::{Command, Stdio},
+    process::{Child, Command, Stdio},
     time::{Duration, Instant},
 };
 
 use crate::blackbox::{
     TestResult,
     bundle::{
-        Operator, bundle, cosign, listed,
+        Operator, bundle, cosign, cosign_only, listed,
         sources::{scope, scope_file},
     },
 };
@@ -18,6 +18,29 @@ use crate::blackbox::{
 /// How long a stub answer waits: far longer than the test runs.
 const SLOW: Duration = Duration::from_secs(120);
 const WAIT: Duration = Duration::from_secs(60);
+
+/// A running `bundle create`, killed and reaped when dropped: no early return leaves it behind.
+struct Running(Child);
+
+impl Running {
+    /// Its stderr to the end, after it exited (it is killed when it runs still).
+    fn stderr(&mut self) -> TestResult<String> {
+        let _ = self.0.kill();
+        self.0.wait()?;
+        let mut stderr = String::new();
+        if let Some(mut pipe) = self.0.stderr.take() {
+            pipe.read_to_string(&mut stderr)?;
+        }
+        Ok(stderr)
+    }
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
 
 #[test]
 fn relative_key_paths_sign_and_the_printed_command_verifies() -> TestResult {
@@ -63,23 +86,55 @@ fn relative_key_paths_sign_and_the_printed_command_verifies() -> TestResult {
         format!("armoury bundle verify --key operator.pub {out}")
     );
     let args: Vec<&str> = printed.split(' ').skip(2).collect();
-    let env = [(
-        "ARMOURY_TEST_COSIGN".to_owned(),
-        cosign()?.display().to_string(),
-    )];
-    let run = bundle(keys, &args, &env)?;
+    let run = bundle(keys, &args, &cosign_only(&cosign()?))?;
     assert_eq!(run.code, Some(0), "{}", run.stderr);
     Ok(())
 }
 
 #[test]
-fn sigterm_during_a_download_leaves_nothing() -> TestResult {
-    let operator = Operator::ready("interrupted")?;
+fn a_signal_during_a_download_leaves_nothing() -> TestResult {
+    // SIGTERM and Ctrl-C.
+    for signal in ["-TERM", "-INT"] {
+        let operator = Operator::ready("interrupted")?;
+        let mut running = downloading(&operator, false)?;
+        stopped_clean(&operator, &mut running, signal)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_hangup_that_the_caller_ignores_does_not_stop_create() -> TestResult {
+    // `nohup armoury bundle create`: a handler for SIGHUP would end a long run at a dropped session.
+    let operator = Operator::ready("nohup")?;
+    let mut running = downloading(&operator, true)?;
+    signalled(&running, "-HUP")?;
+    std::thread::sleep(Duration::from_secs(2));
+    assert!(running.0.try_wait()?.is_none(), "it runs on after SIGHUP");
+    assert!(
+        !listed(&operator.out)?.is_empty(),
+        "its staging folder stays"
+    );
+    stopped_clean(&operator, &mut running, "-TERM")
+}
+
+/// `bundle create` while a source answers slowly, as `nohup` starts it when `ignore_hangup`.
+fn downloading(operator: &Operator, ignore_hangup: bool) -> TestResult<Running> {
     let sources = &operator.sources;
     let (scope, _) = scope_file(&operator.work.path, "scope.json", &scope(sources.day(2)?))?;
     sources.enrichment.delay(Some(SLOW));
-    let out = operator.out.join("fleet.tar");
-    let mut child = Command::new(env!("CARGO_BIN_EXE_armoury"))
+    let mut command = if ignore_hangup {
+        // The shell ignores SIGHUP and becomes `armoury`, which inherits that.
+        let mut shell = Command::new("/bin/sh");
+        shell.args([
+            "-c",
+            r#"trap "" HUP; exec "$0" "$@""#,
+            env!("CARGO_BIN_EXE_armoury"),
+        ]);
+        shell
+    } else {
+        Command::new(env!("CARGO_BIN_EXE_armoury"))
+    };
+    let child = command
         .env_clear()
         .envs(operator.env()?)
         .current_dir(&operator.work.path)
@@ -88,43 +143,60 @@ fn sigterm_during_a_download_leaves_nothing() -> TestResult {
         .arg("--scope")
         .arg(&scope)
         .arg("--out")
-        .arg(&out)
+        .arg(operator.out.join("fleet.tar"))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()?;
+    let mut running = Running(child);
 
-    // The KEV or EPSS download has started: the staging folder is there.
+    // A signal must arrive during the KEV or EPSS download, with the staging folder there.
     let started = Instant::now();
-    while sources.enrichment.requests().is_empty() && started.elapsed() < WAIT {
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    let staged = listed(&operator.out)?;
-    let pid = child.id().to_string();
-    let killed = Command::new("kill").args(["-TERM", &pid]).status()?;
-    assert!(killed.success());
-    assert!(!staged.is_empty(), "a staging folder while it downloads");
-
-    let started = Instant::now();
-    let status = loop {
-        if let Some(status) = child.try_wait()? {
-            break status;
+    let asked = loop {
+        if !sources.enrichment.requests().is_empty() {
+            break true;
         }
-        if started.elapsed() > WAIT {
-            child.kill()?;
-            return Err("`bundle create` did not stop after SIGTERM".into());
+        if running.0.try_wait()?.is_some() || started.elapsed() > WAIT {
+            break false;
         }
         std::thread::sleep(Duration::from_millis(20));
     };
-    let mut stderr = String::new();
-    child
-        .stderr
-        .take()
-        .ok_or("stderr")?
-        .read_to_string(&mut stderr)?;
+    if !asked {
+        let stderr = running.stderr()?;
+        return Err(format!("no download request before the signal:\n{stderr}").into());
+    }
+    assert!(
+        !listed(&operator.out)?.is_empty(),
+        "a staging folder while it downloads"
+    );
+    Ok(running)
+}
+
+fn signalled(running: &Running, signal: &str) -> TestResult {
+    let pid = running.0.id().to_string();
+    let killed = Command::new("kill").args([signal, &pid]).status()?;
+    assert!(killed.success(), "kill {signal}");
+    Ok(())
+}
+
+/// After `signal`, `bundle create` exits with 1 by itself and leaves nothing.
+fn stopped_clean(operator: &Operator, running: &mut Running, signal: &str) -> TestResult {
+    signalled(running, signal)?;
+    let started = Instant::now();
+    let status = loop {
+        if let Some(status) = running.0.try_wait()? {
+            break status;
+        }
+        if started.elapsed() > WAIT {
+            let stderr = running.stderr()?;
+            return Err(format!("`bundle create` did not stop after {signal}:\n{stderr}").into());
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let stderr = running.stderr()?;
     // It exits by itself, not by the signal, after removing what it staged.
-    assert_eq!(status.code(), Some(1), "{stderr}");
-    assert!(stderr.contains("interrupted"), "{stderr}");
-    assert_eq!(listed(&operator.out)?, Vec::<String>::new());
+    assert_eq!(status.code(), Some(1), "{signal}: {stderr}");
+    assert!(stderr.contains("interrupted"), "{signal}: {stderr}");
+    assert_eq!(listed(&operator.out)?, Vec::<String>::new(), "{signal}");
     Ok(())
 }

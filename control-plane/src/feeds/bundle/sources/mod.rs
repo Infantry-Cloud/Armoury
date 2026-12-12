@@ -7,12 +7,12 @@ pub(super) use records::{cve_list, osv};
 
 use std::path::{Path, PathBuf};
 
-use jiff::{Timestamp, Unit};
+use jiff::Timestamp;
 use sha2::{Digest, Sha256};
 
 use super::{
     Error,
-    manifest::{Component, File},
+    manifest::{Component, File, now},
 };
 use crate::{
     enrichment::{
@@ -65,11 +65,6 @@ pub(super) fn failed(name: &'static str, error: impl std::fmt::Display) -> Error
     Error::Component(name, error.to_string())
 }
 
-fn now() -> String {
-    let now = Timestamp::now();
-    now.round(Unit::Second).unwrap_or(now).to_string()
-}
-
 pub(super) fn component(
     name: &str,
     source: &str,
@@ -81,7 +76,7 @@ pub(super) fn component(
         source: source.to_owned(),
         version,
         published: published.to_string(),
-        retrieved_at: now(),
+        retrieved_at: now().to_string(),
         kind: None,
         base: None,
         mode: None,

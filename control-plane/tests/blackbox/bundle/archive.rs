@@ -15,6 +15,10 @@ use crate::blackbox::{TestResult, feed_archives::sha256_hex};
 /// The entries of a fleet bundle: the manifest, its signature and six component files.
 pub const ENTRIES: usize = 8;
 pub const BLOCK: usize = 512;
+/// The second entry: the Sigstore bundle of the manifest.
+pub const SIGNATURE: &str = "manifest.json.sigstore.json";
+/// The components in their bundle order.
+const COMPONENTS: [&str; 5] = ["grype_db", "kev", "epss", "cve_list", "osv"];
 
 /// One entry of a bundle's tar file.
 pub struct Entry {
@@ -130,15 +134,13 @@ pub fn carried_files(entries: &[Entry]) -> Vec<(String, u64, String)> {
         .collect()
 }
 
-const COMPONENTS: [&str; 5] = ["cve_list", "epss", "grype_db", "kev", "osv"];
-
 /// The checks that hold for every bundle: the entry order, regular files only, the manifest's own
 /// fields, the five components with their facts, and each listed file equal to its entry.
 pub fn assert_layout(entries: &[Entry], manifest: &Value, files: usize) {
     let paths: Vec<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
     assert_eq!(
         paths.get(..2),
-        Some(["manifest.json", "manifest.json.sigstore.json"].as_slice()),
+        Some(["manifest.json", SIGNATURE].as_slice()),
         "{paths:?}"
     );
     assert!(entries.iter().all(|entry| entry.regular), "{paths:?}");
@@ -176,11 +178,10 @@ pub fn assert_layout(entries: &[Entry], manifest: &Value, files: usize) {
         .as_array()
         .cloned()
         .unwrap_or_default();
-    let mut names: Vec<&str> = components
+    let names: Vec<&str> = components
         .iter()
         .filter_map(|component| component["name"].as_str())
         .collect();
-    names.sort_unstable();
     assert_eq!(names, COMPONENTS);
     for component in &components {
         let name = component["name"].as_str().unwrap_or_default();

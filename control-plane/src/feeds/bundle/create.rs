@@ -6,12 +6,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use jiff::{Timestamp, Unit, tz::Offset};
+use jiff::tz::Offset;
 use sha2::{Digest, Sha256};
+use tokio::signal::unix::{SignalKind, signal};
 
 use super::{
     Error,
-    manifest::{FORMAT, FORMAT_VERSION, MANIFEST, Manifest, SIGNATURE, ScopeUsed, written},
+    manifest::{FORMAT, FORMAT_VERSION, MANIFEST, Manifest, SIGNATURE, ScopeUsed, now, written},
     run_folder,
     scope::{SCOPE_LIMIT, Scope},
     sources::{self, Sources, Stage},
@@ -58,8 +59,7 @@ async fn build(
     }
     let password = password.ok_or(Error::NoPassword)?;
     let scope = request.scope.as_deref().map(read_scope).transpose()?;
-    let now = Timestamp::now();
-    let created_at = now.round(Unit::Second).unwrap_or(now);
+    let created_at = now();
     let out = request.out.clone().unwrap_or_else(|| {
         let stamp = Offset::UTC
             .to_datetime(created_at)
@@ -235,9 +235,10 @@ fn report(manifest: &Manifest, out: &Path, size: u64, key: &str) -> String {
 }
 
 /// Resolves on Ctrl-C or SIGTERM.
+/// NOTE: no SIGHUP handler: it would replace the ignore that `nohup` sets and end a long run.
 async fn interrupted() {
     let terminate = async {
-        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+        match signal(SignalKind::terminate()) {
             Ok(mut signal) => {
                 signal.recv().await;
             }

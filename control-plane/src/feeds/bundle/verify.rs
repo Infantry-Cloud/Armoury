@@ -73,7 +73,7 @@ pub async fn verify(cosign: &Cosign, public: &Path, bundle: &Path) -> Result<Man
 }
 
 /// One pass over the tar file in 512-byte blocks: each header must be the one `create` writes for its
-/// path and size, padding zero, and only zero blocks may follow the last entry.
+/// path and size, padding zero, and exactly two zero blocks end the bundle.
 fn read_entries(bundle: &Path) -> Result<Entries, Error> {
     let unreadable = |error: std::io::Error| {
         Error::Entry(
@@ -99,7 +99,7 @@ fn read_entries(bundle: &Path) -> Result<Entries, Error> {
                 }),
                 Ok(false) => Err(Error::Entry(
                     bundle.display().to_string(),
-                    "only two or more zero blocks may follow its last entry".to_owned(),
+                    "exactly two zero blocks must end it, after its last entry".to_owned(),
                 )),
                 Err(error) => Err(unreadable(error)),
             };
@@ -191,20 +191,12 @@ fn padding(size: u64) -> usize {
     usize::try_from(size % BLOCK as u64).map_or(0, |rest| (BLOCK - rest) % BLOCK)
 }
 
-/// After the first zero block: true when only zero bytes follow, in whole blocks, two at least.
+/// After the first zero block: true when exactly one more zero block follows and the file ends
+/// there, as `create` writes it (so one bundle is one sequence of bytes).
 fn end_marker(reader: &mut impl Read) -> std::io::Result<bool> {
-    let mut buffer = vec![0_u8; 1 << 16];
-    let mut rest = 0_u64;
-    loop {
-        let read = reader.read(&mut buffer)?;
-        if read == 0 {
-            return Ok(rest.is_multiple_of(BLOCK as u64) && rest >= BLOCK as u64);
-        }
-        if buffer[..read].iter().any(|byte| *byte != 0) {
-            return Ok(false);
-        }
-        rest += read as u64;
-    }
+    let mut rest = Vec::with_capacity(BLOCK + 1);
+    reader.take(BLOCK as u64 + 1).read_to_end(&mut rest)?;
+    Ok(rest.len() == BLOCK && rest.iter().all(|byte| *byte == 0))
 }
 
 /// Each listed file is there with its size and SHA-256, in the manifest's order, and nothing else is.

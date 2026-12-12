@@ -33,6 +33,10 @@ pub enum Tamper {
     Truncated,
     /// Every OSV record's `modified` is not a time.
     BadModified,
+    /// Every OSV record's `id` is `../outside`, in a querybatch answer too.
+    UnsafeId,
+    /// `all.zip` holds its first record twice, as two members.
+    Repeated,
 }
 
 #[derive(Default)]
@@ -230,6 +234,9 @@ async fn answer(State(state): State<Shared>, request: Request) -> Response {
         if tamper.contains(&Tamper::BadModified) {
             record["modified"] = json!("yesterday");
         }
+        if tamper.contains(&Tamper::UnsafeId) {
+            record["id"] = json!("../outside");
+        }
         record
     };
     if let Some(asset) = path.strip_prefix(RELEASES) {
@@ -239,11 +246,16 @@ async fn answer(State(state): State<Shared>, request: Request) -> Response {
         };
     }
     if path == OSV_ALL {
-        let members: Vec<(String, Vec<u8>)> = stub
+        let mut members: Vec<(String, Vec<u8>)> = stub
             .osv
             .iter()
             .map(|(id, value)| (format!("{id}.json"), record(value).to_string().into_bytes()))
             .collect();
+        if let Some((name, bytes)) = members.first().cloned()
+            && tamper.contains(&Tamper::Repeated)
+        {
+            members.push((format!("again-{name}"), bytes));
+        }
         return match zip_of(&members, CompressionMethod::Deflated) {
             Ok(bytes) => cut(bytes),
             Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),

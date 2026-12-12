@@ -187,6 +187,8 @@ async fn osv_fleet(
         fleet::fetch_raw(http, api, ids.into_iter().collect(), |fetched| fetched)
             .await
             .map_err(fail)?;
+    // ponytail: every fleet record and the zip are in memory (about 124 MB RSS at 980 records, bound: the
+    // scope's 250,000 IDs); the upgrade writes each record into a zip in the staging folder as it arrives.
     let mut records = BTreeMap::new();
     for (record, bytes) in fetched {
         if !is_id(&record.id) {

@@ -16,6 +16,8 @@ use sources::{Sources, scope, scope_file};
 
 /// How long one run may take before it is killed as hung; not an assertion.
 const RUN_LIMIT: Duration = Duration::from_secs(180);
+/// How the one-line reason of a failed run starts on stderr.
+const REASON: &str = "armoury bundle: ";
 
 /// A folder of one test, removed at the end; its path has no link, so a printed path equals it.
 pub struct Workspace {
@@ -90,6 +92,14 @@ impl KeyPair {
     }
 }
 
+/// The whole environment of a run that only verifies: where `cosign` is, and nothing else.
+pub fn cosign_only(cosign: &Path) -> [(String, String); 1] {
+    [(
+        "ARMOURY_TEST_COSIGN".to_owned(),
+        cosign.display().to_string(),
+    )]
+}
+
 /// `env` with `name` set to `value`, or removed.
 pub fn with(env: &[(String, String)], name: &str, value: Option<&str>) -> Vec<(String, String)> {
     let mut env: Vec<_> = env.iter().filter(|(key, _)| key != name).cloned().collect();
@@ -108,16 +118,22 @@ pub struct Run {
 }
 
 impl Run {
-    /// True when the run exited by itself with a failure.
+    /// True when the run refused by itself: exit 1, not a panic (101) and not a signal.
     pub fn refused(&self) -> bool {
-        self.code.is_some_and(|code| code != 0)
+        self.code == Some(1)
     }
 
-    /// True when one stderr line holds every part: the one-line reason of a failure.
-    pub fn reason_holds(&self, parts: &[&str]) -> bool {
+    /// The reason lines on stderr, without their `armoury bundle: ` start; the log lines are not among them.
+    pub fn reasons(&self) -> Vec<&str> {
         self.stderr
             .lines()
-            .any(|line| parts.iter().all(|part| line.contains(part)))
+            .filter_map(|line| line.strip_prefix(REASON))
+            .collect()
+    }
+
+    /// True when stderr has exactly one reason line and it holds every part.
+    pub fn reason_holds(&self, parts: &[&str]) -> bool {
+        matches!(self.reasons().as_slice(), [reason] if parts.iter().all(|part| reason.contains(part)))
     }
 }
 
@@ -223,17 +239,21 @@ impl Operator {
         Ok((bundle, self::bundle(&self.work.path, &args, env)?))
     }
 
+    /// Asserts that `run` refused (exit 1) and left no bundle, `.partial` file or staging folder.
+    pub fn assert_nothing_left(&self, run: &Run, what: &str) -> TestResult {
+        assert!(run.refused(), "{what}: {:?}\n{}", run.code, run.stderr);
+        let left = listed(&self.out)?;
+        assert!(left.is_empty(), "{what}: the output folder holds {left:?}");
+        Ok(())
+    }
+
     /// `armoury bundle verify --key <public> <bundle>`: its environment is the cosign path only.
     pub fn verify(&self, public: &Path, bundle: &Path) -> TestResult<Run> {
-        let env = [(
-            "ARMOURY_TEST_COSIGN".to_owned(),
-            cosign()?.display().to_string(),
-        )];
         let (public, bundle) = (public.display().to_string(), bundle.display().to_string());
         self::bundle(
             &self.work.path,
             &["verify", "--key", &public, &bundle],
-            &env,
+            &cosign_only(&cosign()?),
         )
     }
 }

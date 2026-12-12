@@ -1,16 +1,15 @@
 //! Story 4.5 `armoury bundle verify` tests of the tar file itself (no database; a created fleet
 //! bundle, the pinned cosign): an added, removed, repeated or reordered entry, a changed header,
-//! padding or end, an oversized manifest and too many entries each fail (architecture item 2).
+//! padding or end, a cut file, an oversized manifest or signature and too many entries each fail
+//! (architecture item 2).
 
 use crate::blackbox::{
     TestResult,
     bundle::{
         Fleet,
-        archive::{BLOCK, entry_like, raw, verified, written},
+        archive::{BLOCK, SIGNATURE, entry_like, raw, verified, written},
     },
 };
-
-const SIGNATURE: &str = "manifest.json.sigstore.json";
 
 /// A change to the bytes of a tar file.
 type Change<'a> = dyn Fn(&mut Vec<u8>) + 'a;
@@ -101,27 +100,76 @@ fn a_changed_header_padding_or_end_fails() -> TestResult {
     let mut mtime = kev.header.clone();
     mtime.set_mtime(kev.header.mtime()? + 1);
     mtime.set_cksum();
-    let cases: [(&str, &Change, &str); 4] = [
-        ("the mode", &|bytes| header(bytes, &mode), &kev.path),
-        ("the mtime", &|bytes| header(bytes, &mtime), &kev.path),
+    // Every header a minute later: the headers agree with each other, not with the signed manifest.
+    let later: Vec<tar::Header> = entries
+        .iter()
+        .map(|entry| {
+            let mut header = entry.header.clone();
+            header.set_mtime(entry.header.mtime()? + 60);
+            header.set_cksum();
+            Ok(header)
+        })
+        .collect::<TestResult<_>>()?;
+    let regular = tar::EntryType::Regular;
+    let renamed = entry_like(&entries[0], b"manifest.jsoo", regular, &entries[0].bytes)?;
+    let end = "two zero blocks";
+    // Each case and the parts of its reason: the entry or the file, and why.
+    let cases: [(&str, &Change, &[&str]); 10] = [
+        ("the mode", &|bytes| header(bytes, &mode), &[&kev.path]),
+        ("the mtime", &|bytes| header(bytes, &mtime), &[&kev.path]),
+        (
+            "the mtime of every entry",
+            &|bytes| {
+                for (entry, header) in entries.iter().zip(&later) {
+                    bytes[entry.header_at..entry.header_at + BLOCK]
+                        .copy_from_slice(header.as_bytes());
+                }
+            },
+            &["manifest.json: ", "created_at"],
+        ),
+        (
+            "the name of the first entry",
+            &|bytes| bytes[..BLOCK].copy_from_slice(&renamed[..BLOCK]),
+            &["manifest.json: ", "manifest.jsoo"],
+        ),
         (
             "a padding byte",
             &|bytes| bytes[padded.data_at + padded.bytes.len()] = 1,
-            &padded.path,
+            &[&padded.path],
+        ),
+        (
+            "a cut in the middle of an entry",
+            &|bytes| bytes.truncate(kev.data_at + kev.bytes.len() / 2),
+            &[&kev.path, "cut short"],
+        ),
+        (
+            "one zero block at the end",
+            &|bytes| bytes.truncate(bytes.len() - BLOCK),
+            &["changed.tar: ", end],
+        ),
+        (
+            "no zero block at the end",
+            &|bytes| bytes.truncate(bytes.len() - 2 * BLOCK),
+            &["changed.tar: ", "not a readable tar file"],
+        ),
+        (
+            "three zero blocks at the end",
+            &|bytes| bytes.resize(bytes.len() + BLOCK, 0),
+            &["changed.tar: ", end],
         ),
         (
             "bytes after the end marker",
             &|bytes| bytes.extend_from_slice(b"appended"),
-            "changed.tar",
+            &["changed.tar: ", end],
         ),
     ];
-    for (what, change, named) in cases {
+    for (what, change, reason) in cases {
         let mut bytes = tar.clone();
         change(&mut bytes);
         std::fs::write(&changed, bytes)?;
         let run = fleet.verify(&changed)?;
-        assert!(run.refused(), "{what}: {:?}\n{}", run.code, run.stdout);
-        assert!(run.reason_holds(&[named]), "{what}:\n{}", run.stderr);
+        assert!(run.refused(), "{what}: {:?}\n{}", run.code, run.stderr);
+        assert!(run.reason_holds(reason), "{what}:\n{}", run.stderr);
     }
     Ok(())
 }
@@ -144,13 +192,9 @@ fn a_reordered_oversized_or_crowded_bundle_fails() -> TestResult {
     );
 
     // A manifest one byte over the 1 MiB cap.
+    let regular = tar::EntryType::Regular;
     let large = vec![b' '; (1 << 20) + 1];
-    let manifest = entry_like(
-        &entries[0],
-        b"manifest.json",
-        tar::EntryType::Regular,
-        &large,
-    )?;
+    let manifest = entry_like(&entries[0], b"manifest.json", regular, &large)?;
     let mut oversized = parts.clone();
     oversized[0] = &manifest;
     let run = fleet.verify(&written(folder, &oversized)?)?;
@@ -161,11 +205,24 @@ fn a_reordered_oversized_or_crowded_bundle_fails() -> TestResult {
         run.stderr
     );
 
+    // A signature one byte over the 64 KiB cap.
+    let large = vec![b' '; (64 << 10) + 1];
+    let signature = entry_like(&entries[1], SIGNATURE.as_bytes(), regular, &large)?;
+    let mut oversized = parts.clone();
+    oversized[1] = &signature;
+    let run = fleet.verify(&written(folder, &oversized)?)?;
+    assert!(run.refused(), "{:?}\n{}", run.code, run.stdout);
+    assert!(
+        run.reason_holds(&[&format!("{SIGNATURE}: "), "larger"]),
+        "{}",
+        run.stderr
+    );
+
     // 257 entries: the bundle's eight and 249 more, each a new path.
     let extra: Vec<Vec<u8>> = (0..249)
         .map(|n| {
             let name = format!("components/kev/extra-{n}.json");
-            entry_like(&entries[2], name.as_bytes(), tar::EntryType::Regular, b"{}")
+            entry_like(&entries[2], name.as_bytes(), regular, b"{}")
         })
         .collect::<TestResult<_>>()?;
     let mut crowded = parts.clone();

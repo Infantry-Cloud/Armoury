@@ -383,8 +383,9 @@ plane image carries the pinned cosign (3.1.6, checked against its published SHA-
    mode, the OSV query of each package in scope and the aliases of its findings. It holds no
    credential, connection name, registry host or purl qualifier. It does name each in-scope package
    and version, private package names and module paths (such as an internal Go module host)
-   included, and `create` sends them to `api.osv.dev`: review the file, or set
-   `ARMOURY_OSV_MODE=full` to send none.
+   included, and `create` sends them to `api.osv.dev`: review the file, or set the chart value
+   `control-plane.enrichment.osv.mode` to `full` to send none (the bundle then carries the full
+   OSV mirror).
 3. **Create**, on a connected machine, with the `armoury` binary and cosign 3.1.6 on the path (the
    control-plane image has both): `read -s COSIGN_PASSWORD; export COSIGN_PASSWORD`, then
    `armoury bundle create --key cosign.key --scope scope.json [--out <file>]` (the password only in
@@ -400,8 +401,11 @@ plane image carries the pinned cosign (3.1.6, checked against its published SHA-
    from the scope's version (a baseline when it has none or it is more than 30 days old) and OSV in
    the scope's mode, so a fleet bundle is the Grype DB (about 190 MB) and a few tens of MB more
    (226 MB measured). Without `--scope` the bundle is complete: the CVE List baseline and the full
-   OSV mirror, about 4.3 GB. Any failure, Ctrl-C or SIGTERM leaves no bundle. It refuses to run
-   with `airGapped`.
+   OSV mirror, about 4.3 GB; that run takes tens of minutes (46 measured with a debug build), and
+   `create` prints its report only at the end. Any failure, Ctrl-C or SIGTERM leaves no bundle.
+   A dropped session (SIGHUP) ends `create` like a kill, so run a long `create` with `nohup`, or
+   in `tmux` or `screen`. A kill or a power loss can leave a hidden `.armoury-bundle-<id>` folder
+   and `<file>.partial` beside the output: delete them. It refuses to run with `airGapped`.
 4. **Verify**, offline, with cosign 3.1.6 on the path: the last line `create` prints is `armoury
    bundle verify --key cosign.pub <bundle>`. It checks the signature with no transparency log or
    network request, then every file's size and SHA-256 and the exact set of entries: a changed

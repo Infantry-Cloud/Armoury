@@ -66,6 +66,7 @@ fn manifest() -> Value {
     let mut cve_list = component("cve_list", vec![file("components/cve_list/d.zip")]);
     cve_list["kind"] = json!("delta");
     cve_list["base"] = json!("2026-12-10");
+    cve_list["version"] = json!("2026-12-12");
     let mut osv = component("osv", vec![file("components/osv/fleet.zip")]);
     osv["mode"] = json!("fleet");
     json!({
@@ -82,6 +83,14 @@ fn manifest() -> Value {
     })
 }
 
+/// A CVE List baseline component of 2026-12-12.
+fn baseline() -> Value {
+    let mut cve_list = component("cve_list", vec![file("components/cve_list/b.zip")]);
+    cve_list["kind"] = json!("baseline");
+    cve_list["version"] = json!("2026-12-12");
+    cve_list
+}
+
 fn manifest_with(change: impl Fn(&mut Value)) -> Result<Manifest, String> {
     let mut value = manifest();
     change(&mut value);
@@ -91,7 +100,7 @@ fn manifest_with(change: impl Fn(&mut Value)) -> Result<Manifest, String> {
 #[test]
 fn a_manifest_that_breaks_a_rule_is_refused() {
     manifest_with(|_| {}).unwrap();
-    let refused: [Change; 17] = [
+    let refused: [Change; 20] = [
         ("an unknown field", &|m| m["extra"] = json!(1)),
         ("an unknown component field", &|m| {
             m["components"][0]["extra"] = json!(1)
@@ -139,8 +148,19 @@ fn a_manifest_that_breaks_a_rule_is_refused() {
         }),
         ("fleet OSV without a scope", &|m| {
             m["scope"] = Value::Null;
-            m["components"][3] = component("cve_list", vec![file("components/cve_list/b.zip")]);
-            m["components"][3]["kind"] = json!("baseline");
+            m["components"][3] = baseline();
+        }),
+        ("a CVE List delta version that is no date", &|m| {
+            m["components"][3]["version"] = json!("1")
+        }),
+        ("a CVE List delta version before its base", &|m| {
+            m["components"][3]["version"] = json!("2026-12-09")
+        }),
+        ("a CVE List baseline version that is no date", &|m| {
+            m["scope"] = Value::Null;
+            m["components"][3] = baseline();
+            m["components"][3]["version"] = json!("2026-12-12T00:00:00Z");
+            m["components"][4]["mode"] = json!("full");
         }),
     ];
     for (what, change) in refused {
@@ -148,11 +168,12 @@ fn a_manifest_that_breaks_a_rule_is_refused() {
     }
     manifest_with(|m| {
         m["scope"] = Value::Null;
-        m["components"][3] = component("cve_list", vec![file("components/cve_list/b.zip")]);
-        m["components"][3]["kind"] = json!("baseline");
+        m["components"][3] = baseline();
         m["components"][4]["mode"] = json!("full");
     })
     .unwrap();
+    // A delta of the base day itself: the version is the base.
+    manifest_with(|m| m["components"][3]["version"] = json!("2026-12-10")).unwrap();
 }
 
 #[test]

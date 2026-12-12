@@ -40,7 +40,8 @@ pub fn alpine_query() -> Value {
 }
 
 /// A fleet scope manifest (architecture "Offline feed bundles", item 5) with `base` as the instance's
-/// CVE List version: the npm and Alpine packages, one ID that OSV has and one that it does not.
+/// CVE List version: the npm and Alpine packages, one ID that OSV has, one that it does not, and one
+/// that the npm package lists too (so a repeated fetch of it shows).
 pub fn scope(base: Date) -> Value {
     let now = Timestamp::now();
     json!({
@@ -50,7 +51,7 @@ pub fn scope(base: Date) -> Value {
         "osv_mode": "fleet",
         "cve_list_base": base.to_string(),
         "packages": [alpine_query(), npm_query()],
-        "vulnerability_ids": [UNKNOWN_ID, "GO-2026-0001"],
+        "vulnerability_ids": [UNKNOWN_ID, "GO-2026-0001", SCOPE_RECORDS[1]],
     })
 }
 

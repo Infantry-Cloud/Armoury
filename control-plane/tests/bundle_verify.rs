@@ -1,8 +1,11 @@
 //! Story 4.5 `armoury bundle verify` tests (no database; a created fleet bundle, the pinned cosign):
-//! a changed byte in any entry's data and another key each fail verification (architecture "Offline
-//! feed bundles", items 2 and 7); `bundle_verify_tar` covers the tar file's own bytes.
+//! a changed byte in any entry's data, another key and a signed manifest that breaks a rule each fail
+//! (architecture "Offline feed bundles", items 2, 3 and 7); `bundle_verify_tar` has the tar file's bytes.
 
-use std::process::{Command, Stdio};
+use std::{
+    path::Path,
+    process::{Command, Stdio},
+};
 
 use serde_json::Value;
 
@@ -10,13 +13,41 @@ use crate::blackbox::{
     TestResult,
     bundle::{
         Fleet, KeyPair,
-        archive::{ENTRIES, Entry, entry_like, raw, verified, written},
+        archive::{ENTRIES, Entry, SIGNATURE, entry_like, raw, verified, written},
         cosign,
     },
     secret,
 };
 
-const SIGNATURE: &str = "manifest.json.sigstore.json";
+/// The Sigstore bundle of `manifest`, signed in `folder` with `keys` as architecture item 6 signs.
+fn signature_of(folder: &Path, keys: &KeyPair, manifest: &[u8]) -> TestResult<Vec<u8>> {
+    std::fs::write(folder.join("manifest.json"), manifest)?;
+    let signing = Command::new(cosign()?)
+        .env_clear()
+        .env("HOME", folder)
+        .env("COSIGN_PASSWORD", &keys.password)
+        .current_dir(folder)
+        .args(["sign-blob", "--key"])
+        .arg(&keys.private)
+        .args([
+            "--use-signing-config=false",
+            "--tlog-upload=false",
+            "--bundle",
+            SIGNATURE,
+            "manifest.json",
+        ])
+        .stdin(Stdio::null())
+        .output()?;
+    if !signing.status.success() {
+        let stderr = String::from_utf8_lossy(&signing.stderr);
+        return Err(format!("cosign sign-blob: {stderr}").into());
+    }
+    // As `bundle create` writes it: some cosign binaries add a space after a comma, and no value
+    // holds one. Not through `serde_json::Value`, which puts the keys in another order.
+    let mut signature = std::fs::read(folder.join(SIGNATURE))?;
+    signature.retain(|byte| !byte.is_ascii_whitespace());
+    Ok(signature)
+}
 
 /// The byte positions to change in `entry`: its first, middle and last byte; in the signature also
 /// one byte of each field, with the two that `cosign verify-blob` does not check (probe 2026-12-12).
@@ -91,32 +122,7 @@ fn another_key_fails() -> TestResult {
 
     // An attacker signs the manifest again with a key of their own, as architecture item 6 signs.
     let signed = fleet.operator.work.folder("signed")?;
-    std::fs::write(signed.join("manifest.json"), &entries[0].bytes)?;
-    let signing = Command::new(cosign()?)
-        .env_clear()
-        .env("HOME", &signed)
-        .env("COSIGN_PASSWORD", &other.password)
-        .current_dir(&signed)
-        .args(["sign-blob", "--key"])
-        .arg(&other.private)
-        .args([
-            "--use-signing-config=false",
-            "--tlog-upload=false",
-            "--bundle",
-            SIGNATURE,
-            "manifest.json",
-        ])
-        .stdin(Stdio::null())
-        .output()?;
-    assert!(
-        signing.status.success(),
-        "{}",
-        String::from_utf8_lossy(&signing.stderr)
-    );
-    // As `bundle create` writes it: some cosign binaries add a space after a comma.
-    let signature = std::fs::read_to_string(signed.join(SIGNATURE))?
-        .replace(", \"", ",\"")
-        .into_bytes();
+    let signature = signature_of(&signed, &other, &entries[0].bytes)?;
     let replaced = entry_like(
         &entries[1],
         SIGNATURE.as_bytes(),
@@ -132,5 +138,58 @@ fn another_key_fails() -> TestResult {
     let run = fleet.verify(&resigned)?;
     assert!(run.refused(), "{:?}\n{}", run.code, run.stdout);
     assert!(run.reason_holds(&["manifest.json"]), "{}", run.stderr);
+    Ok(())
+}
+
+#[test]
+fn a_signed_manifest_that_breaks_a_rule_fails() -> TestResult {
+    let fleet = Fleet::create("signedrule")?;
+    let (tar, entries) = verified(&fleet)?;
+    let folder = &fleet.operator.work.path;
+    let signed = fleet.operator.work.folder("signed")?;
+    let manifest = std::str::from_utf8(&entries[0].bytes)?;
+    // The operator's own key signs `manifest`; the bundle holds it in place of the first two entries.
+    let resigned = |manifest: &str| -> TestResult<_> {
+        let signature = signature_of(&signed, &fleet.operator.keys, manifest.as_bytes())?;
+        let regular = tar::EntryType::Regular;
+        let first = entry_like(&entries[0], b"manifest.json", regular, manifest.as_bytes())?;
+        let second = entry_like(&entries[1], SIGNATURE.as_bytes(), regular, &signature)?;
+        let mut parts: Vec<&[u8]> = entries.iter().map(|entry| raw(&tar, entry)).collect();
+        parts[0] = &first;
+        parts[1] = &second;
+        fleet.verify(&written(folder, &parts)?)
+    };
+    // The control: the unchanged manifest, signed again in the same way, verifies.
+    let run = resigned(manifest)?;
+    assert_eq!(run.code, Some(0), "the same manifest:\n{}", run.stderr);
+
+    // Each case: the text that changes (`created_at` stays, as the header time), and its reason.
+    let cases: [(&str, &str, &str, &[&str]); 3] = [
+        (
+            "format version 2",
+            "\"format_version\": 1,",
+            "\"format_version\": 2,",
+            &["format version 2"],
+        ),
+        (
+            "an unknown field",
+            "\"format_version\": 1,",
+            "\"format_version\": 1,\n  \"imported\": true,",
+            &["unknown field", "imported"],
+        ),
+        (
+            "an unknown component",
+            "\"name\": \"kev\",",
+            "\"name\": \"eol\",",
+            &["its components", "eol"],
+        ),
+    ];
+    for (what, from, to, reason) in cases {
+        assert_eq!(manifest.matches(from).count(), 1, "{what}: {manifest}");
+        let run = resigned(&manifest.replacen(from, to, 1))?;
+        assert!(run.refused(), "{what}: {:?}\n{}", run.code, run.stderr);
+        let parts = [&["manifest.json: "], reason].concat();
+        assert!(run.reason_holds(&parts), "{what}:\n{}", run.stderr);
+    }
     Ok(())
 }

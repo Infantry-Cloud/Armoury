@@ -17,6 +17,7 @@ use crate::{
         },
         database::Store,
         feed_archives::sha256_hex,
+        findings::{Finding, finding},
         secret,
     },
     enrichment_osv::{REMOVED_ALIAS, fleet},
@@ -31,6 +32,9 @@ const FIELDS: [&str; 7] = [
     "packages",
     "vulnerability_ids",
 ];
+
+/// A finding alias in scope that breaks the scope's ID rule (a space and a slash).
+const UNSAFE_ALIAS: &str = "BAD ID/1";
 
 /// The scope manifest that stdout holds, and nothing else, after its own fields were checked.
 fn scope_of(stdout: &str) -> TestResult<Value> {
@@ -86,6 +90,7 @@ async fn the_scope_lists_only_vulnerability_ids_and_package_coordinates(
     assert_eq!(empty["vulnerability_ids"], json!([]));
 
     fleet(&mut sql).await?;
+    finding(&mut sql, 1, &Finding::new(UNSAFE_ALIAS, "high")).await?;
     let base = sources.day(2)?.to_string();
     query(
         "INSERT INTO enrichment.snapshots (source, version, published, retrieved_at, checksum, entries) \
@@ -115,9 +120,17 @@ async fn the_scope_lists_only_vulnerability_ids_and_package_coordinates(
         .collect();
     ids.sort_unstable();
     assert_eq!(ids, [UNKNOWN_ID, "GO-2026-0001"]);
+    // The alias that is no safe ID is left out, and a warning counts it without naming it.
+    let warned = run
+        .stderr
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .any(|line| line["level"] == "WARN" && line["fields"]["dropped_ids"] == 1);
+    assert!(warned, "a warning with dropped_ids 1:\n{}", run.stderr);
     // Nothing else: no registry host, qualifier, subpath or credential, in the manifest or the log.
     let settings = &store.settings;
-    for hidden in [
+    let hidden = [
+        UNSAFE_ALIAS,
         "registry-a.example",
         "arch=",
         "distro=",
@@ -127,12 +140,13 @@ async fn the_scope_lists_only_vulnerability_ids_and_package_coordinates(
         REMOVED_ALIAS,
         settings.db_password.as_str(),
         settings.s3_secret_access_key.as_str(),
-    ] {
+    ];
+    for (position, hidden) in hidden.into_iter().enumerate() {
         let found = run.stdout.contains(hidden) || run.stderr.contains(hidden);
+        // NOTE: two entries are secrets, so the message gives the position and no output.
         assert!(
             !found,
-            "the scope or the log holds {hidden:?}:\n{}",
-            run.stdout
+            "the scope or the log holds entry {position} of the hidden list"
         );
     }
 

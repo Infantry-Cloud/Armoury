@@ -14,8 +14,8 @@ use crate::blackbox::{
     TestResult,
     bundle::{
         Fleet, Operator,
-        archive::{entries, manifest},
-        bundle, cosign,
+        archive::{SIGNATURE, entries, manifest},
+        bundle, cosign, cosign_only,
         sources::{EPSS_DATE, KEV_VERSION, SCOPE_NEWEST},
         with,
     },
@@ -38,7 +38,7 @@ fn cosign_verifies(folder: &Path, public: &Path) -> TestResult<bool> {
         .arg(public)
         .args([
             "--bundle",
-            "manifest.json.sigstore.json",
+            SIGNATURE,
             "--insecure-ignore-tlog=true",
             "manifest.json",
         ])
@@ -80,11 +80,7 @@ fn the_manifest_is_signed_and_the_printed_command_verifies() -> TestResult {
     let last = stdout.lines().map(str::trim).rfind(|line| !line.is_empty());
     assert_eq!(last, Some(printed.as_str()), "{stdout}");
     let args: Vec<&str> = printed.split(' ').skip(2).collect();
-    let env = [(
-        "ARMOURY_TEST_COSIGN".to_owned(),
-        cosign()?.display().to_string(),
-    )];
-    let run = bundle(&operator.work.path, &args, &env)?;
+    let run = bundle(&operator.work.path, &args, &cosign_only(&cosign()?))?;
     assert_eq!(run.code, Some(0), "{}", run.stderr);
 
     // cosign itself verifies the manifest's exact bytes, offline, and refuses another manifest.
@@ -92,10 +88,10 @@ fn the_manifest_is_signed_and_the_printed_command_verifies() -> TestResult {
     let signed = operator.work.folder("signed")?;
     let signature = &entries
         .get(1)
-        .filter(|entry| entry.path == "manifest.json.sigstore.json")
+        .filter(|entry| entry.path == SIGNATURE)
         .ok_or("the second entry is the signature")?
         .bytes;
-    std::fs::write(signed.join("manifest.json.sigstore.json"), signature)?;
+    std::fs::write(signed.join(SIGNATURE), signature)?;
     std::fs::write(signed.join("manifest.json"), &entries[0].bytes)?;
     assert!(cosign_verifies(&signed, &operator.keys.public)?);
     let mut changed = manifest(&entries)?;
@@ -192,11 +188,7 @@ fn the_key_password_reaches_cosign_only_through_its_environment() -> TestResult 
         fleet.bundle.display().to_string(),
     ];
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let only_wrapper = [(
-        "ARMOURY_TEST_COSIGN".to_owned(),
-        wrapper.display().to_string(),
-    )];
-    let run = bundle(&fleet.operator.work.path, &args, &only_wrapper)?;
+    let run = bundle(&fleet.operator.work.path, &args, &cosign_only(&wrapper))?;
     assert_eq!(run.code, Some(0), "{}", run.stderr);
     let arguments = std::fs::read_to_string(seen.join("arguments"))?;
     let verifying = arguments
@@ -257,10 +249,22 @@ fn the_image_and_the_gate_pin_the_same_cosign() {
             "{arch}: the image and mise.lock ({platform}) agree"
         );
     }
-    assert!(
-        dockerfile.contains("cosign-linux-${TARGETARCH}") && dockerfile.contains("sha256sum -c"),
-        "the image checks the binary of its architecture"
-    );
+    // The cosign stage's own lines: the Syft and Grype stages check a sum too.
+    let stage: Vec<&str> = dockerfile
+        .lines()
+        .skip_while(|line| !(line.starts_with("FROM ") && line.ends_with(" AS cosign")))
+        .skip(1)
+        .take_while(|line| !line.starts_with("FROM "))
+        .collect();
+    for needed in [
+        "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-${TARGETARCH}",
+        "sha256sum -c /tmp/cosign.sha256",
+    ] {
+        assert!(
+            stage.iter().any(|line| line.contains(needed)),
+            "the cosign stage downloads and checks the binary of its architecture ({needed}): {stage:?}"
+        );
+    }
     // The dev image and the final image both carry it.
     let copies = dockerfile
         .matches("COPY --from=cosign /usr/local/bin/cosign /usr/local/bin/cosign")

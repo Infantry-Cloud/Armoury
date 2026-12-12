@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use jiff::{Timestamp, civil::Date};
+use jiff::{Timestamp, Unit, civil::Date};
 use serde::{Deserialize, Serialize};
 
 pub const FORMAT: &str = "armoury-feed-bundle";
@@ -134,9 +134,17 @@ impl Component {
         );
         let allowed = match (self.name.as_str(), kind, base, mode) {
             ("grype_db" | "kev" | "epss", None, None, None) => files == 1,
-            ("cve_list", Some("baseline"), None, None) => files == 1,
+            ("cve_list", Some("baseline"), None, None) => {
+                date(&self.version)?;
+                files == 1
+            }
             ("cve_list", Some("delta"), Some(base), None) => {
-                date(base)?;
+                if date(&self.version)? < date(base)? {
+                    return Err(format!(
+                        "its version {} is before its base {base}",
+                        self.version
+                    ));
+                }
                 files <= MAX_FILES
             }
             ("osv", None, None, Some(osv_mode)) => {
@@ -216,6 +224,12 @@ pub(super) fn date(text: &str) -> Result<Date, String> {
         .ok()
         .filter(|_| text.len() == 10)
         .ok_or_else(|| format!("the CVE List version {text:?} is not a date"))
+}
+
+/// Now in whole seconds, as a manifest writes a time.
+pub(super) fn now() -> Timestamp {
+    let now = Timestamp::now();
+    now.round(Unit::Second).unwrap_or(now)
 }
 
 pub(super) fn time(text: &str, field: &str) -> Result<Timestamp, String> {

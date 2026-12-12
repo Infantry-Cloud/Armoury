@@ -122,14 +122,14 @@ fn fleet_osv_asks_only_for_the_scope() -> TestResult {
     expected.sort();
     assert_eq!(queries, expected);
 
-    // One GET for each listed record and each scope ID (one of them a 404); no mirror, no baseline.
+    // One GET for each ID, also for the one that a package lists and the scope names (one of them a
+    // 404); no mirror, no baseline.
     let requests = records.requests();
     let mut asked: Vec<&str> = requests
         .iter()
         .filter_map(|request| request.strip_prefix("GET /osv/v1/vulns/"))
         .collect();
     asked.sort_unstable();
-    asked.dedup();
     let mut wanted = [SCOPE_RECORDS.as_slice(), &[UNKNOWN_ID]].concat();
     wanted.sort_unstable();
     assert_eq!(asked, wanted);

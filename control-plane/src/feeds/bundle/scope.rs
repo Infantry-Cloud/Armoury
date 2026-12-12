@@ -3,13 +3,13 @@
 
 use std::{collections::BTreeSet, io::Write, path::Path};
 
-use jiff::{Timestamp, Unit, civil::Date};
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
 use super::{
     Error,
-    manifest::{FORMAT_VERSION, date, mode, plain, time, written},
+    manifest::{FORMAT_VERSION, date, mode, now, plain, time, written},
 };
 use crate::enrichment::{
     OsvMode,
@@ -22,57 +22,6 @@ pub const SCOPE_FORMAT: &str = "armoury-bundle-scope";
 pub const SCOPE_LIMIT: u64 = 64 << 20;
 const MAX_PACKAGES: usize = 250_000;
 const MAX_IDS: usize = 250_000;
-
-/// Writes the scope manifest of this instance to `out`, else stdout: what the online fleet mode would
-/// ask OSV for, and the CVE List version; nothing else (no credentials, hosts or purl qualifiers).
-pub async fn export(pool: &PgPool, osv_mode: OsvMode, out: Option<&Path>) -> Result<(), Error> {
-    let cve_list_base = records::cve_version(pool)
-        .await?
-        .map(|base| base.to_string());
-    let (packages, vulnerability_ids) = match osv_mode {
-        OsvMode::Full => (Vec::new(), Vec::new()),
-        OsvMode::Fleet => {
-            let purls = records::fleet_purls(pool).await?;
-            let queries: BTreeSet<Query> =
-                purls.iter().filter_map(|purl| osv::query(purl)).collect();
-            let packages: Vec<PackageQuery> = queries.iter().filter_map(PackageQuery::of).collect();
-            let aliases = records::fleet_aliases(pool).await?;
-            let found = aliases.len();
-            let ids: Vec<String> = aliases.into_iter().filter(|id| is_id(id)).collect();
-            let (dropped_packages, dropped_ids) =
-                (queries.len() - packages.len(), found - ids.len());
-            if dropped_packages + dropped_ids > 0 {
-                tracing::warn!(
-                    dropped_packages,
-                    dropped_ids,
-                    "the scope leaves out packages and vulnerability IDs that break a scope rule"
-                );
-            }
-            (packages, ids)
-        }
-    };
-    let now = Timestamp::now();
-    let scope = Scope {
-        format: SCOPE_FORMAT.to_owned(),
-        format_version: FORMAT_VERSION,
-        created_at: now.round(Unit::Second).unwrap_or(now).to_string(),
-        osv_mode: osv_mode.name().to_owned(),
-        cve_list_base,
-        packages,
-        vulnerability_ids,
-    };
-    let refuse = |reason: String| Error::Scope("written".to_owned(), reason);
-    scope.check().map_err(refuse)?;
-    let bytes = written(&scope).map_err(|error| refuse(error.to_string()))?;
-    let at = |error: std::io::Error| {
-        let path = out.map_or_else(|| "stdout".to_owned(), |out| out.display().to_string());
-        Error::Entry(path, error.to_string())
-    };
-    match out {
-        Some(out) => std::fs::write(out, bytes).map_err(at),
-        None => std::io::stdout().write_all(&bytes).map_err(at),
-    }
-}
 
 /// The scope manifest of `bundle scope`; `bundle create` reads it strictly.
 #[derive(Debug, Serialize, Deserialize)]
@@ -105,6 +54,56 @@ pub struct PackageRef {
     pub name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ecosystem: Option<String>,
+}
+
+/// Writes the scope manifest of this instance to `out`, else stdout: what the online fleet mode would
+/// ask OSV for, and the CVE List version; nothing else (no credentials, hosts or purl qualifiers).
+pub async fn export(pool: &PgPool, osv_mode: OsvMode, out: Option<&Path>) -> Result<(), Error> {
+    let cve_list_base = records::cve_version(pool)
+        .await?
+        .map(|base| base.to_string());
+    let (packages, vulnerability_ids) = match osv_mode {
+        OsvMode::Full => (Vec::new(), Vec::new()),
+        OsvMode::Fleet => {
+            let purls = records::fleet_purls(pool).await?;
+            let queries: BTreeSet<Query> =
+                purls.iter().filter_map(|purl| osv::query(purl)).collect();
+            let packages: Vec<PackageQuery> = queries.iter().filter_map(PackageQuery::of).collect();
+            let aliases = records::fleet_aliases(pool).await?;
+            let found = aliases.len();
+            let ids: Vec<String> = aliases.into_iter().filter(|id| is_id(id)).collect();
+            let (dropped_packages, dropped_ids) =
+                (queries.len() - packages.len(), found - ids.len());
+            if dropped_packages + dropped_ids > 0 {
+                tracing::warn!(
+                    dropped_packages,
+                    dropped_ids,
+                    "the scope leaves out packages and vulnerability IDs that break a scope rule"
+                );
+            }
+            (packages, ids)
+        }
+    };
+    let scope = Scope {
+        format: SCOPE_FORMAT.to_owned(),
+        format_version: FORMAT_VERSION,
+        created_at: now().to_string(),
+        osv_mode: osv_mode.name().to_owned(),
+        cve_list_base,
+        packages,
+        vulnerability_ids,
+    };
+    let refuse = |reason: String| Error::Scope("written".to_owned(), reason);
+    scope.check().map_err(refuse)?;
+    let bytes = written(&scope).map_err(|error| refuse(error.to_string()))?;
+    let at = |error: std::io::Error| {
+        let path = out.map_or_else(|| "stdout".to_owned(), |out| out.display().to_string());
+        Error::Entry(path, error.to_string())
+    };
+    match out {
+        Some(out) => std::fs::write(out, bytes).map_err(at),
+        None => std::io::stdout().write_all(&bytes).map_err(at),
+    }
 }
 
 impl PackageQuery {
