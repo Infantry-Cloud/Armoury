@@ -3258,7 +3258,7 @@
         "story:4:4.4"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "e31c6820-bb74-443c-8ac6-57b29b149be7",
@@ -15701,6 +15701,158 @@
       "milestone_key": "epic:4",
       "notes": [],
       "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a688991deb699442); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.5:t1",
+      "kind": "task",
+      "title": "Task T1: signing module and the pinned cosign in the image",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-5-offline-feed-bundle-format-and-creation.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:4:4.5",
+      "after": [],
+      "done_when": "Story 4.5 AC-4 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.5:t2",
+      "kind": "task",
+      "title": "Task T2: bundle manifest and scope types with strict validation",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-5-offline-feed-bundle-format-and-creation.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:4:4.5",
+      "after": [],
+      "done_when": "Story 4.5 AC-2, AC-3 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.5:t3",
+      "kind": "task",
+      "title": "Task T3: bundle create: sources, CVE deltas, OSV modes, signature, archive",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-5-offline-feed-bundle-format-and-creation.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:4:4.5",
+      "after": [],
+      "done_when": "Story 4.5 AC-2, AC-3, AC-4 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.5:t4",
+      "kind": "task",
+      "title": "Task T4: bundle scope from the air-gapped instance",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-5-offline-feed-bundle-format-and-creation.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:4:4.5",
+      "after": [],
+      "done_when": "Story 4.5 AC-3 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.5:t5",
+      "kind": "task",
+      "title": "Task T5: offline bundle verification",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-5-offline-feed-bundle-format-and-creation.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:4:4.5",
+      "after": [],
+      "done_when": "Story 4.5 AC-4, AC-5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.5:t6",
+      "kind": "task",
+      "title": "Task T6: bundle command dispatch",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-5-offline-feed-bundle-format-and-creation.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:4:4.5",
+      "after": [],
+      "done_when": "Story 4.5 AC-2 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.5:t7",
+      "kind": "task",
+      "title": "Task T7: bundle, scope, signing and tamper tests",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-5-offline-feed-bundle-format-and-creation.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:4:4.5",
+      "after": [],
+      "done_when": "Story 4.5 AC-2, AC-3, AC-4, AC-5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.5:t8",
+      "kind": "task",
+      "title": "Task T8: operator documentation and repository layout",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-5-offline-feed-bundle-format-and-creation.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:4:4.5",
+      "after": [],
+      "done_when": "Story 4.5 AC-2 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries."
     }
   ],
   "workspace": {
