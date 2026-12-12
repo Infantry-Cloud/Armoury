@@ -2,14 +2,14 @@
 //! and OSV, fetched on a schedule in connected mode, validated whole and activated as snapshots (KEV,
 //! EPSS) or versioned records (CVE List, OSV) that issues join on any alias.
 
-mod cve;
-mod epss;
-mod kev;
-mod osv;
-mod records;
+pub(crate) mod cve;
+pub(crate) mod epss;
+pub(crate) mod kev;
+pub(crate) mod osv;
+pub(crate) mod records;
 mod schedule;
 mod store;
-mod update;
+pub(crate) mod update;
 
 pub use schedule::{interval_from_env, osv_mode_from_env};
 

@@ -3,9 +3,12 @@
 mod blackbox;
 
 mod bundle_create;
+mod bundle_create_plans;
 mod bundle_create_refusals;
+mod bundle_operator;
 mod bundle_signing;
 mod bundle_verify;
+mod bundle_verify_tar;
 mod feed_settings;
 mod instance;
 mod oidc;

@@ -116,7 +116,7 @@ pub(super) fn retrieved_now() -> Timestamp {
 }
 
 /// Runs CPU- and file-bound work off the async workers.
-pub(super) async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, Error> + Send + 'static,
 ) -> Result<T, Error> {
     tokio::task::spawn_blocking(work)
@@ -125,7 +125,7 @@ pub(super) async fn blocking<T: Send + 'static>(
 }
 
 /// The document, at most `limit` bytes, and the URL it came from after redirects.
-pub(super) async fn download(
+pub(crate) async fn download(
     http: &reqwest::Client,
     url: &Url,
     limit: u64,
@@ -148,7 +148,7 @@ pub(super) async fn body(mut response: reqwest::Response, limit: u64) -> Result<
 }
 
 /// Streams the document into the file `into` (at most `limit` bytes) and gives its SHA-256.
-pub(super) async fn download_file(
+pub(crate) async fn download_file(
     http: &reqwest::Client,
     url: &Url,
     limit: u64,

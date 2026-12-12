@@ -338,7 +338,8 @@ elsewhere is accepted.
   artifact reports "no vulnerability database yet — the download has not finished".
 - **Air-gapped mode:** no update runs and no request reaches the listing, so there is no DB and
   no scan runs; each artifact reports "no vulnerability database — import a feed bundle", a
-  coverage gap, never zero issues. Feed bundle import comes with Story 4.6.
+  coverage gap, never zero issues. An offline feed bundle carries the data across (next section);
+  its import comes with Story 4.6.
 - **KEV and EPSS enrichment:** in connected mode, at start and then every
   `control-plane.enrichment.updateInterval` (default `6h`), the control plane fetches the CISA KEV
   catalogue (`https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json`)
@@ -366,6 +367,45 @@ elsewhere is accepted.
 - **Workers:** two Grype runs at once (about 100 MB of memory each).
 - A failed scan marks the image `scan_failed` with the reason and retries after 1 min, doubling to
   at most 1 h; an earlier finished scan and its findings stay.
+
+### Offline feed bundles
+
+An offline feed bundle is one uncompressed tar file with the Grype DB, the KEV catalogue, the EPSS
+scores, the CVE List and OSV records, and a `manifest.json` that lists each file's source,
+version, retrieval time and SHA-256. The manifest is signed with cosign and your key; the control
+plane image carries the pinned cosign (3.1.6, checked against its published SHA-256).
+
+1. **Key pair**, once, on the connected machine: `cosign generate-key-pair` writes `cosign.key`
+   (encrypted with the password you type) and `cosign.pub`. Keep the private key off the
+   air-gapped instance; the public key verifies bundles.
+2. **Scope**, in the air-gapped instance: `kubectl exec deploy/<release>-control-plane -- armoury
+   bundle scope > scope.json` writes the instance's CVE List version, its OSV mode and, in `fleet`
+   mode, the OSV query of each package in scope and the aliases of its findings. It holds no
+   credential, connection name, registry host or purl qualifier. It does name each in-scope package
+   and version, private package names and module paths (such as an internal Go module host)
+   included, and `create` sends them to `api.osv.dev`: review the file, or set
+   `ARMOURY_OSV_MODE=full` to send none.
+3. **Create**, on a connected machine, with the `armoury` binary and cosign 3.1.6 on the path (the
+   control-plane image has both): `read -s COSIGN_PASSWORD; export COSIGN_PASSWORD`, then
+   `armoury bundle create --key cosign.key --scope scope.json [--out <file>]` (the password only in
+   the environment, never in shell history; empty for a key without one). With the image (its
+   entrypoint is `armoury`): `docker run --rm --user "$(id -u):$(id -g)" -e COSIGN_PASSWORD -v
+   "$PWD:/work" -w /work <control-plane image> bundle create --key cosign.key --scope scope.json
+   --out /work/bundle.tar` (the folder holds the key and scope and must be writable by that user).
+   Allow free space beside the output of at least twice the bundle, plus about 1.5 GB when it
+   carries a CVE List baseline (unpacked to validate it). `create` connects directly and ignores
+   `HTTP_PROXY` and `HTTPS_PROXY`. It downloads every source from the same URLs as the online
+   updates, validates each document with the same parser, stages the files beside the output, and
+   signs the manifest; a wrong key or password fails before the downloads. The CVE List travels as the daily deltas
+   from the scope's version (a baseline when it has none or it is more than 30 days old) and OSV in
+   the scope's mode, so a fleet bundle is the Grype DB (about 190 MB) and a few tens of MB more
+   (226 MB measured). Without `--scope` the bundle is complete: the CVE List baseline and the full
+   OSV mirror, about 4.3 GB. Any failure, Ctrl-C or SIGTERM leaves no bundle. It refuses to run
+   with `airGapped`.
+4. **Verify**, offline, with cosign 3.1.6 on the path: the last line `create` prints is `armoury
+   bundle verify --key cosign.pub <bundle>`. It checks the signature with no transparency log or
+   network request, then every file's size and SHA-256 and the exact set of entries: a changed
+   byte fails it.
 
 ## Registry credentials and the master key
 

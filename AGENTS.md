@@ -30,7 +30,9 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
   src/feeds/               the Grype DB in `<feeds-dir>/grype/<version>/`, recorded once per version; the
                            current DB (Story 2.4); listing.rs, update.rs, schedule.rs: the listing on a
                            schedule (connected mode), the archive SHA-256, `grype db import`, activation by
-                           rename, the current and previous versions kept, a failure reported (Story 4.1)
+                           rename, the current and previous versions kept, a failure reported (Story 4.1);
+                           bundle/: `armoury bundle scope`, `create` and `verify`, the offline feed bundle
+                           (manifest, scope manifest, the five sources, the signed tar; Story 4.5)
   src/scan/                the scan job: Grype's one fixed call on a stored SBOM, typed findings with
                            their aliases, `scan.completed` (Story 2.4); on a new DB, resolved findings and
                            `scan.reevaluated` (Story 4.2); grype/cvss.rs: each finding's CVSS from the Grype
@@ -49,8 +51,10 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
                            fleet-wide counts, keyset pages and the issue sentence (Story 2.10); runtime.rs:
                            runtime coverage (clusters by connection, running digests by match), the
                            `not_reporting` and `unmatched` gaps and their caveats (Story 3.6)
-  src/tools/               runs pinned CLIs (Syft, Grype) with a cleared environment, a timeout, stderr
-                           capture and a run folder
+  src/tools/               runs pinned CLIs (Syft, Grype, cosign) with a cleared environment, a timeout,
+                           stderr capture and a run folder
+  src/signing/             cosign `sign-blob` with a key and offline `verify-blob`, with a strict check of
+                           the Sigstore bundle file (Story 4.5; checkpoints 4.11, packs 9.4)
   src/agentgw/             agent gateway (Story 3.1): clusters and `/api/v1/clusters`, single-use enrollment
                            tokens, the built-in agent CA sealed by the keyring, and the mTLS agent port
                            (`rustls`, port 8443) where agents enrol and renew with protobuf bodies;

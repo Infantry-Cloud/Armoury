@@ -2,6 +2,7 @@
 //! (`<feeds-dir>/grype/<version>/`) and recorded once per version; the current DB is the activated
 //! folder with the latest `built`, and the previous one is kept.
 
+pub mod bundle;
 mod listing;
 mod schedule;
 mod update;

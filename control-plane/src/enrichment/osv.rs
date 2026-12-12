@@ -1,7 +1,7 @@
 //! OSV (Story 4.4): each record validated and projected to its keys, severity and affected packages;
 //! the fleet's purls as OSV queries; the query answers; the members of the full mirror's zip.
 
-mod fleet;
+pub(crate) mod fleet;
 mod run;
 
 use std::io::{Read, Seek};
@@ -68,12 +68,21 @@ struct Raw {
     upstream: Option<Vec<String>>,
     summary: Option<String>,
     details: Option<String>,
-    severity: Option<Vec<Severity>>,
+    severity: Option<Vec<RawSeverity>>,
     affected: Option<Vec<Affected>>,
 }
 
+/// NOTE: the schema requires `type`, but `all.zip` has entries without it (UBUNTU-CVE-2010-10005,
+/// 2026-12-12); an untyped score has no label, so it is dropped rather than refusing the record.
+#[derive(Deserialize)]
+struct RawSeverity {
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    score: String,
+}
+
 /// The record when its `id` is not empty, `modified` and any `withdrawn` are RFC 3339 times and
-/// `aliases`, `upstream`, `severity[] {type, score}` and `affected[].package {ecosystem, name}` are well typed.
+/// `aliases`, `upstream`, `severity[].score` and `affected[].package {ecosystem, name}` are well typed.
 pub fn parse(name: &str, bytes: &[u8]) -> Result<Record, Error> {
     let refuse = |reason: String| Error::Invalid(format!("{name}: {reason}"));
     let raw: Raw = from_json(bytes).map_err(|error| {
@@ -112,7 +121,17 @@ pub fn parse(name: &str, bytes: &[u8]) -> Result<Record, Error> {
         withdrawn,
         summary: raw.summary.filter(|text| !text.trim().is_empty()),
         details: raw.details.filter(|text| !text.trim().is_empty()),
-        severity: raw.severity.unwrap_or_default(),
+        severity: raw
+            .severity
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| {
+                Some(Severity {
+                    kind: entry.kind?,
+                    score: entry.score,
+                })
+            })
+            .collect(),
         affected: raw.affected.unwrap_or_default(),
     })
 }

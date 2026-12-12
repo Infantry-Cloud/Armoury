@@ -126,7 +126,11 @@ impl Feeds {
 
 /// Downloads the archive into `into` (at most `ARCHIVE_LIMIT`), hashing while it streams; a
 /// checksum that is not the listing's refuses it.
-async fn download(source: &Source, candidate: &Candidate, into: &Path) -> Result<(), Error> {
+pub(super) async fn download(
+    source: &Source,
+    candidate: &Candidate,
+    into: &Path,
+) -> Result<(), Error> {
     let failed = |error: reqwest::Error| Error::Download(error.without_url().to_string());
     let mut response = source
         .http

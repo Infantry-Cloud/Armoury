@@ -1,4 +1,4 @@
-//! Tools capability: runs a pinned CLI (Syft, Grype) with a cleared environment, a timeout and stderr capture.
+//! Tools capability: runs a pinned CLI (Syft, Grype, cosign) with a cleared environment, a timeout and stderr capture.
 
 mod folder;
 

@@ -19,6 +19,9 @@ const MAX_PAGES: usize = 100;
 const RETRIES: u32 = 2;
 const RETRY_PAUSE: Duration = Duration::from_secs(2);
 
+/// A record and its bytes as OSV served them.
+pub type Fetched = (Record, Vec<u8>);
+
 /// Every vulnerability the queries list, each page followed.
 pub async fn listed(
     http: &reqwest::Client,
@@ -66,9 +69,20 @@ pub async fn fetch(
     api: &Url,
     ids: Vec<String>,
 ) -> Result<(Vec<Record>, Vec<String>), Error> {
-    let answers: Vec<(String, Option<Record>)> = stream::iter(ids)
+    fetch_raw(http, api, ids, |(record, _)| record).await
+}
+
+/// As `fetch`, with `keep` applied to each record and its bytes as OSV served them as it arrives, so
+/// a caller that needs no bytes holds none (an offline bundle keeps them).
+pub async fn fetch_raw<T>(
+    http: &reqwest::Client,
+    api: &Url,
+    ids: Vec<String>,
+    keep: impl Fn(Fetched) -> T + Copy,
+) -> Result<(Vec<T>, Vec<String>), Error> {
+    let answers: Vec<(String, Option<T>)> = stream::iter(ids)
         .map(|id| async move {
-            let record = get(http, api, &id).await?;
+            let record = get(http, api, &id).await?.map(keep);
             Ok::<_, Error>((id, record))
         })
         .buffer_unordered(CONCURRENT_GETS)
@@ -84,8 +98,8 @@ pub async fn fetch(
     Ok((records, missed))
 }
 
-/// The record of `id`, None on 404; a 429, a 5xx or a timeout is asked again after a pause.
-async fn get(http: &reqwest::Client, api: &Url, id: &str) -> Result<Option<Record>, Error> {
+/// The record of `id` and its bytes, None on 404; a 429, a 5xx or a timeout is asked again after a pause.
+async fn get(http: &reqwest::Client, api: &Url, id: &str) -> Result<Option<Fetched>, Error> {
     let url = endpoint(api, &["v1", "vulns", id])?;
     let mut retries = 0;
     let sent = loop {
@@ -112,7 +126,7 @@ async fn get(http: &reqwest::Client, api: &Url, id: &str) -> Result<Option<Recor
         response => response?,
     };
     let bytes = update::body(response, RECORD_LIMIT).await?;
-    parse(id, &bytes).map(Some)
+    Ok(Some((parse(id, &bytes)?, bytes)))
 }
 
 /// `api` with `segments` appended, each percent-encoded (OSV IDs may hold `:`).

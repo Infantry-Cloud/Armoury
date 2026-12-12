@@ -14,7 +14,8 @@ use crate::blackbox::{
         with,
     },
     enrichment_stub::Tamper as Document,
-    records_stub::Tamper as Record,
+    records_stub::{Tamper as Record, cve_record},
+    records_zip::baseline,
     secret,
 };
 
@@ -23,11 +24,13 @@ struct Failure<'a> {
     what: &'a str,
     /// Turns the fault on and off again.
     fault: &'a dyn Fn(bool),
-    scope: &'a Path,
+    scope: Option<&'a Path>,
     env: &'a [(String, String)],
     /// The reason line names one of these, with `detail`.
     names: &'a [&'a str],
     detail: &'a str,
+    /// It fails before any request to a source.
+    before_downloads: bool,
 }
 
 /// Asserts that `run` failed with a reason on stderr and left nothing in the output folder.
@@ -52,15 +55,18 @@ fn a_failed_source_leaves_no_bundle() -> TestResult {
     let three_ago = sources.day(3)?.to_string();
     let (stale, _) = scope_file(folder, "stale.json", &scope(sources.day(3)?))?;
     let wrong_password = with(&env, "COSIGN_PASSWORD", Some(&secret()));
+    let today = sources.today.to_string();
+    let small = baseline(&[cve_record("CVE-2021-44228", "A record.", None)], 10)?;
     let none = |_: bool| {};
     let failures = [
         Failure {
             what: "KEV and EPSS answer HTTP 500",
             fault: &|on| sources.enrichment.fail(on),
-            scope: &good,
+            scope: Some(&good),
             env: &env,
             names: &["kev", "epss"],
             detail: "500",
+            before_downloads: false,
         },
         Failure {
             what: "an EPSS score is out of range",
@@ -69,49 +75,86 @@ fn a_failed_source_leaves_no_bundle() -> TestResult {
                     .enrichment
                     .tamper(on.then_some(Document::OutOfRange))
             },
-            scope: &good,
+            scope: Some(&good),
             env: &env,
             names: &["epss"],
             detail: "",
+            before_downloads: false,
         },
         Failure {
             what: "the Grype DB archive does not match the listed checksum",
             fault: &|on| sources.grype.tamper(on),
-            scope: &good,
+            scope: Some(&good),
             env: &env,
             names: &["grype_db"],
             detail: "checksum",
+            before_downloads: false,
         },
         Failure {
             what: "an older CVE List delta is missing",
             fault: &none,
-            scope: &stale,
+            scope: Some(&stale),
             env: &env,
             names: &["cve_list"],
             detail: &three_ago,
+            before_downloads: false,
+        },
+        Failure {
+            what: "a CVE List delta is cut short",
+            fault: &|on| sources.records.tamper(on.then_some(Record::Truncated)),
+            scope: Some(&good),
+            env: &env,
+            names: &["cve_list"],
+            detail: "",
+            before_downloads: false,
+        },
+        Failure {
+            what: "the baseline has fewer records than the minimum",
+            fault: &|on| {
+                if on {
+                    sources.records.publish_baseline(&today, small.clone());
+                }
+            },
+            scope: None,
+            env: &env,
+            names: &["cve_list"],
+            detail: "fewer than",
+            before_downloads: false,
         },
         Failure {
             what: "an OSV record has a bad modified time",
             fault: &|on| sources.records.tamper(on.then_some(Record::BadModified)),
-            scope: &good,
+            scope: Some(&good),
             env: &env,
             names: &["osv"],
             detail: "modified",
+            before_downloads: false,
         },
         Failure {
             what: "the key password is wrong",
             fault: &none,
-            scope: &good,
+            scope: Some(&good),
             env: &wrong_password,
             names: &["sign"],
             detail: "",
+            before_downloads: true,
         },
     ];
     for failure in &failures {
+        let asked = sources.requests().len();
         (failure.fault)(true);
-        let (_, run) = operator.create(Some(failure.scope), failure.env)?;
+        let (_, run) = operator.create(failure.scope, failure.env)?;
         (failure.fault)(false);
         assert_nothing_left(&operator, &run, failure.what)?;
+        if failure.before_downloads {
+            let requests = sources.requests();
+            assert_eq!(
+                requests.len(),
+                asked,
+                "{}: no request: {requests:?}",
+                failure.what
+            );
+        }
         // One line names the component and the reason.
         let named = failure
             .names
@@ -131,8 +174,17 @@ fn a_failed_source_leaves_no_bundle() -> TestResult {
     }
 
     // The control: with no fault, the same command writes the bundle and only the bundle.
-    let (_, run) = operator.create(Some(&good), &env)?;
+    let (bundle, run) = operator.create(Some(&good), &env)?;
     assert_eq!(run.code, Some(0), "{}", run.stderr);
+    assert_eq!(listed(&operator.out)?, ["fleet.tar"]);
+
+    // Again to the same `--out`: refused, and the first bundle is unchanged.
+    let first = std::fs::read(&bundle)?;
+    let (_, run) = operator.create(Some(&good), &env)?;
+    let named = bundle.display().to_string();
+    assert!(run.refused(), "{:?}\n{}", run.code, run.stdout);
+    assert!(run.reason_holds(&[&named, "exists"]), "{}", run.stderr);
+    assert_eq!(std::fs::read(&bundle)?, first);
     assert_eq!(listed(&operator.out)?, ["fleet.tar"]);
     Ok(())
 }

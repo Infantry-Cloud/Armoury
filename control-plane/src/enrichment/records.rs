@@ -106,6 +106,16 @@ pub async fn fleet_purls(pool: &PgPool) -> Result<Vec<String>, Error> {
     .await?)
 }
 
+/// The aliases of findings in scope (an offline bundle's scope manifest).
+pub async fn fleet_aliases(pool: &PgPool) -> Result<Vec<String>, Error> {
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT DISTINCT alias FROM scan.findings f JOIN inventory.artifacts a ON a.id = f.artifact_id \
+         CROSS JOIN LATERAL unnest(f.aliases) AS alias WHERE {IN_SCOPE} ORDER BY 1"
+    )))
+    .fetch_all(pool)
+    .await?)
+}
+
 /// The aliases of findings in scope that no stored OSV record's keys cover.
 pub async fn uncovered_aliases(pool: &PgPool) -> Result<Vec<String>, Error> {
     Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(format!(

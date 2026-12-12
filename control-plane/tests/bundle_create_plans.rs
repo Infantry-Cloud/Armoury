@@ -1,0 +1,115 @@
+//! Story 4.5 `armoury bundle create` plans (no database; stubs of the five sources, the pinned
+//! cosign): the CVE List catch-up branches and a full-mode scope (architecture item 4).
+
+use serde_json::{Value, json};
+
+use crate::blackbox::{
+    TestResult,
+    bundle::{
+        Operator, Run,
+        archive::{assert_layout, component, entries, manifest},
+        sources::{scope, scope_file},
+    },
+    records_stub::{BASELINE_MINIMUM, cve_record},
+    records_zip::baseline,
+};
+
+/// Publishes a valid CVE List baseline of `day`.
+fn publish_baseline(operator: &Operator, day: &str) -> TestResult {
+    let record = cve_record("CVE-2021-44228", "A record.", Some(10.0));
+    let published = baseline(&[record], BASELINE_MINIMUM)?;
+    operator.sources.records.publish_baseline(day, published);
+    Ok(())
+}
+
+/// Runs `create` with `scope` (none: a complete bundle); gives the manifest after the layout check.
+fn created(operator: &Operator, scope: Option<&Value>, files: usize) -> TestResult<Value> {
+    let scope = scope
+        .map(|scope| scope_file(&operator.work.path, "scope.json", scope))
+        .transpose()?;
+    let (bundle, run): (_, Run) = operator.create(
+        scope.as_ref().map(|(path, _)| path.as_path()),
+        &operator.env()?,
+    )?;
+    assert_eq!(run.code, Some(0), "{}", run.stderr);
+    let entries = entries(&std::fs::read(bundle)?)?;
+    let manifest = manifest(&entries)?;
+    assert_layout(&entries, &manifest, files);
+    Ok(manifest)
+}
+
+#[test]
+fn a_base_over_thirty_days_old_gets_a_baseline() -> TestResult {
+    let operator = Operator::ready("oldbase")?;
+    let today = operator.sources.today.to_string();
+    publish_baseline(&operator, &today)?;
+    let old = operator.sources.day(45)?;
+    // The Grype DB, KEV, EPSS, the CVE List baseline and the fleet OSV zip.
+    let manifest = created(&operator, Some(&scope(old)), 5)?;
+    assert_eq!(manifest["scope"]["cve_list_base"], old.to_string());
+    let cve_list = component(&manifest, "cve_list")?;
+    assert_eq!(cve_list["kind"], "baseline");
+    assert!(cve_list.get("base").is_none(), "{cve_list}");
+    assert_eq!(cve_list["version"], today);
+    assert_eq!(component(&manifest, "osv")?["mode"], "fleet");
+    Ok(())
+}
+
+#[test]
+fn a_missing_delta_of_yesterday_ends_the_plan() -> TestResult {
+    let operator = Operator::ready("noyesterday")?;
+    let yesterday = operator.sources.day(1)?.to_string();
+    operator.sources.records.withdraw_delta(&yesterday);
+    let base = operator.sources.day(2)?;
+    // The Grype DB, KEV, EPSS, the delta of the base day and the OSV zip.
+    let manifest = created(&operator, Some(&scope(base)), 5)?;
+    let cve_list = component(&manifest, "cve_list")?;
+    assert_eq!(cve_list["kind"], "delta");
+    assert_eq!(cve_list["base"], base.to_string());
+    assert_eq!(cve_list["version"], yesterday);
+    assert_eq!(cve_list["files"].as_array().map(Vec::len), Some(1));
+    Ok(())
+}
+
+#[test]
+fn without_todays_baseline_yesterdays_is_carried() -> TestResult {
+    let operator = Operator::ready("oldbaseline")?;
+    let yesterday = operator.sources.day(1)?.to_string();
+    publish_baseline(&operator, &yesterday)?;
+    // The Grype DB, KEV, EPSS, the CVE List baseline and `all.zip`.
+    let manifest = created(&operator, None, 5)?;
+    let cve_list = component(&manifest, "cve_list")?;
+    assert_eq!(cve_list["kind"], "baseline");
+    assert_eq!(cve_list["version"], yesterday);
+    let source = operator.sources.records.baseline_url(&yesterday);
+    assert_eq!(cve_list["source"], source);
+    Ok(())
+}
+
+#[test]
+fn a_full_mode_scope_carries_the_mirror_and_the_deltas() -> TestResult {
+    let operator = Operator::ready("fullscope")?;
+    let base = operator.sources.day(2)?;
+    let mut full = scope(base);
+    full["osv_mode"] = json!("full");
+    full["packages"] = json!([]);
+    full["vulnerability_ids"] = json!([]);
+    // The Grype DB, KEV, EPSS, two CVE List deltas and `all.zip`.
+    let manifest = created(&operator, Some(&full), 6)?;
+    assert_eq!(manifest["scope"]["osv_mode"], "full");
+    let osv = component(&manifest, "osv")?;
+    assert_eq!(osv["mode"], "full");
+    assert_eq!(osv["files"][0]["path"], "components/osv/all.zip");
+    let cve_list = component(&manifest, "cve_list")?;
+    assert_eq!(cve_list["kind"], "delta");
+    assert_eq!(cve_list["base"], base.to_string());
+    let api: Vec<String> = operator
+        .sources
+        .records
+        .requests()
+        .into_iter()
+        .filter(|request| request.contains("/v1/"))
+        .collect();
+    assert!(api.is_empty(), "no OSV API request: {api:?}");
+    Ok(())
+}

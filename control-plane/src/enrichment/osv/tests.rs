@@ -28,6 +28,18 @@ fn record() -> Value {
 }
 
 #[test]
+fn a_severity_without_a_type_is_dropped_and_the_record_kept() {
+    let mut doc = record();
+    doc["severity"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "score": "medium" }));
+    let parsed = parse("x.json", doc.to_string().as_bytes()).unwrap();
+    assert_eq!(parsed.severity.len(), 1);
+    assert_eq!(parsed.severity[0].kind, "CVSS_V3");
+}
+
+#[test]
 fn a_record_keeps_its_keys_severity_and_affected_ranges_without_versions() {
     let parsed = parse("GHSA-hrxh-6v49-42gf.json", record().to_string().as_bytes()).unwrap();
     assert_eq!(

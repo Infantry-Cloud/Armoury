@@ -6,6 +6,7 @@ use std::{
     io::Write,
     net::{Ipv4Addr, SocketAddr, TcpListener},
     sync::{Arc, Mutex, MutexGuard},
+    time::Duration,
 };
 
 use axum::{
@@ -60,6 +61,8 @@ struct Stub {
     tamper: Option<Tamper>,
     /// Every answer is HTTP 500.
     failing: bool,
+    /// How long each answer waits after its request is recorded.
+    delay: Option<Duration>,
     /// The path of each request, in order.
     requests: Vec<String>,
 }
@@ -147,6 +150,10 @@ impl EnrichmentStub {
         lock(&self.state).failing = failing;
     }
 
+    pub fn delay(&self, delay: Option<Duration>) {
+        lock(&self.state).delay = delay;
+    }
+
     pub fn requests(&self) -> Vec<String> {
         lock(&self.state).requests.clone()
     }
@@ -154,8 +161,15 @@ impl EnrichmentStub {
 
 async fn answer(State(state): State<Shared>, request: Request) -> Response {
     let path = request.uri().path().to_owned();
-    let mut stub = lock(&state);
-    stub.requests.push(path.clone());
+    let delay = {
+        let mut stub = lock(&state);
+        stub.requests.push(path.clone());
+        stub.delay
+    };
+    if let Some(delay) = delay {
+        tokio::time::sleep(delay).await;
+    }
+    let stub = lock(&state);
     if stub.failing {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }

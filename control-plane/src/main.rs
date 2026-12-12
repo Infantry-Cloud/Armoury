@@ -16,6 +16,7 @@ mod posture;
 mod preferences;
 mod reeval;
 mod scan;
+mod signing;
 mod tools;
 
 use std::{
@@ -25,7 +26,7 @@ use std::{
 };
 
 use anyhow::{Context, bail};
-use tracing_subscriber::EnvFilter;
+use tracing_subscriber::{EnvFilter, fmt::writer::BoxMakeWriter};
 
 /// UI and API share one origin on this address unless `ARMOURY_LISTEN_ADDR` says otherwise.
 const DEFAULT_LISTEN_ADDR: &str = "0.0.0.0:8080";
@@ -42,8 +43,16 @@ const DEFAULT_MIGRATE_TIMEOUT: Duration = Duration::from_secs(600);
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    let args: Vec<String> = std::env::args().collect();
+    // `bundle scope` writes its manifest to stdout, so the bundle commands log to stderr.
+    let bundle_command = args.get(1).is_some_and(|command| command == "bundle");
     tracing_subscriber::fmt()
         .json()
+        .with_writer(if bundle_command {
+            BoxMakeWriter::new(std::io::stderr)
+        } else {
+            BoxMakeWriter::new(std::io::stdout)
+        })
         .with_env_filter(
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
         )
@@ -58,15 +67,56 @@ async fn main() -> anyhow::Result<()> {
         blob::Store::new(blob::Config::from_env().context("object store settings")?)
             .context("object store client")
     };
-    match std::env::args().nth(1).as_deref() {
+    match args.get(1).map(String::as_str) {
         None | Some("serve") => serve(&database()?, store()?).await,
+        Some("bundle") => {
+            if let Err(error) = bundle(args.get(2..).unwrap_or_default(), database).await {
+                eprintln!("armoury bundle: {error:#}");
+                std::process::exit(1);
+            }
+            Ok(())
+        }
         Some("migrate") => migrate(&database()?, &store()?).await,
         Some("maintain") => maintain(&database()?).await,
         Some("store-check") => store_check(&store()?).await,
         Some(other) => bail!(
-            "unknown command {other:?}; use `armoury`, `armoury migrate`, `armoury maintain` or `armoury store-check`"
+            "unknown command {other:?}; use `armoury`, `armoury migrate`, `armoury maintain`, `armoury store-check` or `armoury bundle`"
         ),
     }
+}
+
+/// The offline feed bundle commands: `scope` reads the database, `create` and `verify` never do.
+async fn bundle(
+    args: &[String],
+    database: impl FnOnce() -> anyhow::Result<postgres::Config>,
+) -> anyhow::Result<()> {
+    use feeds::bundle::{self, Command};
+    let cosign = || tools::program_from_env("cosign", "ARMOURY_TEST_COSIGN");
+    match bundle::parse(args)? {
+        Command::Scope { out } => {
+            let osv_mode = enrichment::osv_mode_from_env().map_err(anyhow::Error::msg)?;
+            bundle::export(&database()?.lazy_pool(1), osv_mode, out.as_deref()).await?;
+        }
+        Command::Create(request) => {
+            let sources = bundle::Sources {
+                grype: grype_db_source()?,
+                enrichment: enrichment_source(enrichment::OsvMode::Fleet)?,
+            };
+            let air_gapped = instance::air_gapped_from_env()?;
+            let password = std::env::var("COSIGN_PASSWORD").ok();
+            let report = bundle::create(&request, air_gapped, password, &sources, cosign());
+            print!("{}", report.await?);
+        }
+        Command::Verify { key, bundle: path } => {
+            let cosign = signing::Cosign {
+                program: cosign(),
+                scratch: std::env::temp_dir(),
+            };
+            bundle::verify(&cosign, &key, &path).await?;
+            println!("{} verifies", path.display());
+        }
+    }
+    Ok(())
 }
 
 /// The daily maintenance CronJob, as the owner login: month partitions 3 months ahead.

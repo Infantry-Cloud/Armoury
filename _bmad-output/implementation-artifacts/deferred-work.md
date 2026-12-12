@@ -868,6 +868,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Detail: After an OOM kill or a node loss (not a SIGTERM, which cancels jobs and makes them available again), an `inventory.enumerate` job stays `running`, and its per-connection uniqueness skips every tick until River's rescuer frees it. Story 2.5 set `rescue_after` to 26 min (above the SBOM job's 25 min timeout), down from River's 1 h default; the dev deployment saw the 1 h case. So after a hard kill, discovery for that connection can take about 26 min plus one backoff, more than the 15 min of FR9. A shorter rescue age would rescue SBOM jobs that still run. Settle: per-queue rescue, or shorter SBOM jobs.
 - Progress (Story 2.12 close, 2026-12-08): Story 2.12 removed from the owners. The minute-29 run has no hard kill (each run is a fresh namespace that ends in under 3 min), so it cannot show the delay; the path owner stays.
 - Progress (Story 3.1, Build, 2026-12-08): `main.rs` gained the agent port wiring only; `RESCUE_AFTER` is unchanged, so the path owner stays.
+- Progress (Story 4.5, Build, 2026-12-12): `main.rs` gained the `bundle` command wiring and the log writer choice only; `RESCUE_AFTER` is unchanged, so the path owner stays. The file is 495 lines.
 
 ## DW-94: A listed repository that answers 404 keeps its artifacts present
 
@@ -1252,6 +1253,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Also (Story 3.3 Build review, 2026-12-09): the Acceptance Auditor rated the floor-subtracted assertion high, because AC 2 says "API p95 stays below 1 s". Unattended: the recommended fix was taken. `agent_snapshot_bound.rs::a_third_snapshot_waits_for_a_slot_while_heartbeats_pass` now fails at once without the 2-slot bound, the test NOTE no longer claims that the p95 check pins the bound, and the length check runs before the index. Still open for Daniel: accept the floor-subtracted p95 assertion, or measure the literal 1 s with an in-cluster database (the scale-anchor driver).
 - Also (Story 4.4 close, 2026-12-12): it failed again in CI run 48950209286, attempt 1 (`cluster`, p95 1.64 s over 25 requests, 405 ms of it the idle test network), on a lab that was under load (see DW-88).
 - Also (CI check, 2026-12-11): the test is flaky in CI. It failed in the `cluster` job of Renovate PR #7 (run 48781752338, job 149971689244, 92 s, 201 of 202 passed), with no product change in that PR, and passed in the `develop` run 48781172785 at the same time. Another cluster test ran slow there too (`scan_feeds::a_scan_waits_for_a_failed_download_to_succeed`, 79 s). The in-cluster measurement above would also end the flake.
+- Progress (Story 4.5, Build, 2026-12-12): `mise run check:test-db` failed this test once (225/226; API p95 3.64 s over 24 requests, 2.30 s of it the idle test network) in a run where 210 of 226 tests were slow; the same test alone on a new test Pod passed in 70 s. The floor subtraction does not hold under a slow lab network.
 
 ## DW-130: The agent port's connection cap is one budget for all peers and has no served test
 
@@ -1356,6 +1358,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.1, Build review (2026-12-10)
 - Severity: low
 - Detail: `control-plane/src/feeds/update.rs::download` refuses an archive above `ARCHIVE_LIMIT` (2 GiB) by `Content-Length` and while it streams, and refuses a non-2xx answer. No test reaches these paths: the limit is a private constant and the test stub (`tests/blackbox/grype_listing.rs`) serves only small or tampered archives. The checksum check already blocks activation, so only the disk-fill risk of the `feeds` emptyDir stays. Upgrade path: pass the limit as a parameter, as `inventory/packages::download` does, and add stub modes (large `Content-Length`, archive 404).
+- Progress (Story 4.5, Build, 2026-12-12): `bundle create` reuses `feeds/update.rs::download` (now `pub(super)`) unchanged, so the gap and its owner stay.
 
 ## DW-142: The AGENTS.md layout still describes the Story 2.4 Grype DB fetch
 
@@ -1432,6 +1435,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.3, Build review (2026-12-11)
 - Severity: medium
 - Detail: An activation keeps the checksum, URL, version, published time and entry count in the `enrichment.*.activated` ledger entry (`payload_digest` is null), and only the current snapshot's entries in `enrichment.kev` and `enrichment.epss`. An auditor cannot check an entry against its bytes or see what an earlier snapshot listed, except from the public source's own archive. Settle in Story 4.5: store each document in the content-addressed object store under its checksum and set `payload_digest`, if the bundle or the audit needs the bytes; else record the decision in the architecture.
+- Progress (Story 4.5, Build, 2026-12-12): architecture "Offline feed bundles" item 8 holds in the code: a bundle carries each source's own bytes with their SHA-256 in the signed manifest; the instance keeps no raw document. To resolve at the story close.
 
 ## DW-151: `AGENTS.md` layout lacks the enrichment module, schema and CVSS column
 
@@ -1449,6 +1453,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.4, Build review (2026-12-12)
 - Severity: medium (unverified)
 - Detail: `ARMOURY_OSV_MODE=full` downloads `https://osv-vulnerabilities.storage.googleapis.com/all.zip` (3,334,439,643 bytes on 2026-12-12) and refuses the whole mirror when one record fails validation, exceeds its size cap or repeats an ID. Only a two-record stub exercised it; the dev run used fleet mode. Settle: run full mode once on `mise run dev` (or parse the real archive with the same code) and record the record count, the time and the memory; widen the validation if a real record is refused.
+- Progress (Story 4.5, Build, 2026-12-12): run on the workstation (a connected machine) with `armoury bundle create` and no scope, which validates `all.zip` with the same `osv::records` parser. The real `all.zip` (3,352,366,229 bytes) was refused: `UBUNTU-CVE-2010-10005` has a `severity[]` entry without `type`. Widened: `osv::parse` drops such an entry (no label; a missing `score` still refuses), with a unit test. After it, all 2,700,073 records parse (largest member 19.8 MB under the 32 MB cap, no repeated name; 13.7 min in a debug build), and the complete bundle (4,273,330,176 bytes) took 46 min including about 25 min of downloads, 836 MB peak RSS (debug build). Not run: the online full mode on `mise run dev` itself (same parser). Ready to resolve at the story close.
 
 ## DW-153: In CI, the agent e2e specs did not see the control-plane container on the Story 4.4 commit
 
@@ -1468,3 +1473,43 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Detail: CI run 48986622901 (`c41e7602`), job `e2e`, failed `a11y.spec.ts:203` ("the polite live region announces each surface by title and summary"): `locator('[role="status"][aria-live="polite"]')` resolved to 2 elements for 5 s on `/`, expected 1. `CheckingBand.svelte` has its own `role="status" aria-live="polite"` progress line (Story 2.9), and Home shows the band while software waits for its SBOM or scan, which a fresh CI install can still do when the a11y spec runs first. The product code was the same as on `7725ed6b`, where the test passed (run 48950209286, attempt 5); only Rust test files changed in between. Settle: scope the locator to the shell's `LiveRegion` (for example a `data-` attribute or its `sr-only` class), or wait until the Checking band is gone before the count.
 - Progress (Story 4.4 close, 2026-12-12): attempt 2 of the run failed the same way, so the first settle option was taken in change `olxtpnwl`: the locator adds `[aria-atomic="true"]`, which only the shell's `LiveRegion` has (the Checking band line has none, and the palette's region exists only while the palette is open). The count still fails on a missing or a duplicated shell region. The same change makes `theme.spec.ts` read the admin credential one time per run: at 7 to 8 s per `kubectl` call on the slow lab API, three reads passed its 90 s limit locally (1.6 min; 42 s after the change).
 - Resolution (Story 4.4 close, 2026-12-12): change `olxtpnwl` scopes the count to the shell's atomic live region and makes `theme.spec.ts` read the credential one time. Local `mise run e2e` 55/55 and CI run 48999384455 `e2e` 58/58 on `0c37fa17`.
+
+## DW-155: `bundle create` cannot sign with a KMS key
+
+- Status: open
+- Owner: Story 10.2
+- Source: Story 4.5, Build review (2026-12-12)
+- Severity: medium
+- Detail: Architecture "Offline feed bundles" item 6 lets `--key` take a KMS URI (Story 10.2). `signing::Cosign::run` goes through `tools::run`, which clears the environment and sets `HOME` to a run folder, so no cloud credential (for example `AWS_*`, `GOOGLE_APPLICATION_CREDENTIALS`, `VAULT_*`) reaches cosign, and a KMS URI fails. Since the Build review, `create` signs a probe before the downloads, so the failure is fast. Settle it by passing the provider's credential variables in `Invocation.env` for a KMS key, with a test against a KMS stub.
+
+## DW-156: `bundle create` ignores proxy settings on the connected machine
+
+- Status: open
+- Owner: Story 4.6
+- Source: Story 4.5, Build review (2026-12-12)
+- Severity: medium
+- Detail: `main.rs` `grype_db_source` and `enrichment_source` build their clients with `.no_proxy()`, which is right in the Pod (direct egress). `bundle create` uses the same clients on an operator machine, which can reach the internet only through an HTTP proxy. The chart README now says that `create` connects directly. Settle it by building the `create` clients from `HTTPS_PROXY`/`NO_PROXY` (a `direct: bool` on the two constructors), with a black-box test through a CONNECT proxy stub.
+
+## DW-157: A fleet bundle does not carry the OSV IDs that OSV does not have
+
+- Status: open
+- Owner: Story 4.6
+- Source: Story 4.5, Build review (2026-12-12)
+- Severity: medium (unverified)
+- Detail: `feeds/bundle/sources/records.rs::osv_fleet` drops the `missed` list of `fleet::fetch_raw`. The online fleet mode records misses (`osv/run.rs`), so its refetch rule can tell "OSV has no record" from "not asked". Settle it when Story 4.6 writes the import rule: if the import needs the misses, add them to the bundle (a manifest field, so a `format_version` decision) or record in architecture item 4 that the import treats every scope ID without a record as a miss.
+
+## DW-158: No bundle command has run with the cosign of the built image
+
+- Status: open
+- Owner: Story 4.6
+- Source: Story 4.5, Build review (2026-12-12)
+- Severity: medium
+- Detail: `bundle_signing.rs::the_image_and_the_gate_pin_the_same_cosign` compares the Dockerfile text with `mise.toml` and `mise.lock`; the image build runs `sha256sum -c` and `cosign version` in the `cosign` stage. No test or manual check has run `armoury bundle create` or `verify` in the built image, and the Linux cosign may write the protojson form with spaces (`sign_blob` now normalises it, covered by a fixture only). Settle it by running `create` and the printed `verify` in the rebuilt dev Pod (Story 4.5 Code Review or close), and by Story 4.6's e2e import, which runs `verify` in the image.
+
+## DW-159: `main.rs` has five lines left before the 500-line limit
+
+- Status: open
+- Owner: Story 4.6
+- Source: Story 4.5, Build review (2026-12-12)
+- Severity: low
+- Detail: After the `bundle` dispatch, `control-plane/src/main.rs` is 495 lines; `check/lob` fails above 500. The Story 4.6 import wiring will pass the limit unless the source constructors (`grype_db_source`, `enrichment_source`, `provider_endpoints`) move to a named wiring module first, as AGENTS.md "Locality of Behaviour" allows.

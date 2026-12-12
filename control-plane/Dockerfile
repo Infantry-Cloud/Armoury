@@ -74,12 +74,32 @@ RUN set -eu; \
   tar -xzf "/tmp/$archive" -C /usr/local/bin grype; \
   /usr/local/bin/grype version
 
+# cosign for offline feed bundles (Story 4.5): the release binary of the target architecture, checked
+# against its published SHA-256. mise.toml pins the same version, and mise.lock holds the same sums.
+FROM docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS cosign
+ARG TARGETARCH
+ARG COSIGN_VERSION=3.1.6
+ARG COSIGN_SHA256_AMD64=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
+ARG COSIGN_SHA256_ARM64=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334
+RUN set -eu; \
+  case "$TARGETARCH" in \
+    amd64) sum="$COSIGN_SHA256_AMD64" ;; \
+    arm64) sum="$COSIGN_SHA256_ARM64" ;; \
+    *) echo "no pinned cosign for $TARGETARCH" >&2; exit 1 ;; \
+  esac; \
+  curl -fsSLo /usr/local/bin/cosign "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-${TARGETARCH}"; \
+  echo "$sum  /usr/local/bin/cosign" >/tmp/cosign.sha256; \
+  sha256sum -c /tmp/cosign.sha256; \
+  chmod 0755 /usr/local/bin/cosign; \
+  /usr/local/bin/cosign version
+
 # Dev container for `mise run dev`: debug profile, `cargo watch`, source synced to /usr/src/armoury.
 FROM chef AS dev
 RUN cargo install cargo-watch --version 8.5.3 --locked
 COPY --from=web-build /src/web/build /usr/share/armoury/web
 COPY --from=syft /usr/local/bin/syft /usr/local/bin/syft
 COPY --from=grype /usr/local/bin/grype /usr/local/bin/grype
+COPY --from=cosign /usr/local/bin/cosign /usr/local/bin/cosign
 ENV CARGO_TARGET_DIR=/var/cache/armoury/target
 WORKDIR /usr/src/armoury
 EXPOSE 8080
@@ -89,6 +109,7 @@ FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57
 COPY --from=rust-build /armoury /usr/local/bin/armoury
 COPY --from=syft /usr/local/bin/syft /usr/local/bin/syft
 COPY --from=grype /usr/local/bin/grype /usr/local/bin/grype
+COPY --from=cosign /usr/local/bin/cosign /usr/local/bin/cosign
 COPY --from=web-build /src/web/build /usr/share/armoury/web
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/armoury"]

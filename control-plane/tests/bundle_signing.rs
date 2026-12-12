@@ -155,15 +155,17 @@ fn the_key_password_reaches_cosign_only_through_its_environment() -> TestResult 
         .lines()
         .filter(|line| line.split(' ').any(|word| word == "sign-blob"))
         .collect();
-    let [signing] = signing.as_slice() else {
-        return Err(format!("one sign-blob call: {arguments}").into());
-    };
-    for flag in [
-        format!("--key {}", keys.private.display()),
-        "--use-signing-config=false".to_owned(),
-        "--tlog-upload=false".to_owned(),
-        "--bundle ".to_owned(),
-    ] {
+    // A probe before the downloads, then the manifest.
+    assert_eq!(signing.len(), 2, "two sign-blob calls: {arguments}");
+    for (signing, flag) in signing.iter().flat_map(|signing| {
+        [
+            format!("--key {}", keys.private.display()),
+            "--use-signing-config=false".to_owned(),
+            "--tlog-upload=false".to_owned(),
+            "--bundle ".to_owned(),
+        ]
+        .map(|flag| (signing, flag))
+    }) {
         assert!(signing.contains(&flag), "{flag} in: {signing}");
     }
     let variables = std::fs::read_to_string(seen.join("variables"))?;
@@ -182,8 +184,19 @@ fn the_key_password_reaches_cosign_only_through_its_environment() -> TestResult 
         );
     }
 
-    // `verify` runs the offline check of architecture item 7.
-    let run = fleet.operator.verify(&keys.public, &fleet.bundle)?;
+    // `verify`, through the same wrapper, runs the offline check of architecture item 7.
+    let args = [
+        "verify".to_owned(),
+        "--key".to_owned(),
+        keys.public.display().to_string(),
+        fleet.bundle.display().to_string(),
+    ];
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let only_wrapper = [(
+        "ARMOURY_TEST_COSIGN".to_owned(),
+        wrapper.display().to_string(),
+    )];
+    let run = bundle(&fleet.operator.work.path, &args, &only_wrapper)?;
     assert_eq!(run.code, Some(0), "{}", run.stderr);
     let arguments = std::fs::read_to_string(seen.join("arguments"))?;
     let verifying = arguments

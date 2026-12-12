@@ -132,8 +132,12 @@ impl RecordsStub {
 
     /// Publishes the end-of-day delta of `day`.
     pub fn publish_delta(&self, day: &str, bytes: Vec<u8>) {
-        let path = format!("cve_{day}_at_end_of_day/{day}_delta_CVEs_at_end_of_day.zip");
-        lock(&self.state).assets.insert(path, bytes);
+        lock(&self.state).assets.insert(delta_path(day), bytes);
+    }
+
+    /// Withdraws the end-of-day delta of `day`: it answers 404 again.
+    pub fn withdraw_delta(&self, day: &str) {
+        lock(&self.state).assets.remove(&delta_path(day));
     }
 
     /// Publishes an OSV record, listed for each querybatch query in `listed_for`.
@@ -192,6 +196,10 @@ impl RecordsStub {
             .flat_map(|body| body["queries"].as_array().cloned().unwrap_or_default())
             .collect()
     }
+}
+
+fn delta_path(day: &str) -> String {
+    format!("cve_{day}_at_end_of_day/{day}_delta_CVEs_at_end_of_day.zip")
 }
 
 fn baseline_path(day: &str) -> String {

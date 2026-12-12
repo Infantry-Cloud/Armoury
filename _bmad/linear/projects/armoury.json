@@ -3258,7 +3258,7 @@
         "story:4:4.4"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-progress",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "e31c6820-bb74-443c-8ac6-57b29b149be7",
@@ -3273,6 +3273,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "81f5ef98-870c-4b5b-86fc-634866dfce9d"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:4:4.5:in-review:nqllmqyx",
+          "kind": "comment",
+          "publication": "published",
+          "id": "17cd883b-675a-48ef-9f98-0463b04c8161"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -15719,7 +15725,7 @@
       "remote": null,
       "milestone_key": "epic:4",
       "notes": [],
-      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries."
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153)."
     },
     {
       "key": "task:story:4:4.5:t2",
@@ -15738,7 +15744,7 @@
       "remote": null,
       "milestone_key": "epic:4",
       "notes": [],
-      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries."
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153)."
     },
     {
       "key": "task:story:4:4.5:t3",
@@ -15757,7 +15763,7 @@
       "remote": null,
       "milestone_key": "epic:4",
       "notes": [],
-      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries."
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153)."
     },
     {
       "key": "task:story:4:4.5:t4",
@@ -15776,7 +15782,7 @@
       "remote": null,
       "milestone_key": "epic:4",
       "notes": [],
-      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries."
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153)."
     },
     {
       "key": "task:story:4:4.5:t5",
@@ -15795,7 +15801,7 @@
       "remote": null,
       "milestone_key": "epic:4",
       "notes": [],
-      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries."
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153)."
     },
     {
       "key": "task:story:4:4.5:t6",
@@ -15814,7 +15820,7 @@
       "remote": null,
       "milestone_key": "epic:4",
       "notes": [],
-      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries."
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153)."
     },
     {
       "key": "task:story:4:4.5:t7",
@@ -15833,7 +15839,7 @@
       "remote": null,
       "milestone_key": "epic:4",
       "notes": [],
-      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries."
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153)."
     },
     {
       "key": "task:story:4:4.5:t8",
@@ -15852,7 +15858,7 @@
       "remote": null,
       "milestone_key": "epic:4",
       "notes": [],
-      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries."
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153)."
     }
   ],
   "workspace": {
