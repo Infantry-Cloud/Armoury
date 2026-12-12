@@ -1,7 +1,7 @@
 //! Story 4.3 issue tests (`test-db` step, served binary, a KEV and EPSS stub, rows written by SQL): a
 //! new snapshot re-joins issues on any alias of any place with no scan or finding write, each datum
 //! with its source and retrieval time; a KEV-listed issue below critical needs attention (DW-113 G14)
-//! and comes first among its severity.
+//! and comes first among its severity. Its helpers serve `enrichment_record_issues` too.
 
 use std::time::Duration;
 
@@ -18,16 +18,16 @@ use sqlx::{PgConnection, PgPool, query, query_scalar};
 
 const WITHIN: Duration = Duration::from_secs(60);
 const A: &str = "00000000-0000-7000-8000-00000000000a";
-const GHSA: &str = "GHSA-hrxh-6v49-42gf";
-const CVE: &str = "CVE-2026-0042";
-const VECTOR: &str = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H";
+pub(crate) const GHSA: &str = "GHSA-hrxh-6v49-42gf";
+pub(crate) const CVE: &str = "CVE-2026-0042";
+pub(crate) const VECTOR: &str = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H";
 /// A second CVE alias, on place 1 only; it sorts before `CVE`.
 const SECOND: &str = "CVE-2025-0001";
 /// An issue no KEV lists; it sorts before `GHSA`.
 const UNLISTED: &str = "CVE-2020-0001";
 
 /// A served control plane that checks the stub every second; with an auditor session.
-async fn served(
+pub(crate) async fn served(
     superuser: &PgPool,
     label: &str,
     stub: &EnrichmentStub,
@@ -49,7 +49,7 @@ async fn served(
 
 /// Artifacts 1 and 2 on A, each with `GHSA` on the same package version: only 2's record names
 /// `CVE` as an alias, and only 1 (the representative place, scanned last) has CVSS.
-async fn fleet(sql: &mut PgConnection, severity: &str) -> TestResult<String> {
+pub(crate) async fn fleet(sql: &mut PgConnection, severity: &str) -> TestResult<String> {
     let db = grype_db(sql).await?;
     connection(
         sql,
@@ -88,7 +88,7 @@ async fn fleet(sql: &mut PgConnection, severity: &str) -> TestResult<String> {
     Ok(db)
 }
 
-fn issue(server: &Server, session: &str) -> TestResult<Value> {
+pub(crate) fn issue(server: &Server, session: &str) -> TestResult<Value> {
     let list = get(server, "/api/v1/findings", session)?;
     Ok(list["items"][0].clone())
 }

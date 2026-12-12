@@ -350,6 +350,19 @@ elsewhere is accepted.
   stale with the reason and retries after 1 min, doubling to at most 1 h or the interval. With
   `networkPolicy.enabled: true` in connected mode, admit `www.cisa.gov` and
   `epss.empiricalsecurity.com` in `networkPolicy.extraEgress`. Air-gapped: no request is made.
+- **CVE List and OSV enrichment:** on the same schedule, the control plane mirrors the CVE List v5
+  from its GitHub releases (`https://github.com/CVEProject/cvelistV5/releases/download/`): a
+  baseline of every record (about 700 MB, unpacked in the scratch folder, so allow about 1.5 GB of
+  `scratchSizeLimit`), then each end-of-day delta. `control-plane.enrichment.osv.mode` picks how OSV
+  records are fetched: `fleet` (default) asks `https://api.osv.dev` for the packages of stored
+  SBOMs and the aliases of findings; `full` downloads every record
+  (`https://osv-vulnerabilities.storage.googleapis.com/all.zip`, about 3.3 GB) to the scratch
+  folder each check. Each document or run that writes records is one snapshot with an
+  `enrichment.cve_list.activated` or `enrichment.osv.activated` ledger entry; a correction is a
+  superseding record version, and failures behave as for KEV and EPSS. With
+  `networkPolicy.enabled: true` in connected mode, admit `github.com`, its release-asset redirect
+  host `release-assets.githubusercontent.com` and `api.osv.dev` in `networkPolicy.extraEgress`,
+  and for `full` mode `osv-vulnerabilities.storage.googleapis.com`. Air-gapped: no request is made.
 - **Workers:** two Grype runs at once (about 100 MB of memory each).
 - A failed scan marks the image `scan_failed` with the reason and retries after 1 min, doubling to
   at most 1 h; an earlier finished scan and its findings stay.

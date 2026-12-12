@@ -4,6 +4,7 @@ import {
 	age,
 	claim,
 	estimate,
+	enrichmentLoaded,
 	freshnessItems,
 	gapLink,
 	gapHeading,
@@ -196,20 +197,26 @@ test('freshness items carry the age from the server time, or none, and stale', (
 	]);
 });
 
-test('the strip draws KEV as the Exploited list; EPSS has no strip entry until Story 4.4 (Story 4.3)', () => {
+test('the strip draws each enrichment source in plain words with its term small (Stories 4.3, 4.4)', () => {
 	const answer = posture();
 	answer.provenance.freshness = [
 		{ feed: 'vulnerability_db', as_of: '2026-12-07T11:19:00Z', stale: false },
 		{ feed: 'sbom_index', as_of: '2026-12-07T11:22:00Z', stale: false },
 		{ feed: 'kev', as_of: '2026-12-07T11:00:00Z', stale: false },
-		{ feed: 'epss', stale: true, reason: 'the download: it answered HTTP 500' }
+		{ feed: 'epss', stale: true, reason: 'the download: it answered HTTP 500' },
+		{ feed: 'cve_list', as_of: '2026-12-07T09:00:00Z', stale: false },
+		{ feed: 'osv', stale: true }
 	];
 	const items = freshnessItems(answer);
-	expect(items.map((item) => `${item.label} ${item.term} ${item.age}`)).toEqual([
-		'Vulnerability data Grype DB 41 min ago',
-		'Packages SBOM index 38 min ago',
-		'Exploited list KEV 1 h ago'
+	expect(items.map((item) => `${item.label} ${item.term} ${item.age} ${item.stale}`)).toEqual([
+		'Vulnerability data Grype DB 41 min ago false',
+		'Packages SBOM index 38 min ago false',
+		'Exploited list KEV 1 h ago false',
+		'Exploit prediction EPSS not here yet true',
+		'CVE records CVE List 3 h ago false',
+		'Open source advisories OSV not here yet true'
 	]);
+	expect(enrichmentLoaded(answer)).toEqual({ kev: true, epss: false, cveList: true, osv: false });
 	answer.provenance.freshness = [{ feed: 'kev', stale: true }];
 	expect(freshnessItems(answer)).toEqual([
 		{ label: 'Exploited list', term: 'KEV', age: 'not here yet', stale: true }

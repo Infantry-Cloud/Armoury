@@ -90,7 +90,7 @@ pub struct Facts {
     /// While a re-evaluation run waits: its selection not yet checked against its DB; else None.
     pub reevaluating: Option<i64>,
     pub trend: Vec<trend::Point>,
-    /// The current KEV and EPSS snapshots; a source without one is absent.
+    /// The newest snapshot of each enrichment source; a source without one is absent.
     pub snapshots: Vec<Snapshot>,
     /// Absent before any cluster agent has reported.
     pub runtime: Option<runtime::Facts>,

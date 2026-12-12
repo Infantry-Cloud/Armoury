@@ -92,6 +92,20 @@ pub struct Row {
     pub epss_id: Option<String>,
     pub epss_version: Option<String>,
     pub epss_retrieved_us: Option<i64>,
+    pub cna_id: Option<String>,
+    pub cna_assigner: Option<String>,
+    pub cna_description: Option<String>,
+    /// The CNA's CVSS entries as stored JSON.
+    pub cna_cvss: Option<String>,
+    pub cna_version: Option<String>,
+    pub cna_retrieved_us: Option<i64>,
+    pub osv_id: Option<String>,
+    pub osv_summary: Option<String>,
+    pub osv_details: Option<String>,
+    /// The OSV `severity[]` as stored JSON.
+    pub osv_severity: Option<String>,
+    pub osv_version: Option<String>,
+    pub osv_retrieved_us: Option<i64>,
 }
 
 impl Row {
@@ -144,10 +158,8 @@ const COUNTS: &str = "SELECT count(*) FILTER (WHERE rank = 0) AS licence, \
      count(*) FILTER (WHERE (NOT $1 OR needs_attention) AND ($2::uuid IS NULL OR on_artifact)) \
      AS total FROM listed";
 
-/// Keyset, never offset: the row comparison follows the `ORDER BY` column for column. The record
-/// facts come per page row from one representative place (one with a CVSS first, then its effective
-/// evaluation, Story 4.2), and the first place by name; the KEV entry (earliest added) and EPSS score (highest) of any
-/// alias of any place from the current snapshots.
+/// Keyset, never offset. Per row: a representative place (CVSS first, then newest evaluation), the
+/// first place by name, and the KEV, EPSS, CVE List and OSV facts that join on any alias.
 fn page() -> String {
     let retrieved = "floor(extract(epoch FROM s.retrieved_at) * 1000000)::bigint";
     format!(
@@ -157,7 +169,7 @@ fn page() -> String {
          package_version, package_type) > ($2, $3, $4, $5, $6, $7, $8)) \
          ORDER BY rank, kev_rank, -places, vulnerability_id, package_name, package_version, \
          package_type LIMIT $9) \
-         SELECT g.*, r.*, p.*, x.*, kv.*, ep.* FROM page g \
+         SELECT g.*, r.*, p.*, x.*, kv.*, ep.*, cv.*, ov.* FROM page g \
          CROSS JOIN LATERAL (SELECT split_part(split_part(f.purl, '?', 1), '#', 1) AS purl, \
          f.description, f.fix_state, f.fix_versions, f.cvss::text AS cvss, \
          floor(extract(epoch FROM d.activated_at) * 1000000)::bigint AS retrieved_us \
@@ -183,6 +195,17 @@ fn page() -> String {
          FROM enrichment.epss e JOIN enrichment.snapshots s ON s.id = e.snapshot_id \
          WHERE e.snapshot_id = (SELECT epss FROM snapshot_ids) AND e.cve_id = ANY (x.aliases) \
          ORDER BY e.value DESC, e.cve_id LIMIT 1) ep ON true \
+         LEFT JOIN LATERAL (SELECT c.cve_id AS cna_id, c.assigner AS cna_assigner, \
+         c.description AS cna_description, c.cvss::text AS cna_cvss, s.version AS cna_version, \
+         {retrieved} AS cna_retrieved_us \
+         FROM enrichment.cve_records c JOIN enrichment.snapshots s ON s.id = c.snapshot_id \
+         WHERE c.cve_id = ANY (x.aliases) AND c.state = 'PUBLISHED' \
+         ORDER BY c.cve_id <> g.vulnerability_id, c.cve_id LIMIT 1) cv ON true \
+         LEFT JOIN LATERAL (SELECT o.id AS osv_id, o.summary AS osv_summary, o.details AS osv_details, \
+         o.severity::text AS osv_severity, s.version AS osv_version, {retrieved} AS osv_retrieved_us \
+         FROM enrichment.osv_records o JOIN enrichment.snapshots s ON s.id = o.snapshot_id \
+         WHERE o.keys && x.aliases AND o.withdrawn IS NULL \
+         ORDER BY o.id <> ALL (x.aliases), o.id LIKE 'CVE-%', o.id LIMIT 1) ov ON true \
          ORDER BY g.rank, g.kev_rank, -g.places, g.vulnerability_id, g.package_name, \
          g.package_version, g.package_type"
     )

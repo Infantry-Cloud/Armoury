@@ -821,10 +821,10 @@ export interface components {
             /** @description Plain technical sentences on what the answer does not cover. */
             caveats: string[];
         };
-        /** @description One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan (grype) with it, or when the DB (grype_db) or the current enrichment snapshot (kev, epss) was retrieved. In the posture answer, kev and epss are listed for every checked artifact, whose issues join the current snapshots at read time. */
+        /** @description One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan (grype) with it, or when the DB (grype_db) or the newest enrichment snapshot (kev, epss, cve_list, osv) was retrieved. In the posture answer, the enrichment sources are listed for every checked artifact, whose issues join their snapshots and records at read time. */
         ProvenanceSource: {
             /** @enum {string} */
-            name: "syft" | "grype" | "grype_db" | "kev" | "epss";
+            name: "syft" | "grype" | "grype_db" | "kev" | "epss" | "cve_list" | "osv";
             version: string;
             /**
              * Format: int64
@@ -871,10 +871,10 @@ export interface components {
             /** Format: int64 */
             unresolved: number;
         };
-        /** @description The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped), when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev` and `epss`: the last successful check of the source (else its current snapshot's retrieval), stale after 48 h (7 days air-gapped), when there is no snapshot, or when its last fetch or validation failed. */
+        /** @description The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped), when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev`, `epss`, `cve_list` and `osv`: the last successful check of the source (else its newest snapshot's retrieval), stale after 48 h (7 days air-gapped), when there is no snapshot, or when its last fetch or validation failed. */
         FreshnessFeed: {
             /** @enum {string} */
-            feed: "vulnerability_db" | "sbom_index" | "kev" | "epss";
+            feed: "vulnerability_db" | "sbom_index" | "kev" | "epss" | "cve_list" | "osv";
             /**
              * Format: date-time
              * @description Absent when the source has no data yet.
@@ -920,24 +920,62 @@ export interface components {
             /** @description The package version, else the lowest tag; absent when there is neither. */
             version?: string;
         };
-        /** @description The first sentence of the vulnerability record's description, unchanged: up to and including the first `.`, `!` or `?` that whitespace or the end follows, else the whole description. */
+        /** @description The first sentence of a description, unchanged: up to and including the first `.`, `!` or `?` that whitespace or the end follows, else the whole description. The source is the first that has one (Q2 precedence): the CNA description of the CVE List record (`cve_list`), the Grype DB record (`grype_db`), then the OSV record's `summary`, else its `details` (`osv`). */
         IssueSentence: {
             text: string;
             /** @enum {string} */
-            source: "grype_db";
+            source: "cve_list" | "grype_db" | "osv";
             /**
              * Format: date-time
-             * @description When the Grype DB that gave the record was retrieved (`activated_at`).
+             * @description When the source was retrieved: the Grype DB's `activated_at`, or the `retrieved_at` of the enrichment snapshot that wrote the record.
              */
             retrieved_at: string;
         };
-        /** @description The technical details of an issue, each datum with its source and retrieval time. `kev` and `epss` join the current snapshots on any alias of any place (the earliest KEV `dateAdded`, the highest EPSS value); `cvss` is the representative place's, absent when it was scanned before CVSS was recorded. EPSS is a raw value, never a rating. */
+        /** @description The technical details of an issue, each datum with its source and retrieval time. `kev` and `epss` join the current snapshots on any alias of any place (the earliest KEV `dateAdded`, the highest EPSS value); `cvss` is the representative place's, absent when it was scanned before CVSS was recorded. `cna` and `osv` are the CVE List and OSV records that join on any alias; each source keeps its own values, and none replaces another. EPSS is a raw value, never a rating. */
         IssueDetails: {
             /** @description The key ID and every related ID of every place, sorted. */
             aliases: string[];
             kev?: components["schemas"]["KevDetail"];
             epss?: components["schemas"]["EpssDetail"];
             cvss?: components["schemas"]["CvssDetail"][];
+            cna?: components["schemas"]["CnaDetail"];
+            osv?: components["schemas"]["OsvDetail"];
+        };
+        /** @description The CVE List v5 record that joins the issue: the `PUBLISHED` record of the key ID, else of the first other CVE alias, with its CNA's CVSS. */
+        CnaDetail: {
+            cve_id: string;
+            /** @description The CNA's short name, else its organisation ID; empty when the record names neither. */
+            assigner: string;
+            /** @description Each CNA `cvssV*` metric; empty when the CNA scored none. */
+            cvss: components["schemas"]["CnaCvss"][];
+            /** @description The CVE List version (YYYY-MM-DD) of the snapshot that wrote the record. */
+            version: string;
+            /** Format: date-time */
+            retrieved_at: string;
+        };
+        /** @description One CVSS metric of a CNA container. */
+        CnaCvss: {
+            version: string;
+            vector: string;
+            /** Format: double */
+            base_score: number;
+        };
+        /** @description The OSV record that joins the issue on its ID, `aliases` or `upstream`: one whose ID is an alias of the issue first, an NVD-derived `CVE-` record last. */
+        OsvDetail: {
+            id: string;
+            /** @description Each `severity[]` entry as OSV gives it; empty when it has none. */
+            severity: components["schemas"]["OsvSeverity"][];
+            /** @description The newest `modified` of the OSV snapshot that wrote the record. */
+            version: string;
+            /** Format: date-time */
+            retrieved_at: string;
+        };
+        /** @description One `severity[]` entry of an OSV record. */
+        OsvSeverity: {
+            /** @description The score's type (`CVSS_V3`, `CVSS_V4`, `Ubuntu`, ...). */
+            type: string;
+            /** @description The vector or value as OSV gives it. */
+            score: string;
         };
         /** @description The KEV entry of the issue in the current KEV snapshot. */
         KevDetail: {

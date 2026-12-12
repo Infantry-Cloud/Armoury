@@ -9,8 +9,8 @@ type Schemas = components['schemas'];
 export type Posture = Schemas['Posture'];
 export type PostureGap = Schemas['PostureGap'];
 export type FreshnessFeed = Schemas['FreshnessFeed'];
-/** Whether each enrichment snapshot is loaded; before one, an issue's details claim no check. */
-export type EnrichmentLoaded = { kev: boolean; epss: boolean };
+/** Whether each enrichment source is loaded; before one, an issue's details claim no check. */
+export type EnrichmentLoaded = { kev: boolean; epss: boolean; cveList: boolean; osv: boolean };
 
 const POSTURE = '/api/v1/posture';
 /** How often Home asks again while software waits its turn (EXPERIENCE Checking band). */
@@ -159,27 +159,44 @@ function clustersItem(posture: Posture): FreshnessItem[] {
 
 type FeedName = Posture['provenance']['freshness'][number]['feed'];
 
-/** The strip words of each feed; EPSS has none until Story 4.4 sets its label (it stays in the caveats). */
-const FEED_WORDS: Partial<Record<FeedName, { label: string; term: string; missing: string }>> = {
+/** The strip words of each feed: plain words, the technical term small (UX-DR15). */
+const FEED_WORDS: Record<FeedName, { label: string; term: string; missing: string }> = {
 	vulnerability_db: {
 		label: home.vulnerabilityData,
 		term: home.vulnerabilityTerm,
 		missing: home.notHereYet
 	},
 	sbom_index: { label: home.packages, term: home.packagesTerm, missing: home.notReadYet },
-	kev: { label: home.exploitedList, term: home.exploitedTerm, missing: home.notHereYet }
+	kev: { label: home.exploitedList, term: home.exploitedTerm, missing: home.notHereYet },
+	epss: {
+		label: home.exploitPrediction,
+		term: home.exploitPredictionTerm,
+		missing: home.notHereYet
+	},
+	cve_list: { label: home.cveRecords, term: home.cveRecordsTerm, missing: home.notHereYet },
+	osv: {
+		label: home.openSourceAdvisories,
+		term: home.openSourceAdvisoriesTerm,
+		missing: home.notHereYet
+	}
 };
 
 /** A source is loaded when its freshness entry has an `as_of` (air-gapped or before a first fetch, none). */
 export function enrichmentLoaded(posture: Posture): EnrichmentLoaded {
 	const loaded = (name: FeedName) =>
 		posture.provenance.freshness.some((feed) => feed.feed === name && Boolean(feed.as_of));
-	return { kev: loaded('kev'), epss: loaded('epss') };
+	return {
+		kev: loaded('kev'),
+		epss: loaded('epss'),
+		cveList: loaded('cve_list'),
+		osv: loaded('osv')
+	};
 }
 
 export function freshnessItems(posture: Posture): FreshnessItem[] {
 	const feeds = posture.provenance.freshness.flatMap((feed) => {
-		const words = FEED_WORDS[feed.feed];
+		// A feed name newer than this build has no words: skip it rather than fail the strip.
+		const words: (typeof FEED_WORDS)[FeedName] | undefined = FEED_WORDS[feed.feed];
 		if (!words) return [];
 		return [
 			{

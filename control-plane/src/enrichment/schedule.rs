@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 
-use super::{Enrichment, Feed, Source, update::Outcome};
+use super::{Enrichment, Feed, OsvMode, Source, update::Outcome};
 use crate::{feeds::UpdateFailure, inventory::backoff, postgres::interval_setting};
 
 /// The interval without `ARMOURY_ENRICHMENT_UPDATE_INTERVAL` (chart `control-plane.enrichment.updateInterval`).
@@ -26,12 +26,31 @@ fn interval(setting: Option<&str>) -> Result<Duration, String> {
     )
 }
 
+const OSV_MODE_SETTING: &str = "ARMOURY_OSV_MODE";
+
+/// `ARMOURY_OSV_MODE` (chart `control-plane.enrichment.osv.mode`): `fleet` (also when unset) or `full`.
+pub fn osv_mode_from_env() -> Result<OsvMode, String> {
+    osv_mode(std::env::var(OSV_MODE_SETTING).ok().as_deref())
+}
+
+fn osv_mode(setting: Option<&str>) -> Result<OsvMode, String> {
+    match setting.map(str::trim) {
+        None | Some("" | "fleet") => Ok(OsvMode::Fleet),
+        Some("full") => Ok(OsvMode::Full),
+        Some(other) => Err(format!(
+            "{OSV_MODE_SETTING} must be fleet or full, got {other:?}"
+        )),
+    }
+}
+
 impl Enrichment {
-    /// Follows KEV and EPSS, each on its own: a failing source never delays the other.
+    /// Follows each source on its own: a failing or slow source never delays another.
     pub async fn update_every(self, source: Source, interval: Duration) {
         tokio::join!(
             self.follow(&source, Feed::Kev, interval),
-            self.follow(&source, Feed::Epss, interval)
+            self.follow(&source, Feed::Epss, interval),
+            self.follow(&source, Feed::CveList, interval),
+            self.follow(&source, Feed::Osv, interval)
         );
     }
 
@@ -79,8 +98,8 @@ fn log(feed: &str, outcome: Outcome) {
             version,
             entries,
         } => tracing::info!(feed, id, version, entries, "enrichment snapshot activated"),
-        Outcome::Unchanged(checksum) => {
-            tracing::info!(feed, checksum, "enrichment snapshot is current");
+        Outcome::Unchanged(detail) => {
+            tracing::info!(feed, detail, "enrichment snapshot is current");
         }
         Outcome::NotNewer(version) => tracing::info!(
             feed,
@@ -102,5 +121,14 @@ mod tests {
         for refused in ["0s", "6", "soon", ""] {
             assert!(interval(Some(refused)).is_err(), "{refused}");
         }
+    }
+
+    #[test]
+    fn the_osv_mode_is_fleet_unless_full_and_nothing_else() {
+        assert_eq!(osv_mode(None), Ok(OsvMode::Fleet));
+        assert_eq!(osv_mode(Some("")), Ok(OsvMode::Fleet));
+        assert_eq!(osv_mode(Some("fleet")), Ok(OsvMode::Fleet));
+        assert_eq!(osv_mode(Some("full")), Ok(OsvMode::Full));
+        assert!(osv_mode(Some("mirror")).is_err());
     }
 }

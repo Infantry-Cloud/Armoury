@@ -2,7 +2,8 @@
 title: 'Story 4.4: OSV and CNA record enrichment'
 type: 'feature'
 created: '2026-12-12'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: 'd2f598846a0449c0b7ffcf83c9a262267dfdb79e'
 route: 'dispatch'
 risk: 'normal'
 review_loop_iteration: 0
@@ -93,23 +94,23 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `control-plane/migrations/0026_cve_and_osv_records.sql`, `postgres/migrate.rs` -- schema and grants above.
-- [ ] T2 `control-plane/src/enrichment/cve.rs` (+ `cve/tests.rs`) -- baseline and delta URLs, the catch-up rule, zip reading, validation, record projection.
-- [ ] T3 `control-plane/src/enrichment/osv.rs` (+ `osv/tests.rs`, `osv/scope.rs` if needed) -- purl to query, querybatch, GETs, misses, full mirror zip, validation, projection.
-- [ ] T4 `enrichment/{mod.rs,update.rs,store.rs,schedule.rs}`, `main.rs`, chart -- feeds, record upserts with history, snapshots, ledger, `ARMOURY_OSV_MODE`, test URLs.
-- [ ] T5 `posture/issues/*`, `api/openapi.yaml`, `gen:api` -- laterals, sentence precedence, `details.cna`, `details.osv`.
-- [ ] T6 `posture/{mod.rs,freshness.rs,caveats.rs}` -- `cve_list`, `osv` freshness, sources, caveats.
-- [ ] T7 web -- block lines for CNA CVSS and OSV severity with source and retrieval date; sentence label per source; strip entries for EPSS, CVE List, OSV.
-- [ ] T8 tests in the AC-to-test table; stub serves releases, querybatch, vulns and `all.zip`.
+- [x] T1 `control-plane/migrations/0026_cve_and_osv_records.sql`, `postgres/migrate.rs` -- schema and grants above.
+- [x] T2 `control-plane/src/enrichment/cve.rs` (+ `cve/tests.rs`) -- baseline and delta URLs, the catch-up rule, zip reading, validation, record projection.
+- [x] T3 `control-plane/src/enrichment/osv.rs` (+ `osv/tests.rs`, `osv/scope.rs` if needed) -- purl to query, querybatch, GETs, misses, full mirror zip, validation, projection.
+- [x] T4 `enrichment/{mod.rs,update.rs,store.rs,schedule.rs}`, `main.rs`, chart -- feeds, record upserts with history, snapshots, ledger, `ARMOURY_OSV_MODE`, test URLs.
+- [x] T5 `posture/issues/*`, `api/openapi.yaml`, `gen:api` -- laterals, sentence precedence, `details.cna`, `details.osv`.
+- [x] T6 `posture/{mod.rs,freshness.rs,caveats.rs}` -- `cve_list`, `osv` freshness, sources, caveats.
+- [x] T7 web -- block lines for CNA CVSS and OSV severity with source and retrieval date; sentence label per source; strip entries for EPSS, CVE List, OSV.
+- [x] T8 tests in the AC-to-test table; stub serves releases, querybatch, vulns and `all.zip`.
 
 ## AC-to-test
 
 | AC | Planned test (`path::name`) | Level | Result |
-| 1 Q2 recorded and approved | Manual: `architecture.md` "Q2 precedence" paragraph; Change Log `Unattended: plan approved` | manual | |
-| 2 CVE List baseline and deltas, OSV modes, alias join | `control-plane/tests/enrichment_records.rs::a_cve_baseline_then_daily_deltas_are_stored_attributed_and_ledgered`; `::osv_fleet_scope_asks_for_sbom_packages_and_finding_aliases`; `::osv_full_mirror_stores_every_record`; `enrichment/cve/tests.rs`; `enrichment/osv/tests.rs`; `tests/enrichment_failures.rs` (failure, air-gapped); `chart-sbom.test.mjs::the OSV mode is a Helm value` | DB (served), unit, chart | |
-| 3 Each value with its own label | `tests/enrichment_issues.rs::cna_and_osv_join_on_any_alias_and_keep_their_own_labels`; `web/src/lib/design/TechnicalDetails.test.ts` | DB, unit | |
-| 4 Block lists every source; strip entry per source | `TechnicalDetails.test.ts`; `needs-attention.test.ts` (sentence label); `web/src/lib/posture/posture.test.ts` (strip); `posture::enrichment_tests` | unit | |
-| 5 Correction is a superseding version | `tests/enrichment_records.rs::a_corrected_record_supersedes_and_keeps_its_history` | DB (served) | |
+| 1 Q2 recorded and approved | Manual: `architecture.md` "Q2 precedence" paragraph; Change Log `Unattended: plan approved` | manual | pass (recorded 2026-12-12) |
+| 2 CVE List baseline and deltas, OSV modes, alias join | `control-plane/tests/enrichment_records.rs::a_cve_baseline_then_daily_deltas_are_stored_attributed_and_ledgered`; `tests/enrichment_osv.rs::osv_fleet_scope_asks_for_sbom_packages_and_finding_aliases`; `::osv_full_mirror_stores_every_record`; `enrichment/cve/tests.rs`; `enrichment/osv/tests.rs`; `enrichment/osv/run.rs` (checksum); `enrichment/schedule.rs` (OSV mode); `tests/enrichment_failures.rs::a_refused_cve_list_or_osv_check_writes_nothing_and_is_stale`, `::air_gapped_makes_no_cve_list_or_osv_request`; `tests/feed_settings.rs` (bad `ARMOURY_OSV_MODE`); `tests/enrichment_catch_up.rs::two_deltas_catch_up_in_order_and_a_bad_delta_writes_nothing`; `tests/enrichment_record_issues.rs::cna_and_osv_join_on_any_alias_and_keep_their_own_labels` (alias join); `chart-sbom.test.mjs::the OSV mode is a Helm value` | DB (served), unit, chart | pass |
+| 3 Each value with its own label | `tests/enrichment_record_issues.rs::cna_and_osv_join_on_any_alias_and_keep_their_own_labels`; `web/src/lib/design/TechnicalDetails.test.ts` | DB, unit | pass |
+| 4 Block lists every source; strip entry per source | `TechnicalDetails.test.ts`; `needs-attention.test.ts` (sentence label, block); `web/src/lib/posture/posture.test.ts` (strip); `posture::enrichment_tests`; `tests/posture.rs` | unit, DB | pass |
+| 5 Correction is a superseding version | `tests/enrichment_records.rs::a_corrected_record_supersedes_and_keeps_its_history`; `tests/enrichment_osv.rs::osv_fleet_scope_…` (OSV correction); `tests/enrichment_osv_refetch.rs::a_fleet_record_not_fetched_for_7_days_is_fetched_again_and_superseded` | DB (served) | pass |
 
 ## Deferred work in scope
 
@@ -134,8 +135,63 @@ context:
 
 ## Review Triage Log
 
+Review pass 1 (2026-12-12), four layers on `anthropic/claude-fable-5-2` (blind, edge, verification gap, acceptance auditor), diff 250 kB (`d2f59884..@`).
+
+| # | Layer | Finding | Verdict | Evidence / route |
+| 1 | blind, edge, auditor | A delta 404 for a day before yesterday ends the check as a success, so the CVE List stalls up to 30 days while fresh | medium | `cve/run.rs:47` breaks on any 404. Patch: a 404 counts as "not published yet" only for yesterday's delta; an older one fails the check (stale with the reason) until the 30-day rule takes a baseline. |
+| 2 | blind, edge, auditor | One failed OSV GET does not stop the others, and one transient 429 or 5xx discards a whole fleet run | medium | `osv/fleet.rs:64-80` collects every future first. Patch: stop at the first failure (`try_collect`) and retry a GET twice on 429, 5xx or a timeout. |
+| 3 | blind, edge | A withdrawn OSV record still joins issues and can give the sentence | medium | `osv.rs` `Raw` has no `withdrawn`; the `ov` lateral has no filter. Patch: migration 0027 adds `withdrawn timestamptz`; the join skips withdrawn records. |
+| 4 | blind, edge, auditor | A stored record that now answers 404 is asked again on every check | low | `osv/run.rs:99` `stale` ignores misses; `fetched` is not set for it. Patch: a miss sets its fetch time. |
+| 5 | edge | An alias miss is never asked again until a restart | low | In-memory misses (Design Notes). Patch: a miss expires after the 7-day re-fetch time. |
+| 6 | blind, edge, gap | A fleet whose checks succeed but write no record shows OSV stale ("not here yet") forever | medium | `posture/freshness.rs:59-61` needs a snapshot. Patch: with no snapshot, the last successful check is the `as_of` of `osv`. |
+| 7 | blind, auditor | Fleet scope skips Ubuntu, rpm, Wolfi and Chainguard packages (AC 2 "including OS distro packages") | medium | `osv.rs:24-27,160-193` allow-list. Checked on api.osv.dev 2026-12-12: an unknown purl type answers `{}`; only a malformed purl (bad escape, no type or name) fails the batch with 400. Patch: send every well-formed purl with a version (qualifiers dropped; Alpine mapped as before); skip only malformed purls, with a logged count. |
+| 8 | blind | The CNA sentence can describe another CVE than the key ID | low | Under `--by-cve` the key is the CVE when one exists, and the lateral takes the key ID first. Rejected: rare, low. |
+| 9 | blind, auditor | `Outcome::Unchanged` logs a URL as "N OSV records" under `checksum` | low | `osv/run.rs:183-186`. Patch: one neutral detail. |
+| 10 | blind, edge | The strip lost its skip of an unknown feed name | low | `posture.ts:196-205`. Patch: keep the `flatMap` skip. |
+| 11 | blind, auditor | The chart README names only KEV and EPSS hosts and no `enrichment.osv.mode` | medium | `charts/armoury/README.md:342-352`; with `networkPolicy.enabled` the new sources fail. Patch: the hosts, the mode, the scratch need and the ledger entries. |
+| 12 | gap, auditor | No test sets a CNA and a Grype description together (Q2 order), or an OSV `details` without `summary` | medium | `tests/enrichment_record_issues.rs:116-139`. Patch: both cases. |
+| 13 | gap | The key-ID-first and alias-ID-first orders are untested | medium | One `cve_records` row; both OSV rows are aliases. Patch: a second CVE alias with its own record; an OSV record that sorts first but is not an alias. |
+| 14 | gap, blind, auditor | querybatch paging is untested | low | The stub never sends `next_page_token`. Patch: one paged answer. |
+| 15 | gap, auditor | The 7-day re-fetch is untested | medium | No test reaches `REFETCH_AFTER`. Patch: a record fetched 8 days ago is fetched again and superseded. |
+| 16 | gap, blind, auditor | No empty delta, no two-delta catch-up (matrix row), no bad delta after a good state | medium | Tests apply at most one delta. Patch: catch-up over two deltas (one empty, `entries = 0`), then a truncated delta that leaves records, snapshots and the ledger unchanged. |
+| 17 | gap | The member size bound is untested | low | Patch: a `zip_members` unit test with a small limit. `INNER_LIMIT` and the download cap: rejected, low (constants that need large bodies). |
+| 18 | gap | A removed artifact's purls and aliases are not shown out of scope | low | Patch: a removed artifact in the fleet fixture; assert it is not queried. |
+| 19 | gap | The short-stream guard of `activate` is untested | low | Needs a test hook in the producer. Rejected: low. |
+| 20 | auditor | A vacuous assertion (`rows` read before three checks) | low | `tests/enrichment_osv.rs:145`. Patch: read the snapshots again. |
+| 21 | auditor | AC-to-test row 2 does not name the alias-join test | low | Spec edit; rejected as a finding. The table is Build's record and is completed at the end of Build. |
+| 22 | blind, auditor | Full mirror never ran against the real `all.zip`; the size reads "about 1 GB" | medium | The size: patch to about 3.3 GB (HEAD 2026-12-12: 3,334,439,643 bytes). The real run: maybe-false (one odd record would refuse the mirror); defer DW-152. |
+| 23 | blind | `en_US` descriptions are skipped | low | The CVE schema's language pattern admits `_`. Patch: accept `en_`. |
+| 24 | edge | A string with U+0000 passes validation and Postgres refuses the batch, every check | medium | Postgres text and jsonb refuse NUL. Patch: remove U+0000 from record strings before the upsert. |
+| 25 | edge | Paging that completes on round 100 is refused | low | `osv/fleet.rs:27-55`. Patch: return when nothing is pending. |
+| 26 | edge, blind, auditor | The CVE tests fail across 00:00 UTC | low | Rare flake; the fix needs a controllable clock. Rejected: low. |
+| 27 | blind, gap | `cve::cvss` comment says "newest version first" | low | Order is the CNA's. Patch: the comment. |
+| 28 | blind, auditor | Stale comment `posture/store.rs:93`; `page()` doc comment of six lines | low | Patch: both comments. |
+| 29 | blind, auditor | `records_stub.rs` (316) and `posture/mod.rs` (305) over 300 lines | low | Warn level. Patch only if the stub grows: its zip builders to their own file. |
+| 30 | auditor | The 7-day re-fetch covers only records that join a finding in scope | false | Every other stored record in scope is a package advisory that querybatch lists again with its `modified`, so each in-scope record stays refreshed; out-of-scope records are outside fleet mode. |
+
 ## Change Log
 
 - Unattended: plan approved (CHECKPOINT 1, standing approval; risk `normal`: no authentication, authorisation, signing or tamper evidence). Spec about 3,800 tokens, inside the 4,000 target; no Open Questions.
 - Unattended: Q2 (AC 1) takes the recommended precedence, CNA, then Grype DB, then OSV, recorded in `architecture.md` (Issue sentence, "Q2 precedence", 2026-12-12). The strip labels, the block placement and DW-149 take the recommended options (Boundaries "Decided").
 - Plan: Linear INF-53 moved to In Progress; the eight task issues stay `pending` in the manifest (save_issue: workspace free issue limit, request a688991deb699442), as for Stories 4.2 and 4.3.
+- Build: the OSV tests moved to `tests/enrichment_osv.rs` and the issue join test to `tests/enrichment_record_issues.rs` (files under 300 lines); the record upserts are `enrichment/records/upsert.rs`, the fleet API calls `enrichment/osv/fleet.rs`.
+- Build: the snapshot key is now `(source, version, checksum)`: two empty daily deltas are the same bytes. A CVE List snapshot's `entries` is the records in the document; an OSV snapshot's is the records written. Its checksum is SHA-256 over `<id> <record SHA-256>` lines in ID order.
+- Build: a baseline is read twice on a blocking thread (validate and count, then stream batches over a bounded channel into the one transaction); the activation refuses a stream that ends short of the counted records. The ledger URL is the requested release URL, not GitHub's signed redirect.
+- Build: fleet queries skip purls without a version and purl types OSV cannot map (one unmappable purl fails a whole querybatch; `PURL_TYPES` ponytail); `deb` only for `debian`. The 7-day re-fetch covers stored records that join a finding in scope, counted from the last fetch in memory else the record's snapshot retrieval, so a switch from `full` to `fleet` never re-fetches the whole mirror.
+- Build: an ill-typed CNA `cvssV*` metric is not a score (skipped), and a `dateUpdated` without an offset is UTC; the validation list stays as the Boundaries give it, so one odd metric never refuses a baseline.
+- Build: verification. `mise run check` green (with `MISE_SHELLCHECK_VERSION=0.12.0`: the local shellcheck shim has no version, an environment issue). `check:test-db`: the full run passed except tests that lost the test-DB port-forward (`PoolTimedOut`, `EOF`, start ticks timing out) and `tests/posture.rs` (two more caveats, fixed); those 50 tests passed in a filtered re-run.
+- Build: `mise run dev` after `dev:migrate` (migration 26): `enrichment.osv.activated` (fleet, 624 records from api.osv.dev) and `enrichment.cve_list.activated` (baseline 2026-12-12, 445,440 records, one transaction, about 360 MB RSS); the first delta comes after today's end of day. `GET /api/v1/findings`: 1,994 of 2,000 issues have `details.cna` and a `cve_list` sentence, all 2,000 `details.osv`; the posture lists `cve_list` and `osv` fresh in freshness and sources.
+
+- Review fix (row 1): a delta 404 is "not published yet" only for yesterday's delta; an older one fails the check with `the end-of-day delta of <D> is missing`, so the source is stale until the 30-day rule takes a baseline.
+- Review fix (row 2): an OSV GET retries twice, 2 s apart, on 429, 5xx or a timeout (querybatch does not); `update::checked` splits the status check from `respond` for it.
+- Review fix (row 3): migration 0027 adds `withdrawn` to `enrichment.osv_records` and its history; a malformed `withdrawn` refuses the record like `modified`.
+- Review fix (rows 4, 5): misses keep their time and expire after `REFETCH_AFTER` (7 days); a miss also sets its last fetch, so a stored record that answers 404 waits 7 days too.
+- Review fix (row 6): OSV with no snapshot dates from its last successful check; a stale source with an `as_of` and no failure now reads "last checked at", whatever its snapshot.
+- Review fix (row 7): every well-formed purl with a version is a query (`PURL_TYPES` removed); a malformed one (type, empty name, bad percent escape or non-UTF-8) is skipped with a logged count. An `apk` purl without an Alpine `distro` goes as a purl.
+- Review fix (row 24): U+0000 is removed while a record is read (`enrichment::from_json`; only when the bytes hold a `\u0000` escape), so text and jsonb columns never see it.
+- Review fix (tests): the fleet test fails the stub until a check starts after the fixture commit, because a check reads packages and aliases apart; the catch-up test is `tests/enrichment_catch_up.rs`, the 7-day re-fetch `tests/enrichment_osv_refetch.rs`, the stub's zips `tests/blackbox/records_zip.rs` (files under 300 lines).
+- Unattended: review pass 1 (four layers on `anthropic/claude-fable-5-2`, 30 findings): 22 patched, 1 deferred (DW-152, the full-mirror run against the real `all.zip`), 6 rejected, 1 false (Review Triage Log); no `intent_gap` or `bad_spec`. The implementation subagent's run had ended, so a new worker applied the patches.
+- Review fix (gate): `check:lob` refused `tests/blackbox/mod.rs` at 501 lines; the closed-port enrichment URLs moved to `enrichment_stub::CLOSED`, which `serve_command` applies (490 lines).
+- Gate after the patches: `MISE_SHELLCHECK_VERSION=0.12.0 mise run check` exit 0 (Rust 354/354, Vitest 569/569 in 44 files, chart, `api`: generated code matches); `mise run check:test-db` exit 0, 225/225. An earlier `check:test-db` run lost the test-DB port-forward after the workstation slept (218 of 225 failed with `EOF`); the rerun passed whole.
+- Dev (`mise run dev`, after `dev:migrate` to version 27): the dev binary started at 05:35:16 UTC, after the last source edit (04:45), and the dev copies of `enrichment/osv.rs`, `osv/fleet.rs`, `posture/freshness.rs` and `posture.ts` have the local SHA-256; `web/build` was rebuilt at 04:31:59, after the last web edit, and serves the "Open source advisories" chunk. `GET /api/v1/posture`: `cve_list` (2026-12-12) and `osv` fresh in freshness and sources. `GET /api/v1/findings?limit=100`: 100 of 100 sentences from `cve_list`; `details.cna` with the CNA's CVSS 4.0 (Google, 9.2) beside `details.osv` (ALPINE 5, CVE 15, GHSA 79, GO 1), each with its own version and retrieval time.
+- Linear: INF-53 moved to In Review with its activity note (comment `6847e756`); the eight task issues stay `pending` (workspace free issue limit).

@@ -1,10 +1,13 @@
-<!-- The technical-details block (DESIGN.md technical-details, FR12): the vulnerability ID and its aliases, KEV, each CVSS and the raw EPSS value, each with its source and retrieval time; no claim before a snapshot. -->
+<!-- The technical-details block (DESIGN.md technical-details, FR12): the vulnerability ID and its aliases, KEV, each CVSS (Grype DB, CNA), the OSV severity and the raw EPSS value, each with its own source and retrieval time; no claim before a snapshot. -->
 <script lang="ts">
 	import type { FindingGroup } from '$lib/issues/issues';
 	import { technical } from '$lib/messages/issues';
 	import type { EnrichmentLoaded } from '$lib/posture/posture';
 
-	type Cvss = NonNullable<NonNullable<FindingGroup['details']>['cvss']>[number];
+	type Details = NonNullable<FindingGroup['details']>;
+	type Cvss = NonNullable<Details['cvss']>[number];
+	type Cna = NonNullable<Details['cna']>;
+	type Osv = NonNullable<Details['osv']>;
 
 	let { issue, loaded }: { issue: FindingGroup; loaded: EnrichmentLoaded } = $props();
 
@@ -34,6 +37,35 @@
 				? technical.noScore
 				: technical.noEpssYet
 	);
+	const cna = $derived(
+		details?.cna
+			? line([
+					details.cna.cve_id,
+					details.cna.assigner ? technical.assignedBy(details.cna.assigner) : undefined,
+					details.cna.cvss.length === 0 ? technical.noCnaScore : undefined,
+					technical.cveListSource(details.cna.retrieved_at)
+				])
+			: loaded.cveList
+				? technical.noCveRecord
+				: technical.noCveListYet
+	);
+	const osv = $derived(
+		details?.osv
+			? line([details.osv.id, technical.osvSource(details.osv.retrieved_at)])
+			: loaded.osv
+				? technical.noOsvRecord
+				: technical.noOsvYet
+	);
+	const cnaCvssLine = (record: Cna, cvss: Cna['cvss'][number]) =>
+		line([
+			String(cvss.base_score),
+			cvss.vector,
+			record.cve_id,
+			record.assigner ? technical.scoredBy(record.assigner) : undefined,
+			technical.cveListSource(record.retrieved_at)
+		]);
+	const severityLine = (record: Osv, severity: Osv['severity'][number]) =>
+		line([severity.score, record.id, technical.osvSource(record.retrieved_at)]);
 	const cvssLine = (cvss: Cvss) =>
 		line([
 			String(cvss.base_score),
@@ -71,6 +103,22 @@
 		{:else}
 			<dt>{technical.cvss}</dt>
 			<dd data-cvss>{details?.cvss ? technical.noneInRecord : technical.notRecordedYet}</dd>
+		{/if}
+		<dt>{technical.cveRecord}</dt>
+		<dd data-cna>{cna}</dd>
+		{#if details?.cna}
+			{#each details.cna.cvss as cvss, index (index)}
+				<dt>{technical.cvss} {cvss.version}</dt>
+				<dd data-cna-cvss>{cnaCvssLine(details.cna, cvss)}</dd>
+			{/each}
+		{/if}
+		<dt>{technical.osv}</dt>
+		<dd data-osv>{osv}</dd>
+		{#if details?.osv}
+			{#each details.osv.severity as severity, index (index)}
+				<dt>{technical.osv} {severity.type}</dt>
+				<dd data-osv-severity>{severityLine(details.osv, severity)}</dd>
+			{/each}
 		{/if}
 		<dt>{technical.epss}</dt>
 		<dd data-epss>{epss}</dd>

@@ -96,6 +96,12 @@ export const home = {
 	packagesTerm: 'SBOM index',
 	exploitedList: 'Exploited list',
 	exploitedTerm: 'KEV',
+	exploitPrediction: 'Exploit prediction',
+	exploitPredictionTerm: 'EPSS',
+	cveRecords: 'CVE records',
+	cveRecordsTerm: 'CVE List',
+	openSourceAdvisories: 'Open source advisories',
+	openSourceAdvisoriesTerm: 'OSV',
 	notHereYet: 'not here yet',
 	notReadYet: 'not read yet',
 	/** "2 clusters reporting", or "1 of 2 clusters reporting" while any is not. */

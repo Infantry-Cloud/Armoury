@@ -37,7 +37,9 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
                            record (Story 4.3)
   src/enrichment/          KEV and EPSS (Story 4.3): kev.rs and epss.rs fetch and validate each document,
                            update.rs and store.rs activate it as a snapshot with its ledger entry,
-                           schedule.rs: the interval (connected mode); issues join it on any alias at read time
+                           schedule.rs: the interval (connected mode); issues join it on any alias at read time;
+                           cve.rs, osv.rs: the CVE List v5 (baseline, then daily deltas) and OSV (fleet-scoped
+                           or full mirror) as versioned records, records.rs: their snapshots and upserts (Story 4.4)
   src/reeval/              feed-delta re-evaluation (Story 4.2): a tokio loop follows the current DB,
                            `grype db diff` (delta.rs), the selection through inventory/sbom/keys.rs match
                            keys, scan jobs, runs and `reeval.fleet_evaluated` (store.rs)
@@ -69,7 +71,7 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
                            their transport), `reeval` (runs and their selection; with
                            `inventory.sbom_match_keys`, `scan.resolved_findings` and the
                            `scan.evaluations` view, Story 4.2), `enrichment` (KEV and EPSS snapshots;
-                           with `scan.findings.cvss`, Story 4.3)
+                           with `scan.findings.cvss`, Story 4.3; CVE List and OSV records, Story 4.4)
   src/main.rs              wiring only
   src/httpapi/             router mount; server/generated/ is gen:api output (never edit)
 agent/                     `armoury-agent` binary: read-only cluster watcher; src/identity/: its own key,

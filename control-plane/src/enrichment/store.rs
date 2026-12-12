@@ -68,7 +68,7 @@ pub async fn activate(
     let id: Option<i64> = sqlx::query_scalar(
         "INSERT INTO enrichment.snapshots (source, version, published, retrieved_at, checksum, entries) \
          VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5, $6) \
-         ON CONFLICT (source, checksum) DO NOTHING RETURNING id",
+         ON CONFLICT (source, version, checksum) DO NOTHING RETURNING id",
     )
     .bind(snapshot.feed.name())
     .bind(snapshot.version)

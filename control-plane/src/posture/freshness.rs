@@ -46,8 +46,8 @@ pub fn sbom_index(
     )
 }
 
-/// An enrichment source (`kev`, `epss`) by its last successful check, else its snapshot's retrieval;
-/// stale without a snapshot, after a failed check, or 48 h (air-gapped 7 days) after the last success.
+/// An enrichment source by its last successful check, else its snapshot's retrieval; stale without a
+/// snapshot (OSV: without a successful check), after a failed check, or 48 h (7 days air-gapped) after.
 pub fn enrichment(
     name: &str,
     retrieved: Option<Timestamp>,
@@ -56,8 +56,12 @@ pub fn enrichment(
     air_gapped: bool,
 ) -> models::FreshnessFeed {
     let limit = limit(air_gapped, ENRICHMENT_CONNECTED);
-    let as_of =
-        retrieved.map(|retrieved| check.succeeded_at.map_or(retrieved, |at| at.max(retrieved)));
+    let as_of = match retrieved {
+        Some(retrieved) => Some(check.succeeded_at.map_or(retrieved, |at| at.max(retrieved))),
+        // A fleet with no OSV advisory has nothing to write, so its successful check stands alone.
+        None if name == "osv" => check.succeeded_at,
+        None => None,
+    };
     let stale = check.failure.is_some() || as_of.is_none_or(|at| older(at, now, limit));
     let mut feed = feed(name, as_of, stale);
     feed.reason = check.failure.as_ref().map(|failure| failure.reason.clone());
@@ -162,6 +166,12 @@ mod tests {
         );
         let missing = enrichment("epss", None, &checked, now, false);
         assert!(missing.stale && missing.as_of.is_none(), "no snapshot");
+        let nothing_to_write = enrichment("osv", None, &checked, now, false);
+        assert!(
+            !nothing_to_write.stale && nothing_to_write.as_of == checked.succeeded_at,
+            "OSV without a snapshot: its last successful check"
+        );
+        assert!(enrichment("osv", None, &never, now, false).stale);
         let failed = Check {
             failure: Some(UpdateFailure {
                 at: at("2026-12-07T11:00:00Z"),

@@ -3719,6 +3719,314 @@ impl std::str::FromStr for ClusterState {
 }
 
 
+/// One CVSS metric of a CNA container.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct CnaCvss {
+    #[serde(rename = "version")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub version: String,
+
+    #[serde(rename = "vector")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub vector: String,
+
+    #[serde(rename = "base_score")]
+    pub base_score: f64,
+
+}
+
+
+
+impl CnaCvss {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(version: String, vector: String, base_score: f64, ) -> CnaCvss {
+        CnaCvss {
+ version,
+ vector,
+ base_score,
+        }
+    }
+}
+
+/// Converts the CnaCvss value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for CnaCvss {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("version".to_string()),
+            Some(self.version.to_string()),
+
+
+            Some("vector".to_string()),
+            Some(self.vector.to_string()),
+
+
+            Some("base_score".to_string()),
+            Some(self.base_score.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a CnaCvss value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for CnaCvss {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub version: Vec<String>,
+            pub vector: Vec<String>,
+            pub base_score: Vec<f64>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing CnaCvss".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "version" => intermediate_rep.version.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "vector" => intermediate_rep.vector.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "base_score" => intermediate_rep.base_score.push(<f64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing CnaCvss".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(CnaCvss {
+            version: intermediate_rep.version.into_iter().next().ok_or_else(|| "version missing in CnaCvss".to_string())?,
+            vector: intermediate_rep.vector.into_iter().next().ok_or_else(|| "vector missing in CnaCvss".to_string())?,
+            base_score: intermediate_rep.base_score.into_iter().next().ok_or_else(|| "base_score missing in CnaCvss".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<CnaCvss> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<CnaCvss>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<CnaCvss>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for CnaCvss - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<CnaCvss> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <CnaCvss as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into CnaCvss - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// The CVE List v5 record that joins the issue: the `PUBLISHED` record of the key ID, else of the first other CVE alias, with its CNA's CVSS.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct CnaDetail {
+    #[serde(rename = "cve_id")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub cve_id: String,
+
+    /// The CNA's short name, else its organisation ID; empty when the record names neither.
+    #[serde(rename = "assigner")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub assigner: String,
+
+    /// Each CNA `cvssV*` metric; empty when the CNA scored none.
+    #[serde(rename = "cvss")]
+          #[validate(nested)]
+    pub cvss: Vec<models::CnaCvss>,
+
+    /// The CVE List version (YYYY-MM-DD) of the snapshot that wrote the record.
+    #[serde(rename = "version")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub version: String,
+
+    #[serde(rename = "retrieved_at")]
+    pub retrieved_at: jiff::Timestamp,
+
+}
+
+
+
+impl CnaDetail {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(cve_id: String, assigner: String, cvss: Vec<models::CnaCvss>, version: String, retrieved_at: jiff::Timestamp, ) -> CnaDetail {
+        CnaDetail {
+ cve_id,
+ assigner,
+ cvss,
+ version,
+ retrieved_at,
+        }
+    }
+}
+
+/// Converts the CnaDetail value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for CnaDetail {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("cve_id".to_string()),
+            Some(self.cve_id.to_string()),
+
+
+            Some("assigner".to_string()),
+            Some(self.assigner.to_string()),
+
+            // Skipping cvss in query parameter serialization
+
+
+            Some("version".to_string()),
+            Some(self.version.to_string()),
+
+            // Skipping retrieved_at in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a CnaDetail value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for CnaDetail {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub cve_id: Vec<String>,
+            pub assigner: Vec<String>,
+            pub cvss: Vec<Vec<models::CnaCvss>>,
+            pub version: Vec<String>,
+            pub retrieved_at: Vec<jiff::Timestamp>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing CnaDetail".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "cve_id" => intermediate_rep.cve_id.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "assigner" => intermediate_rep.assigner.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "cvss" => return std::result::Result::Err("Parsing a container in this style is not supported in CnaDetail".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "version" => intermediate_rep.version.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "retrieved_at" => intermediate_rep.retrieved_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing CnaDetail".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(CnaDetail {
+            cve_id: intermediate_rep.cve_id.into_iter().next().ok_or_else(|| "cve_id missing in CnaDetail".to_string())?,
+            assigner: intermediate_rep.assigner.into_iter().next().ok_or_else(|| "assigner missing in CnaDetail".to_string())?,
+            cvss: intermediate_rep.cvss.into_iter().next().ok_or_else(|| "cvss missing in CnaDetail".to_string())?,
+            version: intermediate_rep.version.into_iter().next().ok_or_else(|| "version missing in CnaDetail".to_string())?,
+            retrieved_at: intermediate_rep.retrieved_at.into_iter().next().ok_or_else(|| "retrieved_at missing in CnaDetail".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<CnaDetail> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<CnaDetail>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<CnaDetail>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for CnaDetail - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<CnaDetail> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <CnaDetail as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into CnaDetail - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
 /// A registry or package feed connection; it never holds a credential.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
@@ -7264,7 +7572,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingPlace
 
 
 
-/// The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped), when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev` and `epss`: the last successful check of the source (else its current snapshot's retrieval), stale after 48 h (7 days air-gapped), when there is no snapshot, or when its last fetch or validation failed.
+/// The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped), when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev`, `epss`, `cve_list` and `osv`: the last successful check of the source (else its newest snapshot's retrieval), stale after 48 h (7 days air-gapped), when there is no snapshot, or when its last fetch or validation failed.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FreshnessFeed {
@@ -8146,7 +8454,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Instance> {
 
 
 
-/// The technical details of an issue, each datum with its source and retrieval time. `kev` and `epss` join the current snapshots on any alias of any place (the earliest KEV `dateAdded`, the highest EPSS value); `cvss` is the representative place's, absent when it was scanned before CVSS was recorded. EPSS is a raw value, never a rating.
+/// The technical details of an issue, each datum with its source and retrieval time. `kev` and `epss` join the current snapshots on any alias of any place (the earliest KEV `dateAdded`, the highest EPSS value); `cvss` is the representative place's, absent when it was scanned before CVSS was recorded. `cna` and `osv` are the CVE List and OSV records that join on any alias; each source keeps its own values, and none replaces another. EPSS is a raw value, never a rating.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct IssueDetails {
@@ -8170,6 +8478,16 @@ pub struct IssueDetails {
     #[serde(skip_serializing_if="Option::is_none")]
     pub cvss: Option<Vec<models::CvssDetail>>,
 
+    #[serde(rename = "cna")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub cna: Option<models::CnaDetail>,
+
+    #[serde(rename = "osv")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub osv: Option<models::OsvDetail>,
+
 }
 
 
@@ -8182,6 +8500,8 @@ impl IssueDetails {
  kev: None,
  epss: None,
  cvss: None,
+ cna: None,
+ osv: None,
         }
     }
 }
@@ -8201,6 +8521,10 @@ impl std::fmt::Display for IssueDetails {
             // Skipping epss in query parameter serialization
 
             // Skipping cvss in query parameter serialization
+
+            // Skipping cna in query parameter serialization
+
+            // Skipping osv in query parameter serialization
 
         ];
 
@@ -8223,6 +8547,8 @@ impl std::str::FromStr for IssueDetails {
             pub kev: Vec<models::KevDetail>,
             pub epss: Vec<models::EpssDetail>,
             pub cvss: Vec<Vec<models::CvssDetail>>,
+            pub cna: Vec<models::CnaDetail>,
+            pub osv: Vec<models::OsvDetail>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -8246,6 +8572,10 @@ impl std::str::FromStr for IssueDetails {
                     #[allow(clippy::redundant_clone)]
                     "epss" => intermediate_rep.epss.push(<models::EpssDetail as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     "cvss" => return std::result::Result::Err("Parsing a container in this style is not supported in IssueDetails".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "cna" => intermediate_rep.cna.push(<models::CnaDetail as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "osv" => intermediate_rep.osv.push(<models::OsvDetail as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing IssueDetails".to_string())
                 }
             }
@@ -8260,6 +8590,8 @@ impl std::str::FromStr for IssueDetails {
             kev: intermediate_rep.kev.into_iter().next(),
             epss: intermediate_rep.epss.into_iter().next(),
             cvss: intermediate_rep.cvss.into_iter().next(),
+            cna: intermediate_rep.cna.into_iter().next(),
+            osv: intermediate_rep.osv.into_iter().next(),
         })
     }
 }
@@ -8298,7 +8630,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<IssueDetails
 
 
 
-/// The first sentence of the vulnerability record's description, unchanged: up to and including the first `.`, `!` or `?` that whitespace or the end follows, else the whole description.
+/// The first sentence of a description, unchanged: up to and including the first `.`, `!` or `?` that whitespace or the end follows, else the whole description. The source is the first that has one (Q2 precedence): the CNA description of the CVE List record (`cve_list`), the Grype DB record (`grype_db`), then the OSV record's `summary`, else its `details` (`osv`).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct IssueSentence {
@@ -8311,7 +8643,7 @@ pub struct IssueSentence {
           #[validate(custom(function = "check_xss_string"))]
     pub source: String,
 
-    /// When the Grype DB that gave the record was retrieved (`activated_at`).
+    /// When the source was retrieved: the Grype DB's `activated_at`, or the `retrieved_at` of the enrichment snapshot that wrote the record.
     #[serde(rename = "retrieved_at")]
     pub retrieved_at: jiff::Timestamp,
 
@@ -8923,6 +9255,290 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<OidcRoleMapp
                     match <OidcRoleMapping as std::str::FromStr>::from_str(value) {
                         std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
                         std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into OidcRoleMapping - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// The OSV record that joins the issue on its ID, `aliases` or `upstream`: one whose ID is an alias of the issue first, an NVD-derived `CVE-` record last.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct OsvDetail {
+    #[serde(rename = "id")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub id: String,
+
+    /// Each `severity[]` entry as OSV gives it; empty when it has none.
+    #[serde(rename = "severity")]
+          #[validate(nested)]
+    pub severity: Vec<models::OsvSeverity>,
+
+    /// The newest `modified` of the OSV snapshot that wrote the record.
+    #[serde(rename = "version")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub version: String,
+
+    #[serde(rename = "retrieved_at")]
+    pub retrieved_at: jiff::Timestamp,
+
+}
+
+
+
+impl OsvDetail {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(id: String, severity: Vec<models::OsvSeverity>, version: String, retrieved_at: jiff::Timestamp, ) -> OsvDetail {
+        OsvDetail {
+ id,
+ severity,
+ version,
+ retrieved_at,
+        }
+    }
+}
+
+/// Converts the OsvDetail value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for OsvDetail {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("id".to_string()),
+            Some(self.id.to_string()),
+
+            // Skipping severity in query parameter serialization
+
+
+            Some("version".to_string()),
+            Some(self.version.to_string()),
+
+            // Skipping retrieved_at in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a OsvDetail value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for OsvDetail {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub id: Vec<String>,
+            pub severity: Vec<Vec<models::OsvSeverity>>,
+            pub version: Vec<String>,
+            pub retrieved_at: Vec<jiff::Timestamp>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing OsvDetail".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "id" => intermediate_rep.id.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "severity" => return std::result::Result::Err("Parsing a container in this style is not supported in OsvDetail".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "version" => intermediate_rep.version.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "retrieved_at" => intermediate_rep.retrieved_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing OsvDetail".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(OsvDetail {
+            id: intermediate_rep.id.into_iter().next().ok_or_else(|| "id missing in OsvDetail".to_string())?,
+            severity: intermediate_rep.severity.into_iter().next().ok_or_else(|| "severity missing in OsvDetail".to_string())?,
+            version: intermediate_rep.version.into_iter().next().ok_or_else(|| "version missing in OsvDetail".to_string())?,
+            retrieved_at: intermediate_rep.retrieved_at.into_iter().next().ok_or_else(|| "retrieved_at missing in OsvDetail".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<OsvDetail> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<OsvDetail>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<OsvDetail>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for OsvDetail - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<OsvDetail> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <OsvDetail as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into OsvDetail - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// One `severity[]` entry of an OSV record.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct OsvSeverity {
+    /// The score's type (`CVSS_V3`, `CVSS_V4`, `Ubuntu`, ...).
+    #[serde(rename = "type")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub r_type: String,
+
+    /// The vector or value as OSV gives it.
+    #[serde(rename = "score")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub score: String,
+
+}
+
+
+
+impl OsvSeverity {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(r_type: String, score: String, ) -> OsvSeverity {
+        OsvSeverity {
+ r_type,
+ score,
+        }
+    }
+}
+
+/// Converts the OsvSeverity value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for OsvSeverity {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("type".to_string()),
+            Some(self.r_type.to_string()),
+
+
+            Some("score".to_string()),
+            Some(self.score.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a OsvSeverity value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for OsvSeverity {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub r_type: Vec<String>,
+            pub score: Vec<String>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing OsvSeverity".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "type" => intermediate_rep.r_type.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "score" => intermediate_rep.score.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing OsvSeverity".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(OsvSeverity {
+            r_type: intermediate_rep.r_type.into_iter().next().ok_or_else(|| "type missing in OsvSeverity".to_string())?,
+            score: intermediate_rep.score.into_iter().next().ok_or_else(|| "score missing in OsvSeverity".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<OsvSeverity> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<OsvSeverity>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<OsvSeverity>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for OsvSeverity - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<OsvSeverity> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <OsvSeverity as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into OsvSeverity - {err}"#))
                     }
              },
              std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
@@ -9709,7 +10325,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Provenance> 
 
 
 
-/// One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan (grype) with it, or when the DB (grype_db) or the current enrichment snapshot (kev, epss) was retrieved. In the posture answer, kev and epss are listed for every checked artifact, whose issues join the current snapshots at read time.
+/// One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan (grype) with it, or when the DB (grype_db) or the newest enrichment snapshot (kev, epss, cve_list, osv) was retrieved. In the posture answer, the enrichment sources are listed for every checked artifact, whose issues join their snapshots and records at read time.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct ProvenanceSource {

@@ -1,4 +1,4 @@
-// Story 4.3 (FR12, UX-DR9): the technical details name every alias, KEV, each CVSS and the raw EPSS value with its source and retrieval day; a missing datum says so plainly.
+// Stories 4.3 and 4.4 (FR12, UX-DR9): the technical details name every alias, KEV, each CVSS (Grype DB and CNA), the OSV severity and the raw EPSS value, each with its own source and retrieval day; a missing datum says so plainly.
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
 import type { FindingGroup } from '$lib/issues/issues';
@@ -18,7 +18,8 @@ const issue = (details?: FindingGroup['details']): FindingGroup => ({
 	fix: { state: 'fixed', versions: ['1.82.1'] },
 	details
 });
-const LOADED = { kev: true, epss: true };
+const LOADED = { kev: true, epss: true, cveList: true, osv: true };
+const NOTHING = { kev: false, epss: false, cveList: false, osv: false };
 const block = (details?: FindingGroup['details'], loaded = LOADED) =>
 	render(TechnicalDetails, { props: { issue: issue(details), loaded } }).body;
 const rows = (html: string) =>
@@ -52,7 +53,31 @@ test('every datum carries its source and retrieval day; the raw EPSS value names
 				base_score: 7.5,
 				retrieved_at: '2026-12-06T08:00:00Z'
 			}
-		]
+		],
+		cna: {
+			cve_id: 'CVE-2026-0042',
+			assigner: 'GitHub_M',
+			cvss: [
+				{
+					version: '3.1',
+					vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H',
+					base_score: 9.8
+				}
+			],
+			version: '2026-12-12',
+			retrieved_at: '2026-12-12T01:00:00Z'
+		},
+		osv: {
+			id: 'GHSA-hrxh-6v49-42gf',
+			severity: [
+				{
+					type: 'CVSS_V4',
+					score: 'CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:H/VA:H/SC:N/SI:N/SA:N'
+				}
+			],
+			version: '2026-12-10T08:15:30Z',
+			retrieved_at: '2026-12-12T02:00:00Z'
+		}
 	});
 	expect(text(html.split('<dl')[0])).toBe('Technical details');
 	expect(rows(html)).toEqual([
@@ -61,6 +86,11 @@ test('every datum carries its source and retrieval day; the raw EPSS value names
 		'KEV: listed, added 2026-12-01 · KEV 2026.12.10 · retrieved 11 Dec',
 		'CVSS 4.0: 8.8 · CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:H/VA:H/SC:N/SI:N/SA:N · GHSA-hrxh-6v49-42gf · Grype DB · retrieved 6 Dec',
 		'CVSS 3.1: 7.5 · CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H · CVE-2026-0042 · scored by nvd@nist.gov · Grype DB · retrieved 6 Dec',
+		// The CNA disagrees with the Grype record (9.8 against 7.5): both stay, each with its source.
+		'CVE record: CVE-2026-0042 · assigned by GitHub_M · CVE List · retrieved 12 Dec',
+		'CVSS 3.1: 9.8 · CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H · CVE-2026-0042 · scored by GitHub_M · CVE List · retrieved 12 Dec',
+		'OSV: GHSA-hrxh-6v49-42gf · OSV · retrieved 12 Dec',
+		'OSV CVSS_V4: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:H/VA:H/SC:N/SI:N/SA:N · GHSA-hrxh-6v49-42gf · OSV · retrieved 12 Dec',
 		'EPSS: 0.00043 · CVE-2026-0042 · EPSS 2026-12-11 · retrieved 11 Dec'
 	]);
 	// Mono 12px on text-2 under a rule (DESIGN.md technical-details); no hover text anywhere.
@@ -74,21 +104,47 @@ test('scanned before CVSS was recorded, not listed and no score; an empty CVSS l
 		'Vulnerability: GHSA-hrxh-6v49-42gf',
 		'KEV: not listed',
 		'CVSS: not recorded yet',
+		'CVE record: no CVE record',
+		'OSV: no OSV advisory',
 		'EPSS: no score'
 	]);
+	const unscored = rows(
+		block({
+			aliases: [],
+			cna: {
+				cve_id: 'CVE-2026-0042',
+				assigner: '',
+				cvss: [],
+				version: '2026-12-12',
+				retrieved_at: '2026-12-12T01:00:00Z'
+			},
+			osv: {
+				id: 'GHSA-hrxh-6v49-42gf',
+				severity: [],
+				version: 'v',
+				retrieved_at: '2026-12-12T02:00:00Z'
+			}
+		})
+	);
+	expect(unscored).toContain(
+		'CVE record: CVE-2026-0042 · no CVSS from the CNA · CVE List · retrieved 12 Dec'
+	);
+	expect(unscored).toContain('OSV: GHSA-hrxh-6v49-42gf · OSV · retrieved 12 Dec');
 	expect(rows(block({ aliases: [], cvss: [] }))).toContain('CVSS: none in the record');
 	expect(rows(block())).toContain('CVSS: not recorded yet');
 });
 
-test('with no KEV or EPSS snapshot yet (air-gapped, before the first fetch), no check is claimed', () => {
+test('with no enrichment snapshot yet (air-gapped, before the first fetch), no check is claimed', () => {
 	const details = { aliases: ['GHSA-hrxh-6v49-42gf'] };
-	expect(rows(block(details, { kev: false, epss: false }))).toEqual([
+	expect(rows(block(details, NOTHING))).toEqual([
 		'Vulnerability: GHSA-hrxh-6v49-42gf',
 		'KEV: no KEV data yet',
 		'CVSS: not recorded yet',
+		'CVE record: no CVE List data yet',
+		'OSV: no OSV data yet',
 		'EPSS: no EPSS data yet'
 	]);
-	const onlyKev = rows(block(details, { kev: true, epss: false }));
+	const onlyKev = rows(block(details, { ...NOTHING, kev: true }));
 	expect(onlyKev).toContain('KEV: not listed');
 	expect(onlyKev).toContain('EPSS: no EPSS data yet');
 });

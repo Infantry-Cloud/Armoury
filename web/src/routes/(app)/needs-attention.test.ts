@@ -18,7 +18,7 @@ import Home from './+page.svelte';
 vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/') } }));
 
 const checked = answer({ in_scope: 8, sbomd: 6, scanned: 6, waiting: 2 });
-/** `checked` with a KEV and an EPSS snapshot loaded. */
+/** `checked` with every enrichment source loaded. */
 const enriched: Posture = {
 	...checked,
 	provenance: {
@@ -26,7 +26,9 @@ const enriched: Posture = {
 		freshness: [
 			...checked.provenance.freshness,
 			{ feed: 'kev', as_of: '2026-12-07T11:00:00Z', stale: false },
-			{ feed: 'epss', as_of: '2026-12-07T11:00:00Z', stale: false }
+			{ feed: 'epss', as_of: '2026-12-07T11:00:00Z', stale: false },
+			{ feed: 'cve_list', as_of: '2026-12-07T11:00:00Z', stale: false },
+			{ feed: 'osv', as_of: '2026-12-07T11:00:00Z', stale: false }
 		]
 	}
 };
@@ -178,7 +180,8 @@ describe('with issues that need attention', () => {
 				'Vulnerability data · Grype DB · retrieved 6 Dec Critical ' +
 				'Vulnerability CVE-2021-44228 Found in 3 pieces of software The fix Fixed in 2.17.1 ' +
 				'Review status Not reviewed yet ' +
-				'Technical details Vulnerability CVE-2021-44228 KEV not listed CVSS not recorded yet EPSS no score'
+				'Technical details Vulnerability CVE-2021-44228 KEV not listed CVSS not recorded yet ' +
+				'CVE record no CVE record OSV no OSV advisory EPSS no score'
 		);
 		expect(overview).not.toMatch(/data-kev-tag|Actively exploited/);
 		expect(overview).toMatch(/<dd class="font-mono[^"]*">CVE-2021-44228<\/dd>/);
@@ -186,10 +189,22 @@ describe('with issues that need attention', () => {
 		// No KEV or EPSS snapshot yet (air-gapped, before the first fetch): no check is claimed.
 		const before = part(view(checked, admin, Home, LIST), 'data-issue-overview');
 		expect(text(section(before, 'data-technical-details'))).toBe(
-			'Technical details Vulnerability CVE-2021-44228 KEV no KEV data yet CVSS not recorded yet EPSS no EPSS data yet'
+			'Technical details Vulnerability CVE-2021-44228 KEV no KEV data yet CVSS not recorded yet ' +
+				'CVE record no CVE List data yet OSV no OSV data yet EPSS no EPSS data yet'
 		);
 		const quiet = section(view(checked, admin, Home, LIST, 'b'), 'data-issue-overview');
 		expect(quiet).not.toContain('data-sentence');
+		// Story 4.4 (Q2 precedence): the label names the source that gave the sentence.
+		for (const [source, label] of [
+			['cve_list', 'CVE record · CVE List · retrieved 12 Dec'],
+			['osv', 'Open source advisory · OSV · retrieved 12 Dec']
+		] as const) {
+			const sentence = { text: 'A CNA sentence.', source, retrieved_at: '2026-12-12T01:00:00Z' };
+			const items = [{ ...log4j, sentence }];
+			const body = view(enriched, admin, Home, { ...LIST, items });
+			const labelled = body.match(/<div[^>]*data-sentence[^>]*>([\s\S]*?)<\/div>/)?.[1] ?? '';
+			expect(text(labelled)).toBe(`A CNA sentence. ${label}`);
+		}
 	});
 
 	test('a KEV-listed issue: the pill with a grey KEV tag, and the technical details with every source (Story 4.3)', () => {
@@ -214,7 +229,26 @@ describe('with issues that need attention', () => {
 						base_score: 9.8,
 						retrieved_at: '2026-12-06T08:00:00Z'
 					}
-				]
+				],
+				cna: {
+					cve_id: 'CVE-2026-0042',
+					assigner: 'GitHub_M',
+					cvss: [
+						{
+							version: '3.1',
+							vector: 'CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H',
+							base_score: 5.9
+						}
+					],
+					version: '2026-12-12',
+					retrieved_at: '2026-12-12T01:00:00Z'
+				},
+				osv: {
+					id: 'GHSA-hrxh-6v49-42gf',
+					severity: [{ type: 'CVSS_V3', score: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H' }],
+					version: '2026-12-10T08:15:30Z',
+					retrieved_at: '2026-12-12T02:00:00Z'
+				}
 			}
 		});
 		const body = view(checked, admin, Home, { ...LIST, items: [exploited] }, 'x');
@@ -226,6 +260,10 @@ describe('with issues that need attention', () => {
 			'Technical details Vulnerability CVE-2026-0042 Aliases GHSA-hrxh-6v49-42gf ' +
 				'KEV listed, added 2026-12-01 · KEV 2026.12.10 · retrieved 11 Dec ' +
 				'CVSS 3.1 9.8 · CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H · CVE-2026-0042 · scored by nvd@nist.gov · Grype DB · retrieved 6 Dec ' +
+				'CVE record CVE-2026-0042 · assigned by GitHub_M · CVE List · retrieved 12 Dec ' +
+				'CVSS 3.1 5.9 · CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:H · CVE-2026-0042 · scored by GitHub_M · CVE List · retrieved 12 Dec ' +
+				'OSV GHSA-hrxh-6v49-42gf · OSV · retrieved 12 Dec ' +
+				'OSV CVSS_V3 CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H · GHSA-hrxh-6v49-42gf · OSV · retrieved 12 Dec ' +
 				'EPSS 0.94358 · CVE-2026-0042 · EPSS 2026-12-11 · retrieved 11 Dec'
 		);
 		// EPSS is only the raw value in the block: never a rating, tag, column or hover.

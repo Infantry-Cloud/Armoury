@@ -99,12 +99,12 @@ async fn gaps_name_the_biggest_source_and_follow_the_state_order() {
     assert!(posture.gaps[2].since.is_some());
     assert!(posture.checking.active);
     assert_eq!(posture.checking.estimate_seconds, Some(7_200));
-    // No DB: vulnerability data is stale and named; one caveat per gap too. Story 4.3: no KEV or
-    // EPSS snapshot adds one caveat each.
+    // No DB: vulnerability data is stale and named; one caveat per gap too. Stories 4.3, 4.4: no KEV,
+    // EPSS, CVE List or OSV snapshot adds one caveat each.
     assert!(posture.provenance.freshness[0].stale);
     assert_eq!(
         posture.provenance.caveats.len(),
-        6,
+        8,
         "{:?}",
         posture.provenance.caveats
     );
@@ -135,7 +135,7 @@ pub(super) fn checked(db_version: &str, count: i64) -> Facts {
         }],
         current_db_at_us: Some(NOW_US),
         estimate_seconds: Some(60.0),
-        snapshots: ["kev", "epss"]
+        snapshots: ["kev", "epss", "cve_list", "osv"]
             .map(|source| Snapshot {
                 source: source.to_owned(),
                 version: "2026.12.06".to_owned(),
@@ -194,8 +194,8 @@ async fn scans_on_an_older_db_give_one_caveat_and_the_current_db_is_listed() {
 async fn a_complete_answer_on_the_current_db_has_no_caveats() {
     let posture = connected(&checked(DB, 2));
     assert_eq!(posture.provenance.caveats, Vec::<String>::new());
-    // The DB, then the KEV and EPSS snapshots that every checked artifact's issues join.
-    assert_eq!(posture.provenance.sources.len(), 3);
+    // The DB, then the KEV, EPSS, CVE List and OSV snapshots that every checked artifact's issues join.
+    assert_eq!(posture.provenance.sources.len(), 5);
     assert_eq!(posture.provenance.sources[0].current, Some(true));
 }
 

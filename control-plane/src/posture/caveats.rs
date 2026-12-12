@@ -12,9 +12,9 @@ pub struct Database<'a> {
     pub failure: Option<&'a UpdateFailure>,
 }
 
-/// What the caveats need to know of an enrichment source (Story 4.3) besides its freshness.
+/// What the caveats need to know of an enrichment source (Stories 4.3, 4.4) besides its freshness.
 pub struct Enriched<'a> {
-    /// `kev` or `epss`, as its freshness entry names it.
+    /// `kev`, `epss`, `cve_list` or `osv`, as its freshness entry names it.
     pub feed: &'a str,
     /// The current snapshot's version; None without one.
     pub version: Option<&'a str>,
@@ -65,7 +65,7 @@ pub fn caveats(
                     "The vulnerability database was built at {built}, past its freshness threshold."
                 )
             }
-            (name @ ("kev" | "epss"), as_of) => {
+            (name @ ("kev" | "epss" | "cve_list" | "osv"), as_of) => {
                 let source = enriched.iter().find(|source| source.feed == name);
                 stale_enrichment(name, as_of, source)
             }
@@ -90,16 +90,33 @@ pub fn caveats(
     caveats
 }
 
-/// A stale KEV or EPSS source: its failed check, its missing snapshot or its age.
+/// A stale enrichment source: its failed check, its missing snapshot or its age.
 fn stale_enrichment(
     feed: &str,
     as_of: Option<jiff::Timestamp>,
     source: Option<&Enriched<'_>>,
 ) -> String {
-    let (what, was) = if feed == "kev" {
-        ("KEV catalogue", "was")
-    } else {
-        ("EPSS scores", "were")
+    let (what, was, missing) = match feed {
+        "kev" => (
+            "KEV catalogue",
+            "was",
+            "No KEV catalogue is present, so no issue is marked actively exploited.",
+        ),
+        "epss" => (
+            "EPSS scores",
+            "were",
+            "No EPSS scores are present, so no issue shows an EPSS value.",
+        ),
+        "cve_list" => (
+            "CVE List records",
+            "were",
+            "No CVE List records are present, so no issue shows its CNA description or CVSS.",
+        ),
+        _ => (
+            "OSV records",
+            "were",
+            "No OSV records are present, so no issue shows its OSV advisory.",
+        ),
     };
     let version = source.and_then(|source| source.version);
     match (source.and_then(|source| source.failure), version, as_of) {
@@ -111,13 +128,8 @@ fn stale_enrichment(
             "The {what} update failed at {}: {}; none is active yet.",
             failure.at, failure.reason
         ),
-        (None, None, _) | (None, Some(_), None) if feed == "kev" => {
-            "No KEV catalogue is present, so no issue is marked actively exploited.".to_owned()
-        }
-        (None, None, _) | (None, Some(_), None) => {
-            "No EPSS scores are present, so no issue shows an EPSS value.".to_owned()
-        }
-        (None, Some(_), Some(at)) => {
+        (None, _, None) => missing.to_owned(),
+        (None, _, Some(at)) => {
             format!("The {what} {was} last checked at {at}, past its freshness threshold.")
         }
     }

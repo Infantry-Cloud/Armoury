@@ -19,6 +19,24 @@ use serde_json::{Value, json};
 
 use super::{TestResult, feed_stub::serve};
 
+/// Every enrichment URL on port 1, which refuses every connection (Stories 4.3, 4.4).
+pub const CLOSED: [(&str, &str); 5] = [
+    (
+        "ARMOURY_TEST_KEV_URL",
+        "http://127.0.0.1:1/known_exploited_vulnerabilities.json",
+    ),
+    (
+        "ARMOURY_TEST_EPSS_URL",
+        "http://127.0.0.1:1/epss_scores-current.csv.gz",
+    ),
+    (
+        "ARMOURY_TEST_CVE_LIST_URL",
+        "http://127.0.0.1:1/releases/download/",
+    ),
+    ("ARMOURY_TEST_OSV_API_URL", "http://127.0.0.1:1/"),
+    ("ARMOURY_TEST_OSV_ALL_URL", "http://127.0.0.1:1/all.zip"),
+];
+
 const KEV: &str = "/feeds/known_exploited_vulnerabilities.json";
 const EPSS_CURRENT: &str = "/epss_scores-current.csv.gz";
 

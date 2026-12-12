@@ -8,7 +8,7 @@
 	import { fixWords, type FindingGroup } from '$lib/issues/issues';
 	import { REVIEW_STATUSES } from '$lib/messages/catalogue';
 	import { pieces } from '$lib/messages/home';
-	import { GROUP_WORDS, issues, SOURCE_TERMS } from '$lib/messages/issues';
+	import { GROUP_WORDS, issues, SOURCE_TERMS, SOURCE_WORDS } from '$lib/messages/issues';
 	import type { EnrichmentLoaded } from '$lib/posture/posture';
 
 	let { issue, loaded }: { issue: FindingGroup; loaded: EnrichmentLoaded } = $props();
@@ -43,7 +43,7 @@
 			<div class="flex max-w-[58ch] flex-col gap-1" data-sentence>
 				<p class="text-15 text-text-2">{issue.sentence.text}</p>
 				<p class="text-12 text-text-3">
-					{issues.source} · {SOURCE_TERMS[issue.sentence.source]} · {issues.retrieved(
+					{SOURCE_WORDS[issue.sentence.source]} · {SOURCE_TERMS[issue.sentence.source]} · {issues.retrieved(
 						issue.sentence.retrieved_at
 					)}
 				</p>

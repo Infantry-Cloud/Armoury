@@ -8,12 +8,14 @@ use crate::blackbox::{Settings, TestResult, s3_stub::S3Stub};
 #[test]
 fn a_zero_update_interval_refuses_to_start() -> TestResult {
     let object_store = S3Stub::start(true)?;
-    for variable in [
-        "ARMOURY_FEEDS_UPDATE_INTERVAL",
-        "ARMOURY_ENRICHMENT_UPDATE_INTERVAL",
+    for (variable, value) in [
+        ("ARMOURY_FEEDS_UPDATE_INTERVAL", "0s"),
+        ("ARMOURY_ENRICHMENT_UPDATE_INTERVAL", "0s"),
+        // Story 4.4: only `fleet` or `full`.
+        ("ARMOURY_OSV_MODE", "mirror"),
     ] {
         let mut settings = Settings::without_database(&object_store.endpoint())?;
-        settings.serve_env.push((variable, Some("0s".to_owned())));
+        settings.serve_env.push((variable, Some(value.to_owned())));
         let run = settings.serve_to_exit(Duration::from_secs(20))?;
         assert_ne!(run.code, Some(0), "{}", run.output);
         assert!(

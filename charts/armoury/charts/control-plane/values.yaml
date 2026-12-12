@@ -65,11 +65,16 @@ feeds:
   # it also checks at start. Zero refuses the start. Air-gapped: never.
   updateInterval: 6h
 
-# KEV and EPSS enrichment (Story 4.3).
+# KEV, EPSS, CVE List v5 and OSV enrichment (Stories 4.3, 4.4).
 enrichment:
-  # How often a connected control plane fetches the CISA KEV catalogue and the EPSS scores (`30m`,
+  # How often a connected control plane fetches KEV, EPSS, the CVE List daily deltas and OSV (`30m`,
   # `6h`); it also fetches at start. Zero refuses the start. Air-gapped: never.
   updateInterval: 6h
+  osv:
+    # `fleet`: the OSV API, for the packages in stored SBOMs and the aliases of findings. `full`:
+    # every OSV record (`all.zip`, about 3.3 GB, written to the scratch folder each check). Another
+    # value refuses the start.
+    mode: fleet
 
 # Syft and Grype run in this container and share its memory: a large image needs about 1 GiB per
 # Syft run and a Grype run about 100 MB, so 5Gi fits the default workers and the server.

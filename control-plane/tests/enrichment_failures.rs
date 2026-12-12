@@ -1,5 +1,6 @@
-//! Story 4.3 enrichment failures (`test-db` step, served binary, a KEV and EPSS stub): a failed or
-//! invalid document keeps the previous snapshot and is stale; air-gapped makes no request.
+//! Stories 4.3 and 4.4 enrichment failures (`test-db` step, served binary, the KEV and EPSS stub and
+//! the CVE List and OSV stub): a failed or invalid document keeps the previous snapshot or records and
+//! is stale; air-gapped makes no request.
 
 use std::time::Duration;
 
@@ -7,8 +8,13 @@ use crate::{
     blackbox::{
         TestResult,
         enrichment_stub::{EnrichmentStub, Tamper},
+        findings::{Finding, checked, finding, grype_db},
         logged_line,
+        posture::connection,
+        records_stub::{self, RecordsStub, cve_record, osv_record},
+        records_zip::baseline,
     },
+    enrichment_records,
     enrichment_updates::{
         ENTRIES, count, freshness, publish_first, reason_becomes, served, snapshots_become,
     },
@@ -105,7 +111,7 @@ async fn air_gapped_makes_no_enrichment_request(superuser: PgPool) -> TestResult
     let (store, server, auditor) = served(&superuser, "enrichairgap", &stub, true).await?;
     assert!(logged_line(
         &server,
-        &["KEV and EPSS enrichment configured", "true"]
+        &["KEV, EPSS, CVE List and OSV enrichment configured", "true"]
     )?);
     // Three intervals: a connected control plane would have checked each source by now.
     tokio::time::sleep(Duration::from_secs(3)).await;
@@ -127,5 +133,98 @@ async fn air_gapped_makes_no_enrichment_request(superuser: PgPool) -> TestResult
         count(&mut sql, "SELECT count(*) FROM enrichment.snapshots").await?,
         0
     );
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_refused_cve_list_or_osv_check_writes_nothing_and_is_stale(
+    superuser: PgPool,
+) -> TestResult {
+    let stub = RecordsStub::start()?;
+    let today = jiff::tz::Offset::UTC
+        .to_datetime(jiff::Timestamp::now())
+        .date();
+    let records = [cve_record("CVE-2026-0042", "A record.", Some(9.8))];
+    // Far fewer records than a real baseline: refused whole.
+    stub.publish_baseline(&today.to_string(), baseline(&records, 10)?);
+    stub.publish_osv(
+        osv_record("GO-2026-0001", "2026-12-08T08:00:00Z", &[], "Go."),
+        &[],
+    );
+    // Before any check, so no valid record is ever fetched.
+    stub.tamper(Some(records_stub::Tamper::BadModified));
+    let (store, server, auditor) =
+        enrichment_records::served(&superuser, "recordsrefused", &stub, "fleet", false).await?;
+    let mut sql = store.sql().await?;
+    let db = grype_db(&mut sql).await?;
+    let a = "00000000-0000-7000-8000-00000000000a";
+    connection(&mut sql, a, "https://registry-a.example", "status = 'ok'").await?;
+    checked(&mut sql, &db, &[(1, a, false)]).await?;
+    finding(&mut sql, 1, &Finding::new("GO-2026-0001", "high")).await?;
+
+    let cases = [("cve_list", "fewer than 100000"), ("osv", "is not a time")];
+    for (feed, reason) in cases {
+        assert!(
+            reason_becomes(&server, &auditor, feed, Some(reason))?,
+            "{reason}:\n{}",
+            server.log()
+        );
+    }
+    stub.tamper(Some(records_stub::Tamper::Truncated));
+    assert!(
+        reason_becomes(&server, &auditor, "cve_list", Some("not readable"))?,
+        "{}",
+        server.log()
+    );
+    stub.fail(true);
+    for feed in ["cve_list", "osv"] {
+        assert!(
+            reason_becomes(&server, &auditor, feed, Some("HTTP 500"))?,
+            "{}",
+            server.log()
+        );
+        let (entry, caveats) = freshness(&server, &auditor, feed)?;
+        // OSV without a snapshot dates from its last successful check (the empty fleet at start).
+        assert!(
+            entry["stale"] == true && (feed == "osv" || entry.get("as_of").is_none()),
+            "{entry}"
+        );
+        assert!(
+            caveats.iter().any(
+                |caveat| caveat.contains("HTTP 500") && caveat.ends_with("none is active yet.")
+            ),
+            "{caveats:?}"
+        );
+    }
+    // Never partially applied: no snapshot, record or entry.
+    for statement in [
+        "SELECT count(*) FROM enrichment.snapshots",
+        "SELECT count(*) FROM enrichment.cve_records",
+        "SELECT count(*) FROM enrichment.osv_records",
+        ENTRIES,
+    ] {
+        assert_eq!(count(&mut sql, statement).await?, 0, "{statement}");
+    }
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
+async fn air_gapped_makes_no_cve_list_or_osv_request(superuser: PgPool) -> TestResult {
+    let stub = RecordsStub::start()?;
+    let (_store, server, auditor) =
+        enrichment_records::served(&superuser, "recordsairgap", &stub, "full", true).await?;
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert_eq!(stub.requests(), Vec::<String>::new(), "{}", server.log());
+    for feed in ["cve_list", "osv"] {
+        let (entry, caveats) = freshness(&server, &auditor, feed)?;
+        assert!(
+            entry["stale"] == true && entry.get("as_of").is_none(),
+            "{entry}"
+        );
+        assert!(
+            caveats.iter().any(|caveat| caveat.starts_with("No ")),
+            "{caveats:?}"
+        );
+    }
     Ok(())
 }

@@ -1433,3 +1433,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: low
 - Detail: `AGENTS.md` "Layout" has no `src/enrichment/` row (KEV and EPSS snapshots, the schedule, the alias join at read time), no `enrichment` schema or `scan.findings.cvss` in the `migrations/` row, and no `scan/grype/cvss.rs`, `lib/design/ExploitedText.svelte` or `TechnicalDetails.svelte`. The Build review defers edits to agent-context files.
 - Resolution (Story 4.3 close, 2026-12-11): the `AGENTS.md` layout has a `src/enrichment/` row (KEV and EPSS fetch, validation, snapshot activation with its ledger entry, the schedule, the alias join at read time), `grype/cvss.rs` in the `src/scan/` row, the `enrichment` schema and `scan.findings.cvss` in the `migrations/` row, and `design/ExploitedText.svelte` and `design/TechnicalDetails.svelte` in the `src/lib/{...}/` row.
+
+## DW-152: OSV full-mirror mode has not run against the real `all.zip`
+
+- Status: open
+- Owner: Story 4.5 (offline feed bundle format and creation, which carries the OSV records)
+- Source: Story 4.4, Build review (2026-12-12)
+- Severity: medium (unverified)
+- Detail: `ARMOURY_OSV_MODE=full` downloads `https://osv-vulnerabilities.storage.googleapis.com/all.zip` (3,334,439,643 bytes on 2026-12-12) and refuses the whole mirror when one record fails validation, exceeds its size cap or repeats an ID. Only a two-record stub exercised it; the dev run used fleet mode. Settle: run full mode once on `mise run dev` (or parse the real archive with the same code) and record the record count, the time and the memory; widen the validation if a real record is refused.
+

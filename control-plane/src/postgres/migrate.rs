@@ -237,6 +237,10 @@ async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Erro
         format!("GRANT USAGE ON SCHEMA enrichment TO {app}"),
         format!("GRANT SELECT, INSERT ON enrichment.snapshots TO {app}"),
         format!("GRANT SELECT, INSERT, DELETE ON enrichment.kev, enrichment.epss TO {app}"),
+        // CVE List and OSV records (Story 4.4): never deleted; an update keeps the old version in history.
+        format!(
+            "GRANT SELECT, INSERT, UPDATE ON enrichment.cve_records, enrichment.osv_records TO {app}"
+        ),
         // Agent gateway: a cluster row is never deleted (a revocation keeps it); the CA is made once,
         // and a master-key rotation updates only its sealed key.
         format!("GRANT USAGE ON SCHEMA agentgw TO {app}"),

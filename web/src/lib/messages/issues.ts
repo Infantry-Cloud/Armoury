@@ -20,9 +20,18 @@ export const GROUP_WORDS: Record<SeverityGroup, string> = {
 	unrated: 'Not rated yet'
 };
 
+/** Where an issue's sentence came from, in plain words (architecture Q2 precedence). */
+export const SOURCE_WORDS: Record<SentenceSource, string> = {
+	cve_list: 'CVE record',
+	grype_db: 'Vulnerability data',
+	osv: 'Open source advisory'
+};
+
 /** Where an issue's sentence came from, as its source term. */
 export const SOURCE_TERMS: Record<SentenceSource, string> = {
-	grype_db: 'Grype DB'
+	cve_list: 'CVE List',
+	grype_db: 'Grype DB',
+	osv: 'OSV'
 };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -62,7 +71,6 @@ export const issues = {
 	theFix: 'The fix',
 	reviewStatus: 'Review status',
 	severity: 'Severity',
-	source: 'Vulnerability data',
 	retrieved: (at: string): string => `retrieved ${dayWords(at)}`,
 	fixed: (versions: string[]): string => `Fixed in ${versions.join(' or ')}`,
 	noFixYet: 'No fix yet',
@@ -86,6 +94,8 @@ export const technical = {
 	kev: 'KEV',
 	cvss: 'CVSS',
 	epss: 'EPSS',
+	cveRecord: 'CVE record',
+	osv: 'OSV',
 	kevListed: (added: string): string => `listed, added ${added}`,
 	notListed: 'not listed',
 	noKevYet: 'no KEV data yet',
@@ -93,10 +103,20 @@ export const technical = {
 	notRecordedYet: 'not recorded yet',
 	noneInRecord: 'none in the record',
 	noScore: 'no score',
+	noCveRecord: 'no CVE record',
+	noCveListYet: 'no CVE List data yet',
+	noOsvRecord: 'no OSV advisory',
+	noOsvYet: 'no OSV data yet',
+	noCnaScore: 'no CVSS from the CNA',
+	assignedBy: (assigner: string): string => `assigned by ${assigner}`,
 	/** "KEV 2026.12.10 · retrieved 11 Dec" */
 	source: (term: string, version: string, retrievedAt: string): string =>
 		`${term} ${version} · retrieved ${dayWords(retrievedAt)}`,
 	/** "Grype DB · retrieved 6 Dec" */
 	grypeSource: (retrievedAt: string): string => `Grype DB · retrieved ${dayWords(retrievedAt)}`,
+	/** "CVE List · retrieved 12 Dec" */
+	cveListSource: (retrievedAt: string): string => `CVE List · retrieved ${dayWords(retrievedAt)}`,
+	/** "OSV · retrieved 12 Dec" */
+	osvSource: (retrievedAt: string): string => `OSV · retrieved ${dayWords(retrievedAt)}`,
 	scoredBy: (source: string): string => `scored by ${source}`
 } as const;

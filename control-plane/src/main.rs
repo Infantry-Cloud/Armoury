@@ -185,9 +185,12 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     // Air-gapped: no schedule, so no request reaches the listing; only a bundle import adds a DB.
     let feeds_source = (!air_gapped).then(grype_db_source).transpose()?;
     let enrichment_update = enrichment::interval_from_env().map_err(anyhow::Error::msg)?;
-    tracing::info!(interval = ?enrichment_update, air_gapped, "KEV and EPSS enrichment configured");
-    // Air-gapped: no schedule, so no request reaches KEV or EPSS; only a bundle import adds a snapshot.
-    let enrichment_source = (!air_gapped).then(enrichment_source).transpose()?;
+    let osv_mode = enrichment::osv_mode_from_env().map_err(anyhow::Error::msg)?;
+    tracing::info!(interval = ?enrichment_update, air_gapped, osv_mode = osv_mode.name(), "KEV, EPSS, CVE List and OSV enrichment configured");
+    // Air-gapped: no schedule, so no request reaches any enrichment source; only a bundle import adds a snapshot.
+    let enrichment_source = (!air_gapped)
+        .then(|| enrichment_source(osv_mode))
+        .transpose()?;
     let enrichment = enrichment::Enrichment::new(pool.clone());
     let reenumerate = inventory::interval_from_env().map_err(anyhow::Error::msg)?;
     tracing::info!(interval = ?reenumerate, "re-enumeration configured");
@@ -222,6 +225,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         .context("job queue")?;
     inventory::sweep_run_folders(&std::env::temp_dir());
     tools::sweep(&std::env::temp_dir(), scan::RUN_FOLDER);
+    tools::sweep(&std::env::temp_dir(), enrichment::SCRATCH_PREFIX);
     let mut jobs = queue.start().context("starting the job queue")?;
     tokio::spawn(scan::enqueue_missing(pool.clone(), queue.clone()));
     tokio::spawn(inventory::index_missing_keys(pool.clone(), store.clone()));
@@ -377,9 +381,9 @@ fn grype_db_source() -> anyhow::Result<feeds::Source> {
     Ok(feeds::Source { http, listing })
 }
 
-/// The KEV and EPSS URLs (`ARMOURY_TEST_KEV_URL` and `ARMOURY_TEST_EPSS_URL` exist for tests only)
-/// and their HTTP client; direct, as the Grype DB listing.
-fn enrichment_source() -> anyhow::Result<enrichment::Source> {
+/// The enrichment URLs (the `ARMOURY_TEST_*_URL` variables exist for tests only) and their HTTP
+/// client; direct, as the Grype DB listing.
+fn enrichment_source(osv_mode: enrichment::OsvMode) -> anyhow::Result<enrichment::Source> {
     let url = |name: &str, default: &str| -> anyhow::Result<reqwest::Url> {
         let set = std::env::var(name).ok().filter(|value| !value.is_empty());
         if let Some(value) = &set {
@@ -401,6 +405,11 @@ fn enrichment_source() -> anyhow::Result<enrichment::Source> {
         http,
         kev: url("ARMOURY_TEST_KEV_URL", enrichment::KEV_URL)?,
         epss: url("ARMOURY_TEST_EPSS_URL", enrichment::EPSS_URL)?,
+        cve_list: url("ARMOURY_TEST_CVE_LIST_URL", enrichment::CVE_LIST_URL)?,
+        osv_api: url("ARMOURY_TEST_OSV_API_URL", enrichment::OSV_API_URL)?,
+        osv_all: url("ARMOURY_TEST_OSV_ALL_URL", enrichment::OSV_ALL_URL)?,
+        osv_mode,
+        scratch: std::env::temp_dir(),
     })
 }
 

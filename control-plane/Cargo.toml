@@ -32,6 +32,7 @@ axum.workspace = true
 axum-extra.workspace = true
 base64.workspace = true
 flate2.workspace = true
+futures.workspace = true
 getrandom.workspace = true
 headers.workspace = true
 hex.workspace = true
@@ -43,6 +44,7 @@ k8s-openapi.workspace = true
 kube.workspace = true
 oci-client.workspace = true
 openidconnect.workspace = true
+percent-encoding.workspace = true
 prost.workspace = true
 rcgen = { workspace = true, features = ["x509-parser"] }
 reqwest.workspace = true

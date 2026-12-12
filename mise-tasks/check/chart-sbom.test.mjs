@@ -79,6 +79,14 @@ test('KEV and EPSS are fetched at the enrichment interval', () => {
 	assert.equal(environment(set.docs, armouryContainer(controlPlane(set.docs))).get('ARMOURY_ENRICHMENT_UPDATE_INTERVAL'), '30m');
 });
 
+test('the OSV mode is a Helm value', () => {
+	const { docs } = render();
+	assert.equal(environment(docs, armouryContainer(controlPlane(docs))).get('ARMOURY_OSV_MODE'), 'fleet');
+
+	const set = render('--set', 'control-plane.enrichment.osv.mode=full');
+	assert.equal(environment(set.docs, armouryContainer(controlPlane(set.docs))).get('ARMOURY_OSV_MODE'), 'full');
+});
+
 test('every connection is enumerated again at the interval', () => {
 	const { docs } = render();
 	assert.equal(environment(docs, armouryContainer(controlPlane(docs))).get('ARMOURY_REENUMERATE_INTERVAL'), '15m');

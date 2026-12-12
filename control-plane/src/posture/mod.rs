@@ -153,7 +153,7 @@ fn answer(
     let mut sources = sources(facts, current_db)?;
     for (feed, _) in &checks {
         if let Some(found) = snapshot(facts, *feed) {
-            // Every checked artifact's issues join the current snapshot when they are read.
+            // Every checked artifact's issues join the current snapshot or records when they are read.
             let mut source = models::ProvenanceSource::new(
                 feed.name().to_owned(),
                 found.version.clone(),
@@ -194,7 +194,12 @@ fn answer(
 }
 
 /// The enrichment sources, in freshness and source order.
-const ENRICHED: [enrichment::Feed; 2] = [enrichment::Feed::Kev, enrichment::Feed::Epss];
+const ENRICHED: [enrichment::Feed; 4] = [
+    enrichment::Feed::Kev,
+    enrichment::Feed::Epss,
+    enrichment::Feed::CveList,
+    enrichment::Feed::Osv,
+];
 
 /// The current snapshot of `feed`; None without one.
 fn snapshot(facts: &Facts, feed: enrichment::Feed) -> Option<&store::Snapshot> {
