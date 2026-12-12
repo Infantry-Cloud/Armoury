@@ -24,7 +24,7 @@ build:
 # NOTE: the dev vCluster syncer rewrites `.spec.type` of the LoadBalancer agent Service, so Helm's
 # server-side apply needs --force-conflicts on every upgrade there.
 deploy:
-  image: ghcr.io/okteto/pipeline-runner:1.50.2@sha256:ab32e7e76b65dbb999cc44162cb8f9a1be6d8186d7a94c9f196e7e1ea4edb588
+  image: ghcr.io/okteto/pipeline-runner:1.51.0@sha256:6d69f80f2ed21af2074f7f43e62c4a3708266c7567ebd740be6002619455250a
   commands:
     - name: Deploy the Armoury chart
       command: >-
@@ -75,7 +75,7 @@ dev:
 # Playwright run selects its spec files and writes its own JUnit file; `ci:e2e` merges them into e2e.xml.
 test:
   e2e:
-    image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+    image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
     context: web
     caches:
       - /root/.npm
@@ -85,7 +85,7 @@ test:
       - >-
         CI=true
         ARMOURY_E2E_DESTRUCTIVE=true
-        ARMOURY_E2E_PROBE_IMAGE=docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+        ARMOURY_E2E_PROBE_IMAGE=docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
         PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e.xml
         ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080"
         npx playwright test e2e/smoke.spec.ts e2e/install.spec.ts e2e/sign-in.spec.ts e2e/theme.spec.ts e2e/shell.spec.ts e2e/a11y.spec.ts e2e/palette.spec.ts e2e/evidence.spec.ts e2e/object-store.spec.ts e2e/connections.spec.ts e2e/agent.spec.ts e2e/home.spec.ts e2e/software.spec.ts
@@ -100,7 +100,7 @@ test:
     artifacts:
       - test-results
   e2e-airgap:
-    image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+    image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
     context: web
     caches:
       - /root/.npm
@@ -110,7 +110,7 @@ test:
       - >-
         CI=true
         ARMOURY_E2E_DESTRUCTIVE=true
-        ARMOURY_E2E_PROBE_IMAGE=docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+        ARMOURY_E2E_PROBE_IMAGE=docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
         PLAYWRIGHT_JUNIT_OUTPUT_FILE=test-results/e2e-airgap.xml
         ARMOURY_E2E_BASE_URL="http://armoury-control-plane.${OKTETO_NAMESPACE}.svc.cluster.local:8080"
         npx playwright test e2e/airgap.spec.ts
