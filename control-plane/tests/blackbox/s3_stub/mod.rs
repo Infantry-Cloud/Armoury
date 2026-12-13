@@ -1,7 +1,9 @@
-//! A local stub of the S3 bucket calls (exists, create) and object calls (HEAD, PUT, GET), so the
-//! tests need no object store.
+//! A local stub of the S3 bucket calls (exists, create, list) and object calls (HEAD, PUT, GET), so
+//! the tests need no object store. A PUT with `If-None-Match: *` never replaces an object (412).
 //!
 //! It is a test double, not an oracle: the assertions stay in the test files.
+
+mod answers;
 
 use std::{
     collections::BTreeMap,
@@ -11,16 +13,40 @@ use std::{
     time::Duration,
 };
 
+use percent_encoding::percent_decode_str;
+
 use super::BUCKET;
+use answers::{
+    Page, internal_error, list_bucket, list_buckets, list_objects, no_such_bucket, no_such_key,
+    precondition_failed,
+};
+
+/// One received call, as a refusal rule sees it.
+pub struct Call<'a> {
+    pub method: &'a str,
+    /// The object key, or the prefix of a list call.
+    pub key: &'a str,
+    /// True for a `ListObjectsV2` call.
+    pub list: bool,
+}
+
+type Refusal = Box<dyn Fn(&Call<'_>) -> bool + Send>;
+type KeyRule = Box<dyn Fn(&str) -> bool + Send>;
 
 #[derive(Default)]
 struct State {
     bucket_exists: bool,
     requests: Vec<String>,
-    /// Stored objects by key (the path after the bucket).
+    /// Stored objects by key (the path after the bucket, decoded).
     objects: BTreeMap<String, Vec<u8>>,
     /// When set, every object key exists with these bytes and a PUT stores nothing.
     every_object: Option<Vec<u8>>,
+    /// Every object PUT: its key, and true when it carried `If-None-Match: *`.
+    writes: Vec<(String, bool)>,
+    /// The object and list calls that get a 500 answer.
+    refusal: Option<Refusal>,
+    /// The new keys at which another writer is always first, and the bytes that it stores.
+    taken: Option<(KeyRule, Vec<u8>)>,
 }
 
 /// Answers path-style requests for the bucket `armoury` on a loopback port.
@@ -81,6 +107,25 @@ impl S3Stub {
         lock(&self.state).every_object = Some(bytes.to_vec());
     }
 
+    /// Every object PUT so far as (key, it carried `If-None-Match: *`), refused ones included.
+    pub fn writes(&self) -> Vec<(String, bool)> {
+        lock(&self.state).writes.clone()
+    }
+
+    /// Answers 500 to each object or list call that `rule` selects, until `refuse_nothing`.
+    pub fn refuse_when(&self, rule: impl Fn(&Call<'_>) -> bool + Send + 'static) {
+        lock(&self.state).refusal = Some(Box::new(rule));
+    }
+
+    pub fn refuse_nothing(&self) {
+        lock(&self.state).refusal = None;
+    }
+
+    /// Stores `bytes` under each new key that `rule` selects before its PUT: another writer is first.
+    pub fn take_new_keys(&self, rule: impl Fn(&str) -> bool + Send + 'static, bytes: &[u8]) {
+        lock(&self.state).taken = Some((Box::new(rule), bytes.to_vec()));
+    }
+
     /// The object calls so far as (method, key), in the order received.
     pub fn object_calls(&self) -> Vec<(String, String)> {
         let prefix = format!("/{BUCKET}/");
@@ -90,8 +135,8 @@ impl S3Stub {
                 let mut parts = line.split_whitespace();
                 let method = parts.next()?;
                 let path = parts.next()?.split('?').next()?;
-                let key = path.strip_prefix(&prefix)?;
-                (!key.is_empty()).then(|| (method.to_owned(), key.to_owned()))
+                let key = decoded(path.strip_prefix(&prefix)?);
+                (!key.is_empty()).then(|| (method.to_owned(), key))
             })
             .collect()
     }
@@ -114,7 +159,7 @@ fn answer(stream: TcpStream, state: &Mutex<State>) -> std::io::Result<()> {
     let method = parts.next().unwrap_or_default().to_owned();
     let target = parts.next().unwrap_or_default().to_owned();
 
-    let (mut length, mut chunked) = (0_usize, false);
+    let (mut length, mut chunked, mut write_once) = (0_usize, false, false);
     loop {
         let mut header = String::new();
         if reader.read_line(&mut header)? == 0 || header.trim().is_empty() {
@@ -125,6 +170,7 @@ fn answer(stream: TcpStream, state: &Mutex<State>) -> std::io::Result<()> {
             length = value.trim().parse().unwrap_or(0);
         }
         chunked |= header.starts_with("transfer-encoding:") && header.contains("chunked");
+        write_once |= header.strip_prefix("if-none-match:").map(str::trim) == Some("*");
         if header.starts_with("expect:") && header.contains("100-continue") {
             stream.write_all(b"HTTP/1.1 100 Continue\r\n\r\n")?;
         }
@@ -139,27 +185,40 @@ fn answer(stream: TcpStream, state: &Mutex<State>) -> std::io::Result<()> {
         reader.by_ref().take(length as u64).read_to_end(&mut sent)?;
     }
 
-    let path = target.split('?').next().unwrap_or_default();
+    let (path, query) = target.split_once('?').unwrap_or((&target, ""));
     let on_bucket = path.trim_matches('/') == BUCKET;
     let key = path
         .strip_prefix(&format!("/{BUCKET}/"))
-        .filter(|key| !key.is_empty());
+        .filter(|key| !key.is_empty())
+        .map(decoded);
+    let list =
+        on_bucket && method == "GET" && parameter(query, "list-type").as_deref() == Some("2");
+    let prefix = parameter(query, "prefix").unwrap_or_default();
     let (status, body) = {
         let mut state = lock(state);
         state.requests.push(request_line.trim().to_owned());
-        match (method.as_str(), on_bucket, key) {
+        let call = Call {
+            method: &method,
+            key: key.as_deref().unwrap_or(&prefix),
+            list,
+        };
+        let refused =
+            (list || key.is_some()) && state.refusal.as_ref().is_some_and(|refuses| refuses(&call));
+        match (method.as_str(), on_bucket, key.as_deref()) {
+            _ if refused => ("500 Internal Server Error", internal_error()),
             ("PUT", true, _) => {
                 state.bucket_exists = true;
                 ("200 OK", Vec::new())
+            }
+            ("GET", true, _) if state.bucket_exists && list => {
+                ("200 OK", listed(&state.objects, query, &prefix))
             }
             ("HEAD" | "GET", true, _) if state.bucket_exists => ("200 OK", list_bucket()),
             ("HEAD" | "GET", true, _) => ("404 Not Found", no_such_bucket()),
             ("GET", false, None) if path == "/" => ("200 OK", list_buckets(state.bucket_exists)),
             ("PUT", false, Some(key)) if state.bucket_exists => {
-                if state.every_object.is_none() {
-                    state.objects.insert(key.to_owned(), sent);
-                }
-                ("200 OK", Vec::new())
+                state.writes.push((key.to_owned(), write_once));
+                store(&mut state, key, sent, write_once)
             }
             ("HEAD" | "GET", false, Some(key)) if state.bucket_exists => {
                 match state.every_object.as_ref().or(state.objects.get(key)) {
@@ -182,34 +241,60 @@ fn answer(stream: TcpStream, state: &Mutex<State>) -> std::io::Result<()> {
     stream.write_all(&body)
 }
 
-fn list_bucket() -> Vec<u8> {
-    format!(
-        r#"<?xml version="1.0" encoding="UTF-8"?><ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Name>{BUCKET}</Name><Prefix></Prefix><KeyCount>0</KeyCount><MaxKeys>1000</MaxKeys><IsTruncated>false</IsTruncated></ListBucketResult>"#
-    )
-    .into_bytes()
+/// A PUT of `sent` under `key`: an object that exists stays when the PUT is `write_once`.
+fn store(state: &mut State, key: &str, sent: Vec<u8>, write_once: bool) -> (&'static str, Vec<u8>) {
+    if state.every_object.is_none() {
+        let first = state
+            .taken
+            .as_ref()
+            .filter(|(taken, _)| taken(key) && !state.objects.contains_key(key))
+            .map(|(_, bytes)| bytes.clone());
+        if let Some(bytes) = first {
+            state.objects.insert(key.to_owned(), bytes);
+        }
+    }
+    let exists = state.every_object.is_some() || state.objects.contains_key(key);
+    if write_once && exists {
+        return ("412 Precondition Failed", precondition_failed());
+    }
+    if state.every_object.is_none() {
+        state.objects.insert(key.to_owned(), sent);
+    }
+    ("200 OK", Vec::new())
 }
 
-fn list_buckets(bucket_exists: bool) -> Vec<u8> {
-    let bucket = if bucket_exists {
-        format!(
-            "<Bucket><Name>{BUCKET}</Name><CreationDate>2026-01-01T00:00:00.000Z</CreationDate></Bucket>"
-        )
-    } else {
-        String::new()
-    };
-    format!(
-        r#"<?xml version="1.0" encoding="UTF-8"?><ListAllMyBucketsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Owner><ID>stub</ID></Owner><Buckets>{bucket}</Buckets></ListAllMyBucketsResult>"#
-    )
-    .into_bytes()
+/// One `ListObjectsV2` page of `objects`: `prefix`, `start-after`, `continuation-token`, `max-keys`.
+fn listed(objects: &BTreeMap<String, Vec<u8>>, query: &str, prefix: &str) -> Vec<u8> {
+    let after = parameter(query, "continuation-token")
+        .or_else(|| parameter(query, "start-after"))
+        .unwrap_or_default();
+    let max_keys = parameter(query, "max-keys")
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(1000);
+    let mut matching = objects
+        .iter()
+        .filter(|(key, _)| key.starts_with(prefix) && key.as_str() > after.as_str())
+        .map(|(key, bytes)| (key.as_str(), bytes.len()));
+    let keys: Vec<(&str, usize)> = matching.by_ref().take(max_keys).collect();
+    let next = matching.next().and(keys.last()).map(|(key, _)| *key);
+    list_objects(&Page {
+        prefix,
+        max_keys,
+        keys,
+        next,
+        url_encoded: parameter(query, "encoding-type").as_deref() == Some("url"),
+    })
 }
 
-fn no_such_bucket() -> Vec<u8> {
-    format!(
-        r#"<?xml version="1.0" encoding="UTF-8"?><Error><Code>NoSuchBucket</Code><Message>The specified bucket does not exist</Message><BucketName>{BUCKET}</BucketName><RequestId>stub</RequestId></Error>"#
-    )
-    .into_bytes()
+/// The decoded value of the query parameter `name`.
+fn parameter(query: &str, name: &str) -> Option<String> {
+    query
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .find(|(key, _)| *key == name)
+        .map(|(_, value)| decoded(value))
 }
 
-fn no_such_key() -> Vec<u8> {
-    br#"<?xml version="1.0" encoding="UTF-8"?><Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message><RequestId>stub</RequestId></Error>"#.to_vec()
+fn decoded(text: &str) -> String {
+    percent_decode_str(text).decode_utf8_lossy().into_owned()
 }

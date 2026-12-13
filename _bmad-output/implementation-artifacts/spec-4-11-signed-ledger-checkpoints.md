@@ -114,18 +114,29 @@ context:
 
 **Acceptance Criteria:** as above (epics.md); the matrix lists the edge cases.
 
+**Acceptance tests (ATDD, 2026-12-13; ordinary code, all red before Build):**
+- `control-plane/tests/ledger_checkpoints.rs` -- AC 2 (interval, a bad interval), AC 4 (the checkpoint and its outside copy), AC 6 (the report fields).
+- `control-plane/tests/ledger_checkpoint_failures.rs` -- AC 4 (a signing failure, a failed outside write, no overwrite).
+- `control-plane/tests/ledger_checkpoint_restore.rs` -- AC 4 with the AC 1 decisions (continuity, `record-restore`).
+- `control-plane/tests/ledger_checkpoint_key.rs` -- AC 3 (key entries, an operator cosign key, a refused start).
+- `control-plane/tests/ledger_checkpoint_secrecy.rs` -- AC 3 (the private key never leaves).
+- `control-plane/tests/ledger_checkpoint_tamper.rs` -- AC 5 (recompute, removed tail, another key, a malformed entry).
+- `control-plane/tests/ledger_checkpoint_trust.rs` -- AC 5 (previous public keys, an unreadable object store).
+- `mise-tasks/check/chart-signing.test.mjs` -- AC 2, AC 3, AC 6 (chart values, the key Secret, the README).
+- Helpers: `control-plane/tests/blackbox/checkpoints/`, `blackbox/s3_stub/` (was `s3_stub.rs`: `If-None-Match`, list, faults), `blackbox/evidence_search.rs::tables_holding`. T8 keeps the harness key for all other served tests.
+
 ## AC-to-test
 
-ATDD (next stage) writes and may rename these; Build adds the unit tests.
+ATDD wrote these tests on 2026-12-13 (`_bmad-output/test-artifacts/atdd-checklist-4-11-signed-ledger-checkpoints.md`); all fail before the code. Build adds the unit tests. `DB` is the `test-db` step; `tasks` is `test-tasks`.
 
-| AC | Planned test (`path::name`) | Level | Result |
+| AC | Test (`path::name`) | Level | Result |
 |---|---|---|---|
 | 1 Decisions recorded and approved | Manual: `architecture.md` Retention item 2 "Decisions (Story 4.11)" and the Signing amendment; Change Log `Unattended: plan approved` | manual | |
-| 2 Daily default, Helm value | `mise-tasks/check/chart-signing.test.mjs::the checkpoint interval is 24h unless the value sets another`; `control-plane/tests/ledger_checkpoints.rs::a_checkpoint_follows_each_interval_and_skips_an_idle_ledger` | chart, DB | |
-| 3 Key, key entries, no leak | `chart-signing.test.mjs::the chart generates and keeps a P-256 key unless an existing Secret is set`; `control-plane/tests/ledger_checkpoint_key.rs::each_public_key_in_use_is_appended_once`, `::an_operator_cosign_key_signs_the_checkpoints`, `::a_missing_or_unreadable_key_refuses_the_start`, `::the_private_key_never_reaches_the_database_the_api_or_the_logs` | chart, DB | |
-| 4 Job, outside copy, failure | `ledger_checkpoints.rs::a_checkpoint_seals_the_head_and_is_kept_outside_the_database`, `::an_outside_checkpoint_is_never_overwritten`, `::a_signing_failure_keeps_the_previous_checkpoint_and_is_retried`, `::a_failed_outside_write_is_written_from_the_ledger`, `::a_ledger_without_the_outside_head_is_not_sealed`, `::record_restore_names_the_lost_checkpoint_and_seals_the_restored_ledger` | DB (S3 stub, real cosign) | |
-| 5 Verification against superuser changes | `control-plane/tests/ledger_checkpoint_tamper.rs::a_full_recompute_fails_at_the_first_checkpoint_after_the_change`, `::a_removed_tail_ends_before_the_newest_outside_checkpoint`, `::a_checkpoint_signed_with_another_key_is_refused`, `::a_previous_key_from_the_chart_keeps_old_checkpoints_verifiable`, `::an_unreadable_object_store_never_reports_intact` | DB | |
-| 6 API and README | `ledger_checkpoints.rs::the_verification_names_the_latest_checkpoint_and_the_uncovered_entries`; manual: the README's offline command against a checkpoint of the dev deployment | DB, manual | |
+| 2 Daily default, Helm value | `mise-tasks/check/chart-signing.test.mjs::the checkpoint interval is 24h unless the value sets another`; `control-plane/tests/ledger_checkpoints.rs::a_checkpoint_follows_each_interval_and_skips_an_idle_ledger`, `::an_invalid_checkpoint_interval_stops_the_start` | tasks, DB | red (ATDD) |
+| 3 Key, key entries, no leak | `chart-signing.test.mjs::the chart generates and keeps a P-256 key unless an existing Secret is set`, `::previous public keys reach the control plane for a rotation`; `control-plane/tests/ledger_checkpoint_key.rs::each_public_key_in_use_is_appended_once`, `::an_operator_cosign_key_signs_the_checkpoints`, `::a_missing_or_unreadable_key_refuses_the_start`; `control-plane/tests/ledger_checkpoint_secrecy.rs::the_private_key_never_reaches_the_database_the_api_or_the_logs` | tasks, DB | red (ATDD) |
+| 4 Job, outside copy, failure | `ledger_checkpoints.rs::a_checkpoint_seals_the_head_and_is_kept_outside_the_database`; `control-plane/tests/ledger_checkpoint_failures.rs::a_signing_failure_keeps_the_previous_checkpoint_and_is_retried`, `::a_failed_outside_write_is_written_from_the_ledger`, `::an_outside_checkpoint_is_never_overwritten`; `control-plane/tests/ledger_checkpoint_restore.rs::a_ledger_without_the_outside_head_is_not_sealed`, `::record_restore_names_the_lost_checkpoint_and_seals_the_restored_ledger` | DB (S3 stub, real cosign) | red (ATDD) |
+| 5 Verification against superuser changes | `control-plane/tests/ledger_checkpoint_tamper.rs::a_full_recompute_fails_at_the_first_checkpoint_after_the_change`, `::a_removed_tail_ends_before_the_newest_outside_checkpoint`, `::a_checkpoint_signed_with_another_key_is_refused`, `::a_malformed_checkpoint_entry_is_refused`; `control-plane/tests/ledger_checkpoint_trust.rs::a_previous_key_from_the_chart_keeps_old_checkpoints_verifiable`, `::an_unreadable_object_store_never_reports_intact` | DB | red (ATDD) |
+| 6 API and README | `ledger_checkpoints.rs::the_verification_names_the_latest_checkpoint_and_the_uncovered_entries`; `chart-signing.test.mjs::the README gives the offline verification command and states the limits`; manual: the README's offline command against a checkpoint of the dev deployment | DB, tasks, manual | red (ATDD) |
 
 ## Deferred work in scope
 
@@ -145,6 +156,11 @@ ATDD (next stage) writes and may rename these; Build adds the unit tests.
 - 2026-12-13 -- Unattended: the chart generates the key (`genPrivateKey`, `lookup`, keep) instead of the control plane through the Kubernetes API. The AC says that the control plane generates it on first start; the master key reads the same architecture words the same way. Runtime generation needs Secret rights and API-server egress, which the air-gapped NetworkPolicy blocks, and `create` on Secrets cannot be limited to one name. GitOps tools without `lookup` must set `signing.existingSecret`, as for the master key. For Daniel in the decision report.
 - 2026-12-13 -- Unattended: `risk: 'high'` (signing and tamper evidence; `flow.json` lists 4.11). Spec about 3,900 tokens, inside the 4,000 target.
 - 2026-12-13 -- Unattended: plan approved (CHECKPOINT 1, "Approve and stop": high risk), including the `architecture.md` amendment of AC 1 (Daniel's standing approval, story-lifecycle.md "Unattended loop"). Status `ready-for-dev`. Next: `bmad-testarch-atdd` with this spec.
+- 2026-12-13 -- Unattended: ATDD ran in Create mode (the first option), with AI generation and one writer; no question went to Daniel.
+- 2026-12-13 -- ATDD (change `kqnmrpnz`): 19 database tests and 4 chart tests, all red before the code (`atdd-checklist-4-11-signed-ledger-checkpoints.md` has the evidence and the notes for Build). The planned `ledger_checkpoints.rs` is split by behaviour group into `ledger_checkpoints.rs`, `ledger_checkpoint_failures.rs` and `ledger_checkpoint_restore.rs`; the key leak test is in `ledger_checkpoint_secrecy.rs` and the trust tests in `ledger_checkpoint_trust.rs`. Added to the plan: `an_invalid_checkpoint_interval_stops_the_start`, `a_malformed_checkpoint_entry_is_refused`, the chart tests for the previous public keys and the README, and a second case of the recompute test (the rewrite without its checkpoint entries).
+- 2026-12-13 -- Unattended: ATDD fixed the names that the spec leaves open (the statement fields `entries` and `key_fingerprint` with flat `from` and `to`; the payload fields of the key and restore entries; the reason line `armoury ledger: `; chart values under `control-plane.evidence` and `control-plane.signing`, `previousPublicKeys` as a list). Build can change a name with a Change Log line and one helper edit. For Daniel in the decision report.
+- 2026-12-13 -- Unattended: ATDD fixed two behaviours from the spec's rules. A signature object without its statement object is an unfinished write, so the report stays `intact` on the newest complete outside checkpoint. A statement object with other bytes at the newest key makes the report never `intact`. For Daniel in the decision report.
+- 2026-12-13 -- Dev deployment at ATDD (`/readyz` 200): `armoury ledger checkpoint` in the Pod answers `unknown command "ledger"`; the verification report has no `uncovered_entries`; the health report has no warning. SeaweedFS answers 412 `PreconditionFailed` to a second PUT with `If-None-Match: *` and keeps the first bytes (probe from the Pod, object removed), so T2 needs no HEAD-then-PUT fallback. `rusty-s3` has no `xml` feature here: `ListObjectsV2` needs it or a small parser (T2).
 
 ## Review Triage Log
 

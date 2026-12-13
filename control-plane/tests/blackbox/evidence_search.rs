@@ -1,5 +1,5 @@
 //! Story 2.1 AC 6 helper: the ledger and the history tables that hold a value, for the tests that
-//! search them for a credential.
+//! search them for a credential; Story 4.11 searches every table for the signing key.
 
 use sqlx::{AssertSqlSafe, PgConnection, query_scalar};
 
@@ -38,4 +38,36 @@ pub async fn evidence_holding(sql: &mut PgConnection, value: &str) -> TestResult
         }
     }
     Ok(holding)
+}
+
+/// Every table outside the system schemas, partitions as their own tables.
+const ALL_TABLES: &str = "SELECT format('%I.%I', n.nspname, c.relname) \
+     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace \
+     WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema') \
+     ORDER BY 1";
+
+/// Every (table, position in `values`) where a row of any table holds that value in its text
+/// (Story 4.11); one statement, because a database behind a port-forward answers slowly.
+pub async fn tables_holding(
+    sql: &mut PgConnection,
+    values: &[&str],
+) -> TestResult<Vec<(String, i64)>> {
+    let tables: Vec<String> = query_scalar(ALL_TABLES).fetch_all(&mut *sql).await?;
+    // Each name is `format('%I.%I')` text; `strpos` matches literally.
+    let searches: Vec<String> = tables
+        .iter()
+        .map(|table| {
+            format!(
+                "SELECT DISTINCT '{table}' AS name, needle.position FROM {table} AS stored, \
+                 unnest($1::text[]) WITH ORDINALITY AS needle(value, position) \
+                 WHERE strpos(stored::text, needle.value) > 0"
+            )
+        })
+        .collect();
+    let statement = format!("{} ORDER BY 1, 2", searches.join(" UNION ALL "));
+    let values: Vec<String> = values.iter().map(|value| (*value).to_owned()).collect();
+    Ok(sqlx::query_as(AssertSqlSafe(statement))
+        .bind(values)
+        .fetch_all(sql)
+        .await?)
 }
