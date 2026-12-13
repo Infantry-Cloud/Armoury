@@ -78,7 +78,7 @@ development_status:
   4-3-kev-and-epss-enrichment-with-source-attribution: done
   4-4-osv-and-cna-record-enrichment: done
   4-5-offline-feed-bundle-format-and-creation: done
-  4-11-signed-ledger-checkpoints: backlog
+  4-11-signed-ledger-checkpoints: ready-for-dev
   4-12-osv-without-package-names-by-default: backlog
   4-6-import-an-offline-bundle-into-an-air-gapped-instance: backlog
   4-7-honest-feed-staleness-across-home-and-issues: backlog

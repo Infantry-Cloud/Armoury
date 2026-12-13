@@ -4936,7 +4936,7 @@
         "story:4:4.5"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "ready-for-dev",
       "publication": "published",
       "remote": {
         "id": "b5f4290e-53ab-4680-aa42-ad752b8cd47f",
@@ -4983,6 +4983,177 @@
           "until": "2026-12-08T14:23:54+00:00"
         }
       ]
+    },
+    {
+      "key": "task:story:9:9.6:t1",
+      "kind": "task",
+      "title": "Task T1: signing key load and import, trusted keys",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-11-signed-ledger-checkpoints.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:9:9.6",
+      "after": [],
+      "done_when": "Story 4.11 AC-3 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-13 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a6988ac41de724be; tried for T1 only); Reconcile retries."
+    },
+    {
+      "key": "task:story:9:9.6:t2",
+      "kind": "task",
+      "title": "Task T2: write-once put, get and list in the object store",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-11-signed-ledger-checkpoints.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:9:9.6",
+      "after": [],
+      "done_when": "Story 4.11 AC-4 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-13 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a6988ac41de724be; tried for T1 only); Reconcile retries."
+    },
+    {
+      "key": "task:story:9:9.6:t3",
+      "kind": "task",
+      "title": "Task T3: checkpoint job, outside copy, key entry and restore",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-11-signed-ledger-checkpoints.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:9:9.6",
+      "after": [],
+      "done_when": "Story 4.11 AC-2, AC-4 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-13 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a6988ac41de724be; tried for T1 only); Reconcile retries."
+    },
+    {
+      "key": "task:story:9:9.6:t4",
+      "kind": "task",
+      "title": "Task T4: verification of checkpoints and the outside head",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-11-signed-ledger-checkpoints.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:9:9.6",
+      "after": [],
+      "done_when": "Story 4.11 AC-5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-13 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a6988ac41de724be; tried for T1 only); Reconcile retries."
+    },
+    {
+      "key": "task:story:9:9.6:t5",
+      "kind": "task",
+      "title": "Task T5: verification and health API fields",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-11-signed-ledger-checkpoints.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:9:9.6",
+      "after": [],
+      "done_when": "Story 4.11 AC-4, AC-6 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-13 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a6988ac41de724be; tried for T1 only); Reconcile retries."
+    },
+    {
+      "key": "task:story:9:9.6:t6",
+      "kind": "task",
+      "title": "Task T6: ledger commands and main.rs room (DW-159)",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-11-signed-ledger-checkpoints.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:9:9.6",
+      "after": [],
+      "done_when": "Story 4.11 AC-4 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-13 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a6988ac41de724be; tried for T1 only); Reconcile retries."
+    },
+    {
+      "key": "task:story:9:9.6:t7",
+      "kind": "task",
+      "title": "Task T7: chart signing key Secret, values and mount",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-11-signed-ledger-checkpoints.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:9:9.6",
+      "after": [],
+      "done_when": "Story 4.11 AC-2, AC-3 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-13 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a6988ac41de724be; tried for T1 only); Reconcile retries."
+    },
+    {
+      "key": "task:story:9:9.6:t8",
+      "kind": "task",
+      "title": "Task T8: checkpoint, key and tamper tests",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-11-signed-ledger-checkpoints.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:9:9.6",
+      "after": [],
+      "done_when": "Story 4.11 AC-2 to AC-6 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-13 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a6988ac41de724be; tried for T1 only); Reconcile retries."
+    },
+    {
+      "key": "task:story:9:9.6:t9",
+      "kind": "task",
+      "title": "Task T9: README ledger checkpoints and AGENTS.md layout",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-11-signed-ledger-checkpoints.md",
+        "id": "task-t9"
+      },
+      "parent_key": "story:9:9.6",
+      "after": [],
+      "done_when": "Story 4.11 AC-6 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-13 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a6988ac41de724be; tried for T1 only); Reconcile retries."
     },
     {
       "key": "story:4:4.12",
