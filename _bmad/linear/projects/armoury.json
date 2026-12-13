@@ -3291,6 +3291,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "075138c2-6789-42fc-b8a7-d5d1dfbcfb10"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:4:4.5:in-progress:test-review-snyuwnrm",
+          "kind": "comment",
+          "publication": "published",
+          "id": "20bfc6dd-964d-47e6-a935-96489a61d37c"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
