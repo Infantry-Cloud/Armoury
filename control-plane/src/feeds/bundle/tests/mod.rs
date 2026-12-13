@@ -1,8 +1,9 @@
 //! The bundle commands' arguments and the `.partial` guard of `create`; `manifest` and `scope` have
-//! the rules of each document with their caps.
+//! the rules of each document with their caps, `tar` the bytes of the tar file.
 
 mod manifest;
 mod scope;
+mod tar;
 
 use serde_json::Value;
 

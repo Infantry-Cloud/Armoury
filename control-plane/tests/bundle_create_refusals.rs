@@ -194,11 +194,20 @@ fn a_failed_source_leaves_no_bundle() -> TestResult {
             failure.what, failure.names, failure.detail, run.stderr
         );
         let output = format!("{}{}", run.stdout, run.stderr);
-        assert!(
-            !output.contains(&operator.keys.password),
-            "{}: the output holds the key password",
-            failure.what
-        );
+        // The operator's password, and the one this run gave cosign (another in the wrong-password row).
+        let given = failure
+            .env
+            .iter()
+            .filter(|(name, _)| name == "COSIGN_PASSWORD")
+            .map(|(_, value)| value.as_str());
+        for password in given.chain([operator.keys.password.as_str()]) {
+            assert!(!password.is_empty(), "{}: an empty password", failure.what);
+            assert!(
+                !output.contains(password),
+                "{}: the output holds a key password",
+                failure.what
+            );
+        }
     }
 
     // A folder in the way of `<out>.partial`: the tar is not written, and only that folder stays.

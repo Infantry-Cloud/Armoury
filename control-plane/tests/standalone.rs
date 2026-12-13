@@ -10,6 +10,7 @@ mod bundle_operator;
 mod bundle_signature_form;
 mod bundle_signing;
 mod bundle_verify;
+mod bundle_verify_names;
 mod bundle_verify_tar;
 mod feed_settings;
 mod instance;

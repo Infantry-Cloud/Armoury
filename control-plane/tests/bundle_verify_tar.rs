@@ -7,7 +7,7 @@ use crate::blackbox::{
     TestResult,
     bundle::{
         Fleet,
-        archive::{BLOCK, SIGNATURE, entry_like, raw, verified, written},
+        archive::{BLOCK, ENTRIES, SIGNATURE, entry_like, raw, verified, written},
     },
 };
 
@@ -110,13 +110,38 @@ fn a_changed_header_padding_or_end_fails() -> TestResult {
             Ok(header)
         })
         .collect::<TestResult<_>>()?;
+    // One byte of the owner, its checksum made right; one of the user name after the type flag, its
+    // checksum left as it was, so the header's first 156 bytes are unchanged.
+    let byte_at = |at: usize, value: u8, checksum: bool| -> TestResult<tar::Header> {
+        let mut changed = kev.header.clone();
+        changed.as_mut_bytes()[at] = value;
+        if checksum {
+            changed.set_cksum();
+        }
+        assert_ne!(
+            changed.as_bytes(),
+            kev.header.as_bytes(),
+            "byte {at} changed"
+        );
+        Ok(changed)
+    };
+    let (owner, user) = (byte_at(108, b'1', true)?, byte_at(265, b'x', false)?);
+    let last_padding = padded.data_at + padded.bytes.len().div_ceil(BLOCK) * BLOCK - 1;
     let regular = tar::EntryType::Regular;
     let renamed = entry_like(&entries[0], b"manifest.jsoo", regular, &entries[0].bytes)?;
     let end = "two zero blocks";
+    // A non-zero end block reads as one more header, after the last entry.
+    let after_last = format!("entry {ENTRIES}: ");
     // Each case and the parts of its reason: the entry or the file, and why.
-    let cases: [(&str, &Change, &[&str]); 11] = [
+    let cases: [(&str, &Change, &[&str]); 15] = [
         ("the mode", &|bytes| header(bytes, &mode), &[&kev.path]),
         ("the mtime", &|bytes| header(bytes, &mtime), &[&kev.path]),
+        ("the owner", &|bytes| header(bytes, &owner), &[&kev.path]),
+        (
+            "a byte after the type flag",
+            &|bytes| header(bytes, &user),
+            &[&kev.path],
+        ),
         (
             "the mtime of every entry",
             &|bytes| {
@@ -136,6 +161,19 @@ fn a_changed_header_padding_or_end_fails() -> TestResult {
             "a padding byte",
             &|bytes| bytes[padded.data_at + padded.bytes.len()] = 1,
             &[&padded.path],
+        ),
+        (
+            "the last padding byte",
+            &|bytes| bytes[last_padding] = 1,
+            &[&padded.path],
+        ),
+        (
+            "byte 1 of the first zero block",
+            &|bytes| {
+                let at = bytes.len() - 2 * BLOCK + 1;
+                bytes[at] = 1;
+            },
+            &[&after_last],
         ),
         (
             "a cut in the middle of an entry",

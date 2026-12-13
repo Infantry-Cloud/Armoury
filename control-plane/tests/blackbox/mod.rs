@@ -476,11 +476,13 @@ fn nanos() -> u128 {
         .map_or(0, |elapsed| elapsed.as_nanos())
 }
 
+/// NOTE: a random part too: the macOS clock ticks in microseconds, so parallel tests got one name.
 fn log_path(label: &str) -> PathBuf {
     std::env::temp_dir().join(format!(
-        "armoury-blackbox-{label}-{}-{}.log",
+        "armoury-blackbox-{label}-{}-{}-{:016x}.log",
         std::process::id(),
-        nanos()
+        nanos(),
+        RandomState::new().build_hasher().finish()
     ))
 }
 

@@ -52,7 +52,7 @@ fn manifest_with(change: impl Fn(&mut Value)) -> Result<Manifest, String> {
 #[test]
 fn a_manifest_that_breaks_a_rule_is_refused() {
     manifest_with(|_| {}).unwrap();
-    let refused: [Change; 26] = [
+    let refused: [Change; 31] = [
         ("an unknown field", &|m| m["extra"] = json!(1)),
         ("an unknown component field", &|m| {
             m["components"][0]["extra"] = json!(1)
@@ -82,6 +82,27 @@ fn a_manifest_that_breaks_a_rule_is_refused() {
             ]);
         }),
         ("format version 2", &|m| m["format_version"] = json!(2)),
+        ("a source with a control character", &|m| {
+            m["components"][1]["source"] = json!("https://example.test/\x1b[2K")
+        }),
+        ("a KEV component without a file", &|m| {
+            m["components"][1]["files"] = json!([])
+        }),
+        ("a CVE List delta version in the basic date form", &|m| {
+            m["components"][3]["version"] = json!("20261212")
+        }),
+        ("a scope and delta base in the basic date form", &|m| {
+            m["scope"]["cve_list_base"] = json!("20261210");
+            m["components"][3]["base"] = json!("20261210");
+        }),
+        // A baseline has no base, so only the scope's own date rule can refuse this one.
+        (
+            "a scope base in the basic date form beside a baseline",
+            &|m| {
+                m["components"][3] = baseline();
+                m["scope"]["cve_list_base"] = json!("20261210");
+            },
+        ),
         ("another format", &|m| m["format"] = json!("tar")),
         ("an unknown component", &|m| {
             m["components"][1]["name"] = json!("eol")
@@ -148,6 +169,7 @@ fn a_manifest_that_breaks_a_rule_is_refused() {
         m["components"][4]["mode"] = json!("full");
     })
     .unwrap();
+    manifest_with(|m| m["components"][3] = baseline()).unwrap();
     // A delta of the base day itself: the version is the base.
     manifest_with(|m| m["components"][3]["version"] = json!("2026-12-10")).unwrap();
 }

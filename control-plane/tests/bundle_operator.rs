@@ -17,8 +17,6 @@ use crate::blackbox::{
 
 /// How long a stub answer waits: far longer than the test runs.
 const SLOW: Duration = Duration::from_secs(120);
-/// A wait that a SIGHUP sent at the first request falls into, and that the run then finishes.
-const BRIEF: Duration = Duration::from_secs(3);
 const WAIT: Duration = Duration::from_secs(60);
 
 /// A running `bundle create`, killed and reaped when dropped: no early return leaves it behind.
@@ -121,7 +119,8 @@ fn a_signal_during_a_download_leaves_nothing() -> TestResult {
     // SIGTERM and Ctrl-C.
     for signal in ["-TERM", "-INT"] {
         let operator = Operator::ready("interrupted")?;
-        let mut running = downloading(&operator, false, SLOW)?;
+        operator.sources.enrichment.delay(Some(SLOW));
+        let mut running = downloading(&operator, false)?;
         stopped_clean(&operator, &mut running, signal)?;
     }
     Ok(())
@@ -131,12 +130,14 @@ fn a_signal_during_a_download_leaves_nothing() -> TestResult {
 fn a_hangup_that_the_caller_ignores_does_not_stop_create() -> TestResult {
     // `nohup armoury bundle create`: a handler for SIGHUP would end a long run at a dropped session.
     let operator = Operator::ready("nohup")?;
-    let mut running = downloading(&operator, true, BRIEF)?;
+    // KEV and EPSS answer only after the signal, so SIGHUP comes during the run.
+    operator.sources.enrichment.hold(true);
+    let mut running = downloading(&operator, true)?;
     signalled(&running, "-HUP")?;
-    assert!(
-        running.0.try_wait()?.is_none(),
-        "SIGHUP came during the run"
-    );
+    std::thread::sleep(Duration::from_millis(200));
+    let after = running.0.try_wait()?;
+    operator.sources.enrichment.hold(false);
+    assert!(after.is_none(), "it runs on after SIGHUP: {after:?}");
     let status = exited(&mut running, "-HUP")?;
     let stderr = running.stderr()?;
     assert_eq!(status.code(), Some(0), "it runs on after SIGHUP: {stderr}");
@@ -144,11 +145,11 @@ fn a_hangup_that_the_caller_ignores_does_not_stop_create() -> TestResult {
     Ok(())
 }
 
-/// `bundle create` while KEV and EPSS answer after `delay`, as `nohup` starts it when `ignore_hangup`.
-fn downloading(operator: &Operator, ignore_hangup: bool, delay: Duration) -> TestResult<Running> {
+/// `bundle create` once it asked KEV or EPSS (which the caller delays or holds), as `nohup` starts it
+/// when `ignore_hangup`.
+fn downloading(operator: &Operator, ignore_hangup: bool) -> TestResult<Running> {
     let sources = &operator.sources;
     let (scope, _) = scope_file(&operator.work.path, "scope.json", &scope(sources.day(2)?))?;
-    sources.enrichment.delay(Some(delay));
     let mut command = if ignore_hangup {
         // The shell ignores SIGHUP and becomes `armoury`, which inherits that.
         let mut shell = Command::new("/bin/sh");

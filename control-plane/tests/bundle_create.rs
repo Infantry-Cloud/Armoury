@@ -24,6 +24,27 @@ use crate::blackbox::{
     scan::{DB_BUILT, DB_SCHEMA, DB_VERSION},
 };
 
+/// A component's `published` as a time.
+fn published(component: &Value) -> TestResult<Timestamp> {
+    let text = component["published"].as_str().unwrap_or_default();
+    Ok(text.parse()?)
+}
+
+/// Every string in `value`, at any depth.
+fn leaves(value: &Value, into: &mut Vec<String>) {
+    match value {
+        Value::String(text) => into.push(text.clone()),
+        Value::Array(items) => items.iter().for_each(|item| leaves(item, into)),
+        Value::Object(fields) => fields.values().for_each(|field| leaves(field, into)),
+        _ => {}
+    }
+}
+
+/// The midnight (UTC) that starts `day`.
+fn midnight(day: &str) -> TestResult<Timestamp> {
+    Ok(format!("{day}T00:00:00Z").parse()?)
+}
+
 fn gunzipped(bytes: &[u8]) -> TestResult<String> {
     let mut text = String::new();
     flate2::read::GzDecoder::new(bytes).read_to_string(&mut text)?;
@@ -52,13 +73,16 @@ fn a_fleet_bundle_holds_every_feed_with_its_manifest() -> TestResult {
         sources.grype.archive_url(DB_SCHEMA, DB_BUILT)
     );
     assert_eq!(grype["version"], DB_VERSION);
+    assert_eq!(published(grype)?, DB_BUILT.parse::<Timestamp>()?);
     assert_eq!(grype["files"][0]["checksum"], sources.grype_checksum);
     let kev = component(&manifest, "kev")?;
     let [(_, kev_url), (_, epss_url)] = sources.enrichment.env();
     assert_eq!(kev["source"], kev_url.unwrap_or_default());
     assert_eq!(kev["version"], KEV_VERSION);
-    let released: Timestamp = kev["published"].as_str().unwrap_or_default().parse()?;
-    assert_eq!(released, "2026-12-10T20:48:33Z".parse::<Timestamp>()?);
+    assert_eq!(
+        published(kev)?,
+        "2026-12-10T20:48:33Z".parse::<Timestamp>()?
+    );
     let catalogue: Value = serde_json::from_slice(only_file(&entries, &manifest, "kev")?)?;
     assert_eq!(catalogue["catalogVersion"], KEV_VERSION);
     let epss = component(&manifest, "epss")?;
@@ -66,6 +90,9 @@ fn a_fleet_bundle_holds_every_feed_with_its_manifest() -> TestResult {
     assert_ne!(epss["source"], epss_url.unwrap_or_default());
     assert_eq!(epss["source"], sources.enrichment.epss_url(EPSS_DATE));
     assert_eq!(epss["version"], EPSS_DATE);
+    // The `score_date` of the file's comment line.
+    let scored: Timestamp = format!("{EPSS_DATE}T12:00:20Z").parse()?;
+    assert_eq!(published(epss)?, scored);
     let scores = gunzipped(only_file(&entries, &manifest, "epss")?)?;
     assert!(scores.contains("CVE-2021-44228,0.94358"), "{scores}");
 
@@ -75,6 +102,7 @@ fn a_fleet_bundle_holds_every_feed_with_its_manifest() -> TestResult {
     assert_eq!(cve_list["kind"], "delta");
     assert_eq!(cve_list["base"], base);
     assert_eq!(cve_list["version"], sources.today.to_string());
+    assert_eq!(published(cve_list)?, midnight(&sources.today.to_string())?);
     let from = |value: &Value, origin: Option<String>| {
         let origin = origin.unwrap_or_default();
         value.as_str().is_some_and(|url| url.starts_with(&origin))
@@ -99,12 +127,28 @@ fn a_fleet_bundle_holds_every_feed_with_its_manifest() -> TestResult {
     let osv = component(&manifest, "osv")?;
     assert_eq!(osv["mode"], "fleet");
     assert_eq!(osv["version"], SCOPE_NEWEST);
+    assert_eq!(published(osv)?, SCOPE_NEWEST.parse::<Timestamp>()?);
     assert!(from(&osv["source"], osv_api), "{osv}");
     let members = zip_members(only_file(&entries, &manifest, "osv")?)?;
     let names: Vec<&str> = members.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(names, SCOPE_RECORDS.map(|id| format!("{id}.json")));
     let served = osv_record(SCOPE_RECORDS[1], SCOPE_NEWEST, &["CVE-2026-0042"], "First.");
     assert_eq!(members[1].1, served.to_string().into_bytes());
+
+    // No scope content in the logs: no text of the scope's IDs or packages.
+    let fixture = scope(sources.day(2)?);
+    let mut parts = Vec::new();
+    leaves(&fixture["vulnerability_ids"], &mut parts);
+    leaves(&fixture["packages"], &mut parts);
+    assert_eq!(
+        parts.len(),
+        7,
+        "three IDs, a purl and three Alpine parts: {parts:?}"
+    );
+    for part in parts {
+        assert!(!part.is_empty(), "an empty scope text");
+        assert!(!fleet.run.stderr.contains(&part), "{part} is logged");
+    }
     Ok(())
 }
 
@@ -160,9 +204,9 @@ fn without_a_scope_the_bundle_is_complete() -> TestResult {
     let sources = &operator.sources;
     let today = sources.today.to_string();
     let record = cve_record("CVE-2021-44228", "A record.", Some(10.0));
-    let published = baseline(&[record], BASELINE_MINIMUM)?;
-    let checksum = format!("sha256:{}", sha256_hex(&published));
-    sources.records.publish_baseline(&today, published);
+    let archive = baseline(&[record], BASELINE_MINIMUM)?;
+    let checksum = format!("sha256:{}", sha256_hex(&archive));
+    sources.records.publish_baseline(&today, archive);
 
     // No `--scope` and no `--out`: a complete bundle with the default name in the current folder.
     let key = operator.keys.private.display().to_string();
@@ -187,6 +231,7 @@ fn without_a_scope_the_bundle_is_complete() -> TestResult {
     let cve_list = component(&manifest, "cve_list")?;
     assert_eq!(cve_list["kind"], "baseline");
     assert_eq!(cve_list["version"], today);
+    assert_eq!(published(cve_list)?, midnight(&today)?);
     assert_eq!(cve_list["source"], sources.records.baseline_url(&today));
     assert_eq!(cve_list["files"][0]["checksum"], checksum);
 
@@ -196,6 +241,10 @@ fn without_a_scope_the_bundle_is_complete() -> TestResult {
     assert_eq!(osv["mode"], "full");
     assert_eq!(osv["source"], all_zip.unwrap_or_default());
     assert_eq!(osv["version"], "2026-12-11T09:00:00Z");
+    assert_eq!(
+        published(osv)?,
+        "2026-12-11T09:00:00Z".parse::<Timestamp>()?
+    );
     let members = zip_members(only_file(&entries, &manifest, "osv")?)?;
     let mut names: Vec<&str> = members.iter().map(|(name, _)| name.as_str()).collect();
     names.sort_unstable();

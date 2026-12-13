@@ -30,7 +30,7 @@ struct Seen {
 }
 
 /// What one pass over the tar file read.
-struct Entries {
+pub(super) struct Entries {
     manifest: Vec<u8>,
     signature: Vec<u8>,
     files: Vec<Seen>,
@@ -74,7 +74,7 @@ pub async fn verify(cosign: &Cosign, public: &Path, bundle: &Path) -> Result<Man
 
 /// One pass over the tar file in 512-byte blocks: each header must be the one `create` writes for its
 /// path and size, padding zero, and exactly two zero blocks end the bundle.
-fn read_entries(bundle: &Path) -> Result<Entries, Error> {
+pub(super) fn read_entries(bundle: &Path) -> Result<Entries, Error> {
     let unreadable = |error: std::io::Error| {
         Error::Entry(
             bundle.display().to_string(),
@@ -105,8 +105,11 @@ fn read_entries(bundle: &Path) -> Result<Entries, Error> {
             };
         }
         let header = tar::Header::from_byte_slice(&block);
-        let path = String::from_utf8(header.path_bytes().into_owned()).map_err(|_| {
-            Error::Entry(format!("entry {index}"), "its path is not UTF-8".to_owned())
+        let path = printable(&header.path_bytes()).ok_or_else(|| {
+            Error::Entry(
+                format!("entry {index}"),
+                "its path is empty or holds a byte outside ASCII 0x21 to 0x7E".to_owned(),
+            )
         })?;
         let refuse = |reason: &str| Err(Error::Entry(path.clone(), reason.to_owned()));
         if !header.entry_type().is_file() {
@@ -180,6 +183,13 @@ fn read_entries(bundle: &Path) -> Result<Entries, Error> {
         bundle.display().to_string(),
         "the bundle has too many entries".to_owned(),
     ))
+}
+
+/// The path when each byte is visible ASCII (0x21 to 0x7E, no space), as in every bundle path.
+/// NOTE: a control or bidi character in a hostile name could forge or hide text on the terminal.
+fn printable(path: &[u8]) -> Option<String> {
+    let graphic = !path.is_empty() && path.iter().all(u8::is_ascii_graphic);
+    graphic.then(|| String::from_utf8_lossy(path).into_owned())
 }
 
 fn missing(path: &str) -> Error {

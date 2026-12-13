@@ -33,7 +33,7 @@ fn scope_with(change: impl Fn(&mut Value)) -> Result<Scope, String> {
 fn a_scope_that_breaks_a_rule_is_refused() {
     let read = scope_with(|_| {}).unwrap();
     assert_eq!(read.base().unwrap().to_string(), "2026-12-10");
-    let refused: [Change; 11] = [
+    let refused: [Change; 13] = [
         ("an unknown field", &|s| {
             s["host"] = json!("registry.internal")
         }),
@@ -63,6 +63,13 @@ fn a_scope_that_breaks_a_rule_is_refused() {
         }),
         ("a full mirror with packages", &|s| {
             s["osv_mode"] = json!("full")
+        }),
+        ("a full mirror with IDs only", &|s| {
+            s["osv_mode"] = json!("full");
+            s["packages"] = json!([]);
+        }),
+        ("a base in the basic date form", &|s| {
+            s["cve_list_base"] = json!("20261210")
         }),
         ("a later version", &|s| s["format_version"] = json!(2)),
     ];

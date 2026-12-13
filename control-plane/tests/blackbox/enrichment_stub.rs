@@ -63,6 +63,8 @@ struct Stub {
     failing: bool,
     /// How long each answer waits after its request is recorded.
     delay: Option<Duration>,
+    /// Each answer waits, after its request is recorded, until the test releases it.
+    held: bool,
     /// The path of each request, in order.
     requests: Vec<String>,
 }
@@ -154,6 +156,10 @@ impl EnrichmentStub {
         lock(&self.state).delay = delay;
     }
 
+    pub fn hold(&self, held: bool) {
+        lock(&self.state).held = held;
+    }
+
     pub fn requests(&self) -> Vec<String> {
         lock(&self.state).requests.clone()
     }
@@ -168,6 +174,9 @@ async fn answer(State(state): State<Shared>, request: Request) -> Response {
     };
     if let Some(delay) = delay {
         tokio::time::sleep(delay).await;
+    }
+    while lock(&state).held {
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
     let stub = lock(&state);
     if stub.failing {
