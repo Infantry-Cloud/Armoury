@@ -6,7 +6,7 @@
     "3.1",
     "4.11"
   ],
-  "maxLaunchesPerStory": 12,
+  "maxLaunchesPerStory": 16,
   "unattended": true,
   "maxNudgesPerStage": 3,
   "stopAtEpicEnd": true
