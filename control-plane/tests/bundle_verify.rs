@@ -49,12 +49,32 @@ fn signature_of(folder: &Path, keys: &KeyPair, manifest: &[u8]) -> TestResult<Ve
     Ok(signature)
 }
 
-/// The byte positions to change in `entry`: its first, middle and last byte; in the signature also
-/// one byte of each field, with the two that `cosign verify-blob` does not check (probe 2026-12-12).
-fn positions(entry: &Entry) -> TestResult<Vec<usize>> {
+/// How one byte is changed.
+type Change = fn(u8) -> u8;
+
+/// The public-key hint of a Sigstore bundle.
+fn hint_of(signature: &[u8]) -> TestResult<String> {
+    let signature: Value = serde_json::from_slice(signature)?;
+    let hint = signature["verificationMaterial"]["publicKey"]["hint"].as_str();
+    Ok(hint.ok_or("a signature without a hint")?.to_owned())
+}
+
+/// `byte` with its lowest bit flipped.
+fn flipped(byte: u8) -> u8 {
+    byte ^ 1
+}
+
+/// Another character of the base64 alphabet, so the signature value stays canonical base64.
+fn other_base64(byte: u8) -> u8 {
+    if byte == b'B' { b'C' } else { b'B' }
+}
+
+/// Each byte position to change in `entry` and how: its first, middle and last byte; in the signature
+/// also one byte of each field, with the two that `cosign verify-blob` does not check (probe 2026-12-12).
+fn positions(entry: &Entry) -> TestResult<Vec<(usize, Change)>> {
     let size = entry.bytes.len();
     assert!(size > 0, "{} is empty", entry.path);
-    let mut positions = vec![0, size / 2, size - 1];
+    let mut positions: Vec<(usize, Change)> = Vec::new();
     if entry.path == SIGNATURE {
         let signature: Value = serde_json::from_slice(&entry.bytes)?;
         let text = std::str::from_utf8(&entry.bytes)?;
@@ -71,15 +91,28 @@ fn positions(entry: &Entry) -> TestResult<Vec<usize>> {
         let material = &signature["verificationMaterial"]["publicKey"];
         let message = &signature["messageSignature"];
         positions.extend([
-            within(&signature["mediaType"], &version)?,
+            // Still canonical base64 and the right digest: only cosign's verdict refuses it.
+            (
+                within(&message["signature"], &middle)?,
+                other_base64 as Change,
+            ),
+            (within(&signature["mediaType"], &version)?, flipped),
             // cosign does not compare the hint with the key.
-            within(&material["hint"], &middle)?,
-            within(&message["messageDigest"]["digest"], &middle)?,
-            within(&message["signature"], &middle)?,
+            (within(&material["hint"], &middle)?, flipped),
+            (
+                within(&message["messageDigest"]["digest"], &middle)?,
+                flipped,
+            ),
         ]);
     }
-    positions.sort_unstable();
-    positions.dedup();
+    positions.extend([
+        (0, flipped as Change),
+        (size / 2, flipped),
+        (size - 1, flipped),
+    ]);
+    // Stable: at a shared position the field's own change, pushed first, is kept.
+    positions.sort_by_key(|(at, _)| *at);
+    positions.dedup_by_key(|(at, _)| *at);
     Ok(positions)
 }
 
@@ -90,9 +123,9 @@ fn any_changed_byte_fails_verification() -> TestResult {
     let changed = fleet.operator.work.path.join("changed.tar");
     let mut runs = 0;
     for entry in &entries {
-        for at in positions(entry)? {
+        for (at, change) in positions(entry)? {
             let mut bytes = tar.clone();
-            bytes[entry.data_at + at] ^= 1;
+            bytes[entry.data_at + at] = change(bytes[entry.data_at + at]);
             std::fs::write(&changed, bytes)?;
             let run = fleet.verify(&changed)?;
             let what = format!("byte {at} of {} changed", entry.path);
@@ -140,6 +173,25 @@ fn another_key_fails() -> TestResult {
     let run = fleet.verify(&resigned)?;
     assert!(run.refused(), "{:?}\n{}", run.code, run.stdout);
     assert!(run.reason_holds(&["manifest.json"]), "{}", run.stderr);
+
+    // The attacker's signature with the operator's hint (no secret): only cosign's verdict refuses it.
+    let text = std::str::from_utf8(&signature)?;
+    let (theirs, ours) = (hint_of(&signature)?, hint_of(&entries[1].bytes)?);
+    assert_eq!(text.matches(&theirs).count(), 1, "{text}");
+    let hinted = text.replacen(&theirs, &ours, 1);
+    let replaced = entry_like(
+        &entries[1],
+        SIGNATURE.as_bytes(),
+        tar::EntryType::Regular,
+        hinted.as_bytes(),
+    )?;
+    parts[1] = &replaced;
+    let run = fleet.verify(&written(folder, &parts)?)?;
+    assert!(run.refused(), "{:?}\n{}", run.code, run.stdout);
+    let cosign_refused = matches!(run.reasons().as_slice(), [reason]
+        if reason.starts_with("manifest.json: its signature does not verify")
+            && reason.contains(": cosign: the tool exited with status"));
+    assert!(cosign_refused, "cosign's own reason:\n{}", run.stderr);
     Ok(())
 }
 

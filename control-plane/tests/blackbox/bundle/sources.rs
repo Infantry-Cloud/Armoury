@@ -2,7 +2,7 @@
 
 use std::{
     path::{Path, PathBuf},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use jiff::{Timestamp, Unit, civil::Date, tz::Offset};
@@ -164,13 +164,21 @@ const DAY_CHANGE_MARGIN: Duration = Duration::from_secs(300);
 
 /// NOTE: the stubs and `armoury` each read the UTC date, so a test does not start close to midnight.
 fn clear_of_day_change() -> TestResult {
-    let now = Timestamp::now();
-    let tomorrow = Offset::UTC.to_datetime(now).date().tomorrow()?;
-    let midnight = Offset::UTC.to_timestamp(tomorrow.at(0, 0, 0, 0))?;
-    let left = Duration::try_from(midnight.duration_since(now))?;
-    if left < DAY_CHANGE_MARGIN {
+    let deadline = Instant::now() + DAY_CHANGE_MARGIN + Duration::from_secs(60);
+    loop {
+        let now = Timestamp::now();
+        let tomorrow = Offset::UTC.to_datetime(now).date().tomorrow()?;
+        let midnight = Offset::UTC.to_timestamp(tomorrow.at(0, 0, 0, 0))?;
+        let left = Duration::try_from(midnight.duration_since(now))?;
+        if left >= DAY_CHANGE_MARGIN {
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err(
+                format!("the UTC date did not change in time: {left:?} to midnight").into(),
+            );
+        }
         eprintln!("a UTC midnight is {left:?} away: waiting for the new day");
-        std::thread::sleep(left + Duration::from_secs(1));
+        std::thread::sleep((left + Duration::from_secs(1)).min(Duration::from_secs(10)));
     }
-    Ok(())
 }

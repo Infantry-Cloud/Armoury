@@ -15,7 +15,7 @@ use crate::blackbox::{
     },
     enrichment_stub::Tamper as Document,
     records_stub::{Tamper as Record, cve_record},
-    records_zip::baseline,
+    records_zip::{baseline, delta},
     secret,
 };
 
@@ -44,6 +44,27 @@ fn a_failed_source_leaves_no_bundle() -> TestResult {
     // A base three days old: its delta is not published, and only yesterday's may be missing.
     let three_ago = sources.day(3)?.to_string();
     let (stale, _) = scope_file(folder, "stale.json", &scope(sources.day(3)?))?;
+    // The base's delta published and the next one, not yesterday's, missing: a gap inside the list.
+    let two_ago = sources.day(2)?.to_string();
+    let two_ago_delta = sources.records.delta_bytes(&two_ago);
+    assert!(
+        !two_ago_delta.is_empty(),
+        "the delta of {two_ago} is published"
+    );
+    let empty_delta = delta(&[])?;
+    let gap = |on: bool| {
+        if on {
+            sources
+                .records
+                .publish_delta(&three_ago, empty_delta.clone());
+            sources.records.withdraw_delta(&two_ago);
+        } else {
+            sources.records.withdraw_delta(&three_ago);
+            sources
+                .records
+                .publish_delta(&two_ago, two_ago_delta.clone());
+        }
+    };
     let wrong_password = with(&env, "COSIGN_PASSWORD", Some(&secret()));
     // A fleet scope of IDs only (no querybatch), and a full-mode scope (`all.zip`).
     let mut ids_only = scope(sources.day(2)?);
@@ -81,6 +102,19 @@ fn a_failed_source_leaves_no_bundle() -> TestResult {
             before_downloads: false,
         },
         Failure {
+            what: "the KEV count is not its number of entries",
+            fault: &|on| {
+                sources
+                    .enrichment
+                    .tamper(on.then_some(Document::CountMismatch))
+            },
+            scope: Some(&good),
+            env: &env,
+            names: &["kev"],
+            detail: "its count",
+            before_downloads: false,
+        },
+        Failure {
             what: "an EPSS score is out of range",
             fault: &|on| {
                 sources
@@ -109,6 +143,15 @@ fn a_failed_source_leaves_no_bundle() -> TestResult {
             env: &env,
             names: &["cve_list"],
             detail: &three_ago,
+            before_downloads: false,
+        },
+        Failure {
+            what: "a delta between the base and yesterday is missing",
+            fault: &gap,
+            scope: Some(&stale),
+            env: &env,
+            names: &["cve_list"],
+            detail: &two_ago,
             before_downloads: false,
         },
         Failure {

@@ -105,6 +105,16 @@ pub fn osv_record(id: &str, modified: &str, aliases: &[&str], summary: &str) -> 
     })
 }
 
+/// An OSV record as the vulns API serves it: with a space after the first `{`, which no serialiser
+/// writes, so a parsed and re-written copy differs.
+pub fn osv_as_served(record: &Value) -> String {
+    let text = record.to_string();
+    match text.strip_prefix('{') {
+        Some(rest) => format!("{{ {rest}"),
+        None => text,
+    }
+}
+
 impl RecordsStub {
     pub fn start() -> TestResult<Self> {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
@@ -326,7 +336,7 @@ async fn answer(State(state): State<Shared>, request: Request) -> Response {
     }
     if let Some(id) = path.strip_prefix(&format!("{OSV}v1/vulns/")) {
         return match stub.osv.get(id) {
-            Some(found) => record(found).to_string().into_response(),
+            Some(found) => osv_as_served(&record(found)).into_response(),
             None => StatusCode::NOT_FOUND.into_response(),
         };
     }

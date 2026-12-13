@@ -21,7 +21,7 @@ use crate::blackbox::{
         },
     },
     feed_archives::sha256_hex,
-    records_stub::{BASELINE_MINIMUM, cve_record, osv_record},
+    records_stub::{BASELINE_MINIMUM, cve_record, osv_as_served, osv_record},
     records_zip::baseline,
     scan::{DB_BUILT, DB_SCHEMA, DB_VERSION},
 };
@@ -105,7 +105,14 @@ fn a_fleet_bundle_holds_every_feed_with_its_manifest() -> TestResult {
     // Each document as the source served it, byte for byte.
     let catalogue = only_file(&entries, &manifest, "kev")?;
     assert!(catalogue == sources.enrichment.kev_bytes(), "the KEV bytes");
+    let carried = catalogue;
     let catalogue: Value = serde_json::from_slice(catalogue)?;
+    let mut rewritten = serde_json::to_vec_pretty(&catalogue)?;
+    rewritten.push(b'\n');
+    assert!(
+        carried != rewritten,
+        "the KEV bytes are not a re-written copy"
+    );
     assert_eq!(catalogue["catalogVersion"], KEV_VERSION);
     let epss = component(&manifest, "epss")?;
     // The current URL redirects to the dated file: that one is the source.
@@ -127,11 +134,8 @@ fn a_fleet_bundle_holds_every_feed_with_its_manifest() -> TestResult {
     assert_eq!(cve_list["base"], base);
     assert_eq!(cve_list["version"], sources.today.to_string());
     assert_eq!(published(cve_list)?, midnight(&sources.today.to_string())?);
-    let from = |value: &Value, origin: Option<String>| {
-        let origin = origin.unwrap_or_default();
-        value.as_str().is_some_and(|url| url.starts_with(&origin))
-    };
-    assert!(from(&cve_list["source"], releases), "{cve_list}");
+    // The release download URL that each delta's URL starts with.
+    assert_eq!(cve_list["source"], releases.unwrap_or_default());
     let deltas: Vec<Vec<String>> = entries
         .iter()
         .filter(|entry| entry.path.starts_with("components/cve_list/"))
@@ -151,8 +155,8 @@ fn a_fleet_bundle_holds_every_feed_with_its_manifest() -> TestResult {
             .iter()
             .find(|entry| entry.path == delta(day))
             .ok_or("a delta")?;
-        let served = sources.records.delta_bytes(day);
-        assert!(carried.bytes == served, "the delta bytes of {day}");
+        let published = sources.records.delta_bytes(day);
+        assert!(carried.bytes == published, "the delta bytes of {day}");
     }
 
     // OSV: a zip of `<id>.json` in ID order, each the record as OSV served it.
@@ -160,12 +164,21 @@ fn a_fleet_bundle_holds_every_feed_with_its_manifest() -> TestResult {
     assert_eq!(osv["mode"], "fleet");
     assert_eq!(osv["version"], SCOPE_NEWEST);
     assert_eq!(published(osv)?, SCOPE_NEWEST.parse::<Timestamp>()?);
-    assert!(from(&osv["source"], osv_api), "{osv}");
+    // The OSV API that the querybatch and record URLs start with.
+    assert_eq!(osv["source"], osv_api.unwrap_or_default());
     let members = zip_members(only_file(&entries, &manifest, "osv")?)?;
     let names: Vec<&str> = members.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(names, SCOPE_RECORDS.map(|id| format!("{id}.json")));
-    let served = osv_record(SCOPE_RECORDS[1], SCOPE_NEWEST, &["CVE-2026-0042"], "First.");
-    assert_eq!(members[1].1, served.to_string().into_bytes());
+    let record = osv_record(SCOPE_RECORDS[1], SCOPE_NEWEST, &["CVE-2026-0042"], "First.");
+    assert_eq!(
+        String::from_utf8_lossy(&members[1].1),
+        osv_as_served(&record)
+    );
+    assert_ne!(
+        members[1].1,
+        record.to_string().into_bytes(),
+        "not a re-written record"
+    );
 
     // No scope content in the logs: no text of the scope's IDs or packages.
     let fixture = scope(sources.day(2)?);

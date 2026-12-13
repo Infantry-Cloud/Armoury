@@ -303,9 +303,26 @@ fn the_image_and_the_gate_pin_the_same_cosign() {
         );
         after = at.unwrap_or_default();
     }
-    // The dev image and the final image both carry it.
-    let copies = dockerfile
-        .matches("COPY --from=cosign /usr/local/bin/cosign /usr/local/bin/cosign")
-        .count();
-    assert_eq!(copies, 2);
+    // The dev image and the final image (the last stage) each carry it.
+    let copy = "COPY --from=cosign /usr/local/bin/cosign /usr/local/bin/cosign";
+    let copies = |stage: &[&str]| stage.iter().filter(|line| line.trim() == copy).count();
+    let lines: Vec<&str> = dockerfile.lines().collect();
+    let dev: Vec<&str> = lines
+        .iter()
+        .skip_while(|line| !(line.starts_with("FROM ") && line.ends_with(" AS dev")))
+        .skip(1)
+        .take_while(|line| !line.starts_with("FROM "))
+        .copied()
+        .collect();
+    let last = lines
+        .iter()
+        .rposition(|line| line.starts_with("FROM "))
+        .unwrap_or_default();
+    assert!(!dev.is_empty(), "a stage named dev");
+    assert_eq!(copies(&dev), 1, "the dev stage copies cosign");
+    assert_eq!(
+        copies(&lines[last + 1..]),
+        1,
+        "the final image copies cosign"
+    );
 }

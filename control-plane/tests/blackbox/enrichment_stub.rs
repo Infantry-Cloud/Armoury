@@ -91,9 +91,10 @@ pub fn gzip(text: &str) -> TestResult<Vec<u8>> {
     Ok(encoder.finish()?)
 }
 
-/// The catalogue as served: pretty with a final newline, so a parsed and re-written copy differs.
+/// The catalogue as served: pretty, then two spaces and a newline, which no serialiser writes, so a
+/// parsed and re-written copy differs.
 fn served(catalogue: &Value) -> String {
-    serde_json::to_string_pretty(catalogue).unwrap_or_default() + "\n"
+    serde_json::to_string_pretty(catalogue).unwrap_or_default() + "  \n"
 }
 
 impl EnrichmentStub {

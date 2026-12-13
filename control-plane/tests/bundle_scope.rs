@@ -77,6 +77,9 @@ async fn the_scope_lists_only_vulnerability_ids_and_package_coordinates(
     let work = Workspace::create("scope")?;
     let sources = Sources::published()?;
     let fleet_mode = [("ARMOURY_OSV_MODE".to_owned(), "fleet".to_owned())];
+    // A manifest time is rounded to the nearest second.
+    let second = jiff::SignedDuration::from_secs(1);
+    let started = Timestamp::now() - second;
     let exported = |args: &[&str], env: &[(String, String)]| {
         bundle_with_database(&store.settings, &work.path, args, env)
     };
@@ -99,9 +102,25 @@ async fn the_scope_lists_only_vulnerability_ids_and_package_coordinates(
     .bind(&base)
     .execute(&mut sql)
     .await?;
+    // A stored OSV record covers a scope ID: the scope still lists it (the online fleet mode asks again).
+    query(
+        "WITH s AS (INSERT INTO enrichment.snapshots (source, version, published, retrieved_at, checksum, entries) \
+         VALUES ('osv', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z', now(), 'sha256:' || repeat('0', 64), 1) \
+         RETURNING id) \
+         INSERT INTO enrichment.osv_records (id, snapshot_id, keys, modified, severity, affected) \
+         SELECT 'GO-2026-0001', id, ARRAY['GO-2026-0001'], '2026-12-01T00:00:00Z', '[]', '[]' FROM s",
+    )
+    .execute(&mut sql)
+    .await?;
     let run = exported(&["scope"], &fleet_mode)?;
     assert_eq!(run.code, Some(0), "{}", run.stderr);
     let scope = scope_of(&run.stdout)?;
+    let created: Timestamp = scope["created_at"].as_str().unwrap_or_default().parse()?;
+    let latest = Timestamp::now() + second;
+    assert!(
+        started <= created && created <= latest,
+        "created_at {created} within the test, from {started} to {latest}"
+    );
     assert_eq!(scope["osv_mode"], "fleet");
     assert_eq!(scope["cve_list_base"], base);
 
