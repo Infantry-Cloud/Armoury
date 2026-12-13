@@ -3270,14 +3270,14 @@
         "story:4:4.4"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "e31c6820-bb74-443c-8ac6-57b29b149be7",
         "identifier": "INF-54",
         "url": "https://linear.app/infantry-cloud/issue/INF-54"
       },
-      "evidence": null,
+      "evidence": "CI run 49159294392 attempt 2, ci-gate success on c428ddbc06028a53c7ce499e794a717f79703dbf",
       "milestone_key": "epic:4",
       "notes": [
         {
@@ -3345,6 +3345,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "8667e5be-9cb5-4c51-942d-d879ac942eef"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:4:4.5:done:c428ddbc",
+          "kind": "comment",
+          "publication": "published",
+          "id": "7f3c1c9a-1cf2-4615-bc58-2030d1eb9368"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -15834,12 +15840,12 @@
       "parent_key": "story:4:4.5",
       "after": [],
       "done_when": "Story 4.5 AC-4 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "pending",
       "remote": null,
       "milestone_key": "epic:4",
       "notes": [],
-      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153)."
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153). 2026-12-13 (Story 4.5 close): local status done; publication still pending (free issue limit), Reconcile publishes each task as Done."
     },
     {
       "key": "task:story:4:4.5:t2",
@@ -15853,12 +15859,12 @@
       "parent_key": "story:4:4.5",
       "after": [],
       "done_when": "Story 4.5 AC-2, AC-3 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "pending",
       "remote": null,
       "milestone_key": "epic:4",
       "notes": [],
-      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153)."
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153). 2026-12-13 (Story 4.5 close): local status done; publication still pending (free issue limit), Reconcile publishes each task as Done."
     },
     {
       "key": "task:story:4:4.5:t3",
@@ -15872,12 +15878,12 @@
       "parent_key": "story:4:4.5",
       "after": [],
       "done_when": "Story 4.5 AC-2, AC-3, AC-4 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "pending",
       "remote": null,
       "milestone_key": "epic:4",
       "notes": [],
-      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153)."
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153). 2026-12-13 (Story 4.5 close): local status done; publication still pending (free issue limit), Reconcile publishes each task as Done."
     },
     {
       "key": "task:story:4:4.5:t4",
@@ -15891,12 +15897,12 @@
       "parent_key": "story:4:4.5",
       "after": [],
       "done_when": "Story 4.5 AC-3 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "pending",
       "remote": null,
       "milestone_key": "epic:4",
       "notes": [],
-      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153)."
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153). 2026-12-13 (Story 4.5 close): local status done; publication still pending (free issue limit), Reconcile publishes each task as Done."
     },
     {
       "key": "task:story:4:4.5:t5",
@@ -15910,12 +15916,12 @@
       "parent_key": "story:4:4.5",
       "after": [],
       "done_when": "Story 4.5 AC-4, AC-5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "pending",
       "remote": null,
       "milestone_key": "epic:4",
       "notes": [],
-      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153)."
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153). 2026-12-13 (Story 4.5 close): local status done; publication still pending (free issue limit), Reconcile publishes each task as Done."
     },
     {
       "key": "task:story:4:4.5:t6",
@@ -15929,12 +15935,12 @@
       "parent_key": "story:4:4.5",
       "after": [],
       "done_when": "Story 4.5 AC-2 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "pending",
       "remote": null,
       "milestone_key": "epic:4",
       "notes": [],
-      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153)."
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153). 2026-12-13 (Story 4.5 close): local status done; publication still pending (free issue limit), Reconcile publishes each task as Done."
     },
     {
       "key": "task:story:4:4.5:t7",
@@ -15948,12 +15954,12 @@
       "parent_key": "story:4:4.5",
       "after": [],
       "done_when": "Story 4.5 AC-2, AC-3, AC-4, AC-5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "pending",
       "remote": null,
       "milestone_key": "epic:4",
       "notes": [],
-      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153)."
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153). 2026-12-13 (Story 4.5 close): local status done; publication still pending (free issue limit), Reconcile publishes each task as Done."
     },
     {
       "key": "task:story:4:4.5:t8",
@@ -15967,12 +15973,12 @@
       "parent_key": "story:4:4.5",
       "after": [],
       "done_when": "Story 4.5 AC-2 delivered under story-lifecycle.md (ATDD, Build review, Code Review, TEA test review, green ci-gate)",
-      "local_status": "todo",
+      "local_status": "done",
       "publication": "pending",
       "remote": null,
       "milestone_key": "epic:4",
       "notes": [],
-      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153)."
+      "publication_note": "2026-12-12 (Build plan, CHECKPOINT 1): save_issue failed: Linear workspace free issue limit exceeded (HTTP 400, request a68e9a48efa00035); Reconcile retries. 2026-12-12 (Build end): retried; save_issue failed again with the free issue limit (HTTP 400, request a6908f727a2bb153). 2026-12-13 (Story 4.5 close): local status done; publication still pending (free issue limit), Reconcile publishes each task as Done."
     }
   ],
   "workspace": {

@@ -1258,6 +1258,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.5, Code Review, 2026-12-13): `mise run check:test-db` failed this test again (225/226 in 2,939 s; API p95 4.61 s over 21 requests, 2.83 s of it the idle test network). It was not run alone in this stage.
 - Progress (Story 4.5, Build for the second test review, 2026-12-13): `check:test-db` 225/226, this test failed (p95 4.33 s, floor 2.90 s). Alone on a new test Pod it failed twice more (p95 over floor 1.65 s; then 1.39 s with the parent change's `blackbox/mod.rs`, so the story's helper change is not the cause). The workstation's path to the cluster was slow that day (idle floor 1.1 to 2.9 s, against about 450 ms when the entry was written).
 - Progress (Story 4.5, Build of the third test review fixes, 2026-12-13): failed again in `check:test-db` (225/226, 3,019 s); no agent code changed.
+- Progress (Story 4.5 close, 2026-12-13): failed in CI run 49159294392 attempt 1 (`cluster` 225/226; API p95 3.55 s over 22 requests, 1.03 s of it the idle test network), so `ci-gate` was red. A re-run of all jobs (attempt 2) passed 226/226. No agent code changed in Story 4.5.
 
 ## DW-130: The agent port's connection cap is one budget for all peers and has no served test
 
@@ -1323,6 +1324,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: medium
 - Detail: `actionlint` runs `shellcheck` when one is on `PATH`. On this workstation `~/.local/share/mise/shims/shellcheck` exists (a global install of `shellcheck` 0.12.0, outside this repository) but no version is set for this project, so the shim exits 1 and `mise run check` fails at `workflows` ("No version is set for shim: shellcheck"). `mise.toml` pins `actionlint` but not `shellcheck`, so the gate's result depends on what else is installed on the host. With `MISE_SHELLCHECK_VERSION=0.12.0` the step runs `shellcheck` and passes. Settle: pin `shellcheck` in `mise.toml` (then CI runs it too), or run `actionlint` with `-shellcheck=` so it never uses an unpinned tool.
 - Also (Story 4.5, Code Review, 2026-12-13): the plain `mise run check` failed at `workflows` again with the same message; the gate ran with `MISE_SHELLCHECK_VERSION=0.12.0`.
+- Also (Story 4.5 close, 2026-12-13): the same failure again; the close-stage gate and the push gate ran with `MISE_SHELLCHECK_VERSION=0.12.0`.
 
 ## DW-137: "As of 14:02" names no day, so data that is days old reads as today
 
@@ -1435,12 +1437,13 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-150: The raw KEV and EPSS documents are not kept
 
-- Status: open
+- Status: resolved
 - Owner: Story 4.5 (offline feed bundle format and creation)
 - Source: Story 4.3, Build review (2026-12-11)
 - Severity: medium
 - Detail: An activation keeps the checksum, URL, version, published time and entry count in the `enrichment.*.activated` ledger entry (`payload_digest` is null), and only the current snapshot's entries in `enrichment.kev` and `enrichment.epss`. An auditor cannot check an entry against its bytes or see what an earlier snapshot listed, except from the public source's own archive. Settle in Story 4.5: store each document in the content-addressed object store under its checksum and set `payload_digest`, if the bundle or the audit needs the bytes; else record the decision in the architecture.
 - Progress (Story 4.5, Build, 2026-12-12): architecture "Offline feed bundles" item 8 holds in the code: a bundle carries each source's own bytes with their SHA-256 in the signed manifest; the instance keeps no raw document. To resolve at the story close.
+- Resolution (Story 4.5 close, 2026-12-13): decision recorded in `architecture.md` "Offline feed bundles" item 8: a bundle carries each source's own bytes, with their SHA-256 in the signed manifest, and the instance keeps no raw document. CI run 49159294392 attempt 2 is green on `c428ddbc`.
 
 ## DW-151: `AGENTS.md` layout lacks the enrichment module, schema and CVSS column
 
@@ -1453,12 +1456,13 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-152: OSV full-mirror mode has not run against the real `all.zip`
 
-- Status: open
+- Status: resolved
 - Owner: Story 4.5 (offline feed bundle format and creation, which carries the OSV records)
 - Source: Story 4.4, Build review (2026-12-12)
 - Severity: medium (unverified)
 - Detail: `ARMOURY_OSV_MODE=full` downloads `https://osv-vulnerabilities.storage.googleapis.com/all.zip` (3,334,439,643 bytes on 2026-12-12) and refuses the whole mirror when one record fails validation, exceeds its size cap or repeats an ID. Only a two-record stub exercised it; the dev run used fleet mode. Settle: run full mode once on `mise run dev` (or parse the real archive with the same code) and record the record count, the time and the memory; widen the validation if a real record is refused.
 - Progress (Story 4.5, Build, 2026-12-12): run on the workstation (a connected machine) with `armoury bundle create` and no scope, which validates `all.zip` with the same `osv::records` parser. The real `all.zip` (3,352,366,229 bytes) was refused: `UBUNTU-CVE-2010-10005` has a `severity[]` entry without `type`. Widened: `osv::parse` drops such an entry (no label; a missing `score` still refuses), with a unit test. After it, all 2,700,073 records parse (largest member 19.8 MB under the 32 MB cap, no repeated name; 13.7 min in a debug build), and the complete bundle (4,273,330,176 bytes) took 46 min including about 25 min of downloads, 836 MB peak RSS (debug build). Not run: the online full mode on `mise run dev` itself (same parser). Ready to resolve at the story close.
+- Resolution (Story 4.5 close, 2026-12-13): the real `all.zip` passed the `osv::records` parser after the widened `severity[]` rule (2,700,073 records; the Build progress line above). The online full mode uses the same parser, so a separate dev run adds no check of the records. CI run 49159294392 attempt 2 is green on `c428ddbc`.
 
 ## DW-153: In CI, the agent e2e specs did not see the control-plane container on the Story 4.4 commit
 
