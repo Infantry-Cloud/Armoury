@@ -123,7 +123,8 @@ test('evidence verification and storage health are auditor reads, and the probes
 
 	const verification = body(spec.paths['/api/v1/evidence/verification'].get);
 	assert.deepEqual(verification.properties.status.enum, ['intact', 'broken']);
-	assert.deepEqual([...verification.required].sort(), ['entries', 'status']);
+	// Story 4.11: the entries that no signed checkpoint covers yet.
+	assert.deepEqual([...verification.required].sort(), ['entries', 'status', 'uncovered_entries']);
 	const broken = resolve(verification.properties.first_broken);
 	assert.deepEqual(Object.keys(broken.properties).sort(), ['id', 'reason', 'seq']);
 

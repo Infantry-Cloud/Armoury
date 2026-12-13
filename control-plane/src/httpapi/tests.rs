@@ -88,8 +88,13 @@ pub(super) fn api(address_attempts: usize) -> Api {
         agent_address: String::new(),
         auth: Auth::new(config, pool.clone()).unwrap(),
         preferences: crate::preferences::Store::new(pool.clone()),
-        ledger: crate::evidence::Ledger::new(pool.clone()),
-        storage: crate::health::Storage::new(pool.clone(), crate::health::Capacity::Unknown, 80.0),
+        ledger: crate::evidence::Ledger::new(pool.clone(), seal(store.clone())),
+        storage: crate::health::Storage::new(
+            pool.clone(),
+            crate::health::Capacity::Unknown,
+            80.0,
+            crate::evidence::checkpoint::LastFailure::default(),
+        ),
         posture: crate::posture::Posture::new(
             pool.clone(),
             feeds.clone(),
@@ -348,5 +353,22 @@ async fn the_address_limit_ignores_forwarded_headers() {
             expected,
             "attempt {attempt}"
         );
+    }
+}
+
+/// A checkpoint seal that the routing tests never use: a public key only, no private key.
+fn seal(store: crate::blob::Store) -> crate::evidence::checkpoint::Seal {
+    let public = crate::signing::PublicKey::from_pem(
+        "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEl2yGPXdE9Bt9dFeEp2qTcZMk8IXX\n\
+         t7YhOo8Proopqk7ebi0dkaWXYDXDY/LNXrR67Y3D+BU0kQLRoc0FdNDGEw==\n-----END PUBLIC KEY-----\n",
+    )
+    .unwrap();
+    crate::evidence::checkpoint::Seal {
+        cosign: crate::signing::Cosign {
+            program: "cosign".into(),
+            scratch: std::env::temp_dir(),
+        },
+        trust: crate::signing::Trust::new(&public, Vec::new()),
+        store,
     }
 }

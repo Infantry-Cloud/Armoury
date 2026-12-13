@@ -76,11 +76,22 @@ async fn main() -> anyhow::Result<()> {
             }
             Ok(())
         }
+        Some("ledger") => {
+            if let Err(error) = ledger(args.get(2..).unwrap_or_default(), database, store).await {
+                // One reason line: the operator and the tests read exactly one.
+                eprintln!(
+                    "armoury ledger: {}",
+                    format!("{error:#}").replace('\n', " ")
+                );
+                std::process::exit(1);
+            }
+            Ok(())
+        }
         Some("migrate") => migrate(&database()?, &store()?).await,
         Some("maintain") => maintain(&database()?).await,
         Some("store-check") => store_check(&store()?).await,
         Some(other) => bail!(
-            "unknown command {other:?}; use `armoury`, `armoury migrate`, `armoury maintain`, `armoury store-check` or `armoury bundle`"
+            "unknown command {other:?}; use `armoury`, `armoury migrate`, `armoury maintain`, `armoury store-check`, `armoury bundle` or `armoury ledger`"
         ),
     }
 }
@@ -99,8 +110,9 @@ async fn bundle(
         }
         Command::Create(request) => {
             let sources = bundle::Sources {
-                grype: grype_db_source()?,
-                enrichment: enrichment_source(enrichment::OsvMode::Fleet)?,
+                grype: feeds::Source::from_env().map_err(anyhow::Error::msg)?,
+                enrichment: enrichment::Source::from_env(enrichment::OsvMode::Fleet)
+                    .map_err(anyhow::Error::msg)?,
             };
             let air_gapped = instance::air_gapped_from_env()?;
             let password = std::env::var("COSIGN_PASSWORD").ok();
@@ -117,6 +129,64 @@ async fn bundle(
         }
     }
     Ok(())
+}
+
+/// `armoury ledger checkpoint` (one checkpoint job run now) and `armoury ledger record-restore
+/// --reason <text>` (after a database restore), run in the control-plane Pod.
+async fn ledger(
+    args: &[String],
+    database: impl FnOnce() -> anyhow::Result<postgres::Config>,
+    store: impl FnOnce() -> anyhow::Result<blob::Store>,
+) -> anyhow::Result<()> {
+    let reason = match args {
+        [command] if command == "checkpoint" => None,
+        [command, flag, reason] if command == "record-restore" && flag == "--reason" => {
+            Some(reason)
+        }
+        _ => bail!(
+            "use `armoury ledger checkpoint` or `armoury ledger record-restore --reason <text>`"
+        ),
+    };
+    let (key, seal) = signing(store()?).await?;
+    let checkpoints = evidence::checkpoint::Checkpoints::new(
+        database()?.lazy_pool(1),
+        seal,
+        key,
+        evidence::checkpoint::LastFailure::default(),
+    );
+    let outcome = match reason {
+        None => checkpoints.run().await?,
+        Some(reason) => checkpoints.record_restore(reason).await?,
+    };
+    println!("{outcome:?}");
+    Ok(())
+}
+
+/// The signing key of the mounted Secret and what checkpoint verification trusts.
+async fn signing(
+    store: blob::Store,
+) -> anyhow::Result<(signing::SigningKey, evidence::checkpoint::Seal)> {
+    let cosign = signing::Cosign {
+        program: tools::program_from_env("cosign", "ARMOURY_TEST_COSIGN"),
+        scratch: std::env::temp_dir(),
+    };
+    let previous = signing::previous_from_env()?;
+    let dir = std::env::var_os(signing::KEY_DIR_SETTING)
+        .filter(|dir| !dir.is_empty())
+        .with_context(|| format!("the signing key: {} is not set", signing::KEY_DIR_SETTING))?;
+    let key = signing::SigningKey::load(&cosign, std::path::Path::new(&dir))
+        .await
+        .with_context(|| format!("the signing key ({})", signing::KEY_DIR_SETTING))?;
+    tracing::info!(signing_key = ?key, previous_keys = previous.len(), "signing key loaded");
+    let trust = signing::Trust::new(key.public(), previous);
+    Ok((
+        key,
+        evidence::checkpoint::Seal {
+            cosign,
+            trust,
+            store,
+        },
+    ))
 }
 
 /// The daily maintenance CronJob, as the owner login: month partitions 3 months ahead.
@@ -187,6 +257,19 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         (None, Some(budget)) => health::Capacity::Budget(budget),
         (None, None) => health::Capacity::Unknown,
     };
+    let checkpoint_interval =
+        evidence::checkpoint::interval_from_env().map_err(anyhow::Error::msg)?;
+    tools::sweep(&std::env::temp_dir(), signing::KEY_FOLDER);
+    let (signing_key, seal) = signing(store.clone()).await?;
+    let checkpoint_failure = evidence::checkpoint::LastFailure::default();
+    let checkpoints = evidence::checkpoint::Checkpoints::new(
+        pool.clone(),
+        seal.clone(),
+        signing_key,
+        checkpoint_failure.clone(),
+    );
+    tracing::info!(interval = ?checkpoint_interval, "ledger checkpoints configured");
+    tokio::spawn(checkpoints.every(checkpoint_interval));
     let keys = keyring::MasterKeys::from_env().context("master key (ARMOURY_MASTER_KEY)")?;
     tracing::info!(master_key = ?keys, "master key loaded");
     tokio::spawn(rewrap_previous_key(keys.clone(), pool.clone()));
@@ -204,7 +287,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     let inventory = inventory::Inventory::new(
         inventory::Store::new(pool.clone()),
         keys,
-        provider_endpoints()?,
+        inventory::Endpoints::from_env().map_err(anyhow::Error::msg)?,
         store.clone(),
     );
     let syft = tools::program_from_env("syft", "ARMOURY_TEST_SYFT");
@@ -233,14 +316,18 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     let feeds_update = feeds::interval_from_env().map_err(anyhow::Error::msg)?;
     tracing::info!(interval = ?feeds_update, air_gapped, "vulnerability database updates configured");
     // Air-gapped: no schedule, so no request reaches the listing; only a bundle import adds a DB.
-    let feeds_source = (!air_gapped).then(grype_db_source).transpose()?;
+    let feeds_source = (!air_gapped)
+        .then(feeds::Source::from_env)
+        .transpose()
+        .map_err(anyhow::Error::msg)?;
     let enrichment_update = enrichment::interval_from_env().map_err(anyhow::Error::msg)?;
     let osv_mode = enrichment::osv_mode_from_env().map_err(anyhow::Error::msg)?;
     tracing::info!(interval = ?enrichment_update, air_gapped, osv_mode = osv_mode.name(), "KEV, EPSS, CVE List and OSV enrichment configured");
     // Air-gapped: no schedule, so no request reaches any enrichment source; only a bundle import adds a snapshot.
     let enrichment_source = (!air_gapped)
-        .then(|| enrichment_source(osv_mode))
-        .transpose()?;
+        .then(|| enrichment::Source::from_env(osv_mode))
+        .transpose()
+        .map_err(anyhow::Error::msg)?;
     let enrichment = enrichment::Enrichment::new(pool.clone());
     let reenumerate = inventory::interval_from_env().map_err(anyhow::Error::msg)?;
     tracing::info!(interval = ?reenumerate, "re-enumeration configured");
@@ -298,7 +385,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         agent_address: instance::agent_address_from_env(),
         auth: auth::Auth::new(auth_config, pool.clone()).context("OIDC client")?,
         preferences: preferences::Store::new(pool.clone()),
-        ledger: evidence::Ledger::new(pool.clone()),
+        ledger: evidence::Ledger::new(pool.clone(), seal),
         posture: posture::Posture::new(
             pool.clone(),
             feeds.clone(),
@@ -314,7 +401,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
             reenumerate,
             &agent_settings,
         ),
-        storage: health::Storage::new(pool, capacity, storage.warn_percent),
+        storage: health::Storage::new(pool, capacity, storage.warn_percent, checkpoint_failure),
         agents,
         inventory,
         queue,
@@ -367,100 +454,6 @@ async fn rewrap_previous_key(keys: keyring::MasterKeys, pool: sqlx::PgPool) {
             }
         }
     }
-}
-
-/// The provider API base URLs; the `ARMOURY_TEST_*` overrides exist for tests only.
-fn provider_endpoints() -> anyhow::Result<inventory::Endpoints> {
-    let url = |name: &str, default: Option<&str>| -> anyhow::Result<Option<reqwest::Url>> {
-        let set = std::env::var(name).ok().filter(|value| !value.is_empty());
-        if let Some(value) = &set {
-            tracing::warn!(
-                variable = name,
-                url = value,
-                "a test-only provider endpoint is set"
-            );
-        }
-        set.or(default.map(str::to_owned))
-            .map(|value| reqwest::Url::parse(&value).with_context(|| format!("{name} {value:?}")))
-            .transpose()
-    };
-    let required = |name: &str, default: &str| -> anyhow::Result<reqwest::Url> {
-        url(name, Some(default))?.with_context(|| format!("{name} has no value"))
-    };
-    let http = reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(10))
-        .timeout(Duration::from_secs(30))
-        .build()
-        .context("provider HTTP client")?;
-    Ok(inventory::Endpoints {
-        http,
-        ecr: url("ARMOURY_TEST_ECR_URL", None)?,
-        artifact_registry: required(
-            "ARMOURY_TEST_ARTIFACT_REGISTRY_URL",
-            "https://artifactregistry.googleapis.com",
-        )?,
-        google_token: required(
-            "ARMOURY_TEST_GOOGLE_TOKEN_URL",
-            "https://oauth2.googleapis.com/token",
-        )?,
-        docker_hub: required("ARMOURY_TEST_DOCKER_HUB_URL", "https://hub.docker.com")?,
-        provider_registry: url("ARMOURY_TEST_PROVIDER_REGISTRY_URL", None)?,
-    })
-}
-
-/// The Grype DB listing (`ARMOURY_TEST_GRYPE_DB_LISTING` exists for tests only) and its HTTP client.
-fn grype_db_source() -> anyhow::Result<feeds::Source> {
-    let name = "ARMOURY_TEST_GRYPE_DB_LISTING";
-    let set = std::env::var(name).ok().filter(|value| !value.is_empty());
-    if let Some(value) = &set {
-        tracing::warn!(
-            variable = name,
-            url = value,
-            "a test-only Grype DB listing is set"
-        );
-    }
-    let value = set.unwrap_or_else(|| feeds::LISTING.to_owned());
-    let listing = reqwest::Url::parse(&value).with_context(|| format!("{name} {value:?}"))?;
-    // Each request sets its own timeout: the archive download takes far longer than the listing.
-    // NOTE: direct, as `grype db update` connected before (README "Vulnerability scanning").
-    let http = reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(10))
-        .no_proxy()
-        .build()
-        .context("Grype DB HTTP client")?;
-    Ok(feeds::Source { http, listing })
-}
-
-/// The enrichment URLs (the `ARMOURY_TEST_*_URL` variables exist for tests only) and their HTTP
-/// client; direct, as the Grype DB listing.
-fn enrichment_source(osv_mode: enrichment::OsvMode) -> anyhow::Result<enrichment::Source> {
-    let url = |name: &str, default: &str| -> anyhow::Result<reqwest::Url> {
-        let set = std::env::var(name).ok().filter(|value| !value.is_empty());
-        if let Some(value) = &set {
-            tracing::warn!(
-                variable = name,
-                url = value,
-                "a test-only enrichment URL is set"
-            );
-        }
-        let value = set.unwrap_or_else(|| default.to_owned());
-        reqwest::Url::parse(&value).with_context(|| format!("{name} {value:?}"))
-    };
-    let http = reqwest::Client::builder()
-        .connect_timeout(Duration::from_secs(10))
-        .no_proxy()
-        .build()
-        .context("enrichment HTTP client")?;
-    Ok(enrichment::Source {
-        http,
-        kev: url("ARMOURY_TEST_KEV_URL", enrichment::KEV_URL)?,
-        epss: url("ARMOURY_TEST_EPSS_URL", enrichment::EPSS_URL)?,
-        cve_list: url("ARMOURY_TEST_CVE_LIST_URL", enrichment::CVE_LIST_URL)?,
-        osv_api: url("ARMOURY_TEST_OSV_API_URL", enrichment::OSV_API_URL)?,
-        osv_all: url("ARMOURY_TEST_OSV_ALL_URL", enrichment::OSV_ALL_URL)?,
-        osv_mode,
-        scratch: std::env::temp_dir(),
-    })
 }
 
 /// The Kubernetes client that reads the database volume claim; none when no configuration exists

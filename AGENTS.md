@@ -14,7 +14,10 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
   src/{postgres,blob,health,instance,preferences}/  capabilities: database, migrate and
                            maintain, S3 and content-addressed objects, readyz and storage health,
                            air-gap mode, user preferences
-  src/evidence/            hash-chained evidence ledger and its verification (Story 2.1)
+  src/evidence/            hash-chained evidence ledger and its verification (Story 2.1); verify/:
+                           the chain, every checkpoint and the newest one outside the database;
+                           checkpoint/: the signed checkpoint job, its statement, the copy under
+                           `ledger/checkpoints/` in the object store and `armoury ledger` (Story 4.11)
   src/inventory/           registry and package feed connections, the provider APIs, discovery and the River
                            enumeration job that records artifacts (Story 2.2); sbom/: the Syft SBOM
                            job, its stored SBOM, package index and ledger entry (Story 2.3), and the published
@@ -54,7 +57,8 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
   src/tools/               runs pinned CLIs (Syft, Grype, cosign) with a cleared environment, a timeout,
                            stderr capture and a run folder
   src/signing/             cosign `sign-blob` with a key and offline `verify-blob`, with a strict check of
-                           the Sigstore bundle file (Story 4.5; checkpoints 4.11, packs 9.4)
+                           the Sigstore bundle file (Story 4.5; checkpoints 4.11, packs 9.4); key.rs: the
+                           mounted signing key, imported once at start, and the trusted public keys (Story 4.11)
   src/agentgw/             agent gateway (Story 3.1): clusters and `/api/v1/clusters`, single-use enrollment
                            tokens, the built-in agent CA sealed by the keyring, and the mTLS agent port
                            (`rustls`, port 8443) where agents enrol and renew with protobuf bodies;

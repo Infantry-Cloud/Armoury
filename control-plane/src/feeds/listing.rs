@@ -20,6 +20,31 @@ pub struct Source {
     pub listing: Url,
 }
 
+impl Source {
+    /// The Grype DB listing (`ARMOURY_TEST_GRYPE_DB_LISTING` exists for tests only) and its client.
+    pub fn from_env() -> Result<Self, String> {
+        let name = "ARMOURY_TEST_GRYPE_DB_LISTING";
+        let set = std::env::var(name).ok().filter(|value| !value.is_empty());
+        if let Some(value) = &set {
+            tracing::warn!(
+                variable = name,
+                url = value,
+                "a test-only Grype DB listing is set"
+            );
+        }
+        let value = set.unwrap_or_else(|| LISTING.to_owned());
+        let listing = Url::parse(&value).map_err(|error| format!("{name} {value:?}: {error}"))?;
+        // Each request sets its own timeout: the archive download takes far longer than the listing.
+        // NOTE: direct, as `grype db update` connected before (README "Vulnerability scanning").
+        let http = reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(10))
+            .no_proxy()
+            .build()
+            .map_err(|error| format!("Grype DB HTTP client: {error}"))?;
+        Ok(Self { http, listing })
+    }
+}
+
 /// The listing as the Grype DB service publishes it.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

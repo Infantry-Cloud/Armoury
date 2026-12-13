@@ -1,5 +1,5 @@
-//! Storage health (`GET /api/v1/health`): ledger and history size, database volume headroom and
-//! the month-partition runway (R9).
+//! Storage health (`GET /api/v1/health`): ledger and history size, database volume headroom, the
+//! month-partition runway (R9) and a failed ledger checkpoint.
 
 use std::time::Duration;
 
@@ -8,6 +8,7 @@ use k8s_openapi::api::core::v1::PersistentVolumeClaim;
 use sqlx::PgPool;
 
 use super::Error;
+use crate::evidence::checkpoint::LastFailure;
 
 const DEFAULT_WARN_PERCENT: f64 = 80.0;
 /// The Kubernetes API may be closed by the egress policy; the report must not wait for it.
@@ -99,14 +100,22 @@ pub struct Storage {
     pool: PgPool,
     capacity: Capacity,
     warn_percent: f64,
+    /// The last failed ledger checkpoint attempt, shown as the warning `checkpoint`.
+    checkpoint: LastFailure,
 }
 
 impl Storage {
-    pub fn new(pool: PgPool, capacity: Capacity, warn_percent: f64) -> Self {
+    pub fn new(
+        pool: PgPool,
+        capacity: Capacity,
+        warn_percent: f64,
+        checkpoint: LastFailure,
+    ) -> Self {
         Self {
             pool,
             capacity,
             warn_percent,
+            checkpoint,
         }
     }
 
@@ -138,6 +147,15 @@ impl Storage {
                 format!(
                     "Less than one month of partitions remains for {}; the maintenance CronJob creates them.",
                     short.join(", ")
+                ),
+            ));
+        }
+        if let Some(failure) = self.checkpoint.get() {
+            warnings.push(models::HealthWarning::new(
+                "checkpoint".to_owned(),
+                format!(
+                    "The ledger checkpoint attempt at {} failed: {}. The previous checkpoint stays in force, and the job tries again.",
+                    failure.at, failure.reason
                 ),
             ));
         }

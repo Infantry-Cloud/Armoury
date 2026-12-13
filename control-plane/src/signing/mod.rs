@@ -1,5 +1,13 @@
 //! Signing capability: cosign signs a blob with a key and verifies it offline (key mode, no
-//! transparency log); feed bundles use it now, ledger checkpoints (Story 4.11) and packs (Story 9.4) later.
+//! transparency log); feed bundles and ledger checkpoints (Story 4.11) use it, packs (Story 9.4) later.
+
+mod key;
+
+#[cfg(test)]
+pub use key::PublicKey;
+pub use key::{
+    KEY_DIR_SETTING, KEY_FOLDER, PREVIOUS_KEYS_SETTING, SigningKey, Trust, previous_from_env,
+};
 
 use std::{
     path::{Path, PathBuf},
@@ -30,6 +38,10 @@ pub enum Error {
     Malformed(String),
     #[error("{0}: {1}")]
     Path(String, std::io::Error),
+    #[error("the signing key in {0}: {1}")]
+    Key(String, String),
+    #[error("{PREVIOUS_KEYS_SETTING}: {0}")]
+    PreviousKeys(String),
 }
 
 /// The pinned cosign and where its run folders go.
@@ -105,7 +117,8 @@ impl Cosign {
         )
     }
 
-    async fn run(&self, args: Vec<String>, password: Option<&str>) -> Result<(), Error> {
+    /// Runs cosign in its own run folder and gives its stdout.
+    async fn run(&self, args: Vec<String>, password: Option<&str>) -> Result<Vec<u8>, Error> {
         let folder =
             tools::RunFolder::create(&self.scratch, RUN_FOLDER).map_err(|error| match error {
                 tools::Error::Io(error) => at(&self.scratch, error),
@@ -126,14 +139,14 @@ impl Cosign {
             timeout: TIMEOUT,
             workdir: folder.path(),
         };
-        tools::run(invocation).await.map_err(|error| match error {
+        let output = tools::run(invocation).await.map_err(|error| match error {
             tools::Error::Exit { code, stderr } => tools::Error::Exit {
                 code,
                 stderr: tools::steady(stderr.trim(), folder.path()).replace('\n', " "),
             },
             other => other,
         })?;
-        Ok(())
+        Ok(output.stdout)
     }
 }
 

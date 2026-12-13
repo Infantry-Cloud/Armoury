@@ -2806,7 +2806,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<BootstrapAdm
 
 
 
-/// The first entry whose sequence, previous hash or own hash does not verify.
+/// The first entry whose sequence, previous hash or own hash does not verify, a checkpoint that does not hold, the head of the newest checkpoint kept outside the database that the ledger lacks, or the ledger copy of a newest outside checkpoint that does not verify.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct BrokenEntry {
@@ -6257,17 +6257,28 @@ pub struct EvidenceVerification {
     #[serde(skip_serializing_if="Option::is_none")]
     pub first_broken: Option<models::BrokenEntry>,
 
+    /// The entries newer than the latest signed checkpoint that verified (all entries when none did); a change to them is not detected until the next checkpoint.
+    #[serde(rename = "uncovered_entries")]
+    pub uncovered_entries: i64,
+
+    #[serde(rename = "latest_checkpoint")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub latest_checkpoint: Option<models::LatestCheckpoint>,
+
 }
 
 
 
 impl EvidenceVerification {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(status: String, entries: i64, ) -> EvidenceVerification {
+    pub fn new(status: String, entries: i64, uncovered_entries: i64, ) -> EvidenceVerification {
         EvidenceVerification {
  status,
  entries,
  first_broken: None,
+ uncovered_entries,
+ latest_checkpoint: None,
         }
     }
 }
@@ -6287,6 +6298,12 @@ impl std::fmt::Display for EvidenceVerification {
             Some(self.entries.to_string()),
 
             // Skipping first_broken in query parameter serialization
+
+
+            Some("uncovered_entries".to_string()),
+            Some(self.uncovered_entries.to_string()),
+
+            // Skipping latest_checkpoint in query parameter serialization
 
         ];
 
@@ -6308,6 +6325,8 @@ impl std::str::FromStr for EvidenceVerification {
             pub status: Vec<String>,
             pub entries: Vec<i64>,
             pub first_broken: Vec<models::BrokenEntry>,
+            pub uncovered_entries: Vec<i64>,
+            pub latest_checkpoint: Vec<models::LatestCheckpoint>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -6331,6 +6350,10 @@ impl std::str::FromStr for EvidenceVerification {
                     "entries" => intermediate_rep.entries.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "first_broken" => intermediate_rep.first_broken.push(<models::BrokenEntry as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "uncovered_entries" => intermediate_rep.uncovered_entries.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "latest_checkpoint" => intermediate_rep.latest_checkpoint.push(<models::LatestCheckpoint as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing EvidenceVerification".to_string())
                 }
             }
@@ -6344,6 +6367,8 @@ impl std::str::FromStr for EvidenceVerification {
             status: intermediate_rep.status.into_iter().next().ok_or_else(|| "status missing in EvidenceVerification".to_string())?,
             entries: intermediate_rep.entries.into_iter().next().ok_or_else(|| "entries missing in EvidenceVerification".to_string())?,
             first_broken: intermediate_rep.first_broken.into_iter().next(),
+            uncovered_entries: intermediate_rep.uncovered_entries.into_iter().next().ok_or_else(|| "uncovered_entries missing in EvidenceVerification".to_string())?,
+            latest_checkpoint: intermediate_rep.latest_checkpoint.into_iter().next(),
         })
     }
 }
@@ -8184,7 +8209,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Health> {
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct HealthWarning {
-    /// `headroom` (the database uses its warning share of the capacity) or `partitions` (less than one month of partitions remains).
+    /// `headroom` (the database uses its warning share of the capacity), `partitions` (less than one month of partitions remains) or `checkpoint` (the last ledger checkpoint attempt failed; the previous checkpoint stays in force).
     #[serde(rename = "code")]
           #[validate(custom(function = "check_xss_string"))]
     pub code: String,
@@ -8905,6 +8930,159 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<KevDetail> {
                     match <KevDetail as std::str::FromStr>::from_str(value) {
                         std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
                         std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into KevDetail - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// The latest `ledger.checkpoint_signed` entry that verified; absent when none did.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct LatestCheckpoint {
+    /// The checkpoint entry.
+    #[serde(rename = "id")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub id: String,
+
+    #[serde(rename = "seq")]
+    pub seq: i64,
+
+    /// The entry that the checkpoint seals, the newest it covers.
+    #[serde(rename = "head_seq")]
+    pub head_seq: i64,
+
+    #[serde(rename = "made_at")]
+    pub made_at: jiff::Timestamp,
+
+}
+
+
+
+impl LatestCheckpoint {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(id: String, seq: i64, head_seq: i64, made_at: jiff::Timestamp, ) -> LatestCheckpoint {
+        LatestCheckpoint {
+ id,
+ seq,
+ head_seq,
+ made_at,
+        }
+    }
+}
+
+/// Converts the LatestCheckpoint value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for LatestCheckpoint {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("id".to_string()),
+            Some(self.id.to_string()),
+
+
+            Some("seq".to_string()),
+            Some(self.seq.to_string()),
+
+
+            Some("head_seq".to_string()),
+            Some(self.head_seq.to_string()),
+
+            // Skipping made_at in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a LatestCheckpoint value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for LatestCheckpoint {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub id: Vec<String>,
+            pub seq: Vec<i64>,
+            pub head_seq: Vec<i64>,
+            pub made_at: Vec<jiff::Timestamp>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing LatestCheckpoint".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "id" => intermediate_rep.id.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "seq" => intermediate_rep.seq.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "head_seq" => intermediate_rep.head_seq.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "made_at" => intermediate_rep.made_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing LatestCheckpoint".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(LatestCheckpoint {
+            id: intermediate_rep.id.into_iter().next().ok_or_else(|| "id missing in LatestCheckpoint".to_string())?,
+            seq: intermediate_rep.seq.into_iter().next().ok_or_else(|| "seq missing in LatestCheckpoint".to_string())?,
+            head_seq: intermediate_rep.head_seq.into_iter().next().ok_or_else(|| "head_seq missing in LatestCheckpoint".to_string())?,
+            made_at: intermediate_rep.made_at.into_iter().next().ok_or_else(|| "made_at missing in LatestCheckpoint".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<LatestCheckpoint> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<LatestCheckpoint>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<LatestCheckpoint>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for LatestCheckpoint - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<LatestCheckpoint> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <LatestCheckpoint as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into LatestCheckpoint - {err}"#))
                     }
              },
              std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))

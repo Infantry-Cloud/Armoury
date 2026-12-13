@@ -3,6 +3,7 @@
 
 use crate::blackbox::{
     Server, TestResult,
+    checkpoints::started,
     database::Store,
     evidence::{
         Entry, LEDGER, append, clear_of_month_change, drop_months, month_start, odd_partitions,
@@ -77,9 +78,11 @@ async fn intact_chain_reports_intact(superuser: PgPool) -> TestResult {
     // The auditor is the lowest role: every role may verify.
     let auditor = store.session_for("auditor").await?;
 
+    // Story 4.11: the start appends the signing key entry and the first checkpoint.
+    let base = started(&store, &server).await?;
     let empty = verify(&server, &auditor)?;
-    assert_eq!(empty["status"], "intact", "an empty ledger: {empty}");
-    assert_eq!(empty["entries"], 0, "{empty}");
+    assert_eq!(empty["status"], "intact", "a new ledger: {empty}");
+    assert_eq!(empty["entries"], base, "{empty}");
     assert!(empty["first_broken"].is_null(), "{empty}");
 
     seed(&mut store.database.application().await?).await?;
@@ -95,7 +98,7 @@ async fn intact_chain_reports_intact(superuser: PgPool) -> TestResult {
 
     let report = verify(&server, &auditor)?;
     assert_eq!(report["status"], "intact", "{report}");
-    assert_eq!(report["entries"], ENTRIES + 1, "{report}");
+    assert_eq!(report["entries"], base + ENTRIES + 1, "{report}");
     assert!(report["first_broken"].is_null(), "{report}");
     Ok(())
 }
@@ -106,6 +109,7 @@ async fn sessions_in_another_time_zone_keep_utc_hashes_and_months(superuser: PgP
     let store = Store::create(&superuser, "zone").await?;
     let server = store.settings.serve()?;
     let auditor = store.session_for("auditor").await?;
+    let base = started(&store, &server).await?;
     // The control plane's sessions are UTC, but an administrator's may not be (13 hours ahead here).
     let zone = "SET TIME ZONE 'Pacific/Auckland'";
     let mut app = store.database.application().await?;
@@ -113,7 +117,7 @@ async fn sessions_in_another_time_zone_keep_utc_hashes_and_months(superuser: PgP
     seed(&mut app).await?;
     let report = verify(&server, &auditor)?;
     assert_eq!(report["status"], "intact", "{report}");
-    assert_eq!(report["entries"], ENTRIES, "{report}");
+    assert_eq!(report["entries"], base + ENTRIES, "{report}");
 
     let mut sql = store.sql().await?;
     let dropped = drop_months(&mut sql, LEDGER, 1).await?;
@@ -143,6 +147,9 @@ async fn superuser_tamper_reports_the_first_broken_entry(superuser: PgPool) -> T
     let store = Store::create(&superuser, "tamper").await?;
     let server = store.settings.serve()?;
     let auditor = store.session_for("auditor").await?;
+    // The seeded entries follow the start entries (Story 4.11): `at` gives their `seq`.
+    let base = started(&store, &server).await?;
+    let at = |n: i64| n + base;
     seed(&mut store.database.application().await?).await?;
 
     // The tamperer has every right: a superuser session that also skips triggers.
@@ -157,21 +164,121 @@ async fn superuser_tamper_reports_the_first_broken_entry(superuser: PgPool) -> T
 
     // (the change, its statement, the `seq` of the first entry that no longer verifies)
     let cases = [
-        ("the payload of a fact", "UPDATE evidence.ledger SET payload = jsonb_set(payload, '{decision}', '\"affected\"') WHERE seq = 3".to_owned(), 3),
-        ("the subject", "UPDATE evidence.ledger SET subject = subject || 'x' WHERE seq = 2".to_owned(), 2),
-        ("the entry type", "UPDATE evidence.ledger SET entry_type = 'scan.completed' WHERE seq = 3".to_owned(), 3),
-        ("the actor", "UPDATE evidence.ledger SET actor = 'user:mallory' WHERE seq = 4".to_owned(), 4),
-        ("the tool versions", "UPDATE evidence.ledger SET tool_versions = '{\"grype\": \"0.0.1\"}' WHERE seq = 2".to_owned(), 2),
-        ("the payload digest", "UPDATE evidence.ledger SET payload_digest = 'sha256:' || repeat('0', 64) WHERE seq = 5".to_owned(), 5),
-        ("the entry time", "UPDATE evidence.ledger SET recorded_at = recorded_at - interval '1 millisecond' WHERE seq = 5".to_owned(), 5),
-        ("the superseded entry", "UPDATE evidence.ledger SET supersedes = NULL WHERE seq = 6".to_owned(), 6),
-        ("the entry ID", format!("UPDATE evidence.ledger SET id = {FORGED} WHERE seq = 3"), 3),
-        ("the stored hash", "UPDATE evidence.ledger SET hash = sha256('forged') WHERE seq = 4".to_owned(), 4),
-        ("the previous hash", "UPDATE evidence.ledger SET prev_hash = sha256('forged') WHERE seq = 5".to_owned(), 5),
-        ("a removed entry", "DELETE FROM evidence.ledger WHERE seq = 3".to_owned(), 4),
-        ("two entries", "UPDATE evidence.ledger SET actor = 'user:mallory' WHERE seq IN (2, 5)".to_owned(), 2),
-        ("the first entry", "UPDATE evidence.ledger SET subject = 'connection:2' WHERE seq = 1".to_owned(), 1),
-        ("the last entry", "UPDATE evidence.ledger SET payload = '{\"decision\": \"fixed\"}' WHERE seq = 6".to_owned(), 6),
+        (
+            "the payload of a fact",
+            format!(
+                "UPDATE evidence.ledger SET payload = jsonb_set(payload, '{{decision}}', '\"affected\"') WHERE seq = {}",
+                at(3)
+            ),
+            at(3),
+        ),
+        (
+            "the subject",
+            format!(
+                "UPDATE evidence.ledger SET subject = subject || 'x' WHERE seq = {}",
+                at(2)
+            ),
+            at(2),
+        ),
+        (
+            "the entry type",
+            format!(
+                "UPDATE evidence.ledger SET entry_type = 'scan.completed' WHERE seq = {}",
+                at(3)
+            ),
+            at(3),
+        ),
+        (
+            "the actor",
+            format!(
+                "UPDATE evidence.ledger SET actor = 'user:mallory' WHERE seq = {}",
+                at(4)
+            ),
+            at(4),
+        ),
+        (
+            "the tool versions",
+            format!(
+                "UPDATE evidence.ledger SET tool_versions = '{{\"grype\": \"0.0.1\"}}' WHERE seq = {}",
+                at(2)
+            ),
+            at(2),
+        ),
+        (
+            "the payload digest",
+            format!(
+                "UPDATE evidence.ledger SET payload_digest = 'sha256:' || repeat('0', 64) WHERE seq = {}",
+                at(5)
+            ),
+            at(5),
+        ),
+        (
+            "the entry time",
+            format!(
+                "UPDATE evidence.ledger SET recorded_at = recorded_at - interval '1 millisecond' WHERE seq = {}",
+                at(5)
+            ),
+            at(5),
+        ),
+        (
+            "the superseded entry",
+            format!(
+                "UPDATE evidence.ledger SET supersedes = NULL WHERE seq = {}",
+                at(6)
+            ),
+            at(6),
+        ),
+        (
+            "the entry ID",
+            format!(
+                "UPDATE evidence.ledger SET id = {FORGED} WHERE seq = {}",
+                at(3)
+            ),
+            at(3),
+        ),
+        (
+            "the stored hash",
+            format!(
+                "UPDATE evidence.ledger SET hash = sha256('forged') WHERE seq = {}",
+                at(4)
+            ),
+            at(4),
+        ),
+        (
+            "the previous hash",
+            format!(
+                "UPDATE evidence.ledger SET prev_hash = sha256('forged') WHERE seq = {}",
+                at(5)
+            ),
+            at(5),
+        ),
+        (
+            "a removed entry",
+            format!("DELETE FROM evidence.ledger WHERE seq = {}", at(3)),
+            at(4),
+        ),
+        (
+            "two entries",
+            format!(
+                "UPDATE evidence.ledger SET actor = 'user:mallory' WHERE seq IN ({}, {})",
+                at(2),
+                at(5)
+            ),
+            at(2),
+        ),
+        (
+            "the first entry",
+            "UPDATE evidence.ledger SET subject = 'connection:2' WHERE seq = 1".to_owned(),
+            1,
+        ),
+        (
+            "the last entry",
+            format!(
+                "UPDATE evidence.ledger SET payload = '{{\"decision\": \"fixed\"}}' WHERE seq = {}",
+                at(6)
+            ),
+            at(6),
+        ),
     ];
     for (what, statement, seq) in cases {
         let changed = query(AssertSqlSafe(statement))
@@ -205,7 +312,11 @@ async fn superuser_tamper_reports_the_first_broken_entry(superuser: PgPool) -> T
         .await?;
         let restored = verify(&server, &auditor)?;
         assert_eq!(restored["status"], "intact", "{what}, restored: {restored}");
-        assert_eq!(restored["entries"], ENTRIES, "{what}, restored: {restored}");
+        assert_eq!(
+            restored["entries"],
+            base + ENTRIES,
+            "{what}, restored: {restored}"
+        );
     }
     Ok(())
 }
@@ -217,6 +328,7 @@ async fn a_ledger_longer_than_one_page_verifies_and_a_stray_seq_breaks_it(
     let store = Store::create(&superuser, "pages").await?;
     let server = store.settings.serve()?;
     let auditor = store.session_for("auditor").await?;
+    let base = started(&store, &server).await?;
     let mut sql = store.sql().await?;
     // The control plane reads 1,000 entries a page: this chain spans two pages. Every second
     // entry has no tool versions (NULL), which `append` stores and hashes as `{}`.
@@ -230,7 +342,7 @@ async fn a_ledger_longer_than_one_page_verifies_and_a_stray_seq_breaks_it(
     .await?;
     let report = verify(&server, &auditor)?;
     assert_eq!(report["status"], "intact", "{report}");
-    assert_eq!(report["entries"], 1005, "{report}");
+    assert_eq!(report["entries"], base + 1005, "{report}");
 
     // A changed entry on the second page: a verification that stops after one page misses it.
     let tamper = |subject: &str| {
@@ -245,7 +357,7 @@ async fn a_ledger_longer_than_one_page_verifies_and_a_stray_seq_breaks_it(
     let report = verify(&server, &auditor)?;
     assert_eq!(report["status"], "broken", "second page: {report}");
     assert_eq!(report["first_broken"]["seq"], 1003, "second page: {report}");
-    raw_sql(AssertSqlSafe(tamper("entry:1003")))
+    raw_sql(AssertSqlSafe(tamper(&format!("entry:{}", 1003 - base))))
         .execute(&mut sql)
         .await?;
     let restored = verify(&server, &auditor)?;
@@ -268,7 +380,7 @@ async fn a_ledger_longer_than_one_page_verifies_and_a_stray_seq_breaks_it(
         let report = verify(&server, &auditor)?;
         assert_eq!(report["status"], "broken", "{what}: {report}");
         assert_eq!(report["first_broken"]["seq"], seq, "{what}: {report}");
-        assert_eq!(report["entries"], 1006, "{what}: {report}");
+        assert_eq!(report["entries"], base + 1006, "{what}: {report}");
     }
     Ok(())
 }

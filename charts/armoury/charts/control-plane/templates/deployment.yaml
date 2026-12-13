@@ -65,6 +65,15 @@ spec:
               value: {{ .Values.enrichment.updateInterval | toString | quote }}
             - name: ARMOURY_OSV_MODE
               value: {{ .Values.enrichment.osv.mode | quote }}
+            - name: ARMOURY_LEDGER_CHECKPOINT_INTERVAL
+              value: {{ .Values.evidence.checkpointInterval | toString | quote }}
+            # The checkpoint signing key reaches this Pod as files only: it has no right on Secrets.
+            - name: ARMOURY_SIGNING_KEY_DIR
+              value: /etc/armoury/signing
+            {{- with .Values.signing.previousPublicKeys }}
+            - name: ARMOURY_SIGNING_PREVIOUS_PUBLIC_KEYS
+              value: {{ join "\n" . | quote }}
+            {{- end }}
             {{- /* not `with`: it drops 0, which the binary must see to refuse it */}}
             {{- $workers := .Values.sbom.workers }}
             {{- if and (not (kindIs "invalid" $workers)) (ne (toString $workers) "") }}
@@ -104,6 +113,9 @@ spec:
               mountPath: /tmp
             - name: feeds
               mountPath: /var/lib/armoury/feeds
+            - name: signing-key
+              mountPath: /etc/armoury/signing
+              readOnly: true
             {{- if .Values.agentPort.tls.secretName }}
             - name: agent-tls
               mountPath: /etc/armoury/agent-tls
@@ -122,6 +134,10 @@ spec:
         - name: feeds
           emptyDir:
             sizeLimit: {{ .Values.feeds.sizeLimit | quote }}
+        # The ledger checkpoint signing key (Story 4.11); only this Pod mounts it.
+        - name: signing-key
+          secret:
+            secretName: {{ include "control-plane.signingSecret" . | quote }}
         {{- with .Values.agentPort.tls.secretName }}
         - name: agent-tls
           secret:

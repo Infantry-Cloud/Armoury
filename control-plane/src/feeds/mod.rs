@@ -7,7 +7,7 @@ mod listing;
 mod schedule;
 mod update;
 
-pub use listing::{LISTING, Source};
+pub use listing::Source;
 pub use schedule::interval_from_env;
 
 use std::{

@@ -8,7 +8,7 @@ use crate::blackbox::{
     TestResult,
     bundle::Workspace,
     checkpoints::{
-        CHECKPOINT_SIGNED, INTERVAL, OUTSIDE, VERIFICATION, checkpoint_warning, checkpoints,
+        CHECKPOINT_SIGNED, INTERVAL, OUTSIDE, OUTSIDE_UNVERIFIED, checkpoint_warning, checkpoints,
         entries_of,
         key::{COSIGN, REFUSAL, SigningKey, WrappedCosign, verifies},
         outside,
@@ -213,11 +213,7 @@ async fn an_outside_checkpoint_is_never_overwritten(superuser: PgPool) -> TestRe
         "no third checkpoint"
     );
     assert_eq!(outside(store), expected, "{:?}", store.writes());
-    // The newest statement outside the database does not verify, so the report is never `intact`.
-    let response = signer
-        .server
-        .with_session("GET", VERIFICATION, &signer.auditor)?;
-    let intact = response.status == 200 && response.json()?["status"] == "intact";
-    assert!(!intact, "{}: {}", response.status, response.body);
+    // The newest statement outside the database does not verify: reported at its ledger copy.
+    signer.assert_broken(sealed[1].seq, OUTSIDE_UNVERIFIED, "other bytes outside")?;
     Ok(())
 }

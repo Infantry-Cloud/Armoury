@@ -4,7 +4,7 @@
 //! NOTE: the 20 min interval keeps a second tick away, so no enumeration touches the rows.
 
 use crate::blackbox::{
-    Server, TestResult,
+    Server, TestResult, checkpoints,
     database::Store,
     onboarding::reenumerated_at_start,
     posture::{artifact, assert_ago, connection, jobs, sbom, scan, timestamp},
@@ -107,6 +107,8 @@ async fn the_posture_counts_states_gaps_and_sources(superuser: PgPool) -> TestRe
     let server = store.settings.serve()?;
     let mut sql = store.sql().await?;
     assert!(reenumerated_at_start(&mut sql).await?, "{}", server.log());
+    // The checkpoint job runs air-gapped too (Story 4.11): the key entry and the first checkpoint.
+    checkpoints::started(&store, &server).await?;
     let auditor = store.session_for("auditor").await?;
 
     // An empty instance: nothing in scope, and no DB is stale with no age; air-gapped, no enrichment

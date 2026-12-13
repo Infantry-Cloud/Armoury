@@ -16,11 +16,18 @@ pub(super) struct Seen {
     body: String,
 }
 
-/// Answers each request on a loopback port with the next of `statuses`, recording it.
+/// Answers each request on a loopback port with the next of `statuses` and no body, recording it.
 pub(super) fn listen(statuses: Vec<u16>) -> (SocketAddr, Arc<Mutex<Vec<Seen>>>) {
+    listen_with(statuses.into_iter().map(|status| (status, "")).collect())
+}
+
+/// As `listen`, each answer with its status and body.
+pub(super) fn listen_with(
+    answers: Vec<(u16, &'static str)>,
+) -> (SocketAddr, Arc<Mutex<Vec<Seen>>>) {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("bind");
     let addr = listener.local_addr().expect("address");
-    (addr, answer(listener, statuses))
+    (addr, answer(listener, answers))
 }
 
 /// A loopback address that accepts no connection: bound once, then released.
@@ -31,11 +38,11 @@ fn closed_address() -> SocketAddr {
         .expect("address")
 }
 
-fn answer(listener: TcpListener, statuses: Vec<u16>) -> Arc<Mutex<Vec<Seen>>> {
+fn answer(listener: TcpListener, answers: Vec<(u16, &'static str)>) -> Arc<Mutex<Vec<Seen>>> {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let shared = Arc::clone(&seen);
     std::thread::spawn(move || {
-        let mut statuses = statuses.into_iter();
+        let mut answers = answers.into_iter();
         for mut stream in listener.incoming().flatten() {
             let mut reader = BufReader::new(stream.try_clone().expect("clone"));
             let mut line = String::new();
@@ -60,10 +67,11 @@ fn answer(listener: TcpListener, statuses: Vec<u16>) -> Arc<Mutex<Vec<Seen>>> {
                     host,
                     body: String::from_utf8(body).expect("utf-8 body"),
                 });
-                let status = statuses.next().unwrap_or(500);
+                let (status, body) = answers.next().unwrap_or((500, ""));
                 write!(
                     stream,
-                    "HTTP/1.1 {status} Stub\r\ncontent-length: 0\r\n\r\n"
+                    "HTTP/1.1 {status} Stub\r\ncontent-length: {}\r\n\r\n{body}",
+                    body.len()
                 )
                 .expect("answer");
                 line.clear();
@@ -127,7 +135,7 @@ async fn retries_the_bucket_step_until_the_store_answers() {
     // A store that is still starting: the first connection closes without an answer.
     let starting = std::thread::spawn(move || {
         drop(listener.accept().expect("first connection"));
-        answer(listener, vec![200])
+        answer(listener, vec![(200, "")])
     });
     let store = store(format!("http://{addr}"), DEFAULT_REGION, true);
     let started = Instant::now();

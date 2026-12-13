@@ -12,6 +12,40 @@ use crate::{feeds::UpdateFailure, inventory::backoff, postgres::interval_setting
 pub const DEFAULT_INTERVAL: Duration = Duration::from_secs(6 * 3600);
 const INTERVAL_SETTING: &str = "ARMOURY_ENRICHMENT_UPDATE_INTERVAL";
 
+impl Source {
+    /// The enrichment URLs (the `ARMOURY_TEST_*_URL` variables exist for tests only) and their HTTP
+    /// client; direct, as the Grype DB listing.
+    pub fn from_env(osv_mode: OsvMode) -> Result<Self, String> {
+        let url = |name: &str, default: &str| -> Result<reqwest::Url, String> {
+            let set = std::env::var(name).ok().filter(|value| !value.is_empty());
+            if let Some(value) = &set {
+                tracing::warn!(
+                    variable = name,
+                    url = value,
+                    "a test-only enrichment URL is set"
+                );
+            }
+            let value = set.unwrap_or_else(|| default.to_owned());
+            reqwest::Url::parse(&value).map_err(|error| format!("{name} {value:?}: {error}"))
+        };
+        let http = reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(10))
+            .no_proxy()
+            .build()
+            .map_err(|error| format!("enrichment HTTP client: {error}"))?;
+        Ok(Self {
+            http,
+            kev: url("ARMOURY_TEST_KEV_URL", super::KEV_URL)?,
+            epss: url("ARMOURY_TEST_EPSS_URL", super::EPSS_URL)?,
+            cve_list: url("ARMOURY_TEST_CVE_LIST_URL", super::CVE_LIST_URL)?,
+            osv_api: url("ARMOURY_TEST_OSV_API_URL", super::OSV_API_URL)?,
+            osv_all: url("ARMOURY_TEST_OSV_ALL_URL", super::OSV_ALL_URL)?,
+            osv_mode,
+            scratch: std::env::temp_dir(),
+        })
+    }
+}
+
 /// The interval setting, like `30s`, `15m` or `6h`; Err for zero or an unreadable value.
 pub fn interval_from_env() -> Result<Duration, String> {
     interval(std::env::var(INTERVAL_SETTING).ok().as_deref())

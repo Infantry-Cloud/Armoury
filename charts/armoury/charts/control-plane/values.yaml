@@ -76,6 +76,24 @@ enrichment:
     # value refuses the start.
     mode: fleet
 
+# Signed ledger checkpoints (Story 4.11).
+evidence:
+  # How often the head of the evidence ledger is signed and kept outside the database (`30m`,
+  # `24h`); also at start when none exists or one is overdue. Zero refuses the start. Air-gapped too.
+  checkpointInterval: 24h
+
+# The key that signs the ledger checkpoints (cosign `key` mode).
+signing:
+  # A Secret in cosign's `k8s://` layout (`cosign.key`, `cosign.password`), for example from
+  # `cosign generate-key-pair k8s://<namespace>/<name>`. Empty: the chart generates a P-256 key at
+  # the first install in `<release>-signing-key` and keeps it on upgrade and uninstall. GitOps tools
+  # without `lookup` must set this.
+  existingSecret: ""
+  # PEM public keys of earlier signing keys, so their checkpoints still verify after a rotation:
+  # add the old public key here, replace the Secret, then restart the control plane (it loads the
+  # key at start).
+  previousPublicKeys: []
+
 # Syft and Grype run in this container and share its memory: a large image needs about 1 GiB per
 # Syft run and a Grype run about 100 MB, so 5Gi fits the default workers and the server.
 resources:

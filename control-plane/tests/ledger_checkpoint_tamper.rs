@@ -250,3 +250,68 @@ async fn a_malformed_checkpoint_entry_is_refused(superuser: PgPool) -> TestResul
     }
     Ok(())
 }
+
+/// As a superuser: appends a checkpoint entry with `statement` and `signature`; gives its `seq`.
+async fn append_checkpoint(
+    sql: &mut PgConnection,
+    statement: &str,
+    signature: &str,
+) -> TestResult<i64> {
+    let payload = json!({ "statement": statement, "signature": signature });
+    let forged = Entry {
+        entry_type: CHECKPOINT_SIGNED,
+        ..Entry::fact("ledger:forged", payload)
+    };
+    append(sql, &forged).await?;
+    Ok(head(sql, None).await?.seq)
+}
+
+#[sqlx::test(migrations = false)]
+async fn an_older_checkpoint_appended_again_is_refused(superuser: PgPool) -> TestResult {
+    let signer = Signer::start(&superuser, "replay", &[]).await?;
+    assert_eq!(signer.sealed(1).await?.len(), 1);
+    let sealed = signer.seal(2, 2).await?;
+    let mut sql = signer.store.sql().await?;
+    assert_eq!(signer.verification()?["status"], "intact");
+
+    // A genuine payload names a genuine head, but one that an earlier checkpoint already passed.
+    let older = &sealed[0];
+    let seq = append_checkpoint(&mut sql, &older.statement, &older.signature).await?;
+    signer.assert_broken(seq, CHAIN_DIFFERS, "an older checkpoint appended again")?;
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_trusted_fingerprint_without_its_signature_is_refused(superuser: PgPool) -> TestResult {
+    let signer = Signer::start(&superuser, "foreign-signature", &[]).await?;
+    assert_eq!(signer.sealed(1).await?.len(), 1);
+    let sealed = signer.seal(2, 2).await?;
+    let mut sql = signer.store.sql().await?;
+    keep_copy(&mut sql).await?;
+    assert_eq!(signer.verification()?["status"], "intact");
+
+    // Each case names the trusted key, so the lookup passes and cosign itself refuses the signature.
+    let forger = SigningKey::operator(&signer.work, "forger")?;
+    let real = &sealed[1];
+    let hash = real.parsed()?.head_hash;
+    let changed = real.statement.replace(&hash, &"00".repeat(32));
+    assert_ne!(changed, real.statement);
+    let cases = [
+        (
+            "another head signed by another key",
+            changed.clone(),
+            signed(&forger, changed.as_bytes())?,
+        ),
+        (
+            "a statement with the signature of another checkpoint",
+            real.statement.clone(),
+            sealed[0].signature.clone(),
+        ),
+    ];
+    for (what, statement, signature) in cases {
+        let seq = append_checkpoint(&mut sql, &statement, &signature).await?;
+        signer.assert_broken(seq, UNTRUSTED_KEY, what)?;
+        put_back(&signer, &mut sql, what).await?;
+    }
+    Ok(())
+}

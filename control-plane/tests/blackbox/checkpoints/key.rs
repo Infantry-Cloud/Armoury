@@ -61,10 +61,15 @@ impl SigningKey {
             let stderr = String::from_utf8_lossy(&output.stderr);
             return Err(format!("cosign import-key-pair: {stderr}").into());
         }
+        let public = derived.join("derived.pub");
+        // NOTE: SEC 1 carries the public point too; a key line made only of its bytes is public.
+        let public_text = body_lines(&std::fs::read_to_string(&public)?).concat();
+        let mut secrets = body_lines(&pem);
+        secrets.retain(|line| !public_text.contains(line.as_str()));
         Ok(Self {
             dir,
-            public: derived.join("derived.pub"),
-            secrets: body_lines(&pem),
+            public,
+            secrets,
         })
     }
 
@@ -106,6 +111,29 @@ impl SigningKey {
             (PREVIOUS_KEYS, (!trusted.is_empty()).then_some(trusted)),
         ])
     }
+}
+
+/// The signing settings that every served control plane gets unless its test sets its own: one
+/// operator key for all test processes, made once in the temporary folder (no key in the repository).
+pub fn harness_env() -> Vec<(&'static str, String)> {
+    let made = || -> TestResult<Vec<(&'static str, String)>> {
+        let dir = std::env::temp_dir().join("armoury-test-signing-key");
+        if !dir.join("cosign.password").is_file() {
+            // A whole folder moved into place, so a parallel test never reads half a key.
+            let draft = std::env::temp_dir().join(format!("armoury-test-signing-key-{}", secret()));
+            std::fs::create_dir_all(&draft)?;
+            let pair = KeyPair::generate(&draft, "cosign", &secret())?;
+            std::fs::write(draft.join("cosign.password"), &pair.password)?;
+            if std::fs::rename(&draft, &dir).is_err() {
+                std::fs::remove_dir_all(&draft)?;
+            }
+        }
+        Ok(vec![
+            (KEY_DIR, dir.display().to_string()),
+            (COSIGN, cosign()?.display().to_string()),
+        ])
+    };
+    made().unwrap_or_else(|error| panic!("the harness signing key: {error}"))
 }
 
 /// The DER of a PEM block.

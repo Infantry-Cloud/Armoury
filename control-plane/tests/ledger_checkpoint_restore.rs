@@ -3,12 +3,13 @@
 //! restore, which looks the same, before a new checkpoint is signed.
 
 use serde_json::{Value, json};
-use sqlx::{PgConnection, PgPool, query_as, query_scalar};
+use sqlx::{PgConnection, PgPool, query_as, query_scalar, raw_sql};
 
 use crate::blackbox::{
     TestResult,
     checkpoints::{
-        CHECKPOINT_SIGNED, ENDS_BEFORE, RESTORE_RECORDED, Sealed, checkpoints, entries_of, outside,
+        CHECKPOINT_SIGNED, DIFFERS_OUTSIDE, ENDS_BEFORE, RESTORE_RECORDED, Sealed, checkpoints,
+        entries_of, outside,
         signer::Signer,
         statement::{Head, head, remove_from},
     },
@@ -47,18 +48,23 @@ async fn a_ledger_without_the_outside_head_is_not_sealed(superuser: PgPool) -> T
         "the head and its checkpoint entry"
     );
     let run = signer.checkpoint()?;
-    assert!(run.refused_with(&[]), "{:?}:\n{}", run.code, run.output);
+    assert!(
+        run.refused_with(&[ENDS_BEFORE]),
+        "{:?}:\n{}",
+        run.code,
+        run.output
+    );
     assert_eq!(
         count(&mut sql).await?,
         lost - 1,
         "the refused run appends nothing"
     );
 
-    // New entries make the ledger longer than before: the removed tail is still not sealed over.
+    // New entries make the ledger longer than before and hold other entries at the outside head.
     signer.add_facts(5).await?;
     let again = signer.checkpoint()?;
     assert!(
-        again.refused_with(&[]),
+        again.refused_with(&[DIFFERS_OUTSIDE]),
         "{:?}:\n{}",
         again.code,
         again.output
@@ -79,6 +85,36 @@ async fn a_ledger_without_the_outside_head_is_not_sealed(superuser: PgPool) -> T
 }
 
 #[sqlx::test(migrations = false)]
+async fn a_chain_that_breaks_after_the_outside_head_is_not_sealed(superuser: PgPool) -> TestResult {
+    let (signer, sealed) = two_checkpoints(&superuser, "chain-after").await?;
+    signer.add_facts(1).await?;
+    let store = &signer.store.object_store;
+    let (kept, written) = (outside(store), store.writes().len());
+    let mut sql = signer.store.sql().await?;
+
+    // A superuser changes the newest fact and recomputes nothing: the outside head still holds.
+    let changed = head(&mut sql, None).await?.seq;
+    raw_sql(sqlx::AssertSqlSafe(format!(
+        "SET session_replication_role = replica; \
+         UPDATE evidence.ledger SET payload = '{{\"n\": \"forged\"}}' WHERE seq = {changed}; \
+         SET session_replication_role = origin;"
+    )))
+    .execute(&mut sql)
+    .await?;
+    let run = signer.checkpoint()?;
+    let at = format!("the chain does not verify at entry {changed}");
+    assert!(run.refused_with(&[&at]), "{:?}:\n{}", run.code, run.output);
+    assert_eq!(
+        checkpoints(&mut sql).await?,
+        sealed,
+        "no new checkpoint entry"
+    );
+    assert_eq!(outside(store), kept, "no new outside object");
+    assert_eq!(store.writes().len(), written, "{:?}", store.writes());
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
 async fn record_restore_names_the_lost_checkpoint_and_seals_the_restored_ledger(
     superuser: PgPool,
 ) -> TestResult {
@@ -90,7 +126,7 @@ async fn record_restore_names_the_lost_checkpoint_and_seals_the_restored_ledger(
     // The ledger holds the outside head: there is no restore to record.
     let needless = signer.record_restore("no restore happened")?;
     assert!(
-        needless.refused_with(&[]),
+        needless.refused_with(&["there is no restore to record"]),
         "{:?}:\n{}",
         needless.code,
         needless.output
@@ -121,7 +157,7 @@ async fn record_restore_names_the_lost_checkpoint_and_seals_the_restored_ledger(
     ] {
         let run = signer.store.settings.ledger(&signer.env, &args)?;
         assert!(
-            run.refused_with(&[]),
+            run.refused_with(&["--reason <text>"]),
             "{args:?}: {:?}:\n{}",
             run.code,
             run.output

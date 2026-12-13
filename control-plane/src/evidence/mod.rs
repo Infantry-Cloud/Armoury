@@ -1,5 +1,7 @@
-//! Evidence capability: the hash-chained ledger that `evidence.append` writes, and its verification.
+//! Evidence capability: the hash-chained ledger that `evidence.append` writes, its signed
+//! checkpoints and its verification.
 
+pub mod checkpoint;
 mod verify;
 
 use std::sync::Arc;
@@ -16,7 +18,7 @@ use sqlx::{PgConnection, PgPool};
 use tokio::sync::Semaphore;
 use uuid::Uuid;
 
-use crate::{auth::Claims, httpapi::Api};
+use crate::{auth::Claims, blob, httpapi::Api, signing};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -24,6 +26,14 @@ pub enum Error {
     Sql(#[from] sqlx::Error),
     #[error("the verification queue is closed")]
     Closed,
+    #[error("signing: {0}")]
+    Signing(#[from] signing::Error),
+    #[error("the checkpoints outside the database: {0}")]
+    Store(#[from] blob::Error),
+    #[error("{0}")]
+    Refused(String),
+    #[error("the checkpoints outside the database: {0}")]
+    Outside(String),
 }
 
 /// One fact for the ledger: it holds its full content, never a credential.
@@ -58,14 +68,17 @@ pub async fn append(transaction: &mut PgConnection, fact: &Fact<'_>) -> sqlx::Re
 #[derive(Clone, Debug)]
 pub struct Ledger {
     pool: PgPool,
+    /// The trusted keys and the object store that the checkpoint checks read.
+    seal: checkpoint::Seal,
     /// One verification at a time: each holds a pooled connection for the whole scan.
     verifying: Arc<Semaphore>,
 }
 
 impl Ledger {
-    pub fn new(pool: PgPool) -> Self {
+    pub fn new(pool: PgPool, seal: checkpoint::Seal) -> Self {
         Self {
             pool,
+            seal,
             verifying: Arc::new(Semaphore::new(1)),
         }
     }
@@ -73,16 +86,31 @@ impl Ledger {
     /// Recomputes the chain and gives the contract's report.
     pub async fn verification(&self) -> Result<models::EvidenceVerification, Error> {
         let _permit = self.verifying.acquire().await.map_err(|_| Error::Closed)?;
-        let report = verify::verify(&self.pool).await?;
+        let report = verify::verify(&self.pool, &self.seal).await?;
         let status = if report.first_broken.is_some() {
             "broken"
         } else {
             "intact"
         };
-        let mut body = models::EvidenceVerification::new(status.to_owned(), report.entries);
+        let mut body =
+            models::EvidenceVerification::new(status.to_owned(), report.entries, report.uncovered);
         body.first_broken = report.first_broken.map(|broken| {
             models::BrokenEntry::new(broken.id.to_string(), broken.seq, broken.reason)
         });
+        body.latest_checkpoint = report
+            .latest
+            .map(|latest| -> Result<_, Error> {
+                let made_at = latest.made_at.parse().map_err(|error| {
+                    Error::Refused(format!("the checkpoint time {}: {error}", latest.made_at))
+                })?;
+                Ok(models::LatestCheckpoint::new(
+                    latest.id.to_string(),
+                    latest.seq,
+                    latest.head_seq,
+                    made_at,
+                ))
+            })
+            .transpose()?;
         Ok(body)
     }
 }

@@ -30,7 +30,7 @@ pub enum GetEvidenceVerificationResponse {
 pub trait Evidence<E: std::fmt::Debug + Send + Sync + 'static = ()>: super::ErrorHandler<E> {
     type Claims;
 
-    /// Recompute the ledger's hash chain and report it intact or its first broken entry.
+    /// Recompute the ledger's hash chain, check its signed checkpoints, and report it intact or its first broken entry.
     ///
     /// GetEvidenceVerification - GET /api/v1/evidence/verification
     async fn get_evidence_verification(

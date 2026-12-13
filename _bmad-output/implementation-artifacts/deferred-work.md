@@ -643,7 +643,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-72: Ledger verification after the archive of old partitions
 
 - Status: open
-- Owner: Story 4.11 (the removed tail and the chain head) and Story 9.7 (the anchor after an archive)
+- Owner: Story 9.7 (the anchor after an archive; Story 4.11 resolved the removed tail and the chain head)
 - Source: Story 2.1 Build (2026-12-04)
 - Severity: medium
 - Detail: `GET /api/v1/evidence/verification` expects the chain to start at `seq` 1 with 32 zero bytes. When Story 9.7 drops archived ledger partitions, the first remaining entry no longer verifies. Story 9.7 needs an anchor (the `seq` and hash of the last archived entry, kept outside the dropped partitions) from which the verification starts. Also (Story 2.1, Build review, 2026-12-04): the verification has no stored head, so removing the newest entries, or every entry, still reports `intact` with fewer `entries`. The same anchor store should also keep the head `seq` and hash, so that the verification can check the end of the chain.
@@ -651,6 +651,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Epic 2 end, 2026-12-08): Daniel read this entry and accepts the wait until Epic 9. The reason: every PostgreSQL has a superuser, so the ledger cannot stop a superuser; it can only make the change visible, and that needs a proof held outside the rows (the signed checkpoints of Story 9.6 and the Rekor anchor of Story 9.9). Until then a superuser can remove the newest entries, or rewrite entries and recompute the hashes, and the verification reports `intact`. When Story 9.6 is planned, give it a criterion for the removed-tail case; its ACs name only the rewrite case.
 - Progress (Epic 2 end, 2026-12-08, later): Daniel asks that the ledger also detects a superuser's change before Epic 9. Not decided yet; the options put to him: (A) keep the plan (Stories 9.6 and 9.9); (B) move Story 9.6 to directly after Story 4.5, which brings the `signing` module, and add the removed-tail criterion; (C) a new small story now: the control plane seals the chain head (`seq`, hash, entry count) at an interval with a keyed hash whose key comes from the Kubernetes Secret, keeps the seal outside the database, and the verification checks the chain against the newest seal; Story 9.6 then replaces the keyed hash with the signature. Each option changes scope on a high-risk capability, so it goes through Correct Course, then ATDD and Code Review.
 - Progress (Epic 2 end, 2026-12-08, decision): Daniel chose option B and approved `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-08-ledger-checkpoints.md`. Story 9.6 is now Story 4.11 in Epic 4, built directly after Story 4.5 as a high-risk story. It keeps each signed checkpoint also outside the database, trusts only keys from outside the database, and has three superuser tests (a full recompute, a removed tail, a checkpoint signed with another key). The earlier line "accepts the wait until Epic 9" no longer holds. The archive anchor and the page test case of this entry stay with Story 9.7.
+- Progress (Story 4.11 Build, 2026-12-14): signed checkpoints seal the chain head; verification checks each checkpoint against keys from outside the database and requires the ledger to hold the head of the newest checkpoint in the object store (`ledger_checkpoint_tamper.rs`: a full recompute, a removed tail, another key). The archive anchor and the page test case stay with Story 9.7.
 
 ## DW-73: History tables have no index for point-in-time reads
 
@@ -1522,11 +1523,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-159: `main.rs` has five lines left before the 500-line limit
 
-- Status: open
-- Owner: Story 4.6
+- Status: resolved
+- Owner: Story 4.11 (was Story 4.6)
 - Source: Story 4.5, Build review (2026-12-12)
 - Severity: low
 - Detail: After the `bundle` dispatch, `control-plane/src/main.rs` is 495 lines; `check/lob` fails above 500. The Story 4.6 import wiring will pass the limit unless the source constructors (`grype_db_source`, `enrichment_source`, `provider_endpoints`) move to a named wiring module first, as AGENTS.md "Locality of Behaviour" allows.
+- Resolution (Story 4.11 Build, 2026-12-14): `provider_endpoints`, `grype_db_source` and `enrichment_source` moved to `inventory::Endpoints::from_env`, `feeds::Source::from_env` and `enrichment::Source::from_env`; `main.rs` is 488 lines with the `ledger` commands.
 
 ## DW-160: One missing older CVE List delta fails the whole scoped bundle
 
@@ -1594,3 +1596,27 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.5, TEA test review, fifth run (2026-12-13), TR43 to TR46 and TR48
 - Severity: low
 - Detail: four product mutations keep the 45 bundle and signing tests green; the product is right today. (1) TR43: `failed("epss", error)` on the KEV download (`feeds/bundle/sources/mod.rs:128`; the same for EPSS at `:148`): a failed KEV download then has the name `epss`. Fix: a fault for one path of `blackbox/enrichment_stub.rs` and two rows in `bundle_create_refusals.rs` (KEV 500 alone with `["kev"]`, EPSS 500 alone with `["epss"]`). (2) TR44: `("verify", [bundle, ..], Some(key))` in `feeds/bundle/mod.rs:118`: `verify` with two bundles checks only the first one. Fix: `"verify --key k.pub a.tar b.tar"` in the refused list of `feeds/bundle/tests/mod.rs:43`. (3) TR45: a `tracing::debug!` line with cosign's environment (`signing/mod.rs:122`): no test runs a bundle command below the `info` log level. Fix: `RUST_LOG=trace` in the environment of `bundle_signing.rs::the_key_password_reaches_cosign_only_through_its_environment`, after a check that the test is green with it. (4) TR46: `key.replace(".key", ".pub")` in `feeds/bundle/create.rs:241`: a key at `.keys/operator.key` prints another folder. Fix: a third `create` in `bundle_operator.rs::relative_key_paths_sign_and_the_printed_command_verifies`. Registry structure rows of the same run (TR48; MEDIUM and LOW in the registry, low for the team verdict): M3 `bundle_scope.rs:70`, `bundle_create_refusals.rs:38`, `bundle_signing.rs:126` (split each test by subject); L6 `bundle_create.rs:103`, `bundle_scope.rs:157`, `feeds/bundle/tests/tar.rs:32`, `signing/tests.rs:58` (name each value); L7 `bundle_signing.rs:240` (`TestResult` in place of `.expect`). Advisory, no registry row: `Workspace::create` names its folder by a label and the clock only (`blackbox/bundle/mod.rs:29`; also DW-80), and three direct cosign calls of the tests have no time limit (`blackbox/bundle/mod.rs:82`, `bundle_signing.rs:48`, `bundle_verify.rs:40`).
+
+## DW-167: Checkpoint times are not checked for order against the newest outside checkpoint
+
+- Status: open
+- Owner: Story 9.9 (Rekor anchoring of the checkpoints adds an outside time)
+- Source: Story 4.11, Build review (2026-12-14)
+- Severity: medium (unverified)
+- Detail: the newest checkpoint outside the database is the greatest `ledger/checkpoints/<made_at>.json` key (`evidence/checkpoint/outside.rs`), and `made_at` is the database's `clock_timestamp()`. Neither the job nor `armoury ledger record-restore` checks that a new `made_at` is later than the newest outside one. After a database clock that went back (for example a restore onto a host with a slower clock), new checkpoints sort before the old newest object: verification keeps checking the older head, and after `record-restore` the lost checkpoint stays the newest key, so the report stays `broken`. Settle: refuse a run (health `checkpoint`) when the new `made_at` is not later than the newest outside `made_at`, with a test that sets the database clock back (`blackbox/evidence.rs` `set_clock`).
+
+## DW-168: An emptied checkpoint folder in the object store hides a removed tail
+
+- Status: open
+- Owner: Story 9.9 (Rekor anchoring), Story 9.7 (the archive anchor store)
+- Source: Story 4.11, Build review (2026-12-14)
+- Severity: medium
+- Detail: verification compares the ledger only with the newest object under `ledger/checkpoints/`. A person with the database superuser and the right to delete objects in the bucket (no signing key) can remove the newest entries and the outside objects of their checkpoints; the report is then `intact`. The chart README now states this limit and names object lock on the bucket or Rekor anchoring. A cheap partial check: a ledger that holds checkpoint entries whose objects are all missing outside is never `intact`. Settle with the Story 9.9 anchor, or object lock (WORM) on the checkpoint prefix.
+
+## DW-169: The full `check:test-db` run is at the 3600 s deadline of the test database Pod
+
+- Status: open
+- Owner: `mise-tasks/check/test-db.yaml` (gate step; a deadline change is a gate change)
+- Source: Story 4.11, Build (2026-12-14)
+- Severity: medium
+- Detail: the Story 4.11 Build run of the full `check:test-db` took 3584 s of the Pod's `activeDeadlineSeconds: 3600`, and 5 tests were killed by the deadline. Every served control plane now loads its signing key with cosign and signs a first checkpoint at start, and Story 4.11 added more than 20 database tests. CI `ci:cluster` can hit the same limit. Settle: measure a full run in CI; raise the deadline, or run the database tests in two Pods, or make the start checkpoint of tests that do not read the ledger cheaper.

@@ -7,13 +7,20 @@
 //! PostgreSQL text form of `v`, or `ff ff ff ff` for NULL; `recorded_at` is UTC RFC 3339 with
 //! microseconds; the first `prev_hash` is 32 zero bytes.
 
+pub(super) mod checkpoints;
+
 use sha2::{Digest, Sha256};
-use sqlx::{PgPool, types::Uuid};
+use sqlx::{PgConnection, PgPool, types::Uuid};
+
+use super::{
+    Error,
+    checkpoint::{CHECKPOINT_SIGNED, Seal, outside},
+};
 
 /// Entries read per query; keyset pages keep memory flat on a large ledger.
 /// NOTE: `a_ledger_longer_than_one_page_verifies_and_a_stray_seq_breaks_it` assumes 1000.
 const PAGE: i64 = 1000;
-const GENESIS: [u8; 32] = [0; 32];
+pub(super) const GENESIS: [u8; 32] = [0; 32];
 /// Every column of the hash input in the text form that the SQL append hashes; times as text,
 /// because the control plane has no time crate.
 const PAGE_QUERY: &str = "SELECT seq, id, to_char(recorded_at AT TIME ZONE 'UTC', \
@@ -49,11 +56,23 @@ pub struct Broken {
     pub reason: String,
 }
 
-/// The verification result: how many entries the ledger holds and the first broken one.
+/// The verification result: how many entries the ledger holds, the first broken one, the latest
+/// checkpoint that verified and the entries after it.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Report {
     pub entries: i64,
     pub first_broken: Option<Broken>,
+    pub latest: Option<Latest>,
+    pub uncovered: i64,
+}
+
+/// A checkpoint entry that verified: its position, the head it names and when it was made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Latest {
+    pub id: Uuid,
+    pub seq: i64,
+    pub head_seq: i64,
+    pub made_at: String,
 }
 
 /// The hash that an entry with `prev_hash` must have.
@@ -89,7 +108,7 @@ pub fn entry_hash(entry: &StoredEntry, prev_hash: &[u8]) -> [u8; 32] {
 }
 
 /// Checks one entry against the chain so far: its `seq`, its `prev_hash` and its own hash.
-fn check(entry: &StoredEntry, previous: Option<(i64, &[u8])>) -> Option<String> {
+pub(super) fn check(entry: &StoredEntry, previous: Option<(i64, &[u8])>) -> Option<String> {
     let (expected_seq, expected_prev) =
         previous.map_or((1, &GENESIS[..]), |(seq, hash)| (seq + 1, hash));
     if entry.seq != expected_seq {
@@ -107,128 +126,94 @@ fn check(entry: &StoredEntry, previous: Option<(i64, &[u8])>) -> Option<String> 
     None
 }
 
-/// Recomputes the whole chain in one snapshot and reports the first entry that does not verify.
-/// ponytail: reads every entry, then two more scans for stray rows and the count (DW-76); after
-/// the archive of Story 9.7 the chain needs an anchor (DW-72).
-pub async fn verify(pool: &PgPool) -> Result<Report, sqlx::Error> {
-    let mut transaction = pool.begin().await?;
-    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-        .execute(&mut *transaction)
-        .await?;
-    let mut previous: Option<(i64, Vec<u8>)> = None;
-    let mut report = Report {
-        entries: 0,
-        first_broken: None,
-    };
-    let mut after = 0_i64;
-    'pages: loop {
+/// Recomputes the chain after `previous` (`seq` and hash; None: from the first entry) to the head
+/// and gives the first entry that does not verify; `each` sees every entry that verified.
+pub(super) async fn chain_from(
+    transaction: &mut PgConnection,
+    mut previous: Option<(i64, Vec<u8>)>,
+    mut each: impl FnMut(&StoredEntry),
+) -> Result<Option<Broken>, sqlx::Error> {
+    let mut after = previous.as_ref().map_or(0, |(seq, _)| *seq);
+    loop {
         let page: Vec<StoredEntry> = sqlx::query_as(PAGE_QUERY)
             .bind(after)
             .bind(PAGE)
             .fetch_all(&mut *transaction)
             .await?;
-        let Some(last) = page.last() else { break };
+        let Some(last) = page.last() else {
+            return Ok(None);
+        };
         after = last.seq;
         for entry in &page {
             let chain = previous.as_ref().map(|(seq, hash)| (*seq, hash.as_slice()));
             if let Some(reason) = check(entry, chain) {
-                report.first_broken = Some(Broken {
+                return Ok(Some(Broken {
                     id: entry.id,
                     seq: entry.seq,
                     reason,
-                });
-                break 'pages;
+                }));
             }
+            each(entry);
             previous = Some((entry.seq, entry.hash.clone()));
         }
     }
+}
+
+/// Recomputes the whole chain in one snapshot, checks every checkpoint entry and the newest
+/// checkpoint outside the database, and reports the problem with the lowest `seq`.
+/// ponytail: reads every entry, then more scans for stray rows and the counts (DW-76); after
+/// the archive of Story 9.7 the chain needs an anchor (DW-72).
+pub async fn verify(pool: &PgPool, seal: &Seal) -> Result<Report, Error> {
+    // Outside first: each checkpoint there was appended before it was written, so the snapshot holds it.
+    let outside = outside::read(&seal.store).await?;
+    let mut transaction = pool.begin().await?;
+    sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        .execute(&mut *transaction)
+        .await?;
+    let mut sealed_entries = Vec::new();
+    let chain_broken = chain_from(&mut transaction, None, |entry| {
+        if entry.entry_type == CHECKPOINT_SIGNED {
+            sealed_entries.push((entry.seq, entry.id, entry.payload.clone()));
+        }
+    })
+    .await?;
     let stray: Option<(i64, Uuid, i64)> = sqlx::query_as(STRAY_QUERY)
         .fetch_optional(&mut *transaction)
         .await?;
-    if let Some((seq, id, copies)) = stray
-        && report
-            .first_broken
-            .as_ref()
-            .is_none_or(|broken| seq <= broken.seq)
-    {
+    let stray = stray.map(|(seq, id, copies)| {
         let reason = if copies > 1 {
             format!("seq {seq} is held by {copies} entries")
         } else {
             format!("seq {seq} is outside the chain, which starts at 1")
         };
-        report.first_broken = Some(Broken { id, seq, reason });
-    }
-    report.entries = sqlx::query_scalar("SELECT count(*) FROM evidence.ledger")
-        .fetch_one(&mut *transaction)
-        .await?;
+        Broken { id, seq, reason }
+    });
+    let checked = checkpoints::check_entries(&mut transaction, seal, &sealed_entries).await?;
+    let outside_broken = match &outside.newest {
+        None => None,
+        Some(newest) => {
+            checkpoints::check_outside(&mut transaction, seal, newest, &sealed_entries).await?
+        }
+    };
+    let latest_seq = checked.latest.as_ref().map_or(0, |latest| latest.seq);
+    let (entries, uncovered): (i64, i64) =
+        sqlx::query_as("SELECT count(*), count(*) FILTER (WHERE seq > $1) FROM evidence.ledger")
+            .bind(latest_seq)
+            .fetch_one(&mut *transaction)
+            .await?;
     transaction.commit().await?;
-    Ok(report)
+    // `min_by_key` keeps the first minimum: a duplicate `seq` reports Story 2.1's reason.
+    let first_broken = [stray, chain_broken, checked.broken, outside_broken]
+        .into_iter()
+        .flatten()
+        .min_by_key(|broken| broken.seq);
+    Ok(Report {
+        entries,
+        first_broken,
+        latest: checked.latest,
+        uncovered,
+    })
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn entry(seq: i64, prev_hash: Vec<u8>) -> StoredEntry {
-        let mut entry = StoredEntry {
-            seq,
-            id: Uuid::from_u128(0x0190_0000_0000_7000_8000_0000_0000_0001),
-            recorded_at: "2026-12-04T21:28:54.123456Z".to_owned(),
-            entry_type: "triage.decision".to_owned(),
-            subject: "finding:größe".to_owned(),
-            payload: Some(r#"{"decision": "not_affected"}"#.to_owned()),
-            payload_digest: None,
-            tool_versions: "{}".to_owned(),
-            actor: "user:analyst".to_owned(),
-            supersedes: None,
-            prev_hash,
-            hash: Vec::new(),
-        };
-        entry.hash = entry_hash(&entry, &entry.prev_hash).to_vec();
-        entry
-    }
-
-    /// NOTE: a deployed ledger holds this format; `evidence.hash_field` in SQL gives the same value.
-    #[test]
-    fn the_hash_format_has_a_known_answer() {
-        let first = entry(1, GENESIS.to_vec());
-        assert_eq!(
-            hex::encode(&first.hash),
-            "1bc9b19a0881e7d186c78c3883edf71144356512e9445c20612e42f1a4e26526"
-        );
-    }
-
-    #[test]
-    fn a_null_field_differs_from_an_empty_one_and_every_field_counts() {
-        let first = entry(1, GENESIS.to_vec());
-        assert_eq!(check(&first, None), None);
-        let mut empty = entry(1, GENESIS.to_vec());
-        empty.payload_digest = Some(String::new());
-        assert_ne!(entry_hash(&empty, &GENESIS), entry_hash(&first, &GENESIS));
-        // Moving bytes between two fields changes the hash: the lengths separate them.
-        let mut shifted = entry(1, GENESIS.to_vec());
-        shifted.entry_type = "triage.decisionfinding:".to_owned();
-        shifted.subject = "größe".to_owned();
-        assert_ne!(entry_hash(&shifted, &GENESIS), entry_hash(&first, &GENESIS));
-    }
-
-    #[test]
-    fn reports_a_gap_a_wrong_link_and_changed_content() {
-        let first = entry(1, GENESIS.to_vec());
-        let second = entry(2, first.hash.clone());
-        assert_eq!(check(&second, Some((1, &first.hash))), None);
-        let gap = entry(3, first.hash.clone());
-        assert!(
-            check(&gap, Some((1, &first.hash))).is_some_and(|reason| reason.contains("missing"))
-        );
-        assert!(
-            check(&second, Some((1, &GENESIS))).is_some_and(|reason| reason.contains("prev_hash"))
-        );
-        let mut changed = entry(2, first.hash.clone());
-        changed.actor = "user:mallory".to_owned();
-        assert!(
-            check(&changed, Some((1, &first.hash)))
-                .is_some_and(|reason| reason.contains("content"))
-        );
-    }
-}
+mod tests;

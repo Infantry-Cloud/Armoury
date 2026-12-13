@@ -122,6 +122,9 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `control-plane.feeds.sizeLimit` | `14Gi` | Size limit of the `feeds` emptyDir (`/var/lib/armoury/feeds`) that holds the current and previous Grype vulnerability DBs and a staging import. See "Vulnerability scanning". |
 | `control-plane.feeds.updateInterval` | `6h` | How often a connected control plane checks the Grype DB listing for a newer DB (`30m`, `6h`); it also checks at start. Zero refuses the start. Air-gapped: never. |
 | `control-plane.enrichment.updateInterval` | `6h` | How often a connected control plane fetches the CISA KEV catalogue and the EPSS scores (`30m`, `6h`); it also fetches at start. Zero refuses the start. Air-gapped: never. |
+| `control-plane.evidence.checkpointInterval` | `24h` | How often the head of the evidence ledger is signed and kept outside the database (`30m`, `24h`); at start too when none exists or one is overdue. Zero refuses the start. Air-gapped too. See "Signed ledger checkpoints". |
+| `control-plane.signing.existingSecret` | `""` | Existing Secret with the checkpoint signing key in cosign's `k8s://` layout (`cosign.key`, `cosign.password`); only the control plane mounts it. Empty generates a P-256 key and keeps it in `<release>-signing-key`. |
+| `control-plane.signing.previousPublicKeys` | `[]` | PEM public keys of earlier signing keys, so their checkpoints still verify after a rotation. |
 | `control-plane.resources` | requests `100m`/`128Mi`, limits `4` CPU/`5Gi` | The control-plane container; Syft and Grype run inside it and share its CPU and memory. |
 | `postgres-age.persistence.size` | `20Gi` | Bundled Postgres volume. |
 | `postgres-age.persistence.storageClass` | `""` | Empty: the cluster default StorageClass. |
@@ -459,6 +462,67 @@ has no client label, so it loses the object store and is not ready until the new
 
 The object store ingress policy needs a CNI that enforces NetworkPolicy (for example Cilium or
 Calico). Without one every Pod in the cluster can read the stored objects through the filer port.
+
+## Signed ledger checkpoints
+
+Every `control-plane.evidence.checkpointInterval` (default `24h`), and at start when none exists or
+one is overdue, the control plane signs a checkpoint of the evidence ledger: a statement of the chain head (its
+`seq`, `id` and hash), the entry count and the covered time range. It appends the statement and its
+Sigstore bundle to the ledger as `ledger.checkpoint_signed`, then writes both to the object store
+under `ledger/checkpoints/<made_at>.json` and `<made_at>.json.sigstore.json`, never replacing an
+object there. `GET /api/v1/evidence/verification` checks every checkpoint signature against the
+mounted key and `control-plane.signing.previousPublicKeys`, never against a key that the database
+holds, and requires the ledger to hold the head of the newest checkpoint in the object store. It
+names the latest checkpoint and the entries that no checkpoint covers yet. A failed attempt keeps
+the previous checkpoint, shows as the health warning `checkpoint` and is retried.
+
+The signing key comes from `<release>-signing-key`, which the chart generates at the first install
+and keeps, or from `control-plane.signing.existingSecret`. The control plane mounts it read-only and
+needs no Kubernetes right on Secrets. Each public key in use is appended to the ledger as
+`signing.public_key_added`. The control plane loads the key once at start. To rotate the key:
+
+1. Add the old public key to `control-plane.signing.previousPublicKeys`.
+2. Replace the Secret.
+3. Restart the control plane: `kubectl --context <context> --namespace <namespace> rollout restart
+   deployment/<release>-control-plane`.
+
+Get the public key for an offline check. It is also in the `signing.public_key_added` entry.
+
+- The generated Secret: `kubectl --context <context> --namespace <namespace> get secret
+  <release>-signing-key -o jsonpath='{.data.signing-key\.pem}' | base64 -d | openssl ec -pubout >
+  signing.pub`.
+- An operator Secret in cosign's layout: `cosign public-key --key
+  k8s://<namespace>/<existingSecret> > signing.pub`.
+
+Verify a checkpoint offline with cosign 3 and that public key:
+
+```sh
+# The two objects of one checkpoint, copied from ledger/checkpoints/ in the bucket.
+cosign verify-blob --key signing.pub \
+  --bundle checkpoint.json.sigstore.json \
+  --insecure-ignore-tlog=true \
+  checkpoint.json
+```
+
+Run `armoury ledger checkpoint` in the control-plane Pod (`kubectl exec`) for one checkpoint now.
+A database restore removes the newest entries, which verification reports as a ledger that ends
+before the newest checkpoint kept outside the database, and the job then signs nothing. After a real
+restore, record it with `armoury ledger record-restore --reason <text>` in the Pod: it appends
+`ledger.restore_recorded` with the lost checkpoint and the restored head, then signs a checkpoint.
+
+A new database on a bucket that already holds the checkpoints of an earlier install reports that the
+ledger ends before the newest checkpoint kept outside the database. Run `armoury ledger
+record-restore` once, or use a new bucket.
+
+Limits: a change to entries newer than the latest checkpoint is not detected until the
+next checkpoint; the `uncovered_entries` count of the verification shows how many there are.
+
+A person who controls the database, the object store and the signing key together can rewrite the
+ledger and its checkpoints; only Rekor anchoring of the checkpoints (a later release) covers that.
+
+A person who controls the database and can delete objects in the bucket can remove the newest
+entries together with their checkpoints outside the database. Object lock on the bucket, or Rekor
+anchoring, covers that.
 
 ## Storage health
 

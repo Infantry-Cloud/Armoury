@@ -3,6 +3,9 @@
 mod artifact_registry;
 mod docker_hub;
 mod ecr;
+mod endpoints;
+
+pub use endpoints::Endpoints;
 
 use armoury_httpapi::models::{AuthType, FailureCode, Provider};
 use oci_client::secrets::RegistryAuth;
@@ -10,19 +13,6 @@ use reqwest::{RequestBuilder, StatusCode, Url};
 use serde::de::DeserializeOwned;
 
 use super::{Credentials, Failure};
-
-/// The provider API base URLs; `main.rs` sets them, with overrides for tests only.
-#[derive(Clone, Debug)]
-pub struct Endpoints {
-    pub http: reqwest::Client,
-    /// None: the regional `https://api.ecr.<region>.amazonaws.com`.
-    pub ecr: Option<Url>,
-    pub artifact_registry: Url,
-    pub google_token: Url,
-    pub docker_hub: Url,
-    /// Tests only: the registry of every provider target (a local stub).
-    pub provider_registry: Option<Url>,
-}
 
 /// One page of a provider listing: full repository names in the registry, and the next token.
 #[derive(Debug, Default, PartialEq, Eq)]

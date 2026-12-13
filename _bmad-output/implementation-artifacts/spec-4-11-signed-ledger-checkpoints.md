@@ -2,7 +2,8 @@
 title: 'Story 4.11: Signed ledger checkpoints'
 type: 'feature'
 created: '2026-12-13'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: '6d5fbae63f4090bd7566f1e75914d98fc2e14c88'
 route: 'dispatch'
 risk: 'high'
 review_loop_iteration: 0
@@ -102,15 +103,15 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `control-plane/src/signing/key.rs` (+ tests) -- load and import the key, fingerprint, trusted set, redacted `Debug`.
-- [ ] T2 `control-plane/src/blob/` -- write-once put, get, prefix list (+ unit tests).
-- [ ] T3 `control-plane/src/evidence/checkpoint/` -- statement (strict parse), job run and loop, outside copy, failure state, key entry, restore.
-- [ ] T4 `control-plane/src/evidence/verify/` -- checkpoint, outside-head and cache checks; `latest_checkpoint`, `uncovered_entries`.
-- [ ] T5 `api/openapi.yaml`, `mise run gen:api`, `evidence/mod.rs` handler, `health/` warning.
-- [ ] T6 `control-plane/src/main.rs` and the three `from_env` moves -- `ledger` commands, wiring.
-- [ ] T7 chart values, Secret template, Deployment mount and env, chart tests.
-- [ ] T8 tests of the AC-to-test table; S3 stub; harness key.
-- [ ] T9 `charts/armoury/README.md`, `AGENTS.md`.
+- [x] T1 `control-plane/src/signing/key.rs` (+ tests) -- load and import the key, fingerprint, trusted set, redacted `Debug`.
+- [x] T2 `control-plane/src/blob/` -- write-once put, get, prefix list (+ unit tests).
+- [x] T3 `control-plane/src/evidence/checkpoint/` -- statement (strict parse), job run and loop, outside copy, failure state, key entry, restore.
+- [x] T4 `control-plane/src/evidence/verify/` -- checkpoint, outside-head and cache checks; `latest_checkpoint`, `uncovered_entries`.
+- [x] T5 `api/openapi.yaml`, `mise run gen:api`, `evidence/mod.rs` handler, `health/` warning.
+- [x] T6 `control-plane/src/main.rs` and the three `from_env` moves -- `ledger` commands, wiring.
+- [x] T7 chart values, Secret template, Deployment mount and env, chart tests.
+- [x] T8 tests of the AC-to-test table; S3 stub; harness key.
+- [x] T9 `charts/armoury/README.md`, `AGENTS.md`.
 
 **Acceptance Criteria:** as above (epics.md); the matrix lists the edge cases.
 
@@ -131,12 +132,12 @@ ATDD wrote these tests on 2026-12-13 (`_bmad-output/test-artifacts/atdd-checklis
 
 | AC | Test (`path::name`) | Level | Result |
 |---|---|---|---|
-| 1 Decisions recorded and approved | Manual: `architecture.md` Retention item 2 "Decisions (Story 4.11)" and the Signing amendment; Change Log `Unattended: plan approved` | manual | |
-| 2 Daily default, Helm value | `mise-tasks/check/chart-signing.test.mjs::the checkpoint interval is 24h unless the value sets another`; `control-plane/tests/ledger_checkpoints.rs::a_checkpoint_follows_each_interval_and_skips_an_idle_ledger`, `::an_invalid_checkpoint_interval_stops_the_start` | tasks, DB | red (ATDD) |
-| 3 Key, key entries, no leak | `chart-signing.test.mjs::the chart generates and keeps a P-256 key unless an existing Secret is set`, `::previous public keys reach the control plane for a rotation`; `control-plane/tests/ledger_checkpoint_key.rs::each_public_key_in_use_is_appended_once`, `::an_operator_cosign_key_signs_the_checkpoints`, `::a_missing_or_unreadable_key_refuses_the_start`; `control-plane/tests/ledger_checkpoint_secrecy.rs::the_private_key_never_reaches_the_database_the_api_or_the_logs` | tasks, DB | red (ATDD) |
-| 4 Job, outside copy, failure | `ledger_checkpoints.rs::a_checkpoint_seals_the_head_and_is_kept_outside_the_database`; `control-plane/tests/ledger_checkpoint_failures.rs::a_signing_failure_keeps_the_previous_checkpoint_and_is_retried`, `::a_failed_outside_write_is_written_from_the_ledger`, `::an_outside_checkpoint_is_never_overwritten`; `control-plane/tests/ledger_checkpoint_restore.rs::a_ledger_without_the_outside_head_is_not_sealed`, `::record_restore_names_the_lost_checkpoint_and_seals_the_restored_ledger` | DB (S3 stub, real cosign) | red (ATDD) |
-| 5 Verification against superuser changes | `control-plane/tests/ledger_checkpoint_tamper.rs::a_full_recompute_fails_at_the_first_checkpoint_after_the_change`, `::a_removed_tail_ends_before_the_newest_outside_checkpoint`, `::a_checkpoint_signed_with_another_key_is_refused`, `::a_malformed_checkpoint_entry_is_refused`; `control-plane/tests/ledger_checkpoint_trust.rs::a_previous_key_from_the_chart_keeps_old_checkpoints_verifiable`, `::an_unreadable_object_store_never_reports_intact` | DB | red (ATDD) |
-| 6 API and README | `ledger_checkpoints.rs::the_verification_names_the_latest_checkpoint_and_the_uncovered_entries`; `chart-signing.test.mjs::the README gives the offline verification command and states the limits`; manual: the README's offline command against a checkpoint of the dev deployment | DB, tasks, manual | red (ATDD) |
+| 1 Decisions recorded and approved | Manual: `architecture.md` Retention item 2 "Decisions (Story 4.11)" and the Signing amendment; Change Log `Unattended: plan approved` | manual | recorded (plan) |
+| 2 Daily default, Helm value | `mise-tasks/check/chart-signing.test.mjs::the checkpoint interval is 24h unless the value sets another`; `control-plane/tests/ledger_checkpoints.rs::a_checkpoint_follows_each_interval_and_skips_an_idle_ledger`, `::an_invalid_checkpoint_interval_stops_the_start` | tasks, DB | pass (Build, 2026-12-14) |
+| 3 Key, key entries, no leak | `chart-signing.test.mjs::the chart generates and keeps a P-256 key unless an existing Secret is set`, `::previous public keys reach the control plane for a rotation`; `control-plane/tests/ledger_checkpoint_key.rs::each_public_key_in_use_is_appended_once`, `::an_operator_cosign_key_signs_the_checkpoints`, `::a_missing_or_unreadable_key_refuses_the_start`; `control-plane/tests/ledger_checkpoint_secrecy.rs::the_private_key_never_reaches_the_database_the_api_or_the_logs` | tasks, DB | pass (Build, 2026-12-14) |
+| 4 Job, outside copy, failure | `ledger_checkpoints.rs::a_checkpoint_seals_the_head_and_is_kept_outside_the_database`; `control-plane/tests/ledger_checkpoint_failures.rs::a_signing_failure_keeps_the_previous_checkpoint_and_is_retried`, `::a_failed_outside_write_is_written_from_the_ledger`, `::an_outside_checkpoint_is_never_overwritten`; `control-plane/tests/ledger_checkpoint_restore.rs::a_ledger_without_the_outside_head_is_not_sealed`, `::record_restore_names_the_lost_checkpoint_and_seals_the_restored_ledger`, `::a_chain_that_breaks_after_the_outside_head_is_not_sealed` (review); `control-plane/src/evidence/checkpoint/tests.rs` (first wait, review); `control-plane/src/blob/once.rs` tests (list pages, write once, review); `control-plane/tests/posture.rs` (air-gapped start checkpoint, review); manual: `armoury ledger checkpoint` in the dev Pod | DB (S3 stub, real cosign), unit, manual | pass (Build, 2026-12-14); manual pass |
+| 5 Verification against superuser changes | `control-plane/tests/ledger_checkpoint_tamper.rs::a_full_recompute_fails_at_the_first_checkpoint_after_the_change`, `::a_removed_tail_ends_before_the_newest_outside_checkpoint`, `::a_checkpoint_signed_with_another_key_is_refused`, `::a_malformed_checkpoint_entry_is_refused`, `::an_older_checkpoint_appended_again_is_refused` (review), `::a_trusted_fingerprint_without_its_signature_is_refused` (review); `control-plane/tests/ledger_checkpoint_trust.rs::a_previous_key_from_the_chart_keeps_old_checkpoints_verifiable`, `::an_unreadable_object_store_never_reports_intact` | DB | pass (Build, 2026-12-14) |
+| 6 API and README | `ledger_checkpoints.rs::the_verification_names_the_latest_checkpoint_and_the_uncovered_entries`; `chart-signing.test.mjs::the README gives the offline verification command and states the limits`; manual: the README's offline command against a checkpoint of the dev deployment | DB, tasks, manual | pass (Build, 2026-12-14); manual pass (dev deployment, 2026-12-14) |
 
 ## Deferred work in scope
 
@@ -162,7 +163,54 @@ ATDD wrote these tests on 2026-12-13 (`_bmad-output/test-artifacts/atdd-checklis
 - 2026-12-13 -- Unattended: ATDD fixed two behaviours from the spec's rules. A signature object without its statement object is an unfinished write, so the report stays `intact` on the newest complete outside checkpoint. A statement object with other bytes at the newest key makes the report never `intact`. For Daniel in the decision report.
 - 2026-12-13 -- Dev deployment at ATDD (`/readyz` 200): `armoury ledger checkpoint` in the Pod answers `unknown command "ledger"`; the verification report has no `uncovered_entries`; the health report has no warning. SeaweedFS answers 412 `PreconditionFailed` to a second PUT with `If-None-Match: *` and keeps the first bytes (probe from the Pod, object removed), so T2 needs no HEAD-then-PUT fallback. `rusty-s3` has no `xml` feature here: `ListObjectsV2` needs it or a small parser (T2).
 
+- 2026-12-14 -- Build: `rusty-s3` gets its `xml` feature (`ListObjectsV2` and its parser; `instant-xml` in `Cargo.lock`) instead of a hand parser of the list answer.
+- 2026-12-14 -- Build: the newest object outside the database that does not verify (other bytes at its key, as in `an_outside_checkpoint_is_never_overwritten`) is reported `broken` at the ledger entry of the same `made_at`, reason `the newest checkpoint kept outside the database does not verify`; without such an entry the endpoint answers an error. Not one of the five listed reasons, which name ledger entries.
+- 2026-12-14 -- Build: a run that signed takes the chain lock before its append and appends nothing when a checkpoint entry already follows its head (the Pod's loop and `armoury ledger checkpoint` at once gave two checkpoints of one head in `each_public_key_in_use_is_appended_once`).
+- 2026-12-14 -- Build, test corrections: (1) `blackbox/checkpoints/key.rs` `SigningKey::generated` no longer counts a private key line as secret when the public key holds it: the last SEC 1 line of a P-256 key encodes only the public point, at the same base64 alignment as in the SPKI, so `the_private_key_never_reaches_...` found it in the `signing.public_key_added` entry. (2) `blackbox/s3_stub` records a refused PUT in `writes`, as its comment says (`a_failed_outside_write_is_written_from_the_ledger` needs it). (3) `mise-tasks/check/api.test.mjs` (Story 2.1) now expects `uncovered_entries` among the required fields. (4) T8: `blackbox/checkpoints/key.rs::harness_env` gives every served test one operator key, made once in the temporary folder (cosign only, no Helm), and `ARMOURY_TEST_COSIGN`; `Settings::serve_command` applies it before `serve_env`.
+- 2026-12-14 -- Build, test correction (5): `tests/evidence_verification.rs` (Story 2.1) waits for the start entries (`blackbox/checkpoints::started`: the key entry and the first checkpoint) and counts and places its entries after them; every served control plane now appends both at its start.
+- 2026-12-14 -- Build verification: `mise run check` passes; `check:test-tasks` 116/116; `check:test-db` full run 236/245, where 4 failures were the Story 2.1 counts (fixed, then 13/13 on a rerun with `software_deployment*`) and 5 were the test database Pod reaching its `activeDeadlineSeconds: 3600` at 3584 s; the 19 `ledger_checkpoint*` tests and the 26 `evidence_*` tests pass together (45/45). Risk: the full local run is close to the Pod deadline. Dev deployment not checked: `localhost:8080/readyz` did not answer (no `mise run dev` running), so the manual checks (key Secret kept on redeploy, `armoury ledger checkpoint` in the Pod, the README command) are still open.
+- 2026-12-14 -- Build: DW-159 resolved (the three constructors are `inventory::Endpoints::from_env`, `feeds::Source::from_env`, `enrichment::Source::from_env`; `main.rs` 488 lines); DW-72 moved to Story 9.7 with a progress line.
+- 2026-12-14 -- Build review: 31 findings (Review Triage Log): 19 patched, 10 rejected, 2 deferred (DW-167, DW-168), and the gate risk recorded as DW-169. Test corrections in the review: `an_outside_checkpoint_is_never_overwritten` (ATDD) asserts the exact report, not only "not intact"; the restore refusals pin their reasons (the second refusal of `a_ledger_without_the_outside_head_is_not_sealed` is `the ledger differs from the newest checkpoint kept outside the database`, because after the new facts another entry holds that `seq`); `run_to_exit` moved to `tests/blackbox/exit.rs` (`mod.rs` was at 495 lines). The Build deviations are in `architecture.md` Retention item 2 "Build changes (Story 4.11, 2026-12-14)": the sixth reason, the chain lock, the unfinished write, the rising head and the job's own signature check.
+- 2026-12-14 -- Dev deployment (`mise run dev`, `/readyz` 200; the logs show `signing key loaded` and `ledger checkpoints configured`, so it serves the patch): `armoury ledger checkpoint` in the Pod signed head 2985 and exited 0. `GET /api/v1/evidence/verification` answered `intact`, 2986 entries, `uncovered_entries` 0, `latest_checkpoint` seq 2986 and head_seq 2985; `GET /api/v1/health` had no warning. Both objects are under `ledger/checkpoints/` in SeaweedFS, and a second PUT with `If-None-Match: *` answered 412 `PreconditionFailed`. The README's `openssl ec -pubout` and `cosign verify-blob` commands (cosign 3.1.6) printed `Verified OK`; a changed statement failed. After `mise run dev:migrate` (`okteto deploy`), `armoury-signing-key` kept its creation time and the SHA-256 of its key, and the new Pod answered `intact` with the same checkpoint.
+- 2026-12-14 -- Build verification after the review patches: `mise run check` passed (`check: all steps passed`; `MISE_SHELLCHECK_VERSION=0.12.0` for the workstation shim, DW-136). The review worker ran the `ledger_checkpoint*`, `evidence_verification` and `posture` database tests green on the test database Pod, 31 unit tests of `blob`, `evidence` and `signing`, and 55 chart tests. The new air-gapped e2e assertion runs only in CI `ci:e2e`. No full local `check:test-db` run after the patches, because of the Pod deadline (DW-169); CI `ci:cluster` runs it.
+
 ## Review Triage Log
+
+Build review, 2026-12-14 (Blind Hunter BH, Edge Case Hunter ECH, Verification Gap VG, Acceptance Auditor AA; model `anthropic/claude-fable-5-2`).
+
+| # | Finding | Verdict | Route | Evidence |
+|---|---|---|---|---|
+| R1 | BH, ECH, AA: a re-appended older checkpoint payload verifies, becomes `latest_checkpoint`, `uncovered_entries` 0 | medium | patch | `check_entries` checked only `head.seq < seq`; now a head must be above the previous verified head (`an_older_checkpoint_appended_again_is_refused`) |
+| R2 | BH, ECH, AA: entries appended while cosign signs count as covered, and an idle ledger leaves them unsealed | low | reject | `uncovered_entries` is the frozen definition (entries above the checkpoint entry); the window is one cosign run, and the next entry gets a checkpoint that covers them |
+| R3 | BH, ECH: a restart with an unwritten outside copy waits a full interval; `first_wait` not capped | medium | patch | `first_wait` uses `wait_until_due`, capped at the interval, zero when the latest checkpoint is missing outside (unit test) |
+| R4 | ECH: the key-entry retry loop sets no health warning | medium | patch | `every` sets `LastFailure` in that loop |
+| R5 | BH: `record-restore` seals the database as it is, without a chain check | false | reject | the frozen spec says `record-restore` signs "without the continuity step"; it is refused while the ledger holds the outside head |
+| R6 | BH, ECH: a rerun of `record-restore` after a signing failure appends a second restore entry; `restored_head` read before the lock | low | reject | the extra entry is visible and harmless; no state is lost |
+| R7 | BH, ECH: no order check of `made_at` against the newest outside checkpoint (clock) | medium (unverified) | defer | DW-167 |
+| R8 | BH, ECH: an unverifiable newest outside object without a ledger copy answers a generic 500, also when the chain is broken earlier | low | reject | the ATDD decision "never `intact`" holds; the reason is in the log; a stray object needs write rights on the store |
+| R9 | BH: the job appends its signature without a check against the trusted keys | medium | patch | `seal_snapshot` calls `verify_sealed` before the append |
+| R10 | BH, AA: README: rotation without a restart, the wrong `k8s://` name, no public key route for the generated key, "at start when none is due" | medium | patch | README and `values.yaml` corrected; the offline command ran on the dev deployment |
+| R11 | BH: a new database on a bucket with old checkpoints is `broken` | low | patch | the README states it and the way out |
+| R12 | ECH: an emptied checkpoint folder hides a removed tail | medium | defer | DW-168; the README limit now names it |
+| R13 | BH, VG: the `ListObjectsV2` pages and the non-empty same-bytes PUT never run | medium | patch | two unit tests in `blob/once.rs` |
+| R14 | BH, ECH: one cosign run per checkpoint on the first verification after a start | low | reject | the spec's `ponytail:` decision (one cosign run per new checkpoint, upgrade path `aws-lc-rs`) |
+| R15 | BH, AA: the dev deployment checks and a complete `check:test-db` run are missing | medium | patch | manual checks done (Change Log); the Pod deadline is DW-169 |
+| R16 | BH, AA: Build deviations without an `architecture.md` edit; a stale comment; the `BrokenEntry` text | medium | patch | Retention item 2 "Build changes (Story 4.11, 2026-12-14)"; comment and `openapi.yaml` corrected; `gen:api` |
+| R17 | BH: `enrichment::Source::from_env` sits in `schedule.rs`; capabilities build their own HTTP client | low | reject | `enrichment/mod.rs` is 344 lines, so a move passes the 300-line warning; `from_env` constructors are the existing pattern (`MasterKeys::from_env`) |
+| R18 | ECH: cosign exit 1 for an environment fault reads as an untrusted key | low | reject | a file write fails before cosign and is an error; cosign has no separate exit code |
+| R19 | ECH: a store that ignores `If-None-Match` would replace an object | false | reject | SeaweedFS 4.56 answers 412 (ATDD probe, and again on the dev deployment) |
+| R20 | ECH: a stale harness key folder without `cosign.password` | low | reject | the folder appears by an atomic rename of a complete folder |
+| R21 | ECH, VG, AA: `min_by_key` changed the Story 2.1 tie: a duplicate `seq` gives a chain reason | low | patch | `stray` first in the array |
+| R22 | VG: no bad signature under a trusted fingerprint is tested | high | patch | `a_trusted_fingerprint_without_its_signature_is_refused` (two cases) |
+| R23 | VG, AA: the unverifiable newest outside object is asserted only as "not intact" | medium | patch | `an_outside_checkpoint_is_never_overwritten` asserts the exact report |
+| R24 | VG, AA: the first wait after a restart is untested | medium | patch | unit test of `wait_until_due` |
+| R25 | VG: the `lookup` keep branch is matched as template text only | medium | patch | `web/e2e/airgap.spec.ts` checks `intact` with a checkpoint after the CI redeploy; the dev redeploy kept the Secret |
+| R26 | VG: the job's chain check after the outside head is untested | medium | patch | `a_chain_that_breaks_after_the_outside_head_is_not_sealed` |
+| R27 | VG: "air-gapped too" is untested | medium | patch | the air-gapped `posture.rs` test waits for the start checkpoint |
+| R28 | VG: a refused start's sweep can delete a concurrent `armoury ledger` run folder in tests | medium | patch | `blackbox/exit.rs`: each `run_to_exit` gets its own `TMPDIR` |
+| R29 | VG, AA: `refused_with(&[])` accepts any reason | low | patch | the restore tests pin the reasons |
+| R30 | AA: the fingerprint test recomputes the implementation's formula | low | patch | literal known answer |
+| R31 | AA: AC 1 approval and the AC 3 deviation rest on the standing approval | false | reject | story-lifecycle.md "Unattended loop" allows it; listed for Daniel in the decision report |
 
 ## Design Notes
 

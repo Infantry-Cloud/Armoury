@@ -32,6 +32,8 @@ pub const ENDS_BEFORE: &str =
     "the ledger ends before the newest checkpoint kept outside the database";
 pub const DIFFERS_OUTSIDE: &str =
     "the ledger differs from the newest checkpoint kept outside the database";
+pub const OUTSIDE_UNVERIFIED: &str =
+    "the newest checkpoint kept outside the database does not verify";
 /// How the one reason line of a refused `armoury ledger` run starts.
 const REASON: &str = "armoury ledger: ";
 /// How long a checkpoint may take to show (the key import, a signature, two writes); not an assertion.
@@ -131,6 +133,16 @@ pub async fn wait_sealed(store: &Store, server: &Server, count: usize) -> TestRe
         }
         tokio::time::sleep(Duration::from_millis(250)).await;
     }
+}
+
+/// Waits for what every control plane appends at its start (its signing key entry and the first
+/// checkpoint, both outside too) and gives the number of ledger entries then; Story 2.1 counts after it.
+pub async fn started(store: &Store, server: &Server) -> TestResult<i64> {
+    wait_sealed(store, server, 1).await?;
+    let mut sql = store.sql().await?;
+    Ok(query_scalar("SELECT count(*) FROM evidence.ledger")
+        .fetch_one(&mut sql)
+        .await?)
 }
 
 /// The verification report of an answer with status 200.

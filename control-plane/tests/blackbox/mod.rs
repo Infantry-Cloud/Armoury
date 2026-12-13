@@ -21,6 +21,7 @@ pub mod deployment;
 pub mod enrichment_stub;
 pub mod evidence;
 pub mod evidence_search;
+pub mod exit;
 pub mod feed_archives;
 pub mod feed_stub;
 pub mod feeds;
@@ -54,6 +55,9 @@ use std::{
     process::{Child, Command, Stdio},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+
+pub use exit::Finished;
+use exit::{read_and_remove, run_to_exit};
 
 pub type TestResult<T = ()> = Result<T, Box<dyn Error + Send + Sync>>;
 
@@ -151,15 +155,6 @@ impl Settings {
         run_to_exit(command, "migrate", limit)
     }
 
-    /// Runs `armoury serve` and expects it to exit by itself within `limit`, for a start-up refusal.
-    pub fn serve_to_exit(&self, limit: Duration) -> TestResult<Finished> {
-        let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, closed_port()?));
-        let feeds = std::env::temp_dir().join(format!("armoury-serve-feeds-{}", nanos()));
-        let finished = run_to_exit(self.serve_command(addr, &feeds), "serve", limit);
-        let _ = std::fs::remove_dir_all(feeds);
-        finished
-    }
-
     /// `armoury serve` on `addr`, with the bootstrap admin, the feeds folder `feeds` and `serve_env`;
     /// other auth settings take the binary's defaults, which must equal the Helm defaults.
     fn serve_command(&self, addr: SocketAddr, feeds: &std::path::Path) -> Command {
@@ -177,7 +172,8 @@ impl Settings {
             .env("ARMOURY_WEB_ROOT", std::env::temp_dir())
             .env("ARMOURY_BOOTSTRAP_ADMIN_USERNAME", &self.admin_username)
             .env("ARMOURY_BOOTSTRAP_ADMIN_PASSWORD", &self.admin_password)
-            .env("ARMOURY_MASTER_KEY", &self.master_key);
+            .env("ARMOURY_MASTER_KEY", &self.master_key)
+            .envs(checkpoints::key::harness_env());
         for (name, value) in &self.serve_env {
             match value {
                 Some(value) => command.env(name, value),
@@ -247,14 +243,6 @@ impl Settings {
         }
         Ok(server)
     }
-}
-
-/// A finished `armoury migrate` run: stdout and stderr are in `output`.
-#[derive(Debug)]
-pub struct Finished {
-    pub code: Option<i32>,
-    pub elapsed: Duration,
-    pub output: String,
 }
 
 /// A running control plane; dropping it stops the process.
@@ -419,37 +407,6 @@ pub fn assert_log_holds_none(server: &Server, secrets: &[&str], what: &str) {
     }
 }
 
-/// Runs `command` to its exit with stdout and stderr in one log; kills it after `limit`.
-fn run_to_exit(mut command: Command, label: &str, limit: Duration) -> TestResult<Finished> {
-    let log = log_path(label);
-    let output = File::create(&log)?;
-    let started = Instant::now();
-    let mut child = command
-        .stdin(Stdio::null())
-        .stdout(output.try_clone()?)
-        .stderr(output)
-        .spawn()?;
-    let status = loop {
-        if let Some(status) = child.try_wait()? {
-            break status;
-        }
-        if started.elapsed() > limit {
-            child.kill()?;
-            child.wait()?;
-            let output = read_and_remove(&log);
-            return Err(
-                format!("`armoury {label}` did not exit within {limit:?}:\n{output}").into(),
-            );
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    };
-    Ok(Finished {
-        code: status.code(),
-        elapsed: started.elapsed(),
-        output: read_and_remove(&log),
-    })
-}
-
 /// A loopback port that accepts no connection: bound once, then released.
 pub fn closed_port() -> std::io::Result<u16> {
     Ok(TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?
@@ -485,10 +442,4 @@ fn log_path(label: &str) -> PathBuf {
         nanos(),
         RandomState::new().build_hasher().finish()
     ))
-}
-
-fn read_and_remove(path: &PathBuf) -> String {
-    let text = std::fs::read_to_string(path).unwrap_or_default();
-    let _ = std::fs::remove_file(path);
-    text
 }

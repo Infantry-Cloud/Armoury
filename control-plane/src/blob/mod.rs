@@ -1,6 +1,7 @@
 //! Object store capability: S3 settings, the bucket check and create, and content-addressed objects.
 
 mod content;
+mod once;
 
 use std::time::{Duration, Instant};
 
@@ -33,6 +34,15 @@ pub enum Error {
     Client(#[from] reqwest::Error),
     #[error("the object {key} has content with another digest ({found})")]
     DigestMismatch { key: String, found: String },
+    #[error("the object {key} exists with other content and is never replaced")]
+    Taken { key: String },
+    #[error("the object store answered {status} for {key}")]
+    ObjectStatus {
+        key: String,
+        status: reqwest::StatusCode,
+    },
+    #[error("the object list is not readable: {0}")]
+    List(String),
 }
 
 /// The configured bucket and its keys. The secret key never appears in `Debug` output.

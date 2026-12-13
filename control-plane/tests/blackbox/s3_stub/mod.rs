@@ -204,6 +204,10 @@ fn answer(stream: TcpStream, state: &Mutex<State>) -> std::io::Result<()> {
         };
         let refused =
             (list || key.is_some()) && state.refusal.as_ref().is_some_and(|refuses| refuses(&call));
+        // `writes` documents refused PUTs too, so they are recorded before the answer.
+        if let (true, Some(key)) = (method == "PUT" && state.bucket_exists, key.as_deref()) {
+            state.writes.push((key.to_owned(), write_once));
+        }
         match (method.as_str(), on_bucket, key.as_deref()) {
             _ if refused => ("500 Internal Server Error", internal_error()),
             ("PUT", true, _) => {
@@ -217,7 +221,6 @@ fn answer(stream: TcpStream, state: &Mutex<State>) -> std::io::Result<()> {
             ("HEAD" | "GET", true, _) => ("404 Not Found", no_such_bucket()),
             ("GET", false, None) if path == "/" => ("200 OK", list_buckets(state.bucket_exists)),
             ("PUT", false, Some(key)) if state.bucket_exists => {
-                state.writes.push((key.to_owned(), write_once));
                 store(&mut state, key, sent, write_once)
             }
             ("HEAD" | "GET", false, Some(key)) if state.bucket_exists => {

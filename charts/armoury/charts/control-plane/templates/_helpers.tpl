@@ -41,3 +41,8 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{- printf "%s.%s.svc:%v" (include "control-plane.agentServiceName" .) .Release.Namespace .Values.agentPort.port -}}
 {{- end -}}
 {{- end -}}
+
+{{/* The Secret of the checkpoint signing key: the operator's (cosign `k8s://` layout), else the generated one. */}}
+{{- define "control-plane.signingSecret" -}}
+{{- .Values.signing.existingSecret | default (printf "%s-signing-key" .Release.Name | trunc 63 | trimSuffix "-") -}}
+{{- end -}}

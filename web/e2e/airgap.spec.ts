@@ -2,10 +2,14 @@
 // only its database and its object store.
 // `ci:e2e` runs it after the air-gapped redeploy. It adds an ephemeral container to the control-plane
 // Pod, so it refuses every namespace except armoury-ci-* and pr-<n>.
+// Story 4.11: the redeploy keeps the generated signing key, so the earlier checkpoints still verify.
 import { connect } from 'node:net';
 import { expect, test } from '@playwright/test';
+import type { components } from '../src/lib/api/schema';
 import {
+	SESSION_COOKIE as COOKIE,
 	armouryContainer,
+	bootstrapAdmin,
 	controlPlane,
 	environment,
 	isReady,
@@ -139,5 +143,29 @@ test('air-gapped control plane makes no outbound connections @VAL-13', async ({ 
 		expect(results[target].seconds, `${target} fails within 5 seconds`).toBeLessThanOrEqual(
 			CONNECT_SECONDS + 1
 		);
+	}
+});
+
+test('the redeploy keeps the signing key, so the ledger and its checkpoints verify', async ({
+	request
+}) => {
+	const admin = bootstrapAdmin();
+	const signedIn = await request.post('/api/v1/sessions', {
+		data: { username: admin.username, password: admin.password }
+	});
+	expect(signedIn.status()).toBe(201);
+	const session = new RegExp(`${COOKIE}=([0-9a-f]{64})`).exec(
+		signedIn.headers()['set-cookie'] ?? ''
+	)?.[1];
+	expect(session).toBeDefined();
+	const headers = { cookie: `${COOKIE}=${session}` };
+	try {
+		const verification = await request.get('/api/v1/evidence/verification', { headers });
+		expect(verification.status()).toBe(200);
+		const report = (await verification.json()) as components['schemas']['EvidenceVerification'];
+		expect(report.status, JSON.stringify(report)).toBe('intact');
+		expect(report.latest_checkpoint, JSON.stringify(report)).toBeDefined();
+	} finally {
+		await request.delete('/api/v1/sessions/current', { headers });
 	}
 });

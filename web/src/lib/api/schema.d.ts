@@ -62,7 +62,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Recompute the ledger's hash chain and report it intact or its first broken entry */
+        /**
+         * Recompute the ledger's hash chain, check its signed checkpoints, and report it intact or its first broken entry
+         * @description The checkpoints are checked in the ledger and outside the database (the object store); when the object store cannot be read, the answer is an error and never `intact`.
+         */
         get: operations["getEvidenceVerification"];
         put?: never;
         post?: never;
@@ -519,7 +522,7 @@ export interface components {
             storage: components["schemas"]["StorageSizes"];
         };
         HealthWarning: {
-            /** @description `headroom` (the database uses its warning share of the capacity) or `partitions` (less than one month of partitions remains). */
+            /** @description `headroom` (the database uses its warning share of the capacity), `partitions` (less than one month of partitions remains) or `checkpoint` (the last ledger checkpoint attempt failed; the previous checkpoint stays in force). */
             code: string;
             message: string;
         };
@@ -558,8 +561,28 @@ export interface components {
              */
             entries: number;
             first_broken?: components["schemas"]["BrokenEntry"];
+            /**
+             * Format: int64
+             * @description The entries newer than the latest signed checkpoint that verified (all entries when none did); a change to them is not detected until the next checkpoint.
+             */
+            uncovered_entries: number;
+            latest_checkpoint?: components["schemas"]["LatestCheckpoint"];
         };
-        /** @description The first entry whose sequence, previous hash or own hash does not verify. */
+        /** @description The latest `ledger.checkpoint_signed` entry that verified; absent when none did. */
+        LatestCheckpoint: {
+            /** @description The checkpoint entry. */
+            id: string;
+            /** Format: int64 */
+            seq: number;
+            /**
+             * Format: int64
+             * @description The entry that the checkpoint seals, the newest it covers.
+             */
+            head_seq: number;
+            /** Format: date-time */
+            made_at: string;
+        };
+        /** @description The first entry whose sequence, previous hash or own hash does not verify, a checkpoint that does not hold, the head of the newest checkpoint kept outside the database that the ledger lacks, or the ledger copy of a newest outside checkpoint that does not verify. */
         BrokenEntry: {
             id: string;
             /** Format: int64 */
