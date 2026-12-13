@@ -299,7 +299,7 @@ The engineer installs the agent with a second one-liner; running workloads appea
 **FRs covered:** FR3, FR4, FR5 (agent and unmatched-digest gaps) — NFR8, NFR9; ARCH8–11. First story closes the enrollment gap (ARCH10).
 
 ### Epic 4: Fresh, enriched findings, connected or air-gapped
-When vulnerability or enrichment feeds update — online or by signed offline bundle — stored SBOMs are re-evaluated within an hour without rescans, and every finding carries source-attributed KEV, EPSS, CNA and OSV data. Packages carry attributed end-of-life data, and registry artifacts are checked against trusted signers — both connected or air-gapped. The evidence ledger is sealed by signed checkpoints, so a database administrator's rewrite or removed tail is detected.
+When vulnerability or enrichment feeds update — online or by signed offline bundle — stored SBOMs are re-evaluated within an hour without rescans, and every finding carries source-attributed KEV, EPSS, CNA and OSV data. By default no package name goes to a public endpoint (Story 4.12), and OSV can add findings for vulnerabilities that Grype misses (Story 4.13). Packages carry attributed end-of-life data, and registry artifacts are checked against trusted signers — both connected or air-gapped. The evidence ledger is sealed by signed checkpoints, so a database administrator's rewrite or removed tail is detected.
 **FRs covered:** FR7, FR8 (feed versions), FR10, FR11, FR12, FR32, FR33 — NFR4, NFR5, NFR11 (signed ledger checkpoints), NFR12; ARCH6, ARCH18 (`key` mode), ARCH19–21, ARCH28 (R2), ARCH30 (checkpoints), ARCH40, ARCH41; UX-DR15, UX-DR25 (Signed, end-of-life lines), UX-DR28 (Sources, Policy).
 
 ### Epic 5: Prioritise and triage findings
@@ -1217,7 +1217,7 @@ So that the fleet view never needs a caveat the UI doesn't already show.
 
 ## Epic 4: Fresh, enriched findings, connected or air-gapped
 
-When vulnerability or enrichment feeds update — online or by signed offline bundle — stored SBOMs are re-evaluated within an hour without rescans, and every finding carries source-attributed KEV, EPSS, CNA and OSV data. Issues stay grouped by severity; Epic 5 settles the order within each group, and enrichment is visible on issues (the Actively exploited marker, technical details) from this epic on. The epic ends with two more external sources of knowledge, both connected or air-gapped: end-of-life data for packages (Story 4.9, FR33) and signature checks against trusted signers (Story 4.10, FR32). After Story 4.5 brings the signing module, Story 4.11 seals the evidence ledger with signed checkpoints, so a database administrator's rewrite or removed tail is detected (NFR11).
+When vulnerability or enrichment feeds update — online or by signed offline bundle — stored SBOMs are re-evaluated within an hour without rescans, and every finding carries source-attributed KEV, EPSS, CNA and OSV data. By default no package name goes to a public endpoint (Story 4.12), and OSV can add findings for vulnerabilities that Grype misses (Story 4.13). Issues stay grouped by severity; Epic 5 settles the order within each group, and enrichment is visible on issues (the Actively exploited marker, technical details) from this epic on. The epic ends with two more external sources of knowledge, both connected or air-gapped: end-of-life data for packages (Story 4.9, FR33) and signature checks against trusted signers (Story 4.10, FR32). After Story 4.5 brings the signing module, Story 4.11 seals the evidence ledger with signed checkpoints, so a database administrator's rewrite or removed tail is detected (NFR11).
 
 ### Story 4.1: Scheduled vulnerability database updates with versioned history
 
@@ -1319,6 +1319,8 @@ So that severity, affected ranges and descriptions don't depend on NVD alone.
 **When** the enrichment schedule fires (default every 6 h, Helm value, PROC2)
 **Then** the full CVE List v5 (CNA-supplied CVSS, descriptions, affected data) is mirrored — an initial full snapshot, then the official daily delta files — and validated and stored as versioned, source-attributed snapshots (FR11, FR12, ARCH21)
 **And** OSV records are fetched in one of two configurable modes (PROC2): **fleet-scoped** (default — the CVEs/aliases in fleet findings plus advisories for packages in stored SBOMs, across every ecosystem those SBOMs contain, including OS distro packages) or **full mirror** (all OSV, ~2.7 GB), set via Helm values.
+*Amended 2026-12-13 (sprint-change-proposal-2026-12-13-osv-privacy.md): Story 4.12 adds the mode
+`ids` as the default and an exclusion list for `fleet`; this story shipped `fleet` as the default.*
 **And** CVE List and OSV records join to a finding on any alias of its vulnerability (ARCH38).
 
 **Given** sources that disagree (for example CNA CVSS vs. Grype DB severity)
@@ -1349,6 +1351,9 @@ So that I can carry current intel across the air gap.
 **When** the operator runs the documented bundle command (`armoury bundle create`, shipped as part of the control-plane binary or image)
 **Then** it produces one archive containing the Grype DB and the KEV, EPSS, OSV and CNA snapshots, with a manifest listing each component's source, version, retrieved_at and checksum (FR10, ARCH20)
 **And** CVE List v5 is carried as daily deltas against the base version the manifest names (a full snapshot only when the target instance has no base), and OSV is carried in the instance's configured mode (fleet-scoped by default; full mirror if chosen), so a routine fleet-scoped bundle stays in the low hundreds of MB rather than ~3.5 GB (measured 2026-11-04: Grype DB 190 MB, CVE v5 full 621 MB / delta ~3 MB, OSV full 2.7 GB).
+*Amended 2026-12-13 (sprint-change-proposal-2026-12-13-osv-privacy.md): Story 4.12 adds the OSV
+mode `ids` (the new default: the scope lists vulnerability IDs only) and leaves out the packages of
+the exclusion list in `fleet` mode. This story closes with `fleet` as the default.*
 
 **Given** OSV must be fleet-scoped but the bundle is built on a separate connected machine
 **When** the operator creates a bundle
@@ -1405,6 +1410,47 @@ So that even a database administrator cannot rewrite history or remove its newes
 **When** `GET /api/v1/evidence/verification` responds
 **Then** it names the latest signed checkpoint, its time and the number of newer entries that no checkpoint covers yet
 **And** the chart README gives the offline verification command for a checkpoint and states the limits: a change to entries newer than the latest checkpoint is not detected until the next checkpoint, and a person who controls the database, the object store and the signing key is covered only by Rekor anchoring (Story 9.9).
+
+### Story 4.12: OSV without package names by default
+
+Added 2026-12-13 (sprint-change-proposal-2026-12-13-osv-privacy.md). Built before Story 4.6.
+
+As a SecOps engineer with in-house packages,
+I want Armoury to send no package name to a public OSV endpoint unless I choose it,
+So that private package names, versions and module hosts stay inside my organisation.
+
+**Acceptance Criteria:**
+
+**Given** connected mode and the chart value `control-plane.enrichment.osv.mode` unset or `ids`
+(the new default)
+**When** the OSV check runs
+**Then** Armoury asks OSV only for the records of the aliases of in-scope findings
+(`GET /v1/vulns/{id}`) and sends no package name, version or purl to any endpoint
+**And** the records join findings on any alias as before (ARCH38).
+
+**Given** `fleet` mode (opt-in) and the chart value `control-plane.enrichment.osv.exclude` (a list of
+purl prefixes, for example `pkg:npm/@acme/` or `pkg:golang/git.corp.internal/`)
+**When** the OSV check runs
+**Then** no package whose purl starts with a listed prefix is sent; the other packages are queried as
+before; the log gives the number left out and never their names
+**And** an entry that is not a purl prefix (`pkg:<type>/...`) is refused at startup with the reason.
+
+**Given** `armoury bundle scope`
+**When** it exports a scope manifest
+**Then** in `ids` mode `packages[]` is empty and `vulnerability_ids[]` lists the aliases; in `fleet`
+mode the excluded packages are left out; the file names neither the exclusion list nor an excluded
+package
+**And** `bundle create`, `bundle verify` and the manifest accept `osv_mode` and `mode` `ids`
+(architecture, Offline feed bundles, items 3 to 5).
+
+**Given** an instance that ran the old default `fleet`
+**When** it is upgraded with the chart value unset
+**Then** it runs `ids` mode, and the chart README states the change and how to opt in to `fleet`.
+
+**Given** the OSV stub
+**When** a check or a bundle runs in `ids` mode, and in `fleet` mode with an exclusion list
+**Then** a test proves that no request holds a package name in `ids` mode and no request holds an
+excluded package in `fleet` mode.
 
 ### Story 4.6: Import an offline bundle into an air-gapped instance
 
@@ -1560,6 +1606,39 @@ So that I can tell software someone vouched for from software nobody did.
 **Given** `GET /api/v1/artifacts/{id}`
 **When** it responds
 **Then** it includes the signature result (state, signer, trust-policy version, cosign version, check time) (ARCH14).
+
+### Story 4.13: OSV findings for vulnerabilities that Grype misses
+
+Added 2026-12-13 (sprint-change-proposal-2026-12-13-osv-privacy.md).
+
+As a SecOps engineer,
+I want a vulnerability that OSV knows for a fleet package to be a finding even when Grype does not
+match it,
+So that a gap in the Grype DB does not hide a known vulnerability.
+
+**Acceptance Criteria:**
+
+**Given** the design question (how a finding records its source, how OSV `affected[]` ranges are
+evaluated per ecosystem, how an OSV finding ranks and is re-evaluated)
+**When** this story is planned
+**Then** the decision is recorded in `architecture.md` and approved by the user before
+implementation.
+
+**Given** `fleet` or `full` mode (connected, or by bundle) and an OSV record whose affected ranges
+hold the version of a package in a stored SBOM
+**When** no Grype finding of that artifact and package has an alias of the record
+**Then** Armoury records a finding with the source OSV (the vulnerability ID and its aliases, the
+package, the record's severity), and Issues and Software show it with that source (FR11, FR12)
+**And** in `ids` mode no OSV finding is made, and Settings → Sources says so in plain words.
+
+**Given** a later Grype match for the same vulnerability and package, or a withdrawn OSV record
+**When** the artifact is evaluated again
+**Then** the finding is one finding (no duplicate), and a withdrawn record removes its OSV finding.
+
+**Given** a new OSV snapshot
+**When** it activates
+**Then** the OSV findings are evaluated again within the same one-hour bound as a feed delta (FR7,
+NFR4), and the evaluation is appended to the evidence ledger.
 
 ## Epic 5: Prioritise and triage findings
 
@@ -2594,7 +2673,7 @@ So that I do not have to run my own connected bundle machine unless I want to.
 **When** an operator chooses one
 **Then** they can pick **core** (Grype DB, KEV, EPSS and the full CVE List v5 snapshot — the whole core bundle is about 0.8 GB: Grype DB 190 MB plus CVE List v5 621 MB, measured 2026-11-04; OSV absent and stated as absent) or **full** (core plus the full OSV mirror)
 **And** every published bundle is complete: it needs no earlier bundle, so any published bundle imports into any instance, including a fresh one or one that skipped days; operator-built bundles (Story 4.5) can still carry CVE List deltas
-**And** a fleet-scoped OSV bundle is still built by the operator with `armoury bundle scope` (Story 4.5), because Armoury cannot see the fleet.
+**And** an OSV bundle in `ids` or `fleet` mode is still built by the operator with `armoury bundle scope` (Stories 4.5 and 4.12), because Armoury cannot see the fleet.
 
 **Given** a published bundle
 **When** it is imported

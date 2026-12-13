@@ -743,7 +743,7 @@
         "epic:2"
       ],
       "done_when": "All child stories accepted by Code Review; retrospective accepted by the user",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "d72bf549-6ada-4a5d-931b-d5a8306d1527",
@@ -756,11 +756,11 @@
         "title": "Epic 4: Fresh, enriched findings, connected or air-gapped",
         "parent_id": null,
         "milestone_id": "4ad6c8bc-fa07-442c-b9fd-0e8638a5cad7",
-        "block_digest": "sha256:095bf23dc529238c",
-        "at": "2026-12-08T14:23:54+00:00",
+        "block_digest": "sha256:32860ea87787ca11",
+        "at": "2026-12-13T17:47:46+00:00",
         "source_id": "4",
         "source_title": "Fresh, enriched findings, connected or air-gapped",
-        "source_digest": "sha256:c81b58d1a6ea1346",
+        "source_digest": "sha256:7a1cf2a2d39ca8e1",
         "milestone_name": "Epic 4: Fresh, enriched findings, connected or air-gapped"
       },
       "notes": [
@@ -775,6 +775,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "4a1f2d26-c780-4174-b500-c2062536c16c"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:epic:4:changed:sprint-change-proposal-2026-12-13-osv-privacy",
+          "kind": "comment",
+          "publication": "published",
+          "id": "25de50d8-9ee8-4fe6-a66f-0b64478324c5"
         }
       ]
     },
@@ -3230,6 +3236,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "c38cf039-dda5-43f8-904a-5011e9fe7712"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:4:4.4:changed:sprint-change-proposal-2026-12-13-osv-privacy",
+          "kind": "comment",
+          "publication": "published",
+          "id": "60ec1c40-aaf3-4d30-bfac-986c723d5ead"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -3237,11 +3249,11 @@
         "title": "Story 4.4: OSV and CNA record enrichment",
         "parent_id": "d72bf549-6ada-4a5d-931b-d5a8306d1527",
         "milestone_id": "4ad6c8bc-fa07-442c-b9fd-0e8638a5cad7",
-        "block_digest": "sha256:772fb4b8a3745b3e",
-        "at": "2026-12-08T14:23:54+00:00",
+        "block_digest": "sha256:1410e16cc708c9bc",
+        "at": "2026-12-13T17:47:46+00:00",
         "source_id": "4.4",
         "source_title": "OSV and CNA record enrichment",
-        "source_digest": "sha256:f63b53871d6b4260"
+        "source_digest": "sha256:64b5ee9dbf16eaa7"
       }
     },
     {
@@ -3327,6 +3339,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "22af1e1d-afd2-4d2c-a3a5-5e11f6da2ecb"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:4:4.5:changed:sprint-change-proposal-2026-12-13-osv-privacy",
+          "kind": "comment",
+          "publication": "published",
+          "id": "8667e5be-9cb5-4c51-942d-d879ac942eef"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -3334,11 +3352,11 @@
         "title": "Story 4.5: Offline feed bundle format and creation",
         "parent_id": "d72bf549-6ada-4a5d-931b-d5a8306d1527",
         "milestone_id": "4ad6c8bc-fa07-442c-b9fd-0e8638a5cad7",
-        "block_digest": "sha256:5ad6b03cc5699aea",
-        "at": "2026-12-08T14:23:54+00:00",
+        "block_digest": "sha256:10d7e4027cd4cfa4",
+        "at": "2026-12-13T17:47:46+00:00",
         "source_id": "4.5",
         "source_title": "Offline feed bundle format and creation",
-        "source_digest": "sha256:fa8364eafd439337"
+        "source_digest": "sha256:7c39c57c4e5105bd"
       }
     },
     {
@@ -4961,6 +4979,27 @@
       ]
     },
     {
+      "key": "story:4:4.12",
+      "kind": "story",
+      "title": "Story 4.12: OSV without package names by default",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/planning-artifacts/epics.md",
+        "id": "story-4.12"
+      },
+      "parent_key": "epic:4",
+      "after": [
+        "story:9:9.6"
+      ],
+      "done_when": "Done under story-lifecycle.md: review complete, mise run check passed, green CI ci-gate",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-13: save_issue refused with the workspace free issue limit (HTTP 400, request a696c79b3cea15c9); Reconcile retries."
+    },
+    {
       "key": "story:9:9.7",
       "kind": "story",
       "title": "Story 9.7: Retention with archiving to the object store",
@@ -5167,6 +5206,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "1dc75ed4-a81b-46b2-a5b0-15c6c84c0843"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:10:10.2:changed:sprint-change-proposal-2026-12-13-osv-privacy",
+          "kind": "comment",
+          "publication": "published",
+          "id": "b2e3a546-29ea-4eb5-be36-e41335f2f763"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -5174,11 +5219,11 @@
         "title": "Story 10.2: Armoury-published signed feed bundles",
         "parent_id": "bcf9bc4f-5600-4158-a053-f3e310d60b1b",
         "milestone_id": "e4daec88-25cf-44c3-8369-8f690ada5948",
-        "block_digest": "sha256:68284552258b4213",
-        "at": "2026-12-08T14:23:54+00:00",
+        "block_digest": "sha256:18cdc5f2bad28ab3",
+        "at": "2026-12-13T17:47:46+00:00",
         "source_id": "10.2",
         "source_title": "Armoury-published signed feed bundles",
-        "source_digest": "sha256:af7991aeb33ec307"
+        "source_digest": "sha256:ab76ff80be05db9c"
       }
     },
     {
@@ -6259,6 +6304,27 @@
         "source_title": "Verify artifact signatures against trusted signers",
         "source_digest": "sha256:fa073b950ef95919"
       }
+    },
+    {
+      "key": "story:4:4.13",
+      "kind": "story",
+      "title": "Story 4.13: OSV findings for vulnerabilities that Grype misses",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/planning-artifacts/epics.md",
+        "id": "story-4.13"
+      },
+      "parent_key": "epic:4",
+      "after": [
+        "story:4:4.10"
+      ],
+      "done_when": "Done under story-lifecycle.md: review complete, mise run check passed, green CI ci-gate",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-13: save_issue refused with the workspace free issue limit (HTTP 400, request a696c79b3cea15c9); Reconcile retries."
     },
     {
       "key": "task:story:1:1.1:t13",

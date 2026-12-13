@@ -229,3 +229,9 @@ empty. The scope manifest never names the exclusion list."
   review, then close), Story 4.11, then Story 4.12 before Story 4.6.
 - Success criteria: Story 4.12 shows by test that no package name leaves the instance in `ids`
   mode; Story 4.13 records its design in `architecture.md` before code.
+
+## 6. Applied (2026-12-13)
+
+- Section 4 applied in change `lkvvkxlv`: `epics.md` (A to F), `architecture.md` (G to J), `sprint-status.yaml` (K), `deferred-work.md` DW-164 (L), the Story 4.5 spec Change Log (M).
+- Linear (N): the managed blocks of INF-16 (Epic 4), INF-53 (Story 4.4), INF-54 (Story 4.5) and INF-88 (Story 10.2) refreshed and baselined; INF-16 moved from Backlog to In Progress (its local status); `changed` notes posted on the four issues. Stories 4.12 and 4.13 were refused by the workspace free issue limit (HTTP 400, request `a696c79b3cea15c9`): they are `pending` in the manifest, so `plan --check` gives exit 3 (`no-baseline` for the two) until Reconcile publishes them.
+
