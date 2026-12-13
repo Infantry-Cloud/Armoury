@@ -1,1 +1,8 @@
-[]
+[
+	{
+		"rule": "rust/hard-coded-cryptographic-value",
+		"path": "control-plane/tests/bundle_create_preconditions.rs",
+		"snippet": "KeyPair::generate(&operator.work.folder(\"open\")?, \"open\", \"\")",
+		"reason": "Test only: the empty password is the case under test (an unencrypted cosign key signs a bundle, Story 4.5 AC 4); the key is made at run time and protects nothing."
+	}
+]
