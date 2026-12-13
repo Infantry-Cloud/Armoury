@@ -15,7 +15,7 @@ use axum::{
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
-use flate2::{Compression, write::GzEncoder};
+use flate2::{Compression, GzBuilder};
 use serde_json::{Value, json};
 
 use super::{TestResult, feed_stub::serve};
@@ -82,11 +82,18 @@ fn lock(state: &Mutex<Stub>) -> MutexGuard<'_, Stub> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-/// A gzip of `text`.
+/// A gzip of `text` with a file name and the best level, so a re-compressed copy differs.
 pub fn gzip(text: &str) -> TestResult<Vec<u8>> {
-    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+    let mut encoder = GzBuilder::new()
+        .filename("epss_scores.csv")
+        .write(Vec::new(), Compression::best());
     encoder.write_all(text.as_bytes())?;
     Ok(encoder.finish()?)
+}
+
+/// The catalogue as served: pretty with a final newline, so a parsed and re-written copy differs.
+fn served(catalogue: &Value) -> String {
+    serde_json::to_string_pretty(catalogue).unwrap_or_default() + "\n"
 }
 
 impl EnrichmentStub {
@@ -113,6 +120,22 @@ impl EnrichmentStub {
                 Some(format!("http://{}{EPSS_CURRENT}", self.addr)),
             ),
         ]
+    }
+
+    /// The bytes of the published catalogue, as served untampered.
+    pub fn kev_bytes(&self) -> Vec<u8> {
+        let stub = lock(&self.state);
+        stub.kev
+            .as_ref()
+            .map(served)
+            .unwrap_or_default()
+            .into_bytes()
+    }
+
+    /// The bytes of the published scores, as served untampered (the gzip header has no time).
+    pub fn epss_bytes(&self) -> TestResult<Vec<u8>> {
+        let csv = lock(&self.state).epss.clone().map(|(_, csv)| csv);
+        gzip(&csv.unwrap_or_default())
     }
 
     /// The dated EPSS URL that the current one redirects to.
@@ -189,7 +212,7 @@ async fn answer(State(state): State<Shared>, request: Request) -> Response {
         if stub.tamper == Some(Tamper::CountMismatch) {
             catalogue["count"] = json!(catalogue["count"].as_u64().unwrap_or_default() + 1);
         }
-        return catalogue.to_string().into_response();
+        return served(&catalogue).into_response();
     }
     let Some((date, csv)) = stub.epss.clone() else {
         return StatusCode::NOT_FOUND.into_response();

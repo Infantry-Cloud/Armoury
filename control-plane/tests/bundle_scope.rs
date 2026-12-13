@@ -161,6 +161,17 @@ async fn the_scope_lists_only_vulnerability_ids_and_package_coordinates(
     let mut written = scope_of(std::str::from_utf8(&bytes)?)?;
     written["created_at"] = scope["created_at"].clone();
     assert_eq!(written, scope);
+    // To a folder that is not there: one reason line that names the file, and nothing on stdout.
+    let missing = work
+        .path
+        .join("missing")
+        .join("scope.json")
+        .display()
+        .to_string();
+    let run = exported(&["scope", "--out", &missing], &fleet_mode)?;
+    assert!(run.refused(), "{:?}\n{}", run.code, run.stderr);
+    assert!(run.reason_holds(&[&missing]), "{}", run.stderr);
+    assert_eq!(run.stdout, "");
 
     // A full mirror needs no lists.
     let full = [("ARMOURY_OSV_MODE".to_owned(), "full".to_owned())];

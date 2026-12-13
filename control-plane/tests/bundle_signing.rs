@@ -125,13 +125,13 @@ fn the_manifest_is_signed_and_the_printed_command_verifies() -> TestResult {
 #[test]
 fn the_key_password_reaches_cosign_only_through_its_environment() -> TestResult {
     let operator = Operator::ready("password")?;
-    // A cosign that writes down its arguments and the names of its variables, then runs the real one.
+    // A cosign that writes down its arguments, variable names and folders, then runs the real one.
     let seen = operator.work.folder("seen")?;
     let wrapper = seen.join("cosign");
     std::fs::write(
         &wrapper,
         format!(
-            "#!/bin/sh\necho \"$*\" >> '{seen}/arguments'\n/usr/bin/env | /usr/bin/cut -d= -f1 >> '{seen}/variables'\nexec '{real}' \"$@\"\n",
+            "#!/bin/sh\necho \"$*\" >> '{seen}/arguments'\n/usr/bin/env | /usr/bin/cut -d= -f1 >> '{seen}/variables'\necho \"$HOME|$TMPDIR\" >> '{seen}/homes'\nexec '{real}' \"$@\"\n",
             seen = seen.display(),
             real = cosign()?.display()
         ),
@@ -174,6 +174,22 @@ fn the_key_password_reaches_cosign_only_through_its_environment() -> TestResult 
     assert!(has("COSIGN_PASSWORD"), "{variables}");
     // cosign gets a cleared environment: no setting of the control plane.
     assert!(!has("ARMOURY_DB_PASSWORD"), "{variables}");
+    // Its home and temporary folder are its own run folder, never the shared scratch folder.
+    let homes = std::fs::read_to_string(seen.join("homes"))?;
+    let own = |line: &str| {
+        let (home, tmp) = line.split_once('|').unwrap_or_default();
+        let name = Path::new(home).file_name().and_then(|name| name.to_str());
+        home == tmp && name.is_some_and(|name| name.starts_with("armoury-signing-"))
+    };
+    assert!(
+        homes.lines().count() == 2 && homes.lines().all(own),
+        "{homes}"
+    );
+    // One new folder for each call, removed after it.
+    let folders: std::collections::BTreeSet<&str> = homes.lines().collect();
+    assert_eq!(folders.len(), 2, "{homes}");
+    let gone = |line: &str| line.split('|').all(|folder| !Path::new(folder).exists());
+    assert!(homes.lines().all(gone), "a cosign folder stays: {homes}");
     for (what, text) in [
         ("the arguments", &arguments),
         ("stdout", &fleet.run.stdout),
@@ -207,6 +223,9 @@ fn the_key_password_reaches_cosign_only_through_its_environment() -> TestResult 
     ] {
         assert!(verifying.contains(&flag), "{flag} in: {verifying}");
     }
+    let homes = std::fs::read_to_string(seen.join("homes"))?;
+    let verified = homes.lines().nth(2).ok_or("no folder of verify-blob")?;
+    assert!(own(verified) && gone(verified), "{homes}");
     Ok(())
 }
 

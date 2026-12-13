@@ -3,7 +3,7 @@
 //! outage, tampered documents and a request log.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     net::{Ipv4Addr, SocketAddr, TcpListener},
     sync::{Arc, Mutex, MutexGuard},
 };
@@ -31,7 +31,7 @@ pub const BASELINE_MINIMUM: usize = 100_000;
 pub enum Tamper {
     /// Every zip is cut in half.
     Truncated,
-    /// Every OSV record's `modified` is not a time.
+    /// Every OSV record's `modified` is not a time, in a querybatch answer too.
     BadModified,
     /// Every OSV record's `id` is `../outside`, in a querybatch answer too.
     UnsafeId,
@@ -52,6 +52,8 @@ struct Stub {
     /// Every tampering on, together.
     tamper: Vec<Tamper>,
     failing: bool,
+    /// Release asset paths that answer HTTP 500.
+    failing_assets: BTreeSet<String>,
     /// Each request: its method, path and body.
     requests: Vec<(String, String, String)>,
 }
@@ -139,6 +141,15 @@ impl RecordsStub {
         lock(&self.state).assets.insert(delta_path(day), bytes);
     }
 
+    /// The bytes of the end-of-day delta of `day`, as served untampered.
+    pub fn delta_bytes(&self, day: &str) -> Vec<u8> {
+        let stub = lock(&self.state);
+        stub.assets
+            .get(&delta_path(day))
+            .cloned()
+            .unwrap_or_default()
+    }
+
     /// Withdraws the end-of-day delta of `day`: it answers 404 again.
     pub fn withdraw_delta(&self, day: &str) {
         lock(&self.state).assets.remove(&delta_path(day));
@@ -179,6 +190,16 @@ impl RecordsStub {
 
     pub fn fail(&self, failing: bool) {
         lock(&self.state).failing = failing;
+    }
+
+    /// The baseline of `day` answers HTTP 500 while `failing`; every other path is unchanged.
+    pub fn fail_baseline(&self, day: &str, failing: bool) {
+        let mut stub = lock(&self.state);
+        if failing {
+            stub.failing_assets.insert(baseline_path(day));
+        } else {
+            stub.failing_assets.remove(&baseline_path(day));
+        }
     }
 
     /// Each request as `METHOD path`.
@@ -240,6 +261,9 @@ async fn answer(State(state): State<Shared>, request: Request) -> Response {
         record
     };
     if let Some(asset) = path.strip_prefix(RELEASES) {
+        if stub.failing_assets.contains(asset) {
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
         return match stub.assets.get(asset) {
             Some(bytes) => cut(bytes.clone()),
             None => StatusCode::NOT_FOUND.into_response(),

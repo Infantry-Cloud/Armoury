@@ -83,3 +83,28 @@ fn a_signature_of_another_key_type_is_refused_when_signing() {
     let older = SIGNED.replace("v0.3", "v0.2");
     assert!(compacted(older.as_bytes(), BLOB).is_err());
 }
+
+#[test]
+fn a_signature_with_a_field_that_cosign_does_not_write_is_refused_when_signing() {
+    let logged = SIGNED.replace(
+        r#"="}},"messageSignature"#,
+        r#"="},"tlogEntries":[]},"messageSignature"#,
+    );
+    let extra = SIGNED.replacen('{', r#"{"x":1,"#, 1);
+    // An unknown field in each nested object: the public key, the signature and its digest.
+    let inside = |at: &str| SIGNED.replacen(at, &format!(r#""x":1,{at}"#), 1);
+    for (what, signature) in [
+        ("a transparency log field", logged),
+        ("an unknown field", extra),
+        ("an unknown field of the public key", inside(r#""hint":"#)),
+        (
+            "an unknown field of the signature",
+            inside(r#""messageDigest":"#),
+        ),
+        ("an unknown field of the digest", inside(r#""algorithm":"#)),
+    ] {
+        assert_ne!(signature, SIGNED, "{what}");
+        let refused = compacted(signature.as_bytes(), BLOB);
+        assert!(matches!(refused, Err(Error::Malformed(_))), "{what}");
+    }
+}

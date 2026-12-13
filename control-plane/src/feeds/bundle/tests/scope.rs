@@ -33,7 +33,7 @@ fn scope_with(change: impl Fn(&mut Value)) -> Result<Scope, String> {
 fn a_scope_that_breaks_a_rule_is_refused() {
     let read = scope_with(|_| {}).unwrap();
     assert_eq!(read.base().unwrap().to_string(), "2026-12-10");
-    let refused: [Change; 13] = [
+    let refused: [Change; 18] = [
         ("an unknown field", &|s| {
             s["host"] = json!("registry.internal")
         }),
@@ -72,6 +72,21 @@ fn a_scope_that_breaks_a_rule_is_refused() {
             s["cve_list_base"] = json!("20261210")
         }),
         ("a later version", &|s| s["format_version"] = json!(2)),
+        ("a purl with a version beside it", &|s| {
+            s["packages"][0]["version"] = json!("1.0.0")
+        }),
+        ("a purl with a control character", &|s| {
+            s["packages"][0]["package"]["purl"] = json!("pkg:npm/li\x1bb@1.0.0")
+        }),
+        ("a name with a control character", &|s| {
+            s["packages"][1]["package"]["name"] = json!("mu\nsl")
+        }),
+        ("an ecosystem with a control character", &|s| {
+            s["packages"][1]["package"]["ecosystem"] = json!("Alpine:v3.19\x1b[2K")
+        }),
+        ("a version with a control character", &|s| {
+            s["packages"][1]["version"] = json!("1.2.4-r2\r")
+        }),
     ];
     for (what, change) in refused {
         assert!(scope_with(change).is_err(), "{what}");

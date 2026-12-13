@@ -130,14 +130,12 @@ fn a_signal_during_a_download_leaves_nothing() -> TestResult {
 fn a_hangup_that_the_caller_ignores_does_not_stop_create() -> TestResult {
     // `nohup armoury bundle create`: a handler for SIGHUP would end a long run at a dropped session.
     let operator = Operator::ready("nohup")?;
-    // KEV and EPSS answer only after the signal, so SIGHUP comes during the run.
+    // KEV and EPSS answer only after the signal, so SIGHUP comes during the run; exit 0 and the
+    // bundle show that it ran on (a handler would end it with "interrupted").
     operator.sources.enrichment.hold(true);
     let mut running = downloading(&operator, true)?;
     signalled(&running, "-HUP")?;
-    std::thread::sleep(Duration::from_millis(200));
-    let after = running.0.try_wait()?;
     operator.sources.enrichment.hold(false);
-    assert!(after.is_none(), "it runs on after SIGHUP: {after:?}");
     let status = exited(&mut running, "-HUP")?;
     let stderr = running.stderr()?;
     assert_eq!(status.code(), Some(0), "it runs on after SIGHUP: {stderr}");

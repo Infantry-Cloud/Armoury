@@ -2,6 +2,7 @@
 //! cosign): the CVE List catch-up branches, a scope without a base, a full-mode scope and a fleet
 //! scope that matches no OSV record (architecture item 4).
 
+use jiff::Timestamp;
 use serde_json::{Value, json};
 
 use crate::blackbox::{
@@ -14,6 +15,19 @@ use crate::blackbox::{
     records_stub::{BASELINE_MINIMUM, cve_record},
     records_zip::baseline,
 };
+
+/// A component's `published` as a time.
+fn published(component: &Value) -> TestResult<Timestamp> {
+    Ok(component["published"]
+        .as_str()
+        .unwrap_or_default()
+        .parse()?)
+}
+
+/// The midnight (UTC) that starts `day`.
+fn midnight(day: &str) -> TestResult<Timestamp> {
+    Ok(format!("{day}T00:00:00Z").parse()?)
+}
 
 /// Publishes a valid CVE List baseline of `day`.
 fn publish_baseline(operator: &Operator, day: &str) -> TestResult {
@@ -98,6 +112,7 @@ fn a_missing_delta_of_yesterday_ends_the_plan() -> TestResult {
     assert_eq!(cve_list["kind"], "delta");
     assert_eq!(cve_list["base"], base.to_string());
     assert_eq!(cve_list["version"], yesterday);
+    assert_eq!(published(cve_list)?, midnight(&yesterday)?);
     assert_eq!(cve_list["files"].as_array().map(Vec::len), Some(1));
     Ok(())
 }
@@ -112,6 +127,7 @@ fn without_todays_baseline_yesterdays_is_carried() -> TestResult {
     let cve_list = component(&manifest, "cve_list")?;
     assert_eq!(cve_list["kind"], "baseline");
     assert_eq!(cve_list["version"], yesterday);
+    assert_eq!(published(cve_list)?, midnight(&yesterday)?);
     let source = operator.sources.records.baseline_url(&yesterday);
     assert_eq!(cve_list["source"], source);
     Ok(())

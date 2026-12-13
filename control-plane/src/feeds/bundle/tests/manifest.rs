@@ -52,7 +52,18 @@ fn manifest_with(change: impl Fn(&mut Value)) -> Result<Manifest, String> {
 #[test]
 fn a_manifest_that_breaks_a_rule_is_refused() {
     manifest_with(|_| {}).unwrap();
-    let refused: [Change; 31] = [
+    // The text rule's length limit is inclusive.
+    manifest_with(|m| m["components"][1]["version"] = json!("1".repeat(2048))).unwrap();
+    let refused: [Change; 36] = [
+        ("a created_at that is not a time", &|m| {
+            m["created_at"] = json!("today")
+        }),
+        ("a blank version", &|m| {
+            m["components"][1]["version"] = json!(" ")
+        }),
+        ("a version of 2049 bytes", &|m| {
+            m["components"][1]["version"] = json!("1".repeat(2049))
+        }),
         ("an unknown field", &|m| m["extra"] = json!(1)),
         ("an unknown component field", &|m| {
             m["components"][0]["extra"] = json!(1)
@@ -132,6 +143,12 @@ fn a_manifest_that_breaks_a_rule_is_refused() {
         }),
         ("a time that is not a time", &|m| {
             m["components"][2]["published"] = json!("today")
+        }),
+        ("a retrieved_at that is not a time", &|m| {
+            m["components"][2]["retrieved_at"] = json!("today")
+        }),
+        ("a version with a control character", &|m| {
+            m["components"][1]["version"] = json!("2026.12.10\x1b[2K")
         }),
         ("OSV in another mode than the scope's", &|m| {
             m["components"][4]["mode"] = json!("full")

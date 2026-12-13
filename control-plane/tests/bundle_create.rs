@@ -11,7 +11,9 @@ use crate::blackbox::{
     TestResult,
     bundle::{
         Fleet, Operator,
-        archive::{assert_layout, component, entries, manifest, only_file, zip_members},
+        archive::{
+            assert_layout, component, entries, listed_files, manifest, only_file, zip_members,
+        },
         bundle, listed,
         sources::{
             EPSS_DATE, KEV_VERSION, OUTSIDE_RECORD, SCOPE_NEWEST, SCOPE_RECORDS, UNKNOWN_ID,
@@ -61,6 +63,23 @@ fn a_fleet_bundle_holds_every_feed_with_its_manifest() -> TestResult {
     // The Grype DB, KEV, EPSS, two CVE List deltas and the OSV zip.
     assert_layout(&entries, &manifest, 6);
     let base = sources.day(2)?.to_string();
+    let yesterday = sources.day(1)?.to_string();
+    let delta = |day: &str| format!("components/cve_list/{day}_delta_CVEs_at_end_of_day.zip");
+    let paths: Vec<String> = listed_files(&manifest)
+        .into_iter()
+        .map(|(path, ..)| path)
+        .collect();
+    assert_eq!(
+        paths,
+        [
+            "components/grype_db/db.tar.zst".to_owned(),
+            "components/kev/known_exploited_vulnerabilities.json".to_owned(),
+            "components/epss/epss_scores.csv.gz".to_owned(),
+            delta(&base),
+            delta(&yesterday),
+            "components/osv/fleet.zip".to_owned(),
+        ]
+    );
     assert_eq!(
         manifest["scope"],
         json!({ "checksum": fleet.scope_checksum, "osv_mode": "fleet", "cve_list_base": base })
@@ -83,7 +102,10 @@ fn a_fleet_bundle_holds_every_feed_with_its_manifest() -> TestResult {
         published(kev)?,
         "2026-12-10T20:48:33Z".parse::<Timestamp>()?
     );
-    let catalogue: Value = serde_json::from_slice(only_file(&entries, &manifest, "kev")?)?;
+    // Each document as the source served it, byte for byte.
+    let catalogue = only_file(&entries, &manifest, "kev")?;
+    assert!(catalogue == sources.enrichment.kev_bytes(), "the KEV bytes");
+    let catalogue: Value = serde_json::from_slice(catalogue)?;
     assert_eq!(catalogue["catalogVersion"], KEV_VERSION);
     let epss = component(&manifest, "epss")?;
     // The current URL redirects to the dated file: that one is the source.
@@ -93,7 +115,9 @@ fn a_fleet_bundle_holds_every_feed_with_its_manifest() -> TestResult {
     // The `score_date` of the file's comment line.
     let scored: Timestamp = format!("{EPSS_DATE}T12:00:20Z").parse()?;
     assert_eq!(published(epss)?, scored);
-    let scores = gunzipped(only_file(&entries, &manifest, "epss")?)?;
+    let scores = only_file(&entries, &manifest, "epss")?;
+    assert!(scores == sources.enrichment.epss_bytes()?, "the EPSS bytes");
+    let scores = gunzipped(scores)?;
     assert!(scores.contains("CVE-2021-44228,0.94358"), "{scores}");
 
     // The CVE List: the deltas from the scope's base to today, in order; the newer one is empty.
@@ -122,6 +146,14 @@ fn a_fleet_bundle_holds_every_feed_with_its_manifest() -> TestResult {
         deltas,
         [vec!["deltaCves/CVE-2021-44228.json".to_owned()], vec![]]
     );
+    for day in [&base, &yesterday] {
+        let carried = entries
+            .iter()
+            .find(|entry| entry.path == delta(day))
+            .ok_or("a delta")?;
+        let served = sources.records.delta_bytes(day);
+        assert!(carried.bytes == served, "the delta bytes of {day}");
+    }
 
     // OSV: a zip of `<id>.json` in ID order, each the record as OSV served it.
     let osv = component(&manifest, "osv")?;
@@ -234,6 +266,15 @@ fn without_a_scope_the_bundle_is_complete() -> TestResult {
     assert_eq!(published(cve_list)?, midnight(&today)?);
     assert_eq!(cve_list["source"], sources.records.baseline_url(&today));
     assert_eq!(cve_list["files"][0]["checksum"], checksum);
+    let paths: Vec<String> = listed_files(&manifest)
+        .into_iter()
+        .map(|(path, ..)| path)
+        .collect();
+    let tail = [
+        format!("components/cve_list/{today}_all_CVEs_at_midnight.zip.zip"),
+        "components/osv/all.zip".to_owned(),
+    ];
+    assert_eq!(paths.get(3..), Some(tail.as_slice()));
 
     // OSV: the full mirror as served, with every record; its version is the newest `modified`.
     let osv = component(&manifest, "osv")?;

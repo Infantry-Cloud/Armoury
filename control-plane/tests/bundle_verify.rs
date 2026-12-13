@@ -97,13 +97,15 @@ fn any_changed_byte_fails_verification() -> TestResult {
             let run = fleet.verify(&changed)?;
             let what = format!("byte {at} of {} changed", entry.path);
             assert!(run.refused(), "{what}: {:?}\n{}", run.code, run.stdout);
-            // The reason names the entry; a signature failure names the manifest.
-            let named = if entry.path == SIGNATURE {
-                "manifest.json"
-            } else {
-                &entry.path
+            // The reason names the entry; the signature is checked before the manifest is read.
+            let named = match entry.path.as_str() {
+                "manifest.json" | SIGNATURE => {
+                    "manifest.json: its signature does not verify".to_owned()
+                }
+                path => format!("{path}: its size or SHA-256 is not the manifest's"),
             };
-            assert!(run.reason_holds(&[named]), "{what}:\n{}", run.stderr);
+            let reason = matches!(run.reasons().as_slice(), [reason] if reason.starts_with(&named));
+            assert!(reason, "{what}: {named}:\n{}", run.stderr);
             runs += 1;
         }
     }
@@ -162,6 +164,11 @@ fn a_signed_manifest_that_breaks_a_rule_fails() -> TestResult {
     // The control: the unchanged manifest, signed again in the same way, verifies.
     let run = resigned(manifest)?;
     assert_eq!(run.code, Some(0), "the same manifest:\n{}", run.stderr);
+    // At the cap: the same manifest with spaces after it to exactly 1 MiB also verifies.
+    let padded = manifest.to_owned() + &" ".repeat((1 << 20) - manifest.len());
+    assert_eq!(padded.len(), 1 << 20);
+    let run = resigned(&padded)?;
+    assert_eq!(run.code, Some(0), "a 1 MiB manifest:\n{}", run.stderr);
 
     // Each case: the text that changes (`created_at` stays, as the header time), and its reason.
     let cases: [(&str, &str, &str, &[&str]); 3] = [

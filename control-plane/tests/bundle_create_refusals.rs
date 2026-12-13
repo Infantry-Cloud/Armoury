@@ -54,7 +54,20 @@ fn a_failed_source_leaves_no_bundle() -> TestResult {
     full["packages"] = json!([]);
     full["vulnerability_ids"] = json!([]);
     let (full, _) = scope_file(folder, "full.json", &full)?;
+    // Yesterday's delta only (no OSV request), and the packages with a current base (no CVE List request).
+    let mut yesterday = scope(sources.day(1)?);
+    yesterday["packages"] = json!([]);
+    yesterday["vulnerability_ids"] = json!([]);
+    let (yesterday, _) = scope_file(folder, "yesterday.json", &yesterday)?;
+    let mut packages = scope(sources.today);
+    packages["vulnerability_ids"] = json!([]);
+    let (packages, _) = scope_file(folder, "packages.json", &packages)?;
+    // The scope's IDs with a current base: the only requests are the record GETs.
+    let mut records = scope(sources.today);
+    records["packages"] = json!([]);
+    let (records, _) = scope_file(folder, "records.json", &records)?;
     let today = sources.today.to_string();
+    let records_fail = |on: bool| sources.records.fail(on);
     let small = baseline(&[cve_record("CVE-2021-44228", "A record.", None)], 10)?;
     let none = |_: bool| {};
     let failures = [
@@ -121,12 +134,57 @@ fn a_failed_source_leaves_no_bundle() -> TestResult {
             before_downloads: false,
         },
         Failure {
-            what: "an OSV record has a bad modified time",
-            fault: &|on| sources.records.tamper(on.then_some(Record::BadModified)),
-            scope: Some(&good),
+            what: "yesterday's CVE List delta answers HTTP 500",
+            fault: &records_fail,
+            scope: Some(&yesterday),
+            env: &env,
+            names: &["cve_list"],
+            detail: "HTTP 500",
+            before_downloads: false,
+        },
+        Failure {
+            what: "today's CVE List baseline answers HTTP 500",
+            fault: &|on| sources.records.fail_baseline(&today, on),
+            scope: None,
+            env: &env,
+            names: &["cve_list"],
+            detail: "HTTP 500",
+            before_downloads: false,
+        },
+        Failure {
+            what: "the OSV querybatch answers HTTP 500",
+            fault: &records_fail,
+            scope: Some(&packages),
             env: &env,
             names: &["osv"],
-            detail: "modified",
+            detail: "HTTP 500",
+            before_downloads: false,
+        },
+        Failure {
+            what: "an OSV record GET answers HTTP 500",
+            fault: &records_fail,
+            scope: Some(&records),
+            env: &env,
+            names: &["osv"],
+            detail: "HTTP 500",
+            before_downloads: false,
+        },
+        Failure {
+            what: "an OSV listing has a bad modified time",
+            fault: &|on| sources.records.tamper(on.then_some(Record::BadModified)),
+            scope: Some(&packages),
+            env: &env,
+            names: &["osv"],
+            detail: "the modified \"yesterday\" of ",
+            before_downloads: false,
+        },
+        Failure {
+            what: "an OSV record has a bad modified time",
+            fault: &|on| sources.records.tamper(on.then_some(Record::BadModified)),
+            scope: Some(&ids_only),
+            env: &env,
+            names: &["osv"],
+            detail: "its modified \"yesterday\" is not a time",
             before_downloads: false,
         },
         Failure {
