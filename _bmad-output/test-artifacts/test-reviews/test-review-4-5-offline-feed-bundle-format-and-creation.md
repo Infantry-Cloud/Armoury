@@ -12,19 +12,22 @@ inputDocuments:
   - '_bmad/custom/linear-workflow.md'
   - '.agents/skills/bmad-testarch-test-review/steps-c/criteria-registry.md'
   - '.agents/skills/bmad-testarch-test-review/resources/knowledge/test-quality.md'
+  - '.agents/skills/bmad-testarch-test-review/resources/knowledge/data-factories.md'
   - '.agents/skills/bmad-testarch-test-review/resources/knowledge/test-levels-framework.md'
+  - '.agents/skills/bmad-testarch-test-review/resources/knowledge/selective-testing.md'
+  - '.agents/skills/bmad-testarch-test-review/resources/knowledge/test-healing-patterns.md'
   - '.agents/skills/bmad-testarch-test-review/resources/knowledge/timing-debugging.md'
 ---
 
 # Test Quality Review: Story 4.5 (Offline feed bundle format and creation)
 
 **Quality Score**: 79/100 (C - Acceptable; registry rows only, see "Recommendations (Should Fix)")
-**Raw Deduction Score**: 93/100
+**Raw Deduction Score**: 91/100
 **Score Cap**: 79/100
-**Score Override Rule**: Highest severity HIGH caps effective score at 79: min(raw deduction score 93, 79) = 79.
-**Review Date**: 2026-12-13 (second run; the first run gave 79/100, C, Request Changes)
-**Review Scope**: directory (the story's 17 test and test-support files at `ourokrwq`, `e96243eea069`); the second run checked the fix change `ourokrwq` (`test(story-4.5): address the TEA test review findings`) against each finding of the first run, and looked for new gaps
-**Reviewer**: TEA Agent (unattended loop run, stage `test-review`, change `snyuwnrm`)
+**Score Override Rule**: Highest severity HIGH caps effective score at 79: min(raw deduction score 91, 79) = 79.
+**Review Date**: 2026-12-13 (third run; the first and second runs each gave 79/100, C, Request Changes)
+**Review Scope**: directory (the story's 19 test and test-support files at `twyuqryt`, `9b6bcf9af812`); the third run checked the fix change `twyuqryt` (`test(story-4.5): address the second TEA test review`) against each finding of the second run, and looked for new gaps
+**Reviewer**: TEA Agent (unattended loop run, stage `test-review`, change `zwwvqvvq`)
 
 ---
 
@@ -33,10 +36,10 @@ Coverage mapping and coverage gates are out of scope here. Use `trace` for cover
 
 ## Executive Summary
 
-**Overall Assessment**: Build fixed every finding of the first run, and each fix can fail for its rule. The second run found one product defect in `bundle verify` that no test sees, and one rule of the tamper check that can break while every test stays green.
+**Overall Assessment**: Build fixed TR15 to TR21 of the second run, and each fix can fail for its rule. The product is right in every check on the dev deployment. Two findings are open at medium: no test makes the CVE List or OSV source fail, and the spec records two test changes that are not in the code.
 
 **Recommendation**: Request Changes (team verdict `test_review: 'changes-requested'`)
-**Verdict Rule**: Critical = 0 and High > 0 => Request Changes (2 High). The team rule gives the same verdict for another reason: two medium findings of the AC audit are open (TR15, TR16). The two HIGH registry rows are triaged low for the team verdict (see "Recommendations (Should Fix)").
+**Verdict Rule**: Critical = 0 and High > 0 => Request Changes (2 High). The team rule gives the same verdict for another reason: two medium findings of the AC audit are open (TR23, TR24). The two HIGH registry rows are triaged low for the team verdict (see "Recommendations (Should Fix)").
 
 **Context Basis**: pr_diff
 
@@ -44,125 +47,137 @@ Coverage mapping and coverage gates are out of scope here. Use `trace` for cover
 
 **Execution Mode**: subagent
 
-The story has 41 test functions: 27 black-box tests of the `armoury` binary with stub sources and the pinned cosign, 1 database test, and 13 unit tests. The `## AC-to-test` table names all 41, and the Story 4.4 parser test of DW-152. Each name exists in the named file, and a runner reaches each file.
+The story has 44 test functions: 28 black-box tests of the `armoury` binary with stub sources and the pinned cosign, 1 database test, and 15 unit tests. The `## AC-to-test` table names all 44, and the Story 4.4 parser test of DW-152. Each name exists in the named file, and a runner reaches each file.
 
-The fix change `ourokrwq` holds test code and one product change without a change in behaviour (`create::publish` owns the `.partial` guard, the write and the rename). No assertion of the first run was weakened or removed without an equal replacement.
+The fix change `twyuqryt` holds test code, one test-support fix (`log_path`) and one product change: `verify` refuses an entry whose path is empty or holds a byte outside visible ASCII (TR15). No assertion of the second run was weakened or removed.
 
-This session did not rely on the records of Build. It made 59 product mutations in a copy of the repository. 40 fail a test of the story, and 19 keep every test green. All 21 mutations that the first run listed against TR1 to TR11 now fail a test (21 of 21).
+This session did not rely on the records of Build. It made 50 product mutations in a copy of the repository. 27 fail a test of the story, and 23 keep every test green. Of the 21 mutations that this session aimed at the fixes of TR15 to TR21, 18 fail a test, with the one that Build did not run (a failed cosign run that prints its password). The three that stay green are edges of the TR15 rule (TR26).
 
-The dev deployment showed one product defect. `armoury bundle verify` prints the entry name of a tar header in its reason line without a check. A changed bundle can put a new line and terminal control sequences on the operator's terminal, for example the line `out/fleet.tar verifies`. The exit code stays 1.
+No product defect was found. One product observation is low: `create` prints text of a remote record in its reason line as it is (DW-162 has a progress line).
 
 ### Key Strengths
 
-- Each fix of the first run is a real assertion. The 21 mutations of TR1 to TR11 each fail the test that the fix added or changed.
-- The image pin test requires the six lines of the cosign stage by equality and in order. The stage without `set -eu`, with a failed check that does not stop the build, or with cosign run before its check fails the test (P2, N1, P3).
-- The `.partial` guard has a unit test through `create::publish`, the function that `create` calls. A guard that is set before the write fails the test (P1).
-- The signature-form test runs `create` through a cosign wrapper that writes the spaced form. It passes with the darwin form and the Linux form of cosign, and fails without the `compacted` call (S11).
-- The SIGHUP test has no fixed wait before its assertion. It asserts that the process runs after the signal, then that it exits with 0 and leaves only the bundle.
-- The strict signature check holds piece by piece. Without the hint check, the compact-form check, the media type check or the canonical base64 check, a test fails (N6 to N9).
+- Each fix of the second run is a real assertion. A `printable` that takes any UTF-8 text, a zero-block check of the first byte, a header comparison of 156 or 500 bytes, and a padding check of the first byte each fail a test (F15a, F16a to F16d).
+- The unit test of `feeds/bundle/tests/tar.rs` changes each of the 3,393 bytes that are not entry data, one at a time, and calls the product's `read_entries`. Its index arithmetic has its own assertion.
+- The golden ustar header is built from literals and the test's own checksum sum. No product code and no `tar` call builds the expected bytes.
+- The SIGHUP test has no stub delay now. The stub holds its answers until the test releases them, and the test asserts exit 0 and the bundle.
+- The password check of the refusals reads the `COSIGN_PASSWORD` that each run gave to cosign. A failed cosign run that prints its password fails the wrong-password row (F19a).
+- The repeat runs are stable: 215 of 215 for the 43 tests without a database, and 120 of 120 for the operator, tar, names and signature-form tests.
 
 ### Key Weaknesses
 
-- [H2] `control-plane/tests/blackbox/bundle/sources.rs:91`: the stubs and the binary each read the UTC date from the live clock. The new guard makes a false failure unlikely, but the date is not pinned.
-- [H1] `control-plane/tests/bundle_operator.rs:134`: a 3 s delay of the stub keeps `create` running until the SIGHUP arrives.
-- [M3] `control-plane/tests/bundle_scope.rs:70`: one test asserts five behaviours of two commands.
-- [M2] `control-plane/tests/bundle_scope.rs:177`: the test builds by hand what `Operator::ready` and `Operator::create` give.
+- [H1] `control-plane/tests/bundle_operator.rs:137`: a bare 200 ms sleep after SIGHUP, before the check that the process still runs.
+- [H2] `control-plane/tests/blackbox/bundle/sources.rs:91`: the stubs and the binary each read the UTC date from the live clock (behind the guard of TR12).
+- [M3] `control-plane/tests/bundle_scope.rs:70`: one test asserts the scope document, the `--out` file and a `bundle create` run.
+- [M3] `control-plane/tests/bundle_create_refusals.rs:38`: the table of failed sources is followed by three other subjects.
 - [L7] `control-plane/tests/bundle_signing.rs:221`: `.expect` in a test that returns `()`; its two siblings return `TestResult`.
 
 ### Advisory Observations
 
-- `control-plane/tests/bundle_create_refusals.rs:171`: the wrong-password case counts the requests of stubs that ten failed runs used before it. A failed run exits while other downloads are in flight, so a late request can land in the second count. The risk is a rare false failure under load. A new `Operator` for that case removes it.
-- `control-plane/tests/bundle_create_refusals.rs:112-116`: the fault "the baseline has fewer records than the minimum" is never turned off (also in the first run). No later case reads a baseline of today.
-- `control-plane/tests/bundle_verify.rs:106` and `:140`: the expected text `manifest.json` is also in the name of the signature entry. Use `manifest.json: `, as line 191 does (also in the first run).
-- `control-plane/src/feeds/bundle/tests/manifest.rs:143` and `tests/scope.rs:70`: the refusal tables assert `is_err()` only. The mutation runs show that each case of TR8 and TR9 is refused by its own rule today. A part of the reason in each case keeps that true.
-- `control-plane/tests/bundle_operator.rs:120-128`: the three assertions of `a_signal_during_a_download_leaves_nothing` are in the helper `stopped_clean`, which only this test calls.
-- `control-plane/tests/blackbox/bundle/sources.rs:173`: a test that starts in the last 5 minutes of a UTC day waits up to 301 s. `.config/nextest.toml` has no timeout, so the test is slow and does not fail.
-- The dev Pod's `/tmp` still holds `scope.json` and `scope.err` of the Build session (2026-12-12 19:50 UTC; a scope manifest, no secret). This session did not create them and did not remove them.
+- `control-plane/tests/bundle_create_refusals.rs:114`: the fault "the baseline has fewer records than the minimum" is never turned off, although line 25 says "on and off again" (also in the first and second runs). No later case reads a baseline of today.
+- `control-plane/tests/blackbox/bundle/mod.rs:29`: `Workspace::create` names its folder from the label and the clock only, with `create_dir_all`. The 28 labels are unique today. DW-80 has this site.
+- `control-plane/tests/blackbox/bundle/mod.rs:157-191`: `finish` holds a bare `Child`; an early error return leaves the process and its two log files. This is an error path only.
+- `control-plane/tests/bundle_verify.rs:91-108`: the changed bytes differ from run to run, because cosign makes a new key and signature each time. Put the original byte value in the failure message.
+- `control-plane/src/feeds/bundle/tests/scope.rs:91-107`: the 64 MiB cap test writes and reads about 128 MiB (2.8 s). `File::set_len` gives the over-limit file without a write.
+- `control-plane/src/feeds/bundle/tests/manifest.rs` and `tests/scope.rs`: the refusal tables assert `is_err()` only (also in the second run).
+- The workstation's temp folder holds 10,755 `armoury-*` files and folders of earlier sessions (among them 1,221 `armoury-blackbox-serve-*` logs, 899 `armoury-blackbox-bundle-*` logs and 780 `armoury-bundle-<label>-*` workspaces; the newest from 11:29 UTC, before the runs of this session). The runs of this session left none (no `armoury-*` entry is newer than 11:36 UTC, the start of its first run). By reading, not reproduced: a test process that is killed does not run `Drop`, so its workspace and its log files stay. This session did not remove the files of other sessions.
+- `control-plane/src/main.rs:116`: no test reads the line `<bundle> verifies` of a successful `verify`; every test asserts exit 0 only (G9). The spec does not require the line.
 
 ### Summary
 
-No test is disabled, focused, tautological or without an assertion, and no stub is asserted against itself. The registry found 0 CRITICAL, 2 HIGH, 2 MEDIUM and 3 LOW rows. The AC audit found 2 medium and 6 low findings. The team verdict is `changes-requested`.
+No test is disabled, focused, tautological or without an assertion, and no stub is asserted against itself. The registry found 0 CRITICAL, 2 HIGH, 2 MEDIUM and 5 LOW rows. The AC audit found 2 medium and 7 low findings. The team verdict is `changes-requested`.
 
-## First run findings: status
+## Second run findings: status
 
 Each line gives the fix and the mutation run of this session that now fails a test. The run IDs are in "Mutation runs".
 
 | Finding | Fixed | Where | Runs that now fail a test |
 | --- | --- | --- | --- |
-| TR1 image pin (medium) | yes | `bundle_signing.rs:264-286` | A9, A9b, P2, P3, N1 |
-| TR2 last zero block (medium) | yes | `bundle_verify_tar.rs:160-167` | A7 |
-| TR3 `retrieved_at` (medium) | yes | `blackbox/bundle/archive.rs:171-198` | A1 |
-| TR4 `.partial` (medium) | yes | `bundle_create_refusals.rs:204-216`; `feeds/bundle/tests/mod.rs:61-92` | A2, A3, P1 |
-| TR5 compact signature | yes | `bundle_signature_form.rs:16` | S11 |
-| TR6 `<public key>` | yes | `bundle_operator.rs:94-115` | S5, N2 |
-| TR7 fleet scope without a record | yes | `bundle_create_plans.rs:148-180` | G11, N3 |
-| TR8 unknown fields | yes | `tests/scope.rs:41-43`; `tests/manifest.rs:60-65` | A4, A5, A6 |
-| TR9 rule cases | yes | `tests/manifest.rs:66-83`; `tests/scope.rs:44-46`, `:75-100` | A8, M1, M2, X2, SC10, SC11, SC14 |
-| TR10 printed size | yes | `bundle_signing.rs:60-65` | G14 |
-| TR11 fixed 2 s wait | yes | `bundle_operator.rs:131-145` | K9 |
-| TR12 UTC day | yes, as the first run asked | `blackbox/bundle/sources.rs:84`, `:162-176` | no product mutation applies |
-| TR14 table | yes | the spec's `## AC-to-test` table | not applicable |
-| TR13 structure (optional) | not done | see "Recommendations (Should Fix)" | not applicable |
+| TR15 hostile entry name (medium, product defect) | yes | `src/feeds/bundle/verify.rs:108-113`, `:189-193`; `tests/bundle_verify_names.rs:13` | F15a, F15d |
+| TR16 header, padding and zero-block bytes (medium) | yes | `tests/bundle_verify_tar.rs:113-175`; `src/feeds/bundle/tests/tar.rs:39` | F16a, F16b, F16c, F16d |
+| TR17 `published` | yes | `tests/bundle_create.rs:76`, `:82-95`, `:105`, `:130`, `:234`, `:244` | F17a, F17c, F17d, F17e |
+| TR18 golden header | yes | `src/feeds/bundle/tests/tar.rs:22` | F18a |
+| TR19 password and scope content in the output | yes | `tests/bundle_create_refusals.rs:196-210`; `tests/bundle_create.rs:138-151` | F19a, F19b |
+| TR20 rule cases | yes | `src/feeds/bundle/tests/manifest.rs:85-105`; `tests/scope.rs:67-73` | F20a, F20b, F20c, F20d |
+| TR21 stub delay | yes | `tests/bundle_operator.rs:134-144`; `tests/blackbox/enrichment_stub.rs:159` | F21 |
+| TR22 (optional) | not done | see TR31 | not applicable |
 
-TR12: the registry worker still fires H2 for the date (see Recommendation 1). The guard is the fix that the first run named. It leaves a false failure only for a test that runs longer than 5 minutes.
+First run: TR1 to TR12 and TR14 were fixed and confirmed in the second run; TR13 (structure rows) is optional and was not done.
 
-## AC audit findings of the second run
+TR15 on the dev deployment: an entry name with control characters, a bidi override, a space, DEL or the byte 0xFF each gave exit 1, an empty stdout and the one line `armoury bundle: entry 0: its path is empty or holds a byte outside ASCII 0x21 to 0x7E`.
 
-"Proven" means a mutation run of this session: with the product change, all 40 standalone and unit tests of the story stay green.
+## AC audit findings of the third run
+
+"Proven" means a mutation run of this session: with the product change, all 43 standalone and unit tests of the story stay green.
 
 ### Medium (open)
 
-**TR15 (AC 5; matrix "Tampered: `verify` fails, exit non-zero, names the entry"). `verify` prints an entry name from a tar header without a check: a product defect.** `control-plane/src/feeds/bundle/verify.rs:108-111` reads the path of each header and puts it into every reason of that entry. `safe` (`verify.rs:242`) refuses only `/`, `.`, `..` and a backslash. `main.rs:74` prints the reason with `eprintln!`. Seen on the dev deployment: a tar file whose first entry has the name `x\nout/fleet.tar verifies\x1b[2K` gave exit 1, an empty stdout, and these bytes on stderr: `armoury bundle: manifest.json: it is missing: the first entry is x`, a new line, `out/fleet.tar verifies`, and the escape sequence `ESC [ 2 K`. A cursor-up sequence in the name can also remove the reason line from the screen. The operator who reads the terminal then sees the success text of `verify` for a changed bundle. No test gives `verify` an entry name with a control character. Smallest fix, test first: in `bundle_verify_tar.rs::an_added_removed_or_repeated_entry_fails`, add a first entry made with `entry_like(&entries[0], b"x\nfleet.tar verifies\x1b[2K", regular, ...)`; assert exit 1, an empty stdout, that stderr holds no control character other than the line ends, and that each stderr line is a JSON log line or starts with `armoury bundle: `. Then the product: in `read_entries`, refuse a path that holds a control character before any reason uses it, and name the entry by its index.
+**TR23 (AC 2; matrix "Source fails: no bundle, exit non-zero with the source and reason"; Always "a 404 on yesterday's delta ends the list" and "Any source, validation or signing failure leaves no bundle").** No test makes the CVE List or the OSV source answer an HTTP error, and one row does not prove what its name says. `RecordsStub::fail` is never called from a bundle test; the only HTTP 500 row is KEV and EPSS. The row "an OSV record has a bad modified time" (`bundle_create_refusals.rs:123-131`) uses a scope with packages and IDs, and the fault changes every OSV answer, so the run is refused for the record of a scope ID when the listing error is lost. Proven, each run alone:
 
-**TR16 (AC 5; matrix "one byte changed in any entry"; architecture item 2, "no byte of the file is free ... exactly two zero blocks end the file").** The tamper cases change entry data, the mode, time and name fields of a header (each with a new header checksum), the first padding byte and the last byte of the file. No case changes another header field, a later padding byte or the first zero block. Proven, each run alone:
+- `sources/records.rs:51` `Err(_) if day == yesterday => break,`: every test green (W1). An HTTP 500 or a timeout on yesterday's delta then ends the list, and `create` writes a bundle with exit 0.
+- `sources/records.rs:108` `Err(_) if day == today => {}`: every test green (W1b). Any failure of today's baseline then falls back to yesterday's baseline.
+- `sources/records.rs:175-177` `fleet::listed(...).await.unwrap_or_default()`: every test green (W2). A failed OSV querybatch then gives a fleet bundle without the records of the packages, with exit 0.
 
-- `verify.rs:149` compares only the name, mode, size, time and type fields of a header: every test green (R1b2). The owner fields, the checksum and bytes 157 to 511 of each header are then free. `[..156]` in place of the whole block also stays green (R1b).
-- `verify.rs:92` `if block[0] == 0 {`: every test green (R1a). 511 bytes of the first zero block are then free.
-- `verify.rs:175` checks only the first padding byte: every test green (R1c).
+The product is right today (by reading: each error goes through `map_err(fail)?`). Smallest fix, three rows in the table of `a_failed_source_leaves_no_bundle`:
 
-The product is right today: on the dev deployment, one changed byte in the owner field, the magic, the user name and the last byte of a header, in the last padding byte, and in bytes 0 and 1 of the first zero block each gave exit 1 with one reason line. This is the class of TR2. Smallest fix: four cases in the table of `a_changed_header_padding_or_end_fails`: a byte of the owner field (`kev.header_at + 108`), a byte after the type flag (`kev.header_at + 265`), the last padding byte of `padded`, and byte 1 of the first zero block (`bytes.len() - 2 * BLOCK + 1`). Assert the refusal, and for the first three the entry path. A stronger form at the unit level: make a small tar with `write_tar`, change each byte that is not entry data in turn, and assert that `read_entries` refuses each one.
+1. A fleet scope with base `day(1)`, `packages: []` and `vulnerability_ids: []` (the only request to the records stub is yesterday's delta), the fault `sources.records.fail(on)`, names `["cve_list"]`, detail `500`.
+2. A fleet scope with base `today`, the fixture's packages and `vulnerability_ids: []` (the only request is the querybatch), the fault `sources.records.fail(on)`, names `["osv"]`, detail `500`.
+3. The row "an OSV record has a bad modified time" as two rows: the scope of row 2 with a detail that only the listing gives, and the `ids_only` scope with the detail of the record.
+
+W1b needs a fault for one path of the stub (HTTP 500 for today's baseline only); do it only if the stub change is small.
+
+**TR24 (the record of the Build review of the second test review fixes; architecture item 2 "byte for byte").** The Review Triage Log says "patch" for two rows that are not in the code. Row 5: "mode `000644 \0` with its checksum made right in `tests/tar.rs` (tar reads 0o644); refused". Row 10: "the count from `files`". The Change Log says "the re-encoded mode case of `tests/tar.rs` targets it". `control-plane/src/feeds/bundle/tests/tar.rs` has 75 lines and two tests; no case writes a header again in another form, and line 74 is `assert_eq!(checked, tar.len() - 700 - 3 - BLOCK)`. None of the 13 recorded versions of the change `twyuqryt` (`jj evolog`) holds either patch. The other six patches of that review are in the code. Proven: a header reader that accepts any form of the mode field with a right checksum keeps every test green (P5, `verify.rs:152`). The product is right (it compares the raw bytes). Fix: add the case to `a_change_to_any_byte_that_is_not_entry_data_is_refused` (the mode field of one header as `000644 \0`, the checksum made right, `read_entries` refuses), take the count from `files`, and correct the two rows and the Change Log line.
 
 ### Low (open; fix them with the medium items where the change is small)
 
-**TR17 (architecture item 3, "Each component has ... `published`").** Only the KEV value and the empty fleet zip are compared. Proven green: EPSS `published` is the Unix epoch (`sources/mod.rs:157`, Q1a); the Grype DB the same (`sources/mod.rs:111`, Q1b); full OSV is `created_at` (`sources/records.rs:277`, Q1c); a CVE List delta is the midnight of its base (`sources/records.rs:69`, Q1d). AC 2 does not name the field, so the finding is low. Fix: in `a_fleet_bundle_holds_every_feed_with_its_manifest`, assert `published` of the Grype DB (`DB_BUILT`), EPSS (the EPSS date), the CVE List (today's midnight) and OSV (`SCOPE_NEWEST`); in `without_a_scope_the_bundle_is_complete`, the baseline and the OSV mirror.
+**TR25 (Always "runs `cosign verify-blob`, then checks the manifest rules"; architecture item 7).** No test holds the order. Proven: `Manifest::parse` before `verify_blob` keeps every test green (G8, `verify.rs:64`). `bundle_verify.rs:101-106` and `:140` accept any reason that holds `manifest.json`, and a rule failure starts in the same way. With that order, text of a manifest that nobody signed reaches the terminal: serde prints the name of an unknown field as it is (`manifest.rs:72`). Fix: in `any_changed_byte_fails_verification`, require `manifest.json: its signature does not verify` for the manifest and signature entries; in `bundle_verify_names.rs`, one case with a first entry whose data is `{"x\u001b[2K":1}` and the original signature, with the same stderr assertions.
 
-**TR18 (architecture item 2, "the ustar header that `bundle create` writes (mode 0644 ...)").** `create` and `verify` share `create::header`, so both change together. Proven green: mode `0o640` (`create.rs:227`, Q2a) and a GNU header (`create.rs:224`, Q2b). Format version 1 can then change with no failing test, and a later build refuses the bundles of this one. Fix: one unit test that compares `create::header("manifest.json", 3, <a fixed time>)` with 512 golden bytes; or assert ustar, mode 0644 and owner 0 for each entry in `assert_layout`.
+**TR26 (architecture item 2 "a byte outside visible ASCII (0x21 to 0x7E)").** The two names of `bundle_verify_names.rs:19-22` hold a new line with the escape, or bytes above 0x7F. Proven green: a `printable` that also takes a space (F15b), one that also takes DEL (F15c), and one that takes every ASCII byte but the new line (F15e). With F15e an escape sequence or a carriage return alone reaches the terminal. Fix: four more names: `b"x\x1b[1A\x1b[2K"`, `b"x\rfleet.tar verifies"`, `b"fleet.tar verifies"` and `b"x\x7f"`.
 
-**TR19 (Never: "no password, key material or scope content in argv or logs").** Two parts. (a) `bundle_create_refusals.rs:198` looks for `operator.keys.password` in the output of each failed run. In the wrong-password row the process has another password, so the assertion cannot fail for that row, the only row where cosign fails. Proven green: a failed cosign run that prints its password (`signing/mod.rs:132`, R2). On the dev deployment a wrong password gave exit 1 and the password was not in the output. Fix: also assert that the output does not hold the `COSIGN_PASSWORD` value of `failure.env`. (b) No test reads the stderr of a successful `create` for scope content. Proven green: a log line with the scope's IDs (`sources/records.rs:178`, Q4). Fix: in `a_fleet_bundle_holds_every_feed_with_its_manifest`, assert that `fleet.run.stderr` holds none of the scope's IDs and package names.
+**TR27 (architecture items 3, 4 and 8).** Proven green:
 
-**TR20 (manifest and scope rules without a failing case; the class of TR9).** Proven green: `source` is not checked as text (`manifest.rs:125`, Q5a); a component with no file (`manifest.rs:136`, Q5b); a full-mode scope with IDs only (`scope.rs:185`, Q5c); a date in another form such as `20261212` (`manifest.rs:225`, Q5d). Fix: one unit case for each in the two `refused` tables.
+- "Each file holds the source's own bytes": a KEV entry with one more byte (W3, `sources/mod.rs:137`) and a delta entry with one more byte (W3b, `sources/records.rs:66`). Only the Grype DB, the baseline and one OSV record are compared with the source. Fix: compare the KEV and EPSS entries and the first delta with the bytes that the stubs serve.
+- The file names of format version 1: `db.tar` (W6, `sources/mod.rs:96`) and `epss.csv.gz` (W6b, `:160`). Fix: assert the listed paths by equality in the fleet and complete bundle tests.
+- `published` of a list or baseline that ends at yesterday: today's midnight (W8, `sources/records.rs:69`; W8b, `:136`). Fix: one assertion in `a_missing_delta_of_yesterday_ends_the_plan` and one in `without_todays_baseline_yesterdays_is_carried`.
+- Reader rules without a case: `retrieved_at` as a time (W4, `manifest.rs:128`) and `version` as text (W5, `:126`). Fix: one unit case for each. W5 also shows that `create.rs:123` is the only check of the KEV version that `create` prints.
 
-**TR21 (registry H1, triaged low).** `bundle_operator.rs:134` gives the stub a 3 s delay (`BRIEF`), and only that delay keeps `create` running until the SIGHUP. The test cannot pass falsely: line 137 asserts that the process runs after the signal. It fails falsely when the test thread stalls for more than 3 s between the first request and the signal. 60 of 60 repeat runs passed. Fix: a hold on the enrichment stub that the test releases after the signal (`hold()` and `release()` beside `delay`, `blackbox/enrichment_stub.rs:153`).
+**TR28 (architecture item 5, scope rules).** Proven green: a purl entry with a `version` (W9, `scope.rs:126`), a purl with a control character (W10, `:129`), and a name, ecosystem or version with a control character (W10b, `:138`). Fix: three unit cases in `a_scope_that_breaks_a_rule_is_refused`. By reading, not run (the database test): no test runs a `bundle scope` that fails (W7, `scope.rs:104`); on the dev deployment `bundle scope --out missing/scope.json` gave exit 1, an empty stdout and one reason line.
 
-**TR22 (three rules that only an added or changed line outside the tests' reach breaks).** Proven green: 64 OSV requests at a time in place of 8 (`enrichment/osv/fleet.rs:15`, Q3; Boundaries "8 at a time"); a second download after the checksum check in the cosign stage (`Dockerfile:93`, R4); another program name than `cosign` on `PATH` (`main.rs:94`, R5; every test sets `ARMOURY_TEST_COSIGN`). Fix or accept: compare the whole `RUN` block of the cosign stage by equality; one `verify` run with `PATH` set to the folder of cosign and no `ARMOURY_TEST_COSIGN`. DW-158 (a bundle command in the built image) also settles R5.
+**TR29 (signing and limits).** Proven green: `Material` without `deny_unknown_fields`, so `sign_blob` drops a `tlogEntries` field in place of a refusal (M3, `signing/mod.rs:150`); cosign's `HOME` and `TMPDIR` as the scratch folder and not the run folder (M4, `:114`); a manifest cap of 64 KiB (M6, `verify.rs:158`). Fix: `compacted` with the `tlogEntries` text is an error; the cosign wrapper of `bundle_signing.rs` writes `$HOME` and the test asserts an `armoury-signing-` folder; a signed manifest of exactly 1 MiB verifies.
 
-**Registry structure rows (optional, as TR13 of the first run):** M3 and M2 in `bundle_scope.rs`, L7 in `bundle_signing.rs:221`, L6 in `bundle_create.rs:61` and `signing/tests.rs:58`.
+**TR30 (registry H1, triaged low).** `bundle_operator.rs:137` sleeps 200 ms after the SIGHUP, then asserts that the process still runs. It cannot fail falsely (the stub holds the answers) and it cannot pass falsely (the exit code 0 and the bundle are asserted after). The check at line 140 alone proves nothing on a slow machine. Fix: remove the sleep and the check, or name the wait.
+
+**TR31 (optional; no change needed).** Registry rows: H2 `blackbox/bundle/sources.rs:91` (DW-163), M3 `bundle_scope.rs:70` and `bundle_create_refusals.rs:38`, L7 `bundle_signing.rs:221`, L6 `feeds/bundle/tests/tar.rs:25`, `signing/tests.rs:58`, `bundle_create.rs:84` and `bundle_operator.rs:137`. TR22 of the second run is unchanged.
+
+### Product observation (low; DW-162)
+
+By reading, not run: `create` puts text of a remote archive into its reason line as it is. `sources/records.rs:262` prints the ID of an `all.zip` record (`"{} is listed twice"`), and the OSV parser prints a zip member name. An ID with a new line or an escape sequence then reaches the operator's terminal and breaks "a one-line reason". The sources are HTTPS publishers and the exit code stays 1. The sanitiser at the print site in `main.rs` that DW-162 names settles it.
 
 ## Quality Criteria Assessment
 
 | Criterion | Status | Violations | Notes |
 | --- | --- | --- | --- |
 | Disabled or focused tests (C1, C2) | PASS | 0 | no `#[ignore]`; each file is declared to a runner |
-| Explicit assertions (C3, C4, C6, H10) | PASS | 0 | the assertions inside the `publish` closure reach the test through the join error |
+| Explicit assertions (C3, C4, C6, H10) | PASS | 0 | the `is_err()` tables assert accept against refuse, each with a control |
 | Stub asserted against itself (C5) | PASS | 0 | each stub or wrapper is read after a run of the real binary |
-| Hard waits (H1) | FAIL | 1 | `bundle_operator.rs:134`; the 20 ms sleeps are polls with a deadline |
-| Wall-clock fixture (H2) | FAIL | 1 | `blackbox/bundle/sources.rs:91`, behind the new guard |
+| Hard waits (H1) | FAIL | 1 | `bundle_operator.rs:137`; the 20 ms sleeps are polls with a deadline |
+| Wall-clock fixture (H2) | FAIL | 1 | `blackbox/bundle/sources.rs:91`, behind the guard |
 | Conditional assertions (H3) | PASS | 0 | `bundle_create_refusals.rs:176` and `bundle_verify.rs:101` read a column of the case table |
 | Shared state (H4) | PASS | 0 | each test has its own workspace, key pair, stubs on port 0 and a cleared child environment |
 | File size (H5) | PASS | 0 | largest file 296 lines (`blackbox/bundle/mod.rs`) |
 | Network-first (M1) | PASS (n/a) | 0 | no file navigates |
-| Repeated payload (M2) | WARN | 1 | `bundle_scope.rs:177` |
-| Test checks unrelated things (M3) | WARN | 1 | `bundle_scope.rs:70` |
+| Repeated payload (M2) | PASS | 0 | no shape is built three times in one file |
+| Test checks unrelated things (M3) | WARN | 2 | `bundle_scope.rs:70`, `bundle_create_refusals.rs:38` |
 | No grouping (M4) | PASS | 0 | each file is a Rust module, so a failure prints with its module path |
 | Unawaited async (M6) | PASS | 0 | two async tests; each future is awaited |
-| Unexplained values (L6) | WARN | 2 | `bundle_create.rs:61`, `signing/tests.rs:58` |
+| Unexplained values (L6) | WARN | 4 | `tests/tar.rs:25`, `signing/tests.rs:58`, `bundle_create.rs:84`, `bundle_operator.rs:137` |
 | Assertion style (L7) | WARN | 1 | Convention: assertionStyle (8 of 8 sampled); `bundle_signing.rs:221` |
-| BDD naming (L5) | PASS | 0 | Convention: bddNaming (8 of 8 sampled); all 41 names state behaviour |
+| BDD naming (L5) | PASS | 0 | Convention: bddNaming (8 of 8 sampled); all 44 names state behaviour |
 | Priority markers (L2), test IDs (L3) | PASS (n/a) | 0 | the repository uses no such convention (0 of 8 sampled) |
 | Playwright Utils (M9, L9), Pact.js Utils (M10) | n/a | 0 | the flag is on, the packages are not installed: run `framework` if the utilities are wanted |
 | Mobile and Pact rows (C7, H6-H9, M8, L4, L8) | PASS (n/a) | 0 | no Maestro flow, no Pact file |
 
-Convention baseline: 85 Rust test files outside the review set in `control-plane/tests/`, the closest 40 scanned, 8 read (`agent_connection_states.rs`, `agent_long_poll_refusals.rs`, `agent_reconnects.rs`, `agent_transports.rs`, `enrichment_catch_up.rs`, `enrichment_record_issues.rs`, `evidence_coverage.rs`, `evidence_owner_guards.rs`).
+Convention baseline: 85 Rust test files outside the review set in `control-plane/tests/`, the closest 40 scanned, 8 read (`agent_connection_states.rs`, `agent_long_poll_refusals.rs`, `agent_reconnects.rs`, `agent_transports.rs`, `enrichment_catch_up.rs`, `enrichment_record_issues.rs`, `evidence_coverage.rs`, `evidence_owner_guards.rs`). priorityMarkers 0 of 8, testIds 0 of 8, networkFirst 0 of 8, playwrightUtils 0 of 8, bddNaming 8 of 8, dataFactories 8 of 8, fixtures 8 of 8, assertionStyle 8 of 8.
 
 ## Quality Score Breakdown
 
@@ -171,7 +186,7 @@ Starting Score:          100
 Critical Violations:     -0 × 10 = -0
 High Violations:         -2 × 5 = -10
 Medium Violations:       -2 × 2 = -4
-Low Violations:          -3 × 1 = -3
+Low Violations:          -5 × 1 = -5
 
 Bonus Points:
   Excellent BDD:         +5
@@ -183,155 +198,146 @@ Bonus Points:
                          --------
 Total Bonus:             +10
 
-Raw Deduction Score:     93/100
+Raw Deduction Score:     91/100
 Score Cap:               79
 Effective Score:         79/100
 Grade:                   C
 ```
 
-Dimension scores of the workers (information only): determinism 80, isolation 100, maintainability 84, performance 100.
+Dimension scores of the workers (information only): determinism 80, isolation 100, maintainability 80, performance 100.
 
 ## Critical Issues (Must Fix)
 
-No registry CRITICAL row fired. For the team verdict, Build fixes TR15 (a test, then the product) and TR16 (test cases).
+No registry CRITICAL row fired. For the team verdict, Build fixes TR23 (test rows) and TR24 (a test case and the record).
 
 ## Recommendations (Should Fix)
 
-The registry rows of this run, each at its registry severity. For the team verdict the two HIGH rows are triaged low, as in the first run: neither lets a broken rule pass. That triage is an unattended decision, and Daniel can reverse it. It changes no count and no score.
+The registry rows of this run, each at its registry severity. For the team verdict the two HIGH rows are triaged low, as in the first and second runs: neither lets a broken rule pass. That triage is an unattended decision, and Daniel can reverse it. It changes no count and no score.
 
-### 1. [H2] The UTC date from the live clock on both sides
+### 1. [H1] A fixed wait before a check that the process still runs
 
-`control-plane/tests/blackbox/bundle/sources.rs:91`: `today: Offset::UTC.to_datetime(Timestamp::now()).date()`; the binary reads its own date (`control-plane/src/feeds/bundle/create.rs:62`, `:98`). `clear_of_day_change` (`sources.rs:162-176`) waits past a UTC midnight closer than 5 minutes. A false failure is left only for a test that runs longer than 5 minutes; the slowest test of the story runs about 8 s. A fixed date needs a test-only date setting in the product (as the `ARMOURY_TEST_*` settings), which is a product decision: DW-163 has it. Reference: `timing-debugging.md` Example 4. Team triage: low.
+`control-plane/tests/bundle_operator.rs:137`: `std::thread::sleep(Duration::from_millis(200));`, then `try_wait` and the assertion at line 140. The test's result does not depend on the wait: the stub holds KEV and EPSS until line 139, and lines 143-144 assert exit 0 and the bundle. Fix: remove the sleep and the check at line 140, or name the wait. Reference: `test-quality.md` (no hard waits). Team triage: low (TR30).
 
-### 2. [H1] A stub delay orders the SIGHUP before the end of the run
+### 2. [H2] The UTC date from the live clock on both sides
 
-`control-plane/tests/bundle_operator.rs:134`: `downloading(&operator, true, BRIEF)` with `BRIEF` = 3 s (line 21). Fix: a hold on the enrichment stub that the test releases after the signal. Reference: `test-quality.md` (no hard waits). Team triage: low (TR21).
+`control-plane/tests/blackbox/bundle/sources.rs:91`: `today: Offset::UTC.to_datetime(Timestamp::now()).date()`; the binary reads its own date (`control-plane/src/feeds/bundle/create.rs:62`, `:98`). `clear_of_day_change` (`sources.rs:165-176`) waits past a UTC midnight closer than 5 minutes. A fixed date needs a test-only date setting in the product, which is a product decision: DW-163 has it. Reference: `timing-debugging.md` Example 4. Team triage: low.
 
-### 3. [M3] One test that asserts five behaviours
+### 3. [M3] One test that asserts three subjects of two commands
 
-`control-plane/tests/bundle_scope.rs:70`: the `bundle scope` document for three instance states, the stderr log, the `--out` file, then the OSV requests and the manifest of a `bundle create` run. Fix: move lines 174-205 into a second `#[sqlx::test]`. Reference: `test-quality.md` (one concern, counted by subject).
+`control-plane/tests/bundle_scope.rs:70`: the `bundle scope` document for three instance states, the `--out` file, then the OSV requests and the manifest of a `bundle create` run. Fix: move the `create` leg into a second test. Reference: `test-quality.md` (one concern, counted by subject).
 
-### 4. [M2] Setup by hand where a helper exists
+### 4. [M3] A failure table with three more subjects
 
-`control-plane/tests/bundle_scope.rs:177` (with lines 77-78 and 175-186): the workspace, the sources, the key pair, the output folder and the `create` arguments are the values of `Operator::ready` and `Operator::create` (`blackbox/bundle/mod.rs:206`, `:223`). Fix: use them.
+`control-plane/tests/bundle_create_refusals.rs:38`: after the table of 11 failures, the test also holds the password check, the folder at `<out>.partial` and the second `create` to one `--out`. Fix: move the last two into their own tests.
 
 ### 5. [L7] One test in another assertion style
 
 `control-plane/tests/bundle_signing.rs:221`: `.expect(...)` in a test that returns `()`. Convention: assertionStyle (8 of 8 sampled). Fix: return `TestResult` and use `.ok_or(...)?`.
 
-### 6. [L6] Two bare values
+### 6. [L6] Four bare values
 
-`control-plane/tests/bundle_create.rs:61` (the KEV release time, a copy of `blackbox/bundle/sources.rs:95`) and `control-plane/src/signing/tests.rs:58` (`91`, the DER length of a P-256 public key). Fix: a named constant or a one-line comment for each.
+`control-plane/src/feeds/bundle/tests/tar.rs:25` (the ustar field offsets and the octal time), `control-plane/src/signing/tests.rs:58` (`91`, the DER length of a P-256 public key), `control-plane/tests/bundle_create.rs:84` (the KEV release time, a copy of `blackbox/bundle/sources.rs:95`) and `control-plane/tests/bundle_operator.rs:137` (200 ms). Fix: a named constant or a one-line comment for each.
 
 ## Mutation runs
 
-Run in a copy of the repository outside the synced folder (`/tmp/armoury-mut45b`, with a clone of the build folder; removed after the runs), so the dev deployment never saw a mutated file. Each run changed one product file, ran the 40 tests of the story that need no database (27 black-box, 13 unit) and restored the file from the workstation tree. A last `diff -rq` of `control-plane/src`, `control-plane/tests` and the Dockerfile showed no difference.
+Run in a copy of the repository outside the synced folder (`/tmp/armoury-mut45c`, with a clone of the build folder; removed after the runs), so the dev deployment never saw a mutated file. Each run changed one product file, ran the 43 tests of the story that need no database (28 black-box, 15 unit) and restored the file from the workstation tree. Each mutation changed its file (checked with `diff`) and compiled. A last `diff -rq` of `control-plane/src` and `control-plane/tests` showed no difference.
 
-Baseline of the copy: 40 of 40 (17 s of test time).
+Baseline of the copy: 43 of 43 (17 s of test time).
 
 Paths are under `control-plane/src/`. "fb" is `feeds/bundle`.
 
 | ID | Mutation | Result |
 | --- | --- | --- |
-| A1 | `fb/sources/mod.rs:79` `retrieved_at` is the published time | fails 9 tests through `assert_layout` |
-| A2 | `fb/create.rs:193` the `.partial` guard is inverted | fails `a_failed_tar_write_leaves_neither_the_bundle_nor_its_partial_file` |
-| A3 | `fb/create.rs:172` the tar goes to the final name | fails `a_failed_source_leaves_no_bundle` and the unit test of A2 |
-| A4 | `fb/scope.rs:49` an unknown field in a `package` object | fails `a_scope_that_breaks_a_rule_is_refused` |
-| A5 | `fb/manifest.rs:61` an unknown field in a file entry | fails `a_manifest_that_breaks_a_rule_is_refused` |
-| A6 | `fb/manifest.rs:33` an unknown field in the manifest scope | fails `a_manifest_that_breaks_a_rule_is_refused` |
-| A7 | `fb/verify.rs:199` any bytes in the last block | fails `a_changed_header_padding_or_end_fails` |
-| A8 | `fb/manifest.rs:152` `osv` may list more than one file | fails `a_manifest_that_breaks_a_rule_is_refused` |
-| A9 | `Dockerfile:91` the cosign binary is checked against its own sum | fails `the_image_and_the_gate_pin_the_same_cosign` |
-| A9b | `Dockerfile:94` no `cosign version` | fails `the_image_and_the_gate_pin_the_same_cosign` |
-| G11 | `fb/sources/records.rs:207` fleet OSV without a record gets the Unix epoch | fails `a_fleet_scope_without_a_record_carries_an_empty_zip` |
-| G14 | `fb/create.rs:235` the report prints `0 bytes` | fails `the_manifest_is_signed_and_the_printed_command_verifies` |
-| K9 | `fb/create.rs:262` a SIGHUP handler | fails `a_hangup_that_the_caller_ignores_does_not_stop_create` |
-| M1 | `fb/manifest.rs:104` a path may be listed two times | fails `a_manifest_that_breaks_a_rule_is_refused` |
-| M2 | `fb/manifest.rs:90` the scope checksum format is not read | fails `a_manifest_that_breaks_a_rule_is_refused` |
-| S5 | `fb/create.rs:241` the printed command names the signing key | fails `relative_key_paths_sign_and_the_printed_command_verifies` |
-| S11 | `signing/mod.rs:70` the signature file stays as cosign wrote it | fails `a_spaced_signature_from_cosign_is_written_compact` |
-| SC10 | `fb/scope.rs:179` no cap on packages | fails `a_scope_lists_at_most_250000_packages_and_ids` |
-| SC11 | `fb/create.rs:153` no size cap on the scope file | fails `a_scope_file_is_at_most_64_mib` |
-| SC14 | `fb/scope.rs:176` `created_at` of a scope is not read as a time | fails `a_scope_that_breaks_a_rule_is_refused` |
-| X2 | `fb/manifest.rs:88` `created_by` is not checked | fails `a_manifest_that_breaks_a_rule_is_refused` |
-| P1 | `fb/create.rs:175` `kept` is set before the write | fails the unit test of A2 |
-| P2 | `Dockerfile:84` the cosign stage without `set -eu` | fails `the_image_and_the_gate_pin_the_same_cosign` |
-| P3 | `Dockerfile:91-94` cosign runs before its checksum check | fails `the_image_and_the_gate_pin_the_same_cosign` |
-| N1 | `Dockerfile:92` `sha256sum -c ... \|\| true` | fails `the_image_and_the_gate_pin_the_same_cosign` |
-| N2 | `fb/create.rs:240` any extension of the key becomes `.pub` | fails `relative_key_paths_sign_and_the_printed_command_verifies` |
-| N3 | `fb/sources/records.rs:208` fleet OSV without a record: `published` is the epoch | fails `a_fleet_scope_without_a_record_carries_an_empty_zip` |
-| N5 | `fb/verify.rs:147` each header may carry its own time | fails `a_changed_header_padding_or_end_fails` |
-| N6 | `signing/mod.rs:189` no hint check | fails `any_changed_byte_fails_verification` and `a_byte_that_cosign_does_not_check_is_refused` |
-| N7 | `signing/mod.rs:185` no compact-form check in `verify` | fails `a_byte_that_cosign_does_not_check_is_refused` and `a_spaced_signature_is_written_back_compact` |
-| N8 | `signing/mod.rs:210` no media type check | fails 3 tests |
-| N9 | `signing/mod.rs:224` no canonical base64 check | fails `a_byte_that_cosign_does_not_check_is_refused` |
-| N10 | `fb/manifest.rs:183` a delta need not be from the scope's base | fails `a_manifest_that_breaks_a_rule_is_refused` |
-| N11 | `fb/manifest.rs:185` a bundle without a scope need not be complete | fails `a_manifest_that_breaks_a_rule_is_refused` |
-| N12 | `fb/manifest.rs:142` a delta version before its base | fails `a_manifest_that_breaks_a_rule_is_refused` |
-| N13 | `fb/manifest.rs:164` a file outside its component folder | fails `a_manifest_that_breaks_a_rule_is_refused` |
-| N14 | `fb/manifest.rs:167` a file checksum format is not read | fails `a_manifest_that_breaks_a_rule_is_refused` |
-| N15 | `fb/sources/records.rs:180` an unsafe listed OSV ID is fetched | fails `a_failed_source_leaves_no_bundle` |
-| N16 | `fb/sources/records.rs:260` `all.zip` may list a record two times | fails `a_failed_source_leaves_no_bundle` |
-| N19 | `fb/sources/mod.rs:78` `published` is the retrieval time | fails `a_fleet_bundle_holds_every_feed_with_its_manifest` (the KEV value) |
-| Q1a | `fb/sources/mod.rs:157` EPSS `published` is the Unix epoch | **40 of 40 pass** (TR17) |
-| Q1b | `fb/sources/mod.rs:111` Grype DB `published` is the Unix epoch | **40 of 40 pass** (TR17) |
-| Q1c | `fb/sources/records.rs:277` full OSV `published` is `created_at` | **40 of 40 pass** (TR17) |
-| Q1d | `fb/sources/records.rs:69` CVE List delta `published` is the midnight of the base | **40 of 40 pass** (TR17) |
-| Q2a | `fb/create.rs:227` the header mode is 0640 | **40 of 40 pass** (TR18) |
-| Q2b | `fb/create.rs:224` a GNU header | **40 of 40 pass** (TR18) |
-| Q3 | `enrichment/osv/fleet.rs:15` 64 OSV requests at a time | **40 of 40 pass** (TR22) |
-| Q4 | `fb/sources/records.rs:178` a log line with the scope's IDs | **40 of 40 pass** (TR19) |
-| Q5a | `fb/manifest.rs:125` `source` is not checked as text | **40 of 40 pass** (TR20) |
-| Q5b | `fb/manifest.rs:136` a component with no file | **40 of 40 pass** (TR20) |
-| Q5c | `fb/scope.rs:185` a full-mode scope with IDs only | **40 of 40 pass** (TR20) |
-| Q5d | `fb/manifest.rs:225` a date in another form | **40 of 40 pass** (TR20) |
-| R1a | `fb/verify.rs:92` the first zero block is `block[0] == 0` | **40 of 40 pass** (TR16) |
-| R1b | `fb/verify.rs:149` only bytes 0 to 155 of a header are compared | **40 of 40 pass** (TR16) |
-| R1b2 | `fb/verify.rs:149` only the name, mode, size, time and type fields are compared | **40 of 40 pass** (TR16) |
-| R1c | `fb/verify.rs:175` only the first padding byte is checked | **40 of 40 pass** (TR16) |
-| R2 | `signing/mod.rs:132` a failed cosign run prints its password | **40 of 40 pass** (TR19) |
-| R4 | `Dockerfile:93` a second download after the checksum check | **40 of 40 pass** (TR22) |
-| R5 | `main.rs:94` the program name `cosign3` | **40 of 40 pass** (TR22) |
+| F15a | `fb/verify.rs:191` `printable` takes any UTF-8 path | fails `a_hostile_entry_name_never_reaches_the_terminal`, `a_changed_header_padding_or_end_fails` |
+| F15b | `fb/verify.rs:191` also a space | **43 of 43 pass** (TR26) |
+| F15c | `fb/verify.rs:191` also DEL (0x7F) | **43 of 43 pass** (TR26) |
+| F15d | `fb/verify.rs:191` every byte that is not an ASCII control character | fails `a_hostile_entry_name_never_reaches_the_terminal` |
+| F15e | `fb/verify.rs:191` every ASCII byte but the new line | **43 of 43 pass** (TR26) |
+| F16a | `fb/verify.rs:92` the first zero block is `block[0] == 0` | fails the unit test of `tests/tar.rs` and `a_changed_header_padding_or_end_fails` |
+| F16b | `fb/verify.rs:152` only bytes 0 to 155 of a header are compared | fails the same two tests |
+| F16c | `fb/verify.rs:178` only the first padding byte is checked | fails the same two tests |
+| F16d | `fb/verify.rs:152` only bytes 0 to 499 of a header are compared | fails the unit test of `tests/tar.rs` |
+| F17a | `fb/sources/mod.rs:157` EPSS `published` is the Unix epoch | fails `a_fleet_bundle_holds_every_feed_with_its_manifest` |
+| F17c | `fb/sources/records.rs:277` full OSV `published` is `created_at` | fails `without_a_scope_the_bundle_is_complete` |
+| F17d | `fb/sources/records.rs:69` a delta's `published` is the midnight of the base | fails `a_fleet_bundle_holds_every_feed_with_its_manifest` |
+| F17e | `fb/sources/records.rs:136` a baseline's `published` is yesterday's midnight | fails `without_a_scope_the_bundle_is_complete` |
+| F18a | `fb/create.rs:227` the header mode is 0640 | fails `a_bundle_header_is_the_one_ustar_header` |
+| F19a | `signing/mod.rs:132` a failed cosign run prints its password | fails `a_failed_source_leaves_no_bundle` |
+| F19b | `fb/sources/records.rs:180` a log line with the scope's IDs | fails `a_fleet_bundle_holds_every_feed_with_its_manifest` |
+| F20a | `fb/manifest.rs:125` `source` is not checked as text | fails `a_manifest_that_breaks_a_rule_is_refused` |
+| F20b | `fb/manifest.rs:136` a component with no file | fails `a_manifest_that_breaks_a_rule_is_refused` |
+| F20c | `fb/scope.rs:185` a full-mode scope with IDs only | fails `a_scope_that_breaks_a_rule_is_refused` |
+| F20d | `fb/manifest.rs:225` a date in another form | fails `a_manifest_that_breaks_a_rule_is_refused`, `a_scope_that_breaks_a_rule_is_refused` |
+| F21 | `fb/create.rs:264` a SIGHUP handler | fails `a_hangup_that_the_caller_ignores_does_not_stop_create` |
+| G2 | `fb/verify.rs:231` an entry that the manifest does not list is accepted | fails `an_added_removed_or_repeated_entry_fails` |
+| G3 | `fb/verify.rs:241` no check of the entry order | fails `a_reordered_oversized_or_crowded_bundle_fails` |
+| G5 | `fb/verify.rs:66` no check of the header time against `created_at` | fails `a_changed_header_padding_or_end_fails` |
+| G8 | `fb/verify.rs:64` the manifest rules before the signature | **43 of 43 pass** (TR25) |
+| G9 | `main.rs:116` no line on a successful `verify` | **43 of 43 pass** (advisory) |
+| G16 | `fb/create.rs:158` the scope checksum of the manifest is the hash of nothing | fails `a_fleet_bundle_holds_every_feed_with_its_manifest` |
+| G18 | `fb/create.rs:66` the default name without the time | fails `without_a_scope_the_bundle_is_complete` |
+| G20 | `fb/sources/records.rs:179` the listed OSV IDs are not fetched | fails 3 tests |
+| G22 | `fb/sources/records.rs:51` an older missing delta also ends the list | fails `a_failed_source_leaves_no_bundle` |
+| G27 | `fb/create.rs:77` the staging folder in the temp folder | fails the two signal tests |
+| W1 | `fb/sources/records.rs:51` any error on yesterday's delta ends the list | **43 of 43 pass** (TR23) |
+| W1b | `fb/sources/records.rs:108` any error on today's baseline falls back to yesterday's | **43 of 43 pass** (TR23) |
+| W2 | `fb/sources/records.rs:175` a failed OSV querybatch gives an empty list | **43 of 43 pass** (TR23) |
+| W3 | `fb/sources/mod.rs:137` the KEV entry has one more byte than the source | **43 of 43 pass** (TR27) |
+| W3b | `fb/sources/records.rs:66` a delta entry has one more byte than the source | **43 of 43 pass** (TR27) |
+| W4 | `fb/manifest.rs:128` `retrieved_at` is not read as a time | **43 of 43 pass** (TR27) |
+| W5 | `fb/manifest.rs:126` `version` is not checked as text | **43 of 43 pass** (TR27) |
+| W6 | `fb/sources/mod.rs:96` the Grype DB file is `db.tar` | **43 of 43 pass** (TR27) |
+| W6b | `fb/sources/mod.rs:160` the EPSS file is `epss.csv.gz` | **43 of 43 pass** (TR27) |
+| W8 | `fb/sources/records.rs:69` a delta's `published` is today's midnight | **43 of 43 pass** (TR27) |
+| W8b | `fb/sources/records.rs:136` a baseline's `published` is today's midnight | **43 of 43 pass** (TR27) |
+| W9 | `fb/scope.rs:126` a purl entry may have a `version` | **43 of 43 pass** (TR28) |
+| W10 | `fb/scope.rs:129` a purl is not checked as plain text | **43 of 43 pass** (TR28) |
+| W10b | `fb/scope.rs:138` a name, ecosystem or version is only not empty | **43 of 43 pass** (TR28) |
+| M3 | `signing/mod.rs:150` `Material` takes an unknown field | **43 of 43 pass** (TR29) |
+| M4 | `signing/mod.rs:114` cosign's `HOME` is the scratch folder | **43 of 43 pass** (TR29) |
+| M6 | `fb/verify.rs:158` a manifest cap of 64 KiB | **43 of 43 pass** (TR29) |
+| M6b | `fb/verify.rs:21` at most 64 entries | fails `a_reordered_oversized_or_crowded_bundle_fails` |
+| P5 | `fb/verify.rs:152` a header with the mode field in another form and a right checksum is accepted | **43 of 43 pass** (TR24) |
 
-Totals: 59 mutations; 40 fail a test; 19 keep every test green. The 19 are the mutations that the two AC auditors named; each was confirmed by its run before it became a finding.
+Totals: 50 mutations; 27 fail a test; 23 keep every test green. The two AC auditors named 20 of the 23 by reading; G8, G9, F15b and F15c were also on this session's own list, and F15e, W3b and P5 are this session's alone. Each was confirmed by its run before it became a finding. Not run: W7 (a failed `bundle scope --out`; the database test) and a cosign call without `--tlog-upload=false` (it can write to the public transparency log; `bundle_signing.rs:165` asserts the flag).
 
-Repeat runs: the 40 tests passed 200 of 200 with `--stress-count 5`. The three `bundle_operator` tests and `bundle_signature_form` passed 60 of 60 with `--stress-count 15`.
+Repeat runs: the 43 tests passed 215 of 215 with `--stress-count 5`. The `bundle_operator`, `bundle_verify_tar`, `bundle_verify_names` and `bundle_signature_form` tests passed 120 of 120 with `--stress-count 15`.
 
 ## Best Practices Found
 
-### 1. The guard, the write and the rename in one function that the test calls
+### 1. Every byte that is not data, at the unit level
 
-`control-plane/src/feeds/bundle/tests/mod.rs:61-92` calls `create::publish`, the function that `build` calls, with a write that fails after it began. The test then holds the real guard and not a copy of it. Its control shows that a write that completes becomes the bundle.
+`control-plane/src/feeds/bundle/tests/tar.rs:39-75` writes a small tar with the product's `write_tar`, changes each byte outside the entry data in turn and requires the product's `read_entries` to refuse each one. It asserts the count of the changed bytes, so a wrong index range fails the test.
 
-### 2. A wrapper that works with each form of the tool
+### 2. A stub that holds its answers
 
-`control-plane/tests/bundle_signature_form.rs:33`: `sed 's/, */, /g'` gives the spaced form from the compact form and from the spaced form. The test then passes with the darwin and the Linux build of cosign, and it keeps the spaced file to show that the wrapper ran.
+`control-plane/tests/blackbox/enrichment_stub.rs:159` (`hold`) and `control-plane/tests/bundle_operator.rs:134-139`: the signal comes while the stub holds its answers, so no delay sets the order of the steps.
 
-### 3. Whole lines in order for a build recipe
+### 3. The secret that each run gave
 
-`control-plane/tests/bundle_signing.rs:271-286` requires each line of the cosign stage by equality and in order. A `contains` check passed on the same text in another stage in the first run.
+`control-plane/tests/bundle_create_refusals.rs:196-210` reads the `COSIGN_PASSWORD` of each row's own environment, asserts that it is not empty, and looks for it in the output.
 
 ## Test File Analysis
 
 ### Reviewed Files
 
-`control-plane/tests/`: `bundle_create.rs` (244 lines, 4 tests), `bundle_create_plans.rs` (180, 6), `bundle_create_preconditions.rs` (166, 3), `bundle_create_refusals.rs` (232, 1), `bundle_operator.rs` (234, 3), `bundle_scope.rs` (207, 1), `bundle_signature_form.rs` (67, 1), `bundle_signing.rs` (292, 3), `bundle_verify.rs` (195, 3), `bundle_verify_tar.rs` (246, 3); helpers `blackbox/bundle/mod.rs` (296), `sources.rs` (176), `archive.rs` (263). `control-plane/src/`: `feeds/bundle/tests/mod.rs` (92, 2 tests), `tests/manifest.rs` (165, 2), `tests/scope.rs` (119, 4), `signing/tests.rs` (85, 5).
+`control-plane/tests/`: `bundle_create.rs` (293 lines, 4 tests), `bundle_create_plans.rs` (180, 6), `bundle_create_preconditions.rs` (166, 3), `bundle_create_refusals.rs` (241, 1), `bundle_operator.rs` (235, 3), `bundle_scope.rs` (207, 1), `bundle_signature_form.rs` (67, 1), `bundle_signing.rs` (292, 3), `bundle_verify.rs` (195, 3), `bundle_verify_names.rs` (55, 1), `bundle_verify_tar.rs` (284, 3); helpers `blackbox/bundle/mod.rs` (296), `sources.rs` (176), `archive.rs` (263). `control-plane/src/`: `feeds/bundle/tests/mod.rs` (93, 2 tests), `tests/manifest.rs` (187, 2), `tests/scope.rs` (126, 4), `tests/tar.rs` (75, 2), `signing/tests.rs` (85, 5).
 
-Read as context, not scored: the product files of the story, `control-plane/Dockerfile`, and `enrichment/osv/tests.rs::a_severity_without_a_type_is_dropped_and_the_record_kept`.
+Read as context, not scored: the product files of the story, `control-plane/Dockerfile`, the changed lines of `control-plane/tests/blackbox/mod.rs` (`log_path`) and `blackbox/enrichment_stub.rs` (`hold`), and `enrichment/osv/tests.rs::a_severity_without_a_type_is_dropped_and_the_record_kept`.
 
 ### Assertions Analysis
 
-Std `assert!` and `assert_eq!` with a message, `TestResult` and `?` in the black-box files; `.unwrap()` in the four unit files, each uniform. No assertion is conditional or unreachable. Loops run over fixed tables, and a count guards each loop that could be empty.
+Std `assert!` and `assert_eq!` with a message, `TestResult` and `?` in the black-box files; `.unwrap()` in the five unit files, each uniform. No assertion is conditional or unreachable. Loops run over fixed tables, and a count guards each loop that could be empty.
 
 ### Test levels
 
-The black-box level is right for the commands, the tar bytes and cosign. The unit level holds the manifest and scope rules, the `.partial` guard and the strict signature check. TR16 (the stronger form), TR18 and TR20 belong at the unit level.
+The black-box level is right for the commands, the tar bytes and cosign. The unit level holds the manifest and scope rules, the `.partial` guard, the tar bytes and the strict signature check. The fixes of TR24, TR27 (reader rules) and TR28 belong at the unit level.
 
 ## Context and Integration
 
 ### What the Context Said
 
-The spec's five ACs, the Always and Never lists, the I/O matrix, the `## AC-to-test` table and the first run's findings TR1 to TR14; architecture "Offline feed bundles", items 1 to 8. Each table row is true: all 41 tests of the story and the DW-152 parser test are named, each exists as a `fn` in the named file, and `tests/standalone.rs:5-13`, `tests/database.rs:23`, `feeds/bundle/mod.rs:127` and `signing/mod.rs:251` declare their files. Row 1 is a manual check of the architecture document.
+The spec's five ACs, the Always and Never lists, the I/O matrix, the `## AC-to-test` table and the findings TR1 to TR22; architecture "Offline feed bundles", items 1 to 8. Each table row is true: all 44 tests of the story and the DW-152 parser test are named, each exists as a `fn` in the named file, and `tests/standalone.rs:5-14`, `tests/database.rs:23`, `feeds/bundle/mod.rs:127`, `feeds/bundle/tests/mod.rs:4-6` and `signing/mod.rs:251` declare their files. Row 1 is a manual check of the architecture document. The Review Triage Log is not true for two rows (TR24).
 
 ### Related Artifacts
 
@@ -344,49 +350,51 @@ None. `control-plane/tests/standalone.rs` and `database.rs` hold no test.
 
 ### Test runs of this session
 
-All on the tree of `ourokrwq` (`e96243eea069`), in the copy; the review change `snyuwnrm` holds documents only.
+All on the tree of `twyuqryt` (`9b6bcf9af812`), in the copy; the review change `zwwvqvvq` holds documents only.
 
-- The 40 standalone and unit tests of the story: 40 of 40 (`cargo nextest run -p armoury --locked --no-fail-fast -E 'test(/^bundle_/) | test(/feeds::bundle::tests|signing::tests/)'`), then 200 of 200 with `--stress-count 5` (0 failed).
-- `bundle_operator` and `bundle_signature_form`: 60 of 60 with `--stress-count 15` (0 failed).
-- The 59 mutation runs above.
-- Not run here: `bundle_scope` (the database test; its file did not change, and Build's `check:test-db` run of record on this tree is 226 of 226), the full `mise run check` (Build's run of record on this tree: all steps passed, `test-rust` 395 of 395), `mise run check:codeql` and `mise run e2e` (close stage).
+- The 43 standalone and unit tests of the story: 43 of 43 (`cargo nextest run -p armoury --locked --no-fail-fast -E 'test(/^bundle_/) | test(/feeds::bundle::tests|signing::tests/)'`), then 215 of 215 with `--stress-count 5` (0 failed).
+- `bundle_operator`, `bundle_verify_tar`, `bundle_verify_names` and `bundle_signature_form`: 120 of 120 with `--stress-count 15` (0 failed).
+- The 50 mutation runs above.
+- Not run here: `bundle_scope` (the database test; its file did not change, and Build's `check:test-db` run on this change gave 225 of 226, with `bundle_scope` passed and the DW-129 timing test red), the full `mise run check` (Build's run of record on this tree: all steps passed, `test-rust` 398 of 398), `mise run check:codeql` and `mise run e2e` (close stage).
 
 ### Dev environment
 
-`localhost:8080/readyz` answered 200. The control-plane Pod holds the workstation's files: equal SHA-256 sums for `feeds/bundle/create.rs`, `verify.rs`, `manifest.rs`, `scope.rs`, `sources/records.rs` and `signing/mod.rs`; `armoury` started at 02:42:03 UTC, after the last product edit (02:41:06 UTC).
+`localhost:8080/readyz` answered 200 before and after the checks. The control-plane Pod holds the workstation's files: equal SHA-256 sums for `feeds/bundle/verify.rs`, `create.rs`, `manifest.rs`, `scope.rs`, `sources/records.rs` and `signing/mod.rs`. Its `armoury` binary was built at 11:30:23 UTC, after the last product edit (11:30:06 UTC). The image has `/usr/local/bin/cosign` with the pinned `amd64` SHA-256, and no `ARMOURY_TEST_COSIGN` was set.
 
 In the Pod (x86_64, `ARMOURY_OSV_MODE=fleet`, not air-gapped):
 
-- `armoury bundle scope --out`: exit 0, nothing on stderr; the seven fields; `fleet`, base `2026-12-13`, 2,110 packages, 812 IDs; no `?` and no `#`.
-- The Pod's image has no cosign, so `cosign-linux-amd64` 3.1.6 went into the Pod's `/tmp` and matched the pinned SHA-256. With a folder at `out/fleet.tar.partial`, `create --scope` against the real sources gave exit 1 after 43 s with `armoury bundle: out/fleet.tar: writing the bundle failed: Is a directory (os error 21)`, and `out/` held only that folder (TR4). Without the folder: exit 0 in 43 s, `Created out/fleet.tar (227452928 bytes)`, the size of the file (TR10); one WARN line on stderr for the test-only cosign path. The printed `armoury bundle verify --key keys/operator.pub out/fleet.tar` printed `out/fleet.tar verifies`, exit 0.
-- One changed byte, each with its exit code: the last byte of the file (exit 1, `exactly two zero blocks must end it`; TR2); bytes 0 and 1 of the first zero block; the owner field, the magic, the user name and the last byte of the KEV header; the last padding byte of the OSV zip; a data byte of the Grype DB; a manifest byte; a signature byte. Each gave exit 1 and one reason line. Another public key gave exit 1. The unchanged bundle then verified again.
-- A tar file with the entry name `x\nout/fleet.tar verifies\x1b[2K`: exit 1, an empty stdout, and the name on stderr with its new line and its escape sequence (TR15).
-- A wrong `COSIGN_PASSWORD`: exit 1, one `sign: ` reason line, the password not in the output, and no new file in `out/`.
-- The probe files of this session were removed.
-- After these checks (09:22 to 09:28 UTC, `/readyz` 200 before and after), `okteto up` ended by itself at 09:38:40 UTC with `k8s unauthorized error` on its Deployment watch. At the end of this session `/readyz` does not answer. Build starts `mise run dev` again before it writes code.
+- `armoury bundle scope --out`: exit 0, nothing on stderr; the seven fields; `fleet`, base `2026-12-13`, 2,110 packages, 812 IDs; no `?`, no `#`, no database password and no master key in the file. To a folder that is not there: exit 1, an empty stdout and one reason line.
+- `create --scope` against the real sources: exit 0 in 46 s, `Created out/fleet.tar (227446784 bytes)`, the size of the file, nothing on stderr, the password not in the output. The printed `armoury bundle verify --key keys/operator.pub out/fleet.tar` printed `out/fleet.tar verifies`, exit 0.
+- 20 changed bundles each gave exit 1, an empty stdout and exactly one reason line: six first entry names (control characters, a bidi override, a space, DEL, the byte 0xFF, and the visible name `x`); the owner byte, a user-name byte, the last byte and a checksum byte of the KEV header; the last padding byte of the OSV zip; bytes 0 and 1 of the first zero block; byte 0 and the last byte of the last zero block; one data byte each of the Grype DB, the manifest and the signature; one zero block cut; three zero blocks. Another public key gave the same. The unchanged bundle then verified again.
+- A wrong `COSIGN_PASSWORD`: exit 1, an empty stdout, one `sign: ` reason line, the password not in the output, and no new file in `out/`.
+- No `armoury-bundle-verify-` or `armoury-signing-` folder stayed in the Pod's `/tmp`. The probe folder of this session was removed.
 
 ## Knowledge Base References
 
-`criteria-registry.md`, `test-quality.md`, `test-levels-framework.md`, `timing-debugging.md`.
+`criteria-registry.md`, `test-quality.md`, `data-factories.md`, `test-levels-framework.md`, `selective-testing.md`, `test-healing-patterns.md`, `timing-debugging.md`.
 
 ## Next Steps
 
 ### Immediate Actions (Before Merge)
 
-1. Build fixes TR15: the test first, then the check in `read_entries`.
-2. Build adds the cases of TR16.
-3. Build fixes TR17 to TR21 where the change is small. A product change is allowed only where a new test shows a defect; then fix the code, never the expectation.
-4. Run `mise run check` (and `mise run check:test-db` if a helper of `bundle_scope` changes), then run the test review again.
+1. Build adds the rows of TR23.
+2. Build adds the case of TR24 and corrects the two rows of the Review Triage Log and the Change Log line.
+3. Build fixes TR25 to TR30 where the change is small. A product change is allowed only where a new test shows a defect; then fix the code, never the expectation.
+4. Run `mise run check`, then run the test review again.
 
 ### Optional
 
-1. TR22 and the registry structure rows.
-2. The advisory observations.
+1. TR31 and the advisory observations.
+2. The sanitiser of DW-162 (Story 4.6).
+
+### For Daniel
+
+Each run of this review makes new mutations, and each run finds some that no test sees. Of the 23 of this run, three break a rule that the I/O matrix names (TR23). The other 20 break a rule of the architecture text or the Boundaries, and they are low. A fourth run checks the fixes with the same rule for medium: a rule that an AC or the I/O matrix names. You can also accept the low items in the ledger and close the loop.
 
 ## Decision
 
 **Recommendation**: Request Changes (team verdict `test_review: 'changes-requested'`: two medium findings are open).
 
-The fixes of the first run are complete, and each one holds its rule against a mutation. Two items are open at medium. TR15 is a product defect in the command that tells the operator whether a bundle is unchanged: the entry name of a changed bundle reaches the terminal as it is. TR16 is the rest of the "no byte is free" rule: three header regions, the later padding bytes and the first zero block have no case, and a comparison of header fields in place of the whole block keeps every test green.
+The fixes of the second run are complete, and each one holds its rule against a mutation. The product is right in every check of this session. Two items are open at medium. TR23: `create` can lose a failure of the CVE List or of the OSV listing and still write a bundle with exit 0, and every test stays green. TR24: the spec says that two test changes were made, and they are not in the code; one of them is the only case for a header in another form.
 
-Model note: the four registry workers and the two AC auditors ran on `anthropic/claude-fable-5-2`, the model that the team policy names. No launch failed. This session read the product and test files, ran the mutations, the repeat runs and the dev checks, and confirmed each auditor claim by a run before it became a finding. TR15 comes from this session's own check on the dev deployment.
+Model note: the four registry workers and the two AC auditors ran on `anthropic/claude-fable-5-2`, the model that the team policy names. No launch failed. This session read the product and test files, ran the mutations, the repeat runs and the dev checks, and confirmed each auditor claim by a run before it became a finding.
