@@ -133,28 +133,17 @@ async fn build(
         .sign_blob(&request.key, &password, &manifest_file, &signature)
         .await
         .map_err(Error::Sign)?;
-    let mut partial = Partial {
-        path: PathBuf::from(format!("{}.partial", out.display())),
-        kept: false,
-    };
     let paths: Vec<String> = manifest.files().map(|file| file.path.clone()).collect();
-    let (root, into, mtime) = (
-        staging.path().to_path_buf(),
-        partial.path.clone(),
-        created_at.as_second(),
-    );
-    let size = tokio::task::spawn_blocking(move || write_tar(&into, &root, &paths, mtime))
+    let (root, mtime) = (staging.path().to_path_buf(), created_at.as_second());
+    let size = publish(&out, move |into| write_tar(into, &root, &paths, mtime))
         .await
-        .map_err(|error| at_out(error.to_string()))?
-        .map_err(|error| at_out(format!("writing the bundle failed: {error}")))?;
-    std::fs::rename(&partial.path, &out).map_err(|error| at_out(error.to_string()))?;
-    partial.kept = true;
+        .map_err(at_out)?;
     drop(staging);
     Ok(report(&manifest, &out, size, &request.key))
 }
 
 /// The scope manifest at `path`, strictly read, and what the bundle manifest records of it.
-fn read_scope(path: &Path) -> Result<(Scope, ScopeUsed), Error> {
+pub(super) fn read_scope(path: &Path) -> Result<(Scope, ScopeUsed), Error> {
     let refuse = |reason: String| Error::Scope(path.display().to_string(), reason);
     let file = std::fs::File::open(path).map_err(|error| refuse(error.to_string()))?;
     let mut bytes = Vec::new();
@@ -173,7 +162,27 @@ fn read_scope(path: &Path) -> Result<(Scope, ScopeUsed), Error> {
     Ok((scope, used))
 }
 
-/// The `.partial` file, removed on drop unless it became the bundle: a failed write leaves nothing.
+/// Writes the bundle to `<out>.partial` with `write`, then renames it to `out`; gives its size, or
+/// the reason. A failed write, or a dropped future on a signal, leaves neither file.
+pub(super) async fn publish<W>(out: &Path, write: W) -> Result<u64, String>
+where
+    W: FnOnce(&Path) -> std::io::Result<u64> + Send + 'static,
+{
+    let mut partial = Partial {
+        path: PathBuf::from(format!("{}.partial", out.display())),
+        kept: false,
+    };
+    let into = partial.path.clone();
+    let size = tokio::task::spawn_blocking(move || write(&into))
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| format!("writing the bundle failed: {error}"))?;
+    std::fs::rename(&partial.path, out).map_err(|error| error.to_string())?;
+    partial.kept = true;
+    Ok(size)
+}
+
+/// The `.partial` file, removed on drop unless it became the bundle.
 struct Partial {
     path: PathBuf,
     kept: bool,
@@ -188,7 +197,12 @@ impl Drop for Partial {
 }
 
 /// An uncompressed POSIX tar of the manifest, its signature and `paths`, in that order; gives its size.
-fn write_tar(into: &Path, root: &Path, paths: &[String], mtime: i64) -> std::io::Result<u64> {
+pub(super) fn write_tar(
+    into: &Path,
+    root: &Path,
+    paths: &[String],
+    mtime: i64,
+) -> std::io::Result<u64> {
     let mut builder = tar::Builder::new(BufWriter::new(std::fs::File::create(into)?));
     for path in [MANIFEST, SIGNATURE]
         .into_iter()

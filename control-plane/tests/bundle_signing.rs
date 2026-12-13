@@ -57,7 +57,12 @@ fn the_manifest_is_signed_and_the_printed_command_verifies() -> TestResult {
 
     // stdout: the bundle, each component with its version, then the command that verifies it with
     // the public key beside the signing key.
-    assert!(stdout.contains(&bundle_path), "{stdout}");
+    let size = std::fs::metadata(&fleet.bundle)?.len();
+    let first = stdout.lines().next().unwrap_or_default();
+    assert!(
+        first.contains(&bundle_path) && first.contains(&format!("({size} bytes)")),
+        "{stdout}"
+    );
     let today = operator.sources.today.to_string();
     for (name, version) in [
         ("grype_db", DB_VERSION),
@@ -256,14 +261,28 @@ fn the_image_and_the_gate_pin_the_same_cosign() {
         .skip(1)
         .take_while(|line| !line.starts_with("FROM "))
         .collect();
+    assert!(
+        stage.iter().any(|line| line.contains(
+            "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-${TARGETARCH}"
+        )),
+        "the cosign stage downloads the binary of its architecture: {stage:?}"
+    );
+    // Whole lines, in this order: with `set -eu` a failed check stops the build before cosign runs.
+    let mut after = 0;
     for needed in [
-        "https://github.com/sigstore/cosign/releases/download/v${COSIGN_VERSION}/cosign-linux-${TARGETARCH}",
-        "sha256sum -c /tmp/cosign.sha256",
+        r"RUN set -eu; \",
+        r#"amd64) sum="$COSIGN_SHA256_AMD64" ;; \"#,
+        r#"arm64) sum="$COSIGN_SHA256_ARM64" ;; \"#,
+        r#"echo "$sum  /usr/local/bin/cosign" >/tmp/cosign.sha256; \"#,
+        r"sha256sum -c /tmp/cosign.sha256; \",
+        "/usr/local/bin/cosign version",
     ] {
+        let at = stage.iter().position(|line| line.trim() == needed);
         assert!(
-            stage.iter().any(|line| line.contains(needed)),
-            "the cosign stage downloads and checks the binary of its architecture ({needed}): {stage:?}"
+            at.is_some_and(|at| at >= after),
+            "the cosign stage has the line {needed:?} after the one before: {stage:?}"
         );
+        after = at.unwrap_or_default();
     }
     // The dev image and the final image both carry it.
     let copies = dockerfile

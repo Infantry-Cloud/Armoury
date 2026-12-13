@@ -1,6 +1,6 @@
 //! Story 4.5 `armoury bundle create` plans (no database; stubs of the five sources, the pinned
-//! cosign): the CVE List catch-up branches, a scope without a base and a full-mode scope
-//! (architecture item 4).
+//! cosign): the CVE List catch-up branches, a scope without a base, a full-mode scope and a fleet
+//! scope that matches no OSV record (architecture item 4).
 
 use serde_json::{Value, json};
 
@@ -8,8 +8,8 @@ use crate::blackbox::{
     TestResult,
     bundle::{
         Operator, Run,
-        archive::{assert_layout, component, entries, manifest},
-        sources::{scope, scope_file},
+        archive::{assert_layout, component, entries, manifest, only_file, zip_members},
+        sources::{UNKNOWN_ID, scope, scope_file},
     },
     records_stub::{BASELINE_MINIMUM, cve_record},
     records_zip::baseline,
@@ -142,5 +142,39 @@ fn a_full_mode_scope_carries_the_mirror_and_the_deltas() -> TestResult {
         .filter(|request| request.contains("/v1/"))
         .collect();
     assert!(api.is_empty(), "no OSV API request: {api:?}");
+    Ok(())
+}
+
+#[test]
+fn a_fleet_scope_without_a_record_carries_an_empty_zip() -> TestResult {
+    let operator = Operator::ready("norecord")?;
+    let mut unknown = scope(operator.sources.day(2)?);
+    unknown["packages"] = json!([]);
+    unknown["vulnerability_ids"] = json!([UNKNOWN_ID]);
+    // The Grype DB, KEV, EPSS, two CVE List deltas and the OSV zip.
+    let manifest = created(&operator, Some(&unknown), 6)?;
+    let osv = component(&manifest, "osv")?;
+    assert_eq!(osv["mode"], "fleet");
+    // No record matched, so the version is the bundle's own time.
+    assert_eq!(osv["version"], manifest["created_at"], "{osv}");
+    assert_eq!(osv["published"], manifest["created_at"], "{osv}");
+    let bundle = operator.out.join("fleet.tar");
+    let run = operator.verify(&operator.keys.public, &bundle)?;
+    assert_eq!(run.code, Some(0), "an empty zip verifies: {}", run.stderr);
+    let entries = entries(&std::fs::read(&bundle)?)?;
+    let members = zip_members(only_file(&entries, &manifest, "osv")?)?;
+    assert!(members.is_empty(), "{} members", members.len());
+    let records = &operator.sources.records;
+    assert!(
+        records.queries().is_empty(),
+        "no querybatch: {:?}",
+        records.queries()
+    );
+    let asked = format!("GET /osv/v1/vulns/{UNKNOWN_ID}");
+    assert!(
+        records.requests().contains(&asked),
+        "{:?}",
+        records.requests()
+    );
     Ok(())
 }

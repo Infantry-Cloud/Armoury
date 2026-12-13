@@ -168,7 +168,10 @@ pub fn assert_layout(entries: &[Entry], manifest: &Value, files: usize) {
             .as_str()
             .and_then(|text| text.parse::<Timestamp>().ok())
     };
-    assert!(time(&manifest["created_at"]).is_some(), "{manifest}");
+    let created_at = time(&manifest["created_at"]);
+    assert!(created_at.is_some(), "{manifest}");
+    // `assert_layout` runs after `create` has exited; a manifest time is rounded to the second.
+    let latest = Timestamp::now() + jiff::SignedDuration::from_secs(1);
     let created_by = manifest["created_by"].as_str().unwrap_or_default();
     assert!(
         created_by.contains(env!("CARGO_PKG_VERSION")),
@@ -185,9 +188,13 @@ pub fn assert_layout(entries: &[Entry], manifest: &Value, files: usize) {
     assert_eq!(names, COMPONENTS);
     for component in &components {
         let name = component["name"].as_str().unwrap_or_default();
+        assert!(time(&component["published"]).is_some(), "{component}");
+        // Retrieved during this run: after the manifest's start, not before.
+        let retrieved_at = time(&component["retrieved_at"]);
         assert!(
-            time(&component["published"]).is_some() && time(&component["retrieved_at"]).is_some(),
-            "{component}"
+            retrieved_at
+                .is_some_and(|at| created_at.is_some_and(|start| start <= at) && at <= latest),
+            "{name}: retrieved_at within the run, from {created_at:?} to {latest}: {component}"
         );
         let within = format!("components/{name}/");
         let all_within = component["files"].as_array().is_some_and(|files| {

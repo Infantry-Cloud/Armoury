@@ -1,6 +1,6 @@
 //! Story 4.5 `armoury bundle create` failures after it started (no database; stubs of the five
-//! sources, the pinned cosign): a failed source or signature leaves nothing behind, and an existing
-//! `--out` is kept; `bundle_create_preconditions` has the refusals before any download.
+//! sources, the pinned cosign): a failed source, signature or tar write leaves nothing behind, and an
+//! existing `--out` is kept; `bundle_create_preconditions` has the refusals before any download.
 
 use std::path::Path;
 
@@ -200,6 +200,20 @@ fn a_failed_source_leaves_no_bundle() -> TestResult {
             failure.what
         );
     }
+
+    // A folder in the way of `<out>.partial`: the tar is not written, and only that folder stays.
+    let partial = operator.out.join("fleet.tar.partial");
+    std::fs::create_dir(&partial)?;
+    let (bundle, run) = operator.create(Some(&good), &env)?;
+    assert!(run.refused(), "{:?}\n{}", run.code, run.stderr);
+    let writing = format!("{}: writing the bundle failed", bundle.display());
+    assert!(
+        matches!(run.reasons().as_slice(), [reason] if reason.starts_with(&writing)),
+        "{writing}:\n{}",
+        run.stderr
+    );
+    assert_eq!(listed(&operator.out)?, ["fleet.tar.partial"]);
+    std::fs::remove_dir(&partial)?;
 
     // The control: with no fault, the same command writes the bundle and only the bundle.
     let (bundle, run) = operator.create(Some(&good), &env)?;

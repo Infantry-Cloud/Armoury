@@ -7,6 +7,7 @@ mod bundle_create_plans;
 mod bundle_create_preconditions;
 mod bundle_create_refusals;
 mod bundle_operator;
+mod bundle_signature_form;
 mod bundle_signing;
 mod bundle_verify;
 mod bundle_verify_tar;

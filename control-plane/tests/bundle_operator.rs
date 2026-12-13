@@ -3,7 +3,7 @@
 
 use std::{
     io::Read,
-    process::{Child, Command, Stdio},
+    process::{Child, Command, ExitStatus, Stdio},
     time::{Duration, Instant},
 };
 
@@ -17,6 +17,8 @@ use crate::blackbox::{
 
 /// How long a stub answer waits: far longer than the test runs.
 const SLOW: Duration = Duration::from_secs(120);
+/// A wait that a SIGHUP sent at the first request falls into, and that the run then finishes.
+const BRIEF: Duration = Duration::from_secs(3);
 const WAIT: Duration = Duration::from_secs(60);
 
 /// A running `bundle create`, killed and reaped when dropped: no early return leaves it behind.
@@ -88,6 +90,29 @@ fn relative_key_paths_sign_and_the_printed_command_verifies() -> TestResult {
     let args: Vec<&str> = printed.split(' ').skip(2).collect();
     let run = bundle(keys, &args, &cosign_only(&cosign()?))?;
     assert_eq!(run.code, Some(0), "{}", run.stderr);
+
+    // A key not named `*.key`: the command names no public key file, and never the signing key.
+    std::fs::copy(&operator.keys.private, keys.join("signing.pem"))?;
+    let other = operator.out.join("other.tar").display().to_string();
+    let args = [
+        "create",
+        "--key",
+        "signing.pem",
+        "--scope",
+        &scope,
+        "--out",
+        &other,
+    ];
+    let run = bundle(keys, &args, &operator.env()?)?;
+    assert_eq!(run.code, Some(0), "{}", run.stderr);
+    let printed = run
+        .stdout
+        .lines()
+        .map(str::trim)
+        .rfind(|line| !line.is_empty());
+    let expected = format!("armoury bundle verify --key <public key> {other}");
+    assert_eq!(printed, Some(expected.as_str()), "{}", run.stdout);
+    assert!(!run.stdout.contains("signing.pem"), "{}", run.stdout);
     Ok(())
 }
 
@@ -96,7 +121,7 @@ fn a_signal_during_a_download_leaves_nothing() -> TestResult {
     // SIGTERM and Ctrl-C.
     for signal in ["-TERM", "-INT"] {
         let operator = Operator::ready("interrupted")?;
-        let mut running = downloading(&operator, false)?;
+        let mut running = downloading(&operator, false, SLOW)?;
         stopped_clean(&operator, &mut running, signal)?;
     }
     Ok(())
@@ -106,22 +131,24 @@ fn a_signal_during_a_download_leaves_nothing() -> TestResult {
 fn a_hangup_that_the_caller_ignores_does_not_stop_create() -> TestResult {
     // `nohup armoury bundle create`: a handler for SIGHUP would end a long run at a dropped session.
     let operator = Operator::ready("nohup")?;
-    let mut running = downloading(&operator, true)?;
+    let mut running = downloading(&operator, true, BRIEF)?;
     signalled(&running, "-HUP")?;
-    std::thread::sleep(Duration::from_secs(2));
-    assert!(running.0.try_wait()?.is_none(), "it runs on after SIGHUP");
     assert!(
-        !listed(&operator.out)?.is_empty(),
-        "its staging folder stays"
+        running.0.try_wait()?.is_none(),
+        "SIGHUP came during the run"
     );
-    stopped_clean(&operator, &mut running, "-TERM")
+    let status = exited(&mut running, "-HUP")?;
+    let stderr = running.stderr()?;
+    assert_eq!(status.code(), Some(0), "it runs on after SIGHUP: {stderr}");
+    assert_eq!(listed(&operator.out)?, ["fleet.tar"], "{stderr}");
+    Ok(())
 }
 
-/// `bundle create` while a source answers slowly, as `nohup` starts it when `ignore_hangup`.
-fn downloading(operator: &Operator, ignore_hangup: bool) -> TestResult<Running> {
+/// `bundle create` while KEV and EPSS answer after `delay`, as `nohup` starts it when `ignore_hangup`.
+fn downloading(operator: &Operator, ignore_hangup: bool, delay: Duration) -> TestResult<Running> {
     let sources = &operator.sources;
     let (scope, _) = scope_file(&operator.work.path, "scope.json", &scope(sources.day(2)?))?;
-    sources.enrichment.delay(Some(SLOW));
+    sources.enrichment.delay(Some(delay));
     let mut command = if ignore_hangup {
         // The shell ignores SIGHUP and becomes `armoury`, which inherits that.
         let mut shell = Command::new("/bin/sh");
@@ -179,20 +206,25 @@ fn signalled(running: &Running, signal: &str) -> TestResult {
     Ok(())
 }
 
-/// After `signal`, `bundle create` exits with 1 by itself and leaves nothing.
-fn stopped_clean(operator: &Operator, running: &mut Running, signal: &str) -> TestResult {
-    signalled(running, signal)?;
+/// The exit of `bundle create` after `signal`, within `WAIT`.
+fn exited(running: &mut Running, signal: &str) -> TestResult<ExitStatus> {
     let started = Instant::now();
-    let status = loop {
+    loop {
         if let Some(status) = running.0.try_wait()? {
-            break status;
+            return Ok(status);
         }
         if started.elapsed() > WAIT {
             let stderr = running.stderr()?;
-            return Err(format!("`bundle create` did not stop after {signal}:\n{stderr}").into());
+            return Err(format!("`bundle create` did not exit after {signal}:\n{stderr}").into());
         }
         std::thread::sleep(Duration::from_millis(20));
-    };
+    }
+}
+
+/// After `signal`, `bundle create` exits with 1 by itself and leaves nothing.
+fn stopped_clean(operator: &Operator, running: &mut Running, signal: &str) -> TestResult {
+    signalled(running, signal)?;
+    let status = exited(running, signal)?;
     let stderr = running.stderr()?;
     // It exits by itself, not by the signal, after removing what it staged.
     assert_eq!(status.code(), Some(1), "{signal}: {stderr}");

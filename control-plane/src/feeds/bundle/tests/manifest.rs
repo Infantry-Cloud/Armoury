@@ -1,57 +1,9 @@
-//! The bundle commands' arguments, and the manifest and scope rules with their caps.
+//! The manifest rules (architecture "Offline feed bundles", item 3) and the cap on a delta's files.
 
 use serde_json::{Value, json};
 
-use super::{
-    Command, Create, Error,
-    manifest::Manifest,
-    parse,
-    scope::{PackageQuery, Scope, is_id},
-};
-use crate::enrichment::osv::Query;
-
-/// What a case is, and how it changes a valid document.
-type Change<'a> = (&'a str, &'a dyn Fn(&mut Value));
-
-fn args(text: &str) -> Vec<String> {
-    text.split(' ').map(str::to_owned).collect()
-}
-
-#[test]
-fn each_command_takes_its_own_arguments() {
-    assert_eq!(
-        parse(&args("create --key k.key --out b.tar")).unwrap(),
-        Command::Create(Create {
-            key: "k.key".to_owned(),
-            scope: None,
-            out: Some("b.tar".into()),
-        })
-    );
-    assert_eq!(
-        parse(&args("verify --key k.pub b.tar")).unwrap(),
-        Command::Verify {
-            key: "k.pub".into(),
-            bundle: "b.tar".into()
-        }
-    );
-    assert_eq!(parse(&args("scope")).unwrap(), Command::Scope { out: None });
-    for refused in [
-        "create --scope s.json",
-        "create --key a --key b",
-        "create --key a extra",
-        "verify --key k.pub",
-        "verify b.tar",
-        "scope --key k",
-        "scope --out",
-        "import b.tar",
-    ] {
-        assert!(
-            matches!(parse(&args(refused)), Err(Error::Usage(_))),
-            "{refused}"
-        );
-    }
-    assert!(matches!(parse(&[]), Err(Error::Usage(_))));
-}
+use super::Change;
+use crate::feeds::bundle::manifest::Manifest;
 
 fn file(path: &str) -> Value {
     json!({ "path": path, "size": 3, "checksum": format!("sha256:{}", "a".repeat(64)) })
@@ -100,10 +52,34 @@ fn manifest_with(change: impl Fn(&mut Value)) -> Result<Manifest, String> {
 #[test]
 fn a_manifest_that_breaks_a_rule_is_refused() {
     manifest_with(|_| {}).unwrap();
-    let refused: [Change; 20] = [
+    let refused: [Change; 26] = [
         ("an unknown field", &|m| m["extra"] = json!(1)),
         ("an unknown component field", &|m| {
             m["components"][0]["extra"] = json!(1)
+        }),
+        ("an unknown file field", &|m| {
+            m["components"][0]["files"][0]["extra"] = json!(1)
+        }),
+        ("an unknown scope field", &|m| {
+            m["scope"]["extra"] = json!(1)
+        }),
+        ("a scope checksum that is not sha256:<hex>", &|m| {
+            m["scope"]["checksum"] = json!("sha256:abc")
+        }),
+        ("a created_by with a control character", &|m| {
+            m["created_by"] = json!("armoury\n0.1.0")
+        }),
+        ("a path listed twice", &|m| {
+            m["components"][3]["files"] = json!([
+                file("components/cve_list/d.zip"),
+                file("components/cve_list/d.zip")
+            ]);
+        }),
+        ("two OSV files", &|m| {
+            m["components"][4]["files"] = json!([
+                file("components/osv/fleet.zip"),
+                file("components/osv/b.zip")
+            ]);
         }),
         ("format version 2", &|m| m["format_version"] = json!(2)),
         ("another format", &|m| m["format"] = json!("tar")),
@@ -186,82 +162,4 @@ fn a_delta_carries_at_most_forty_files() {
     manifest_with(|m| m["components"][3]["files"] = json!(files(40))).unwrap();
     assert!(manifest_with(|m| m["components"][3]["files"] = json!(files(41))).is_err());
     manifest_with(|m| m["components"][3]["files"] = json!([])).unwrap();
-}
-
-fn scope() -> Value {
-    json!({
-        "format": "armoury-bundle-scope", "format_version": 1, "created_at": "2026-12-12T00:00:00Z",
-        "osv_mode": "fleet", "cve_list_base": "2026-12-10",
-        "packages": [{ "package": { "purl": "pkg:npm/lib@1.0.0" } },
-            { "package": { "name": "musl", "ecosystem": "Alpine:v3.19" }, "version": "1.2.4-r2" }],
-        "vulnerability_ids": ["CVE-2026-0001", "openSUSE-SU-2024:0001-1"],
-    })
-}
-
-fn scope_with(change: impl Fn(&mut Value)) -> Result<Scope, String> {
-    let mut value = scope();
-    change(&mut value);
-    Scope::parse(value.to_string().as_bytes())
-}
-
-#[test]
-fn a_scope_that_breaks_a_rule_is_refused() {
-    let read = scope_with(|_| {}).unwrap();
-    assert_eq!(read.base().unwrap().to_string(), "2026-12-10");
-    let refused: [Change; 9] = [
-        ("an unknown field", &|s| {
-            s["host"] = json!("registry.internal")
-        }),
-        ("a purl with qualifiers", &|s| {
-            s["packages"][0]["package"]["purl"] = json!("pkg:npm/lib@1?a=b")
-        }),
-        ("a purl with a subpath", &|s| {
-            s["packages"][0]["package"]["purl"] = json!("pkg:npm/lib@1#x")
-        }),
-        ("a purl and a name", &|s| {
-            s["packages"][0]["package"]["name"] = json!("lib")
-        }),
-        ("a package without a version", &|s| {
-            s["packages"][1].as_object_mut().unwrap().remove("version");
-        }),
-        ("an ID that is a path", &|s| {
-            s["vulnerability_ids"][0] = json!("A/../b")
-        }),
-        ("a base that is not a date", &|s| {
-            s["cve_list_base"] = json!("2026-12-1")
-        }),
-        ("a full mirror with packages", &|s| {
-            s["osv_mode"] = json!("full")
-        }),
-        ("a later version", &|s| s["format_version"] = json!(2)),
-    ];
-    for (what, change) in refused {
-        assert!(scope_with(change).is_err(), "{what}");
-    }
-}
-
-#[test]
-fn a_scope_lists_at_most_250000_ids() {
-    let ids = |count: usize| json!(vec!["A"; count]);
-    scope_with(|s| s["vulnerability_ids"] = ids(250_000)).unwrap();
-    assert!(scope_with(|s| s["vulnerability_ids"] = ids(250_001)).is_err());
-}
-
-#[test]
-fn a_scope_entry_is_the_query_that_the_fleet_mode_sends() {
-    for query in [
-        Query::Purl("pkg:npm/lib@1.0.0".to_owned()),
-        Query::Package {
-            ecosystem: "Alpine:v3.19".to_owned(),
-            name: "musl".to_owned(),
-            version: "1.2.4-r2".to_owned(),
-        },
-    ] {
-        let entry = PackageQuery::of(&query).unwrap();
-        assert_eq!(serde_json::to_value(&entry).unwrap(), query.json(None));
-        assert_eq!(entry.query().unwrap(), query);
-    }
-    assert!(PackageQuery::of(&Query::Purl("pkg:npm/lib@1?a=b".to_owned())).is_none());
-    assert!(is_id("RHSA-2024:1234") && is_id("GO-2026-0001"));
-    assert!(!is_id("") && !is_id(".hidden") && !is_id("a/b") && !is_id("a b"));
 }

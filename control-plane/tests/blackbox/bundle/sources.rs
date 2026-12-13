@@ -1,6 +1,9 @@
 //! The five sources of a bundle as stubs, with what each publishes, and a fleet scope manifest.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use jiff::{Timestamp, Unit, civil::Date, tz::Offset};
 use serde_json::{Value, json};
@@ -78,6 +81,7 @@ impl Sources {
     /// Every source published: a Grype DB, a KEV catalogue, EPSS scores, the CVE List deltas of the
     /// two days before today (the newer one empty) and the OSV records of the constants above.
     pub fn published() -> TestResult<Self> {
+        clear_of_day_change()?;
         let grype = GrypeListing::start()?;
         let sources = Self {
             grype_checksum: grype.publish(DB_SCHEMA, DB_BUILT),
@@ -153,4 +157,20 @@ impl Sources {
         requests.extend(self.records.requests());
         requests
     }
+}
+
+/// Within this long of a UTC midnight, a test waits for the new day.
+const DAY_CHANGE_MARGIN: Duration = Duration::from_secs(300);
+
+/// NOTE: the stubs and `armoury` each read the UTC date, so a test does not start close to midnight.
+fn clear_of_day_change() -> TestResult {
+    let now = Timestamp::now();
+    let tomorrow = Offset::UTC.to_datetime(now).date().tomorrow()?;
+    let midnight = Offset::UTC.to_timestamp(tomorrow.at(0, 0, 0, 0))?;
+    let left = Duration::try_from(midnight.duration_since(now))?;
+    if left < DAY_CHANGE_MARGIN {
+        eprintln!("a UTC midnight is {left:?} away: waiting for the new day");
+        std::thread::sleep(left + Duration::from_secs(1));
+    }
+    Ok(())
 }

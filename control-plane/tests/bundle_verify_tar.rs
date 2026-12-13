@@ -114,7 +114,7 @@ fn a_changed_header_padding_or_end_fails() -> TestResult {
     let renamed = entry_like(&entries[0], b"manifest.jsoo", regular, &entries[0].bytes)?;
     let end = "two zero blocks";
     // Each case and the parts of its reason: the entry or the file, and why.
-    let cases: [(&str, &Change, &[&str]); 10] = [
+    let cases: [(&str, &Change, &[&str]); 11] = [
         ("the mode", &|bytes| header(bytes, &mode), &[&kev.path]),
         ("the mtime", &|bytes| header(bytes, &mtime), &[&kev.path]),
         (
@@ -155,6 +155,14 @@ fn a_changed_header_padding_or_end_fails() -> TestResult {
         (
             "three zero blocks at the end",
             &|bytes| bytes.resize(bytes.len() + BLOCK, 0),
+            &["changed.tar: ", end],
+        ),
+        (
+            "a byte in the last zero block",
+            &|bytes| {
+                let at = bytes.len() - 1;
+                bytes[at] = 1;
+            },
             &["changed.tar: ", end],
         ),
         (
