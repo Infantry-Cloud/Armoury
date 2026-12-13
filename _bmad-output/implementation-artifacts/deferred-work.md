@@ -1508,6 +1508,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: medium
 - Detail: `bundle_signing.rs::the_image_and_the_gate_pin_the_same_cosign` compares the Dockerfile text with `mise.toml` and `mise.lock`; the image build runs `sha256sum -c` and `cosign version` in the `cosign` stage. No test or manual check has run `armoury bundle create` or `verify` in the built image, and the Linux cosign may write the protojson form with spaces (`sign_blob` now normalises it, covered by a fixture only). Settle it by running `create` and the printed `verify` in the rebuilt dev Pod (Story 4.5 Code Review or close), and by Story 4.6's e2e import, which runs `verify` in the image.
 - Progress (Story 4.5, Code Review, 2026-12-13): `okteto build control-plane-dev` built the `dev` target, `cosign` stage included (image digest `sha256:2033cfceb12aa3bf748ef1f58411431fb1e8696c7b88edc26995e2d98dacffe3`). In a Pod from that image (x86_64), `/usr/local/bin/cosign` has SHA-256 `318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6`, the pinned `amd64` sum, and `cosign version` prints `v3.1.6`. Not seen: the stage's own `sha256sum -c` line (the kept build log starts after it). Not run: a bundle command in a built image; the `dev` image has no `armoury` binary, the release target was not built, and the running dev Pod still has the older image. That part stays open for Story 4.6's e2e import.
+- Progress (Story 4.5, TEA test review, 2026-12-13): in the running dev Pod (x86_64), with `cosign-linux-amd64` 3.1.6 in `/tmp` (SHA-256 equal to the pin), `create --scope` against the real sources and the printed `verify` passed, so `sign_blob` normalised the spaced form of that cosign. On the workstation (darwin-arm64 cosign, which writes the compact form) a `sign_blob` that keeps cosign's own file leaves all 36 tests green (test review finding TR5): the call is held only by the Linux CI run. Still open: a bundle command in a built image.
 
 ## DW-159: `main.rs` has five lines left before the 500-line limit
 
@@ -1540,3 +1541,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.5, Code Review (2026-12-13)
 - Severity: medium
 - Detail: `feeds/bundle/verify.rs::verify` hashes each component while it streams the tar and returns the `Manifest`. The Story 4.6 import must open the tar a second time to extract, so the bytes it imports are not the bytes that `verify` hashed unless the import checks each extracted file against the returned manifest again (or `read_entries` writes the verified files into the caller's folder in the same pass). Every `verify` failure is also `Error::Entry(String, String)`: a missing cosign, the 120 s timeout and an unreadable key read "its signature does not verify", so the import cannot tell "tampered" from "could not check" without the text. Story 4.6 also decides whether `ARMOURY_TEST_COSIGN` may name the verifier in a release build (today any tool path from the environment is used, with a warning).
+
+## DW-163: Two enrichment tests can fail when the UTC day changes during the test
+
+- Status: open
+- Owner: `control-plane/tests/blackbox/` (the guard of Story 4.5 test review finding TR12 can serve both)
+- Source: Story 4.5, TEA test review (2026-12-13)
+- Severity: low
+- Detail: `control-plane/tests/enrichment_catch_up.rs:27` and `control-plane/tests/enrichment_records.rs:54` (Story 4.4) read today's UTC date from the live clock for the stub's CVE List releases, and the control plane reads its own date. When the day changes between the two, the test can fail (by reading; not run). The Story 4.5 bundle tests have the same pattern in `control-plane/tests/blackbox/bundle/sources.rs:87` (TR12). Fix: a shared guard that waits past a close UTC midnight before the date is read, as `blackbox/evidence.rs::clear_of_month_change` does for months.
