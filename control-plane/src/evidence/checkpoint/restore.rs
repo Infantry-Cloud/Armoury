@@ -4,7 +4,7 @@
 use serde_json::json;
 
 use super::{
-    Checkpoints, Outcome, RESTORE_RECORDED, outside,
+    CHAIN_LOCK, Checkpoints, Outcome, RESTORE_RECORDED, outside,
     statement::{Head, matches},
 };
 use crate::evidence::{Error, Fact, append, verify::checkpoints::stored_at};
@@ -38,6 +38,11 @@ impl Checkpoints {
                     .to_owned(),
             ));
         }
+        // The lock that `evidence.append` takes, held early: the restored head is the entry before this one.
+        sqlx::query("SELECT pg_advisory_xact_lock($1)")
+            .bind(CHAIN_LOCK)
+            .execute(&mut *transaction)
+            .await?;
         let restored: Option<(i64, String, String)> = sqlx::query_as(
             "SELECT seq, id::text, encode(hash, 'hex') FROM evidence.ledger ORDER BY seq DESC LIMIT 1",
         )

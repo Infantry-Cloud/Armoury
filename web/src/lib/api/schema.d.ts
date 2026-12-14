@@ -563,7 +563,7 @@ export interface components {
             first_broken?: components["schemas"]["BrokenEntry"];
             /**
              * Format: int64
-             * @description The entries newer than the latest signed checkpoint that verified (all entries when none did); a change to them is not detected until the next checkpoint.
+             * @description The entries above the head (`head_seq`) of the latest signed checkpoint that verified, without that checkpoint entry (all entries when none did); a change to them is not detected until the next checkpoint.
              */
             uncovered_entries: number;
             latest_checkpoint?: components["schemas"]["LatestCheckpoint"];

@@ -8,18 +8,24 @@ use crate::blackbox::{
     TestResult,
     bundle::Workspace,
     checkpoints::{
-        CHECKPOINT_SIGNED, INTERVAL, OUTSIDE, OUTSIDE_UNVERIFIED, checkpoint_warning, checkpoints,
-        entries_of,
+        CHECKPOINT_SIGNED, INTERVAL, OUTSIDE, OUTSIDE_UNVERIFIED, checkpoints, entries_of,
         key::{COSIGN, REFUSAL, SigningKey, WrappedCosign, verifies},
         outside,
         signer::Signer,
     },
+    s3_stub::Call,
 };
 
-/// A control plane that runs the checkpoint job each 2 s with a cosign that the test can stop.
-async fn start_wrapped(superuser: &PgPool, label: &str) -> TestResult<(Signer, WrappedCosign)> {
+/// A control plane that runs the checkpoint job each 2 s with a cosign that the test can stop;
+/// `refusing`: that cosign signs nothing from the start.
+async fn start_wrapped(
+    superuser: &PgPool,
+    label: &str,
+    refusing: bool,
+) -> TestResult<(Signer, WrappedCosign)> {
     let work = Workspace::create(label)?;
     let cosign = WrappedCosign::create(&work)?;
+    cosign.refuse_signing(refusing)?;
     let key = SigningKey::generated(&work, "signing")?;
     let settings = [
         (COSIGN, cosign.path.display().to_string()),
@@ -29,14 +35,36 @@ async fn start_wrapped(superuser: &PgPool, label: &str) -> TestResult<(Signer, W
     Ok((signer, cosign))
 }
 
+/// A PUT of a statement object; the signature object of a checkpoint is written before it.
+fn statement_put(call: &Call<'_>) -> bool {
+    call.method == "PUT" && call.key.starts_with(OUTSIDE) && call.key.ends_with("Z.json")
+}
+
+fn keys(objects: Vec<(String, Vec<u8>)>) -> Vec<String> {
+    objects.into_iter().map(|(key, _)| key).collect()
+}
+
 #[sqlx::test(migrations = false)]
 async fn a_signing_failure_keeps_the_previous_checkpoint_and_is_retried(
     superuser: PgPool,
 ) -> TestResult {
-    let (signer, cosign) = start_wrapped(&superuser, "signing-fails").await?;
+    // Signing fails from the first start: the ledger verifies, and no checkpoint covers an entry.
+    let (signer, cosign) = start_wrapped(&superuser, "signing-fails", true).await?;
+    let message = signer.checkpoint_warning_becomes(true)?.unwrap_or_default();
+    assert!(message.contains(REFUSAL), "{message}");
+    let mut sql = signer.store.sql().await?;
+    let report = signer.verification()?;
+    assert_eq!(report["status"], "intact", "{report}");
+    assert!(report["latest_checkpoint"].is_null(), "{report}");
+    assert_eq!(report["uncovered_entries"], report["entries"], "{report}");
+    assert!(report["entries"].as_i64() >= Some(1), "{report}");
+    assert_eq!(entries_of(&mut sql, CHECKPOINT_SIGNED).await?, 0);
+    assert_eq!(outside(&signer.store.object_store), Vec::new());
+
+    cosign.refuse_signing(false)?;
     let first = signer.sealed(1).await?;
     assert_eq!(first.len(), 1, "{first:?}");
-    assert_eq!(checkpoint_warning(&signer.server, &signer.auditor)?, None);
+    assert_eq!(signer.checkpoint_warning_becomes(false)?, None);
 
     cosign.refuse_signing(true)?;
     signer.add_facts(1).await?;
@@ -45,7 +73,6 @@ async fn a_signing_failure_keeps_the_previous_checkpoint_and_is_retried(
     assert!(message.contains(REFUSAL), "{message}");
 
     // No unsigned checkpoint: the ledger and the object store hold the first checkpoint only.
-    let mut sql = signer.store.sql().await?;
     assert_eq!(checkpoints(&mut sql).await?, first);
     assert_eq!(entries_of(&mut sql, CHECKPOINT_SIGNED).await?, 1);
     let objects = outside(&signer.store.object_store);
@@ -83,18 +110,15 @@ async fn a_signing_failure_keeps_the_previous_checkpoint_and_is_retried(
 
 #[sqlx::test(migrations = false)]
 async fn a_failed_outside_write_is_written_from_the_ledger(superuser: PgPool) -> TestResult {
-    let (signer, _cosign) = start_wrapped(&superuser, "write-fails").await?;
+    let (signer, cosign) = start_wrapped(&superuser, "write-fails", false).await?;
     let first = signer.sealed(1).await?;
     assert_eq!(first.len(), 1, "{first:?}");
 
     // The signature object is written, then the store fails the statement object.
     let store = &signer.store.object_store;
-    store.refuse_when(|call| {
-        call.method == "PUT" && call.key.starts_with(OUTSIDE) && call.key.ends_with("Z.json")
-    });
+    store.refuse_when(statement_put);
     signer.add_facts(1).await?;
     let message = signer.checkpoint_warning_becomes(true)?.unwrap_or_default();
-    assert!(!message.is_empty(), "the warning says why");
 
     // The checkpoint is in the ledger, signed; outside, its statement is missing.
     let mut sql = signer.store.sql().await?;
@@ -104,13 +128,18 @@ async fn a_failed_outside_write_is_written_from_the_ledger(superuser: PgPool) ->
         2,
         "appended before the outside write: {sealed:?}"
     );
-    let (statement_key, _) = sealed[1].outside_keys()?;
-    let keys = |objects: Vec<(String, Vec<u8>)>| -> Vec<String> {
-        objects.into_iter().map(|(key, _)| key).collect()
-    };
+    let (statement_key, signature_key) = sealed[1].outside_keys()?;
+    let why = format!("answered 500 Internal Server Error for {statement_key}");
+    for part in [why.as_str(), "previous checkpoint stays in force"] {
+        assert!(message.contains(part), "the warning says {part}: {message}");
+    }
     assert!(
         !keys(outside(store)).contains(&statement_key),
         "the store refused the statement"
+    );
+    assert!(
+        keys(outside(store)).contains(&signature_key),
+        "the signature object is written first"
     );
     assert!(
         store.writes().iter().any(|(key, _)| *key == statement_key),
@@ -140,6 +169,45 @@ async fn a_failed_outside_write_is_written_from_the_ledger(superuser: PgPool) ->
         2,
         "no third checkpoint"
     );
+
+    // The same unfinished write, then the control plane stops before the store answers again.
+    store.refuse_when(statement_put);
+    signer.add_facts(1).await?;
+    signer.checkpoint_warning_becomes(true)?;
+    let unfinished = checkpoints(&mut sql).await?;
+    assert_eq!(unfinished.len(), 3, "{unfinished:?}");
+    let (statement_key, signature_key) = unfinished[2].outside_keys()?;
+    let outside_keys = keys(outside(store));
+    assert!(!outside_keys.contains(&statement_key), "{outside_keys:?}");
+    assert!(outside_keys.contains(&signature_key), "{outside_keys:?}");
+    let imports = |cosign: &WrappedCosign| -> TestResult<usize> {
+        let calls = cosign.arguments()?;
+        let import = |line: &&str| line.starts_with("import-key-pair ");
+        Ok(calls.lines().filter(import).count())
+    };
+    let imported = imports(&cosign)?;
+    let mut signer = signer;
+    signer.server.stop();
+    signer.store.object_store.refuse_nothing();
+
+    // A restart does not wait a day for the next checkpoint: it writes the missing object at once.
+    let signer = signer.restarted_with(&[], &[(INTERVAL, "24h".to_owned())])?;
+    assert_eq!(signer.sealed(3).await?, unfinished, "nothing new is signed");
+    let store = &signer.store.object_store;
+    let expected: Vec<(String, Vec<u8>)> = expected
+        .into_iter()
+        .chain(unfinished[2].outside_objects()?)
+        .collect();
+    assert_eq!(outside(store), expected, "{:?}", store.writes());
+    assert_eq!(
+        imports(&cosign)?,
+        imported + 1,
+        "the restart keeps the cosign of the first start"
+    );
+    // The interval of the restart holds: a new entry gets no checkpoint within two old intervals.
+    signer.add_facts(1).await?;
+    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+    assert_eq!(entries_of(&mut sql, CHECKPOINT_SIGNED).await?, 3);
     assert!(
         store
             .writes()
@@ -166,7 +234,6 @@ async fn an_outside_checkpoint_is_never_overwritten(superuser: PgPool) -> TestRe
     );
     signer.add_facts(1).await?;
     let run = signer.checkpoint()?;
-    assert!(run.refused_with(&[]), "{:?}:\n{}", run.code, run.output);
 
     // Nothing is replaced: the statement key still holds the other writer's bytes.
     let mut sql = signer.store.sql().await?;
@@ -177,6 +244,14 @@ async fn an_outside_checkpoint_is_never_overwritten(superuser: PgPool) -> TestRe
         "the checkpoint is in the ledger: {sealed:?}"
     );
     let [(statement_key, _), signature] = sealed[1].outside_objects()?;
+    let taken =
+        format!("the object {statement_key} exists with other content and is never replaced");
+    assert!(
+        run.refused_with(&[&taken]),
+        "{:?}:\n{}",
+        run.code,
+        run.output
+    );
     let expected: Vec<(String, Vec<u8>)> = first[0]
         .outside_objects()?
         .into_iter()
@@ -199,10 +274,10 @@ async fn an_outside_checkpoint_is_never_overwritten(superuser: PgPool) -> TestRe
         "no object is removed"
     );
 
-    // A second run fails the same way and still replaces nothing.
+    // A second run stops at the newest outside statement, which does not verify; nothing is replaced.
     let again = signer.checkpoint()?;
     assert!(
-        again.refused_with(&[]),
+        again.refused_with(&[OUTSIDE_UNVERIFIED, &statement_key]),
         "{:?}:\n{}",
         again.code,
         again.output

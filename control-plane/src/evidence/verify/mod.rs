@@ -1,4 +1,5 @@
-//! Ledger verification: recomputes every entry's hash in the control plane, independently of SQL.
+//! Ledger verification: recomputes every entry's hash in the control plane, independently of SQL,
+//! then checks the signed checkpoints and the newest one outside the database (`checkpoints.rs`).
 //!
 //! Hash format (also in `migrations/0004_evidence_ledger.sql`, which `evidence.append` follows):
 //! `hash = sha256(prev_hash ‖ field(seq) ‖ field(id) ‖ field(recorded_at) ‖ field(entry_type) ‖
@@ -195,12 +196,18 @@ pub async fn verify(pool: &PgPool, seal: &Seal) -> Result<Report, Error> {
             checkpoints::check_outside(&mut transaction, seal, newest, &sealed_entries).await?
         }
     };
-    let latest_seq = checked.latest.as_ref().map_or(0, |latest| latest.seq);
-    let (entries, uncovered): (i64, i64) =
-        sqlx::query_as("SELECT count(*), count(*) FILTER (WHERE seq > $1) FROM evidence.ledger")
-            .bind(latest_seq)
-            .fetch_one(&mut *transaction)
-            .await?;
+    // NOTE: entries between a checkpoint's head and its own entry are not covered (a replay moves the entry).
+    let (head_seq, latest_seq) = checked
+        .latest
+        .as_ref()
+        .map_or((0, 0), |latest| (latest.head_seq, latest.seq));
+    let (entries, uncovered): (i64, i64) = sqlx::query_as(
+        "SELECT count(*), count(*) FILTER (WHERE seq > $1 AND seq <> $2) FROM evidence.ledger",
+    )
+    .bind(head_seq)
+    .bind(latest_seq)
+    .fetch_one(&mut *transaction)
+    .await?;
     transaction.commit().await?;
     // `min_by_key` keeps the first minimum: a duplicate `seq` reports Story 2.1's reason.
     let first_broken = [stray, chain_broken, checked.broken, outside_broken]

@@ -6257,7 +6257,7 @@ pub struct EvidenceVerification {
     #[serde(skip_serializing_if="Option::is_none")]
     pub first_broken: Option<models::BrokenEntry>,
 
-    /// The entries newer than the latest signed checkpoint that verified (all entries when none did); a change to them is not detected until the next checkpoint.
+    /// The entries above the head (`head_seq`) of the latest signed checkpoint that verified, without that checkpoint entry (all entries when none did); a change to them is not detected until the next checkpoint.
     #[serde(rename = "uncovered_entries")]
     pub uncovered_entries: i64,
 

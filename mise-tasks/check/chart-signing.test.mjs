@@ -84,7 +84,10 @@ test('previous public keys reach the control plane for a rotation', () => {
 	const value = planeEnv(docs).get('ARMOURY_SIGNING_PREVIOUS_PUBLIC_KEYS');
 	assert.ok(value, 'the control plane gets ARMOURY_SIGNING_PREVIOUS_PUBLIC_KEYS');
 	// Each PEM block whole and in order, so the control plane reads the same keys.
-	assert.deepEqual(value.match(/-----BEGIN PUBLIC KEY-----\n[^-]+\n-----END PUBLIC KEY-----/g), keys.map((key) => key.trimEnd()));
+	const blocks = /-----BEGIN PUBLIC KEY-----\n[^-]+\n-----END PUBLIC KEY-----/g;
+	assert.deepEqual(value.match(blocks), keys.map((key) => key.trimEnd()));
+	// The control plane refuses anything but whitespace between two keys (`signing/key.rs` `previous_keys`).
+	assert.equal(value.replace(blocks, '').trim(), '', 'only whitespace stands between the keys');
 });
 
 test('the checkpoint interval is 24h unless the value sets another', () => {
@@ -111,6 +114,8 @@ test('the README gives the offline verification command and states the limits', 
 	for (const part of [/--key\s+\S+/, /--bundle\s+\S+\.json\.sigstore\.json/, /--insecure-ignore-tlog(=true)?\b/]) assert.match(command, part);
 	assert.ok(text.includes('ledger/checkpoints/'), 'README names where the checkpoints are kept outside the database');
 	for (const words of ['armoury ledger record-restore', 'armoury ledger checkpoint', 'signing.public_key_added']) assert.ok(text.includes(words), `README names ${words}`);
+	// A render without a cluster makes a new key each time: the README must say so, as for the master key.
+	assert.ok(paragraphs(text).some((paragraph) => /lookup/.test(paragraph) && /control-plane\.signing\.existingSecret/.test(paragraph)), 'README warns GitOps users about `lookup` and the signing key');
 
 	// The two limits of AC 6, each in one paragraph.
 	const said = (...parts) => paragraphs(text).some((paragraph) => parts.every((part) => part.test(paragraph)));

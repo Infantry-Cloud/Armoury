@@ -16,7 +16,7 @@ use crate::evidence::{
 };
 
 /// An entry time and the checkpoint time as the hash format writes them.
-const HEAD_QUERY: &str = "SELECT seq, id::text, encode(hash, 'hex'), entry_type, \
+const HEAD_QUERY: &str = "SELECT seq, id::text, encode(hash, 'hex'), entry_type, payload::text, \
      to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"'), \
      (SELECT to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') \
         FROM evidence.ledger ORDER BY seq LIMIT 1), \
@@ -26,9 +26,9 @@ const HEAD_QUERY: &str = "SELECT seq, id::text, encode(hash, 'hex'), entry_type,
 /// What a run did.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Outcome {
-    /// A new checkpoint entry (`seq`) of the head `head_seq`.
+    /// A new checkpoint entry (`id`) of the head `head_seq`.
     Sealed { id: Uuid, head_seq: i64 },
-    /// The head is the latest checkpoint entry: nothing new to seal.
+    /// The head is a checkpoint entry with no unsealed entry before it: nothing new to seal.
     Idle,
 }
 
@@ -121,11 +121,12 @@ impl Checkpoints {
         sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             .execute(&mut *transaction)
             .await?;
-        let (seq, id, hash, entry_type, to, from, made_at): (
+        let (seq, id, hash, entry_type, payload, to, from, made_at): (
             i64,
             String,
             String,
             String,
+            Option<String>,
             String,
             String,
             String,
@@ -135,7 +136,7 @@ impl Checkpoints {
             .ok_or_else(|| Error::Refused("the ledger is empty".to_owned()))?;
         if let Some(outside_head) = continuity {
             continuous(&mut transaction, outside_head.as_ref()).await?;
-            if entry_type == CHECKPOINT_SIGNED {
+            if entry_type == CHECKPOINT_SIGNED && !self.leaves_unsealed(seq, payload).await? {
                 return Ok(None);
             }
         }
@@ -146,6 +147,13 @@ impl Checkpoints {
             to,
             made_at,
         }))
+    }
+
+    /// True when the head checkpoint at `seq` is a trusted one and entries stand between it and the
+    /// head it names: no checkpoint covers them. A head checkpoint that does not verify seals nothing.
+    async fn leaves_unsealed(&self, seq: i64, payload: Option<String>) -> Result<bool, Error> {
+        let verified = verify_sealed(&self.seal, Sealed::parse(payload.as_deref())).await?;
+        Ok(verified.is_ok_and(|verified| verified.statement.head.seq < seq - 1))
     }
 
     /// Signs the statement of `snapshot`, appends it, then writes it outside the database.

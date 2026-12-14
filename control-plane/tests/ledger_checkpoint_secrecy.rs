@@ -8,8 +8,8 @@ use crate::blackbox::{
     TestResult, assert_log_holds_none,
     bundle::Workspace,
     checkpoints::{
-        HEALTH, VERIFICATION,
-        key::{COSIGN, SigningKey, WrappedCosign},
+        HEALTH, INTERVAL, VERIFICATION,
+        key::{COSIGN, REFUSAL, SigningKey, WrappedCosign},
         outside,
         signer::Signer,
     },
@@ -29,7 +29,11 @@ async fn the_private_key_never_reaches_the_database_the_api_or_the_logs(
         } else {
             SigningKey::operator(&work, "signing")?
         };
-        let settings = [(COSIGN, cosign.path.display().to_string())];
+        // A short interval: the served process meets the failed signature too, not only the command.
+        let settings = [
+            (COSIGN, cosign.path.display().to_string()),
+            (INTERVAL, "2s".to_owned()),
+        ];
         let signer = Signer::start_with(&superuser, layout, work, key, &settings).await?;
         assert_eq!(signer.sealed(1).await?.len(), 1, "{layout}");
         signer.seal(1, 2).await?;
@@ -39,11 +43,13 @@ async fn the_private_key_never_reaches_the_database_the_api_or_the_logs(
         append(&mut app, &Entry::fact("fact:unsigned", json!({}))).await?;
         let failed = signer.checkpoint()?;
         assert!(
-            failed.refused_with(&[]),
+            failed.refused_with(&[REFUSAL]),
             "{layout}: {:?}:\n{}",
             failed.code,
             failed.output
         );
+        let warning = signer.checkpoint_warning_becomes(true)?.unwrap_or_default();
+        assert!(warning.contains(REFUSAL), "{layout}: {warning}");
 
         // The key lines of the mounted Secret, its password, and each password that cosign got.
         let passwords = cosign.passwords()?;
@@ -64,6 +70,10 @@ async fn the_private_key_never_reaches_the_database_the_api_or_the_logs(
             assert_eq!(response.status, 200, "{layout}: {path}: {}", response.body);
             answers.push_str(&response.body);
         }
+        // Only the health report words the refusal, and the served process logged its own attempt.
+        assert!(answers.contains(REFUSAL), "{layout}: {answers}");
+        let logged = signer.server.log().contains(REFUSAL);
+        assert!(logged, "{layout}: the log holds the failed attempt");
         let arguments = cosign.arguments()?;
         let signs = arguments.lines().any(|line| line.starts_with("sign-blob "));
         assert!(

@@ -23,6 +23,8 @@ pub struct Signer {
     pub key: SigningKey,
     /// The signing settings of `server`; the `armoury ledger` runs get them too.
     pub env: Env,
+    /// The settings of the starts so far on top of the key's; each restart applies them again.
+    settings: Env,
     pub server: Server,
     /// A session of the lowest role.
     pub auditor: String,
@@ -49,12 +51,9 @@ impl Signer {
         settings: &[(&'static str, String)],
     ) -> TestResult<Self> {
         let mut store = Store::create(superuser, label).await?;
+        let settings = owned(settings);
         let mut env = key.env(&[])?;
-        env.extend(
-            settings
-                .iter()
-                .map(|(name, value)| (*name, Some(value.clone()))),
-        );
+        env.extend(settings.clone());
         store.settings.serve_env.extend(env.clone());
         let server = store.settings.serve()?;
         let auditor = store.session_for("auditor").await?;
@@ -63,6 +62,7 @@ impl Signer {
             work,
             key,
             env,
+            settings,
             server,
             auditor,
         })
@@ -71,16 +71,28 @@ impl Signer {
     /// Stops the control plane and starts it again with the same key; it trusts the public keys of
     /// `previous` and no other earlier key.
     pub fn restarted(self, previous: &[&SigningKey]) -> TestResult<Self> {
+        self.restarted_with(previous, &[])
+    }
+
+    /// As `restarted`, with `changes` on top of the settings of the earlier starts, which stay.
+    pub fn restarted_with(
+        self,
+        previous: &[&SigningKey],
+        changes: &[(&'static str, String)],
+    ) -> TestResult<Self> {
         let Self {
             mut store,
             work,
             key,
             server,
             auditor,
+            mut settings,
             ..
         } = self;
         drop(server);
-        let env = key.env(previous)?;
+        settings.extend(owned(changes));
+        let mut env = key.env(previous)?;
+        env.extend(settings.clone());
         store.settings.serve_env.extend(env.clone());
         let server = store.settings.serve()?;
         Ok(Self {
@@ -88,6 +100,7 @@ impl Signer {
             work,
             key,
             env,
+            settings,
             server,
             auditor,
         })
@@ -173,4 +186,9 @@ impl Signer {
         assert!(given.contains(reason), "{what}: {report}");
         Ok(report)
     }
+}
+
+fn owned(settings: &[(&'static str, String)]) -> Env {
+    let set = |(name, value): &(&'static str, String)| (*name, Some(value.clone()));
+    settings.iter().map(set).collect()
 }

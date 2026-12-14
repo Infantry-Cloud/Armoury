@@ -172,6 +172,32 @@ async fn a_checkpoint_seals_the_head_and_is_kept_outside_the_database(
         "an idle run appends nothing"
     );
     assert_eq!(outside(store), objects_of(&sealed)?);
+
+    // Three runs at once (as the Pod's loop and the command can be) seal one head one time.
+    signer.add_facts(1).await?;
+    let fact = head(&mut sql, None).await?.seq;
+    let runs: Vec<_> = (0..3)
+        .map(|_| {
+            let (settings, env) = (signer.store.settings.clone(), signer.env.clone());
+            std::thread::spawn(move || settings.ledger(&env, &["checkpoint"]))
+        })
+        .collect();
+    let mut outputs = Vec::new();
+    for run in runs {
+        let run = run.join().map_err(|_| "a checkpoint run panicked")??;
+        assert_eq!(run.code, Some(0), "one of three runs:\n{}", run.output);
+        outputs.push(run.output);
+    }
+    // Each run prints its outcome: one `Sealed { .. }`, and `Idle` for the two others.
+    let sealing = outputs.iter().filter(|output| output.contains("Sealed {"));
+    assert_eq!(sealing.count(), 1, "{outputs:?}");
+    let after = checkpoints(&mut sql).await?;
+    assert_eq!(after.len(), 3, "exactly one more checkpoint: {after:?}");
+    assert_eq!(after[2].parsed()?.head_seq, fact, "{after:?}");
+    assert_eq!(count(&mut sql).await?, before + 2, "the fact and its seal");
+    assert_eq!(outside(store), objects_of(&after)?);
+    let report = signer.verification()?;
+    assert_eq!(report["status"], "intact", "{report}");
     Ok(())
 }
 
@@ -255,12 +281,12 @@ fn an_invalid_checkpoint_interval_stops_the_start() -> TestResult {
     let work = Workspace::create("interval-setting")?;
     let key = SigningKey::generated(&work, "signing")?;
     // A typing error must not turn the checkpoints off or make them daily without a message.
-    for value in ["0s", "24", "daily"] {
+    for value in ["0", "0s", "24", "daily"] {
         let mut settings = Settings::without_database(&object_store.endpoint())?;
         settings.serve_env.extend(key.env(&[])?);
         settings.serve_env.push((INTERVAL, Some(value.to_owned())));
         let run = settings.serve_to_exit(Duration::from_secs(30))?;
-        assert_ne!(run.code, Some(0), "{INTERVAL}={value}:\n{}", run.output);
+        assert_eq!(run.code, Some(1), "{INTERVAL}={value}:\n{}", run.output);
         assert!(
             run.output.contains(INTERVAL),
             "{INTERVAL}={value}: the message names the setting:\n{}",

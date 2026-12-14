@@ -168,6 +168,7 @@ async fn record_restore_names_the_lost_checkpoint_and_seals_the_restored_ledger(
     let why = "restored from the backup of 12 December";
     let run = signer.record_restore(why)?;
     assert_eq!(run.code, Some(0), "record-restore:\n{}", run.output);
+    assert_eq!(entries_of(&mut sql, RESTORE_RECORDED).await?, 1);
 
     // One entry names the lost outside checkpoint, the restored head and the reason.
     let (seq, payload): (i64, String) = query_as(
@@ -226,6 +227,17 @@ async fn record_restore_names_the_lost_checkpoint_and_seals_the_restored_ledger(
         "{report}"
     );
     assert_eq!(report["uncovered_entries"], 0, "{report}");
+
+    // The restore is recorded once: the ledger now holds the newest outside head.
+    let before = count(&mut sql).await?;
+    let second = signer.record_restore(why)?;
+    assert!(
+        second.refused_with(&["there is no restore to record"]),
+        "{:?}:\n{}",
+        second.code,
+        second.output
+    );
+    assert_eq!(count(&mut sql).await?, before, "{}", second.output);
 
     // The ledger works as before: the next run seals the next entry.
     assert_eq!(signer.seal(1, 3).await?.len(), 3);

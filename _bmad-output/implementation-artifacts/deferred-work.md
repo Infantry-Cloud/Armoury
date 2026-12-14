@@ -1260,6 +1260,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.5, Build for the second test review, 2026-12-13): `check:test-db` 225/226, this test failed (p95 4.33 s, floor 2.90 s). Alone on a new test Pod it failed twice more (p95 over floor 1.65 s; then 1.39 s with the parent change's `blackbox/mod.rs`, so the story's helper change is not the cause). The workstation's path to the cluster was slow that day (idle floor 1.1 to 2.9 s, against about 450 ms when the entry was written).
 - Progress (Story 4.5, Build of the third test review fixes, 2026-12-13): failed again in `check:test-db` (225/226, 3,019 s); no agent code changed.
 - Progress (Story 4.5 close, 2026-12-13): failed in CI run 49159294392 attempt 1 (`cluster` 225/226; API p95 3.55 s over 22 requests, 1.03 s of it the idle test network), so `ci-gate` was red. A re-run of all jobs (attempt 2) passed 226/226. No agent code changed in Story 4.5.
+- Progress (Story 4.11 code review, 2026-12-14): the test failed four times of four in one night, one time in the full run and three times alone on new test Pods (p95 minus floor 1.1 to 1.5 s; the idle floor was 1.3 to 3.1 s, against about 450 ms when this entry was written). The pre-story tree (`239fa3c8`, green in CI run 49159294392), built in a temporary folder, failed the same way in the same hour (p95 3.22 s over 23 requests, 1.43 s of it the idle floor), so the failure does not come from Story 4.11. The floor subtraction does not hold on a slow lab.
 
 ## DW-130: The agent port's connection cap is one budget for all peers and has no served test
 
@@ -1612,6 +1613,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.11, Build review (2026-12-14)
 - Severity: medium
 - Detail: verification compares the ledger only with the newest object under `ledger/checkpoints/`. A person with the database superuser and the right to delete objects in the bucket (no signing key) can remove the newest entries and the outside objects of their checkpoints; the report is then `intact`. The chart README now states this limit and names object lock on the bucket or Rekor anchoring. A cheap partial check: a ledger that holds checkpoint entries whose objects are all missing outside is never `intact`. Settle with the Story 9.9 anchor, or object lock (WORM) on the checkpoint prefix.
+- Progress (Story 4.11 code review, 2026-12-14): object lock alone does not settle this. A delete on a bucket with versions adds a delete marker, and `list_keys` (`blob/once.rs`, `ListObjectsV2`) then no longer lists the key; S3 also wants a checksum header on a PUT under object lock, which `put_once` does not send (S3 behaviour from its documentation, not run here). The README now names credentials that cannot delete under `ledger/checkpoints/` (a bucket policy), or Rekor anchoring. The cheap partial check of this entry stays open.
 
 ## DW-169: The full `check:test-db` run is at the 3600 s deadline of the test database Pod
 
@@ -1620,3 +1622,20 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.11, Build (2026-12-14)
 - Severity: medium
 - Detail: the Story 4.11 Build run of the full `check:test-db` took 3584 s of the Pod's `activeDeadlineSeconds: 3600`, and 5 tests were killed by the deadline. Every served control plane now loads its signing key with cosign and signs a first checkpoint at start, and Story 4.11 added more than 20 database tests. CI `ci:cluster` can hit the same limit. Settle: measure a full run in CI; raise the deadline, or run the database tests in two Pods, or make the start checkpoint of tests that do not read the ledger cheaper.
+- Progress (Story 4.11 code review, 2026-12-14): the full `mise run check:test-db` on the review patches was red: 228 of 248 passed in 3614 s. The last 19 tests (`software*`, `sessions`, `val_3_age`) failed when the Pod reached its deadline; all 19 passed in a new Pod (273 s). The other failure is the p95 test of DW-129. The lab was slow in that run (the p95 test's idle request took 1.3 to 3.1 s, against about 450 ms), and `mise run dev` ran at the same time. CI baseline before this story: the `cluster` job of run 49159294392 (`c428ddbc`, Story 4.5) took 51 min 28 s for `ci:cluster`, which also holds `api` and `test-tasks-cluster`. The review added no test function; it made eight tests longer. So the local gate step cannot finish under the deadline, and the `cluster` job of the Story 4.11 push is the first full proof. For Daniel: decide the deadline or a split before or at that push.
+
+## DW-170: Planning artifacts still say that the control plane generates the signing key
+
+- Status: open
+- Owner: Correct Course (`bmad-correct-course`; Daniel decides at the Epic 4 decision report)
+- Source: Story 4.11, code review (2026-12-14)
+- Severity: low
+- Detail: Story 4.11 took the chart-generated signing key (`genPrivateKey`, `lookup`, keep) as an `Unattended:` decision and amended the Signing `key` bullet of `architecture.md`. These lines still state runtime generation: `architecture.md:188` ("the control plane generates one on first start and stores it in a Secret (same pattern as the signing key)", which is also wrong for the master key, see `charts/armoury/templates/master-key-secret.yaml`), `epics.md:128` (ARCH18, "generated on first start"; also "public key shown in Settings", which Story 5.5 owns), `epics.md:1392` (Story 4.11 AC 3) and the "Checkpoints" line of `epic-4-context.md`. Settle: Daniel accepts the chart-generated key, then Correct Course changes the four lines; or he rejects it and Story 4.11 reopens. A later story that reads ARCH18 (9.4 `keyless`) must not build runtime generation from the stale text.
+
+## DW-171: Two checkpoint behaviours have no automated proof
+
+- Status: open
+- Owner: `control-plane/tests/ledger_checkpoint_failures.rs` (the retry); `web/e2e/` at the next SeaweedFS image change (the 412)
+- Source: Story 4.11, code review (2026-12-14), Verification Gap layer
+- Severity: low
+- Detail: (1) `backoff(failures).min(interval)` in `evidence/checkpoint/mod.rs` (`every`): both loop-failure tests run at a 2 s interval, where the interval wins (`backoff(1)` is one minute). A change to plain `interval` keeps every test green, and a default install then retries a failed checkpoint a day later. A real test waits more than 60 s in a `test-db` run that is at the Pod deadline (DW-169); the same expression is in `feeds/schedule.rs` and `enrichment/schedule.rs`. Settle: make the backoff a parameter of `every` so that a test can shorten it, for the three loops together. (2) "Never replaced" rests on the store's answer 412 to `If-None-Match: *`. The S3 stub and the unit tests give that answer themselves; the bundled SeaweedFS 4.56 was probed by hand two times (spec Change Log, 2026-12-13 and 2026-12-14). No automated check writes one key two times on the deployed store. Settle: an e2e probe in the Pod (or in `armoury store-check`) when the SeaweedFS image changes. The README now states the requirement for an external store.

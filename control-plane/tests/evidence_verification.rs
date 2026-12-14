@@ -373,13 +373,22 @@ async fn a_ledger_longer_than_one_page_verifies_and_a_stray_seq_breaks_it(
              FROM evidence.ledger WHERE seq = 1000"
         )
     };
-    for (what, seq) in [("a second seq 1000", 1000), ("seq 0", 0)] {
+    let strays = [
+        ("a second seq 1000", 1000, "seq 1000 is held by 2 entries"),
+        ("seq 0", 0, "seq 0 is outside the chain"),
+    ];
+    for (what, seq, reason) in strays {
         raw_sql(AssertSqlSafe(copy(&seq.to_string())))
             .execute(&mut sql)
             .await?;
         let report = verify(&server, &auditor)?;
         assert_eq!(report["status"], "broken", "{what}: {report}");
         assert_eq!(report["first_broken"]["seq"], seq, "{what}: {report}");
+        let given = report["first_broken"]["reason"].as_str();
+        assert!(
+            given.is_some_and(|given| given.contains(reason)),
+            "{report}"
+        );
         assert_eq!(report["entries"], base + 1006, "{what}: {report}");
     }
     Ok(())

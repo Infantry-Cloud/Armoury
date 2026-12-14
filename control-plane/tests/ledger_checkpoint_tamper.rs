@@ -8,8 +8,9 @@ use crate::blackbox::{
     TestResult,
     checkpoints::{
         CHAIN_DIFFERS, CHECKPOINT_SIGNED, DIFFERS_OUTSIDE, ENDS_BEFORE, KEY_ADDED, MALFORMED,
-        OUTSIDE, UNTRUSTED_KEY, checkpoints, entries_of,
+        UNTRUSTED_KEY, checkpoints, entries_of,
         key::{SigningKey, signed, verifies},
+        outside,
         signer::Signer,
         statement::{change_and_recompute, head, remove_from},
     },
@@ -136,13 +137,18 @@ async fn a_checkpoint_signed_with_another_key_is_refused(superuser: PgPool) -> T
     assert_eq!(signer.verification()?["status"], "intact");
     let mut sql = signer.store.sql().await?;
 
-    // The forger's statement is the newest real one with the fingerprint of the forger's key, so
-    // only the key is wrong; cosign verifies its signature with that key.
+    // The forger's statement is the newest real one with the forger's fingerprint and a later time
+    // (so its keys outside are new); cosign verifies its signature with the forger's key.
     let forger = SigningKey::operator(&signer.work, "forger")?;
     let (trusted, other) = (signer.key.fingerprint()?, forger.fingerprint()?);
     let real = &sealed[1];
     assert_eq!(real.statement.matches(&trusted).count(), 1, "{real:?}");
-    let statement = real.statement.replace(&trusted, &other);
+    let made_at = real.parsed()?.made_at;
+    assert_eq!(real.statement.matches(&made_at).count(), 1, "{real:?}");
+    let statement = real
+        .statement
+        .replace(&trusted, &other)
+        .replace(&made_at, "2099-01-01T00:00:00.000000Z");
     let signature = signed(&forger, statement.as_bytes())?;
     assert!(verifies(
         &forger.public,
@@ -195,15 +201,18 @@ async fn a_checkpoint_signed_with_another_key_is_refused(superuser: PgPool) -> T
         forged_id.to_string(),
         "{report}"
     );
-    // Nothing of the forgery is kept outside the database.
-    let objects = signer.store.object_store.objects();
-    assert_eq!(
-        objects
-            .iter()
-            .filter(|(key, _)| key.starts_with(OUTSIDE))
-            .count(),
-        4
+    // The job refuses the forged entry before it writes it: nothing of the forgery goes outside.
+    let store = &signer.store.object_store;
+    let puts = store.writes().len();
+    let run = signer.checkpoint()?;
+    assert!(
+        run.refused_with(&[UNTRUSTED_KEY]),
+        "{:?}:\n{}",
+        run.code,
+        run.output
     );
+    assert_eq!(outside(store).len(), 4, "{:?}", store.writes());
+    assert_eq!(store.writes().len(), puts, "{:?}", store.writes());
     Ok(())
 }
 
@@ -273,6 +282,25 @@ async fn an_older_checkpoint_appended_again_is_refused(superuser: PgPool) -> Tes
     let sealed = signer.seal(2, 2).await?;
     let mut sql = signer.store.sql().await?;
     assert_eq!(signer.verification()?["status"], "intact");
+
+    // The newest checkpoint appended again after other entries covers none of them, so the report
+    // counts them and the job, whose head entry is a checkpoint, is not idle: it seals them.
+    let (newest, covered) = (&sealed[1], sealed[1].parsed()?.head_seq);
+    assert_eq!(remove_from(&mut sql, covered + 1).await?, 1, "{sealed:?}");
+    signer.add_facts(3).await?;
+    let again = append_checkpoint(&mut sql, &newest.statement, &newest.signature).await?;
+    let report = signer.verification()?;
+    assert_eq!(report["status"], "intact", "{report}");
+    assert_eq!(report["uncovered_entries"], 3, "{report}");
+    assert_eq!(report["latest_checkpoint"]["head_seq"], covered, "{report}");
+    let run = signer.checkpoint()?;
+    assert_eq!(run.code, Some(0), "ledger checkpoint:\n{}", run.output);
+    let now = checkpoints(&mut sql).await?;
+    assert_eq!(now.len(), 3, "one new checkpoint entry: {now:?}");
+    assert_eq!(now[2].parsed()?.head_seq, again, "{now:?}");
+    let report = signer.verification()?;
+    assert_eq!(report["status"], "intact", "{report}");
+    assert_eq!(report["uncovered_entries"], 0, "{report}");
 
     // A genuine payload names a genuine head, but one that an earlier checkpoint already passed.
     let older = &sealed[0];

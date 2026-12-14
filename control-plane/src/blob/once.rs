@@ -115,7 +115,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_write_once_put_never_replaces_and_accepts_the_same_bytes() {
-        // PUT 200; PUT 412 then GET 200 (the stub answers with no body, so other bytes).
+        // PUT 200; PUT 412 then GET 200 with the stub's empty body; the last GET answers 404.
         let (addr, seen) = listen(vec![200, 412, 200, 404]);
         let store = store(format!("http://{addr}"), "us-east-1", true);
         store

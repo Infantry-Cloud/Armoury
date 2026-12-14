@@ -151,44 +151,63 @@ async fn a_missing_or_unreadable_key_refuses_the_start(superuser: PgPool) -> Tes
     let folder = |path: &std::path::Path| (KEY_DIR, Some(path.display().to_string()));
     let bad_block = "-----BEGIN PUBLIC KEY-----\nbm8ga2V5\n-----END PUBLIC KEY-----\n".to_owned();
 
-    // (the case, the settings on top of a good key, what the message names)
+    // (the case, the settings on top of a good key, what only its message holds)
     let cases = [
         (
             "no folder",
             vec![folder(&work.path.join("absent"))],
-            "signing",
+            "the folder: ",
         ),
         (
             "an empty folder",
             vec![folder(&work.folder("empty")?)],
-            "signing",
+            "it holds neither cosign.key nor signing-key.pem",
         ),
-        ("a file that is no key", vec![folder(&no_key)], "signing"),
+        (
+            "a file that is no key",
+            vec![folder(&no_key)],
+            "cosign import-key-pair: ",
+        ),
         (
             "a cosign key with a wrong password",
             vec![folder(&wrong_password.dir)],
-            "signing",
+            "cosign public-key: ",
         ),
         (
             "a cosign key without its password",
             vec![folder(&no_password.dir)],
-            "signing",
+            "cosign.password: ",
+        ),
+        (
+            "no setting for the folder",
+            vec![(KEY_DIR, None)],
+            "ARMOURY_SIGNING_KEY_DIR is not set",
         ),
         (
             "a previous public key that is no key",
             vec![(PREVIOUS_KEYS, Some(bad_block))],
-            PREVIOUS_KEYS,
+            "ARMOURY_SIGNING_PREVIOUS_PUBLIC_KEYS: ",
         ),
     ];
+    let fragments = cases.clone().map(|(_, _, names)| names);
+    let mut secrets = vec!["not the password"];
+    for key in [&good, &wrong_password, &no_password] {
+        secrets.extend(key.secrets.iter().map(String::as_str));
+    }
     for (what, env, names) in cases {
         let mut settings = store.settings.clone();
         settings.serve_env.extend(good.env(&[])?);
         settings.serve_env.extend(env);
         let run = settings.serve_to_exit(Duration::from_secs(30))?;
-        assert_ne!(run.code, Some(0), "{what}:\n{}", run.output);
-        let named = run.output.to_lowercase().contains(&names.to_lowercase());
-        assert!(named, "{what}: the message names {names}:\n{}", run.output);
-        let secrets = [&wrong_password.secrets[..], &no_password.secrets[..]].concat();
+        // A refusal by the binary itself: not a panic (101) and not a signal (no code).
+        assert_eq!(run.code, Some(1), "{what}:\n{}", run.output);
+        let signing = run.output.to_lowercase().contains("signing");
+        assert!(signing, "{what}:\n{}", run.output);
+        let named: Vec<&str> = fragments
+            .into_iter()
+            .filter(|fragment| run.output.contains(fragment))
+            .collect();
+        assert_eq!(named, [names], "{what}: its reason only:\n{}", run.output);
         assert!(
             !secrets.iter().any(|secret| run.output.contains(secret)),
             "{what}: the output holds key material"

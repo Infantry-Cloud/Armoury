@@ -60,3 +60,32 @@ fn trust_holds_each_key_once_and_debug_shows_no_private_key() {
         "{shown}"
     );
 }
+
+/// A stand-in cosign: a shell script with `body`, in its own scratch folder.
+fn fake_cosign(body: &str) -> Cosign {
+    use std::os::unix::fs::PermissionsExt;
+    let scratch = std::env::temp_dir().join(format!("armoury-key-test-{}", uuid::Uuid::now_v7()));
+    std::fs::create_dir_all(&scratch).unwrap();
+    let program = scratch.join("cosign");
+    std::fs::write(&program, format!("#!/bin/sh\n{body}\n")).unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    Cosign { program, scratch }
+}
+
+#[tokio::test]
+async fn a_cosign_that_a_signal_ends_is_an_error_and_not_a_refusal() {
+    let key = PublicKey::from_pem(PUBLIC).unwrap();
+    let trust = Trust::new(&key, Vec::new());
+    let verifies = async |cosign: &Cosign| {
+        let result = trust
+            .verifies(cosign, &key.fingerprint, b"statement", b"{}")
+            .await;
+        std::fs::remove_dir_all(&cosign.scratch).unwrap();
+        result
+    };
+    // An exit status is cosign's verdict: the signature does not verify.
+    assert!(!verifies(&fake_cosign("exit 1")).await.unwrap());
+    // No exit status is no verdict: a checkpoint must not read as untrusted.
+    let error = verifies(&fake_cosign("kill -9 $$")).await.unwrap_err();
+    assert!(error.to_string().contains("a signal"), "{error}");
+}

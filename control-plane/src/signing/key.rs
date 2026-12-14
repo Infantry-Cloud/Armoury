@@ -217,7 +217,10 @@ impl Trust {
                 self.cache().insert(digest);
                 Ok(true)
             }
-            Err(Error::Tool(tools::Error::Exit { .. }) | Error::Malformed(_)) => Ok(false),
+            // NOTE: a cosign that a signal ended (no exit status) gave no verdict: an error, not a refusal.
+            Err(Error::Tool(tools::Error::Exit { code: Some(_), .. }) | Error::Malformed(_)) => {
+                Ok(false)
+            }
             Err(error) => Err(error),
         }
     }

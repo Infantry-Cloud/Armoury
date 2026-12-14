@@ -102,6 +102,12 @@ impl S3Stub {
             .collect()
     }
 
+    /// Stores `bytes` under `key`, as another writer of the bucket would.
+    pub fn put(&self, key: &str, bytes: &[u8]) {
+        let mut state = lock(&self.state);
+        state.objects.insert(key.to_owned(), bytes.to_vec());
+    }
+
     /// Makes every object key exist with `bytes`, as a store that holds other content would.
     pub fn answer_every_object_with(&self, bytes: &[u8]) {
         lock(&self.state).every_object = Some(bytes.to_vec());

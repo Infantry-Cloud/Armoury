@@ -127,6 +127,9 @@ test('evidence verification and storage health are auditor reads, and the probes
 	assert.deepEqual([...verification.required].sort(), ['entries', 'status', 'uncovered_entries']);
 	const broken = resolve(verification.properties.first_broken);
 	assert.deepEqual(Object.keys(broken.properties).sort(), ['id', 'reason', 'seq']);
+	const checkpoint = resolve(verification.properties.latest_checkpoint);
+	assert.deepEqual(Object.keys(checkpoint.properties).sort(), ['head_seq', 'id', 'made_at', 'seq']);
+	assert.deepEqual([...checkpoint.required].sort(), ['head_seq', 'id', 'made_at', 'seq']);
 
 	const health = body(spec.paths['/api/v1/health'].get);
 	assert.deepEqual(health.properties.status.enum, ['ok', 'warning']);

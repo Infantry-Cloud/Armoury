@@ -50,8 +50,10 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 - Generated passwords and S3 keys are kept across `helm upgrade`. Helm output and `NOTES.txt` never
   print them.
 - `helm uninstall` keeps the storage volumes (PVCs) and the Secrets with the generated passwords and
-  S3 keys, because the database on the volume still expects those passwords. A clean reinstall
-  deletes both first: `kubectl delete pvc,secret -l app.kubernetes.io/instance=<release>`.
+  S3 keys, because the database on the volume still expects those passwords. It also keeps
+  `<release>-signing-key`. A clean reinstall deletes all of them first:
+  `kubectl delete pvc,secret -l app.kubernetes.io/instance=<release>`. With an external bucket,
+  read "Signed ledger checkpoints" first: the bucket keeps the checkpoints of the deleted key.
 
 ## Values
 
@@ -123,8 +125,8 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `control-plane.feeds.updateInterval` | `6h` | How often a connected control plane checks the Grype DB listing for a newer DB (`30m`, `6h`); it also checks at start. Zero refuses the start. Air-gapped: never. |
 | `control-plane.enrichment.updateInterval` | `6h` | How often a connected control plane fetches the CISA KEV catalogue and the EPSS scores (`30m`, `6h`); it also fetches at start. Zero refuses the start. Air-gapped: never. |
 | `control-plane.evidence.checkpointInterval` | `24h` | How often the head of the evidence ledger is signed and kept outside the database (`30m`, `24h`); at start too when none exists or one is overdue. Zero refuses the start. Air-gapped too. See "Signed ledger checkpoints". |
-| `control-plane.signing.existingSecret` | `""` | Existing Secret with the checkpoint signing key in cosign's `k8s://` layout (`cosign.key`, `cosign.password`); only the control plane mounts it. Empty generates a P-256 key and keeps it in `<release>-signing-key`. |
-| `control-plane.signing.previousPublicKeys` | `[]` | PEM public keys of earlier signing keys, so their checkpoints still verify after a rotation. |
+| `control-plane.signing.existingSecret` | `""` | Existing Secret with the checkpoint signing key in cosign's `k8s://` layout (`cosign.key`, `cosign.password`); only the control plane mounts it. Only an ECDSA P-256 key is accepted; another key refuses the start. Empty generates a P-256 key and keeps it in `<release>-signing-key`. GitOps tools without `lookup` must set this. |
+| `control-plane.signing.previousPublicKeys` | `[]` | PEM public keys (ECDSA P-256) of earlier signing keys, so their checkpoints still verify after a rotation. An entry that is no such key refuses the start. |
 | `control-plane.resources` | requests `100m`/`128Mi`, limits `4` CPU/`5Gi` | The control-plane container; Syft and Grype run inside it and share its CPU and memory. |
 | `postgres-age.persistence.size` | `20Gi` | Bundled Postgres volume. |
 | `postgres-age.persistence.storageClass` | `""` | Empty: the cluster default StorageClass. |
@@ -470,7 +472,8 @@ one is overdue, the control plane signs a checkpoint of the evidence ledger: a s
 `seq`, `id` and hash), the entry count and the covered time range. It appends the statement and its
 Sigstore bundle to the ledger as `ledger.checkpoint_signed`, then writes both to the object store
 under `ledger/checkpoints/<made_at>.json` and `<made_at>.json.sigstore.json`, never replacing an
-object there. `GET /api/v1/evidence/verification` checks every checkpoint signature against the
+object there. An external object store must refuse a PUT with `If-None-Match: *` on an existing key
+(status 412) and must allow a list of that prefix; the bundled SeaweedFS does both. `GET /api/v1/evidence/verification` checks every checkpoint signature against the
 mounted key and `control-plane.signing.previousPublicKeys`, never against a key that the database
 holds, and requires the ledger to hold the head of the newest checkpoint in the object store. It
 names the latest checkpoint and the entries that no checkpoint covers yet. A failed attempt keeps
@@ -479,10 +482,20 @@ the previous checkpoint, shows as the health warning `checkpoint` and is retried
 The signing key comes from `<release>-signing-key`, which the chart generates at the first install
 and keeps, or from `control-plane.signing.existingSecret`. The control plane mounts it read-only and
 needs no Kubernetes right on Secrets. Each public key in use is appended to the ledger as
-`signing.public_key_added`. The control plane loads the key once at start. To rotate the key:
+`signing.public_key_added`. The control plane loads the key once at start. Back the Secret up, or
+at least its public key, with the database: without that key the earlier checkpoints do not verify.
 
-1. Add the old public key to `control-plane.signing.previousPublicKeys`.
-2. Replace the Secret.
+GitOps tools that render the chart without a cluster (Argo CD, Flux with `helm template`) cannot run
+`lookup`, so they would generate a new signing key on every sync: create the Secret yourself and set
+`control-plane.signing.existingSecret`.
+
+To rotate the key:
+
+1. Add the old public key to `control-plane.signing.previousPublicKeys`. Without it the earlier
+   checkpoints do not verify and the job signs nothing. Verification trusts every listed key, so do
+   not list a key that another person holds.
+2. Replace the Secret. For the generated Secret, delete `<release>-signing-key` and run
+   `helm upgrade`: the chart keeps an existing key.
 3. Restart the control plane: `kubectl --context <context> --namespace <namespace> rollout restart
    deployment/<release>-control-plane`.
 
@@ -504,6 +517,9 @@ cosign verify-blob --key signing.pub \
   checkpoint.json
 ```
 
+This proves the signature of the statement. To prove the ledger, compare the statement's `head`
+(`seq`, `id`, `hash`) with that entry of the ledger.
+
 Run `armoury ledger checkpoint` in the control-plane Pod (`kubectl exec`) for one checkpoint now.
 A database restore removes the newest entries, which verification reports as a ledger that ends
 before the newest checkpoint kept outside the database, and the job then signs nothing. After a real
@@ -512,7 +528,11 @@ restore, record it with `armoury ledger record-restore --reason <text>` in the P
 
 A new database on a bucket that already holds the checkpoints of an earlier install reports that the
 ledger ends before the newest checkpoint kept outside the database. Run `armoury ledger
-record-restore` once, or use a new bucket.
+record-restore` once, or use a new bucket. `record-restore` needs a trusted key for that checkpoint:
+when the earlier install had another signing key, add its public key to
+`control-plane.signing.previousPublicKeys` first. Without that key the verification answers an
+error and the job signs nothing; then only a new bucket, or a bucket without the old
+`ledger/checkpoints/` objects, works.
 
 Limits: a change to entries newer than the latest checkpoint is not detected until the
 next checkpoint; the `uncovered_entries` count of the verification shows how many there are.
@@ -521,8 +541,10 @@ A person who controls the database, the object store and the signing key togethe
 ledger and its checkpoints; only Rekor anchoring of the checkpoints (a later release) covers that.
 
 A person who controls the database and can delete objects in the bucket can remove the newest
-entries together with their checkpoints outside the database. Object lock on the bucket, or Rekor
-anchoring, covers that.
+entries together with their checkpoints outside the database. Credentials for the control plane
+that cannot delete under `ledger/checkpoints/` (a bucket policy that denies `s3:DeleteObject`
+there), or Rekor anchoring, cover that. Object lock alone does not: a delete then hides the object
+from the list that the control plane reads.
 
 ## Storage health
 
