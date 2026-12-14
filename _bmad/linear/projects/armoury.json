@@ -4971,6 +4971,14 @@
           "remote": {
             "id": "c354a8f7-a625-47eb-90f4-78659c1474b0"
           }
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:9:9.6:in-progress:test-review-xwtxsyyy",
+          "kind": "comment",
+          "publication": "published",
+          "remote": {
+            "id": "4fbb3f9d-0922-4b6d-b665-2d4dc37375dc"
+          }
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
