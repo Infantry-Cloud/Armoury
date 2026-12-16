@@ -1329,6 +1329,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Detail: `actionlint` runs `shellcheck` when one is on `PATH`. On this workstation `~/.local/share/mise/shims/shellcheck` exists (a global install of `shellcheck` 0.12.0, outside this repository) but no version is set for this project, so the shim exits 1 and `mise run check` fails at `workflows` ("No version is set for shim: shellcheck"). `mise.toml` pins `actionlint` but not `shellcheck`, so the gate's result depends on what else is installed on the host. With `MISE_SHELLCHECK_VERSION=0.12.0` the step runs `shellcheck` and passes. Settle: pin `shellcheck` in `mise.toml` (then CI runs it too), or run `actionlint` with `-shellcheck=` so it never uses an unpinned tool.
 - Also (Story 4.5, Code Review, 2026-12-13): the plain `mise run check` failed at `workflows` again with the same message; the gate ran with `MISE_SHELLCHECK_VERSION=0.12.0`.
 - Also (Story 4.5 close, 2026-12-13): the same failure again; the close-stage gate and the push gate ran with `MISE_SHELLCHECK_VERSION=0.12.0`.
+- Also (Story 4.12 Build, 2026-12-17): the same failure again on plain `mise run check:workflows`; the Build gate ran with `MISE_SHELLCHECK_VERSION=0.12.0` and passed.
 
 ## DW-137: "As of 14:02" names no day, so data that is days old reads as today
 
@@ -1583,6 +1584,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.5, Build (Daniel's review after the fourth TEA test review, 2026-12-13); sprint-change-proposal-2026-12-13-osv-privacy.md
 - Severity: high
 - Detail: the default OSV mode `fleet` (Story 4.4) sends every purl of every stored SBOM to `https://api.osv.dev` on each enrichment run (`enrichment/records.rs::fleet_purls`; `enrichment/osv.rs::query` removes only qualifiers and subpath), so in-house package names, versions and module hosts go out. `armoury bundle scope` (Story 4.5) writes the same list into `scope.json`, which the operator carries out of the air gap. The Story 4.5 Code Review decision and Build review finding 25 accepted this; Daniel reversed it on 2026-12-13. Fix (Story 4.12): mode `ids` (vulnerability IDs only) as the default, `fleet` opt-in with the exclusion list `control-plane.enrichment.osv.exclude`, and the same rules for the scope export. `main` moves only at the epic end, so no release ships the leak if Story 4.12 is done before it.
+- Progress (Story 4.12 Build, 2026-12-16): fixed in the working copy: OSV mode `ids` is the binary and chart default, `fleet` is opt-in with `control-plane.enrichment.osv.exclude` (`ARMOURY_OSV_EXCLUDE`), and `bundle scope` follows both. Served-binary tests `enrichment_osv_privacy.rs` and `bundle_scope_privacy.rs` assert every OSV request. The close stage sets `resolved`.
 
 ## DW-165: `bundle scope` test gaps of the fifth Story 4.5 test review
 
@@ -1591,6 +1593,8 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.5, TEA test review, fifth run (2026-12-13), TR41 and TR42
 - Severity: low
 - Detail: two product mutations keep `control-plane/tests/bundle_scope.rs` green (each run on a test database Pod). (1) TR41: `.filter(|_| osv_mode == OsvMode::Fleet)` on the base in `feeds/bundle/scope.rs:62`: a full-mode instance exports `cve_list_base: null`, and `bundle create` then carries the CVE List baseline in place of the deltas (AC 2 "a full snapshot only when the target instance has no base"). The bundle stays valid and complete. Fix: `assert_eq!(mirror["cve_list_base"], base);` after `bundle_scope.rs:202`. (2) TR42: `WHERE ({IN_SCOPE}) OR a.connection_id IS NULL` in `enrichment/records.rs:113` (`fleet_aliases`): the export lists the IDs of software whose connection was deleted. Fix: a third artifact with one finding alias and a null connection before the export, and that alias in the `hidden` list (`bundle_scope.rs:151`); the expected IDs at `:141` stay.
+- Progress (Story 4.12 Build, 2026-12-16): both gaps are closed in `bundle_scope.rs`: the full-mode scope must name `cve_list_base`, and a third artifact with a null connection adds `CVE-2026-0777` to the hidden list. The TR42 mutation (`OR a.connection_id IS NULL`) makes the test fail; the TR41 assertion was not run as a mutation. The close stage sets `resolved`.
+- Progress (Story 4.12 Build review, 2026-12-17): the TR41 mutation (`.filter(|_| osv.mode == OsvMode::Fleet)` on the base in `feeds/bundle/scope.rs`) makes `bundle_scope.rs:216` fail; reverted. Both gaps are now proven.
 
 ## DW-166: `bundle create` and `verify` test gaps of the fifth Story 4.5 test review
 
@@ -1627,6 +1631,8 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.11 code review, 2026-12-14): the full `mise run check:test-db` on the review patches was red: 228 of 248 passed in 3614 s. The last 19 tests (`software*`, `sessions`, `val_3_age`) failed when the Pod reached its deadline; all 19 passed in a new Pod (273 s). The other failure is the p95 test of DW-129. The lab was slow in that run (the p95 test's idle request took 1.3 to 3.1 s, against about 450 ms), and `mise run dev` ran at the same time. CI baseline before this story: the `cluster` job of run 49159294392 (`c428ddbc`, Story 4.5) took 51 min 28 s for `ci:cluster`, which also holds `api` and `test-tasks-cluster`. The review added no test function; it made eight tests longer. So the local gate step cannot finish under the deadline, and the `cluster` job of the Story 4.11 push is the first full proof. For Daniel: decide the deadline or a split before or at that push.
 - Progress (Story 4.11 TEA test review, 2026-12-16): on a test database Pod of its own, the 27 checkpoint, `evidence_verification` and `posture` tests took 635 s together, and each database test took 130 to 330 s (`ledger_checkpoint_secrecy` 334 s). The time goes to the served control planes and their cosign runs, not to the database. No full run was made.
 - Progress (Story 4.11 close, 2026-12-16): the first full CI measure after the story. CI run 49920051643 on `61e62ebf`: `cluster` `check:test-db` 248/248 in 2,304 s (119 slow), so 1,296 s under the 3600 s deadline; the whole `cluster` job took 46 min 32 s. The local runs reached the deadline on a slower lab with `mise run dev` running. The entry stays open: the margin is about 36 %, and each new database test with a served control plane adds 130 to 330 s of run time across the parallel slots.
+- Progress (Story 4.12 Build, 2026-12-16): the local full `check:test-db` was red again: 214 of 251 passed in 3674 s. The last 36 tests (`scan*`, `sbom_runs`, `roles`, `sessions`, `software*`, `val_3_age`) failed when the Pod reached its deadline (57P01, then 401); all 36 passed on a new Pod (715 s). The other failure is the p95 test of DW-129 (idle request 1.9 to 2.6 s); it fails the same way with the old OSV default `fleet` restored, so Story 4.12 does not cause it.
+- Progress (Story 4.12 Build review, 2026-12-17): the story adds three database tests: two in `enrichment_osv_privacy.rs` (each serves a control plane) and one in `bundle_scope_privacy.rs` (two `create` and two `verify` runs with cosign). Each adds about 130 to 330 s of run time across the parallel slots (finding B13). The CI `cluster` job of the Story 4.12 push is the measure.
 
 ## DW-170: Planning artifacts still say that the control plane generates the signing key
 
@@ -1651,3 +1657,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.11, close stage (2026-12-16)
 - Severity: low
 - Detail: in one full `mise run e2e` run against the dev deployment, while `mise run check:codeql` used the workstation, `software.spec.ts:277` ("the stubbed Software passes axe") found `color-contrast` 2.74 on the detail tab links (`Issues 2`, `Packages 3`): foreground `#56615b` on `#131a16`, a dark-theme pair, although the class is `text-text-2`. The next full run on the same patch passed 55/55. Unknown: whether axe read a colour during a transition or a theme that another spec saved for the admin (`theme.spec.ts`, `palette.spec.ts` save Dark). Settle: a trace of a failing run; then wait for the end of the transition, or pin the theme in the spec before the axe check.
+
+## DW-173: `AGENTS.md` layout does not name the OSV modes and the exclusion list
+
+- Status: open
+- Owner: Daniel (agent-context file; the next `AGENTS.md` layout edit)
+- Source: Story 4.12, Build review (2026-12-17), finding B9
+- Severity: low
+- Detail: the `src/enrichment/` entry of `AGENTS.md` "Layout" still says "OSV (fleet-scoped or full mirror)" and does not list `enrichment/osv/exclude.rs` (the `fleet` exclusion list, Story 4.12) or the default mode `ids`. Agent-context files change only with Daniel's agreement, so the Build triage defers it.
+

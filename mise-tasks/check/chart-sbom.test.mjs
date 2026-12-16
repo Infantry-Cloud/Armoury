@@ -80,11 +80,22 @@ test('KEV and EPSS are fetched at the enrichment interval', () => {
 });
 
 test('the OSV mode is a Helm value', () => {
+	// Story 4.12: `ids` is the default, so an upgrade with the value unset sends no package name.
 	const { docs } = render();
-	assert.equal(environment(docs, armouryContainer(controlPlane(docs))).get('ARMOURY_OSV_MODE'), 'fleet');
+	const defaults = environment(docs, armouryContainer(controlPlane(docs)));
+	assert.equal(defaults.get('ARMOURY_OSV_MODE'), 'ids');
+	assert.equal(defaults.get('ARMOURY_OSV_EXCLUDE'), '[]');
 
 	const set = render('--set', 'control-plane.enrichment.osv.mode=full');
 	assert.equal(environment(set.docs, armouryContainer(controlPlane(set.docs))).get('ARMOURY_OSV_MODE'), 'full');
+
+	const fleet = render(
+		'--set', 'control-plane.enrichment.osv.mode=fleet',
+		'--set-json', 'control-plane.enrichment.osv.exclude=["pkg:npm/@acme/","pkg:golang/git.corp.internal/"]',
+	);
+	const opted = environment(fleet.docs, armouryContainer(controlPlane(fleet.docs)));
+	assert.equal(opted.get('ARMOURY_OSV_MODE'), 'fleet');
+	assert.deepEqual(JSON.parse(opted.get('ARMOURY_OSV_EXCLUDE')), ['pkg:npm/@acme/', 'pkg:golang/git.corp.internal/']);
 });
 
 test('every connection is enumerated again at the interval', () => {

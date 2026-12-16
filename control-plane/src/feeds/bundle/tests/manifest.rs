@@ -54,7 +54,7 @@ fn a_manifest_that_breaks_a_rule_is_refused() {
     manifest_with(|_| {}).unwrap();
     // The text rule's length limit is inclusive.
     manifest_with(|m| m["components"][1]["version"] = json!("1".repeat(2048))).unwrap();
-    let refused: [Change; 36] = [
+    let refused: [Change; 38] = [
         ("a created_at that is not a time", &|m| {
             m["created_at"] = json!("today")
         }),
@@ -153,6 +153,13 @@ fn a_manifest_that_breaks_a_rule_is_refused() {
         ("OSV in another mode than the scope's", &|m| {
             m["components"][4]["mode"] = json!("full")
         }),
+        ("ids OSV beside a fleet scope", &|m| {
+            m["components"][4]["mode"] = json!("ids")
+        }),
+        ("an unknown OSV mode", &|m| {
+            m["scope"]["osv_mode"] = json!("mirror");
+            m["components"][4]["mode"] = json!("mirror");
+        }),
         ("a delta from another base than the scope's", &|m| {
             m["components"][3]["base"] = json!("2026-12-09")
         }),
@@ -187,6 +194,13 @@ fn a_manifest_that_breaks_a_rule_is_refused() {
     })
     .unwrap();
     manifest_with(|m| m["components"][3] = baseline()).unwrap();
+    // Story 4.12: an `ids` scope and its `ids` OSV component.
+    manifest_with(|m| {
+        m["scope"]["osv_mode"] = json!("ids");
+        m["components"][4]["mode"] = json!("ids");
+        m["components"][4]["files"] = json!([file("components/osv/ids.zip")]);
+    })
+    .unwrap();
     // A delta of the base day itself: the version is the base.
     manifest_with(|m| m["components"][3]["version"] = json!("2026-12-10")).unwrap();
 }

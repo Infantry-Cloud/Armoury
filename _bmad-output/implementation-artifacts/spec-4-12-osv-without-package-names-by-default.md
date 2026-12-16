@@ -2,9 +2,10 @@
 title: 'Story 4.12: OSV without package names by default'
 type: 'feature'
 created: '2026-12-16'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 risk: 'normal'
+baseline_commit: '6a734ef3ce0dc1ed00e1b14a5c14f27963e578bb'
 review_loop_iteration: 0
 context:
   - '{project-root}/project-context.md'
@@ -64,12 +65,12 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `control-plane/src/enrichment/{mod.rs,schedule.rs,osv/exclude.rs,osv.rs}` -- add `Ids` (default), `Exclusion`, `OsvSettings` and `osv_settings_from_env`; unit tests for the default, each mode, entry refusals, decoded and case-free matching -- AC 1, 2, 4.
-- [ ] T2 `control-plane/src/enrichment/osv/run.rs` -- `ids` skips the package step; `fleet` applies the exclusion and logs the count -- AC 1, 2.
-- [ ] T3 `control-plane/src/feeds/bundle/{scope.rs,manifest.rs,sources/records.rs}` + `src/main.rs` -- the scope export, the `ids` rule, the manifest mode and the `ids` OSV component; wire the settings -- AC 2, 3.
-- [ ] T4 chart values, deployment, README and `chart-sbom.test.mjs` -- default `ids`, `exclude: []` as `ARMOURY_OSV_EXCLUDE` JSON, the upgrade note and opt-in text -- AC 2, 4.
-- [ ] T5 `control-plane/tests/enrichment_osv_privacy.rs` (new) + `enrichment_records.rs`, `records_stub.rs`, `feed_settings.rs` -- served-binary tests for `ids` (mode unset) and `fleet` with exclusion; the startup refusal -- AC 1, 2, 4, 5.
-- [ ] T6 `control-plane/tests/bundle_scope_privacy.rs` (new), `bundle_scope.rs`, `bundle_create_plans.rs`, `src/feeds/bundle/tests/{scope,manifest}.rs` -- scope export in `ids` and `fleet` with exclusion, then `create` against the stub; an `ids` bundle verifies; DW-165 fixes -- AC 3, 5.
+- [x] T1 `control-plane/src/enrichment/{mod.rs,schedule.rs,osv/exclude.rs,osv.rs}` -- add `Ids` (default), `Exclusion`, `OsvSettings` and `osv_settings_from_env`; unit tests for the default, each mode, entry refusals, decoded and case-free matching -- AC 1, 2, 4.
+- [x] T2 `control-plane/src/enrichment/osv/run.rs` -- `ids` skips the package step; `fleet` applies the exclusion and logs the count -- AC 1, 2.
+- [x] T3 `control-plane/src/feeds/bundle/{scope.rs,manifest.rs,sources/records.rs}` + `src/main.rs` -- the scope export, the `ids` rule, the manifest mode and the `ids` OSV component; wire the settings -- AC 2, 3.
+- [x] T4 chart values, deployment, README and `chart-sbom.test.mjs` -- default `ids`, `exclude: []` as `ARMOURY_OSV_EXCLUDE` JSON, the upgrade note and opt-in text -- AC 2, 4.
+- [x] T5 `control-plane/tests/enrichment_osv_privacy.rs` (new) + `enrichment_records.rs`, `records_stub.rs`, `feed_settings.rs` -- served-binary tests for `ids` (mode unset) and `fleet` with exclusion; the startup refusal -- AC 1, 2, 4, 5.
+- [x] T6 `control-plane/tests/bundle_scope_privacy.rs` (new), `bundle_scope.rs`, `bundle_create_plans.rs`, `src/feeds/bundle/tests/{scope,manifest}.rs` -- scope export in `ids` and `fleet` with exclusion, then `create` against the stub; an `ids` bundle verifies; DW-165 fixes -- AC 3, 5.
 
 **Acceptance Criteria:** see the frozen list above.
 
@@ -84,15 +85,15 @@ context:
 
 | AC | Planned test (`path::name`) | Level | Result |
 | --- | --- | --- | --- |
-| 1 | `control-plane/tests/enrichment_osv_privacy.rs::by_default_osv_is_asked_by_vulnerability_id_only` | served binary, test DB | planned |
-| 2 | `control-plane/tests/enrichment_osv_privacy.rs::fleet_mode_leaves_out_the_exclusion_list` and `tests/feed_settings.rs::a_zero_update_interval_refuses_to_start`; `enrichment/osv/exclude.rs` unit tests | served binary, unit | planned |
-| 3 | `control-plane/tests/bundle_scope_privacy.rs::the_scope_holds_no_excluded_package_and_ids_mode_no_package`; `tests/bundle_create_plans.rs::an_ids_scope_carries_the_records_of_its_ids`; `feeds/bundle/tests/{scope,manifest}.rs` | binary + test DB, unit | planned |
-| 4 | `enrichment/schedule.rs` unit test of the default; `mise-tasks/check/chart-sbom.test.mjs::the OSV mode is a Helm value`; README read | unit, chart render | planned |
-| 5 | AC 1 to 3 tests: each asserts on every request the stub received (path and body) | served binary, binary | planned |
+| 1 | `control-plane/tests/enrichment_osv_privacy.rs::by_default_osv_is_asked_by_vulnerability_id_only` (mode unset; every OSV request is a GET of an in-scope alias; ledger `mode: ids`; the issue join) | served binary, test DB | pass (fails with the package step in `ids` mode) |
+| 2 | `control-plane/tests/enrichment_osv_privacy.rs::fleet_mode_leaves_out_the_exclusion_list`; `control-plane/tests/feed_settings.rs::a_bad_setting_refuses_to_start`; `enrichment/osv/exclude.rs::{an_entry_that_is_not_a_purl_prefix_is_refused_by_name, a_prefix_matches_decoded_and_without_ascii_case}`; `enrichment/schedule.rs::the_exclusion_list_is_a_json_list_of_purl_prefixes` | served binary, binary, unit | pass (fails without the exclusion) |
+| 3 | `control-plane/tests/bundle_scope_privacy.rs::the_scope_holds_no_excluded_package_and_ids_mode_no_package`; `control-plane/tests/bundle_create_plans.rs::an_ids_scope_carries_the_records_of_its_ids`; `feeds/bundle/tests/scope.rs::a_scope_that_breaks_a_rule_is_refused`; `feeds/bundle/tests/manifest.rs::a_manifest_that_breaks_a_rule_is_refused` | binary + test DB, binary, unit | pass (fails without the scope exclusion) |
+| 4 | `enrichment/schedule.rs::the_osv_mode_is_ids_unless_fleet_or_full_and_nothing_else`; `mise-tasks/check/chart-sbom.test.mjs::the OSV mode is a Helm value`; README upgrade note: manual read; dev deployment after `mise run dev:migrate`: start log `osv_mode: ids` | unit, chart render, manual | pass |
+| 5 | The AC 1 to 3 tests: each asserts on every request the OSV stub received (`RecordsStub::request_texts`: method, path and body) | served binary, binary | pass |
 
 ## Design Notes
 
-`ARMOURY_OSV_EXCLUDE` is a JSON list (`toJson` in the chart), so an entry may hold any character. An entry is `pkg:` + a type (`[a-z][a-z0-9.+-]*`, any case) + `/` + valid percent escapes, with no `?` or `#`. An empty remainder (`pkg:npm/`) is allowed: it excludes a whole type.
+`ARMOURY_OSV_EXCLUDE` is a JSON list (`toJson` in the chart), so an entry may hold any character. An entry is `pkg:` + a type (`[a-z][a-z0-9.+-]*`, any case) + `/` + valid percent escapes, with no `?`, `#`, whitespace or control character (review B1). An empty remainder (`pkg:npm/`) is allowed: it excludes a whole type.
 
 ## Verification
 
@@ -107,8 +108,38 @@ context:
 
 - Linear (CHECKPOINT 1): drift gate `plan --check` exit 3 only for `story:4:4.12` and `story:4:4.13` (no baseline). Creating the story issue failed with the workspace free issue limit (HTTP 400, request a6b180505d260bf8). The story and tasks T1-T6 (`task:story:4:4.12:t1`..`t6`) are `pending` in the manifest; Reconcile publishes them.
 
+- Linear (Build end): creating the story issue in In Review failed with the free issue limit (HTTP 400, request a6b25b658ac6f45c). The story, tasks T1-T6 and the In Review activity note stay `pending` for Reconcile.
+
 ## Spec Change Log
 
 - 2026-12-16 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"). Risk `normal`: the story changes data egress, not authentication, authorisation, signing or tamper evidence (story-lifecycle.md "High-risk stories"; flow.json does not list 4.12).
 
+- 2026-12-16 -- Build: implemented T1-T6. `osv_settings_from_env` replaces `osv_mode_from_env`; the start log adds `osv_excluded_prefixes` (a count). An exclusion entry may start `pkg:` in any case (matching ignores ASCII case). In `fleet` mode the scope export warns `excluded` beside the existing `dropped_packages`/`dropped_ids` warning.
+- 2026-12-16 -- Build: verification. `check:pins`, `lob`, `secrets`, `rust`, `test-rust` (419/419), `web`, `chart`, `api` green; `check:workflows` green with `MISE_SHELLCHECK_VERSION=0.12.0` (the global shellcheck shim has no version on this machine). Mutation runs: removing the `ids` mode guard, the run exclusion, the scope exclusion and adding TR42 each fail their test. Full `check:test-db`: 214/251 in 3674 s, the last 36 killed by the Pod deadline (DW-169), all 36 pass on a new Pod; `agent_reconnects` p95 fails on the slow lab network also with the old `fleet` default (DW-129). `mise run dev` manual checks not run here.
+- 2026-12-17 -- Build review pass 1 (Review Triage Log): patched B1/E1 (an exclusion entry with whitespace or a control character is refused), B2 (`Kept.unused`: the prefixes that matched no package are counted in the log as `unused_prefixes`), B4, B5/A2 (the Alpine exclusion in the served fleet test), B7 (renames `by_api`, `osv_scoped`, `a_bad_setting_refuses_to_start`), B8, B9 (`records.rs` comment), B11 (README upgrade paragraph with `--set-json`). Deferred: DW-173 (AGENTS.md layout), a DW-169 progress line. Rejected: B3, B6, B10, B14, A1, A3. The `fleet` scope export now logs the excluded count at INFO with the check's own message, not as a WARN.
+- 2026-12-17 -- Build verification after the patches: the 14 OSV and bundle database tests pass on a test Pod (`enrichment_osv*`, `bundle_scope*`, `enrichment_records`, `enrichment_catch_up`, `enrichment_failures`; 340 s); the 9 changed unit and standalone tests pass; `cargo clippy --all-targets` clean. TR41 mutation (`.filter(|_| osv.mode == OsvMode::Fleet)` on the base) fails `bundle_scope.rs:216`, then reverted.
+- 2026-12-17 -- Dev deployment: `mise run dev:migrate` (chart revision 58) recreated the dev Pod with `ARMOURY_OSV_MODE=ids` and `ARMOURY_OSV_EXCLUDE=[]`. Start log: `osv_mode: ids`, `osv_excluded_prefixes: 0`; the OSV check ran without a package step ("0 OSV records fetched, none changed"; no querybatch log). In the Pod: `armoury bundle scope` gives `osv_mode: ids`, `packages: []`; with `fleet` and `["pkg:golang/","pkg:go/x/"]` the log says `excluded: 1155`, `unused_prefixes: 1` and names nothing; `["pkg:npm/@acme/ "]` refuses with the reason. No new OSV snapshot was written, so the ledger `mode: ids` was seen in the tests only.
+- 2026-12-17 -- Gate: `MISE_SHELLCHECK_VERSION=0.12.0 mise run check` passed (all steps, `api` included). The plain `check:workflows` fails only on the host shellcheck shim (DW-136, progress line added). Build ends: spec `done`, sprint status `review`; the loop runs the close stage next (no push).
+
 ## Review Triage Log
+
+Review pass 1 (2026-12-17). The review model `anthropic/claude-fable-5-2` answered HTTP 429 (rate limit) on two launches, so the four layers ran on the session model (team policy). Layers: Blind Hunter (B1-B14), Edge Case Hunter (E1), Verification Gap (no gaps), Acceptance Auditor (A1-A6).
+
+| ID | Finding | Verdict | Evidence | Route |
+| --- | --- | --- | --- | --- |
+| B1, E1 | A space or control character in an exclusion entry is accepted and never matches | medium | `prefix()` checked the scheme, type, `?`/`#` and escapes only; `"pkg:npm/@acme/ "` parsed and matched no decoded purl, so the package was sent | patch: refuse whitespace and control characters; unit cases added |
+| B2 | A prefix that matches no package (`pkg:go/` for `pkg:golang/`) gives no signal | low | `keep` returned only the left-out count; a typo of the type is plausible and leaks silently | patch: `Kept.unused`, logged as `unused_prefixes` (a count) |
+| B3 | `Debug` of `Exclusion` could print prefixes in a future log | false | no current log or error formats `Exclusion`, `OsvSettings` or `Source` with `Debug`; the claim is about code that does not exist | reject |
+| B4 | `bundle_scope_privacy` `all()` passes on no request; fleet pass does not check the asked packages | low | `ids_requests.iter().all(..)` is true when empty | patch: exact set of the ids GETs; fleet pass asserts the npm and Alpine queries |
+| B5, A2 | No test excludes an Alpine purl, which becomes an ecosystem query | low | all exclusion tests used npm and golang prefixes | patch: `pkg:apk/alpine/` in the served fleet test, no `musl`/`alpine` in any request; apk case in the unit test |
+| B6 | The scope OSV mode stays a string and builds a file name | low | `format!("{}.zip", scope.osv_mode)` runs only after `Scope::check` accepted `ids`/`fleet`; no unsafe name reaches it; the fix is a refactor | reject |
+| B7 | Stale names: `Enrichment::fleet`, `osv_fleet`, `a_zero_update_interval_refuses_to_start` | low | they now also serve `ids` and the OSV settings | patch: `by_api`, `osv_scoped`, `a_bad_setting_refuses_to_start` |
+| B8 | Nested match in `scope::export` has an impossible `Full` arm | low | the inner match is inside the `Ids \| Fleet` arm | patch: an `if` on `Fleet` |
+| B9, A4 | Stale `records.rs:68` comment; `AGENTS.md` layout says "fleet-scoped or full mirror" | low | `Written.detail` doc listed `("mode", "fleet")` only; the AGENTS.md entry predates `ids` | patch for `records.rs`; defer `AGENTS.md` (agent-context file) as DW-173 |
+| B10, A5 | `osv/run.rs` above the 300-line warning | low | 323 lines, now 318; below the 500-line limit; `check:lob` warns only | reject: the fix moves code for a warning |
+| B11 | README shows no `--set-json` for the list; the upgrade note is inside a long bullet | low | a plain `--set` string renders as a JSON string and refuses the start | patch: own upgrade paragraph with the `--set-json` example |
+| B12, A6 | TR41 mutation, the dev checks and a single green `check:test-db` not run | low | Change Log said so | handled in Build verification (Change Log), not a code patch |
+| B13 | Three new database tests add to the DW-169 deadline margin | low | each served test adds 130-330 s | defer: progress line on DW-169 |
+| B14 | An exclusion list without `fleet` mode is silently ignored | false | in `ids` and `full` mode no package is sent, so the ignored list causes no leak; the README says the list is `fleet` only | reject |
+| A1 | AC 1 join tested only on the record's own ID, not on another alias | false | the join code is unchanged and `enrichment_record_issues.rs::cna_and_osv_join_on_any_alias_and_keep_their_own_labels` still asserts the join on an alias | reject |
+| A3 | The AC-to-test table names folders and a README note, not tests | low | the fix edits this spec | reject (spec edit); the table is refreshed with the final test names at Build end |

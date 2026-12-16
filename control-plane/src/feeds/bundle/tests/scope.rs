@@ -33,7 +33,7 @@ fn scope_with(change: impl Fn(&mut Value)) -> Result<Scope, String> {
 fn a_scope_that_breaks_a_rule_is_refused() {
     let read = scope_with(|_| {}).unwrap();
     assert_eq!(read.base().unwrap().to_string(), "2026-12-10");
-    let refused: [Change; 18] = [
+    let refused: [Change; 20] = [
         ("an unknown field", &|s| {
             s["host"] = json!("registry.internal")
         }),
@@ -68,6 +68,10 @@ fn a_scope_that_breaks_a_rule_is_refused() {
             s["osv_mode"] = json!("full");
             s["packages"] = json!([]);
         }),
+        ("an ids scope with packages", &|s| {
+            s["osv_mode"] = json!("ids")
+        }),
+        ("an unknown OSV mode", &|s| s["osv_mode"] = json!("mirror")),
         ("a base in the basic date form", &|s| {
             s["cve_list_base"] = json!("20261210")
         }),
@@ -91,6 +95,13 @@ fn a_scope_that_breaks_a_rule_is_refused() {
     for (what, change) in refused {
         assert!(scope_with(change).is_err(), "{what}");
     }
+    // Story 4.12: an `ids` scope lists vulnerability IDs only.
+    let ids = scope_with(|s| {
+        s["osv_mode"] = json!("ids");
+        s["packages"] = json!([]);
+    })
+    .unwrap();
+    assert_eq!(ids.vulnerability_ids.len(), 2);
 }
 
 #[test]

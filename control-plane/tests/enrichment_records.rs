@@ -32,11 +32,23 @@ pub(crate) async fn served(
     osv_mode: &str,
     air_gapped: bool,
 ) -> TestResult<(Store, Server, String)> {
+    let mode = [("ARMOURY_OSV_MODE", Some(osv_mode.to_owned()))];
+    served_with(superuser, label, stub, &mode, air_gapped).await
+}
+
+/// As `served`, with the OSV settings of `osv_env` only (none: the binary's defaults).
+pub(crate) async fn served_with(
+    superuser: &PgPool,
+    label: &str,
+    stub: &RecordsStub,
+    osv_env: &[(&'static str, Option<String>)],
+    air_gapped: bool,
+) -> TestResult<(Store, Server, String)> {
     let mut store = Store::create(superuser, label).await?;
     store.settings.air_gapped = air_gapped;
     let env = &mut store.settings.serve_env;
     env.extend(stub.env());
-    env.push(("ARMOURY_OSV_MODE", Some(osv_mode.to_owned())));
+    env.extend(osv_env.iter().cloned());
     env.push(("ARMOURY_ENRICHMENT_UPDATE_INTERVAL", Some("1s".to_owned())));
     env.push(("ARMOURY_REENUMERATE_INTERVAL", Some("20m".to_owned())));
     let server = store.settings.serve()?;

@@ -65,7 +65,7 @@ pub struct Written<'a> {
     pub checksum: &'a str,
     /// The records of the document (CVE List) or the records written (OSV).
     pub entries: usize,
-    /// `("kind", "baseline")`, `("kind", "delta")` or `("mode", "fleet")`.
+    /// `("kind", "baseline")`, `("kind", "delta")` or `("mode", "ids" | "fleet" | "full")`.
     pub detail: (&'static str, &'a str),
 }
 

@@ -11,7 +11,7 @@ mod schedule;
 mod store;
 pub(crate) mod update;
 
-pub use schedule::{interval_from_env, osv_mode_from_env};
+pub use schedule::{interval_from_env, osv_settings_from_env};
 
 use std::{
     collections::HashMap,
@@ -86,8 +86,10 @@ impl Feed {
 /// How OSV records are fetched (`ARMOURY_OSV_MODE`, chart `control-plane.enrichment.osv.mode`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum OsvMode {
-    /// The advisories of the packages in stored SBOMs and of the fleet's finding aliases (OSV API).
+    /// The records of the fleet's finding aliases only, by ID (OSV API): no package leaves.
     #[default]
+    Ids,
+    /// As `Ids`, and the advisories of the packages in stored SBOMs not on the exclusion list.
     Fleet,
     /// Every OSV record (`all.zip`).
     Full,
@@ -96,10 +98,18 @@ pub enum OsvMode {
 impl OsvMode {
     pub fn name(self) -> &'static str {
         match self {
+            Self::Ids => "ids",
             Self::Fleet => "fleet",
             Self::Full => "full",
         }
     }
+}
+
+/// The OSV mode and, for `fleet`, the purl prefixes never sent (`ARMOURY_OSV_EXCLUDE`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct OsvSettings {
+    pub mode: OsvMode,
+    pub exclude: osv::Exclusion,
 }
 
 /// Where the schedule fetches each source.
@@ -113,7 +123,7 @@ pub struct Source {
     /// The OSV API base, ending in `/`.
     pub osv_api: Url,
     pub osv_all: Url,
-    pub osv_mode: OsvMode,
+    pub osv: OsvSettings,
     /// Where the large downloads are written (`/tmp`, chart `scratchSizeLimit`).
     pub scratch: PathBuf,
 }

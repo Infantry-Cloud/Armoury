@@ -51,7 +51,7 @@ pub struct Component {
     /// `cve_list` deltas only: the version that they apply to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base: Option<String>,
-    /// `osv` only: `fleet` or `full`.
+    /// `osv` only: `ids`, `fleet` or `full`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mode: Option<String>,
     pub files: Vec<File>,
@@ -214,8 +214,8 @@ pub fn checksum(text: &str) -> Result<(), String> {
 
 pub(super) fn mode(text: &str) -> Result<(), String> {
     match text {
-        "fleet" | "full" => Ok(()),
-        other => Err(format!("the OSV mode {other:?} is not fleet or full")),
+        "ids" | "fleet" | "full" => Ok(()),
+        other => Err(format!("the OSV mode {other:?} is not ids, fleet or full")),
     }
 }
 

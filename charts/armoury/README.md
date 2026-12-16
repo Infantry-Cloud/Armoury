@@ -360,8 +360,13 @@ elsewhere is accepted.
   from its GitHub releases (`https://github.com/CVEProject/cvelistV5/releases/download/`): a
   baseline of every record (about 700 MB, unpacked in the scratch folder, so allow about 1.5 GB of
   `scratchSizeLimit`), then each end-of-day delta. `control-plane.enrichment.osv.mode` picks how OSV
-  records are fetched: `fleet` (default) asks `https://api.osv.dev` for the packages of stored
-  SBOMs and the aliases of findings; `full` downloads every record
+  records are fetched: `ids` (default) asks `https://api.osv.dev` only for the records of the
+  aliases of findings (`GET /v1/vulns/{id}`) and sends no package name, version or purl; `fleet`
+  (opt-in) also sends the purl of each package in stored SBOMs, except those that start with a
+  prefix in `control-plane.enrichment.osv.exclude` (for example `pkg:npm/@acme/` or
+  `pkg:golang/git.corp.internal/`; matched percent-decoded and in any case; an entry that is not
+  `pkg:<type>/...` or holds a space refuses the start; the log counts the packages left out and
+  the prefixes that matched no package, and never names them); `full` downloads every record
   (`https://osv-vulnerabilities.storage.googleapis.com/all.zip`, about 3.3 GB) to the scratch
   folder each check. Each document or run that writes records is one snapshot with an
   `enrichment.cve_list.activated` or `enrichment.osv.activated` ledger entry; a correction is a
@@ -369,6 +374,17 @@ elsewhere is accepted.
   `networkPolicy.enabled: true` in connected mode, admit `github.com`, its release-asset redirect
   host `release-assets.githubusercontent.com` and `api.osv.dev` in `networkPolicy.extraEgress`,
   and for `full` mode `osv-vulnerabilities.storage.googleapis.com`. Air-gapped: no request is made.
+
+  **Upgrade note (Story 4.12):** the OSV default was `fleet`, which sent every in-house package
+  name and version to OSV; an upgrade with the value unset runs `ids`. To keep the package
+  advisories, opt in to `fleet` and list your private namespaces (a list needs `--set-json` or a
+  values file; a plain `--set` string refuses the start):
+
+  ```sh
+  --set control-plane.enrichment.osv.mode=fleet \
+  --set-json 'control-plane.enrichment.osv.exclude=["pkg:npm/@acme/","pkg:golang/git.corp.internal/"]'
+  ```
+
 - **Workers:** two Grype runs at once (about 100 MB of memory each).
 - A failed scan marks the image `scan_failed` with the reason and retries after 1 min, doubling to
   at most 1 h; an earlier finished scan and its findings stay.
@@ -384,13 +400,13 @@ plane image carries the pinned cosign (3.1.6, checked against its published SHA-
    (encrypted with the password you type) and `cosign.pub`. Keep the private key off the
    air-gapped instance; the public key verifies bundles.
 2. **Scope**, in the air-gapped instance: `kubectl exec deploy/<release>-control-plane -- armoury
-   bundle scope > scope.json` writes the instance's CVE List version, its OSV mode and, in `fleet`
-   mode, the OSV query of each package in scope and the aliases of its findings. It holds no
-   credential, connection name, registry host or purl qualifier. It does name each in-scope package
-   and version, private package names and module paths (such as an internal Go module host)
-   included, and `create` sends them to `api.osv.dev`: review the file, or set the chart value
-   `control-plane.enrichment.osv.mode` to `full` to send none (the bundle then carries the full
-   OSV mirror).
+   bundle scope > scope.json` writes the instance's CVE List version, its OSV mode and, in `ids`
+   (default) and `fleet` mode, the aliases of its findings; only `fleet` mode adds the OSV query of
+   each package in scope that `control-plane.enrichment.osv.exclude` does not list. It holds no
+   credential, connection name, registry host, purl qualifier, exclusion entry or excluded package.
+   In `fleet` mode it names the other in-scope packages and versions, and `create` sends them to
+   `api.osv.dev`: review the file. `ids` mode names no package; `full` sends none either (the
+   bundle then carries the full OSV mirror).
 3. **Create**, on a connected machine, with the `armoury` binary and cosign 3.1.6 on the path (the
    control-plane image has both): `read -s COSIGN_PASSWORD; export COSIGN_PASSWORD`, then
    `armoury bundle create --key cosign.key --scope scope.json [--out <file>]` (the password only in
@@ -404,7 +420,8 @@ plane image carries the pinned cosign (3.1.6, checked against its published SHA-
    updates, validates each document with the same parser, stages the files beside the output, and
    signs the manifest; a wrong key or password fails before the downloads. The CVE List travels as the daily deltas
    from the scope's version (a baseline when it has none or it is more than 30 days old) and OSV in
-   the scope's mode, so a fleet bundle is the Grype DB (about 190 MB) and a few tens of MB more
+   the scope's mode (`ids.zip` or `fleet.zip` of the scope's records, or `all.zip`), so an `ids` or
+   `fleet` bundle is the Grype DB (about 190 MB) and a few tens of MB more
    (226 MB measured). Without `--scope` the bundle is complete: the CVE List baseline and the full
    OSV mirror, about 4.3 GB; that run takes tens of minutes (46 measured with a debug build), and
    `create` prints its report only at the end. Any failure, Ctrl-C or SIGTERM leaves no bundle.

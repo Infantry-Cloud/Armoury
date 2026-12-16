@@ -1,5 +1,5 @@
-//! The record sources of a bundle: the CVE List by the online catch-up rule, and OSV fleet-scoped
-//! (the scope's records as a zip of `<id>.json`) or as the full mirror's `all.zip`.
+//! The record sources of a bundle: the CVE List by the online catch-up rule, and OSV scoped by IDs
+//! or the fleet (the scope's records as a zip of `<id>.json`) or as the full mirror's `all.zip`.
 
 use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
@@ -144,21 +144,21 @@ async fn cve_baseline(
     Ok(built)
 }
 
-/// OSV in the scope's mode: the fleet's records as a zip of `<id>.json`, else `all.zip`.
+/// OSV in the scope's mode: an `ids` or `fleet` scope's records as a zip of `<id>.json`, else `all.zip`.
 pub(in crate::feeds::bundle) async fn osv(
     source: &enrichment::Source,
     scope: Option<&Scope>,
     created_at: Timestamp,
     stage: &Stage<'_>,
 ) -> Result<Component, Error> {
-    match scope.filter(|scope| scope.osv_mode == "fleet") {
-        Some(scope) => osv_fleet(source, scope, created_at, stage).await,
+    match scope.filter(|scope| scope.osv_mode != "full") {
+        Some(scope) => osv_scoped(source, scope, created_at, stage).await,
         None => osv_full(source, created_at, stage).await,
     }
 }
 
-/// The records that querybatch lists for the scope's packages, and each scope ID that OSV has.
-async fn osv_fleet(
+/// The records that querybatch lists for a fleet scope's packages, and each scope ID that OSV has.
+async fn osv_scoped(
     source: &enrichment::Source,
     scope: &Scope,
     created_at: Timestamp,
@@ -172,9 +172,14 @@ async fn osv_fleet(
         .iter()
         .map(|package| package.query().map_err(|reason| failed(name, reason)))
         .collect::<Result<BTreeSet<_>, _>>()?;
-    let listed = fleet::listed(http, api, queries.into_iter().collect())
-        .await
-        .map_err(fail)?;
+    let fleet_mode = scope.osv_mode == "fleet";
+    let listed = if fleet_mode {
+        fleet::listed(http, api, queries.into_iter().collect())
+            .await
+            .map_err(fail)?
+    } else {
+        Vec::new()
+    };
     let mut ids: BTreeSet<String> = scope.vulnerability_ids.iter().cloned().collect();
     ids.extend(listed.into_iter().map(|listed| listed.id));
     if let Some(bad) = ids.iter().find(|id| !is_id(id)) {
@@ -207,8 +212,9 @@ async fn osv_fleet(
         newest.unwrap_or(created_at).to_string(),
         newest.unwrap_or(created_at),
     );
-    built.mode = Some("fleet".to_owned());
-    built.files.push(stage.write(name, "fleet.zip", &zip)?);
+    let file = format!("{}.zip", scope.osv_mode);
+    built.mode = Some(scope.osv_mode.clone());
+    built.files.push(stage.write(name, &file, &zip)?);
     Ok(built)
 }
 

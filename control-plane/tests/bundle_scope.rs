@@ -4,7 +4,7 @@
 
 use jiff::Timestamp;
 use serde_json::{Value, json};
-use sqlx::{PgPool, query};
+use sqlx::{PgPool, query, query_scalar};
 
 use crate::{
     blackbox::{
@@ -17,10 +17,11 @@ use crate::{
         },
         database::Store,
         feed_archives::sha256_hex,
-        findings::{Finding, finding},
+        findings::{Finding, checked, finding},
+        posture::digest,
         secret,
     },
-    enrichment_osv::{REMOVED_ALIAS, fleet},
+    enrichment_osv::{A, REMOVED_ALIAS, fleet},
 };
 
 const FIELDS: [&str; 7] = [
@@ -35,6 +36,8 @@ const FIELDS: [&str; 7] = [
 
 /// A finding alias in scope that breaks the scope's ID rule (a space and a slash).
 const UNSAFE_ALIAS: &str = "BAD ID/1";
+/// The finding alias of software whose connection was deleted: out of scope.
+const ORPHAN_ALIAS: &str = "CVE-2026-0777";
 
 /// The scope manifest that stdout holds, and nothing else, after its own fields were checked.
 fn scope_of(stdout: &str) -> TestResult<Value> {
@@ -94,6 +97,16 @@ async fn the_scope_lists_only_vulnerability_ids_and_package_coordinates(
 
     fleet(&mut sql).await?;
     finding(&mut sql, 1, &Finding::new(UNSAFE_ALIAS, "high")).await?;
+    // DW-165: software whose connection was deleted is out of scope.
+    let db: String = query_scalar("SELECT version FROM feeds.grype_databases")
+        .fetch_one(&mut sql)
+        .await?;
+    checked(&mut sql, &db, &[(3, A, false)]).await?;
+    query("UPDATE inventory.artifacts SET connection_id = NULL WHERE digest = $1")
+        .bind(digest(3))
+        .execute(&mut sql)
+        .await?;
+    finding(&mut sql, 3, &Finding::new(ORPHAN_ALIAS, "high")).await?;
     let base = sources.day(2)?.to_string();
     query(
         "INSERT INTO enrichment.snapshots (source, version, published, retrieved_at, checksum, entries) \
@@ -157,6 +170,7 @@ async fn the_scope_lists_only_vulnerability_ids_and_package_coordinates(
         "%zz",
         "gone",
         REMOVED_ALIAS,
+        ORPHAN_ALIAS,
         settings.db_password.as_str(),
         settings.s3_secret_access_key.as_str(),
     ];
@@ -198,6 +212,8 @@ async fn the_scope_lists_only_vulnerability_ids_and_package_coordinates(
     assert_eq!(run.code, Some(0), "{}", run.stderr);
     let mirror = scope_of(&run.stdout)?;
     assert_eq!(mirror["osv_mode"], "full");
+    // DW-165: a full mirror still names the base, so `create` carries the deltas from it.
+    assert_eq!(mirror["cve_list_base"], base);
     assert_eq!(mirror["packages"], json!([]));
     assert_eq!(mirror["vulnerability_ids"], json!([]));
 

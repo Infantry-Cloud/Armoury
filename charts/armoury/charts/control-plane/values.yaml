@@ -71,10 +71,14 @@ enrichment:
   # `6h`); it also fetches at start. Zero refuses the start. Air-gapped: never.
   updateInterval: 6h
   osv:
-    # `fleet`: the OSV API, for the packages in stored SBOMs and the aliases of findings. `full`:
-    # every OSV record (`all.zip`, about 3.3 GB, written to the scratch folder each check). Another
-    # value refuses the start.
-    mode: fleet
+    # `ids`: the OSV API, by the aliases of findings only; no package name leaves. `fleet`: also
+    # the packages in stored SBOMs, except `exclude`. `full`: every OSV record (`all.zip`, about
+    # 3.3 GB, written to the scratch folder each check). Another value refuses the start.
+    mode: ids
+    # `fleet` only: purl prefixes never sent to OSV or written to a bundle scope, matched decoded
+    # and in any case, such as `pkg:npm/@acme/` or `pkg:golang/git.corp.internal/`. An entry that
+    # is not `pkg:<type>/...` refuses the start.
+    exclude: []
 
 # Signed ledger checkpoints (Story 4.11).
 evidence:

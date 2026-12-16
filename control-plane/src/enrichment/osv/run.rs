@@ -13,7 +13,7 @@ use jiff::{SignedDuration, Timestamp};
 use sha2::{Digest, Sha256};
 use tokio::sync::mpsc;
 
-use super::{ALL_LIMIT, Record, fleet, query, records};
+use super::{ALL_LIMIT, Listed, Record, fleet, query, records};
 use crate::{
     enrichment::{
         Enrichment, Error, Feed, OsvMode, SCRATCH_PREFIX, Source,
@@ -56,17 +56,23 @@ impl Enrichment {
         source: &Source,
     ) -> Result<Outcome, Error> {
         let stored = store::osv_modified(&self.pool).await?;
-        match source.osv_mode {
-            OsvMode::Fleet => self.fleet(source, stored).await,
+        match source.osv.mode {
+            OsvMode::Ids | OsvMode::Fleet => self.by_api(source, stored).await,
             OsvMode::Full => self.full(source, stored).await,
         }
     }
 
-    /// The fleet's package advisories, then its uncovered finding aliases, then its records not
-    /// fetched for 7 days; only a changed `modified` is written.
-    async fn fleet(&self, source: &Source, stored: Stored) -> Result<Outcome, Error> {
-        let (http, api) = (&source.http, &source.osv_api);
-        let purls = store::fleet_purls(&self.pool).await?;
+    /// In `fleet` mode only, the advisories of the fleet's packages not on the exclusion list.
+    async fn package_advisories(&self, source: &Source) -> Result<Vec<Listed>, Error> {
+        if source.osv.mode != OsvMode::Fleet {
+            return Ok(Vec::new());
+        }
+        let kept = source
+            .osv
+            .exclude
+            .keep(store::fleet_purls(&self.pool).await?);
+        kept.log("the OSV check");
+        let purls = kept.purls;
         let queries: BTreeSet<_> = purls.iter().filter_map(|purl| query(purl)).collect();
         let skipped = purls.iter().filter(|purl| query(purl).is_none()).count();
         if skipped > 0 {
@@ -76,7 +82,14 @@ impl Enrichment {
                 "purls without a version or malformed are not asked"
             );
         }
-        let listed = fleet::listed(http, api, queries.into_iter().collect()).await?;
+        fleet::listed(&source.http, &source.osv_api, queries.into_iter().collect()).await
+    }
+
+    /// In `fleet` mode the package advisories, then (`ids` too) the uncovered finding aliases, then
+    /// the records not fetched for 7 days, by ID only; only a changed `modified` is written.
+    async fn by_api(&self, source: &Source, stored: Stored) -> Result<Outcome, Error> {
+        let (http, api) = (&source.http, &source.osv_api);
+        let listed = self.package_advisories(source).await?;
         let mut fetched: BTreeMap<String, Record> = BTreeMap::new();
         let mut misses = Vec::new();
         let changed_ids: BTreeSet<String> = listed
@@ -149,7 +162,7 @@ impl Enrichment {
             let batches = store::ready(written, Batch::Osv);
             self.write(
                 api.as_str(),
-                OsvMode::Fleet,
+                source.osv.mode,
                 &digests,
                 newest,
                 retrieved_now(),

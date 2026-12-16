@@ -1,6 +1,6 @@
 //! Story 4.5 `armoury bundle create` plans (no database; stubs of the five sources, the pinned
-//! cosign): the CVE List catch-up branches, a scope without a base, a full-mode scope and a fleet
-//! scope that matches no OSV record (architecture item 4).
+//! cosign): the CVE List catch-up branches, a scope without a base, a full-mode scope, a fleet
+//! scope that matches no OSV record (architecture item 4) and an `ids` scope (Story 4.12).
 
 use jiff::Timestamp;
 use serde_json::{Value, json};
@@ -192,5 +192,42 @@ fn a_fleet_scope_without_a_record_carries_an_empty_zip() -> TestResult {
         "{:?}",
         records.requests()
     );
+    Ok(())
+}
+
+#[test]
+fn an_ids_scope_carries_the_records_of_its_ids() -> TestResult {
+    let operator = Operator::ready("idsscope")?;
+    let mut ids = scope(operator.sources.day(2)?);
+    ids["osv_mode"] = json!("ids");
+    ids["packages"] = json!([]);
+    // The Grype DB, KEV, EPSS, two CVE List deltas and the OSV zip.
+    let manifest = created(&operator, Some(&ids), 6)?;
+    assert_eq!(manifest["scope"]["osv_mode"], "ids");
+    let osv = component(&manifest, "osv")?;
+    assert_eq!(osv["mode"], "ids");
+    assert_eq!(osv["files"][0]["path"], "components/osv/ids.zip");
+    let bundle = operator.out.join("fleet.tar");
+    let run = operator.verify(&operator.keys.public, &bundle)?;
+    assert_eq!(run.code, Some(0), "an ids bundle verifies: {}", run.stderr);
+    let entries = entries(&std::fs::read(&bundle)?)?;
+    let members = zip_members(only_file(&entries, &manifest, "osv")?)?;
+    let names: Vec<&str> = members.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["GHSA-aaaa-bbbb-cccc.json", "GO-2026-0001.json"]);
+    // Story 4.12: each scope ID by a GET, and no request holds a package.
+    let records = &operator.sources.records;
+    assert!(records.queries().is_empty(), "{:?}", records.queries());
+    let osv_requests: Vec<String> = records
+        .request_texts()
+        .into_iter()
+        .filter(|text| text.contains(" /osv/"))
+        .collect();
+    let mut asked: Vec<&str> = osv_requests.iter().map(String::as_str).collect();
+    asked.sort_unstable();
+    let expected = [UNKNOWN_ID, "GHSA-aaaa-bbbb-cccc", "GO-2026-0001"]
+        .map(|id| format!("GET /osv/v1/vulns/{id} "));
+    let mut expected: Vec<&str> = expected.iter().map(String::as_str).collect();
+    expected.sort_unstable();
+    assert_eq!(asked, expected);
     Ok(())
 }

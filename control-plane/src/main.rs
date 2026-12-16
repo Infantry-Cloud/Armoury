@@ -105,13 +105,14 @@ async fn bundle(
     let cosign = || tools::program_from_env("cosign", "ARMOURY_TEST_COSIGN");
     match bundle::parse(args)? {
         Command::Scope { out } => {
-            let osv_mode = enrichment::osv_mode_from_env().map_err(anyhow::Error::msg)?;
-            bundle::export(&database()?.lazy_pool(1), osv_mode, out.as_deref()).await?;
+            let osv = enrichment::osv_settings_from_env().map_err(anyhow::Error::msg)?;
+            bundle::export(&database()?.lazy_pool(1), &osv, out.as_deref()).await?;
         }
         Command::Create(request) => {
             let sources = bundle::Sources {
                 grype: feeds::Source::from_env().map_err(anyhow::Error::msg)?,
-                enrichment: enrichment::Source::from_env(enrichment::OsvMode::Fleet)
+                // `create` follows the scope's OSV mode, not this instance's.
+                enrichment: enrichment::Source::from_env(enrichment::OsvSettings::default())
                     .map_err(anyhow::Error::msg)?,
             };
             let air_gapped = instance::air_gapped_from_env()?;
@@ -321,11 +322,11 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         .transpose()
         .map_err(anyhow::Error::msg)?;
     let enrichment_update = enrichment::interval_from_env().map_err(anyhow::Error::msg)?;
-    let osv_mode = enrichment::osv_mode_from_env().map_err(anyhow::Error::msg)?;
-    tracing::info!(interval = ?enrichment_update, air_gapped, osv_mode = osv_mode.name(), "KEV, EPSS, CVE List and OSV enrichment configured");
+    let osv = enrichment::osv_settings_from_env().map_err(anyhow::Error::msg)?;
+    tracing::info!(interval = ?enrichment_update, air_gapped, osv_mode = osv.mode.name(), osv_excluded_prefixes = osv.exclude.len(), "KEV, EPSS, CVE List and OSV enrichment configured");
     // Air-gapped: no schedule, so no request reaches any enrichment source; only a bundle import adds a snapshot.
     let enrichment_source = (!air_gapped)
-        .then(|| enrichment::Source::from_env(osv_mode))
+        .then(|| enrichment::Source::from_env(osv))
         .transpose()
         .map_err(anyhow::Error::msg)?;
     let enrichment = enrichment::Enrichment::new(pool.clone());

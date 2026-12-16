@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 
-use super::{Enrichment, Feed, OsvMode, Source, update::Outcome};
+use super::{Enrichment, Feed, OsvMode, OsvSettings, Source, osv::Exclusion, update::Outcome};
 use crate::{feeds::UpdateFailure, inventory::backoff, postgres::interval_setting};
 
 /// The interval without `ARMOURY_ENRICHMENT_UPDATE_INTERVAL` (chart `control-plane.enrichment.updateInterval`).
@@ -15,7 +15,7 @@ const INTERVAL_SETTING: &str = "ARMOURY_ENRICHMENT_UPDATE_INTERVAL";
 impl Source {
     /// The enrichment URLs (the `ARMOURY_TEST_*_URL` variables exist for tests only) and their HTTP
     /// client; direct, as the Grype DB listing.
-    pub fn from_env(osv_mode: OsvMode) -> Result<Self, String> {
+    pub fn from_env(osv: OsvSettings) -> Result<Self, String> {
         let url = |name: &str, default: &str| -> Result<reqwest::Url, String> {
             let set = std::env::var(name).ok().filter(|value| !value.is_empty());
             if let Some(value) = &set {
@@ -40,7 +40,7 @@ impl Source {
             cve_list: url("ARMOURY_TEST_CVE_LIST_URL", super::CVE_LIST_URL)?,
             osv_api: url("ARMOURY_TEST_OSV_API_URL", super::OSV_API_URL)?,
             osv_all: url("ARMOURY_TEST_OSV_ALL_URL", super::OSV_ALL_URL)?,
-            osv_mode,
+            osv,
             scratch: std::env::temp_dir(),
         })
     }
@@ -61,20 +61,38 @@ fn interval(setting: Option<&str>) -> Result<Duration, String> {
 }
 
 const OSV_MODE_SETTING: &str = "ARMOURY_OSV_MODE";
+const OSV_EXCLUDE_SETTING: &str = "ARMOURY_OSV_EXCLUDE";
 
-/// `ARMOURY_OSV_MODE` (chart `control-plane.enrichment.osv.mode`): `fleet` (also when unset) or `full`.
-pub fn osv_mode_from_env() -> Result<OsvMode, String> {
-    osv_mode(std::env::var(OSV_MODE_SETTING).ok().as_deref())
+/// `ARMOURY_OSV_MODE` (chart `control-plane.enrichment.osv.mode`): `ids` (also when unset), `fleet`
+/// or `full`; `ARMOURY_OSV_EXCLUDE` (chart `...osv.exclude`): a JSON list of purl prefixes.
+pub fn osv_settings_from_env() -> Result<OsvSettings, String> {
+    let read = |name: &str| std::env::var(name).ok();
+    osv_settings(
+        read(OSV_MODE_SETTING).as_deref(),
+        read(OSV_EXCLUDE_SETTING).as_deref(),
+    )
 }
 
-fn osv_mode(setting: Option<&str>) -> Result<OsvMode, String> {
-    match setting.map(str::trim) {
-        None | Some("" | "fleet") => Ok(OsvMode::Fleet),
-        Some("full") => Ok(OsvMode::Full),
-        Some(other) => Err(format!(
-            "{OSV_MODE_SETTING} must be fleet or full, got {other:?}"
-        )),
-    }
+fn osv_settings(mode: Option<&str>, exclude: Option<&str>) -> Result<OsvSettings, String> {
+    let mode = match mode.map(str::trim) {
+        None | Some("" | "ids") => OsvMode::Ids,
+        Some("fleet") => OsvMode::Fleet,
+        Some("full") => OsvMode::Full,
+        Some(other) => {
+            return Err(format!(
+                "{OSV_MODE_SETTING} must be ids, fleet or full, got {other:?}"
+            ));
+        }
+    };
+    let entries: Vec<String> = match exclude.map(str::trim) {
+        None | Some("") => Vec::new(),
+        Some(list) => serde_json::from_str(list).map_err(|error| {
+            format!("{OSV_EXCLUDE_SETTING} must be a JSON list of purl prefixes: {error}")
+        })?,
+    };
+    let exclude =
+        Exclusion::parse(&entries).map_err(|reason| format!("{OSV_EXCLUDE_SETTING}: {reason}"))?;
+    Ok(OsvSettings { mode, exclude })
 }
 
 impl Enrichment {
@@ -158,11 +176,40 @@ mod tests {
     }
 
     #[test]
-    fn the_osv_mode_is_fleet_unless_full_and_nothing_else() {
-        assert_eq!(osv_mode(None), Ok(OsvMode::Fleet));
-        assert_eq!(osv_mode(Some("")), Ok(OsvMode::Fleet));
-        assert_eq!(osv_mode(Some("fleet")), Ok(OsvMode::Fleet));
-        assert_eq!(osv_mode(Some("full")), Ok(OsvMode::Full));
-        assert!(osv_mode(Some("mirror")).is_err());
+    fn the_osv_mode_is_ids_unless_fleet_or_full_and_nothing_else() {
+        let mode = |setting| osv_settings(setting, None).map(|settings| settings.mode);
+        assert_eq!(mode(None), Ok(OsvMode::Ids));
+        assert_eq!(mode(Some("")), Ok(OsvMode::Ids));
+        assert_eq!(mode(Some("ids")), Ok(OsvMode::Ids));
+        assert_eq!(mode(Some("fleet")), Ok(OsvMode::Fleet));
+        assert_eq!(mode(Some("full")), Ok(OsvMode::Full));
+        assert!(mode(Some("mirror")).unwrap_err().contains(OSV_MODE_SETTING));
+    }
+
+    #[test]
+    fn the_exclusion_list_is_a_json_list_of_purl_prefixes() {
+        let exclude = |setting| osv_settings(Some("fleet"), setting).map(|s| s.exclude.len());
+        assert_eq!(exclude(None), Ok(0));
+        assert_eq!(exclude(Some(" ")), Ok(0));
+        assert_eq!(exclude(Some("[]")), Ok(0));
+        assert_eq!(
+            exclude(Some(
+                r#"["pkg:npm/@acme/", "pkg:golang/git.corp.internal/"]"#
+            )),
+            Ok(2)
+        );
+        for refused in [
+            r#"["npm/@acme/"]"#,
+            r#"["pkg:/x"]"#,
+            r#"["pkg:npm"]"#,
+            r#""pkg:npm/""#,
+            "pkg:npm/",
+            "[1]",
+        ] {
+            let reason = exclude(Some(refused)).unwrap_err();
+            assert!(reason.contains(OSV_EXCLUDE_SETTING), "{reason}");
+        }
+        let reason = exclude(Some(r#"["pkg:npm"]"#)).unwrap_err();
+        assert!(reason.contains(r#""pkg:npm""#), "{reason}");
     }
 }

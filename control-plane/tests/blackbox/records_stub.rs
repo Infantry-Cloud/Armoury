@@ -221,6 +221,15 @@ impl RecordsStub {
             .collect()
     }
 
+    /// Each request in full, as `METHOD path body` (Story 4.12: what left the instance).
+    pub fn request_texts(&self) -> Vec<String> {
+        let stub = lock(&self.state);
+        stub.requests
+            .iter()
+            .map(|(method, path, body)| format!("{method} {path} {body}"))
+            .collect()
+    }
+
     /// The queries of every querybatch request.
     pub fn queries(&self) -> Vec<Value> {
         let stub = lock(&self.state);

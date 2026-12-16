@@ -1,8 +1,11 @@
 //! OSV (Story 4.4): each record validated and projected to its keys, severity and affected packages;
 //! the fleet's purls as OSV queries; the query answers; the members of the full mirror's zip.
 
+mod exclude;
 pub(crate) mod fleet;
 mod run;
+
+pub use exclude::Exclusion;
 
 use std::io::{Read, Seek};
 

@@ -65,6 +65,8 @@ spec:
               value: {{ .Values.enrichment.updateInterval | toString | quote }}
             - name: ARMOURY_OSV_MODE
               value: {{ .Values.enrichment.osv.mode | quote }}
+            - name: ARMOURY_OSV_EXCLUDE
+              value: {{ .Values.enrichment.osv.exclude | toJson | quote }}
             - name: ARMOURY_LEDGER_CHECKPOINT_INTERVAL
               value: {{ .Values.evidence.checkpointInterval | toString | quote }}
             # The checkpoint signing key reaches this Pod as files only: it has no right on Secrets.

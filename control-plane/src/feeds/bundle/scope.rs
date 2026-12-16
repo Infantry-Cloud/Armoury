@@ -12,8 +12,8 @@ use super::{
     manifest::{FORMAT_VERSION, date, mode, now, plain, time, written},
 };
 use crate::enrichment::{
-    OsvMode,
-    osv::{self, Query},
+    OsvMode, OsvSettings,
+    osv::{self, Exclusion, Query},
     records,
 };
 
@@ -56,24 +56,25 @@ pub struct PackageRef {
     pub ecosystem: Option<String>,
 }
 
-/// Writes the scope manifest of this instance to `out`, else stdout: what the online fleet mode would
-/// ask OSV for, and the CVE List version; nothing else (no credentials, hosts or purl qualifiers).
-pub async fn export(pool: &PgPool, osv_mode: OsvMode, out: Option<&Path>) -> Result<(), Error> {
+/// Writes the scope manifest of this instance to `out`, else stdout: what the online OSV mode would
+/// ask OSV for, and the CVE List version; nothing else (no credentials, hosts, purl qualifiers, and
+/// in `ids` mode no package; in `fleet` mode no excluded package and not the exclusion list).
+pub async fn export(pool: &PgPool, osv: &OsvSettings, out: Option<&Path>) -> Result<(), Error> {
     let cve_list_base = records::cve_version(pool)
         .await?
         .map(|base| base.to_string());
-    let (packages, vulnerability_ids) = match osv_mode {
+    let (packages, vulnerability_ids) = match osv.mode {
         OsvMode::Full => (Vec::new(), Vec::new()),
-        OsvMode::Fleet => {
-            let purls = records::fleet_purls(pool).await?;
-            let queries: BTreeSet<Query> =
-                purls.iter().filter_map(|purl| osv::query(purl)).collect();
-            let packages: Vec<PackageQuery> = queries.iter().filter_map(PackageQuery::of).collect();
+        OsvMode::Ids | OsvMode::Fleet => {
+            let (packages, dropped_packages) = if osv.mode == OsvMode::Fleet {
+                fleet_packages(pool, &osv.exclude).await?
+            } else {
+                (Vec::new(), 0)
+            };
             let aliases = records::fleet_aliases(pool).await?;
             let found = aliases.len();
             let ids: Vec<String> = aliases.into_iter().filter(|id| is_id(id)).collect();
-            let (dropped_packages, dropped_ids) =
-                (queries.len() - packages.len(), found - ids.len());
+            let dropped_ids = found - ids.len();
             if dropped_packages + dropped_ids > 0 {
                 tracing::warn!(
                     dropped_packages,
@@ -88,7 +89,7 @@ pub async fn export(pool: &PgPool, osv_mode: OsvMode, out: Option<&Path>) -> Res
         format: SCOPE_FORMAT.to_owned(),
         format_version: FORMAT_VERSION,
         created_at: now().to_string(),
-        osv_mode: osv_mode.name().to_owned(),
+        osv_mode: osv.mode.name().to_owned(),
         cve_list_base,
         packages,
         vulnerability_ids,
@@ -104,6 +105,20 @@ pub async fn export(pool: &PgPool, osv_mode: OsvMode, out: Option<&Path>) -> Res
         Some(out) => std::fs::write(out, bytes).map_err(at),
         None => std::io::stdout().write_all(&bytes).map_err(at),
     }
+}
+
+/// The OSV query of each package in scope not on the exclusion list, and how many break a scope rule.
+async fn fleet_packages(
+    pool: &PgPool,
+    exclude: &Exclusion,
+) -> Result<(Vec<PackageQuery>, usize), Error> {
+    let kept = exclude.keep(records::fleet_purls(pool).await?);
+    kept.log("the scope");
+    let purls = kept.purls;
+    let queries: BTreeSet<Query> = purls.iter().filter_map(|purl| osv::query(purl)).collect();
+    let packages: Vec<PackageQuery> = queries.iter().filter_map(PackageQuery::of).collect();
+    let dropped = queries.len() - packages.len();
+    Ok((packages, dropped))
 }
 
 impl PackageQuery {
@@ -185,6 +200,9 @@ impl Scope {
             && !(self.packages.is_empty() && self.vulnerability_ids.is_empty())
         {
             return Err("a full OSV mirror lists no packages or vulnerability IDs".to_owned());
+        }
+        if self.osv_mode == "ids" && !self.packages.is_empty() {
+            return Err("an ids scope lists no packages".to_owned());
         }
         for package in &self.packages {
             package.query()?;
