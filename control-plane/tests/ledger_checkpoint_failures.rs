@@ -1,6 +1,7 @@
-//! Story 4.11 failure tests (`test-db` step; AC 4): a signing failure or a failed outside write
-//! keeps the previous checkpoint in force, shows as the health warning `checkpoint` and is retried;
-//! no unsigned checkpoint is written and no outside object is replaced.
+//! Story 4.11 failure tests (`test-db` step; AC 4): a signing failure, a new signature that does
+//! not verify or a failed outside write keeps the previous checkpoint in force, shows as the
+//! health warning `checkpoint` and is retried; no unsigned checkpoint is written and no outside
+//! object is replaced.
 
 use sqlx::PgPool;
 
@@ -8,7 +9,8 @@ use crate::blackbox::{
     TestResult,
     bundle::Workspace,
     checkpoints::{
-        CHECKPOINT_SIGNED, INTERVAL, OUTSIDE, OUTSIDE_UNVERIFIED, checkpoints, entries_of,
+        CHECKPOINT_SIGNED, INTERVAL, OUTSIDE, OUTSIDE_UNVERIFIED, UNTRUSTED_KEY, checkpoints,
+        entries_of,
         key::{COSIGN, REFUSAL, SigningKey, WrappedCosign, verifies},
         outside,
         signer::Signer,
@@ -103,6 +105,31 @@ async fn a_signing_failure_keeps_the_previous_checkpoint_and_is_retried(
     assert!(
         verifies(&signer.key.public, statement, signature)?,
         "{second:?}"
+    );
+    assert_eq!(signer.checkpoint_warning_becomes(false)?, None);
+
+    // The job verifies its new signature before the append: one that fails is never written.
+    // NOTE: the newest outside checkpoint still passes: its verification is cached since its seal.
+    cosign.refuse_verifying(true)?;
+    signer.add_facts(1).await?;
+    let message = signer.checkpoint_warning_becomes(true)?.unwrap_or_default();
+    for part in ["the new checkpoint", UNTRUSTED_KEY] {
+        assert!(message.contains(part), "the warning says {part}: {message}");
+    }
+    assert_eq!(checkpoints(&mut sql).await?, second);
+    let both: Vec<(String, Vec<u8>)> = [second[0].outside_objects()?, second[1].outside_objects()?]
+        .into_iter()
+        .flatten()
+        .collect();
+    assert_eq!(outside(&signer.store.object_store), both);
+    cosign.refuse_verifying(false)?;
+    let third = signer.sealed(3).await?;
+    assert_eq!(third.len(), 3, "{third:?}");
+    assert_eq!(third[2].parsed()?.head_seq, second[1].seq + 1, "{third:?}");
+    let (statement, signature) = (third[2].statement.as_bytes(), third[2].signature.as_bytes());
+    assert!(
+        verifies(&signer.key.public, statement, signature)?,
+        "{third:?}"
     );
     assert_eq!(signer.checkpoint_warning_becomes(false)?, None);
     Ok(())

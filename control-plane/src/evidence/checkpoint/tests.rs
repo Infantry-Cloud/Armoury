@@ -6,11 +6,12 @@ use super::{
 };
 
 const TIME: &str = "2026-12-13T10:11:12.123456Z";
+const ID: &str = "0190abcd-0000-7000-8000-000000000001";
 
 fn statement() -> Statement {
     let head = Head {
         hash: "ab".repeat(32),
-        id: "01900000-0000-7000-8000-000000000001".to_owned(),
+        id: ID.to_owned(),
         seq: 3,
     };
     Statement::new(
@@ -56,7 +57,7 @@ fn a_statement_is_compact_json_in_key_order_with_the_fields_of_version_1() {
     assert_eq!(
         text,
         format!(
-            r#"{{"entries":3,"format":"armoury-ledger-checkpoint","from":"{TIME}","head":{{"hash":"{}","id":"01900000-0000-7000-8000-000000000001","seq":3}},"key_fingerprint":"sha256:00","made_at":"{TIME}","to":"{TIME}","version":1}}"#,
+            r#"{{"entries":3,"format":"armoury-ledger-checkpoint","from":"{TIME}","head":{{"hash":"{}","id":"{ID}","seq":3}},"key_fingerprint":"sha256:00","made_at":"{TIME}","to":"{TIME}","version":1}}"#,
             "ab".repeat(32)
         )
     );
@@ -80,12 +81,28 @@ fn a_statement_that_is_not_exactly_version_1_is_refused() {
         text.replace("armoury-ledger-checkpoint", "other"),
         text.replacen("\"entries\":3", "\"entries\":4", 1),
         text.replace(&"ab".repeat(32), &"AB".repeat(32)),
-        text.replace("01900000-0000-7000-8000-000000000001", "not-a-uuid"),
+        text.replace(ID, "not-a-uuid"),
+        // UUIDs that parse but are not in the canonical lower-case, hyphenated text.
+        text.replace(ID, &ID.to_uppercase()),
+        text.replace(ID, &ID.replace('-', "")),
+        text.replace(ID, &format!("{{{ID}}}")),
+        text.replace(ID, &format!("urn:uuid:{ID}")),
         text.replacen(TIME, "2026-12-13", 1),
         format!("{text}\n"),
     ];
     for case in cases {
         assert_eq!(Statement::parse(&case), None, "{case}");
+    }
+    for id in [
+        ID.to_uppercase(),
+        ID.replace('-', ""),
+        format!("{{{ID}}}"),
+        format!("urn:uuid:{ID}"),
+    ] {
+        assert!(
+            uuid::Uuid::parse_str(&id).is_ok(),
+            "{id} must parse, so only the text check refuses it"
+        );
     }
 }
 

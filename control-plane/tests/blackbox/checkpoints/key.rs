@@ -235,7 +235,8 @@ pub fn signed(key: &SigningKey, statement: &[u8]) -> TestResult<String> {
 }
 
 /// A cosign that writes down each call and its key password, then runs the real one; it refuses
-/// `sign-blob` while `refuse_signing(true)` holds.
+/// `sign-blob` while `refuse_signing(true)` holds and `verify-blob` while `refuse_verifying(true)`
+/// holds.
 pub struct WrappedCosign {
     pub path: PathBuf,
     seen: PathBuf,
@@ -249,6 +250,7 @@ impl WrappedCosign {
         let script = format!(
             "#!/bin/sh\necho \"$*\" >> '{seen}/arguments'\necho \"$COSIGN_PASSWORD\" >> '{seen}/passwords'\n\
              if [ \"$1\" = sign-blob ] && [ -e '{seen}/refuse' ]; then echo 'Error: {REFUSAL}' >&2; exit 1; fi\n\
+             if [ \"$1\" = verify-blob ] && [ -e '{seen}/refuse-verify' ]; then echo 'Error: none verified' >&2; exit 1; fi\n\
              exec '{real}' \"$@\"\n",
             seen = seen.display(),
             real = cosign()?.display()
@@ -258,8 +260,18 @@ impl WrappedCosign {
         Ok(Self { path, seen })
     }
 
+    /// `sign-blob` exits 1 with `REFUSAL`; `verify-blob` still verifies.
     pub fn refuse_signing(&self, refuse: bool) -> TestResult {
-        let flag = self.seen.join("refuse");
+        self.flag("refuse", refuse)
+    }
+
+    /// `verify-blob` exits 1 as for a signature that does not verify; `sign-blob` still signs.
+    pub fn refuse_verifying(&self, refuse: bool) -> TestResult {
+        self.flag("refuse-verify", refuse)
+    }
+
+    fn flag(&self, name: &str, refuse: bool) -> TestResult {
+        let flag = self.seen.join(name);
         if refuse {
             std::fs::write(flag, "")?;
         } else if flag.exists() {

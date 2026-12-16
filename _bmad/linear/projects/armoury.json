@@ -4979,6 +4979,14 @@
           "remote": {
             "id": "4fbb3f9d-0922-4b6d-b665-2d4dc37375dc"
           }
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:9:9.6:in-review:test-fixes-vulyzort",
+          "kind": "comment",
+          "publication": "published",
+          "remote": {
+            "id": "2396f43e-9347-40ce-a413-1c74a7c61bd1"
+          }
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
