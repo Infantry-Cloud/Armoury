@@ -5201,12 +5201,126 @@
         "story:9:9.6"
       ],
       "done_when": "Done under story-lifecycle.md: review complete, mise run check passed, green CI ci-gate",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "pending",
       "remote": null,
       "evidence": null,
       "milestone_key": "epic:4",
-      "publication_note": "2026-12-13: save_issue refused with the workspace free issue limit (HTTP 400, request a696c79b3cea15c9); Reconcile retries."
+      "publication_note": "2026-12-13: save_issue refused with the workspace free issue limit (HTTP 400, request a696c79b3cea15c9); Reconcile retries. 2026-12-16 (Story 4.12 Build, CHECKPOINT 1): save_issue (create, In Progress) failed again with the free issue limit (HTTP 400, request a6b180505d260bf8); the story and tasks T1-T6 stay pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.12:t1",
+      "kind": "task",
+      "title": "Task T1: enrichment OSV mode ids, exclusion list and settings",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-12-osv-without-package-names-by-default.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:4:4.12",
+      "after": [],
+      "done_when": "Story 4.12 AC 1, 2, 4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-16 (Build plan, CHECKPOINT 1): not sent; the parent story create failed with the free issue limit (HTTP 400, request a6b180505d260bf8). Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.12:t2",
+      "kind": "task",
+      "title": "Task T2: OSV check: ids skips packages, fleet applies the exclusion",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-12-osv-without-package-names-by-default.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:4:4.12",
+      "after": [],
+      "done_when": "Story 4.12 AC 1, 2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-16 (Build plan, CHECKPOINT 1): not sent; the parent story create failed with the free issue limit (HTTP 400, request a6b180505d260bf8). Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.12:t3",
+      "kind": "task",
+      "title": "Task T3: bundle scope, manifest and OSV component in ids mode",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-12-osv-without-package-names-by-default.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:4:4.12",
+      "after": [],
+      "done_when": "Story 4.12 AC 2, 3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-16 (Build plan, CHECKPOINT 1): not sent; the parent story create failed with the free issue limit (HTTP 400, request a6b180505d260bf8). Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.12:t4",
+      "kind": "task",
+      "title": "Task T4: chart default ids, exclude value, README",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-12-osv-without-package-names-by-default.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:4:4.12",
+      "after": [],
+      "done_when": "Story 4.12 AC 2, 4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-16 (Build plan, CHECKPOINT 1): not sent; the parent story create failed with the free issue limit (HTTP 400, request a6b180505d260bf8). Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.12:t5",
+      "kind": "task",
+      "title": "Task T5: served-binary privacy tests and startup refusal",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-12-osv-without-package-names-by-default.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:4:4.12",
+      "after": [],
+      "done_when": "Story 4.12 AC 1, 2, 4, 5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-16 (Build plan, CHECKPOINT 1): not sent; the parent story create failed with the free issue limit (HTTP 400, request a6b180505d260bf8). Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.12:t6",
+      "kind": "task",
+      "title": "Task T6: bundle scope and create privacy tests, DW-165",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-12-osv-without-package-names-by-default.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:4:4.12",
+      "after": [],
+      "done_when": "Story 4.12 AC 3, 5 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-16 (Build plan, CHECKPOINT 1): not sent; the parent story create failed with the free issue limit (HTTP 400, request a6b180505d260bf8). Reconcile publishes it."
     },
     {
       "key": "story:9:9.7",
