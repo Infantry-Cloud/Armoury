@@ -3,6 +3,7 @@ workflowType: 'testarch-test-review'
 stepsCompleted: ['step-01-load-context', 'step-02-discover-tests', 'step-03-quality-evaluation', 'step-03f-aggregate-scores', 'step-04-generate-report']
 lastStep: 'step-04-generate-report'
 lastSaved: '2026-12-16'
+reReview: '2026-12-16, change qyqrnlyu, tip vulyzort (00a40bec): passed'
 inputDocuments:
   - _bmad-output/implementation-artifacts/spec-4-11-signed-ledger-checkpoints.md
   - .agents/skills/bmad-testarch-test-review/steps-c/criteria-registry.md
@@ -10,6 +11,26 @@ inputDocuments:
 ---
 
 # Test Quality Review: Story 4.11 (Signed ledger checkpoints)
+
+## Re-review (2026-12-16): passed
+
+**Reviewed tip**: `vulyzort` (`00a40bec`, `test(story-4.11): address the test review findings`). **Review change**: `qyqrnlyu` (`docs(story-4.11): record the TEA test re-review`). Fresh session, unattended, sequential mode on the session model (no reviewer subagent: the scope is one test change of 99 lines).
+**Team verdict**: `test_review: 'passed'`. No high or medium finding is open. The registry score stays 79/100 (C), because the two H1 rows of TR3 did not change; they stay triaged low, as in the first pass.
+
+| Finding | Fix in `vulyzort` | Proof in this session |
+| TR1 (medium) | `WrappedCosign::refuse_verifying` (`control-plane/tests/blackbox/checkpoints/key.rs:269`); a new step at the end of `a_signing_failure_keeps_the_previous_checkpoint_and_is_retried` (`control-plane/tests/ledger_checkpoint_failures.rs:111-135`) | Real tree: 3 of 3 `ledger_checkpoint_failures` tests pass (108 s). M11 (the `verify_sealed` call before the append removed, `run.rs:180-182`) in a copy: the test fails at line 117, because the job appended and its next run refused at `the newest checkpoint kept outside the database does not verify` |
+| TR2 (low) | four non-canonical `head.id` forms (upper case, no hyphens, braces, `urn:uuid:`) in `a_statement_that_is_not_exactly_version_1_is_refused`, and a check that each form parses as a UUID (`control-plane/src/evidence/checkpoint/tests.rs:84-106`) | Real tree: 6 of 6 `evidence::checkpoint` unit tests pass. M23 (`.is_ok()` in place of the canonical text check) in the copy: the test fails on the upper-case form |
+| TR3, TR4 (low, optional) | not changed | open as notes; no product decision, so no deferred entry |
+
+The new step is deterministic. The verification cache (`signing/key.rs:168`, a `HashSet` that is never pruned) holds the newest outside checkpoint since its seal, so only the new signature reaches the refusing `verify-blob`. The error prefix `the new checkpoint:` comes only from `run.rs:182`. The step adds no fixed wait. It polls with `checkpoint_warning_becomes` and `sealed(3)`, which have bounds.
+
+New observations (no finding): `ledger_checkpoint_failures.rs` has 321 lines (above the 300-line warning, below 500; Build review R32). The test duration adds to DW-169.
+
+**Runs**: own test database Pod `armoury-test-db-tr411r-52387` (deleted by name); mutation copy `/tmp/tr411r-m` (removed). Not run: the full `mise run check` (Build ran it on this tip), the full `check:test-db` (Pod deadline, DW-169), `check:codeql` and `mise run e2e` (close stage).
+
+**Dev deployment**: `mise run dev` (started by this session, stopped at the end): `/readyz` 200. The Pod's `run.rs`, `statement.rs` and `checkpoint/tests.rs` have the workstation's SHA-256. The log shows `signing key loaded` with `private_key: "[redacted]"` and the interval `86400s`. In the Pod, `armoury ledger checkpoint` printed `Idle` and exited 0. `GET /api/v1/evidence/verification`: `intact`, 3477 entries, `uncovered_entries` 0, `latest_checkpoint` seq 3477 with `head_seq` 3476. `GET /api/v1/health`: `ok`, no warning.
+
+## First pass (2026-12-16): changes requested
 
 **Reviewed tip**: `txytpvxt` (`9d6cb5f5476e`, `fix(story-4.11): address review findings`); the story range is `239fa3c8`..`9d6cb5f5`.
 **Review change**: `xwtxsyyy` (`docs(story-4.11): record the TEA test review`).
