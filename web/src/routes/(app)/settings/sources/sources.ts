@@ -1,6 +1,8 @@
 // Settings → Sources: the offline feed bundle import call (Story 4.6).
+import type { QueryClient } from '@tanstack/svelte-query';
 import type { components } from '$lib/api/schema';
 import { apiError } from '$lib/envelope';
+import { postureKey } from '$lib/posture/posture';
 
 export type FeedBundleImport = components['schemas']['FeedBundleImport'];
 
@@ -26,3 +28,9 @@ export async function importBundle(
 	if (!response.ok) throw apiError('POST', IMPORTS, body, response);
 	return body as FeedBundleImport;
 }
+
+/** The import mutation: after any outcome, the posture names the new feeds and the bundle age, or each feed stale with the reason. */
+export const importMutation = (client: QueryClient, fetch: typeof globalThis.fetch) => ({
+	mutationFn: (file: File) => importBundle(file, fetch),
+	onSettled: () => client.invalidateQueries({ queryKey: postureKey })
+});

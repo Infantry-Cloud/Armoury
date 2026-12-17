@@ -235,25 +235,42 @@ pub fn assert_imported(
     Ok(answer)
 }
 
-/// The broken forms of `bundle`: a changed byte in its first component, the tar cut in half, and the
-/// tar without its signature entry.
-pub fn broken(bundle: &Path) -> TestResult<Vec<(&'static str, Vec<u8>)>> {
+/// The broken forms of `bundle`, each with the import's reason: a changed byte in its KEV file (only
+/// the import's own checksum check sees it), the tar cut inside its largest file, and no signature.
+pub fn broken(bundle: &Path) -> TestResult<Vec<(&'static str, Vec<u8>, String)>> {
     let tar = std::fs::read(bundle)?;
     let entries = entries(&tar)?;
-    let component = entries.get(2).ok_or("a bundle without a component")?;
+    let kev = entries
+        .iter()
+        .find(|entry| entry.path.starts_with("components/kev/"))
+        .ok_or("a bundle without a KEV file")?;
     let mut changed = tar.clone();
-    changed[component.data_at] ^= 1;
-    let cut = tar[..tar.len() / 2].to_vec();
+    changed[kev.data_at] ^= 1;
+    let largest = entries
+        .iter()
+        .skip(2)
+        .max_by_key(|entry| entry.bytes.len())
+        .ok_or("a bundle without a component")?;
+    let cut = tar[..largest.data_at + largest.bytes.len() / 2].to_vec();
     let mut unsigned: Vec<u8> = entries
         .iter()
         .filter(|entry| entry.path != SIGNATURE)
         .flat_map(|entry| raw(&tar, entry).to_vec())
         .collect();
     unsigned.resize(unsigned.len() + 2 * BLOCK, 0);
+    let changed_reason = format!("{}: its size or SHA-256 is not the manifest's", kev.path);
     Ok(vec![
-        ("a changed byte", changed),
-        ("a cut tar", cut),
-        ("no signature", unsigned),
+        ("a changed byte", changed, changed_reason),
+        (
+            "a cut tar",
+            cut,
+            format!("{}: it is cut short", largest.path),
+        ),
+        (
+            "no signature",
+            unsigned,
+            format!("{SIGNATURE}: it is missing"),
+        ),
     ])
 }
 
@@ -268,14 +285,15 @@ pub fn changed_manifest(bundle: &Path) -> TestResult<Vec<u8>> {
     Ok(tar)
 }
 
-/// An import by `session` with the body type `content_type`.
+/// An import by `session` with the body type `content_type`, or with none.
 pub fn import_typed(
     server: &Server,
     session: &str,
-    content_type: &str,
+    content_type: Option<&str>,
     body: &[u8],
 ) -> TestResult<Response> {
     let cookie = format!("{COOKIE}={session}");
-    let headers = [("Cookie", cookie.as_str()), ("Content-Type", content_type)];
+    let mut headers = vec![("Cookie", cookie.as_str())];
+    headers.extend(content_type.map(|kind| ("Content-Type", kind)));
     server.send_on_continue_within("POST", IMPORTS, &headers, body, IMPORT_WAIT)
 }

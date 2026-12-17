@@ -117,6 +117,10 @@ async fn an_admin_import_activates_every_component_together(superuser: PgPool) -
     assert_eq!(payload["created_by"], manifest["created_by"]);
     assert_eq!(payload["scope"], manifest["scope"]);
     assert_eq!(payload["components"], answer["components"], "{payload}");
+    let imported_by: String = query_scalar("SELECT imported_by FROM feeds.bundle_imports")
+        .fetch_one(&mut sql)
+        .await?;
+    assert_eq!(imported_by, "user:ada");
 
     // Posture: the bundle's age is its creation time, and nothing is stale.
     let freshness = freshness(&server, &admin)?;
@@ -197,6 +201,13 @@ async fn a_newer_bundle_re_evaluates_and_is_in_the_ledger(superuser: PgPool) -> 
     .fetch_one(&mut sql)
     .await?;
     assert_eq!(activated, 1);
+
+    // Posture: the bundle's age is the newest import's creation time.
+    let bundle = entry(&freshness(&fleet.server, &auditor)?, "bundle")?.clone();
+    let created =
+        |bundle: &std::path::Path| -> TestResult<_> { time(&manifest_of(bundle)?["created_at"]) };
+    assert_eq!(time(&bundle["as_of"])?, created(&newer)?, "{bundle}");
+    assert_ne!(created(&newer)?, created(&first)?);
     Ok(())
 }
 
@@ -206,6 +217,8 @@ async fn after_the_grype_folder_is_gone_the_same_bundle_imports_again_but_an_old
 ) -> TestResult {
     let imports = Imports::ready("importagain")?;
     let first = imports.first()?;
+    // Made before the slow imports: `create` reads today's UTC date, which must still follow the stub's baseline.
+    let newer = imports.newer_db_only()?;
     let mut store = Store::create(&superuser, "importagain").await?;
     let grype = FakeGrype::new()?;
     trusting(&mut store, &grype, &imports)?;
@@ -219,7 +232,15 @@ async fn after_the_grype_folder_is_gone_the_same_bundle_imports_again_but_an_old
     std::fs::remove_dir_all(server.feeds.join("grype").join(&imports.first_db))?;
     let unchanged = "unchanged";
     let outcomes = ["activated", unchanged, unchanged, unchanged, unchanged];
-    assert_imported(&import(&server, &admin, &first)?, &first, outcomes)?;
+    let again = assert_imported(&import(&server, &admin, &first)?, &first, outcomes)?;
+    let payload: String = query_scalar(
+        "SELECT payload::text FROM evidence.ledger \
+         WHERE entry_type = 'feed.bundle.imported' ORDER BY seq DESC LIMIT 1",
+    )
+    .fetch_one(&mut sql)
+    .await?;
+    let payload: Value = serde_json::from_str(&payload)?;
+    assert_eq!(payload["components"], again["components"], "{payload}");
     let after = feed_state(&mut sql, &server).await?;
     assert_eq!(after["folders"], json!([imports.first_db]), "{after}");
     for same in ["grype", "snapshots", "kev", "epss", "cve", "osv"] {
@@ -232,7 +253,6 @@ async fn after_the_grype_folder_is_gone_the_same_bundle_imports_again_but_an_old
     assert_eq!(after["imports"], 2);
 
     // After a newer DB and a restart, the first bundle's DB is older than the newest recorded one.
-    let newer = imports.newer_db_only()?;
     assert_imported(&import(&server, &admin, &newer)?, &newer, outcomes)?;
     std::fs::remove_dir_all(server.feeds.join("grype"))?;
     std::fs::create_dir(server.feeds.join("grype"))?;

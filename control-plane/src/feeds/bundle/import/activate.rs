@@ -347,7 +347,7 @@ pub(super) fn retrieved(component: &manifest::Component) -> Result<Timestamp, Re
 }
 
 /// The document's own version must be the one that the manifest names.
-fn same_version(component: &manifest::Component, version: &str) -> Result<(), Refusal> {
+pub(super) fn same_version(component: &manifest::Component, version: &str) -> Result<(), Refusal> {
     if version == component.version {
         return Ok(());
     }

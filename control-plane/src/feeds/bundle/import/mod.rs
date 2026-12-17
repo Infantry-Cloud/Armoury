@@ -97,6 +97,23 @@ pub struct Running {
     pub folder: RunFolder,
 }
 
+/// What an import's result does to each feed's failure state.
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum Mark<'a> {
+    Clear,
+    Stale(&'a str),
+    Keep,
+}
+
+/// A success clears the failure state, a rejection or failure sets its reason; a not-newer refusal is no failure.
+pub(super) fn failure_of(result: &Result<Imported, Refusal>) -> Mark<'_> {
+    match result {
+        Ok(_) => Mark::Clear,
+        Err(Refusal::Rejected(reason) | Refusal::Failed(reason)) => Mark::Stale(reason),
+        Err(Refusal::NotNewer { .. }) => Mark::Keep,
+    }
+}
+
 /// Why an import could not start.
 pub enum Busy {
     Running,
@@ -138,16 +155,16 @@ impl Importer {
     /// rejection or failure marks every feed stale with its reason, a success clears them.
     pub async fn import(&self, running: &Running, actor: &str) -> Result<Imported, Refusal> {
         let result = self.run(running, actor).await;
-        match &result {
-            Ok(_) => self.mark(None),
-            Err(Refusal::Rejected(reason) | Refusal::Failed(reason)) => {
+        match failure_of(&result) {
+            Mark::Clear => self.mark(None),
+            Mark::Stale(reason) => {
                 tracing::warn!(
                     reason,
                     "the feed bundle import was refused; the active feeds stay"
                 );
                 self.mark(Some(reason));
             }
-            Err(Refusal::NotNewer { .. }) => {}
+            Mark::Keep => {}
         }
         result
     }

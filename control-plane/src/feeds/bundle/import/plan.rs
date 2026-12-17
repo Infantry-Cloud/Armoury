@@ -56,7 +56,8 @@ pub(super) async fn changes(
     let active_cve = records::cve_version(pool).await.map_err(failed)?;
     let cve = cve_change(cve_list, active_cve).map_err(Refusal::Rejected)?;
     let mut each = [grype, kev, epss, cve, Change::Equal];
-    if each.contains(&Change::Older) {
+    // NOTE: an older component refuses the bundle whatever OSV holds, so its zip is not read.
+    if any_older(&each) {
         return Err(not_newer(manifest, &each));
     }
     let stored = records::osv_modified(pool).await.map_err(failed)?;
@@ -72,10 +73,20 @@ pub(super) async fn changes(
     if !zip.digests.is_empty() {
         each[4] = Change::Newer;
     }
-    if !each.contains(&Change::Newer) {
+    if refused(&each) {
         return Err(not_newer(manifest, &each));
     }
     Ok(Changes { each, osv: zip })
+}
+
+/// The not-newer rule: refused when any component is older than the active one, or none is newer.
+pub(super) fn refused(each: &[Change; 5]) -> bool {
+    any_older(each) || !each.contains(&Change::Newer)
+}
+
+/// Any component older than the active one refuses the bundle, checked before the OSV zip is read.
+fn any_older(each: &[Change; 5]) -> bool {
+    each.contains(&Change::Older)
 }
 
 /// The five components, in the order that the manifest rules fix.

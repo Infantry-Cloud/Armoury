@@ -29,7 +29,10 @@ async fn the_trusted_keys_come_from_the_chart_value(superuser: PgPool) -> TestRe
     assert_eq!(response.status, 400, "{}", response.body);
     let (code, message) = response.error()?;
     assert_eq!(code, "bundle_rejected");
-    assert!(message.contains(CHART_VALUE), "{message}");
+    assert!(
+        message.contains("trusts no bundle key") && message.contains(CHART_VALUE),
+        "{message}"
+    );
     assert_marked(&freshness(&server, &admin)?, CHART_VALUE, "no trusted key")?;
     drop(server);
 

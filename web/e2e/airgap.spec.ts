@@ -3,7 +3,7 @@
 // `ci:e2e` runs it after the air-gapped redeploy. It adds an ephemeral container to the control-plane
 // Pod, so it refuses every namespace except armoury-ci-* and pr-<n>.
 // Story 4.11: the redeploy keeps the generated signing key, so the earlier checkpoints still verify.
-// Story 4.6: the posture names the offline bundle, and Settings → Sources offers its import to an admin.
+// Story 4.6: the posture names the offline bundle; Settings → Sources offers its import to an admin and shows a refusal.
 import { connect } from 'node:net';
 import { expect, test } from '@playwright/test';
 import type { components } from '../src/lib/api/schema';
@@ -177,6 +177,8 @@ test('the posture names the bundle and Settings → Sources offers the import to
 	baseURL,
 	request
 }) => {
+	// Sign-in, two pages and an upload: the dev port-forward took 29 s for the upload steps alone.
+	test.setTimeout(2 * 60_000);
 	const session = await signInAdmin(browser, baseURL, request);
 	try {
 		const answer = await session.page.request.get('/api/v1/posture', { headers: session.headers });
@@ -187,6 +189,21 @@ test('the posture names the bundle and Settings → Sources offers the import to
 		await session.page.goto('/settings/sources');
 		await expect(session.page.locator('input[type="file"]')).toHaveCount(1);
 		await expect(session.page.getByRole('button', { name: 'Import', exact: true })).toBeVisible();
+		// A file that is not a bundle is refused, and the page shows the API's reason.
+		await session.page.locator('input[type="file"]').setInputFiles({
+			name: 'not-a-bundle.tar',
+			mimeType: 'application/x-tar',
+			buffer: Buffer.from('not a bundle')
+		});
+		const refused = session.page.waitForResponse(
+			(response) =>
+				response.url().endsWith('/api/v1/feed-bundles') && response.request().method() === 'POST'
+		);
+		await session.page.getByRole('button', { name: 'Import', exact: true }).click();
+		const response = await refused;
+		expect(response.status()).toBe(400);
+		const envelope = (await response.json()) as { error: { message: string } };
+		await expect(session.page.getByRole('alert')).toHaveText(envelope.error.message);
 	} finally {
 		await signOut(session);
 	}

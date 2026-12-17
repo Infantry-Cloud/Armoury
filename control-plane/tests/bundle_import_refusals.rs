@@ -37,6 +37,8 @@ async fn imported_first(
     let grype = FakeGrype::new()?;
     trusting(&mut store, &grype, imports)?;
     let server = store.settings.serve()?;
+    // The start's checkpoint signs in a run folder of its own in the scratch dir: let it finish.
+    checkpoints::started(&store, &server).await?;
     let admin = store.session_for("admin").await?;
     assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 5])?;
     Ok((store, server, admin, grype))
@@ -56,18 +58,17 @@ async fn a_tampered_partial_unsigned_or_untrusted_bundle_changes_nothing(
     let before = feed_state(&mut sql, &server).await?;
     let scratch = listed(&server.temp)?;
 
-    let mut cases: Vec<(&str, Vec<u8>, &str)> = broken(&newer)?
-        .into_iter()
-        .map(|(what, tar)| (what, tar, ""))
-        .collect();
-    cases.push(("another key", std::fs::read(&untrusted)?, UNTRUSTED));
-    // The trusted key's hint over changed manifest bytes: only cosign's check refuses it.
+    let mut cases = broken(&newer)?;
     cases.push((
-        "a changed manifest",
-        changed_manifest(&newer)?,
-        "does not verify",
+        "another key",
+        std::fs::read(&untrusted)?,
+        UNTRUSTED.to_owned(),
     ));
+    // The trusted key's hint over changed manifest bytes: only cosign's check refuses it.
+    let changed = changed_manifest(&newer)?;
+    cases.push(("a changed manifest", changed, "does not verify".to_owned()));
     for (what, tar, part) in cases {
+        let part = part.as_str();
         let response = import_bytes(&server, &admin, &tar)?;
         assert_eq!(response.status, 400, "{what}: {}", response.body);
         let (code, message) = response.error()?;
@@ -124,6 +125,11 @@ async fn a_bundle_not_newer_than_the_active_feeds_is_refused(superuser: PgPool) 
     assert_eq!(
         (code.as_str(), message.as_str()),
         ("bundle_not_newer", NOT_NEWER)
+    );
+    let all = ["grype_db", "kev", "epss", "cve_list", "osv"];
+    assert_eq!(
+        again.json()?["error"]["details"],
+        json!({ "older": [], "unchanged": all })
     );
     assert_eq!(
         feed_state(&mut sql, &server).await?,
@@ -212,12 +218,13 @@ async fn only_an_admin_imports_one_bundle_at_a_time_within_the_cap(
     let admin = store.session_for("admin").await?;
     let mut sql = store.sql().await?;
 
-    let octet = "application/octet-stream";
+    let octet = Some("application/octet-stream");
     for (role, content_type, status, code) in [
         ("analyst", octet, 403, "forbidden"),
         ("auditor", octet, 403, "forbidden"),
         // A form that another page can send without CORS is refused before it streams.
-        ("admin", "text/plain", 415, "unsupported_media_type"),
+        ("admin", Some("text/plain"), 415, "unsupported_media_type"),
+        ("admin", None, 415, "unsupported_media_type"),
     ] {
         let session = store.session_for(role).await?;
         let response = import_typed(&server, &session, content_type, b"not a bundle")?;

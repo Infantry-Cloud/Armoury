@@ -42,10 +42,8 @@ pub fn freshness(server: &Server, session: &str) -> TestResult<Vec<Value>> {
     let response = server.with_session("GET", "/api/v1/posture", session)?;
     assert_eq!(response.status, 200, "{}", response.body);
     let posture = response.json()?;
-    Ok(posture["provenance"]["freshness"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default())
+    let freshness = posture["provenance"]["freshness"].as_array().cloned();
+    Ok(freshness.ok_or_else(|| format!("no freshness: {posture}"))?)
 }
 
 /// The freshness entry of `feed`; an error when there is none.

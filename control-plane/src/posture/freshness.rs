@@ -219,6 +219,11 @@ mod tests {
         let failed = bundle(Some(at("2026-12-07T06:00:00Z")), now, Some(&failure));
         assert!(failed.stale);
         assert_eq!(failed.reason.as_deref(), Some(failure.reason.as_str()));
+        assert_eq!(
+            failed.as_of,
+            Some(at("2026-12-07T06:00:00Z")),
+            "the bundle that stays"
+        );
         assert_eq!(failed.feed, "bundle");
     }
 

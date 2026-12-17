@@ -5,13 +5,16 @@ import type { Component } from 'svelte';
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
 import type { User } from '$lib/auth/session';
+import { text } from '$lib/design/rendered';
 import { ApiError } from '$lib/envelope';
 import { componentLine } from '$lib/messages/sources';
+import { postureKey } from '$lib/posture/posture';
 import Harness from '../../query-harness.svelte';
 import Page from './+page.svelte';
-import { importBundle } from './sources';
+import ImportResult from './ImportResult.svelte';
+import { type FeedBundleImport, importBundle, importMutation } from './sources';
 
-const IMPORTED = {
+const IMPORTED: FeedBundleImport = {
 	manifest_digest: `sha256:${'a'.repeat(64)}`,
 	created_at: '2026-12-17T09:00:00Z',
 	components: [
@@ -89,4 +92,34 @@ test('each component of the answer reads as its plain words, version and outcome
 	expect(componentLine('grype_db', 'v6.1.10_2026-12-16T06:20:24Z', 'activated')).toBe(
 		'Vulnerability data (Grype DB): v6.1.10_2026-12-16T06:20:24Z, activated'
 	);
+});
+
+test('the result lists each component with its version and outcome, and no alert', () => {
+	const { body } = render(ImportResult, { props: { imported: IMPORTED } });
+	const lines = [...body.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, inner]) => text(inner));
+	expect(lines).toEqual([
+		'Vulnerability data (Grype DB): v6.1.10_2026-12-16T06:20:24Z, activated',
+		'Exploited list (KEV): 2026.12.16, activated',
+		'Exploit prediction (EPSS): 2026-12-16, activated',
+		'CVE records (CVE List): 2026-12-17, unchanged',
+		'Open source advisories (OSV): 2026-12-16T08:00:00Z, activated'
+	]);
+	expect(text(body)).toContain('The bundle is imported.');
+	expect(body).not.toContain('role="alert"');
+});
+
+test('a refused import shows the API reason as an alert, and no result', () => {
+	const message = 'signed by a key that this instance does not trust';
+	const error = new ApiError(400, message, 'POST /api/v1/feed-bundles');
+	const { body } = render(ImportResult, { props: { error } });
+	const alert = body.match(/<p[^>]*role="alert"[^>]*>([\s\S]*?)<\/p>/);
+	expect(alert && text(alert[1])).toBe(message);
+	expect(body).not.toContain('role="status"');
+});
+
+test('any outcome of an import refreshes the posture', async () => {
+	const client = new QueryClient();
+	client.setQueryData(postureKey, { as_of: '2026-12-17T09:00:00Z' });
+	await importMutation(client, globalThis.fetch).onSettled();
+	expect(client.getQueryState(postureKey)?.isInvalidated).toBe(true);
 });
