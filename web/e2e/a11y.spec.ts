@@ -60,12 +60,12 @@ test.afterAll(async () => {
 	await context?.close();
 });
 
-/** Opens a route and waits until its surface and any loading panel have rendered. */
-async function visit(path: string) {
+/** Opens a route and waits until its surface and any loading panel have rendered; `where` names it in a failure. */
+async function visit(path: string, where = path) {
 	await page.goto(path);
-	await expect(page.locator('main')).toBeVisible();
-	await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
-	await expect(page.locator('[data-summary]')).toHaveCount(1);
+	await expect(page.locator('main'), where).toBeVisible();
+	await expect(page.locator('[aria-busy="true"]'), `${where}: still loading`).toHaveCount(0);
+	await expect(page.locator('[data-summary]'), where).toHaveCount(1);
 }
 
 /** The axe violations once the theme's 0.16 s colour transitions have settled, so contrast reads the final colours. */
@@ -108,7 +108,7 @@ test('every route has no WCAG 2.2 AA violation in Light and in Dark, in each lay
 			for (const width of [1280, 1100, 900]) {
 				await page.setViewportSize({ width, height: 800 });
 				for (const path of ROUTES) {
-					await visit(path);
+					await visit(path, `${theme} ${path} at ${width}px`);
 					await expect(page.locator('html')).toHaveClass(
 						theme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/
 					);
