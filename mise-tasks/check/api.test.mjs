@@ -210,6 +210,8 @@ test('every answer-bearing operation declares the shared provenance block', () =
 // configuration, so no write operation takes an SBOM, a file upload or a scan setting.
 // NOTE: a story that adds an upload (Story 11.2) changes this rule on purpose, with its own guard.
 const PIPELINE_INPUT = /sbom|syft|grype|scan|cyclonedx|spdx/i;
+// Story 4.6: the signed offline feed bundle (feeds, never an SBOM or a scan setting), admin only.
+const UPLOADS = { importFeedBundle: { type: 'application/octet-stream', role: 'admin' } };
 
 function pipelineInputProblems(spec) {
 	const deref = (node) => {
@@ -227,7 +229,9 @@ function pipelineInputProblems(spec) {
 	for (const { path, operation } of entries(spec).filter((entry) => entry.method !== 'get')) {
 		const id = operation.operationId;
 		const content = deref(operation.requestBody).content ?? {};
-		for (const type of Object.keys(content).filter((type) => type !== 'application/json')) problems.push(`${id}: request body ${type}`);
+		const upload = UPLOADS[id];
+		const allowed = (type) => type === 'application/json' || (type === upload?.type && operation['x-armoury-role'] === upload.role);
+		for (const type of Object.keys(content).filter((type) => !allowed(type))) problems.push(`${id}: request body ${type}`);
 		const parameters = [...(spec.paths[path].parameters ?? []), ...(operation.parameters ?? [])].map((parameter) => deref(parameter).name);
 		const fields = Object.values(content).flatMap((body) => names(body.schema));
 		for (const name of [...parameters, ...fields].filter((name) => PIPELINE_INPUT.test(name))) problems.push(`${id}: input ${name}`);
@@ -235,7 +239,7 @@ function pipelineInputProblems(spec) {
 	return problems;
 }
 
-test('no write operation takes an SBOM, an upload or a scan setting', () => {
+test('no write operation takes an SBOM, a scan setting or an upload other than the feed bundle', () => {
 	const spec = contract();
 	assert.deepEqual(pipelineInputProblems(spec), []);
 
@@ -250,5 +254,16 @@ test('no write operation takes an SBOM, an upload or a scan setting', () => {
 	assert.deepEqual(withCheck((check) => (check.requestBody = body({ options: { type: 'object', properties: { grype_config: { type: 'string' } } } }))), ['checkArtifact: input grype_config']);
 	assert.deepEqual(withCheck((check) => (check.parameters = [...(check.parameters ?? []), { name: 'scan_severity', in: 'query' }])), ['checkArtifact: input scan_severity']);
 	assert.deepEqual(withCheck((check) => (check.requestBody = { content: { 'multipart/form-data': { schema: { type: 'object' } } } })), ['checkArtifact: request body multipart/form-data']);
+	const octets = { content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } } };
+	assert.deepEqual(withCheck((check) => (check.requestBody = octets)), ['checkArtifact: request body application/octet-stream']);
+
+	// The bundle upload stays octet-stream only and admin only.
+	const withImport = (change) => {
+		const copy = structuredClone(spec);
+		change(copy.paths['/api/v1/feed-bundles'].post);
+		return pipelineInputProblems(copy);
+	};
+	assert.deepEqual(withImport((upload) => (upload['x-armoury-role'] = 'analyst')), ['importFeedBundle: request body application/octet-stream']);
+	assert.deepEqual(withImport((upload) => (upload.requestBody = { content: { 'multipart/form-data': { schema: { type: 'object' } } } })), ['importFeedBundle: request body multipart/form-data']);
 });
 
