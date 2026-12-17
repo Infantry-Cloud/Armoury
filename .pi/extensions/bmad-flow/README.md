@@ -88,8 +88,20 @@ session, `_bmad/custom/bmad-review.toml` and the `bmad-testarch-*` overrides lau
 with the review model. The close stage ends with `mise run clean`, so only the latest build stays. For a personal override, write `.pi/bmad/model-policy.json` (not tracked):
 
 ```json
-{ "presets": { "review": { "model": "anthropic/claude-fable-5-2", "thinking": "high" } } }
+{ "presets": { "review": { "model": "anthropic/claude-fable-5-2", "thinking": "high", "fallback": "anthropic/claude-opus-5-5" } } }
 ```
+
+### Fallback model
+
+A preset can name a `fallback` model. The review model (`review`, `test-review`, `atdd`, `trace`)
+falls back to `anthropic/claude-opus-5-5` by default. The work stages have no fallback.
+
+When a request of a stage session fails after Pi's own retries (for example `429 rate_limit_error`
+at a usage limit), and the stage is not complete, the loop switches that session to the fallback
+model. Then it sends a message that tells the agent to continue the stage. The switch does not count
+as a continue message. It occurs one time for each stage session: if the fallback model fails too,
+the usual continue messages follow. The panel shows the fallback model. The next stage starts on its
+own model again.
 
 ## Configuration (`flow.json`)
 
@@ -114,4 +126,5 @@ The loop state is in `.pi/bmad/loop-state.json` (not tracked).
 
 ## Test
 
-`mise run check:test-tasks` runs `mise-tasks/check/bmad-flow.test.mjs`.
+`mise run check:test-tasks` runs `mise-tasks/check/bmad-flow*.test.mjs` (the loop, the models and the UI).
+`mise-tasks/check/bmad-flow-stubs.mjs` holds their shared project folder, stub Pi and stub context.

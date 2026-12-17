@@ -1,45 +1,14 @@
-// BMAD loop extension: the router picks the stage of story-lifecycle.md, and the loop starts each stage with its model.
+// BMAD loop extension: the router picks the stage of story-lifecycle.md, and the loop runs the stages one after the other.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { EXT, NORMAL, RISKY, FABLE, OPUS, SPEC_DIR, project, spec, stubCtx, stubPi, write } from './bmad-flow-stubs.mjs';
 
-const EXT = '../../.pi/extensions/bmad-flow/extensions/bmad-orchestrator';
 const { detectEpicStates, detectStoryStates, loadFlowConfig } = await import(`${EXT}/detector.ts`);
 const { buildDecisionReport } = await import(`${EXT}/report.ts`);
 const { decideNextStep } = await import(`${EXT}/router.ts`);
-const { DEFAULT_PRESETS } = await import(`${EXT}/policy.ts`);
 const { default: extension } = await import(`${EXT}/index.ts`);
-
-const NORMAL = '1-5-design-tokens';
-const RISKY = '1-3-sign-in';
-const OPUS = { provider: 'anthropic', id: 'claude-opus-5-5' };
-const FABLE = { provider: 'anthropic', id: 'claude-fable-5-2' };
-const SPEC_DIR = '_bmad-output/implementation-artifacts';
-
-function write(root, path, text) {
-	mkdirSync(dirname(join(root, path)), { recursive: true });
-	writeFileSync(join(root, path), text);
-}
-
-// A project with the given sprint statuses, spec frontmatter per story, ATDD checklists and flow settings.
-function project(t, { stories, specs = {}, atdd = [], flow = {} }) {
-	const root = mkdtempSync(join(tmpdir(), 'bmad-flow-'));
-	t.after(() => rmSync(root, { recursive: true, force: true }));
-	write(root, '_bmad/_config/manifest.yaml', 'modules: []\n');
-	write(root, '.pi/extensions/bmad-flow/flow.json', JSON.stringify({ highRiskStories: ['1.3'], ...flow }));
-	const lines = Object.entries(stories).map(([key, status]) => `  ${key}: ${status}`);
-	write(root, `${SPEC_DIR}/sprint-status.yaml`, `story_location: ${SPEC_DIR}\ndevelopment_status:\n  epic-1: in-progress\n${lines.join('\n')}\n`);
-	for (const [key, fields] of Object.entries(specs)) spec(root, key, fields);
-	for (const key of atdd) write(root, `_bmad-output/test-artifacts/atdd-checklist-${key}.md`, '# ATDD\n');
-	return root;
-}
-
-function spec(root, key, fields) {
-	const frontmatter = Object.entries(fields).map(([name, value]) => `${name}: '${value}'`);
-	write(root, `${SPEC_DIR}/spec-${key}.md`, `---\n${frontmatter.join('\n')}\n---\n\n# Spec\n`);
-}
 
 function next(root) {
 	const config = loadFlowConfig(root);
@@ -87,45 +56,6 @@ test('the router picks the lifecycle stage and its skill from the sprint status 
 	assert.equal(next(finished).kind, 'stop');
 	assert.match(next(project(t, { stories: { [NORMAL]: 'review' }, specs: { [NORMAL]: { status: 'odd' } } })).reason, /unknown spec status 'odd'/);
 });
-
-// A stub Pi: records what the extension registers, sends and sets.
-function stubPi() {
-	const pi = { handlers: {}, commands: {}, tools: {}, sent: [], models: [], names: [], thinking: 'low' };
-	pi.on = (name, handler) => (pi.handlers[name] = handler);
-	pi.registerCommand = (name, options) => (pi.commands[name] = options.handler);
-	pi.registerTool = (tool) => (pi.tools[tool.name] = tool);
-	pi.sendUserMessage = (text, options) => pi.sent.push([text, options]);
-	pi.setModel = async (model) => (pi.models.push(`${model.provider}/${model.id}`), true);
-	pi.getThinkingLevel = () => pi.thinking;
-	pi.setThinkingLevel = (level) => (pi.thinking = level);
-	pi.setSessionName = (name) => pi.names.push(name);
-	return pi;
-}
-
-// A stub context for the session `file`. `newSession` hands a context for `nextFile` to `withSession`.
-function stubCtx(file, { model = OPUS, available = [OPUS, FABLE], nextFile, kickoffs = [], notes = [] } = {}) {
-	const ctx = {
-		hasUI: true,
-		model,
-		ui: {
-			notify: (message, level) => notes.push([level, message]),
-			setStatus: () => {},
-			setWidget: () => {},
-			setTitle: () => {},
-			setWorkingMessage: () => {},
-		},
-		modelRegistry: { getAvailable: () => available },
-		sessionManager: { getSessionFile: () => file },
-		waitForIdle: async () => {},
-		newSession: async ({ withSession }) => {
-			const replaced = stubCtx(nextFile, { notes });
-			replaced.sendUserMessage = async (text, options) => kickoffs.push([text, options]);
-			await withSession(replaced);
-			return { cancelled: false };
-		},
-	};
-	return ctx;
-}
 
 test('the loop starts Code Review with the review model, waits while the stage is open, then closes with the work model', async (t) => {
 	const root = project(t, { stories: { [RISKY]: 'review' }, specs: { [RISKY]: { status: 'done' } }, atdd: [RISKY] });
@@ -229,60 +159,6 @@ test('/bmad-loop after waits for the working session: the loop starts only after
 	assert.equal(state().handoffSessionFile, 'work');
 	await pi.commands['bmad-stop']('', stubCtx('work'));
 	assert.equal(state().handoffSessionFile, undefined);
-});
-
-test('the review and TestArch stages use the review model; the other stages use the work model', () => {
-	assert.deepEqual(
-		Object.fromEntries(Object.entries(DEFAULT_PRESETS).map(([stage, preset]) => [stage, preset.model])),
-		{
-			plan: 'anthropic/claude-opus-5-5',
-			atdd: 'anthropic/claude-fable-5-2',
-			build: 'anthropic/claude-opus-5-5',
-			review: 'anthropic/claude-fable-5-2',
-			'test-review': 'anthropic/claude-fable-5-2',
-			close: 'anthropic/claude-opus-5-5',
-			trace: 'anthropic/claude-fable-5-2',
-		},
-	);
-});
-
-test('a review or TestArch skill that the user starts by hand gets the review model; other skills do not', async (t) => {
-	const root = project(t, { stories: { [NORMAL]: 'backlog' } });
-	const origin = process.cwd();
-	process.chdir(root);
-	t.after(() => process.chdir(origin));
-	for (const [text, models] of [
-		['/skill:bmad-review the retro diff', ['anthropic/claude-fable-5-2']],
-		['/skill:bmad-testarch-atdd spec.md', ['anthropic/claude-fable-5-2']],
-		['/skill:bmad-testarch-trace epic 1', ['anthropic/claude-fable-5-2']],
-		['/skill:bmad-reviewer spec.md', []],
-		['/skill:bmad-build spec.md', []],
-	]) {
-		const pi = stubPi();
-		extension(pi);
-		await pi.handlers.input({ source: 'interactive', text }, stubCtx('main'));
-		assert.deepEqual(pi.models, models, text);
-	}
-});
-
-test('a Code Review that the user starts by hand gets the review model, and a missing model is a warning', async (t) => {
-	const root = project(t, { stories: { [NORMAL]: 'backlog' } });
-	const origin = process.cwd();
-	process.chdir(root);
-	t.after(() => process.chdir(origin));
-	const pi = stubPi();
-	extension(pi);
-
-	await pi.handlers.input({ source: 'interactive', text: 'please review this' }, stubCtx('main'));
-	assert.deepEqual(pi.models, []);
-	await pi.handlers.input({ source: 'interactive', text: '/skill:bmad-code-review spec.md' }, stubCtx('main'));
-	assert.deepEqual(pi.models, ['anthropic/claude-fable-5-2']);
-
-	const notes = [];
-	await pi.handlers.input({ source: 'interactive', text: '/skill:bmad-code-review spec.md' }, stubCtx('main', { available: [OPUS], notes }));
-	assert.deepEqual(pi.models, ['anthropic/claude-fable-5-2'], 'no second model change');
-	assert.deepEqual(notes.map(([level]) => level), ['warning']);
-	assert.match(notes[0][1], /claude-fable-5-2 is not available/);
 });
 
 test('an unattended loop blocks questions, sends continue messages, and stops at the end of the epic', async (t) => {

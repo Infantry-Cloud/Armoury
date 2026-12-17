@@ -48,9 +48,17 @@ export interface InputEvent {
   source: "interactive" | "rpc" | "extension";
 }
 
+/** The fields of a message that the fallback reads; an assistant message has `stopReason` (docs/message-types.md). */
+export interface RunMessage {
+  role: string;
+  stopReason?: string;
+  errorMessage?: string;
+}
+
 export interface Pi {
   on(event: "input", handler: (event: InputEvent, ctx: Ctx) => Promise<{ action: "continue" }>): void;
   on(event: "session_start", handler: (event: unknown, ctx: Ctx) => Promise<void>): void;
+  on(event: "agent_end", handler: (event: { messages: RunMessage[] }, ctx: Ctx) => Promise<void>): void;
   on(event: "agent_settled", handler: (event: { aborted?: boolean }, ctx: Ctx) => Promise<void>): void;
   on(
     event: "tool_call",

@@ -6,7 +6,7 @@ import { launchStage, readLoopState, stopLoop } from "./loop.ts";
 import { resolvePreset } from "./policy.ts";
 import { decisionReportPath, writeDecisionReport } from "./report.ts";
 import { decideNextStep } from "./router.ts";
-import type { FlowConfig, NextStep } from "./types.ts";
+import type { FlowConfig, LoopState, NextStep, Stage } from "./types.ts";
 import { type LoopView, type PanelState, applyLoopUi, describeStep, projectName, shownStage } from "./ui.ts";
 
 /** The next step from the project files, or undefined (with a message) when the project cannot be read. */
@@ -25,6 +25,13 @@ export function readNextStep(cwd: string, ctx: Ctx): { step: NextStep; config: F
   }
 }
 
+/** The model of the shown stage: the fallback when the running stage switched to it. */
+function shownModel(cwd: string, loop: LoopState, stage: Stage | undefined): string {
+  if (!stage) return "none";
+  if (loop.active && loop.fallbackModel && stage === loop.stage) return loop.fallbackModel;
+  return resolvePreset(cwd, stage).model;
+}
+
 /** Reads the loop state and the next step, then shows them in the Pi UI. */
 export function showLoop(ctx: Ctx, cwd: string, panel: PanelState, next = readNextStep(cwd, ctx)): void {
   if (!next) return;
@@ -35,7 +42,7 @@ export function showLoop(ctx: Ctx, cwd: string, panel: PanelState, next = readNe
     step: next.step,
     stories: detectStoryStates(cwd, next.config),
     config: next.config,
-    model: stage ? resolvePreset(cwd, stage).model : "none",
+    model: shownModel(cwd, loop, stage),
     thisSession: loop.active && loop.sessionFile === ctx.sessionManager.getSessionFile(),
     project: projectName(cwd),
   };

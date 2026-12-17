@@ -76,6 +76,8 @@ export interface LoopState {
   kickoffPending?: boolean;
   launches: number;
   nudges?: number;
+  /** The fallback model that runs the stage after a request on the stage model failed. */
+  fallbackModel?: string;
   /** When the current stage session was started (ISO time). */
   startedAt?: string;
   /** A working session that starts the loop when its own task is complete (`/bmad-loop after`). */

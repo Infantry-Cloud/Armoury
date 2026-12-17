@@ -4,11 +4,10 @@ import process from "node:process";
 import { readNextStep, registerBmadCommands, showLoop } from "./commands.ts";
 import { loadFlowConfig } from "./detector.ts";
 import { detectBmadInstall } from "./detector.ts";
-import type { Ctx } from "./host.ts";
-import type { Pi } from "./host.ts";
+import type { Ctx, Pi, RunMessage } from "./host.ts";
 import { READY_TOOL, markHandoffReady, settleHandoff } from "./handoff.ts";
 import { readLoopState, stopLoop, writeLoopState } from "./loop.ts";
-import { applyPreset } from "./policy.ts";
+import { applyFallback, applyPreset } from "./policy.ts";
 import { UNATTENDED } from "./router.ts";
 import { type PanelState, clearBmadUi } from "./ui.ts";
 
@@ -16,6 +15,17 @@ import { type PanelState, clearBmadUi } from "./ui.ts";
 const MANUAL_REVIEW = /^\/skill:bmad-(?:code-review|review|testarch-[a-z-]+)\b/;
 const QUESTION_TOOL = /ask_user/i;
 const NUDGE = `${UNATTENDED} Do not wait for an answer: take the recommended option now, record it in the spec Change Log, and continue this stage until it is complete.`;
+
+/** The error of the last assistant message of a run, or undefined when it did not fail. */
+function runError(messages: RunMessage[]): string | undefined {
+  const last = messages.findLast((message) => message.role === "assistant");
+  return last?.stopReason === "error" ? (last.errorMessage ?? "unknown error") : undefined;
+}
+
+function fallbackNote(from: string | undefined, to: string, error: string): string {
+  const failed = from ? `The model ${from} failed` : "The model request failed";
+  return `${failed} (${error.slice(0, 300)}). The BMAD loop switched this stage to ${to}. Continue this stage from where it stopped.`;
+}
 
 /** True when this session runs an unattended loop stage. */
 function unattendedStage(cwd: string, ctx: Ctx): boolean {
@@ -31,6 +41,8 @@ function unattendedStage(cwd: string, ctx: Ctx): boolean {
 export default function bmadOrchestrator(pi: Pi): void {
   const cwd = process.cwd();
   const panel: PanelState = { pinned: false, titleSet: false };
+  // The error of the last run of this session; Pi's own retries are over when the run settles.
+  let lastError: string | undefined;
   registerBmadCommands(pi, cwd, panel);
 
   pi.on("input", async (event, ctx) => {
@@ -80,7 +92,13 @@ export default function bmadOrchestrator(pi: Pi): void {
     },
   });
 
+  pi.on("agent_end", async (event) => {
+    lastError = runError(event.messages);
+  });
+
   pi.on("agent_settled", async (event, ctx) => {
+    const error = lastError;
+    lastError = undefined;
     const handoff = settleHandoff(cwd, ctx.sessionManager.getSessionFile(), event.aborted === true);
     if (handoff === "wait") return;
     if (handoff === "start") {
@@ -103,6 +121,15 @@ export default function bmadOrchestrator(pi: Pi): void {
     const { step } = next;
     // The same story and stage means that the stage is not complete: the agent waits for an answer.
     if (step.kind === "run" && step.story.key === loop.storyKey && step.stage === loop.stage) {
+      const fallback = error ? await applyFallback(pi, ctx, cwd, step.stage) : undefined;
+      if (error && fallback) {
+        const from = ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : undefined;
+        writeLoopState(cwd, { ...loop, fallbackModel: fallback });
+        showLoop(ctx, cwd, panel, next);
+        ctx.ui.notify(`BMAD ${step.stage}: the model request failed; the stage continues on ${fallback}.`, "warning");
+        pi.sendUserMessage(fallbackNote(from, fallback, error));
+        return;
+      }
       if (!next.config.unattended) return;
       const nudges = (loop.nudges ?? 0) + 1;
       if (nudges > next.config.maxNudgesPerStage) {
