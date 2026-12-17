@@ -15,18 +15,88 @@ inputDocuments:
 
 # Test Quality Review: Story 4.6 (Import an offline bundle into an air-gapped instance)
 
-**Quality Score**: 79/100 (C - Acceptable; registry rows only)
-**Raw Deduction Score**: 82/100 (1 HIGH x 5, 5 MEDIUM x 2, 3 LOW x 1 = 18)
-**Score Cap**: 79/100
-**Score Override Rule**: Highest severity HIGH caps effective score at 79: min(raw deduction score 82, 79) = 79.
-**Review Date**: 2026-12-17 (first run)
+**Quality Score**: 87/100 (B - Good; second run, registry rows only)
+**Raw Deduction Score**: 87/100 (0 HIGH, 5 MEDIUM x 2, 3 LOW x 1 = 13)
+**Score Cap**: 89/100
+**Score Override Rule**: Highest severity MEDIUM caps effective score at 89: min(raw deduction score 87, 89) = 87.
+**Recommendation (second run)**: Approve with Comments. Team verdict: `test_review: 'passed'` (no high or medium AC finding is open; see "Second run").
+**Review Date**: 2026-12-17 (second run; the first run scored 79/100, C, Request Changes)
 **Review Scope**: directory (the story's test and test-support files at `snwzymxq`, commit `42bbee951d93`); story range `a7b127ee` (parent of the plan change `txxvlrnw`) to `snwzymxq`
-**Reviewer**: TEA Agent (unattended loop run, stage `test-review`, change `wwmuoxnr`)
+**Reviewer**: TEA Agent (unattended loop runs, stage `test-review`: first run change `wwmuoxnr`, second run change `ymtnorvx`)
 
 ---
 
 Note: This review audits existing tests; it does not generate tests.
 Coverage mapping and coverage gates are out of scope here. Use `trace` for coverage decisions.
+
+## Second run (fresh session, change `ymtnorvx`)
+
+**Scope**: the Build fixes for TR1 to TR15 in change `wuyxtrvk` (commit `91d8e9f720b8`; range `b725482f` to `wuyxtrvk`), with the story's other tests as context. **Context Basis**: pr_diff. **Execution Mode**: sequential, no subagent (a small fix diff; mutation runs give the evidence).
+
+**Overall Assessment**: Each of TR1 to TR15 holds. This session repeated the mutations of the first run against the fixed tests, and every mutation that a fix names now fails its target test. Two low gaps stay: S (the `same_version` call sites) and the Sources page wiring of a successful result (W8, W10). No product defect was found. No high or medium finding is open.
+
+### Runs of the second run
+
+All mutations ran in place, one product file at a time, with a backup. Each file was restored, and `jj diff` of the stage was then empty. The control-plane Pod files equal the workstation files again by SHA-256.
+
+- Unit baseline: `cargo test --bin armoury -- feeds::bundle::import posture::freshness` 17/17. Vitest baseline: `import-bundle.test.ts`, `settings/sources`, `src/lib/posture` 24/24.
+- Database baseline (own run-unique Pod, deleted by the script): the 9 bundle and posture tests and `posture::the_posture_counts_states_gaps_and_sources` 10/10 in 355 s, on the restored tree.
+- Database mutation batch (one run, each mutation aims at a different test; 7 of 9 tests failed, each on its own mutation's assertion):
+
+| ID | Product mutation | Result (test and line) |
+| --- | --- | --- |
+| R1 | `verify.rs:158` `Manifest::parse` instead of `checked_manifest` | fails `a_tampered_partial_unsigned_or_untrusted_bundle_changes_nothing` (`:76`, "kev: the document is not valid" is not the checksum reason) |
+| R3 | `posture/store.rs:166` `max` to `min` | fails `a_newer_bundle_re_evaluates_and_is_in_the_ledger` (`:209`, the first bundle's time) |
+| R6 | `api.rs` `octet_stream` `is_some_and` to `is_none_or` | fails `only_an_admin_imports_one_bundle_at_a_time_within_the_cap` (`:231`, 400 where 415) |
+| R7 | `verify.rs:110` `keys.any()` deleted | fails `the_trusted_keys_come_from_the_chart_value` (`:32`, the untrusted message) |
+| R8 | `plan.rs` `details.unchanged` always empty | fails `a_bundle_not_newer_than_the_active_feeds_is_refused` (`:130`) |
+| P4 | ledger payload `components` with every outcome `activated` | fails `after_the_grype_folder_is_gone_...` (`:243`) |
+| P12 | `imported_by` bound to `"user:system"` | fails `an_admin_import_activates_every_component_together` (`:123`) |
+
+- Unit mutations, one at a time:
+
+| ID | Product mutation | Result |
+| --- | --- | --- |
+| T3 | `trust.rs` `.iter().take(1).find(...)` | fails `the_key_is_chosen_by_the_signature_hint` |
+| R2a | `plan::any_older` returns `false` | fails `a_bundle_is_refused_when_any_component_is_older_or_none_is_newer` |
+| R2b | `refused` without `any_older` | fails the same test |
+| R5 | `failure_of`: a not-newer refusal marks stale | fails `a_rejection_or_failure_marks_the_feeds_stale_but_a_not_newer_refusal_does_not` |
+| C1, C2 | `cve_list.rs:70, :89` checks disabled | each fails `cve_list_deltas_must_follow_their_base_day_by_day_to_the_manifest_version` |
+| F6 | bundle `as_of` dropped while a failure is set | fails `a_bundle_is_stale_before_an_import_after_a_failure_or_7_days` |
+| S | `activate.rs:87, :98` both `same_version(...)` calls deleted | green (TR17) |
+
+- Web mutations, one at a time:
+
+| ID | Product mutation | Result |
+| --- | --- | --- |
+| W1 | `hasBundle` only for a bundle that is not stale | fails `a stale or failed bundle still offers Import bundle to an admin` |
+| W5 | Home `canManage(role)` to `role !== 'auditor'` | fails `the air-gapped strip shows the bundle age and Import bundle to an admin only` |
+| W2 | `ImportResult` `{#if error}` to `{#if false}` | fails `a refused import shows the API reason as an alert, and no result` |
+| W4 | every outcome `words.activated` | fails `the result lists each component ...` |
+| W7 | `imported.components.slice(0, 1)` | fails the same test |
+| W3 | `sources.ts` `onSettled` to `onSuccess` | fails `any outcome of an import refreshes the posture` |
+| W8 | Sources page `imported={undefined}` | green (TR18) |
+| W9 | Sources page `error={undefined}` | green in vitest; `airgap.spec.ts` holds it in the CI air-gapped tier (not run here) |
+| W10 | Sources page builds its own mutation without `importMutation` (no posture refresh) | green (TR18) |
+
+### Dev environment (second run)
+
+`mise run dev` was started for this stage (it was not running); `/readyz` 200. The Pod's `import/{mod,plan,activate,api}.rs`, `verify.rs`, `posture/store.rs` and `web/build/index.html` equal the workstation's by SHA-256; `armoury` started at 22:24:27 UTC. As the bootstrap admin, `POST /api/v1/feed-bundles`: 4 KiB of random bytes as `application/octet-stream` 400 `bundle_rejected` "this instance trusts no bundle key: ..."; no Content-Type 415; `text/plain` 415; no session 401; a declared 9 GiB 413 `payload_too_large`. The connected posture then marked `vulnerability_db`, `kev`, `epss`, `cve_list` and `osv` stale with that reason and had no `bundle` entry; `/settings/sources` 200. Not run on dev: a trusted-key import (DW-158); `mise run e2e` (close stage).
+
+### AC-to-test check (second run)
+
+Every test that the `## AC-to-test` table names exists under that name (checked by `fn` name), and `tests/database.rs` declares the four database files and `posture`. Rows 1, 3 and 4 now hold what they claim: the import's checksum reason, the key among two trusted keys, the any-older rule, the newest import's age, and the link on a stale bundle and for an analyst.
+
+### Findings of the second run
+
+- **TR17** (low; AC 1 "schema is validated") S is green: the TR7 fix tests `same_version` itself, but not that `activate` calls it for KEV and EPSS. Every bundle that `bundle create` makes has matching versions, so no database test can see it. Smallest fix: a unit test of the KEV and EPSS document check in `activate.rs` with another document version, or accept [`activate.rs:87, :98`].
+- **TR18** (low; AC 1 "the result lists each component", the posture refresh) W8 and W10 are green: the Sources page can drop the `imported` prop or build its mutation without `importMutation`, and no test fails. The success path through the page needs a trusted-key import, which DW-158 tracks. Smallest fix: when DW-158 adds a trusted key to an e2e tier, assert the result list on the page; or accept [`settings/sources/+page.svelte:16, :48`].
+- P5 (KEV and EPSS outcomes swapped in the payload) stays uncaught, as Build recorded under TR9: no fixture has KEV and EPSS on different outcomes. Low, accepted.
+- Registry rows: H2 is resolved (TR14). M3, M2, M4, L1 and L6 stay as in the first run (TR16, optional). The new `airgap.spec.ts` step uses `page.waitForResponse`; M9 does not fire, because `@seontechnologies/playwright-utils` is not installed.
+
+**Verdict (second run)**: Approve with Comments, 87/100 (B). Team verdict `test_review: 'passed'`: no high or medium finding is open.
+
+## First run
 
 ## Executive Summary
 
