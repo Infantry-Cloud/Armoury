@@ -47,6 +47,17 @@ pub fn sbom(package: (&str, &str), findings: bool) -> String {
 }
 
 pub async fn fleet(store: &mut Store, grype: &FakeGrype, findings: [bool; 3]) -> TestResult<Fleet> {
+    let syft = fleet_syft(store, grype, findings)?;
+    let server = store.settings.serve()?;
+    enumerated(store, server, syft).await
+}
+
+/// The fleet's Syft, with it, `grype` and a 1 s DB update interval in the `serve` settings.
+pub fn fleet_syft(
+    store: &mut Store,
+    grype: &FakeGrype,
+    findings: [bool; 3],
+) -> TestResult<FakeSyft> {
     let packages = [
         ("libssl3", "pkg:deb/debian/libssl3@3.0.11?upstream=openssl"),
         ("busybox", "pkg:apk/alpine/busybox@1.36.1"),
@@ -65,7 +76,11 @@ pub async fn fleet(store: &mut Store, grype: &FakeGrype, findings: [bool; 3]) ->
     env.push(("ARMOURY_TEST_SYFT", Some(syft.path.display().to_string())));
     env.push(("ARMOURY_FEEDS_UPDATE_INTERVAL", Some("1s".to_owned())));
     env.extend(grype.env());
-    let server = store.settings.serve()?;
+    Ok(syft)
+}
+
+/// The fleet on `server`, a control plane that has a DB: A, B and C enumerated and scanned.
+pub async fn enumerated(store: &Store, server: Server, syft: FakeSyft) -> TestResult<Fleet> {
     let admin = store.session_for("admin").await?;
     let registry = RegistryStub::anonymous()?;
     for name in ["a", "b", "c"] {

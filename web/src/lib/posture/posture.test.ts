@@ -223,6 +223,25 @@ test('the strip draws each enrichment source in plain words with its term small 
 	]);
 });
 
+// Story 4.6 (AC 4, UX-DR30): air-gapped, the strip names the offline bundle's age beside the feed ages.
+test('the strip names the bundle age in plain words, stale without an import', () => {
+	const answer = posture();
+	answer.provenance.freshness = [
+		{ feed: 'vulnerability_db', as_of: '2026-12-07T11:19:00Z', stale: false },
+		{ feed: 'bundle', as_of: '2026-12-05T12:00:00Z', stale: false }
+	];
+	expect(freshnessItems(answer)).toEqual([
+		{ label: 'Vulnerability data', term: 'Grype DB', age: '41 min ago', stale: false },
+		{ label: 'Offline update', term: 'feed bundle', age: '2 days ago', stale: false }
+	]);
+	answer.provenance.freshness = [
+		{ feed: 'bundle', stale: true, reason: 'signed by a key that this instance does not trust' }
+	];
+	expect(freshnessItems(answer)).toEqual([
+		{ label: 'Offline update', term: 'feed bundle', age: 'not imported yet', stale: true }
+	]);
+});
+
 describe('runtime coverage (Story 3.6)', () => {
 	const runtime = (reporting: number, stale: number, disconnected: number) => ({
 		reporting,

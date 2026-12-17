@@ -1,7 +1,10 @@
 //! Story 4.5 helpers: the pinned cosign and operator key pairs, runs of `armoury bundle` with stdout
-//! and stderr apart, and a created fleet bundle; `sources` has the stubs, `archive` the tar entries.
+//! and stderr apart, and a created fleet bundle; `sources` has the stubs, `archive` the tar entries,
+//! `import` and `effects` the Story 4.6 import.
 
 pub mod archive;
+pub mod effects;
+pub mod import;
 pub mod sources;
 
 use std::{

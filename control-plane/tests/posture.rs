@@ -112,7 +112,7 @@ async fn the_posture_counts_states_gaps_and_sources(superuser: PgPool) -> TestRe
     let auditor = store.session_for("auditor").await?;
 
     // An empty instance: nothing in scope, and no DB is stale with no age; air-gapped, no enrichment
-    // snapshot either (Stories 4.3, 4.4).
+    // snapshot either (Stories 4.3, 4.4) and no imported bundle (Story 4.6).
     let empty = posture(&server, &auditor)?;
     assert_eq!(empty["connections"], 0);
     assert_eq!(empty["gaps"], json!([]));
@@ -122,7 +122,8 @@ async fn the_posture_counts_states_gaps_and_sources(superuser: PgPool) -> TestRe
         empty["provenance"]["freshness"],
         json!([{ "feed": "vulnerability_db", "stale": true }, { "feed": "sbom_index", "stale": false },
             { "feed": "kev", "stale": true }, { "feed": "epss", "stale": true },
-            { "feed": "cve_list", "stale": true }, { "feed": "osv", "stale": true }])
+            { "feed": "cve_list", "stale": true }, { "feed": "osv", "stale": true },
+            { "feed": "bundle", "stale": true }])
     );
     let caveats = empty["provenance"]["caveats"].to_string();
     assert!(caveats.contains("import a feed bundle"), "{caveats}");

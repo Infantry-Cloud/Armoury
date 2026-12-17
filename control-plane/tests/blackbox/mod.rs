@@ -29,6 +29,7 @@ pub mod file_feed;
 pub mod findings;
 pub mod form;
 pub mod grype_listing;
+pub mod http;
 pub mod idp;
 pub mod onboarding;
 pub mod posture;
@@ -49,7 +50,6 @@ use std::{
     error::Error,
     fs::File,
     hash::{BuildHasher, Hasher, RandomState},
-    io::{Read, Write},
     net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
     path::PathBuf,
     process::{Child, Command, Stdio},
@@ -58,6 +58,7 @@ use std::{
 
 pub use exit::Finished;
 use exit::{read_and_remove, run_to_exit};
+pub use http::Response;
 
 pub type TestResult<T = ()> = Result<T, Box<dyn Error + Send + Sync>>;
 
@@ -257,62 +258,6 @@ pub struct Server {
 }
 
 impl Server {
-    pub fn get(&self, path: &str) -> TestResult<Response> {
-        self.request("GET", path)
-    }
-
-    /// One HTTP/1.1 request on a new connection.
-    pub fn request(&self, method: &str, path: &str) -> TestResult<Response> {
-        self.send(method, path, &[], "")
-    }
-
-    /// One HTTP/1.1 request with extra headers and a body, on a new connection.
-    pub fn send(
-        &self,
-        method: &str,
-        path: &str,
-        headers: &[(&str, &str)],
-        body: &str,
-    ) -> TestResult<Response> {
-        let mut stream = TcpStream::connect_timeout(&self.addr, Duration::from_secs(5))?;
-        stream.set_read_timeout(Some(Duration::from_secs(30)))?;
-        let mut head = format!(
-            "{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Length: {}\r\n",
-            body.len()
-        );
-        for (name, value) in headers {
-            head.push_str(&format!("{name}: {value}\r\n"));
-        }
-        write!(stream, "{head}\r\n{body}")?;
-        let mut raw = String::new();
-        stream.read_to_string(&mut raw)?;
-        let (head, body) = raw
-            .split_once("\r\n\r\n")
-            .ok_or_else(|| format!("no HTTP response to {method} {path}: {raw:?}"))?;
-        let mut lines = head.split("\r\n");
-        let status = lines
-            .next()
-            .and_then(|line| line.split(' ').nth(1))
-            .and_then(|code| code.parse().ok())
-            .ok_or_else(|| format!("no HTTP status in {head:?}"))?;
-        let headers: Vec<(String, String)> = lines
-            .filter_map(|line| line.split_once(':'))
-            .map(|(name, value)| (name.trim().to_ascii_lowercase(), value.trim().to_owned()))
-            .collect();
-        let chunked = headers.iter().any(|(name, value)| {
-            name == "transfer-encoding" && value.eq_ignore_ascii_case("chunked")
-        });
-        Ok(Response {
-            status,
-            headers,
-            body: if chunked {
-                dechunk(body)
-            } else {
-                body.to_owned()
-            },
-        })
-    }
-
     /// Everything the process wrote to stdout and stderr so far.
     pub fn log(&self) -> String {
         std::fs::read_to_string(&self.log).unwrap_or_default()
@@ -331,38 +276,6 @@ impl Drop for Server {
         let _ = self.child.wait();
         let _ = std::fs::remove_file(&self.log);
         let _ = std::fs::remove_dir_all(&self.temp);
-    }
-}
-
-#[derive(Debug)]
-pub struct Response {
-    pub status: u16,
-    /// Header names in lower case, in the order received.
-    pub headers: Vec<(String, String)>,
-    pub body: String,
-}
-
-impl Response {
-    /// Every value of the header `name` (lower case).
-    pub fn header_values(&self, name: &str) -> Vec<&str> {
-        self.headers
-            .iter()
-            .filter(|(key, _)| key == name)
-            .map(|(_, value)| value.as_str())
-            .collect()
-    }
-
-    pub fn json(&self) -> TestResult<serde_json::Value> {
-        Ok(serde_json::from_str(&self.body)?)
-    }
-
-    /// `error.code` and `error.message` of the error envelope.
-    pub fn error(&self) -> TestResult<(String, String)> {
-        let json = self.json()?;
-        let field = |name: &str| json["error"][name].as_str().map(str::to_owned);
-        field("code")
-            .zip(field("message"))
-            .ok_or_else(|| format!("not an error envelope: {}", self.body).into())
     }
 }
 
@@ -418,20 +331,6 @@ pub fn closed_port() -> std::io::Result<u16> {
     Ok(TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?
         .local_addr()?
         .port())
-}
-
-fn dechunk(body: &str) -> String {
-    let mut rest = body;
-    let mut text = String::new();
-    while let Some((size, tail)) = rest.split_once("\r\n") {
-        let size = usize::from_str_radix(size.trim(), 16).unwrap_or(0);
-        if size == 0 || tail.len() < size {
-            break;
-        }
-        text.push_str(&tail[..size]);
-        rest = tail[size..].trim_start_matches("\r\n");
-    }
-    text
 }
 
 fn nanos() -> u128 {

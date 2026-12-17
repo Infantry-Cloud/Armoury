@@ -1,0 +1,200 @@
+//! Story 4.6 import tests (`test-db` step, served air-gapped binary, a fake Grype, bundles that the real
+//! `armoury bundle create` makes from stubs with the pinned cosign): an admin import verifies and
+//! activates all five components in one transaction (AC 1), and a newer bundle re-evaluates the fleet,
+//! re-joins the enrichment and is in the ledger with its manifest digest (AC 2).
+
+use serde_json::{Value, json};
+use sqlx::{PgPool, query_as, query_scalar};
+
+use crate::blackbox::{
+    TestResult,
+    bundle::{
+        effects::{entry, feed_state, freshness, kev_of},
+        import::{
+            Imports, NEWLY_EXPLOITED, assert_imported, import, manifest_digest, manifest_of, time,
+            trusting,
+        },
+        sources::SCOPE_RECORDS,
+    },
+    database::Store,
+    records_stub::BASELINE_MINIMUM,
+    reeval::{DIFF, enumerated, fleet_syft, run_becomes, selected, sorted},
+    scan::FakeGrype,
+};
+
+/// The online entry of each component and the import's own entry.
+const ENTRY_TYPES: [&str; 6] = [
+    "enrichment.cve_list.activated",
+    "enrichment.epss.activated",
+    "enrichment.kev.activated",
+    "enrichment.osv.activated",
+    "feed.bundle.imported",
+    "feed.grype_db.activated",
+];
+
+#[sqlx::test(migrations = false)]
+async fn an_admin_import_activates_every_component_together(superuser: PgPool) -> TestResult {
+    let imports = Imports::ready("importfirst")?;
+    let first = imports.first()?;
+    let mut store = Store::create(&superuser, "importfirst").await?;
+    let grype = FakeGrype::new()?;
+    trusting(&mut store, &grype, &imports)?;
+    let server = store.settings.serve()?;
+    let admin = store.session_as("admin", "ada").await?;
+    let mut sql = store.sql().await?;
+
+    let answer = assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 5])?;
+
+    // Every component is active: the DB row and its folder, a snapshot of each source, the records.
+    let state = feed_state(&mut sql, &server).await?;
+    assert_eq!(state["grype"], json!([imports.first_db]), "{state}");
+    assert_eq!(state["folders"], json!([imports.first_db]), "{state}");
+    let sources: Vec<&str> = state["snapshots"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|snapshot| snapshot[0].as_str())
+        .collect();
+    assert_eq!(sources, ["kev", "epss", "cve_list", "osv"], "{state}");
+    assert_eq!(
+        (state["kev"].clone(), state["epss"].clone()),
+        (json!(1), json!(1))
+    );
+    let cve = state["cve"].as_u64().unwrap_or_default();
+    assert!(cve >= BASELINE_MINIMUM as u64, "{state}");
+    let osv: Vec<&str> = state["osv"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|record| record[0].as_str())
+        .collect();
+    assert_eq!(osv, SCOPE_RECORDS);
+    assert_eq!(state["imports"], 1);
+
+    // One step: the online entry of each component, the import entry and the rows of one transaction.
+    let entries: Vec<(String, String)> = query_as(
+        "SELECT entry_type, xmin::text FROM evidence.ledger \
+         WHERE entry_type LIKE 'feed.%' OR entry_type LIKE 'enrichment.%' ORDER BY entry_type",
+    )
+    .fetch_all(&mut sql)
+    .await?;
+    let types: Vec<&str> = entries.iter().map(|(kind, _)| kind.as_str()).collect();
+    assert_eq!(types, ENTRY_TYPES);
+    let rows: Vec<String> = query_scalar(
+        "SELECT xmin::text FROM feeds.grype_databases UNION ALL \
+         SELECT xmin::text FROM enrichment.snapshots UNION ALL \
+         SELECT xmin::text FROM feeds.bundle_imports",
+    )
+    .fetch_all(&mut sql)
+    .await?;
+    let transactions: std::collections::BTreeSet<&str> = entries
+        .iter()
+        .map(|(_, xmin)| xmin.as_str())
+        .chain(rows.iter().map(String::as_str))
+        .collect();
+    assert_eq!(
+        transactions.len(),
+        1,
+        "one transaction: {entries:?} {rows:?}"
+    );
+
+    // The import entry: the manifest digest, the admin, the bundle's facts and each outcome.
+    let (subject, actor, payload): (String, String, String) = query_as(
+        "SELECT subject, actor, payload::text FROM evidence.ledger \
+         WHERE entry_type = 'feed.bundle.imported'",
+    )
+    .fetch_one(&mut sql)
+    .await?;
+    let payload: Value = serde_json::from_str(&payload)?;
+    assert_eq!(subject, format!("feed_bundle:{}", manifest_digest(&first)?));
+    assert_eq!(actor, "user:ada");
+    let manifest = manifest_of(&first)?;
+    assert_eq!(
+        time(&payload["created_at"])?,
+        time(&manifest["created_at"])?
+    );
+    assert_eq!(payload["created_by"], manifest["created_by"]);
+    assert_eq!(payload["scope"], manifest["scope"]);
+    assert_eq!(payload["components"], answer["components"], "{payload}");
+
+    // Posture: the bundle's age is its creation time, and nothing is stale.
+    let freshness = freshness(&server, &admin)?;
+    let bundle = entry(&freshness, "bundle")?;
+    assert_eq!(time(&bundle["as_of"])?, time(&manifest["created_at"])?);
+    assert_eq!(bundle["stale"], false, "{bundle}");
+    for feed in ["vulnerability_db", "kev", "epss", "cve_list", "osv"] {
+        assert_eq!(entry(&freshness, feed)?["stale"], false, "{freshness:?}");
+    }
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_newer_bundle_re_evaluates_and_is_in_the_ledger(superuser: PgPool) -> TestResult {
+    let imports = Imports::ready("importnewer")?;
+    let first = imports.first()?;
+    let mut store = Store::create(&superuser, "importnewer").await?;
+    let grype = FakeGrype::new()?;
+    let syft = fleet_syft(&mut store, &grype, [false, true, false])?;
+    trusting(&mut store, &grype, &imports)?;
+    let server = store.settings.serve()?;
+    let admin = store.session_for("admin").await?;
+    assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 5])?;
+    let fleet = enumerated(&store, server, syft).await?;
+    let [a, b, _] = &fleet.ids;
+    let mut sql = store.sql().await?;
+    let auditor = store.session_for("auditor").await?;
+    assert!(
+        !kev_of(&fleet.server, &auditor, NEWLY_EXPLOITED)?,
+        "the first KEV does not list it"
+    );
+
+    grype.diff(Some(DIFF))?;
+    let newer = imports.newer()?;
+    let response = import(&fleet.server, &admin, &newer)?;
+    assert_imported(&response, &newer, ["activated"; 5])?;
+
+    // Story 4.2 as online: a run of the newer DB against the first one rescans what its delta names.
+    assert!(
+        run_becomes(&mut sql, &imports.newer_db, "evaluated").await?,
+        "{}",
+        fleet.server.log()
+    );
+    let previous: Option<String> =
+        query_scalar("SELECT previous_version FROM reeval.runs WHERE version = $1")
+            .bind(&imports.newer_db)
+            .fetch_one(&mut sql)
+            .await?;
+    assert_eq!(previous.as_deref(), Some(imports.first_db.as_str()));
+    assert_eq!(
+        selected(&mut sql, &imports.newer_db).await?,
+        sorted(vec![a.clone(), b.clone()])
+    );
+
+    // Story 4.3 as online: the open issue joins the newer KEV at read time.
+    assert!(
+        kev_of(&fleet.server, &auditor, NEWLY_EXPLOITED)?,
+        "{}",
+        fleet.server.log()
+    );
+
+    // Each import is in the ledger with its manifest digest; the newer DB has its online entry too.
+    let subjects: Vec<String> = query_scalar(
+        "SELECT subject FROM evidence.ledger WHERE entry_type = 'feed.bundle.imported' ORDER BY seq",
+    )
+    .fetch_all(&mut sql)
+    .await?;
+    let digests = [manifest_digest(&first)?, manifest_digest(&newer)?];
+    assert_eq!(
+        subjects,
+        digests.map(|digest| format!("feed_bundle:{digest}"))
+    );
+    let activated: i64 = query_scalar(
+        "SELECT count(*) FROM evidence.ledger \
+         WHERE entry_type = 'feed.grype_db.activated' AND subject = 'grype_db:' || $1",
+    )
+    .bind(&imports.newer_db)
+    .fetch_one(&mut sql)
+    .await?;
+    assert_eq!(activated, 1);
+    Ok(())
+}

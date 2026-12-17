@@ -3,6 +3,7 @@
 // `ci:e2e` runs it after the air-gapped redeploy. It adds an ephemeral container to the control-plane
 // Pod, so it refuses every namespace except armoury-ci-* and pr-<n>.
 // Story 4.11: the redeploy keeps the generated signing key, so the earlier checkpoints still verify.
+// Story 4.6: the posture names the offline bundle, and Settings → Sources offers its import to an admin.
 import { connect } from 'node:net';
 import { expect, test } from '@playwright/test';
 import type { components } from '../src/lib/api/schema';
@@ -22,6 +23,7 @@ import {
 	type Pod,
 	type Selector
 } from './cluster';
+import { signInAdmin, signOut } from './session';
 
 // Targets that the egress policy must block, as `host:port`.
 const BLOCKED = ['1.1.1.1:80', '1.1.1.1:53', 'kubernetes.default.svc.cluster.local:443'];
@@ -167,5 +169,25 @@ test('the redeploy keeps the signing key, so the ledger and its checkpoints veri
 		expect(report.latest_checkpoint, JSON.stringify(report)).toBeDefined();
 	} finally {
 		await request.delete('/api/v1/sessions/current', { headers });
+	}
+});
+
+test('the posture names the bundle and Settings → Sources offers the import to an admin', async ({
+	browser,
+	baseURL,
+	request
+}) => {
+	const session = await signInAdmin(browser, baseURL, request);
+	try {
+		const answer = await session.page.request.get('/api/v1/posture', { headers: session.headers });
+		expect(answer.status()).toBe(200);
+		const posture = (await answer.json()) as components['schemas']['Posture'];
+		const feeds: string[] = posture.provenance.freshness.map((entry) => entry.feed);
+		expect(feeds, JSON.stringify(posture.provenance.freshness)).toContain('bundle');
+		await session.page.goto('/settings/sources');
+		await expect(session.page.locator('input[type="file"]')).toHaveCount(1);
+		await expect(session.page.getByRole('button', { name: 'Import', exact: true })).toBeVisible();
+	} finally {
+		await signOut(session);
 	}
 });
