@@ -458,7 +458,8 @@ after 7 days.
 A scoped bundle carries CVE List deltas from the scope's version. When the active CVE List is not
 that version (for example after an older bundle was imported), the import refuses it and names both
 versions. The way out: create a bundle without `--scope`, which carries a CVE List baseline, and
-import that.
+import that. The same way out applies when `create` fails because the end-of-day delta of an
+earlier day is missing (HTTP 404); its reason names that day.
 
 The Grype DB folders live in an emptyDir, so a Pod restart removes the imported DB and its scans
 stop until the next import. After a restart, import the same bundle again: its Grype DB counts as

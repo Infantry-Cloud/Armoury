@@ -784,7 +784,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-86: One SBOM run holds the whole SBOM in memory, per connection
 
 - Status: open
-- Owner: Story 4.6 (the feeds storage that an air-gapped import must keep across a restart)
+- Owner: Story 4.8 (the scale-anchor run that measures re-evaluation; was Story 4.6)
 - Source: Story 2.3, Build (2026-12-05)
 - Severity: low
 - Detail: `tools::run` reads Syft's whole stdout into memory, and the worker parses it and uploads it in one PUT, so each worker holds up to about twice the SBOM size besides Syft itself (default limit 2 workers, `2Gi`). An image digest under two connections gets two Syft runs (spec decision, `ponytail:`); reusing a `done` SBOM of the same digest is the upgrade path. Each job also opens its own registry session (an ECR or Google token exchange per artifact). Measure memory and provider call rates at the scale anchor.
@@ -796,6 +796,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 2.13 close, 2026-12-08): the memory part is settled at default values. Owner moved from Story 2.13 to Story 4.1, because the open part (the scratch use of the largest images, the peak of a Grype DB download, `ephemeral-storage` requests or a volume claim) belongs with the DB download and staging that Story 4.1 changes.
 - Progress (Story 4.1, Build, 2026-12-10): the control plane now downloads the Grype DB archive itself (208 MB) on a schedule, checks its SHA-256 and imports it; the `feeds` emptyDir keeps the current and previous versions, so `control-plane.feeds.sizeLimit` is `14Gi` (7 GB for two versions plus a 3.7 GB staging import). A Pod restart still empties it. The volume claim part moves to Story 4.6 at the 4.1 close: an air-gapped import must survive a restart.
 - Progress (Story 4.1 close, 2026-12-10): owner moved from Story 4.1 to Story 4.6. Story 4.1 settled the download, staging and the two-version size (`14Gi`); the open part (a volume claim or `ephemeral-storage` requests, the scratch use of the largest images, the peak of an import beside two Syft runs) belongs with the bundle import, whose DB must survive a Pod restart. Severity stays low.
+- Progress (Story 4.6 close, 2026-12-17): owner moved from Story 4.6 to Story 4.8. Story 4.6 kept the emptyDir (plan decision, unattended, recommended option): after a Pod restart the same bundle imports again, because its Grype DB counts as newer than the missing folder (`bundle_import.rs::after_the_grype_folder_is_gone_the_same_bundle_imports_again_but_an_older_one_does_not`), and the chart README says so. The upload and its unpacked files also use `/tmp` (`control-plane.sbom.scratchSizeLimit`, about twice the bundle). Still open, all measurements: the scratch use of the largest images, the peak of an import or a DB update beside two Syft runs, and then `ephemeral-storage` requests or a volume claim. Story 4.8 runs the scale anchor, where these figures come from. Severity stays low.
 
 ## DW-87: Signatures and attestations are enumerated as images and fail their SBOM for ever
 
@@ -966,6 +967,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.12 close stage, 2026-12-17): two of three full runs failed at a 5 s render bound (`shell.spec.ts:59` after a reload, `theme.spec.ts:62` sign-in, `software.spec.ts:176`) with an idle Pod; a trace showed each `_app` asset at 0.2 s to 3 s through the port-forward, then 3.4 s with no request before the first API call. Run 3 passed 55/55. CI run 49967470464 failed `a11y.spec.ts:101` the same way (one `[aria-busy="true"]` after 5 s, as in DW-117); change `nmxqlnzv` makes the sweep name the theme, route and width, so the next CI occurrence names the slow route.
 - Progress (Story 4.12 close, 2026-12-17): CI run 49975860825 on `b3d1cb47` passed `e2e` 58/58 (`a11y.spec.ts:101` in 1.9 min) and `e2e-airgap` 2/2, so the named-route message has not fired yet. Owner unchanged: the settle (a trace of a failing run, then a fix or a measured bound) is still open.
 - Progress (Story 4.6 Build, 2026-12-17): three local `mise run e2e` runs failed 9, 8 and 8 of 55 specs (28 passed, the rest did not run), each at a 5 s render bound or a 30 s sign-in hook: `smoke`, `sign-in:28`, `shell:59`, `theme:62`, `software:176`, `home:86`, `palette`, `a11y`. Through the port-forward each request took 0.3 to 0.8 s (`/readyz` 0.83 s, a static chunk 0.28 s), and a headless load of `/` rendered the sign-in page after 16.1 s, with no page error. The network of the host was unstable the same day (DNS failures of `api.anthropic.com`, a BuildKit port-forward failure). The story changes neither the sign-in page nor the app start.
+- Progress (Story 4.6 close, 2026-12-17): three full `mise run e2e` runs on `2622759f`'s product code failed 5, 8 and 7 of 55 specs at the same bounds (`smoke`, `sign-in:28`, `shell:59`, `theme:62`, `software:176` and `:240`, `home:86`, `palette:403`, `a11y:89`); 44, 29 and 33 passed. The served files equalled the workstation's by SHA-256 and `armoury` did not restart. A 56 KB chunk took 1.2 to 1.8 s through the Okteto forward and through a direct `kubectl port-forward` alike (33 to 83 KB/s), but 2 to 5 ms with `curl` inside the Pod, so the slow part is the tunnel from this host to the cluster. A headless load of `/` with no page error rendered the sign-in page. The push went ahead on that evidence; CI `e2e` (in-cluster URL) is the binding result.
 
 ## DW-103: Home shows no row for OCI artifacts that Armoury cannot check
 
@@ -1266,6 +1268,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.5 close, 2026-12-13): failed in CI run 49159294392 attempt 1 (`cluster` 225/226; API p95 3.55 s over 22 requests, 1.03 s of it the idle test network), so `ci-gate` was red. A re-run of all jobs (attempt 2) passed 226/226. No agent code changed in Story 4.5.
 - Progress (Story 4.11 code review, 2026-12-14): the test failed four times of four in one night, one time in the full run and three times alone on new test Pods (p95 minus floor 1.1 to 1.5 s; the idle floor was 1.3 to 3.1 s, against about 450 ms when this entry was written). The pre-story tree (`239fa3c8`, green in CI run 49159294392), built in a temporary folder, failed the same way in the same hour (p95 3.22 s over 23 requests, 1.43 s of it the idle floor), so the failure does not come from Story 4.11. The floor subtraction does not hold on a slow lab.
 - Progress (Story 4.11 close, 2026-12-16): passed in CI run 49920051643, attempt 1 (`cluster` 248/248), on the first try.
+- Progress (Story 4.6 close, 2026-12-18): failed in CI run 50184389572, attempt 1 (`cluster` 259/260; API p95 3.96 s over 22 requests, 1.58 s of it the idle test network), so `ci-gate` was red; `fast`, `codeql` and `e2e` passed. No agent code changed in Story 4.6. All jobs were re-run (attempt 2), as in the Story 4.5 close.
 
 ## DW-130: The agent port's connection cap is one budget for all peers and has no served test
 
@@ -1369,11 +1372,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-141: The Grype DB archive cap and archive error paths have no test
 
 - Status: open
-- Owner: Story 4.6 (the bundle import reuses the feeds download and import)
+- Owner: `control-plane/src/feeds/update.rs` (the next change to `download`; was Story 4.6)
 - Source: Story 4.1, Build review (2026-12-10)
 - Severity: low
 - Detail: `control-plane/src/feeds/update.rs::download` refuses an archive above `ARCHIVE_LIMIT` (2 GiB) by `Content-Length` and while it streams, and refuses a non-2xx answer. No test reaches these paths: the limit is a private constant and the test stub (`tests/blackbox/grype_listing.rs`) serves only small or tampered archives. The checksum check already blocks activation, so only the disk-fill risk of the `feeds` emptyDir stays. Upgrade path: pass the limit as a parameter, as `inventory/packages::download` does, and add stub modes (large `Content-Length`, archive 404).
 - Progress (Story 4.5, Build, 2026-12-12): `bundle create` reuses `feeds/update.rs::download` (now `pub(super)`) unchanged, so the gap and its owner stay.
+- Progress (Story 4.6 close, 2026-12-17): owner moved from Story 4.6. The import reads the Grype archive from the verified bundle and reuses `import` and `record`, not `download`, so it neither reaches nor changes the cap and the non-2xx path. The gap stays with the next change to `download`.
 
 ## DW-142: The AGENTS.md layout still describes the Story 2.4 Grype DB fetch
 
@@ -1502,23 +1506,25 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-156: `bundle create` ignores proxy settings on the connected machine
 
 - Status: open
-- Owner: Story 4.6
+- Owner: `control-plane/src/feeds/bundle/create.rs` and the `from_env` source constructors (the next change to `bundle create`)
 - Source: Story 4.5, Build review (2026-12-12)
 - Severity: medium
 - Detail: `main.rs` `grype_db_source` and `enrichment_source` build their clients with `.no_proxy()`, which is right in the Pod (direct egress). `bundle create` uses the same clients on an operator machine, which can reach the internet only through an HTTP proxy. The chart README now says that `create` connects directly. Settle it by building the `create` clients from `HTTPS_PROXY`/`NO_PROXY` (a `direct: bool` on the two constructors), with a black-box test through a CONNECT proxy stub.
+- Progress (Story 4.6 close, 2026-12-17): owner moved from Story 4.6. The import runs in the Pod and downloads nothing, so it did not change `create` or its clients (the constructors are now `feeds::Source::from_env` and `enrichment::Source::from_env`, DW-159). The chart README still says that `create` connects directly. No later Epic 4 story changes `create`, so the next change to it owns this.
 
 ## DW-157: A fleet bundle does not carry the OSV IDs that OSV does not have
 
-- Status: open
+- Status: resolved
 - Owner: Story 4.6
 - Source: Story 4.5, Build review (2026-12-12)
 - Severity: medium (unverified)
+- Resolution (Story 4.6 close, 2026-12-17): the import records no OSV misses; architecture "Offline feed bundles" item 4 says so ("a scope ID without a record in the bundle is asked again online, as a new alias is, and an air-gapped instance never asks"), so the bundle format stays at its version. Plan decision (unattended, recommended option); change `szrmvkzy`. CI: the Story 4.6 close record in its spec.
 - Detail: `feeds/bundle/sources/records.rs::osv_fleet` drops the `missed` list of `fleet::fetch_raw`. The online fleet mode records misses (`osv/run.rs`), so its refetch rule can tell "OSV has no record" from "not asked". Settle it when Story 4.6 writes the import rule: if the import needs the misses, add them to the bundle (a manifest field, so a `format_version` decision) or record in architecture item 4 that the import treats every scope ID without a record as a miss.
 
 ## DW-158: No bundle command has run with the cosign of the built image
 
 - Status: open
-- Owner: Story 4.6
+- Owner: `web/e2e/airgap.spec.ts` and the air-gapped redeploy of `ci:e2e` (a trusted key and a bundle import in an e2e tier; with Story 4.6 test review finding TR18)
 - Source: Story 4.5, Build review (2026-12-12)
 - Severity: medium
 - Detail: `bundle_signing.rs::the_image_and_the_gate_pin_the_same_cosign` compares the Dockerfile text with `mise.toml` and `mise.lock`; the image build runs `sha256sum -c` and `cosign version` in the `cosign` stage. No test or manual check has run `armoury bundle create` or `verify` in the built image, and the Linux cosign may write the protojson form with spaces (`sign_blob` now normalises it, covered by a fixture only). Settle it by running `create` and the printed `verify` in the rebuilt dev Pod (Story 4.5 Code Review or close), and by Story 4.6's e2e import, which runs `verify` in the image.
@@ -1527,6 +1533,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.5, TEA test review, second run, 2026-12-13): `bundle_signature_form.rs` now holds the `compacted` call on each host (TR5 fixed). In the running dev Pod, with `cosign-linux-amd64` 3.1.6 in `/tmp`, `create --scope` and the printed `verify` passed again. Every test sets `ARMOURY_TEST_COSIGN`, so the program name `cosign` on `PATH` has no test: with `cosign3` in `main.rs:94` all 40 bundle tests stay green (mutation R5). The run of a bundle command in the built image also settles that. Still open: a bundle command in a built image.
 - Progress (Story 4.5, Build for the second test review, 2026-12-13): `mise run dev` rebuilt and redeployed the `dev` image; its `/usr/local/bin/cosign` has the pinned `amd64` SHA-256. In that Pod, with no `ARMOURY_TEST_COSIGN` set (so the program name `cosign` on `PATH`), `bundle create --scope` against the real sources and the printed `verify` passed with the image's own cosign. Still open: the release target (the final image, whose `armoury` is not the `cargo watch` build) and Story 4.6's e2e import.
 - Progress (Story 4.5, TEA test review, fourth run, 2026-12-13): the pin test counts two `COPY --from=cosign` lines in the whole Dockerfile (`bundle_signing.rs:307`). With both lines in the `dev` stage the final image has no cosign and all 44 bundle tests stay green (mutation D1b, test review finding TR36, low). In the running dev Pod, with the image's own cosign, `create --scope` against the real sources and the printed `verify` passed again. Still open: a bundle command in the final image; it also settles TR36.
+- Progress (Story 4.6 close, 2026-12-17): owner moved from Story 4.6. No stage of Story 4.6 ran `bundle create`, `verify` or a trusted-key import in the final image: the `mise run dev` deployment sets no `control-plane.feeds.bundle.trustedPublicKeys` (okteto.yaml has no variable for it) and runs the `cargo watch` build, not the final image. The import itself is held by the database tests with the pinned cosign (`bundle_import.rs`, `bundle_import_trust.rs`). The `ci:e2e` air-gapped redeploy runs the final image, so a trusted key there and one import in `airgap.spec.ts` settle this entry, TR36 and TR18 together.
 
 ## DW-159: `main.rs` has five lines left before the 500-line limit
 
@@ -1539,25 +1546,27 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-160: One missing older CVE List delta fails the whole scoped bundle
 
-- Status: open
+- Status: resolved
 - Owner: Story 4.6
 - Source: Story 4.5, Code Review (2026-12-13)
 - Severity: medium
+- Resolution (Story 4.6 close, 2026-12-17): the refusal stays (plan decision, unattended, recommended option), and the chart README "Offline feed bundles" names the way out: a bundle without `--scope`, which carries a CVE List baseline, both for an import of deltas on another base and for a `create` that fails on a missing earlier delta (the reason names the day; the sentence was added at the close). The TR33 row stays as it is, because the rule did not change. CI: the Story 4.6 close record in its spec.
 - Detail: `feeds/bundle/sources/records.rs::cve_list` fails `create` when a delta older than yesterday answers HTTP 404, and `try_join!` then drops the other four sources. The Story 4.5 spec says so ("a 404 on an older one fails `create`"), as the online catch-up stalls. Online, only the CVE List stalls; an air-gapped base moves only with a bundle, so the operator has no fleet bundle until the base is over 30 days old, or must create one without `--scope` (about 4.3 GB). `Manifest::check` already allows a baseline with a scope. Settle it when Story 4.6 writes the import rule: keep the refusal and name the way out in the README, or carry a baseline instead (a spec decision for Daniel).
 - Progress (Story 4.5, TEA test review, fourth run, 2026-12-13): the tests hold the refusal only for the delta of the base day (the first of the list) and the end of the list at yesterday's delta. A rule that ends the list at a missing delta after the first one (`if day != base => break`) keeps all 44 bundle tests green (mutation D11, test review finding TR33, medium; Build adds the row). If the decision changes the rule, change that row with it.
 
 ## DW-161: `bundle create` copies the online validation of the CVE List baseline and the OSV mirror
 
-- Status: open
+- Status: resolved
 - Owner: Story 4.6
 - Source: Story 4.5, Code Review (2026-12-13)
 - Severity: low
+- Resolution (Story 4.6 close, 2026-12-17): one validated reader each, used by the online updates, `bundle create` and the import: `enrichment::cve::{read_baseline, read_delta}` and `enrichment::osv::read_zip` (change `szrmvkzy`, task T3). The two timeouts stay declared in both callers with the same values (`BASELINE_TIMEOUT`, `ALL_TIMEOUT`); they bound the downloads, not the validation that architecture item 4 relies on. CI: the Story 4.6 close record in its spec.
 - Detail: `feeds/bundle/sources/records.rs` repeats `enrichment/cve/run.rs` (the baseline: today's, else yesterday's, unpack, every record, the minimum count; the delta loop and its error text) and `enrichment/osv/run.rs` (each `all.zip` record once), with their timeouts (`BASELINE_TIMEOUT`, `ALL_TIMEOUT`) declared a second time. Architecture item 4 says a bundle never carries a document that the import would refuse; that holds only while the copies stay equal. The Story 4.6 import is the third use: extract one validated-baseline and one validated-mirror function there, and export the two timeouts.
 
 ## DW-162: `bundle verify` gives the import only the manifest
 
 - Status: open
-- Owner: Story 4.6
+- Owner: `control-plane/src/main.rs` (the print site of the `bundle` command reasons; the next change to the bundle commands)
 - Source: Story 4.5, Code Review (2026-12-13)
 - Severity: medium
 - Detail: `feeds/bundle/verify.rs::verify` hashes each component while it streams the tar and returns the `Manifest`. The Story 4.6 import must open the tar a second time to extract, so the bytes it imports are not the bytes that `verify` hashed unless the import checks each extracted file against the returned manifest again (or `read_entries` writes the verified files into the caller's folder in the same pass). Every `verify` failure is also `Error::Entry(String, String)`: a missing cosign, the 120 s timeout and an unreadable key read "its signature does not verify", so the import cannot tell "tampered" from "could not check" without the text. Story 4.6 also decides whether `ARMOURY_TEST_COSIGN` may name the verifier in a release build (today any tool path from the environment is used, with a warning).
@@ -1565,6 +1574,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.5, Build review of the second test review fixes, 2026-12-13): two more items for the import's error design, neither shown to be a defect. (1) Before the signature is checked, cosign's stderr goes into the reason line with only `\n` replaced (`signing/mod.rs` `run`, `verify.rs`); cosign 3.1.6 quoted every hostile signature file that the reviewers tried (21 files), so the terminal safety of that path rests on cosign. (2) `manifest::plain` refuses control characters but allows bidi characters in `source`, `version` and `created_by`; those texts are signed by the operator's key before any reason prints them. Settle: one sanitiser at the print site in `main.rs` for every reason (Severity medium, unverified).
 - Progress (Story 4.5, TEA test review, third run, 2026-12-13): three more facts for that sanitiser, by reading and mutation runs; no defect was seen on dev. (1) `bundle create` puts remote text into its reason line as it is: the ID of an `all.zip` record (`sources/records.rs:262`, "is listed twice") and a zip member name of the OSV parser. An ID with a new line or an escape sequence then reaches the operator's terminal (low: the sources are HTTPS publishers, and the exit code stays 1). (2) Item (2) above names fields that no reason prints. The manifest text that a reason can print as it is, is the name of an unknown field in serde's error (`manifest.rs:72`); it is printed only after the signature check, and no test holds that order (test review finding TR25). (3) `create` prints each component version on stdout; for KEV only `create.rs:123` (`manifest.check()`) keeps a control character of `catalogVersion` away from it, and no test has that case (TR27).
 - Progress (Story 4.5, Build review of the third test review fixes, 2026-12-13): reproduced for the scope file. `bundle create --scope` with a scope whose unknown field name is `x\u001b[2K\rfleet.tar verifies` printed the raw ESC and CR bytes inside serde's ``unknown field `...` `` on stderr (`od -c`); the cause is the serde message in the reason at `feeds/bundle/scope.rs:158` (and `manifest.rs:72` for a signed manifest). The scope file is the operator's own export, so the risk is low; the same sanitiser at the print site settles it.
+- Progress (Story 4.6 close, 2026-12-17): the first part is settled. The import verifies in one pass that writes each component file into its run folder while it hashes it, and its errors are `Failure::Rejected` or `Failure::Unchecked` (`feeds/bundle/verify.rs`, change `szrmvkzy`, task T2). `ARMOURY_TEST_COSIGN` keeps the rule of every pinned tool (`tools::program_from_env`: used when set, with a warning). Owner moved from Story 4.6: the sanitiser of the reasons that the `bundle` commands print on the terminal is still open; the import answers through the API and the web page, which print no raw control character.
 
 ## DW-163: Two enrichment tests can fail when the UTC day changes during the test
 
@@ -1604,10 +1614,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-166: `bundle create` and `verify` test gaps of the fifth Story 4.5 test review
 
 - Status: open
-- Owner: Story 4.6 (it builds the import on `verify` and adds to the bundle tests)
+- Owner: `control-plane/tests/bundle_*.rs` (the next change to the `bundle create` or `verify` tests)
 - Source: Story 4.5, TEA test review, fifth run (2026-12-13), TR43 to TR46 and TR48
 - Severity: low
 - Detail: four product mutations keep the 45 bundle and signing tests green; the product is right today. (1) TR43: `failed("epss", error)` on the KEV download (`feeds/bundle/sources/mod.rs:128`; the same for EPSS at `:148`): a failed KEV download then has the name `epss`. Fix: a fault for one path of `blackbox/enrichment_stub.rs` and two rows in `bundle_create_refusals.rs` (KEV 500 alone with `["kev"]`, EPSS 500 alone with `["epss"]`). (2) TR44: `("verify", [bundle, ..], Some(key))` in `feeds/bundle/mod.rs:118`: `verify` with two bundles checks only the first one. Fix: `"verify --key k.pub a.tar b.tar"` in the refused list of `feeds/bundle/tests/mod.rs:43`. (3) TR45: a `tracing::debug!` line with cosign's environment (`signing/mod.rs:122`): no test runs a bundle command below the `info` log level. Fix: `RUST_LOG=trace` in the environment of `bundle_signing.rs::the_key_password_reaches_cosign_only_through_its_environment`, after a check that the test is green with it. (4) TR46: `key.replace(".key", ".pub")` in `feeds/bundle/create.rs:241`: a key at `.keys/operator.key` prints another folder. Fix: a third `create` in `bundle_operator.rs::relative_key_paths_sign_and_the_printed_command_verifies`. Registry structure rows of the same run (TR48; MEDIUM and LOW in the registry, low for the team verdict): M3 `bundle_scope.rs:70`, `bundle_create_refusals.rs:38`, `bundle_signing.rs:126` (split each test by subject); L6 `bundle_create.rs:103`, `bundle_scope.rs:157`, `feeds/bundle/tests/tar.rs:32`, `signing/tests.rs:58` (name each value); L7 `bundle_signing.rs:240` (`TestResult` in place of `.expect`). Advisory, no registry row: `Workspace::create` names its folder by a label and the clock only (`blackbox/bundle/mod.rs:29`; also DW-80), and three direct cosign calls of the tests have no time limit (`blackbox/bundle/mod.rs:82`, `bundle_signing.rs:48`, `bundle_verify.rs:40`).
+- Progress (Story 4.6 close, 2026-12-17): owner moved from Story 4.6. The import uses the one-pass check of `verify` (DW-162) and has its own tests (`bundle_import*.rs`, `feeds/bundle/import/tests.rs`), but it changed none of the four mutated lines and none of the named tests, so each gap stays as written. Severity stays low.
 
 ## DW-167: Checkpoint times are not checked for order against the newest outside checkpoint
 
