@@ -964,6 +964,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Detail: `mise run e2e` against the `mise run dev` deployment failed `sign-in.spec.ts:28` ("the bootstrap admin signs in and signs out") in two of five full runs on 2026-12-07 (a third run failed only on the sign-in address limit, after repeated runs): `page.goto('/')` stayed at `/` and did not reach `/sign-in` within the 5 s `toHaveURL` timeout. It failed on `604eb31c` (with `smoke`, `shell` and `a11y`, right after the Pod started; `/api/v1/me` then took 3 s) and on the close-fix patch, and passed alone 3 of 3 times on that patch. `GET /api/v1/me` answers 401 in 0.2 to 0.5 s, so the delay is in the first app load through the Okteto port-forward, not in the API. CI `e2e` (in-cluster URL) has not shown it. Settle: find what the blank page waits for (a trace of a failing run), then fix the app start or give the first navigation an explicit, measured bound.
 - Progress (Story 4.11 close stage, 2026-12-16): `home.spec.ts:86` failed in its `beforeAll` (`signInAdmin` passed the 30 s hook timeout) in one full run while `mise run check:codeql` used the workstation; the next full run on the same patch passed 55/55. Same symptom: a slow first load through the port-forward under local load.
 - Progress (Story 4.12 close stage, 2026-12-17): two of three full runs failed at a 5 s render bound (`shell.spec.ts:59` after a reload, `theme.spec.ts:62` sign-in, `software.spec.ts:176`) with an idle Pod; a trace showed each `_app` asset at 0.2 s to 3 s through the port-forward, then 3.4 s with no request before the first API call. Run 3 passed 55/55. CI run 49967470464 failed `a11y.spec.ts:101` the same way (one `[aria-busy="true"]` after 5 s, as in DW-117); change `nmxqlnzv` makes the sweep name the theme, route and width, so the next CI occurrence names the slow route.
+- Progress (Story 4.12 close, 2026-12-17): CI run 49975860825 on `b3d1cb47` passed `e2e` 58/58 (`a11y.spec.ts:101` in 1.9 min) and `e2e-airgap` 2/2, so the named-route message has not fired yet. Owner unchanged: the settle (a trace of a failing run, then a fix or a measured bound) is still open.
 
 ## DW-103: Home shows no row for OCI artifacts that Armoury cannot check
 
@@ -1580,22 +1581,24 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-164: OSV package names leave the instance by default
 
-- Status: open
+- Status: resolved
 - Owner: Story 4.12
 - Source: Story 4.5, Build (Daniel's review after the fourth TEA test review, 2026-12-13); sprint-change-proposal-2026-12-13-osv-privacy.md
 - Severity: high
 - Detail: the default OSV mode `fleet` (Story 4.4) sends every purl of every stored SBOM to `https://api.osv.dev` on each enrichment run (`enrichment/records.rs::fleet_purls`; `enrichment/osv.rs::query` removes only qualifiers and subpath), so in-house package names, versions and module hosts go out. `armoury bundle scope` (Story 4.5) writes the same list into `scope.json`, which the operator carries out of the air gap. The Story 4.5 Code Review decision and Build review finding 25 accepted this; Daniel reversed it on 2026-12-13. Fix (Story 4.12): mode `ids` (vulnerability IDs only) as the default, `fleet` opt-in with the exclusion list `control-plane.enrichment.osv.exclude`, and the same rules for the scope export. `main` moves only at the epic end, so no release ships the leak if Story 4.12 is done before it.
 - Progress (Story 4.12 Build, 2026-12-16): fixed in the working copy: OSV mode `ids` is the binary and chart default, `fleet` is opt-in with `control-plane.enrichment.osv.exclude` (`ARMOURY_OSV_EXCLUDE`), and `bundle scope` follows both. Served-binary tests `enrichment_osv_privacy.rs` and `bundle_scope_privacy.rs` assert every OSV request. The close stage sets `resolved`.
+- Resolution (Story 4.12 close, 2026-12-17): OSV mode `ids` is the binary and chart default; `fleet` is opt-in and leaves out the purl prefixes of `control-plane.enrichment.osv.exclude`; `bundle scope` follows both. Proof: `enrichment_osv_privacy.rs` and `bundle_scope_privacy.rs` assert every request the OSV stub got. Changes `pouvlyrr` (`51d8acd5`) and `nmxqlnzv` (`b3d1cb47`); CI run 49975860825 `ci-gate` success (`cluster` `check:test-db` 251/251).
 
 ## DW-165: `bundle scope` test gaps of the fifth Story 4.5 test review
 
-- Status: open
+- Status: resolved
 - Owner: Story 4.12 (it changes the rules of `bundle scope` and its test)
 - Source: Story 4.5, TEA test review, fifth run (2026-12-13), TR41 and TR42
 - Severity: low
 - Detail: two product mutations keep `control-plane/tests/bundle_scope.rs` green (each run on a test database Pod). (1) TR41: `.filter(|_| osv_mode == OsvMode::Fleet)` on the base in `feeds/bundle/scope.rs:62`: a full-mode instance exports `cve_list_base: null`, and `bundle create` then carries the CVE List baseline in place of the deltas (AC 2 "a full snapshot only when the target instance has no base"). The bundle stays valid and complete. Fix: `assert_eq!(mirror["cve_list_base"], base);` after `bundle_scope.rs:202`. (2) TR42: `WHERE ({IN_SCOPE}) OR a.connection_id IS NULL` in `enrichment/records.rs:113` (`fleet_aliases`): the export lists the IDs of software whose connection was deleted. Fix: a third artifact with one finding alias and a null connection before the export, and that alias in the `hidden` list (`bundle_scope.rs:151`); the expected IDs at `:141` stay.
 - Progress (Story 4.12 Build, 2026-12-16): both gaps are closed in `bundle_scope.rs`: the full-mode scope must name `cve_list_base`, and a third artifact with a null connection adds `CVE-2026-0777` to the hidden list. The TR42 mutation (`OR a.connection_id IS NULL`) makes the test fail; the TR41 assertion was not run as a mutation. The close stage sets `resolved`.
 - Progress (Story 4.12 Build review, 2026-12-17): the TR41 mutation (`.filter(|_| osv.mode == OsvMode::Fleet)` on the base in `feeds/bundle/scope.rs`) makes `bundle_scope.rs:216` fail; reverted. Both gaps are now proven.
+- Resolution (Story 4.12 close, 2026-12-17): both gaps are closed in `control-plane/tests/bundle_scope.rs`; the TR41 and TR42 mutations each fail it. CI run 49975860825 `ci-gate` success on `b3d1cb47`.
 
 ## DW-166: `bundle create` and `verify` test gaps of the fifth Story 4.5 test review
 
