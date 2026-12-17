@@ -6,6 +6,7 @@ import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
 import type { User } from '$lib/auth/session';
 import { ApiError } from '$lib/envelope';
+import { componentLine } from '$lib/messages/sources';
 import Harness from '../../query-harness.svelte';
 import Page from './+page.svelte';
 import { importBundle } from './sources';
@@ -26,7 +27,8 @@ const IMPORTED = {
 function answering(status: number, body: unknown) {
 	const requests: Request[] = [];
 	const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-		requests.push(new Request(input, init));
+		// The app calls a path on its own origin; Node's Request needs an absolute URL.
+		requests.push(new Request(new URL(String(input), 'http://localhost'), init));
 		return new Response(JSON.stringify(body), {
 			status,
 			headers: { 'content-type': 'application/json' }
@@ -78,4 +80,13 @@ test('only an admin gets the file input and Import', () => {
 		expect(body, role).not.toMatch(/<input[^>]*type="file"/);
 		expect(body, role).not.toMatch(/<button\b[^>]*>[^<]*Import/);
 	}
+});
+
+test('each component of the answer reads as its plain words, version and outcome', () => {
+	expect(componentLine('cve_list', '2026-12-17', 'unchanged')).toBe(
+		'CVE records (CVE List): 2026-12-17, unchanged'
+	);
+	expect(componentLine('grype_db', 'v6.1.10_2026-12-16T06:20:24Z', 'activated')).toBe(
+		'Vulnerability data (Grype DB): v6.1.10_2026-12-16T06:20:24Z, activated'
+	);
 });

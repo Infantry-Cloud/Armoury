@@ -3,10 +3,9 @@
 
 mod key;
 
-#[cfg(test)]
-pub use key::PublicKey;
 pub use key::{
-    KEY_DIR_SETTING, KEY_FOLDER, PREVIOUS_KEYS_SETTING, SigningKey, Trust, previous_from_env,
+    KEY_DIR_SETTING, KEY_FOLDER, PREVIOUS_KEYS_SETTING, PublicKey, SigningKey, Trust,
+    previous_from_env, public_keys,
 };
 
 use std::{
@@ -248,6 +247,13 @@ fn absolute(path: &Path) -> Result<String, Error> {
 
 fn at(path: &Path, error: std::io::Error) -> Error {
     Error::Path(path.display().to_string(), error)
+}
+
+/// The public-key hint of a Sigstore bundle of a key signature (base64 SHA-256 of the key's DER);
+/// None when it is not one. The hint picks the key; `verify_blob` still checks it strictly.
+pub fn hint_of(signature: &[u8]) -> Option<String> {
+    let parsed: SigstoreBundle = serde_json::from_slice(signature).ok()?;
+    Some(parsed.verification_material.public_key.hint)
 }
 
 /// The DER of a `PUBLIC KEY` PEM block.

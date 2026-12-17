@@ -2,7 +2,8 @@
 title: 'Story 4.6: Import an offline bundle into an air-gapped instance'
 type: 'feature'
 created: '2026-12-17'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: '31e9eb448c358ccfe1c3a52844bf3b47ada05643'
 route: 'dispatch'
 risk: 'high'
 review_loop_iteration: 0
@@ -93,15 +94,15 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `feeds/bundle/import/trust.rs`, chart values, deployment env, README -- trusted keys from the chart, key by hint, startup refusal.
-- [ ] T2 `feeds/bundle/verify.rs` -- one-pass verify into a folder, digest of the manifest, rejected vs unchecked errors (DW-162).
-- [ ] T3 `feeds/update.rs`, `enrichment/{store.rs,records.rs,cve/run.rs,osv/run.rs}`, `feeds/bundle/sources/records.rs` -- connection-taking activation, shared validated CVE and OSV readers (DW-161); existing tests stay green.
-- [ ] T4 `migrations/0028_feed_bundles.sql`, `feeds/bundle/import/{mod.rs,activate.rs}` -- lock, not-newer rule, Grype staging, one transaction, ledger, rename, failure state.
-- [ ] T5 `api/openapi.yaml`, `mise run gen:api`, `feeds/bundle/import/api.rs`, `httpapi/mod.rs`, `main.rs` -- streaming admin route, 8 GiB cap, error codes.
-- [ ] T6 `posture/{mod.rs,freshness.rs}` -- `bundle` freshness entry in air-gapped mode.
-- [ ] T7 web: `posture.ts`, `FreshnessStrip.svelte`, Home, `settings/sources/{+page.svelte,sources.ts}`, `messages/sources.ts` -- strip item and action, import page, unit tests.
-- [ ] T8 tests: `tests/bundle_import.rs`, `tests/bundle_import_refusals.rs`, `tests/posture_bundle.rs`, unit tests, `web/e2e/airgap.spec.ts` -- the AC-to-test rows and the matrix.
-- [ ] T9 `architecture.md` items 4 and 7, `charts/armoury/README.md`, `AGENTS.md` -- trust list, import, re-import after restart, DW-157 and DW-160 decisions.
+- [x] T1 `feeds/bundle/import/trust.rs`, chart values, deployment env, README -- trusted keys from the chart, key by hint, startup refusal.
+- [x] T2 `feeds/bundle/verify.rs` -- one-pass verify into a folder, digest of the manifest, rejected vs unchecked errors (DW-162).
+- [x] T3 `feeds/update.rs`, `enrichment/{store.rs,records.rs,cve/run.rs,osv/run.rs}`, `feeds/bundle/sources/records.rs` -- connection-taking activation, shared validated CVE and OSV readers (DW-161); existing tests stay green.
+- [x] T4 `migrations/0028_feed_bundles.sql`, `feeds/bundle/import/{mod.rs,activate.rs}` -- lock, not-newer rule, Grype staging, one transaction, ledger, rename, failure state.
+- [x] T5 `api/openapi.yaml`, `mise run gen:api`, `feeds/bundle/import/api.rs`, `httpapi/mod.rs`, `main.rs` -- streaming admin route, 8 GiB cap, error codes.
+- [x] T6 `posture/{mod.rs,freshness.rs}` -- `bundle` freshness entry in air-gapped mode.
+- [x] T7 web: `posture.ts`, `FreshnessStrip.svelte`, Home, `settings/sources/{+page.svelte,sources.ts}`, `messages/sources.ts` -- strip item and action, import page, unit tests.
+- [x] T8 tests: `tests/bundle_import.rs`, `tests/bundle_import_refusals.rs`, `tests/posture_bundle.rs`, unit tests, `web/e2e/airgap.spec.ts` -- the AC-to-test rows and the matrix.
+- [x] T9 `architecture.md` items 4 and 7, `charts/armoury/README.md`, `AGENTS.md` -- trust list, import, re-import after restart, DW-157 and DW-160 decisions.
 
 **Acceptance tests (ATDD, change `rtrlrlwu`; red until Build; checklist `_bmad-output/test-artifacts/atdd-checklist-4-6-import-an-offline-bundle-into-an-air-gapped-instance.md`):**
 - `control-plane/tests/bundle_import.rs` `an_admin_import_activates_every_component_together` -- AC 1: 201 with each manifest component `activated`, the DB row and folder, the four snapshots, the records, one transaction (`xmin`) for the five online entries, `feed.bundle.imported` and the rows; the entry's subject, actor and payload; posture fresh.
@@ -121,11 +122,11 @@ context:
 
 | AC | Planned test | Level | Result |
 |----|--------------|-------|--------|
-| 1 verify, all-together activation, admin only | `tests/bundle_import.rs::an_admin_import_activates_every_component_together`; `tests/bundle_import_refusals.rs::{only_an_admin_imports_one_bundle_at_a_time_within_the_cap, the_trusted_keys_come_from_the_chart_value}`; `mise-tasks/check/chart-bundle.test.mjs`; `settings/sources/sources.test.ts`; Build adds `httpapi/route_test.rs` (every operation by role) and `feeds/bundle/import/tests.rs::the_key_is_chosen_by_the_signature_hint` | database, chart, unit | red (ATDD): 404 for each import; chart 2 of 3 fail; web suite does not load |
-| 1 rejected whole, stale with reason | `tests/bundle_import_refusals.rs::{a_tampered_partial_unsigned_or_untrusted_bundle_changes_nothing, a_cve_list_delta_on_another_base_is_refused}` | database | red (ATDD): 404 |
-| 2 re-evaluation, re-join, ledger digest | `tests/bundle_import.rs::a_newer_bundle_re_evaluates_and_is_in_the_ledger` | database | red (ATDD): 404 |
-| 3 not newer | `tests/bundle_import_refusals.rs::a_bundle_not_newer_than_the_active_feeds_is_refused` | database | red (ATDD): 404 |
-| 4 bundle age and Import bundle | `tests/posture_bundle.rs::air_gapped_posture_names_the_bundle_age`; `tests/posture.rs::the_posture_counts_states_gaps_and_sources`; `web/src/lib/posture/posture.test.ts`; `web/src/routes/(app)/import-bundle.test.ts`; `web/e2e/airgap.spec.ts` | database, unit, e2e | red (ATDD): no `bundle` entry; e2e not run (air-gapped CI tier only) |
+| 1 verify, all-together activation, admin only | `tests/bundle_import.rs::an_admin_import_activates_every_component_together`; `tests/bundle_import_refusals.rs::{only_an_admin_imports_one_bundle_at_a_time_within_the_cap, the_trusted_keys_come_from_the_chart_value}`; `mise-tasks/check/chart-bundle.test.mjs`; `settings/sources/sources.test.ts`; `httpapi/route_test.rs::every_route_admits_its_role_and_above_and_refuses_every_other_caller`; `feeds/bundle/import/tests.rs::the_key_is_chosen_by_the_signature_hint`; DW-86: `tests/bundle_import.rs::the_same_bundle_imports_again_after_its_grype_folder_is_gone` | database, chart, unit | green: database 9/9 (8 in one filtered run; `posture_bundle` alone after a read timeout under load, DW-174), chart 3/3, web and Rust unit in `mise run check` |
+| 1 rejected whole, stale with reason | `tests/bundle_import_refusals.rs::{a_tampered_partial_unsigned_or_untrusted_bundle_changes_nothing (with a Grype refusal after verification), a_cve_list_delta_on_another_base_is_refused}` | database | green |
+| 2 re-evaluation, re-join, ledger digest | `tests/bundle_import.rs::a_newer_bundle_re_evaluates_and_is_in_the_ledger` | database | green |
+| 3 not newer | `tests/bundle_import_refusals.rs::a_bundle_not_newer_than_the_active_feeds_is_refused` (`details.older` names `grype_db`) | database | green |
+| 4 bundle age and Import bundle | `tests/posture_bundle.rs::air_gapped_posture_names_the_bundle_age`; `tests/posture.rs::the_posture_counts_states_gaps_and_sources`; `web/src/lib/posture/posture.test.ts`; `web/src/routes/(app)/import-bundle.test.ts`; `web/e2e/airgap.spec.ts` | database, unit, e2e | green: database and unit; `airgap.spec.ts` runs only in the CI air-gapped tier (not run locally) |
 
 ## Implementation Notes
 
@@ -138,7 +139,44 @@ context:
 - 2026-12-17 -- ATDD red evidence: `check:test-db` steps with a filter on the new tests: 8 of 8 fail on their criterion (`404` where 201, 400 or 403 is expected; `posture_bundle` on "no freshness entry bundle"); `posture::the_posture_counts_states_gaps_and_sources` fails on the added `bundle` entry. `chart-bundle.test.mjs`: 2 of 3 fail (no `ARMOURY_BUNDLE_TRUSTED_PUBLIC_KEYS`, no README row). vitest: the posture and Home bundle tests fail, `sources.test.ts` does not load (`./+page.svelte` and `./sources` missing); TypeScript reports `'bundle'` outside `FreshnessFeed.feed` until `gen:api`. Dev deployment (`mise run dev` started for this stage, `/readyz` 200): `POST /api/v1/feed-bundles` answers 404 `not_found` as admin; the deployment is connected (`air_gapped: false`), so its posture correctly has no `bundle` entry; `/settings/sources` serves the SPA shell of the empty panel.
 - 2026-12-17 -- ATDD Linear: story INF-55 is already In Progress (Build plan); the manifest has no separate ATDD item, so this stage made no Linear write. The drift gate (`linear_reconcile.py plan --check`) reports only `no-baseline` for stories 4.12 and 4.13, not this story.
 
+- 2026-12-17 -- Build: two implementation subagents stopped on a network error (`getaddrinfo ENOTFOUND api.anthropic.com`) after T1-T6 and the OpenAPI change; Build finished T1 (chart), T7 and T9 directly in the same change. Unattended: continue in this session rather than wait for the network.
+- 2026-12-17 -- Build test corrections: `settings/sources/sources.test.ts` resolves the request path against `http://localhost` in its fake fetch, because Node's `Request` refuses the relative path that every web call uses; `surfaces.test.ts` counts the new Sources page (13 pages) with the admin's file input and Import. `bundle_import_refusals.rs` waits for the start's checkpoint (`checkpoints::started`), whose signing folder is in the same scratch dir; the import helpers wait up to 600 s for an answer (a 100,000-record CVE baseline through the port-forward).
+- 2026-12-17 -- Build environment: `check:workflows` needs `MISE_SHELLCHECK_VERSION=0.12.0` on this host (the global `shellcheck` shim has no version; the repository does not pin shellcheck). No repository change.
+- 2026-12-17 -- Build review patches (Review Triage Log rows 1-12): `evidence::Deferred` holds the import's ledger entries until its bulk writes are done (online activation passes `None`, no behaviour change); the Grype DB is compared with the current folder only; the import runs in its own task; the declared-length 413 drains through `refuse`; README and `values.yaml` name the scratch space and the proxy limits; Sources refreshes the posture after any outcome; two database tests added (DW-86 re-import, Grype refusal after verification); `e2e/routes.ts` drops `sources` from the `[panel]` samples (it has its own page now).
+- 2026-12-17 -- Build verification: `mise run check` passed every step (424 Rust tests, 575 web tests, chart, api; `MISE_SHELLCHECK_VERSION=0.12.0` on this host). Filtered `check:test-db` on the final code: 8 of the 9 bundle and posture tests passed in one run; `posture_bundle` failed with a 30 s read timeout while the eight other import tests ran, then passed alone (DW-174). `posture::the_posture_counts_states_gaps_and_sources` passed alone (it failed once by 36 s against its 30 s window while `check:fast` ran beside it).
+- 2026-12-17 -- Dev deployment (`mise run dev`, then `mise run dev:migrate` for migration 0028; `/readyz` 200): as admin, `POST /api/v1/feed-bundles` answered 400 `bundle_rejected` "this instance trusts no bundle key: add the operator's public key to control-plane.feeds.bundle.trustedPublicKeys" (dev trusts no key); without a session 401; the connected posture had no `bundle` entry and marked the five feeds stale with that reason; `/settings/sources` answered 200. Not run on dev: an import with a trusted key (it needs a chart value change on the dev deployment); the database tests run that path with the real binary and cosign.
+- 2026-12-17 -- Dev e2e: `mise run e2e` failed 9, 8 and 8 of 55 specs in three runs, each at a 5 s render bound or a 30 s sign-in hook, while every request through the Okteto port-forward took 0.3 to 0.8 s and the sign-in page rendered after 16 s with no page error (DW-102, progress added). 28 specs passed each time. Not a pass: the close stage runs `mise run e2e` again, and `airgap.spec.ts` (AC 4) runs only in the CI air-gapped tier.
+- 2026-12-17 -- Linear: INF-55 moved to In Review (confirmed) with its activity note (`BMAD-NOTE ...:in-review:build-szrmvkzy`). Tasks T1-T9 stay `pending` in the manifest: the plan stage's create failed on the workspace's free issue limit, and Reconcile publishes them. Next: `bmad-code-review` in a fresh session (high risk).
+
 ## Review Triage Log
+
+Layers: Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor. Unattended: the review model `anthropic/claude-fable-5-2` answered 429 (rate limit) on two launches, so the layers ran on the session model (team policy fallback).
+
+| # | Layer | Finding | Verdict | Route | Evidence / action |
+|---|-------|---------|---------|-------|-------------------|
+| 1 | blind, edge | The ledger chain lock (`pg_advisory_xact_lock` in `evidence.append`) holds from KEV's entry through the EPSS, CVE and OSV bulk loads | medium | patch | Real: KEV appended first in one transaction. Fixed: `evidence::Deferred`; `store::activate`, `records::activate`, `osv::activate` take `Option<&mut Deferred>` (online passes `None`), the import appends every held entry after the bulk writes |
+| 2 | auditor | An older Grype DB whose folder is still kept as the previous one counts as `unchanged`, so a bundle with it can be accepted | medium | patch | Real: `plan.rs` `present` shortcut. Fixed: always `order(built, current)`; the not-newer test now asserts `details.older` holds `grype_db` |
+| 3 | auditor | The not-newer test passes whether `grype_db` is older or unchanged | medium | patch | Same root as 2; assertion tightened |
+| 4 | blind, edge | A client or proxy that stops waiting cancels the in-request import halfway (no failure recorded) | medium | patch | Real: hyper drops the handler future. Fixed: the import runs in a `tokio::spawn` task that owns the lock and run folder |
+| 5 | blind, edge, gap, auditor | The 413 for a declared length over the cap skips `refuse`, so a browser may get a reset (DW-52) | low | patch | Real for the declared path; now `refuse(request, too_large())`. The over-cap stream path has consumed the body and stays as is |
+| 6 | blind, edge | `/tmp` sizing for an import is not documented | medium | patch | README step 5 and the `scratchSizeLimit` comment name about twice the bundle size |
+| 7 | blind | The README omits proxy body-size and read-timeout settings | low | patch | One README sentence (ingress-nginx annotations); the import finishes when the proxy stops waiting |
+| 8 | gap, auditor | DW-86 re-import after the Grype folder is gone, and a mixed `activated`/`unchanged` answer, are untested | medium | patch | Added `bundle_import.rs::the_same_bundle_imports_again_after_its_grype_folder_is_gone` |
+| 9 | gap, auditor | No test of a refusal after verification (Grype refuses the DB): 400 vs 500, staging removed | medium | patch | Added the `grype.fail_import` case to `a_tampered_partial_unsigned_or_untrusted_bundle_changes_nothing` (400 `bundle_rejected`, same state, stale with `grype_db`) |
+| 10 | blind, edge | Sources page refreshes the posture only on success | low | patch | `onSettled` invalidates `postureKey` |
+| 11 | blind | `sources.chooseFile` is unused copy | low | patch | Removed |
+| 12 | auditor | The result list of the Sources page has no test | low | patch | `componentLine` unit test in `sources.test.ts`; a pending-state render needs a browser test environment (rejected part) |
+| 13 | edge, auditor | A rename failure after the commit answers 500 and marks every feed stale though the import committed | low | reject | Same-filesystem rename into a missing version folder; only a connected-mode race with the same version could fail it. The Design Note: the next import of the same bundle repairs it |
+| 14 | blind, edge | `mark()` overwrites online failure states in connected mode | low | reject | The spec rule ("each of the five feeds ... a success clears them"); connected-mode import is the secondary path |
+| 15 | edge | Connected mode: an online update between plan and commit can be overwritten by older bundle data | low | reject | Needs an online update to commit inside an import's minutes in connected mode (6 h interval) |
+| 16 | edge | Every planned `Newer` component could return None and commit an empty import | low | reject | Planned newer means a newer `published` than the active snapshot; a conflict needs the same version and checksum stored, which the plan already calls equal |
+| 17 | edge | An unsigned tar with `a` then `a/b` gives 500 not 400 | low | reject | Hostile malformed input still writes nothing and is refused; only the status differs |
+| 18 | blind | Sync file writes per upload chunk on the async worker | low | reject | Intentional `ponytail:` shortcut in `api.rs`; chunks are small, local emptyDir |
+| 19 | blind | KEV/EPSS manifest `published` is not compared with the document | low | reject | `bundle create` writes the document's own time; only a hand-made signed manifest could differ |
+| 20 | blind | Component ledger entries do not name the bundle | low | reject | Spec design: each writes its online entry; `feed.bundle.imported` names every component and version in the same transaction |
+| 21 | blind | 409 `details` not shown on the Sources page | low | reject | The spec asks for the API reason, which is shown |
+| 22 | blind | Fragile error classification (`ErrorKind::Other`, any Grype exit = 400, `created_at` parsed after commit) | false / low | reject | `created_at` is validated by the manifest rules before activation; the other two are unlikely and need new error types |
+| 23 | auditor | AC-to-test results and the manual dev check are not recorded | low | patch | Recorded below after the final runs |
 
 ## Design Notes
 

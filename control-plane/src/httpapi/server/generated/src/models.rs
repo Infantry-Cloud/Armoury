@@ -302,6 +302,7 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
 
 
 
+
     #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
     #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
     pub struct ListFindingsQueryParams {
@@ -6471,6 +6472,289 @@ impl std::str::FromStr for FailureCode {
 }
 
 
+/// One component of an import: `activated` when it was newer and is now active, `unchanged` when it equals the active one and was not written.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct FeedBundleComponent {
+    /// Note: inline enums are not fully supported by openapi-generator
+    #[serde(rename = "name")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub name: String,
+
+    #[serde(rename = "version")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub version: String,
+
+    /// Note: inline enums are not fully supported by openapi-generator
+    #[serde(rename = "outcome")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub outcome: String,
+
+}
+
+
+
+impl FeedBundleComponent {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(name: String, version: String, outcome: String, ) -> FeedBundleComponent {
+        FeedBundleComponent {
+ name,
+ version,
+ outcome,
+        }
+    }
+}
+
+/// Converts the FeedBundleComponent value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for FeedBundleComponent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("name".to_string()),
+            Some(self.name.to_string()),
+
+
+            Some("version".to_string()),
+            Some(self.version.to_string()),
+
+
+            Some("outcome".to_string()),
+            Some(self.outcome.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a FeedBundleComponent value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for FeedBundleComponent {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub name: Vec<String>,
+            pub version: Vec<String>,
+            pub outcome: Vec<String>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing FeedBundleComponent".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "name" => intermediate_rep.name.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "version" => intermediate_rep.version.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "outcome" => intermediate_rep.outcome.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing FeedBundleComponent".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(FeedBundleComponent {
+            name: intermediate_rep.name.into_iter().next().ok_or_else(|| "name missing in FeedBundleComponent".to_string())?,
+            version: intermediate_rep.version.into_iter().next().ok_or_else(|| "version missing in FeedBundleComponent".to_string())?,
+            outcome: intermediate_rep.outcome.into_iter().next().ok_or_else(|| "outcome missing in FeedBundleComponent".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<FeedBundleComponent> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<FeedBundleComponent>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<FeedBundleComponent>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for FeedBundleComponent - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FeedBundleComponent> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <FeedBundleComponent as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into FeedBundleComponent - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// One imported offline bundle: `sha256:<hex>` of its `manifest.json`, its creation time and each component in manifest order.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct FeedBundleImport {
+    /// `sha256:<hex>` of the bundle's `manifest.json` bytes.
+    #[serde(rename = "manifest_digest")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub manifest_digest: String,
+
+    #[serde(rename = "created_at")]
+    pub created_at: jiff::Timestamp,
+
+    #[serde(rename = "components")]
+          #[validate(nested)]
+    pub components: Vec<models::FeedBundleComponent>,
+
+}
+
+
+
+impl FeedBundleImport {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(manifest_digest: String, created_at: jiff::Timestamp, components: Vec<models::FeedBundleComponent>, ) -> FeedBundleImport {
+        FeedBundleImport {
+ manifest_digest,
+ created_at,
+ components,
+        }
+    }
+}
+
+/// Converts the FeedBundleImport value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for FeedBundleImport {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("manifest_digest".to_string()),
+            Some(self.manifest_digest.to_string()),
+
+            // Skipping created_at in query parameter serialization
+
+            // Skipping components in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a FeedBundleImport value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for FeedBundleImport {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub manifest_digest: Vec<String>,
+            pub created_at: Vec<jiff::Timestamp>,
+            pub components: Vec<Vec<models::FeedBundleComponent>>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing FeedBundleImport".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "manifest_digest" => intermediate_rep.manifest_digest.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "created_at" => intermediate_rep.created_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "components" => return std::result::Result::Err("Parsing a container in this style is not supported in FeedBundleImport".to_string()),
+                    _ => return std::result::Result::Err("Unexpected key while parsing FeedBundleImport".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(FeedBundleImport {
+            manifest_digest: intermediate_rep.manifest_digest.into_iter().next().ok_or_else(|| "manifest_digest missing in FeedBundleImport".to_string())?,
+            created_at: intermediate_rep.created_at.into_iter().next().ok_or_else(|| "created_at missing in FeedBundleImport".to_string())?,
+            components: intermediate_rep.components.into_iter().next().ok_or_else(|| "components missing in FeedBundleImport".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<FeedBundleImport> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<FeedBundleImport>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<FeedBundleImport>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for FeedBundleImport - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FeedBundleImport> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <FeedBundleImport as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into FeedBundleImport - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
 /// Fleet-wide issue counts; the `needs_attention` filter never changes them.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
@@ -7597,7 +7881,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingPlace
 
 
 
-/// The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped), when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev`, `epss`, `cve_list` and `osv`: the last successful check of the source (else its newest snapshot's retrieval), stale after 48 h (7 days air-gapped), when there is no snapshot, or when its last fetch or validation failed.
+/// The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped), when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev`, `epss`, `cve_list` and `osv`: the last successful check of the source (else its newest snapshot's retrieval), stale after 48 h (7 days air-gapped), when there is no snapshot, or when its last fetch or validation failed. `bundle` (air-gapped only, listed last): the newest imported offline bundle's creation time, stale after 7 days, when none was imported, or when the last import failed.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FreshnessFeed {

@@ -104,6 +104,10 @@ export const home = {
 	openSourceAdvisoriesTerm: 'OSV',
 	notHereYet: 'not here yet',
 	notReadYet: 'not read yet',
+	offlineUpdate: 'Offline update',
+	offlineUpdateTerm: 'feed bundle',
+	notImportedYet: 'not imported yet',
+	importBundle: 'Import bundle',
 	/** "2 clusters reporting", or "1 of 2 clusters reporting" while any is not. */
 	clustersReporting: (reporting: number, total: number): string =>
 		reporting === total

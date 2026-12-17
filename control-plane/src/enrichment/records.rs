@@ -1,11 +1,11 @@
 //! The CVE List and OSV record rows: the reads that plan a check, and an activation that inserts the
-//! snapshot, upserts its records (content changes only) and appends its ledger entry in one transaction.
+//! snapshot, upserts its records (content changes only) and appends its ledger entry in the caller's transaction.
 
 use std::collections::HashMap;
 
 use jiff::{Timestamp, civil::Date};
 use serde_json::json;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use tokio::sync::mpsc;
 
 mod upsert;
@@ -139,17 +139,18 @@ pub async fn fleet_records(pool: &PgPool) -> Result<Vec<(String, i64)>, Error> {
     .await?)
 }
 
-/// Activates `written` with the records `batches` gives; nothing is written when any step or batch
-/// fails. None, writing nothing, when the same version and checksum is already stored.
+/// Activates `written` with the records `batches` gives, in the caller's transaction, which a failed
+/// step or batch must roll back. None, writing nothing, when the same version and checksum is stored.
 /// Gives the snapshot ID and the records whose content changed.
+/// `deferred` holds its ledger entry for the caller (the bundle import); None appends it now.
 pub async fn activate(
-    pool: &PgPool,
+    transaction: &mut PgConnection,
     written: &Written<'_>,
     mut batches: mpsc::Receiver<Result<Batch, Error>>,
+    deferred: Option<&mut evidence::Deferred>,
 ) -> Result<Option<(i64, u64)>, Error> {
     let entries = i32::try_from(written.entries)
         .map_err(|_| Error::Invalid(format!("it has {} records", written.entries)))?;
-    let mut transaction = pool.begin().await?;
     let id: Option<i64> = sqlx::query_scalar(
         "INSERT INTO enrichment.snapshots (source, version, published, retrieved_at, checksum, entries) \
          VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5, $6) \
@@ -171,8 +172,8 @@ pub async fn activate(
         let batch = batch?;
         received += batch.len();
         changed += match batch {
-            Batch::Cve(records) => upsert_cve(&mut transaction, id, &records).await?,
-            Batch::Osv(records) => upsert_osv(&mut transaction, id, &records).await?,
+            Batch::Cve(records) => upsert_cve(&mut *transaction, id, &records).await?,
+            Batch::Osv(records) => upsert_osv(&mut *transaction, id, &records).await?,
         };
     }
     // A parser that stopped without a failure (a panic) must not commit part of the document.
@@ -201,7 +202,6 @@ pub async fn activate(
         tool_versions: json!({}),
         actor: ACTOR,
     };
-    evidence::append(&mut transaction, &fact).await?;
-    transaction.commit().await?;
+    evidence::append_or_defer(&mut *transaction, fact, deferred).await?;
     Ok(Some((id, changed)))
 }

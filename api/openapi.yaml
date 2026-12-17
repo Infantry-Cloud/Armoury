@@ -1004,6 +1004,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/feed-bundles:
+    post:
+      operationId: importFeedBundle
+      x-armoury-role: admin
+      tags:
+        - feeds
+      summary: Import a signed offline feed bundle; all its components activate together or none
+      description: >-
+        The body is the bundle tar (`armoury bundle create`), streamed, at most 8 GiB. Its signature
+        must verify with a key of the chart value `control-plane.feeds.bundle.trustedPublicKeys`, and
+        every component checksum and schema must be valid; then the newer components activate in one
+        step. One import runs at a time.
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '201':
+          description: The bundle is active; each component is `activated` or `unchanged`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedBundleImport'
+        '400':
+          description: >-
+            The bundle is rejected as a whole (code `bundle_rejected`; the message gives the reason:
+            unsigned, untrusted, corrupt, partial, or a CVE List delta on another base), or the upload
+            stopped early (code `invalid_request`). The active feeds stay and report stale.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: >-
+            The bundle is not newer than the active feeds (code `bundle_not_newer`, message "This bundle
+            is not newer than the active feeds"; `details.older` and `details.unchanged` name the
+            components), or another import is running (code `import_running`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: The bundle is larger than 8 GiB (code `payload_too_large`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/clusters/{id}/containers:
     get:
       operationId: listClusterContainers
@@ -1938,7 +1994,8 @@ components:
         connection's last enumeration, stale after 4 re-enumeration intervals. `kev`, `epss`, `cve_list`
         and `osv`: the last successful check of the source (else its newest snapshot's retrieval), stale
         after 48 h (7 days air-gapped), when there is no snapshot, or when its last fetch or validation
-        failed.
+        failed. `bundle` (air-gapped only, listed last): the newest imported offline bundle's creation
+        time, stale after 7 days, when none was imported, or when the last import failed.
       type: object
       required:
         - feed
@@ -1953,6 +2010,7 @@ components:
             - epss
             - cve_list
             - osv
+            - bundle
         as_of:
           description: Absent when the source has no data yet.
           type: string
@@ -1964,6 +2022,51 @@ components:
             Why the last update of the source failed; absent when it succeeded or has not run. The
             current data stays in use.
           type: string
+    FeedBundleImport:
+      description: >-
+        One imported offline bundle: `sha256:<hex>` of its `manifest.json`, its creation time and each
+        component in manifest order.
+      type: object
+      required:
+        - manifest_digest
+        - created_at
+        - components
+      properties:
+        manifest_digest:
+          description: '`sha256:<hex>` of the bundle''s `manifest.json` bytes.'
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeedBundleComponent'
+    FeedBundleComponent:
+      description: >-
+        One component of an import: `activated` when it was newer and is now active, `unchanged` when
+        it equals the active one and was not written.
+      type: object
+      required:
+        - name
+        - version
+        - outcome
+      properties:
+        name:
+          type: string
+          enum:
+            - grype_db
+            - kev
+            - epss
+            - cve_list
+            - osv
+        version:
+          type: string
+        outcome:
+          type: string
+          enum:
+            - activated
+            - unchanged
     TrendPoint:
       description: The open issues at one point in time.
       type: object

@@ -64,6 +64,60 @@ pub async fn append(transaction: &mut PgConnection, fact: &Fact<'_>) -> sqlx::Re
     .await
 }
 
+/// Facts held back to the end of a transaction: `append` takes the chain lock until the commit, so
+/// the bundle import's bulk writes run first and other ledger writers wait seconds, not minutes.
+#[derive(Default)]
+pub struct Deferred(Vec<Held>);
+
+struct Held {
+    entry_type: String,
+    subject: String,
+    payload: serde_json::Value,
+    payload_digest: Option<String>,
+    tool_versions: serde_json::Value,
+    actor: String,
+}
+
+impl Deferred {
+    /// Appends every held fact, in order, in the transaction that wrote their data.
+    pub async fn append_all(self, transaction: &mut PgConnection) -> sqlx::Result<()> {
+        for held in &self.0 {
+            let fact = Fact {
+                entry_type: &held.entry_type,
+                subject: held.subject.clone(),
+                payload: held.payload.clone(),
+                payload_digest: held.payload_digest.clone(),
+                tool_versions: held.tool_versions.clone(),
+                actor: &held.actor,
+            };
+            append(&mut *transaction, &fact).await?;
+        }
+        Ok(())
+    }
+}
+
+/// Appends `fact` now, or holds it in `deferred` for `Deferred::append_all` in the same transaction.
+pub async fn append_or_defer(
+    transaction: &mut PgConnection,
+    fact: Fact<'_>,
+    deferred: Option<&mut Deferred>,
+) -> sqlx::Result<()> {
+    match deferred {
+        None => append(transaction, &fact).await.map(|_| ()),
+        Some(deferred) => {
+            deferred.0.push(Held {
+                entry_type: fact.entry_type.to_owned(),
+                subject: fact.subject,
+                payload: fact.payload,
+                payload_digest: fact.payload_digest,
+                tool_versions: fact.tool_versions,
+                actor: fact.actor.to_owned(),
+            });
+            Ok(())
+        }
+    }
+}
+
 /// The ledger as the application login reads it; `main.rs` builds it with the shared pool.
 #[derive(Clone, Debug)]
 pub struct Ledger {

@@ -190,23 +190,11 @@ impl Enrichment {
         .await?;
         let retrieved_at = retrieved_now();
         let path = archive.clone();
-        let (digests, newest, read) = blocking(move || {
-            let mut digests = BTreeMap::new();
-            let mut seen = HashSet::new();
-            let mut newest = None;
-            records(open(&path)?, |record| {
-                if !seen.insert(record.id.clone()) {
-                    return Err(Error::Invalid(format!("{} is listed twice", record.id)));
-                }
-                if changed(&stored, &record) {
-                    newest = newest.max(Some(record.modified));
-                    digests.insert(record.id.clone(), digest(&record)?);
-                }
-                Ok(())
-            })?;
-            Ok((digests, newest, seen.len()))
-        })
-        .await?;
+        let Zip {
+            digests,
+            newest,
+            read,
+        } = blocking(move || read_zip(&path, |record| changed(&stored, record))).await?;
         let Some(newest) = newest else {
             return Ok(Outcome::Unchanged(format!(
                 "{read} OSV records read from the mirror, none changed"
@@ -239,31 +227,93 @@ impl Enrichment {
         retrieved_at: Timestamp,
         batches: mpsc::Receiver<Result<Batch, Error>>,
     ) -> Result<Outcome, Error> {
-        let version = newest.to_string();
-        let checksum = checksum(digests.iter());
-        let written = Written {
-            feed: Feed::Osv,
+        let snapshot = Snapshot {
             url,
-            version: &version,
-            published: newest,
+            mode: mode.name(),
+            digests,
+            newest,
             retrieved_at,
-            checksum: &checksum,
-            entries: digests.len(),
-            detail: ("mode", mode.name()),
         };
-        Ok(
-            match store::activate(&self.pool, &written, batches).await? {
-                Some((id, _)) => Outcome::Activated {
-                    id,
-                    version,
-                    entries: digests.len(),
-                },
-                None => {
-                    Outcome::Unchanged(format!("the OSV snapshot {checksum} is already stored"))
-                }
+        let mut transaction = self.pool.begin().await?;
+        let activated = activate(&mut transaction, &snapshot, batches, None).await?;
+        transaction.commit().await?;
+        Ok(match activated {
+            Some(id) => Outcome::Activated {
+                id,
+                version: newest.to_string(),
+                entries: digests.len(),
             },
-        )
+            None => Outcome::Unchanged(format!(
+                "the OSV snapshot {} is already stored",
+                checksum(digests.iter())
+            )),
+        })
     }
+}
+
+/// The OSV records of one snapshot: where they came from, the mode and each written record's digest.
+pub(crate) struct Snapshot<'a> {
+    pub url: &'a str,
+    pub mode: &'a str,
+    pub digests: &'a BTreeMap<String, [u8; 32]>,
+    pub newest: Timestamp,
+    pub retrieved_at: Timestamp,
+}
+
+/// Activates the records that `batches` gives as one snapshot, in the caller's transaction (online
+/// and the bundle import); None when the same snapshot is already stored. `deferred` as `store::activate`.
+pub(crate) async fn activate(
+    transaction: &mut sqlx::PgConnection,
+    snapshot: &Snapshot<'_>,
+    batches: mpsc::Receiver<Result<Batch, Error>>,
+    deferred: Option<&mut crate::evidence::Deferred>,
+) -> Result<Option<i64>, Error> {
+    let version = snapshot.newest.to_string();
+    let checksum = checksum(snapshot.digests.iter());
+    let written = Written {
+        feed: Feed::Osv,
+        url: snapshot.url,
+        version: &version,
+        published: snapshot.newest,
+        retrieved_at: snapshot.retrieved_at,
+        checksum: &checksum,
+        entries: snapshot.digests.len(),
+        detail: ("mode", snapshot.mode),
+    };
+    Ok(store::activate(transaction, &written, batches, deferred)
+        .await?
+        .map(|(id, _)| id))
+}
+
+/// What a validated OSV zip holds: the digest of each record that the reader kept, the newest
+/// `modified` among them, and how many records it read.
+pub(crate) struct Zip {
+    pub digests: BTreeMap<String, [u8; 32]>,
+    pub newest: Option<Timestamp>,
+    pub read: usize,
+}
+
+/// Reads every record of the zip at `path`, each valid and listed once, and keeps those that `wanted`
+/// takes (online `full`, `bundle create` and the import).
+pub(crate) fn read_zip(path: &Path, wanted: impl Fn(&Record) -> bool) -> Result<Zip, Error> {
+    let mut digests = BTreeMap::new();
+    let mut seen = HashSet::new();
+    let mut newest = None;
+    records(open(path)?, |record| {
+        if !seen.insert(record.id.clone()) {
+            return Err(Error::Invalid(format!("{} is listed twice", record.id)));
+        }
+        if wanted(&record) {
+            newest = newest.max(Some(record.modified));
+            digests.insert(record.id.clone(), digest(&record)?);
+        }
+        Ok(())
+    })?;
+    Ok(Zip {
+        digests,
+        newest,
+        read: seen.len(),
+    })
 }
 
 /// Keeps each record once, by its ID (an alias may fetch a record already fetched).
@@ -279,7 +329,11 @@ fn open(path: &Path) -> Result<File, Error> {
 }
 
 /// Sends the `wanted` records of `archive` in batches; a failure is sent too, so nothing is written.
-fn stream(archive: &Path, wanted: &HashSet<String>, sender: &mpsc::Sender<Result<Batch, Error>>) {
+pub(crate) fn stream(
+    archive: &Path,
+    wanted: &HashSet<String>,
+    sender: &mpsc::Sender<Result<Batch, Error>>,
+) {
     let mut batch: Vec<Record> = Vec::with_capacity(BATCH);
     let closed = || Error::Invalid("the activation stopped".to_owned());
     let sent = open(archive).and_then(|file| {

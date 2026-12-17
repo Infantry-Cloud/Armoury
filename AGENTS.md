@@ -35,7 +35,9 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
                            schedule (connected mode), the archive SHA-256, `grype db import`, activation by
                            rename, the current and previous versions kept, a failure reported (Story 4.1);
                            bundle/: `armoury bundle scope`, `create` and `verify`, the offline feed bundle
-                           (manifest, scope manifest, the five sources, the signed tar; Story 4.5)
+                           (manifest, scope manifest, the five sources, the signed tar; Story 4.5);
+                           bundle/import/: `POST /api/v1/feed-bundles`, the trusted keys, the not-newer
+                           rule and the one-transaction activation of a bundle (Story 4.6)
   src/scan/                the scan job: Grype's one fixed call on a stored SBOM, typed findings with
                            their aliases, `scan.completed` (Story 2.4); on a new DB, resolved findings and
                            `scan.reevaluated` (Story 4.2); grype/cvss.rs: each finding's CVSS from the Grype

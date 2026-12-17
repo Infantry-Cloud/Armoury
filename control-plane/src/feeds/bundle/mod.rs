@@ -1,14 +1,16 @@
 //! Offline feed bundles (ARCH20, architecture "Offline feed bundles"): `armoury bundle scope` exports
 //! the air-gapped instance's scope, `create` builds and signs a bundle on a connected machine, and
-//! `verify` checks one offline (Story 4.6 imports).
+//! `verify` checks one offline; `import` loads one into an instance (Story 4.6).
 
 mod create;
+mod import;
 mod manifest;
 mod scope;
 mod sources;
 mod verify;
 
 pub use create::{Create, create};
+pub use import::{Importer, take_over};
 pub use scope::export;
 pub use sources::Sources;
 pub use verify::verify;
@@ -50,6 +52,9 @@ pub enum Error {
     Database(#[from] enrichment::Error),
     #[error("interrupted: no bundle was written and the staging files were removed")]
     Interrupted,
+    /// An import could not write a verified file into its folder (Story 4.6): not the bundle's fault.
+    #[error("writing the bundle's files: {0}")]
+    Extract(String),
 }
 
 /// A run folder in `parent`; the reason names the folder and its I/O error.

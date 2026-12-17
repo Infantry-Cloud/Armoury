@@ -5,6 +5,8 @@ mod exclude;
 pub(crate) mod fleet;
 mod run;
 
+pub(crate) use run::{Snapshot, Zip, activate, read_zip, stream};
+
 pub use exclude::Exclusion;
 
 use std::io::{Read, Seek};

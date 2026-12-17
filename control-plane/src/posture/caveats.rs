@@ -65,6 +65,8 @@ pub fn caveats(
                     "The vulnerability database was built at {built}, past its freshness threshold."
                 )
             }
+            // NOTE: an old or failed bundle leaves its feeds stale, and their entries carry the caveat.
+            ("bundle", _) => continue,
             (name @ ("kev" | "epss" | "cve_list" | "osv"), as_of) => {
                 let source = enriched.iter().find(|source| source.feed == name);
                 stale_enrichment(name, as_of, source)

@@ -15,6 +15,7 @@
 		enrichmentLoaded,
 		estimate,
 		freshnessItems,
+		hasBundle,
 		loadPosture,
 		percent,
 		pollInterval,
@@ -145,7 +146,13 @@
 			posture={answer}
 			open={checked > 0 ? findings.data?.page.counts.open : undefined}
 		/>
-		<FreshnessStrip items={freshnessItems(answer)} sourcesHref={resolve('/settings/sources')} />
+		<FreshnessStrip
+			items={freshnessItems(answer)}
+			sourcesHref={resolve('/settings/sources')}
+			action={canManage(data.user?.role) && hasBundle(answer)
+				? { label: home.importBundle, href: resolve('/settings/sources') }
+				: undefined}
+		/>
 	{:else if posture.isPending}
 		<div class="flex flex-col gap-3 px-detail-cell-x pt-6" aria-busy="true">
 			<Skeleton class="h-5 w-48" />

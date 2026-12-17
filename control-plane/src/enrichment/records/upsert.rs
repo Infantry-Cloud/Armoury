@@ -1,7 +1,7 @@
 //! The record upserts: one statement per batch; a record whose content is the stored one keeps its
 //! row and snapshot, so only a content change writes a history version.
 
-use sqlx::{Postgres, Transaction};
+use sqlx::PgConnection;
 
 use crate::enrichment::{Error, cve, osv};
 
@@ -11,7 +11,7 @@ fn to_json<T: serde::Serialize>(value: &T) -> Result<String, Error> {
 
 /// Upserts the records; a record whose content is the stored one keeps its row and snapshot.
 pub(super) async fn upsert_cve(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut PgConnection,
     snapshot: i64,
     records: &[cve::Record],
 ) -> Result<u64, Error> {
@@ -62,13 +62,13 @@ pub(super) async fn upsert_cve(
     .bind(descriptions)
     .bind(cvss)
     .bind(affected)
-    .execute(&mut **transaction)
+    .execute(&mut *transaction)
     .await?;
     Ok(done.rows_affected())
 }
 
 pub(super) async fn upsert_osv(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut PgConnection,
     snapshot: i64,
     records: &[osv::Record],
 ) -> Result<u64, Error> {
@@ -125,7 +125,7 @@ pub(super) async fn upsert_osv(
     .bind(details)
     .bind(severity)
     .bind(affected)
-    .execute(&mut **transaction)
+    .execute(&mut *transaction)
     .await?;
     Ok(done.rows_affected())
 }

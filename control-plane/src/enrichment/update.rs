@@ -98,7 +98,10 @@ impl Enrichment {
             checksum: &checksum,
             model_version,
         };
-        match store::activate(&self.pool, &snapshot, &entries).await? {
+        let mut transaction = self.pool.begin().await?;
+        let activated = store::activate(&mut transaction, &snapshot, &entries, None).await?;
+        transaction.commit().await?;
+        match activated {
             Some(id) => Ok(Outcome::Activated {
                 id,
                 entries: entries.len(),

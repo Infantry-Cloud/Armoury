@@ -3379,7 +3379,7 @@
         "story:4:4.5"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "published",
       "remote": {
         "id": "2d0ed6c1-7e63-4acb-a340-7e6d031cfdb9",
@@ -3404,9 +3404,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "7aa33998-4091-4fea-8036-5c9cd3096d09"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:4:4.6:in-review:build-szrmvkzy",
+          "kind": "comment",
+          "publication": "published",
+          "id": "3b219266-11cb-46da-92ca-1d9d8d8af72a"
         }
       ],
-      "publication_note": "2026-12-17 (Story 4.6 Build plan, CHECKPOINT 1): moved to In Progress (confirmed). Task creation failed with the free issue limit (HTTP 400, request a6b39473dd637192); tasks T1-T9 stay pending for Reconcile."
+      "publication_note": "2026-12-17 (Story 4.6 Build plan, CHECKPOINT 1): moved to In Progress (confirmed). Task creation failed with the free issue limit (HTTP 400, request a6b39473dd637192); tasks T1-T9 stay pending for Reconcile. 2026-12-17 (Story 4.6 Build): moved to In Review (confirmed) with its activity note; tasks T1-T9 stay pending (free issue limit)."
     },
     {
       "key": "task:story:4:4.6:t1",

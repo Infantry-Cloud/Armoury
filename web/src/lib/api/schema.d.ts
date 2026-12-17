@@ -453,6 +453,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/feed-bundles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a signed offline feed bundle; all its components activate together or none
+         * @description The body is the bundle tar (`armoury bundle create`), streamed, at most 8 GiB. Its signature must verify with a key of the chart value `control-plane.feeds.bundle.trustedPublicKeys`, and every component checksum and schema must be valid; then the newer components activate in one step. One import runs at a time.
+         */
+        post: operations["importFeedBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clusters/{id}/containers": {
         parameters: {
             query?: never;
@@ -894,10 +914,10 @@ export interface components {
             /** Format: int64 */
             unresolved: number;
         };
-        /** @description The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped), when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev`, `epss`, `cve_list` and `osv`: the last successful check of the source (else its newest snapshot's retrieval), stale after 48 h (7 days air-gapped), when there is no snapshot, or when its last fetch or validation failed. */
+        /** @description The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped), when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev`, `epss`, `cve_list` and `osv`: the last successful check of the source (else its newest snapshot's retrieval), stale after 48 h (7 days air-gapped), when there is no snapshot, or when its last fetch or validation failed. `bundle` (air-gapped only, listed last): the newest imported offline bundle's creation time, stale after 7 days, when none was imported, or when the last import failed. */
         FreshnessFeed: {
             /** @enum {string} */
-            feed: "vulnerability_db" | "sbom_index" | "kev" | "epss" | "cve_list" | "osv";
+            feed: "vulnerability_db" | "sbom_index" | "kev" | "epss" | "cve_list" | "osv" | "bundle";
             /**
              * Format: date-time
              * @description Absent when the source has no data yet.
@@ -906,6 +926,22 @@ export interface components {
             stale: boolean;
             /** @description Why the last update of the source failed; absent when it succeeded or has not run. The current data stays in use. */
             reason?: string;
+        };
+        /** @description One imported offline bundle: `sha256:<hex>` of its `manifest.json`, its creation time and each component in manifest order. */
+        FeedBundleImport: {
+            /** @description `sha256:<hex>` of the bundle's `manifest.json` bytes. */
+            manifest_digest: string;
+            /** Format: date-time */
+            created_at: string;
+            components: components["schemas"]["FeedBundleComponent"][];
+        };
+        /** @description One component of an import: `activated` when it was newer and is now active, `unchanged` when it equals the active one and was not written. */
+        FeedBundleComponent: {
+            /** @enum {string} */
+            name: "grype_db" | "kev" | "epss" | "cve_list" | "osv";
+            version: string;
+            /** @enum {string} */
+            outcome: "activated" | "unchanged";
         };
         /** @description The open issues at one point in time. */
         TrendPoint: {
@@ -2591,6 +2627,66 @@ export interface operations {
             };
             /** @description No cluster has this ID (code `not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    importFeedBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The bundle is active; each component is `activated` or `unchanged`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedBundleImport"];
+                };
+            };
+            /** @description The bundle is rejected as a whole (code `bundle_rejected`; the message gives the reason: unsigned, untrusted, corrupt, partial, or a CVE List delta on another base), or the upload stopped early (code `invalid_request`). The active feeds stay and report stale. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The bundle is not newer than the active feeds (code `bundle_not_newer`, message "This bundle is not newer than the active feeds"; `details.older` and `details.unchanged` name the components), or another import is running (code `import_running`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The bundle is larger than 8 GiB (code `payload_too_large`). */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

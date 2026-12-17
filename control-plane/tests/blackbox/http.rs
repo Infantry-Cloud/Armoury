@@ -9,6 +9,9 @@ use std::{
 
 use super::{Server, TestResult};
 
+/// How long a read of an answer may wait.
+const READ_WAIT: Duration = Duration::from_secs(30);
+
 impl Server {
     pub fn get(&self, path: &str) -> TestResult<Response> {
         self.request("GET", path)
@@ -52,9 +55,22 @@ impl Server {
         headers: &[(&str, &str)],
         body: &[u8],
     ) -> TestResult<Response> {
+        self.send_on_continue_within(method, path, headers, body, READ_WAIT)
+    }
+
+    /// `send_on_continue`, waiting up to `wait` for each read of the answer.
+    pub fn send_on_continue_within(
+        &self,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: &[u8],
+        wait: Duration,
+    ) -> TestResult<Response> {
         let mut all = headers.to_vec();
         all.push(("Expect", "100-continue"));
         let mut stream = self.open(method, path, &all, body.len() as u64)?;
+        stream.set_read_timeout(Some(wait))?;
         let what = format!("{method} {path}");
         let head = read_head(&mut stream)?;
         if head.starts_with("HTTP/1.1 100 ") {
@@ -75,7 +91,7 @@ impl Server {
         length: u64,
     ) -> TestResult<TcpStream> {
         let mut stream = TcpStream::connect_timeout(&self.addr, Duration::from_secs(5))?;
-        stream.set_read_timeout(Some(Duration::from_secs(30)))?;
+        stream.set_read_timeout(Some(READ_WAIT))?;
         let mut head = format!(
             "{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nContent-Length: {length}\r\n"
         );

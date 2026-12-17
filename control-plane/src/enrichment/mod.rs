@@ -8,7 +8,7 @@ pub(crate) mod kev;
 pub(crate) mod osv;
 pub(crate) mod records;
 mod schedule;
-mod store;
+pub(crate) mod store;
 pub(crate) mod update;
 
 pub use schedule::{interval_from_env, osv_settings_from_env};
@@ -168,7 +168,7 @@ impl Enrichment {
         self.checks.lock().unwrap_or_else(PoisonError::into_inner)[feed.index()].clone()
     }
 
-    fn set_check(&self, feed: Feed, update: impl FnOnce(&mut Check)) {
+    pub(crate) fn set_check(&self, feed: Feed, update: impl FnOnce(&mut Check)) {
         update(&mut self.checks.lock().unwrap_or_else(PoisonError::into_inner)[feed.index()]);
     }
 

@@ -29,6 +29,7 @@ use crate::{
         rbac::{self, Policies, Rbac, RoleSettings},
     },
     evidence,
+    feeds::bundle::{self, Importer},
     health::{Readiness, Storage},
     inventory::{Inventory, Software},
     posture::{Issues, Posture},
@@ -55,6 +56,8 @@ pub struct Api {
     pub agents: agentgw::Gateway,
     /// Inserts jobs; the client that works them runs beside the server.
     pub queue: riverqueue::Client,
+    /// The offline bundle import, which streams its body past the generated route.
+    pub bundles: Importer,
 }
 
 #[async_trait]
@@ -92,15 +95,12 @@ pub fn envelope(status: StatusCode, code: &str, message: &str) -> Response {
 /// Serve it with `ConnectInfo<SocketAddr>`: the sign-in address limit keys on the TCP peer.
 pub fn router(web_root: &Path, api: Api, policies: Policies, settings: RoleSettings) -> Router {
     let auth = api.auth.clone();
-    let routes = guarded(
-        armoury_httpapi::server::new(Arc::new(api)),
-        policies,
-        settings,
-    )
-    .route_layer(middleware::from_fn_with_state(
-        auth.clone(),
-        rbac::resolve_caller,
-    ));
+    let bundles = api.bundles.clone();
+    let generated = armoury_httpapi::server::new(Arc::new(api))
+        .route_layer(middleware::from_fn_with_state(bundles, bundle::take_over));
+    let routes = guarded(generated, policies, settings).route_layer(
+        middleware::from_fn_with_state(auth.clone(), rbac::resolve_caller),
+    );
     finish(routes, web_root, auth)
 }
 

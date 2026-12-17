@@ -387,6 +387,8 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         auth: auth::Auth::new(auth_config, pool.clone()).context("OIDC client")?,
         preferences: preferences::Store::new(pool.clone()),
         ledger: evidence::Ledger::new(pool.clone(), seal),
+        bundles: feeds::bundle::Importer::from_env(feeds.clone(), enrichment.clone())
+            .map_err(anyhow::Error::msg)?,
         posture: posture::Posture::new(
             pool.clone(),
             feeds.clone(),

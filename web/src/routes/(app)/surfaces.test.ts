@@ -1,4 +1,4 @@
-// Stories 1.6, 1.7, 1.9, 2.2, 2.9, 2.11 and 3.2 (UX-DR5, UX-DR31, UX-DR32, UX-DR36): every surface renders for an auditor, an analyst and an
+// Stories 1.6, 1.7, 1.9, 2.2, 2.9, 2.11, 3.2 and 4.6 (UX-DR5, UX-DR31, UX-DR32, UX-DR36): every surface renders for an auditor, an analyst and an
 // admin with the same controls except the gated actions, none disabled, and one lime action at most. Each surface's own tests live beside it (DW-58).
 import { QueryClient } from '@tanstack/svelte-query';
 import type { Component } from 'svelte';
@@ -23,6 +23,7 @@ import EmptyPanel from './settings/[panel]/+page.svelte';
 import Personal from './settings/personal/+page.svelte';
 import Access from './settings/access/+page.svelte';
 import Connections from './settings/connections/+page.svelte';
+import Sources from './settings/sources/+page.svelte';
 import { connectionsPageKey } from './settings/connections/connections';
 import { PANELS } from './settings/panels';
 import type { AuthConfig } from './settings/access/config';
@@ -152,7 +153,11 @@ const CASES: Case[] = [
 	empty('Reports', Reports),
 	empty('Help', Help, 'Help is coming.'),
 	settings('Settings', SettingsIndex),
-	...['sources', 'policy', 'signals'].map((slug) => {
+	{
+		...settings('Settings → Sources', Sources, 'sources', (user) => ({ user })),
+		adminControls: [...PANEL_LINKS, 'button:Back', 'input:', 'button:Import']
+	},
+	...['policy', 'signals'].map((slug) => {
 		const label = PANELS.find((panel) => panel.slug === slug)?.label;
 		return settings(`Settings → ${label}`, EmptyPanel, slug, () => ({ label }));
 	}),
@@ -256,6 +261,6 @@ test('every (app) page and error page is a counted case', () => {
 	const views = import.meta.glob('./**/+{page,error}.svelte', { eager: true, import: 'default' });
 	const counted = new Set<unknown>([...CASES.map((item) => item.page), SettingsError]);
 	const missing = Object.keys(views).filter((path) => !counted.has(views[path]));
-	expect(Object.keys(views)).toHaveLength(12);
+	expect(Object.keys(views)).toHaveLength(13);
 	expect(missing).toEqual([]);
 });

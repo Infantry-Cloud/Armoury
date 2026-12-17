@@ -19,6 +19,7 @@ use crate::blackbox::{
         },
         listed,
     },
+    checkpoints,
     database::Store,
     http::answer,
     scan::FakeGrype,
@@ -46,7 +47,7 @@ async fn a_tampered_partial_unsigned_or_untrusted_bundle_changes_nothing(
     superuser: PgPool,
 ) -> TestResult {
     let imports = Imports::ready("importbroken")?;
-    let (store, server, admin, _grype) =
+    let (store, server, admin, grype) =
         imported_first(&superuser, "importbroken", &imports).await?;
     let newer = imports.newer()?;
     let other = KeyPair::generate(&imports.operator.work.folder("other")?, "other", &secret())?;
@@ -79,6 +80,19 @@ async fn a_tampered_partial_unsigned_or_untrusted_bundle_changes_nothing(
         // The previous feeds stay active and report stale, with the reason.
         assert_marked(&freshness(&server, &admin)?, part, what)?;
     }
+
+    // Signed and intact, but Grype refuses its DB: rejected after the staging, which goes too.
+    grype.fail_import(true)?;
+    let refused = import(&server, &admin, &newer)?;
+    assert_eq!(refused.status, 400, "{}", refused.body);
+    assert_eq!(refused.error()?.0, "bundle_rejected");
+    assert_eq!(
+        feed_state(&mut sql, &server).await?,
+        before,
+        "grype refused"
+    );
+    assert_marked(&freshness(&server, &admin)?, "grype_db", "grype refused")?;
+    grype.fail_import(false)?;
 
     // The control: the intact bundle imports, and its success clears every failure.
     assert_imported(&import(&server, &admin, &newer)?, &newer, ["activated"; 5])?;
@@ -125,8 +139,15 @@ async fn a_bundle_not_newer_than_the_active_feeds_is_refused(superuser: PgPool) 
         older.error()?,
         ("bundle_not_newer".to_owned(), NOT_NEWER.to_owned())
     );
-    let details = older.json()?["error"]["details"].to_string();
-    assert!(details.contains("grype_db"), "{}", older.body);
+    // The first bundle's DB folder is still kept as the previous one; it is older all the same.
+    let older_names = &older.json()?["error"]["details"]["older"];
+    assert!(
+        older_names
+            .as_array()
+            .is_some_and(|names| names.iter().any(|name| name == "grype_db")),
+        "{}",
+        older.body
+    );
     assert_eq!(
         feed_state(&mut sql, &server).await?,
         before,
@@ -180,6 +201,8 @@ async fn only_an_admin_imports_one_bundle_at_a_time_within_the_cap(
     let grype = FakeGrype::new()?;
     trusting(&mut store, &grype, &imports)?;
     let server = store.settings.serve()?;
+    // The start's checkpoint signs in a run folder of its own in the scratch dir: let it finish.
+    checkpoints::started(&store, &server).await?;
     let admin = store.session_for("admin").await?;
     let mut sql = store.sql().await?;
 

@@ -3,6 +3,8 @@
 
 mod run;
 
+pub(crate) use run::{read_baseline, read_delta, stream};
+
 use std::{
     collections::HashSet,
     io::{Read, Seek},

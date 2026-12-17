@@ -965,6 +965,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.11 close stage, 2026-12-16): `home.spec.ts:86` failed in its `beforeAll` (`signInAdmin` passed the 30 s hook timeout) in one full run while `mise run check:codeql` used the workstation; the next full run on the same patch passed 55/55. Same symptom: a slow first load through the port-forward under local load.
 - Progress (Story 4.12 close stage, 2026-12-17): two of three full runs failed at a 5 s render bound (`shell.spec.ts:59` after a reload, `theme.spec.ts:62` sign-in, `software.spec.ts:176`) with an idle Pod; a trace showed each `_app` asset at 0.2 s to 3 s through the port-forward, then 3.4 s with no request before the first API call. Run 3 passed 55/55. CI run 49967470464 failed `a11y.spec.ts:101` the same way (one `[aria-busy="true"]` after 5 s, as in DW-117); change `nmxqlnzv` makes the sweep name the theme, route and width, so the next CI occurrence names the slow route.
 - Progress (Story 4.12 close, 2026-12-17): CI run 49975860825 on `b3d1cb47` passed `e2e` 58/58 (`a11y.spec.ts:101` in 1.9 min) and `e2e-airgap` 2/2, so the named-route message has not fired yet. Owner unchanged: the settle (a trace of a failing run, then a fix or a measured bound) is still open.
+- Progress (Story 4.6 Build, 2026-12-17): three local `mise run e2e` runs failed 9, 8 and 8 of 55 specs (28 passed, the rest did not run), each at a 5 s render bound or a 30 s sign-in hook: `smoke`, `sign-in:28`, `shell:59`, `theme:62`, `software:176`, `home:86`, `palette`, `a11y`. Through the port-forward each request took 0.3 to 0.8 s (`/readyz` 0.83 s, a static chunk 0.28 s), and a headless load of `/` rendered the sign-in page after 16.1 s, with no page error. The network of the host was unstable the same day (DNS failures of `api.anthropic.com`, a BuildKit port-forward failure). The story changes neither the sign-in page nor the app start.
 
 ## DW-103: Home shows no row for OCI artifacts that Armoury cannot check
 
@@ -1670,3 +1671,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: low
 - Detail: the `src/enrichment/` entry of `AGENTS.md` "Layout" still says "OSV (fleet-scoped or full mirror)" and does not list `enrichment/osv/exclude.rs` (the `fleet` exclusion list, Story 4.12) or the default mode `ids`. Agent-context files change only with Daniel's agreement, so the Build triage defers it.
 
+
+## DW-174: `posture_bundle` hit a 30 s read timeout when nine import tests ran at once
+
+- Status: open
+- Owner: Story 4.6 (close stage: watch `ci:cluster`)
+- Source: Story 4.6, Build verification (2026-12-17)
+- Severity: low
+- Detail: a filtered `check:test-db` run of the nine bundle import and posture tests failed `posture_bundle::air_gapped_posture_names_the_bundle_age` with `Os { code: 35, kind: WouldBlock }` after 176 s: a read of the blackbox HTTP client (30 s `READ_WAIT`, `tests/blackbox/http.rs`) gave up while eight other served tests each activated a 100,000-record CVE baseline. The test passed in the two earlier runs and alone (148 s). The same pattern as DW-98. Settle: if `ci:cluster` shows it, find the read (a `freshness` GET or the import) and measure the posture answer time under that load before a larger bound.

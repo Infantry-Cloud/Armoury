@@ -7,7 +7,7 @@ use jiff::Timestamp;
 use serde::Deserialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
-use sqlx::PgPool;
+use sqlx::PgConnection;
 
 use super::{
     Error, Feeds, STAGING, built, db_env,
@@ -75,7 +75,7 @@ impl Feeds {
         // A database blip must not throw away the 3.5 GB import in the staging folder.
         let mut failures = 0;
         loop {
-            let error = match record(&self.pool, &candidate, retrieved_at).await {
+            let error = match self.record_alone(&candidate, retrieved_at).await {
                 Ok(()) => break,
                 Err(Error::Sql(error)) => error,
                 Err(refused) => return Err(refused),
@@ -93,8 +93,21 @@ impl Feeds {
         })
     }
 
-    /// `grype db import <archive>` into `cache`, then its status must be the listed DB.
-    async fn import(
+    /// The DB row and its entry in a transaction of their own.
+    async fn record_alone(
+        &self,
+        candidate: &Candidate,
+        retrieved_at: Timestamp,
+    ) -> Result<(), Error> {
+        let mut transaction = self.pool.begin().await?;
+        record(&mut transaction, candidate, retrieved_at).await?;
+        transaction.commit().await?;
+        Ok(())
+    }
+
+    /// `grype db import <archive>` into `cache`, then its status must be the listed DB (online and
+    /// the bundle import).
+    pub(super) async fn import(
         &self,
         archive: &Path,
         cache: &Path,
@@ -191,14 +204,14 @@ pub(super) fn check_status(status: &Status, candidate: &Candidate) -> Result<(),
     Ok(())
 }
 
-/// The DB row and `feed.grype_db.activated`, once per version; the source is the archive URL. A row
-/// from before Story 4.1 gets its checksum once; a recorded version with another checksum is refused.
-async fn record(
-    pool: &PgPool,
+/// The DB row and `feed.grype_db.activated`, once per version, in the caller's transaction; the
+/// source is the archive URL. A row from before Story 4.1 gets its checksum once; a recorded version
+/// with another checksum is refused. True when it wrote the row.
+pub(super) async fn record(
+    transaction: &mut PgConnection,
     candidate: &Candidate,
     retrieved_at: Timestamp,
-) -> Result<(), Error> {
-    let mut transaction = pool.begin().await?;
+) -> Result<bool, Error> {
     let inserted: Option<String> = sqlx::query_scalar(
         "INSERT INTO feeds.grype_databases \
          (version, schema_version, built, source, checksum, retrieved_at, activated_at) \
@@ -215,7 +228,8 @@ async fn record(
     .bind(retrieved_at.to_string())
     .fetch_optional(&mut *transaction)
     .await?;
-    if inserted.is_some() {
+    let written = inserted.is_some();
+    if written {
         let version = &candidate.version;
         let fact = evidence::Fact {
             entry_type: "feed.grype_db.activated",
@@ -232,7 +246,7 @@ async fn record(
             tool_versions: json!({ "grype_db": version }),
             actor: ACTOR,
         };
-        evidence::append(&mut transaction, &fact).await?;
+        evidence::append(&mut *transaction, &fact).await?;
     } else {
         let stored: Option<String> =
             sqlx::query_scalar("SELECT checksum FROM feeds.grype_databases WHERE version = $1")
@@ -248,8 +262,7 @@ async fn record(
             )));
         }
     }
-    transaction.commit().await?;
-    Ok(())
+    Ok(written)
 }
 
 /// Removes the version folders past the newest `KEEP`; a failed removal is logged and retried next time.

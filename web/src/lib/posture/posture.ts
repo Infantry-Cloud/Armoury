@@ -178,7 +178,8 @@ const FEED_WORDS: Record<FeedName, { label: string; term: string; missing: strin
 		label: home.openSourceAdvisories,
 		term: home.openSourceAdvisoriesTerm,
 		missing: home.notHereYet
-	}
+	},
+	bundle: { label: home.offlineUpdate, term: home.offlineUpdateTerm, missing: home.notImportedYet }
 };
 
 /** A source is loaded when its freshness entry has an `as_of` (air-gapped or before a first fetch, none). */
@@ -192,6 +193,10 @@ export function enrichmentLoaded(posture: Posture): EnrichmentLoaded {
 		osv: loaded('osv')
 	};
 }
+
+/** Air-gapped only, the posture names the offline bundle (Story 4.6). */
+export const hasBundle = (posture: Posture): boolean =>
+	posture.provenance.freshness.some((feed) => feed.feed === 'bundle');
 
 export function freshnessItems(posture: Posture): FreshnessItem[] {
 	const feeds = posture.provenance.freshness.flatMap((feed) => {

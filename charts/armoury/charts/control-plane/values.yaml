@@ -53,7 +53,8 @@ sbom:
   workers: ""
   # How long one Syft run may take (`30s`, `20m`). Empty: 20 minutes. Zero refuses the start.
   timeout: ""
-  # The `/tmp` emptyDir where Syft downloads image layers; the root file system stays read-only.
+  # The `/tmp` emptyDir where Syft downloads image layers; the root file system stays read-only. A
+  # feed bundle import also uses it: about twice the bundle's size while it runs (Story 4.6).
   scratchSizeLimit: 20Gi
 
 # The Grype vulnerability DB (Stories 2.4, 4.1), at /var/lib/armoury/feeds.
@@ -64,6 +65,12 @@ feeds:
   # How often a connected control plane checks the Grype DB listing for a newer DB (`30m`, `6h`);
   # it also checks at start. Zero refuses the start. Air-gapped: never.
   updateInterval: 6h
+  # Offline feed bundle import (Story 4.6).
+  bundle:
+    # PEM public keys (cosign ECDSA P-256) whose signature an imported bundle may carry. Empty:
+    # every import is refused. Remove a key to stop trusting it. A bad key refuses the start.
+    # Apart from `signing.previousPublicKeys`, which verify ledger checkpoints only.
+    trustedPublicKeys: []
 
 # KEV, EPSS, CVE List v5 and OSV enrichment (Stories 4.3, 4.4).
 enrichment:

@@ -270,6 +270,15 @@
     "ci_token": false
   },
   {
+    "method": "POST",
+    "path": "/api/v1/feed-bundles",
+    "operation_id": "importFeedBundle",
+    "role": "admin",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
     "method": "GET",
     "path": "/api/v1/clusters/{id}/containers",
     "operation_id": "listClusterContainers",

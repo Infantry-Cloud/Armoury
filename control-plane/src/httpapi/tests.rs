@@ -95,6 +95,11 @@ pub(super) fn api(address_attempts: usize) -> Api {
             80.0,
             crate::evidence::checkpoint::LastFailure::default(),
         ),
+        bundles: crate::feeds::bundle::Importer::from_env(
+            feeds.clone(),
+            crate::enrichment::Enrichment::new(pool.clone()),
+        )
+        .unwrap(),
         posture: crate::posture::Posture::new(
             pool.clone(),
             feeds.clone(),

@@ -1,7 +1,8 @@
 //! Story 4.6 import tests (`test-db` step, served air-gapped binary, a fake Grype, bundles that the real
 //! `armoury bundle create` makes from stubs with the pinned cosign): an admin import verifies and
 //! activates all five components in one transaction (AC 1), and a newer bundle re-evaluates the fleet,
-//! re-joins the enrichment and is in the ledger with its manifest digest (AC 2).
+//! re-joins the enrichment and is in the ledger with its manifest digest (AC 2), and the same bundle
+//! imports again once its Grype DB folder is gone, as after a Pod restart (DW-86).
 
 use serde_json::{Value, json};
 use sqlx::{PgPool, query_as, query_scalar};
@@ -196,5 +197,38 @@ async fn a_newer_bundle_re_evaluates_and_is_in_the_ledger(superuser: PgPool) -> 
     .fetch_one(&mut sql)
     .await?;
     assert_eq!(activated, 1);
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
+async fn the_same_bundle_imports_again_after_its_grype_folder_is_gone(
+    superuser: PgPool,
+) -> TestResult {
+    let imports = Imports::ready("importagain")?;
+    let first = imports.first()?;
+    let mut store = Store::create(&superuser, "importagain").await?;
+    let grype = FakeGrype::new()?;
+    trusting(&mut store, &grype, &imports)?;
+    let server = store.settings.serve()?;
+    let admin = store.session_for("admin").await?;
+    let mut sql = store.sql().await?;
+    assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 5])?;
+    let before = feed_state(&mut sql, &server).await?;
+
+    // A Pod restart empties the feeds emptyDir: the DB stays recorded without its folder.
+    std::fs::remove_dir_all(server.feeds.join("grype").join(&imports.first_db))?;
+    let unchanged = "unchanged";
+    let outcomes = ["activated", unchanged, unchanged, unchanged, unchanged];
+    assert_imported(&import(&server, &admin, &first)?, &first, outcomes)?;
+    let after = feed_state(&mut sql, &server).await?;
+    assert_eq!(after["folders"], json!([imports.first_db]), "{after}");
+    for same in ["grype", "snapshots", "kev", "epss", "cve", "osv"] {
+        assert_eq!(after[same], before[same], "{same}");
+    }
+    // Only the import entry is new: the DB's row and its online entry stay as they were.
+    let mut entries = before["entries"].as_array().cloned().unwrap_or_default();
+    entries.push(json!("feed.bundle.imported"));
+    assert_eq!(after["entries"], json!(entries));
+    assert_eq!(after["imports"], 2);
     Ok(())
 }

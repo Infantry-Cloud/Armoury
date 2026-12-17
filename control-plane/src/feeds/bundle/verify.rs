@@ -1,10 +1,12 @@
 //! `armoury bundle verify` (architecture "Offline feed bundles", items 2 and 7): one pass over the tar
 //! file, then the cosign signature of the manifest, the manifest rules, each file's size and SHA-256
-//! and the exact entry set. Story 4.6 runs the same check before an import.
+//! and the exact entry set. Story 4.6 runs the same check before an import, writing each component
+//! file into the import's folder in the same pass (DW-162).
 
 use std::{
     collections::{HashMap, HashSet},
-    io::{BufReader, Read},
+    fs::File,
+    io::{BufReader, Read, Write},
     path::Path,
 };
 
@@ -12,10 +14,14 @@ use sha2::{Digest, Sha256};
 
 use super::{
     Error, create,
+    import::TrustedKeys,
     manifest::{MANIFEST, MANIFEST_LIMIT, Manifest, SIGNATURE, time},
     run_folder,
 };
-use crate::signing::{Cosign, SIGNATURE_LIMIT};
+use crate::{
+    signing::{self, Cosign, SIGNATURE_LIMIT},
+    tools,
+};
 
 /// The manifest, its signature and at most a few dozen component files.
 const MAX_ENTRIES: usize = 256;
@@ -61,6 +67,12 @@ pub async fn verify(cosign: &Cosign, public: &Path, bundle: &Path) -> Result<Man
             ))
         })?;
     drop(folder);
+    checked_manifest(&read)
+}
+
+/// The manifest of `read` when it keeps the rules, its time is the tar's and its files are all there.
+fn checked_manifest(read: &Entries) -> Result<Manifest, Error> {
+    let at_manifest = |reason: String| Error::Entry(MANIFEST.to_owned(), reason);
     let manifest = Manifest::parse(&read.manifest).map_err(at_manifest)?;
     let created_at = time(&manifest.created_at, "created_at").map_err(at_manifest)?;
     if created_at.as_second() != read.mtime {
@@ -72,12 +84,93 @@ pub async fn verify(cosign: &Cosign, public: &Path, bundle: &Path) -> Result<Man
     Ok(manifest)
 }
 
+/// Why an import's check failed: the bundle is refused, or the check could not run (cosign, I/O).
+#[derive(Debug, PartialEq, Eq)]
+pub enum Failure {
+    Rejected(String),
+    Unchecked(String),
+}
+
+/// A bundle that verified: its manifest and `sha256:<hex>` of its `manifest.json` bytes.
+#[derive(Debug)]
+pub struct Verified {
+    pub manifest: Manifest,
+    pub digest: String,
+}
+
+/// The import's check (Story 4.6): one pass over `bundle` that writes each component file below
+/// `folder` while it hashes, then the signature by the trusted key that its hint names, the manifest
+/// rules and each file. The bytes in `folder` are then the bytes verified.
+pub async fn verify_into(
+    cosign: &Cosign,
+    keys: &TrustedKeys,
+    bundle: &Path,
+    folder: &Path,
+) -> Result<Verified, Failure> {
+    keys.any().map_err(Failure::Rejected)?;
+    let (path, into) = (bundle.to_path_buf(), folder.to_path_buf());
+    let read = tokio::task::spawn_blocking(move || read_from(&path, "the bundle", Some(&into)))
+        .await
+        .map_err(|error| Failure::Unchecked(error.to_string()))?
+        .map_err(|error| match error {
+            Error::Extract(_) => Failure::Unchecked(error.to_string()),
+            refused => Failure::Rejected(refused.to_string()),
+        })?;
+    let key = signing::hint_of(&read.signature)
+        .ok_or_else(|| format!("{SIGNATURE}: it is not a Sigstore bundle of a key signature"))
+        .and_then(|hint| keys.by_hint(&hint))
+        .map_err(Failure::Rejected)?;
+    let unchecked =
+        |error: std::io::Error| Failure::Unchecked(format!("writing the check's files: {error}"));
+    let (manifest_file, signature, public) = (
+        folder.join(MANIFEST),
+        folder.join(SIGNATURE),
+        folder.join("trusted.pub"),
+    );
+    for (file, bytes) in [
+        (&manifest_file, read.manifest.as_slice()),
+        (&signature, read.signature.as_slice()),
+        (&public, key.pem.as_bytes()),
+    ] {
+        std::fs::write(file, bytes).map_err(unchecked)?;
+    }
+    let nested = Cosign {
+        program: cosign.program.clone(),
+        scratch: folder.to_path_buf(),
+    };
+    match nested
+        .verify_blob(&public, &manifest_file, &signature)
+        .await
+    {
+        Ok(()) => {}
+        // NOTE: a cosign that a signal ended (no exit status) gave no verdict, as in `Trust::verifies`.
+        Err(
+            error @ (signing::Error::Tool(tools::Error::Exit { code: Some(_), .. })
+            | signing::Error::Malformed(_)),
+        ) => {
+            return Err(Failure::Rejected(format!(
+                "{SIGNATURE}: it does not verify with the trusted key {}: {error}",
+                key.fingerprint
+            )));
+        }
+        Err(error) => return Err(Failure::Unchecked(error.to_string())),
+    }
+    let manifest = checked_manifest(&read).map_err(|error| Failure::Rejected(error.to_string()))?;
+    let digest = format!("sha256:{}", hex::encode(Sha256::digest(&read.manifest)));
+    Ok(Verified { manifest, digest })
+}
+
 /// One pass over the tar file in 512-byte blocks: each header must be the one `create` writes for its
 /// path and size, padding zero, and exactly two zero blocks end the bundle.
 pub(super) fn read_entries(bundle: &Path) -> Result<Entries, Error> {
+    read_from(bundle, &bundle.display().to_string(), None)
+}
+
+/// `read_entries`, naming the bundle `name`; with `into`, each component file is also written there.
+fn read_from(bundle: &Path, name: &str, into: Option<&Path>) -> Result<Entries, Error> {
     let unreadable = |error: std::io::Error| {
         Error::Entry(
-            bundle.display().to_string(),
+            name.to_owned(),
             format!("it is not a readable tar file: {error}"),
         )
     };
@@ -161,7 +254,12 @@ pub(super) fn read_entries(bundle: &Path) -> Result<Entries, Error> {
                 .insert(read_capped(&mut data, SIGNATURE_LIMIT, &path)?)
                 .len() as u64,
             _ => {
-                let (read, checksum) = hashed(&mut data).map_err(unreadable)?;
+                let mut copy = into.map(|folder| extract_to(folder, &path)).transpose()?;
+                let (read, checksum) =
+                    hashed(&mut data, copy.as_mut()).map_err(|error| match error.kind() {
+                        std::io::ErrorKind::Other => Error::Extract(error.to_string()),
+                        _ => unreadable(error),
+                    })?;
                 files.push(Seen {
                     path: path.clone(),
                     size: read,
@@ -180,9 +278,19 @@ pub(super) fn read_entries(bundle: &Path) -> Result<Entries, Error> {
         }
     }
     Err(Error::Entry(
-        bundle.display().to_string(),
+        name.to_owned(),
         "the bundle has too many entries".to_owned(),
     ))
+}
+
+/// The file below `folder` that component entry `path` is written to.
+fn extract_to(folder: &Path, path: &str) -> Result<File, Error> {
+    let file = folder.join(path);
+    let created = file
+        .parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
+        .and_then(|()| File::create(&file));
+    created.map_err(|error| Error::Extract(format!("{path}: {error}")))
 }
 
 /// The path when each byte is visible ASCII (0x21 to 0x7E, no space), as in every bundle path.
@@ -271,8 +379,9 @@ fn read_capped(entry: &mut impl Read, limit: u64, path: &str) -> Result<Vec<u8>,
     Ok(bytes)
 }
 
-/// The entry's size and `sha256:<hex>`, streamed.
-fn hashed(entry: &mut impl Read) -> std::io::Result<(u64, String)> {
+/// The entry's size and `sha256:<hex>`, streamed, and written to `copy` too; a failed write is an
+/// `Other` error, so it is told from a bundle that cannot be read.
+fn hashed(entry: &mut impl Read, mut copy: Option<&mut File>) -> std::io::Result<(u64, String)> {
     let mut hasher = Sha256::new();
     let mut buffer = vec![0_u8; 1 << 16];
     let mut size = 0_u64;
@@ -283,6 +392,14 @@ fn hashed(entry: &mut impl Read) -> std::io::Result<(u64, String)> {
         }
         size += read as u64;
         hasher.update(&buffer[..read]);
+        if let Some(file) = copy.as_mut() {
+            file.write_all(&buffer[..read])
+                .map_err(|error| std::io::Error::other(error.to_string()))?;
+        }
+    }
+    if let Some(file) = copy {
+        file.flush()
+            .map_err(|error| std::io::Error::other(error.to_string()))?;
     }
     Ok((size, format!("sha256:{}", hex::encode(hasher.finalize()))))
 }

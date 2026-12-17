@@ -127,6 +127,7 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `control-plane.evidence.checkpointInterval` | `24h` | How often the head of the evidence ledger is signed and kept outside the database (`30m`, `24h`); at start too when none exists or one is overdue. Zero refuses the start. Air-gapped too. See "Signed ledger checkpoints". |
 | `control-plane.signing.existingSecret` | `""` | Existing Secret with the checkpoint signing key in cosign's `k8s://` layout (`cosign.key`, `cosign.password`); only the control plane mounts it. Only an ECDSA P-256 key is accepted; another key refuses the start. Empty generates a P-256 key and keeps it in `<release>-signing-key`. GitOps tools without `lookup` must set this. |
 | `control-plane.signing.previousPublicKeys` | `[]` | PEM public keys (ECDSA P-256) of earlier signing keys, so their checkpoints still verify after a rotation. An entry that is no such key refuses the start. |
+| `control-plane.feeds.bundle.trustedPublicKeys` | `[]` | PEM public keys (cosign ECDSA P-256) that an offline feed bundle import trusts; empty refuses every import. Remove a key to stop trusting it. An entry that is no such key refuses the start. Apart from `signing.previousPublicKeys`. See "Offline feed bundles". |
 | `control-plane.resources` | requests `100m`/`128Mi`, limits `4` CPU/`5Gi` | The control-plane container; Syft and Grype run inside it and share its CPU and memory. |
 | `postgres-age.persistence.size` | `20Gi` | Bundled Postgres volume. |
 | `postgres-age.persistence.storageClass` | `""` | Empty: the cluster default StorageClass. |
@@ -343,8 +344,8 @@ elsewhere is accepted.
   artifact reports "no vulnerability database yet — the download has not finished".
 - **Air-gapped mode:** no update runs and no request reaches the listing, so there is no DB and
   no scan runs; each artifact reports "no vulnerability database — import a feed bundle", a
-  coverage gap, never zero issues. An offline feed bundle carries the data across (next section);
-  its import comes with Story 4.6.
+  coverage gap, never zero issues. An offline feed bundle carries the data across and its import
+  activates it (next section).
 - **KEV and EPSS enrichment:** in connected mode, at start and then every
   `control-plane.enrichment.updateInterval` (default `6h`), the control plane fetches the CISA KEV
   catalogue (`https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json`)
@@ -432,6 +433,36 @@ plane image carries the pinned cosign (3.1.6, checked against its published SHA-
    bundle verify --key cosign.pub <bundle>`. It checks the signature with no transparency log or
    network request, then every file's size and SHA-256 and the exact set of entries: a changed
    byte fails it.
+5. **Import**, in the air-gapped instance, as an admin: Settings → Sources → Import, or
+   `curl -X POST --data-binary @bundle.tar -H 'Content-Type: application/octet-stream'
+   https://<host>/api/v1/feed-bundles` with the session cookie of an admin (at most 8 GiB; one
+   import at a time). The import also works in connected mode. The upload and its unpacked files
+   use about twice the bundle's size in `/tmp` (`control-plane.sbom.scratchSizeLimit`, shared with
+   Syft); raise that limit before you import a bundle without `--scope`. A proxy in front of
+   Armoury must accept a request body of that size and wait several minutes for the answer (with
+   ingress-nginx: `nginx.ingress.kubernetes.io/proxy-body-size` and `proxy-read-timeout`). The
+   import finishes even when the proxy stops waiting; the posture then shows its result.
+
+The control plane trusts the public keys in `control-plane.feeds.bundle.trustedPublicKeys` (default
+none, so every import is refused until you add `cosign.pub`); it picks the key by the signature's key
+hint, so a bundle signed by another key reads "signed by a key that this instance does not trust".
+It verifies the signature, every file's size and SHA-256 and every document's schema, then
+activates all newer components in one database transaction and writes one `feed.bundle.imported`
+ledger entry with the manifest digest. Re-evaluation and the enrichment join then follow as for
+online updates. A rejected bundle changes nothing: the previous feeds stay active, and the posture
+reports each feed and the bundle stale with the reason. A bundle that is not newer than the active
+feeds (each component older or equal, the Grype DB by its build time) is refused with "This bundle
+is not newer than the active feeds". In air-gapped mode the posture shows the bundle age, stale
+after 7 days.
+
+A scoped bundle carries CVE List deltas from the scope's version. When the active CVE List is not
+that version (for example after an older bundle was imported), the import refuses it and names both
+versions. The way out: create a bundle without `--scope`, which carries a CVE List baseline, and
+import that.
+
+The Grype DB folders live in an emptyDir, so a Pod restart removes the imported DB and its scans
+stop until the next import. After a restart, import the same bundle again: its Grype DB counts as
+newer than the missing one, and the other components are `unchanged`.
 
 ## Registry credentials and the master key
 

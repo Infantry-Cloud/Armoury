@@ -146,6 +146,10 @@ fn answer(
             feeds.air_gapped(),
         ));
     }
+    if feeds.air_gapped() {
+        let created = optional_time(counts.newest_bundle_us)?;
+        freshness.push(freshness::bundle(created, now, failure.as_ref()));
+    }
     let mut gaps = gaps(facts, current_db.is_some())?;
     if let Some(running) = &facts.runtime {
         gaps.extend(runtime::gaps(running, agents)?);

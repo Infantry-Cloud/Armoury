@@ -35,12 +35,12 @@ fn anything_but_a_p256_public_key_is_refused() {
 
 #[test]
 fn previous_keys_are_pem_blocks_and_a_bad_block_is_named() {
-    assert_eq!(previous_keys("").unwrap(), Vec::new());
-    let two = previous_keys(&format!("{PUBLIC}\n{PUBLIC}")).unwrap();
+    assert_eq!(public_keys("").unwrap(), Vec::new());
+    let two = public_keys(&format!("{PUBLIC}\n{PUBLIC}")).unwrap();
     assert_eq!(two.len(), 2);
     let bad = format!("{PUBLIC}-----BEGIN PUBLIC KEY-----\nbm8ga2V5\n-----END PUBLIC KEY-----\n");
-    assert!(previous_keys(&bad).unwrap_err().contains("block 2"));
-    assert!(previous_keys(&format!("{PUBLIC}trailing text")).is_err());
+    assert!(public_keys(&bad).unwrap_err().contains("block 2"));
+    assert!(public_keys(&format!("{PUBLIC}trailing text")).is_err());
 }
 
 #[test]

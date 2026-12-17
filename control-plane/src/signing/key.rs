@@ -56,6 +56,12 @@ impl PublicKey {
             fingerprint: format!("sha256:{}", hex::encode(Sha256::digest(&der))),
         })
     }
+
+    /// The hint that cosign writes for this key: base64 of the SHA-256 of its DER.
+    pub fn hint(&self) -> String {
+        let digest = self.fingerprint.strip_prefix("sha256:").unwrap_or_default();
+        STANDARD.encode(hex::decode(digest).unwrap_or_default())
+    }
 }
 
 /// The private key as an encrypted cosign key and its password; `Debug` shows the public key only.
@@ -233,11 +239,11 @@ impl Trust {
 /// The previous public keys from `ARMOURY_SIGNING_PREVIOUS_PUBLIC_KEYS`; Err for a bad block.
 pub fn previous_from_env() -> Result<Vec<PublicKey>, Error> {
     let text = std::env::var(PREVIOUS_KEYS_SETTING).unwrap_or_default();
-    previous_keys(&text).map_err(Error::PreviousKeys)
+    public_keys(&text).map_err(Error::PreviousKeys)
 }
 
 /// Every PEM public key block of `text`; only whitespace may stand between the blocks.
-fn previous_keys(text: &str) -> Result<Vec<PublicKey>, String> {
+pub fn public_keys(text: &str) -> Result<Vec<PublicKey>, String> {
     let mut keys = Vec::new();
     let mut rest = text.trim();
     while !rest.is_empty() {

@@ -1,9 +1,9 @@
 //! The snapshot rows: a source's current checksum and publication, and an activation that inserts
-//! the snapshot, its entries and its ledger entry and deletes the older entries, in one transaction.
+//! the snapshot, its entries and its ledger entry and deletes the older entries, in the caller's transaction.
 
 use jiff::Timestamp;
 use serde_json::json;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 
 use super::{Error, Feed, epss, kev};
 use crate::evidence;
@@ -55,16 +55,17 @@ pub async fn current(pool: &PgPool, feed: Feed) -> Result<Option<Current>, Error
     .await?)
 }
 
-/// Activates the snapshot: nothing of it is written when any step fails. None, writing nothing, when
-/// the document is an older snapshot's, so the current one never goes back.
+/// Activates the snapshot in the caller's transaction, which a failed step must roll back. None,
+/// writing nothing, when the document is an older snapshot's, so the current one never goes back.
+/// `deferred` holds its ledger entry for the caller (the bundle import); None appends it now.
 pub async fn activate(
-    pool: &PgPool,
+    transaction: &mut PgConnection,
     snapshot: &Snapshot<'_>,
     entries: &Entries<'_>,
+    deferred: Option<&mut evidence::Deferred>,
 ) -> Result<Option<i64>, Error> {
     let count = i32::try_from(entries.len())
         .map_err(|_| Error::Invalid(format!("it has {} entries", entries.len())))?;
-    let mut transaction = pool.begin().await?;
     let id: Option<i64> = sqlx::query_scalar(
         "INSERT INTO enrichment.snapshots (source, version, published, retrieved_at, checksum, entries) \
          VALUES ($1, $2, $3::timestamptz, $4::timestamptz, $5, $6) \
@@ -141,7 +142,6 @@ pub async fn activate(
         tool_versions: json!({}),
         actor: ACTOR,
     };
-    evidence::append(&mut transaction, &fact).await?;
-    transaction.commit().await?;
+    evidence::append_or_defer(&mut *transaction, fact, deferred).await?;
     Ok(Some(id))
 }

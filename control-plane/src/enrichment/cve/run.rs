@@ -1,7 +1,12 @@
 //! One check of the CVE List: a baseline when there is no version or it is over 30 days old, then each
 //! published end-of-day delta up to today; each document is one snapshot, applied in order.
 
-use std::{fs::File, io::Cursor, path::Path, time::Duration};
+use std::{
+    fs::File,
+    io::{Cursor, Read, Seek},
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use jiff::{Timestamp, civil::Date, tz::Offset};
 use sha2::{Digest, Sha256};
@@ -111,17 +116,9 @@ impl Enrichment {
             return Err(Error::Invalid("no baseline was found".to_owned()));
         };
         let retrieved_at = retrieved_now();
-        let (inner, entries) = blocking(move || {
-            let inner = unpack_baseline(&asset, asset.parent().unwrap_or(Path::new(".")))?;
-            let entries = records(open(&inner)?, |_| Ok(()))?;
-            if entries < BASELINE_MINIMUM {
-                return Err(Error::Invalid(format!(
-                    "the baseline has {entries} records, fewer than {BASELINE_MINIMUM}"
-                )));
-            }
-            Ok((inner, entries))
-        })
-        .await?;
+        let (inner, entries) =
+            blocking(move || read_baseline(&asset, asset.parent().unwrap_or(Path::new("."))))
+                .await?;
         let (sender, receiver) = mpsc::channel(QUEUED);
         let producer = tokio::task::spawn_blocking(move || stream(&inner, &sender));
         let version = day.to_string();
@@ -135,7 +132,7 @@ impl Enrichment {
             entries,
             detail: ("kind", "baseline"),
         };
-        let activated = store::activate(&self.pool, &written, receiver).await;
+        let activated = self.activate(&written, receiver).await;
         // The producer stops when the activation drops its end; its own failure reached the activation.
         let _ = producer.await;
         drop(folder);
@@ -152,15 +149,7 @@ impl Enrichment {
         let (bytes, _) = update::download(&source.http, &url, DELTA_LIMIT).await?;
         let retrieved_at = retrieved_now();
         let checksum = format!("sha256:{}", hex::encode(Sha256::digest(&bytes)));
-        let parsed = blocking(move || {
-            let mut parsed = Vec::new();
-            records(Cursor::new(bytes), |record| {
-                parsed.push(record);
-                Ok(())
-            })?;
-            Ok(parsed)
-        })
-        .await?;
+        let parsed = blocking(move || read_delta(Cursor::new(bytes))).await?;
         let version = day
             .tomorrow()
             .map_err(|error| Error::Invalid(error.to_string()))?;
@@ -177,7 +166,7 @@ impl Enrichment {
             detail: ("kind", "delta"),
         };
         let batches = store::ready(parsed, Batch::Cve);
-        let activated = store::activate(&self.pool, &written, batches).await?;
+        let activated = self.activate(&written, batches).await?;
         Ok(activated.map(|(id, _)| Applied {
             id,
             version,
@@ -186,13 +175,50 @@ impl Enrichment {
     }
 }
 
+impl Enrichment {
+    /// One CVE List document in its own transaction.
+    async fn activate(
+        &self,
+        written: &Written<'_>,
+        batches: mpsc::Receiver<Result<Batch, Error>>,
+    ) -> Result<Option<(i64, u64)>, Error> {
+        let mut transaction = self.pool.begin().await?;
+        let activated = store::activate(&mut transaction, written, batches, None).await?;
+        transaction.commit().await?;
+        Ok(activated)
+    }
+}
+
+/// The baseline asset's `cves.zip`, unpacked into `folder`, with every record valid and at least the
+/// minimum count; gives its path and its record count (online, `bundle create` and the import).
+pub(crate) fn read_baseline(asset: &Path, folder: &Path) -> Result<(PathBuf, usize), Error> {
+    let inner = unpack_baseline(asset, folder)?;
+    let entries = records(open(&inner)?, |_| Ok(()))?;
+    if entries < BASELINE_MINIMUM {
+        return Err(Error::Invalid(format!(
+            "the baseline has {entries} records, fewer than {BASELINE_MINIMUM}"
+        )));
+    }
+    Ok((inner, entries))
+}
+
+/// Every record of an end-of-day delta zip, validated (online, `bundle create` and the import).
+pub(crate) fn read_delta<R: Read + Seek>(zip: R) -> Result<Vec<Record>, Error> {
+    let mut parsed = Vec::new();
+    records(zip, |record| {
+        parsed.push(record);
+        Ok(())
+    })?;
+    Ok(parsed)
+}
+
 fn open(path: &Path) -> Result<File, Error> {
     File::open(path)
         .map_err(|error| Error::Invalid(format!("the archive is not readable: {error}")))
 }
 
 /// Sends the records of `inner` in batches; a failure is sent too, so nothing is written.
-fn stream(inner: &Path, sender: &mpsc::Sender<Result<Batch, Error>>) {
+pub(crate) fn stream(inner: &Path, sender: &mpsc::Sender<Result<Batch, Error>>) {
     let mut batch: Vec<Record> = Vec::with_capacity(BATCH);
     let closed = || Error::Invalid("the activation stopped".to_owned());
     let sent = open(inner).and_then(|file| {

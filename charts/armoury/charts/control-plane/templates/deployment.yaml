@@ -61,6 +61,10 @@ spec:
               value: {{ .Values.enumeration.interval | toString | quote }}
             - name: ARMOURY_FEEDS_UPDATE_INTERVAL
               value: {{ .Values.feeds.updateInterval | toString | quote }}
+            {{- with .Values.feeds.bundle.trustedPublicKeys }}
+            - name: ARMOURY_BUNDLE_TRUSTED_PUBLIC_KEYS
+              value: {{ join "\n" . | quote }}
+            {{- end }}
             - name: ARMOURY_ENRICHMENT_UPDATE_INTERVAL
               value: {{ .Values.enrichment.updateInterval | toString | quote }}
             - name: ARMOURY_OSV_MODE

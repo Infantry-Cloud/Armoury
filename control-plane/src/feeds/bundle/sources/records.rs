@@ -2,7 +2,7 @@
 //! or the fleet (the scope's records as a zip of `<id>.json`) or as the full mirror's `all.zip`.
 
 use std::{
-    collections::{BTreeMap, BTreeSet, HashSet},
+    collections::{BTreeMap, BTreeSet},
     io::{Cursor, Write},
     time::Duration,
 };
@@ -58,7 +58,7 @@ pub(in crate::feeds::bundle) async fn cve_list(
             downloaded => downloaded.map_err(fail)?.0,
         };
         let bytes = blocking(move || {
-            cve::records(Cursor::new(&bytes), |_| Ok(()))?;
+            cve::read_delta(Cursor::new(&bytes))?;
             Ok(bytes)
         })
         .await
@@ -114,21 +114,9 @@ async fn cve_baseline(
     };
     let unpack = run_folder(stage.root, ".unpack-").map_err(|reason| failed(name, reason))?;
     let (asset, folder) = (staged.clone(), unpack.path().to_path_buf());
-    blocking(move || {
-        let inner = cve::unpack_baseline(&asset, &folder)?;
-        let file = std::fs::File::open(&inner)
-            .map_err(|error| enrichment::Error::Invalid(error.to_string()))?;
-        let entries = cve::records(file, |_| Ok(()))?;
-        if entries < cve::BASELINE_MINIMUM {
-            return Err(enrichment::Error::Invalid(format!(
-                "the baseline has {entries} records, fewer than {}",
-                cve::BASELINE_MINIMUM
-            )));
-        }
-        Ok(())
-    })
-    .await
-    .map_err(fail)?;
+    blocking(move || cve::read_baseline(&asset, &folder))
+        .await
+        .map_err(fail)?;
     drop(unpack);
     let size = std::fs::metadata(&staged)
         .map_err(|error| failed(name, error))?
@@ -257,25 +245,9 @@ async fn osv_full(
     .await
     .map_err(fail)?;
     let archive = staged.clone();
-    let newest = blocking(move || {
-        let file = std::fs::File::open(&archive)
-            .map_err(|error| enrichment::Error::Invalid(error.to_string()))?;
-        let mut seen = HashSet::new();
-        let mut newest = None;
-        osv::records(file, |record| {
-            if !seen.insert(record.id.clone()) {
-                return Err(enrichment::Error::Invalid(format!(
-                    "{} is listed twice",
-                    record.id
-                )));
-            }
-            newest = newest.max(Some(record.modified));
-            Ok(())
-        })?;
-        Ok(newest)
-    })
-    .await
-    .map_err(fail)?;
+    let newest = blocking(move || Ok(osv::read_zip(&archive, |_| true)?.newest))
+        .await
+        .map_err(fail)?;
     let size = std::fs::metadata(&staged)
         .map_err(|error| failed(name, error))?
         .len();

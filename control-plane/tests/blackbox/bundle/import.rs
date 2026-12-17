@@ -1,7 +1,10 @@
 //! Story 4.6 helpers: the bundles of an import (a first one on a CVE List baseline, a newer one), their
 //! broken forms, an air-gapped control plane that trusts the operator key, the import call and its checks.
 
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use jiff::{SignedDuration, Timestamp, Unit, civil::Date};
 use serde_json::{Value, json};
@@ -30,6 +33,9 @@ pub const NOT_NEWER: &str = "This bundle is not newer than the active feeds";
 pub const UNTRUSTED: &str = "signed by a key that this instance does not trust";
 /// The import cap (8 GiB).
 pub const CAP: u64 = 8 << 30;
+/// How long an import's answer may take: it activates a 100,000-record CVE List baseline in the
+/// request, through the test database's port-forward.
+const IMPORT_WAIT: Duration = Duration::from_secs(600);
 /// The freshness entries that a failed import marks stale: the five feeds and the bundle.
 pub const MARKED: [&str; 6] = [
     "vulnerability_db",
@@ -158,13 +164,15 @@ pub fn import(server: &Server, session: &str, bundle: &Path) -> TestResult<Respo
 /// `POST /api/v1/feed-bundles` of `tar` by `session`.
 pub fn import_bytes(server: &Server, session: &str, tar: &[u8]) -> TestResult<Response> {
     let cookie = format!("{COOKIE}={session}");
-    server.send_on_continue("POST", IMPORTS, &headers(&cookie), tar)
+    server.send_on_continue_within("POST", IMPORTS, &headers(&cookie), tar, IMPORT_WAIT)
 }
 
 /// An import by `session` whose head says `length` bytes, of which none is sent yet.
 pub fn import_head(server: &Server, session: &str, length: u64) -> TestResult<std::net::TcpStream> {
     let cookie = format!("{COOKIE}={session}");
-    server.open("POST", IMPORTS, &headers(&cookie), length)
+    let stream = server.open("POST", IMPORTS, &headers(&cookie), length)?;
+    stream.set_read_timeout(Some(IMPORT_WAIT))?;
+    Ok(stream)
 }
 
 /// The `manifest.json` bytes of `bundle`.

@@ -32,6 +32,20 @@ pub fn vulnerability_db(
     feed
 }
 
+/// Air-gapped only: the newest imported bundle by its creation time; none yet, a failed import or
+/// one past the air-gapped limit is stale.
+pub fn bundle(
+    created: Option<Timestamp>,
+    now: Timestamp,
+    failure: Option<&UpdateFailure>,
+) -> models::FreshnessFeed {
+    let stale =
+        failure.is_some() || created.is_none_or(|at| older(at, now, VULNERABILITY_DB_AIR_GAPPED));
+    let mut feed = feed("bundle", created, stale);
+    feed.reason = failure.map(|failure| failure.reason.clone());
+    feed
+}
+
 /// The packages by the oldest connection's last enumeration; none yet is not stale.
 pub fn sbom_index(
     oldest: Option<Timestamp>,
@@ -186,6 +200,26 @@ mod tests {
             Some("the download: it answered HTTP 500 Internal Server Error")
         );
         assert_eq!(refused.feed, "epss");
+    }
+
+    #[test]
+    fn a_bundle_is_stale_before_an_import_after_a_failure_or_7_days() {
+        let now = at("2026-12-07T12:00:00Z");
+        let none = bundle(None, now, None);
+        assert!(none.stale && none.as_of.is_none(), "no import yet");
+        assert!(
+            !bundle(Some(at("2026-11-30T12:00:00Z")), now, None).stale,
+            "exactly 7 days"
+        );
+        assert!(bundle(Some(at("2026-11-30T11:59:59Z")), now, None).stale);
+        let failure = UpdateFailure {
+            at: at("2026-12-07T11:00:00Z"),
+            reason: "the bundle is signed by a key that this instance does not trust".to_owned(),
+        };
+        let failed = bundle(Some(at("2026-12-07T06:00:00Z")), now, Some(&failure));
+        assert!(failed.stale);
+        assert_eq!(failed.reason.as_deref(), Some(failure.reason.as_str()));
+        assert_eq!(failed.feed, "bundle");
     }
 
     #[test]

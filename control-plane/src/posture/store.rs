@@ -39,6 +39,8 @@ pub struct Counts {
     pub no_database: i64,
     pub waiting: i64,
     pub last_checked_us: Option<i64>,
+    /// The newest imported bundle's `created_at` (Story 4.6); None before the first import.
+    pub newest_bundle_us: Option<i64>,
 }
 
 /// The artifacts of one state under one connection.
@@ -160,7 +162,9 @@ async fn counts(connection: &mut PgConnection) -> Result<Counts, Error> {
          count(*) FILTER (WHERE state = 'no_database') AS no_database, \
          count(*) FILTER (WHERE state = 'waiting') AS waiting, \
          floor(extract(epoch FROM max(evaluated_at) FILTER (WHERE state = 'checked')) {MICROS} \
-          AS last_checked_us \
+          AS last_checked_us, \
+         (SELECT floor(extract(epoch FROM max(created_at)) {MICROS} \
+          FROM feeds.bundle_imports) AS newest_bundle_us \
          FROM scope"
     );
     Ok(sqlx::query_as(AssertSqlSafe(statement))

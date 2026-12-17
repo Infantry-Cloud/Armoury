@@ -33,7 +33,7 @@ pub(crate) const DRAIN_WAIT: Duration = Duration::from_secs(2);
 
 /// Reads and drops the unread body of a refused request before the answer goes out.
 /// NOTE: a close with unread bytes resets the connection, and the client loses the answer (DW-52).
-pub(super) async fn refuse(request: Request, answer: Response) -> Response {
+pub(crate) async fn refuse(request: Request, answer: Response) -> Response {
     // A client that waits for `100 Continue` sends no body; reading it would make hyper ask for one.
     if request.headers().contains_key(EXPECT) {
         return answer;

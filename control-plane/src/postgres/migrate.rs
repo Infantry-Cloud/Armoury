@@ -225,6 +225,8 @@ async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Erro
         format!("GRANT USAGE ON SCHEMA feeds, scan TO {app}"),
         format!("GRANT SELECT, INSERT ON feeds.grype_databases TO {app}"),
         format!("GRANT UPDATE (checksum, retrieved_at) ON feeds.grype_databases TO {app}"),
+        // Bundle imports (Story 4.6): a row is never changed.
+        format!("GRANT SELECT, INSERT ON feeds.bundle_imports TO {app}"),
         format!("GRANT SELECT, INSERT, UPDATE, DELETE ON scan.scans, scan.findings TO {app}"),
         format!("GRANT EXECUTE ON FUNCTION scan.backlog() TO {app}"),
         // Re-evaluation (Story 4.2): a resolved finding and a run's selection are never changed.
