@@ -85,9 +85,20 @@ impl Imports {
 
     /// The first bundle: its scope has no CVE List base, so it carries yesterday's baseline.
     pub fn first(&self) -> TestResult<PathBuf> {
-        let mut first = scope(self.operator.sources.today);
-        first["cve_list_base"] = Value::Null;
-        self.create("first", &first, &self.operator.keys)
+        self.create("first", &self.baseline_scope(), &self.operator.keys)
+    }
+
+    /// Publishes only the newer DB: its bundle carries the first bundle's other components.
+    pub fn newer_db_only(&self) -> TestResult<PathBuf> {
+        let sources = &self.operator.sources;
+        sources.grype.publish(DB_SCHEMA, &self.newer_built);
+        self.create("newerdb", &self.baseline_scope(), &self.operator.keys)
+    }
+
+    fn baseline_scope(&self) -> Value {
+        let mut scope = scope(self.operator.sources.today);
+        scope["cve_list_base"] = Value::Null;
+        scope
     }
 
     /// Publishes a newer DB, KEV (with `NEWLY_EXPLOITED`), EPSS and OSV record; their bundle on yesterday.
@@ -244,4 +255,27 @@ pub fn broken(bundle: &Path) -> TestResult<Vec<(&'static str, Vec<u8>)>> {
         ("a cut tar", cut),
         ("no signature", unsigned),
     ])
+}
+
+/// `bundle` with one byte of its signed `manifest.json` changed; the tar itself stays well formed.
+pub fn changed_manifest(bundle: &Path) -> TestResult<Vec<u8>> {
+    let mut tar = std::fs::read(bundle)?;
+    let manifest = entries(&tar)?
+        .into_iter()
+        .find(|entry| entry.path == "manifest.json")
+        .ok_or("the bundle has no manifest.json")?;
+    tar[manifest.data_at] ^= 1;
+    Ok(tar)
+}
+
+/// An import by `session` with the body type `content_type`.
+pub fn import_typed(
+    server: &Server,
+    session: &str,
+    content_type: &str,
+    body: &[u8],
+) -> TestResult<Response> {
+    let cookie = format!("{COOKIE}={session}");
+    let headers = [("Cookie", cookie.as_str()), ("Content-Type", content_type)];
+    server.send_on_continue_within("POST", IMPORTS, &headers, body, IMPORT_WAIT)
 }

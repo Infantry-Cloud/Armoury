@@ -7,6 +7,7 @@ baseline_commit: '31e9eb448c358ccfe1c3a52844bf3b47ada05643'
 route: 'dispatch'
 risk: 'high'
 review_loop_iteration: 0
+code_review: 'passed'
 story_key: '4-6-import-an-offline-bundle-into-an-air-gapped-instance'
 context:
   - '{project-root}/project-context.md'
@@ -122,10 +123,10 @@ context:
 
 | AC | Planned test | Level | Result |
 |----|--------------|-------|--------|
-| 1 verify, all-together activation, admin only | `tests/bundle_import.rs::an_admin_import_activates_every_component_together`; `tests/bundle_import_refusals.rs::{only_an_admin_imports_one_bundle_at_a_time_within_the_cap, the_trusted_keys_come_from_the_chart_value}`; `mise-tasks/check/chart-bundle.test.mjs`; `settings/sources/sources.test.ts`; `httpapi/route_test.rs::every_route_admits_its_role_and_above_and_refuses_every_other_caller`; `feeds/bundle/import/tests.rs::the_key_is_chosen_by_the_signature_hint`; DW-86: `tests/bundle_import.rs::the_same_bundle_imports_again_after_its_grype_folder_is_gone` | database, chart, unit | green: database 9/9 (8 in one filtered run; `posture_bundle` alone after a read timeout under load, DW-174), chart 3/3, web and Rust unit in `mise run check` |
-| 1 rejected whole, stale with reason | `tests/bundle_import_refusals.rs::{a_tampered_partial_unsigned_or_untrusted_bundle_changes_nothing (with a Grype refusal after verification), a_cve_list_delta_on_another_base_is_refused}` | database | green |
+| 1 verify, all-together activation, admin only | `tests/bundle_import.rs::an_admin_import_activates_every_component_together`; `tests/bundle_import_refusals.rs::only_an_admin_imports_one_bundle_at_a_time_within_the_cap` (with the 415 of another body type); `tests/bundle_import_trust.rs::the_trusted_keys_come_from_the_chart_value`; `mise-tasks/check/chart-bundle.test.mjs`; `settings/sources/sources.test.ts`; `httpapi/route_test.rs::every_route_admits_its_role_and_above_and_refuses_every_other_caller`; `feeds/bundle/import/tests.rs::the_key_is_chosen_by_the_signature_hint`; DW-86 and AC 3 after a restart: `tests/bundle_import.rs::after_the_grype_folder_is_gone_the_same_bundle_imports_again_but_an_older_one_does_not` | database, chart, unit | green: database 9/9 (8 in one filtered run; `posture_bundle` alone after a read timeout under load, DW-174), chart 3/3, web and Rust unit in `mise run check` |
+| 1 rejected whole, stale with reason | `tests/bundle_import_refusals.rs::{a_tampered_partial_unsigned_or_untrusted_bundle_changes_nothing (with a Grype refusal after verification and a changed manifest that only cosign refuses), a_cve_list_delta_on_another_base_is_refused}` | database | green |
 | 2 re-evaluation, re-join, ledger digest | `tests/bundle_import.rs::a_newer_bundle_re_evaluates_and_is_in_the_ledger` | database | green |
-| 3 not newer | `tests/bundle_import_refusals.rs::a_bundle_not_newer_than_the_active_feeds_is_refused` (`details.older` names `grype_db`) | database | green |
+| 3 not newer | `tests/bundle_import_refusals.rs::a_bundle_not_newer_than_the_active_feeds_is_refused` (`details.older` names `grype_db`); `feeds/bundle/import/tests.rs::{a_kev_or_epss_document_is_older_only_when_published_before_the_active_one, an_osv_record_never_goes_back, without_a_db_folder_only_the_newest_recorded_db_comes_back}` | database | green |
 | 4 bundle age and Import bundle | `tests/posture_bundle.rs::air_gapped_posture_names_the_bundle_age`; `tests/posture.rs::the_posture_counts_states_gaps_and_sources`; `web/src/lib/posture/posture.test.ts`; `web/src/routes/(app)/import-bundle.test.ts`; `web/e2e/airgap.spec.ts` | database, unit, e2e | green: database and unit; `airgap.spec.ts` runs only in the CI air-gapped tier (not run locally) |
 
 ## Implementation Notes
@@ -147,6 +148,10 @@ context:
 - 2026-12-17 -- Dev deployment (`mise run dev`, then `mise run dev:migrate` for migration 0028; `/readyz` 200): as admin, `POST /api/v1/feed-bundles` answered 400 `bundle_rejected` "this instance trusts no bundle key: add the operator's public key to control-plane.feeds.bundle.trustedPublicKeys" (dev trusts no key); without a session 401; the connected posture had no `bundle` entry and marked the five feeds stale with that reason; `/settings/sources` answered 200. Not run on dev: an import with a trusted key (it needs a chart value change on the dev deployment); the database tests run that path with the real binary and cosign.
 - 2026-12-17 -- Dev e2e: `mise run e2e` failed 9, 8 and 8 of 55 specs in three runs, each at a 5 s render bound or a 30 s sign-in hook, while every request through the Okteto port-forward took 0.3 to 0.8 s and the sign-in page rendered after 16 s with no page error (DW-102, progress added). 28 specs passed each time. Not a pass: the close stage runs `mise run e2e` again, and `airgap.spec.ts` (AC 4) runs only in the CI air-gapped tier.
 - 2026-12-17 -- Linear: INF-55 moved to In Review (confirmed) with its activity note (`BMAD-NOTE ...:in-review:build-szrmvkzy`). Tasks T1-T9 stay `pending` in the manifest: the plan stage's create failed on the workspace's free issue limit, and Reconcile publishes them. Next: `bmad-code-review` in a fresh session (high risk).
+- 2026-12-17 -- Code Review (fresh session, change `snwzymxq`). Unattended: the review diff (`a7b127ee` to `szrmvkzy`, 5,272 lines without the generated files, `operations.json`, `schema.d.ts` and the Linear manifest) ran whole, not in chunks, because the loop schedules one review stage; "Apply every patch" (option 1) for the 9 patches; the 4 deferrals go to DW-158, DW-173, DW-175 and DW-176. The review model answered 429, so the stage ran on `anthropic/claude-opus-5-5` (loop fallback). Findings under "Review Findings".
+- 2026-12-17 -- Code Review test changes: `the_same_bundle_imports_again_after_its_grype_folder_is_gone` is now `after_the_grype_folder_is_gone_the_same_bundle_imports_again_but_an_older_one_does_not` (it adds the AC 3 restart case); `the_trusted_keys_come_from_the_chart_value` moved to `tests/bundle_import_trust.rs` (no change), so that `bundle_import_refusals.rs` stays under 300 lines; the rights test also checks the 415. The Grype rule now also reads the newest recorded version when no folder exists; the spec rule (the folder on disk) still decides when a folder exists.
+- 2026-12-17 -- Code Review verification: filtered `check:test-db` (`bundle_import`, `bundle_import_refusals`, `bundle_import_trust`, `posture_bundle`) 9 of 9 passed in one run (475 s); `cargo test feeds::bundle::import` 8 of 8; `cargo clippy --all-targets` clean. Dev deployment (`mise run dev` restarted for this stage, the Pod rebuilt from this change, `/readyz` 200): as admin, `POST /api/v1/feed-bundles` with `text/plain` and with no type answered 415 `unsupported_media_type`; with `application/octet-stream` 400 `bundle_rejected` "this instance trusts no bundle key ..."; no session 401; the connected posture marked the feeds stale with that reason; `/settings/sources` 200. Not run on dev: a trusted-key import (DW-158).
+- 2026-12-17 -- Code Review gate and verdict: `mise run check` passed every step after the last patch (`check: all steps passed`, `MISE_SHELLCHECK_VERSION=0.12.0` on this host). Linear drift gate (`linear_reconcile.py plan --check`): only `no-baseline` for stories 4.12 and 4.13, nothing for this story; no Linear write (a passed review keeps INF-55 In Review). Verdict `code_review: 'passed'`: no required finding is open; sprint status stays `review`. Next: the TEA test review.
 
 ## Review Triage Log
 
@@ -177,6 +182,38 @@ Layers: Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor. Un
 | 21 | blind | 409 `details` not shown on the Sources page | low | reject | The spec asks for the API reason, which is shown |
 | 22 | blind | Fragile error classification (`ErrorKind::Other`, any Grype exit = 400, `created_at` parsed after commit) | false / low | reject | `created_at` is validated by the manifest rules before activation; the other two are unlikely and need new error types |
 | 23 | auditor | AC-to-test results and the manual dev check are not recorded | low | patch | Recorded below after the final runs |
+
+### Review Findings
+
+Code Review (`bmad-code-review`, fresh session, 2026-12-17; change `snwzymxq` `fix(story-4.6): address review findings`). Range: `a7b127ee` (parent of the plan change) to the implementation change `szrmvkzy` (plan, ATDD, implementation), generated files left out of the reviewed diff. Layers: Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor; no layer failed. 9 `patch` (all applied), 4 `defer`, 12 rejected.
+
+- [x] [Review][Patch] The import's cosign check had no test: dropping `verify_blob` in `verify_into` failed no test (every broken case fails before cosign) [control-plane/src/feeds/bundle/verify.rs:104] — high. Fixed: case "a changed manifest" (the trusted key's hint over changed manifest bytes) in `a_tampered_partial_unsigned_or_untrusted_bundle_changes_nothing`: 400 `bundle_rejected` "does not verify", nothing written, stale with the reason.
+- [x] [Review][Patch] After a Pod restart (no DB folder) any Grype DB counted as newer, so a bundle whose only change is an older DB activated it (AC 3) [control-plane/src/feeds/bundle/import/plan.rs:38] — medium. Fixed: without a folder, the DB is compared with the newest recorded version; the same version still comes back (DW-86). Unit test `without_a_db_folder_only_the_newest_recorded_db_comes_back`; the DW-86 database test, renamed `after_the_grype_folder_is_gone_the_same_bundle_imports_again_but_an_older_one_does_not`, imports a DB-only newer bundle, empties the folder and gets 409 with `details.older == ["grype_db"]`.
+- [x] [Review][Patch] The KEV and EPSS not-newer rule had no test (every refusal test is decided by the Grype DB) [control-plane/src/feeds/bundle/import/plan.rs:92] — medium. Fixed: the rule is `plan::document_change`, with the unit test `a_kev_or_epss_document_is_older_only_when_published_before_the_active_one`.
+- [x] [Review][Patch] The streaming route took any `Content-Type`, so a form from another page of the same site could start an import with an admin's cookie (the JSON routes rely on 415 for this) [control-plane/src/feeds/bundle/import/api.rs:48] — medium. Fixed: 415 `unsupported_media_type` unless `application/octet-stream`, before the lock; `openapi.yaml` lists 415; tested in `only_an_admin_imports_one_bundle_at_a_time_within_the_cap`.
+- [x] [Review][Patch] An upload that stops sending without closing held the one import slot until a restart [control-plane/src/feeds/bundle/import/api.rs:183] — medium. Fixed: each chunk must arrive within 5 minutes, else `Received::Cut`; unit test `an_upload_that_stops_sending_is_cut`.
+- [x] [Review][Patch] "An OSV record never goes back" had no test (`>` to `!=` failed nothing) [control-plane/src/feeds/bundle/import/plan.rs:62] — low. Fixed: `plan::goes_forward` and the unit test `an_osv_record_never_goes_back`.
+- [x] [Review][Patch] A panic in the import task answered 500 without a stale reason [control-plane/src/feeds/bundle/import/api.rs:107] — low. Fixed: it marks every feed stale ("the import stopped unexpectedly").
+- [x] [Review][Patch] `feeds::update::record` returned a `bool` that no caller used [control-plane/src/feeds/update.rs:210] — low. Fixed: back to `()`.
+- [x] [Review][Patch] The OpenAPI 400 text said that every 400 marks the feeds stale; a cut upload does not [api/openapi.yaml:1033] — low. Fixed: only a rejected bundle does.
+- [x] [Review][Defer] A browser loses the 409 or 413 answer to a large upload (`refuse` drains 64 KiB, no `Expect: 100-continue`), and the page does not say that an import can still finish after a lost answer [control-plane/src/feeds/bundle/import/api.rs:66] — deferred: DW-175 (low).
+- [x] [Review][Defer] No test of an over-cap body without `Content-Length`, a cut upload, or a client that disconnects during the import [control-plane/tests/bundle_import_refusals.rs] — deferred: DW-176 (low).
+- [x] [Review][Defer] No trusted-key import, `bundle create` or `verify` ran in the built image (spec manual check, DW-158) [_bmad-output/implementation-artifacts/deferred-work.md DW-158] — deferred: DW-158 progress note; the close stage settles it or moves it with a reason.
+- [x] [Review][Defer] The Build changed the `AGENTS.md` layout without a separate agreement [AGENTS.md] — deferred: DW-173 (agent-context file, Daniel's call).
+
+Rejected:
+- `false`: `Deferred` needs `#[must_use]` — callers pass it by `&mut`, so the attribute would not warn on a forgotten `append_all`.
+- `false`: `PublicKey::hint` falls back to an empty hint — `from_pem` always builds the fingerprint from the DER, so the fallback cannot run.
+- `false`: `model()` can fail after the commit — `Manifest` rules parse `created_at` (`manifest.rs:87`) before activation.
+- `low`: the spec says `status: 'done'` and the owned DW entries are still open — the fix edits the spec; the close stage resolves the owned entries.
+- `low`: a rename failure after the commit answers 500 (Build row 13) — same-filesystem rename into a new folder; the next import of the same bundle repairs it.
+- `low`: an unsigned tar with an entry `trusted.pub/x` or `manifest.json/x` answers 500, not 400 (Build row 17 class) — hostile input still writes nothing.
+- `low`: a local read error in a CVE or OSV producer answers 400 `bundle_rejected` — needs a disk fault; the fix adds a new error mapping.
+- `low`: a 2xx answer without JSON leaves the page blank — no proxy answers 2xx for a POST that it did not forward.
+- `low`: `bundle create` (full OSV mode) keeps a digest per record — the same reader as online `full`, about 32 bytes per record.
+- `low`: `read_delta` keeps the delta records for `bundle create` — a daily delta is small.
+- `low`: a Grype DB with the active version but another archive checksum is `unchanged` — only a bundle signed by a trusted key can carry it; the fix adds a query.
+- `low`: `activate.rs` (403) and `verify.rs` (405) are over 300 lines — `check/lob` warns only; both are under 500.
 
 ## Design Notes
 

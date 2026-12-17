@@ -16,7 +16,7 @@ pub enum ImportFeedBundleResponse {
     Status201_TheBundleIsActive
     (models::FeedBundleImport)
     ,
-    /// The bundle is rejected as a whole (code `bundle_rejected`; the message gives the reason: unsigned, untrusted, corrupt, partial, or a CVE List delta on another base), or the upload stopped early (code `invalid_request`). The active feeds stay and report stale.
+    /// The bundle is rejected as a whole (code `bundle_rejected`; the message gives the reason: unsigned, untrusted, corrupt, partial, or a CVE List delta on another base), or the upload stopped early (code `invalid_request`). The active feeds stay; a rejected bundle also marks them stale with the reason.
     Status400_TheBundleIsRejectedAsAWhole
     (models::Error)
     ,
@@ -30,6 +30,10 @@ pub enum ImportFeedBundleResponse {
     ,
     /// The bundle is larger than 8 GiB (code `payload_too_large`).
     Status413_TheBundleIsLargerThan
+    (models::Error)
+    ,
+    /// The body is not `application/octet-stream` (code `unsupported_media_type`).
+    Status415_TheBodyIsNot
     (models::Error)
 }
 

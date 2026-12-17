@@ -2658,7 +2658,7 @@ export interface operations {
                     "application/json": components["schemas"]["FeedBundleImport"];
                 };
             };
-            /** @description The bundle is rejected as a whole (code `bundle_rejected`; the message gives the reason: unsigned, untrusted, corrupt, partial, or a CVE List delta on another base), or the upload stopped early (code `invalid_request`). The active feeds stay and report stale. */
+            /** @description The bundle is rejected as a whole (code `bundle_rejected`; the message gives the reason: unsigned, untrusted, corrupt, partial, or a CVE List delta on another base), or the upload stopped early (code `invalid_request`). The active feeds stay; a rejected bundle also marks them stale with the reason. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2687,6 +2687,15 @@ export interface operations {
             };
             /** @description The bundle is larger than 8 GiB (code `payload_too_large`). */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The body is not `application/octet-stream` (code `unsupported_media_type`). */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };

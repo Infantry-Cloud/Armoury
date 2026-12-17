@@ -1034,7 +1034,8 @@ paths:
           description: >-
             The bundle is rejected as a whole (code `bundle_rejected`; the message gives the reason:
             unsigned, untrusted, corrupt, partial, or a CVE List delta on another base), or the upload
-            stopped early (code `invalid_request`). The active feeds stay and report stale.
+            stopped early (code `invalid_request`). The active feeds stay; a rejected bundle also marks
+            them stale with the reason.
           content:
             application/json:
               schema:
@@ -1056,6 +1057,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '413':
           description: The bundle is larger than 8 GiB (code `payload_too_large`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: The body is not `application/octet-stream` (code `unsupported_media_type`).
           content:
             application/json:
               schema:

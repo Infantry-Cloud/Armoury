@@ -45,9 +45,12 @@ pub(super) async fn changes(
             grype_db.version
         ))
     })?;
-    // NOTE: against the current folder only; the kept previous DB is older, so a bundle of it is too.
-    let grype = order(built, active_built);
     let pool = &feeds.pool;
+    // NOTE: against the current folder; the kept previous DB is older, so a bundle of it is too.
+    let grype = match active_built {
+        Some(_) => order(built, active_built),
+        None => restored(built, newest_recorded(pool).await?),
+    };
     let kev = snapshot(pool, enrichment::Feed::Kev, kev).await?;
     let epss = snapshot(pool, enrichment::Feed::Epss, epss).await?;
     let active_cve = records::cve_version(pool).await.map_err(failed)?;
@@ -59,12 +62,9 @@ pub(super) async fn changes(
     let stored = records::osv_modified(pool).await.map_err(failed)?;
     let file = osv.files.first().map(|file| extracted.join(&file.path));
     let file = file.ok_or_else(|| Refusal::Rejected("osv: it has no file".to_owned()))?;
-    // A record never goes back: only one newer than the stored record is written.
     let zip = blocking(move || {
         osv::read_zip(&file, |record| {
-            stored
-                .get(&record.id)
-                .is_none_or(|modified| record.modified.as_microsecond() > *modified)
+            goes_forward(record.modified.as_microsecond(), stored.get(&record.id))
         })
     })
     .await
@@ -99,20 +99,53 @@ async fn snapshot(
         return Ok(Change::Newer);
     };
     let checksum = component.files.first().map(|file| file.checksum.as_str());
-    if checksum == Some(active.checksum.as_str()) {
-        return Ok(Change::Equal);
-    }
     let published: Timestamp = component.published.parse().map_err(|_| {
         Refusal::Rejected(format!(
             "{}: its published time is not a time",
             component.name
         ))
     })?;
-    // NOTE: as online, another document published at the same time is newer.
-    Ok(match published.as_microsecond() < active.published_us {
+    Ok(document_change(
+        (checksum, published.as_microsecond()),
+        (&active.checksum, active.published_us),
+    ))
+}
+
+/// A KEV or EPSS document `(checksum, published)` against the active one: the same checksum is equal.
+/// NOTE: as online, another document published at the same time is newer.
+pub(super) fn document_change(bundle: (Option<&str>, i64), active: (&str, i64)) -> Change {
+    if bundle.0 == Some(active.0) {
+        return Change::Equal;
+    }
+    match bundle.1 < active.1 {
         true => Change::Older,
         false => Change::Newer,
-    })
+    }
+}
+
+/// A record never goes back: only one newer than the stored record (`modified` in µs) is written.
+pub(super) fn goes_forward(modified: i64, stored: Option<&i64>) -> bool {
+    stored.is_none_or(|stored| modified > *stored)
+}
+
+/// With no DB folder (a Pod restart empties it, DW-86), the newest recorded DB may come back, an
+/// older one may not.
+pub(super) fn restored(built: Timestamp, newest_recorded: Option<Timestamp>) -> Change {
+    match order(built, newest_recorded) {
+        Change::Equal => Change::Newer,
+        change => change,
+    }
+}
+
+/// The `built` time of the newest DB that `feeds.grype_databases` records.
+async fn newest_recorded(pool: &sqlx::PgPool) -> Result<Option<Timestamp>, Refusal> {
+    let newest: Option<String> = sqlx::query_scalar(
+        "SELECT version FROM feeds.grype_databases ORDER BY built DESC, version DESC LIMIT 1",
+    )
+    .fetch_optional(pool)
+    .await
+    .map_err(|error| Refusal::Failed(error.to_string()))?;
+    Ok(newest.as_deref().and_then(built))
 }
 
 /// The CVE List by its final version; a delta must start at the active version.

@@ -201,7 +201,7 @@ async fn a_newer_bundle_re_evaluates_and_is_in_the_ledger(superuser: PgPool) -> 
 }
 
 #[sqlx::test(migrations = false)]
-async fn the_same_bundle_imports_again_after_its_grype_folder_is_gone(
+async fn after_the_grype_folder_is_gone_the_same_bundle_imports_again_but_an_older_one_does_not(
     superuser: PgPool,
 ) -> TestResult {
     let imports = Imports::ready("importagain")?;
@@ -230,5 +230,17 @@ async fn the_same_bundle_imports_again_after_its_grype_folder_is_gone(
     entries.push(json!("feed.bundle.imported"));
     assert_eq!(after["entries"], json!(entries));
     assert_eq!(after["imports"], 2);
+
+    // After a newer DB and a restart, the first bundle's DB is older than the newest recorded one.
+    let newer = imports.newer_db_only()?;
+    assert_imported(&import(&server, &admin, &newer)?, &newer, outcomes)?;
+    std::fs::remove_dir_all(server.feeds.join("grype"))?;
+    std::fs::create_dir(server.feeds.join("grype"))?;
+    let older = import(&server, &admin, &first)?;
+    assert_eq!(older.status, 409, "{}", older.body);
+    assert_eq!(
+        older.json()?["error"]["details"]["older"],
+        json!(["grype_db"])
+    );
     Ok(())
 }

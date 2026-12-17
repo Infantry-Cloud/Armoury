@@ -1,7 +1,7 @@
 //! The import's rules without a database: the key by its hint, the not-newer order and the CVE List base.
 
 use super::{
-    plan::{Change, cve_change, order},
+    plan::{Change, cve_change, document_change, goes_forward, order, restored},
     trust::{CHART_VALUE, SETTING, TrustedKeys, UNTRUSTED},
 };
 use crate::feeds::bundle::manifest::Component;
@@ -44,6 +44,45 @@ fn a_component_is_newer_only_past_the_active_one() {
     assert_eq!(order(1, Some(2)), Change::Older);
 }
 
+#[test]
+fn a_kev_or_epss_document_is_older_only_when_published_before_the_active_one() {
+    let active = ("sha256:a", 100);
+    assert_eq!(
+        document_change((Some("sha256:a"), 50), active),
+        Change::Equal
+    );
+    assert_eq!(
+        document_change((Some("sha256:b"), 50), active),
+        Change::Older
+    );
+    assert_eq!(
+        document_change((Some("sha256:b"), 100), active),
+        Change::Newer
+    );
+    assert_eq!(
+        document_change((Some("sha256:b"), 150), active),
+        Change::Newer
+    );
+}
+
+#[test]
+fn an_osv_record_never_goes_back() {
+    assert!(goes_forward(2, None));
+    assert!(goes_forward(2, Some(&1)));
+    assert!(!goes_forward(2, Some(&2)));
+    assert!(!goes_forward(1, Some(&2)));
+}
+
+#[test]
+fn without_a_db_folder_only_the_newest_recorded_db_comes_back() {
+    let at = |text: &str| text.parse::<jiff::Timestamp>().unwrap();
+    let newest = Some(at("2026-12-16T00:00:00Z"));
+    assert_eq!(restored(at("2026-12-16T00:00:00Z"), newest), Change::Newer);
+    assert_eq!(restored(at("2026-12-17T00:00:00Z"), newest), Change::Newer);
+    assert_eq!(restored(at("2026-12-15T00:00:00Z"), newest), Change::Older);
+    assert_eq!(restored(at("2026-12-15T00:00:00Z"), None), Change::Newer);
+}
+
 fn cve(kind: &str, base: Option<&str>, version: &str) -> Component {
     Component {
         name: "cve_list".to_owned(),
@@ -79,5 +118,19 @@ fn a_cve_list_delta_must_start_at_the_active_version() {
     assert_eq!(
         cve_change(&cve("baseline", None, "2026-12-17"), None),
         Ok(Change::Newer)
+    );
+}
+
+#[tokio::test]
+async fn an_upload_that_stops_sending_is_cut() {
+    let folder =
+        crate::tools::RunFolder::create(&std::env::temp_dir(), "armoury-test-idle-").unwrap();
+    let stalled = futures::stream::pending::<Result<axum::body::Bytes, std::io::Error>>();
+    let body = axum::body::Body::from_stream(stalled);
+    let idle = std::time::Duration::from_millis(50);
+    let received = super::api::receive(body, &folder.path().join("bundle.tar"), idle).await;
+    assert!(
+        matches!(received, Err(super::api::Received::Cut(_))),
+        "{received:?}"
     );
 }

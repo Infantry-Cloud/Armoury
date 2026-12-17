@@ -22,6 +22,7 @@ mod agent_unresolved;
 mod backlog;
 mod bundle_import;
 mod bundle_import_refusals;
+mod bundle_import_trust;
 mod bundle_scope;
 mod bundle_scope_privacy;
 mod clusters;

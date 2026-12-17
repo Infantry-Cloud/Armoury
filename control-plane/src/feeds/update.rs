@@ -206,12 +206,12 @@ pub(super) fn check_status(status: &Status, candidate: &Candidate) -> Result<(),
 
 /// The DB row and `feed.grype_db.activated`, once per version, in the caller's transaction; the
 /// source is the archive URL. A row from before Story 4.1 gets its checksum once; a recorded version
-/// with another checksum is refused. True when it wrote the row.
+/// with another checksum is refused.
 pub(super) async fn record(
     transaction: &mut PgConnection,
     candidate: &Candidate,
     retrieved_at: Timestamp,
-) -> Result<bool, Error> {
+) -> Result<(), Error> {
     let inserted: Option<String> = sqlx::query_scalar(
         "INSERT INTO feeds.grype_databases \
          (version, schema_version, built, source, checksum, retrieved_at, activated_at) \
@@ -262,7 +262,7 @@ pub(super) async fn record(
             )));
         }
     }
-    Ok(written)
+    Ok(())
 }
 
 /// Removes the version folders past the newest `KEEP`; a failed removal is logged and retried next time.

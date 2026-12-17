@@ -1,7 +1,7 @@
 //! `POST /api/v1/feed-bundles` (`importFeedBundle`): a hand-written route that takes over the generated
 //! one after RBAC and caller resolution, so the body streams to a file and is never buffered.
 
-use std::io::Write;
+use std::{io::Write, time::Duration};
 
 use armoury_httpapi::{
     apis::feeds::{Feeds, ImportFeedBundleResponse},
@@ -19,7 +19,10 @@ use axum_extra::extract::CookieJar;
 
 use futures::StreamExt;
 use headers::Host;
-use http::{Method, StatusCode, header::CONTENT_LENGTH};
+use http::{
+    HeaderMap, Method, StatusCode,
+    header::{CONTENT_LENGTH, CONTENT_TYPE},
+};
 use serde_json::json;
 
 use super::{Busy, CAP, Imported, Importer, NOT_NEWER, Outcome, Refusal};
@@ -31,6 +34,8 @@ use crate::{
 pub const PATH: &str = "/api/v1/feed-bundles";
 /// The uploaded tar in the import's run folder.
 pub(super) const UPLOAD: &str = "bundle.tar";
+/// An upload that sends nothing for this long is cut, so a lost client cannot hold the import slot.
+const IDLE: Duration = Duration::from_secs(300);
 
 /// Route layer inside RBAC: answers an admin's import itself; every other request goes on.
 pub async fn take_over(State(importer): State<Importer>, request: Request, next: Next) -> Response {
@@ -58,6 +63,15 @@ impl Importer {
                 "Sign in to continue.",
             );
         };
+        // NOTE: a form of another page cannot send this type without CORS, as JSON routes rely on.
+        if !octet_stream(request.headers()) {
+            let unsupported = envelope(
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                "unsupported_media_type",
+                "Send the bundle as application/octet-stream.",
+            );
+            return refuse(request, unsupported).await;
+        }
         let declared = request
             .headers()
             .get(CONTENT_LENGTH)
@@ -81,7 +95,7 @@ impl Importer {
             }
         };
         let upload = running.folder.path().join(UPLOAD);
-        match receive(request.into_body(), &upload).await {
+        match receive(request.into_body(), &upload, IDLE).await {
             Ok(()) => {}
             Err(Received::TooLarge) => return too_large(),
             Err(Received::Cut(reason)) => {
@@ -106,6 +120,7 @@ impl Importer {
         });
         let Ok(imported) = task.await else {
             tracing::error!("the feed bundle import task stopped");
+            self.mark(Some("the import stopped unexpectedly"));
             return internal_error();
         };
         match imported {
@@ -173,19 +188,40 @@ impl Feeds for Api {
     }
 }
 
-enum Received {
+#[derive(Debug)]
+pub(super) enum Received {
     TooLarge,
     Cut(String),
     Io(std::io::Error),
 }
 
-/// Streams `body` into the file `into`, at most `CAP` bytes.
-async fn receive(body: Body, into: &std::path::Path) -> Result<(), Received> {
+fn octet_stream(headers: &HeaderMap) -> bool {
+    headers
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.split(';').next())
+        .is_some_and(|media| {
+            media
+                .trim()
+                .eq_ignore_ascii_case("application/octet-stream")
+        })
+}
+
+/// Streams `body` into the file `into`, at most `CAP` bytes, each chunk within `idle`.
+pub(super) async fn receive(
+    body: Body,
+    into: &std::path::Path,
+    idle: Duration,
+) -> Result<(), Received> {
     let mut file = std::fs::File::create(into).map_err(Received::Io)?;
     let mut stream = body.into_data_stream();
     let mut size = 0_u64;
     // ponytail: blocking writes of one chunk each on the async worker; chunks are small.
-    while let Some(chunk) = stream.next().await {
+    loop {
+        let next = tokio::time::timeout(idle, stream.next())
+            .await
+            .map_err(|_| Received::Cut(format!("nothing arrived for {idle:?}")))?;
+        let Some(chunk) = next else { break };
         let chunk = chunk.map_err(|error| Received::Cut(error.to_string()))?;
         size += chunk.len() as u64;
         if size > CAP {

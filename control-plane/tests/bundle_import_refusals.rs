@@ -1,7 +1,7 @@
 //! Story 4.6 refusal tests (`test-db` step, served air-gapped binary, a fake Grype, real bundles): a
 //! broken or untrusted bundle and a CVE List delta on another base are rejected as a whole and mark
-//! every feed stale with the reason (AC 1), a bundle that is not newer is refused (AC 3), only an
-//! admin imports, one at a time and within the cap, and the trusted keys come from the chart value.
+//! every feed stale with the reason (AC 1), a bundle that is not newer is refused (AC 3), and only an
+//! admin imports a tar stream, one at a time and within the cap.
 
 use std::io::Write;
 
@@ -14,8 +14,8 @@ use crate::blackbox::{
         KeyPair,
         effects::{assert_marked, assert_no_failure, entry, feed_state, freshness},
         import::{
-            CAP, CHART_VALUE, IMPORTS, Imports, NOT_NEWER, TRUSTED_KEYS, UNTRUSTED,
-            assert_imported, broken, import, import_bytes, import_head, trusting,
+            CAP, IMPORTS, Imports, NOT_NEWER, UNTRUSTED, assert_imported, broken, changed_manifest,
+            import, import_bytes, import_head, import_typed, trusting,
         },
         listed,
     },
@@ -61,6 +61,12 @@ async fn a_tampered_partial_unsigned_or_untrusted_bundle_changes_nothing(
         .map(|(what, tar)| (what, tar, ""))
         .collect();
     cases.push(("another key", std::fs::read(&untrusted)?, UNTRUSTED));
+    // The trusted key's hint over changed manifest bytes: only cosign's check refuses it.
+    cases.push((
+        "a changed manifest",
+        changed_manifest(&newer)?,
+        "does not verify",
+    ));
     for (what, tar, part) in cases {
         let response = import_bytes(&server, &admin, &tar)?;
         assert_eq!(response.status, 400, "{what}: {}", response.body);
@@ -206,11 +212,17 @@ async fn only_an_admin_imports_one_bundle_at_a_time_within_the_cap(
     let admin = store.session_for("admin").await?;
     let mut sql = store.sql().await?;
 
-    for role in ["analyst", "auditor"] {
+    let octet = "application/octet-stream";
+    for (role, content_type, status, code) in [
+        ("analyst", octet, 403, "forbidden"),
+        ("auditor", octet, 403, "forbidden"),
+        // A form that another page can send without CORS is refused before it streams.
+        ("admin", "text/plain", 415, "unsupported_media_type"),
+    ] {
         let session = store.session_for(role).await?;
-        let response = import_bytes(&server, &session, b"not a bundle")?;
-        assert_eq!(response.status, 403, "{role}: {}", response.body);
-        assert_eq!(response.error()?.0, "forbidden", "{role}");
+        let response = import_typed(&server, &session, content_type, b"not a bundle")?;
+        assert_eq!(response.status, status, "{role}: {}", response.body);
+        assert_eq!(response.error()?.0, code, "{role}");
     }
     let anonymous = server.send_on_continue("POST", IMPORTS, &[], b"not a bundle")?;
     anonymous.assert_unauthenticated("no session")?;
@@ -252,42 +264,5 @@ async fn only_an_admin_imports_one_bundle_at_a_time_within_the_cap(
     streaming.write_all(&tar[tar.len() / 2..])?;
     let done = answer(streaming, "the first import")?;
     assert_imported(&done, &first, ["activated"; 5])?;
-    Ok(())
-}
-
-#[sqlx::test(migrations = false)]
-async fn the_trusted_keys_come_from_the_chart_value(superuser: PgPool) -> TestResult {
-    let imports = Imports::ready("importtrust")?;
-    let first = imports.first()?;
-    let mut store = Store::create(&superuser, "importtrust").await?;
-    let grype = FakeGrype::new()?;
-    store.settings.air_gapped = true;
-    store.settings.serve_env.extend(grype.env());
-
-    // No trusted key (the chart default `[]`): every import is rejected, naming the chart value.
-    let server = store.settings.serve()?;
-    let admin = store.session_for("admin").await?;
-    let response = import(&server, &admin, &first)?;
-    assert_eq!(response.status, 400, "{}", response.body);
-    let (code, message) = response.error()?;
-    assert_eq!(code, "bundle_rejected");
-    assert!(message.contains(CHART_VALUE), "{message}");
-    assert_marked(&freshness(&server, &admin)?, CHART_VALUE, "no trusted key")?;
-    drop(server);
-
-    // A value that is not a PEM public key stops the start with the reason.
-    let mut bad = store.settings.clone();
-    bad.serve_env
-        .push((TRUSTED_KEYS, Some("not a public key".to_owned())));
-    let refused = bad
-        .serve()
-        .err()
-        .ok_or("the control plane started with a bad trusted key")?;
-    assert!(refused.to_string().contains(TRUSTED_KEYS), "{refused}");
-
-    // The control: the operator's key from the setting is trusted.
-    store.settings.serve_env.push(imports.trust()?);
-    let server = store.settings.serve()?;
-    assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 5])?;
     Ok(())
 }
