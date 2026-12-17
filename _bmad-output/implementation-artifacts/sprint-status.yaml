@@ -80,7 +80,7 @@ development_status:
   4-5-offline-feed-bundle-format-and-creation: done
   4-11-signed-ledger-checkpoints: done
   4-12-osv-without-package-names-by-default: done
-  4-6-import-an-offline-bundle-into-an-air-gapped-instance: backlog
+  4-6-import-an-offline-bundle-into-an-air-gapped-instance: in-progress
   4-7-honest-feed-staleness-across-home-and-issues: backlog
   4-8-prove-one-hour-re-evaluation-at-the-scale-anchor: backlog
   4-9-end-of-life-data-for-packages: backlog
