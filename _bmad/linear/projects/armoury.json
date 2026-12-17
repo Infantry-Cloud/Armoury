@@ -3410,9 +3410,15 @@
           "kind": "comment",
           "publication": "published",
           "id": "3b219266-11cb-46da-92ca-1d9d8d8af72a"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:4:4.6:in-progress:test-review-wwmuoxnr",
+          "kind": "comment",
+          "publication": "published",
+          "id": "57350525-00d6-4a6b-98b9-1d7ce08b1774"
         }
       ],
-      "publication_note": "2026-12-17 (Story 4.6 Build plan, CHECKPOINT 1): moved to In Progress (confirmed). Task creation failed with the free issue limit (HTTP 400, request a6b39473dd637192); tasks T1-T9 stay pending for Reconcile. 2026-12-17 (Story 4.6 Build): moved to In Review (confirmed) with its activity note; tasks T1-T9 stay pending (free issue limit)."
+      "publication_note": "2026-12-17 (Story 4.6 Build plan, CHECKPOINT 1): moved to In Progress (confirmed). Task creation failed with the free issue limit (HTTP 400, request a6b39473dd637192); tasks T1-T9 stay pending for Reconcile. 2026-12-17 (Story 4.6 Build): moved to In Review (confirmed) with its activity note; tasks T1-T9 stay pending (free issue limit). 2026-12-17 (Story 4.6 TEA test review): moved from In Review to In Progress (confirmed) with its activity note; open test findings TR1-TR6."
     },
     {
       "key": "task:story:4:4.6:t1",
