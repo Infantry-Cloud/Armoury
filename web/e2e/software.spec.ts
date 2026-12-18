@@ -129,6 +129,11 @@ async function stub(checks: number[] = []) {
 	issueCalls = [];
 	const answer = (json: object) => (route: Route) => route.fulfill({ json });
 	await page.unrouteAll({ behavior: 'ignoreErrors' });
+	// NOTE: Light is also the theme before this answer, so no colour transition runs under axe (DW-172).
+	await page.route(
+		'**/api/v1/me/preferences',
+		answer({ theme: 'light', single_key_shortcuts: true })
+	);
 	await page.route('**/api/v1/posture', answer(POSTURE));
 	await page.route('**/api/v1/artifacts?*', (route) =>
 		route.fulfill({
@@ -278,6 +283,7 @@ test('the stubbed Software passes axe', async () => {
 	await stub();
 	await page.goto(`/software?software=${id(1)}`);
 	await expect(page.locator('[data-software-info]')).toBeVisible();
+	await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
 	const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
 	expect(results.violations).toEqual([]);
 });

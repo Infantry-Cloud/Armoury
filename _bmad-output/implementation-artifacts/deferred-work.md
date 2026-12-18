@@ -1668,11 +1668,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-172: The axe check of the Software detail sometimes reads a low contrast on its tabs
 
-- Status: open
+- Status: resolved
 - Owner: `web/e2e/software.spec.ts` (the next change to the Software detail or its e2e spec)
 - Source: Story 4.11, close stage (2026-12-16)
 - Severity: low
 - Detail: in one full `mise run e2e` run against the dev deployment, while `mise run check:codeql` used the workstation, `software.spec.ts:277` ("the stubbed Software passes axe") found `color-contrast` 2.74 on the detail tab links (`Issues 2`, `Packages 3`): foreground `#56615b` on `#131a16`, a dark-theme pair, although the class is `text-text-2`. The next full run on the same patch passed 55/55. Unknown: whether axe read a colour during a transition or a theme that another spec saved for the admin (`theme.spec.ts`, `palette.spec.ts` save Dark). Settle: a trace of a failing run; then wait for the end of the transition, or pin the theme in the spec before the axe check.
+- Resolution: Story 4.7 close (2026-12-18): two full `mise run e2e` runs failed on it again, each on one `software.spec.ts` axe check (tabs 2.74; the Not deployed hint 1.02, `#121814` on `#0f1512`: Light text on the Dark canvas). Cause: the spec did not stub `/api/v1/me/preferences`, so the admin's saved Dark (from `theme.spec.ts`, `palette.spec.ts`, `shell.spec.ts` in parallel workers) switched the page after the first paint, and axe read the 0.16 s colour transitions of `theme.css`. The spec now answers Light, the theme before the answer, and the axe test asserts no `dark` class on `html`; with Dark saved for the admin, the spec passed 21/21 (`--repeat-each=3`) and again with the assertion, and a Dark stub makes that assertion fail.
 
 ## DW-173: `AGENTS.md` layout does not name the OSV modes and the exclusion list
 
