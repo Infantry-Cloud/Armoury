@@ -3619,7 +3619,7 @@
         "story:4:4.6"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "29d3ddce-1403-49bc-b1ad-7736dfe370a9",
@@ -3652,7 +3652,160 @@
         "source_id": "4.7",
         "source_title": "Honest feed staleness across Home and Issues",
         "source_digest": "sha256:55487260fd8b5e4c"
-      }
+      },
+      "publication_note": "2026-12-18 (Story 4.7 Build plan, CHECKPOINT 1, unattended): moved to In Progress (confirmed). Tasks T1-T8 stay pending (free issue limit)."
+    },
+    {
+      "key": "task:story:4:4.7:t1",
+      "kind": "task",
+      "title": "Task T1: per-feed freshness thresholds as Helm settings",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-7-honest-feed-staleness-across-home-and-issues.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:4:4.7",
+      "after": [],
+      "done_when": "Story 4.7 AC 1 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-18 (Story 4.7 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6bb3b1209b74c08); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.7:t2",
+      "kind": "task",
+      "title": "Task T2: posture contract: feed_missing, feed caveat, GET /api/v1/feeds",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-7-honest-feed-staleness-across-home-and-issues.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:4:4.7",
+      "after": [],
+      "done_when": "Story 4.7 AC 1, 2, 3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-18 (Story 4.7 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6bb3b1209b74c08); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.7:t3",
+      "kind": "task",
+      "title": "Task T3: plain stale caveats, bundle rule and feed_missing gaps",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-7-honest-feed-staleness-across-home-and-issues.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:4:4.7",
+      "after": [],
+      "done_when": "Story 4.7 AC 1, 2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-18 (Story 4.7 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6bb3b1209b74c08); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.7:t4",
+      "kind": "task",
+      "title": "Task T4: last success and last failure per feed",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-7-honest-feed-staleness-across-home-and-issues.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:4:4.7",
+      "after": [],
+      "done_when": "Story 4.7 AC 3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-18 (Story 4.7 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6bb3b1209b74c08); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.7:t5",
+      "kind": "task",
+      "title": "Task T5: listFeeds: versions, last success and failure",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-7-honest-feed-staleness-across-home-and-issues.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:4:4.7",
+      "after": [],
+      "done_when": "Story 4.7 AC 3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-18 (Story 4.7 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6bb3b1209b74c08); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.7:t6",
+      "kind": "task",
+      "title": "Task T6: Home summary caveats, scoped claim and feed gap row",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-7-honest-feed-staleness-across-home-and-issues.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:4:4.7",
+      "after": [],
+      "done_when": "Story 4.7 AC 1, 2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-18 (Story 4.7 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6bb3b1209b74c08); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.7:t7",
+      "kind": "task",
+      "title": "Task T7: Settings Sources feed status section",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-7-honest-feed-staleness-across-home-and-issues.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:4:4.7",
+      "after": [],
+      "done_when": "Story 4.7 AC 3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-18 (Story 4.7 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6bb3b1209b74c08); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.7:t8",
+      "kind": "task",
+      "title": "Task T8: tests per the AC-to-test table",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-7-honest-feed-staleness-across-home-and-issues.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:4:4.7",
+      "after": [],
+      "done_when": "Story 4.7 AC 1, 2, 3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-18 (Story 4.7 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6bb3b1209b74c08); pending for Reconcile."
     },
     {
       "key": "story:4:4.8",
