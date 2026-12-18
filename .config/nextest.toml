@@ -23,8 +23,8 @@ fail-fast = false
 [profile.ci-db.junit]
 path = "junit.xml"
 
-# One at a time: each bundle import loads a 100,000-record CVE baseline, which slowed the API p95
-# of the reconnect test past its bound in CI (DW-129, DW-174).
+# One at a time: each bundle import loads a 100,000-record CVE baseline (DW-174), and the API p95
+# bound of the reconnect test (DW-129) is measured with none of them running.
 [test-groups]
 db-load = { max-threads = 1 }
 
