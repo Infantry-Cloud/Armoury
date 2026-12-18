@@ -26,6 +26,32 @@ fn part(state: &str, url: &str, count: i64) -> GapPart {
 
 pub(super) const NOW_US: i64 = 1_796_644_800_000_000;
 
+/// The answer with the default thresholds and a 15 min re-enumeration.
+fn answer_on(facts: &Facts, current: Option<&str>, feeds: &feeds::Feeds) -> models::Posture {
+    answer_with(facts, current, feeds, &freshness::Thresholds::default())
+}
+
+fn answer_with(
+    facts: &Facts,
+    current: Option<&str>,
+    feeds: &feeds::Feeds,
+    thresholds: &freshness::Thresholds,
+) -> models::Posture {
+    answer(
+        facts,
+        current,
+        current.and_then(feeds::built),
+        &Settings {
+            feeds,
+            enrichment: &enrichment(),
+            reenumerate: Duration::from_secs(900),
+            agents: &agents(),
+            thresholds,
+        },
+    )
+    .unwrap()
+}
+
 fn agents() -> agentgw::Config {
     agentgw::Config {
         listen: ([127, 0, 0, 1], 0).into(),
@@ -64,27 +90,20 @@ async fn gaps_name_the_biggest_source_and_follow_the_state_order() {
         estimate_seconds: Some(7_199.6),
         ..Facts::default()
     };
-    let posture = answer(
-        &facts,
-        None,
-        None,
-        &feeds(true),
-        &enrichment(),
-        Duration::from_secs(900),
-        &agents(),
-    )
-    .unwrap();
+    let posture = answer_on(&facts, None, &feeds(true));
     let kinds: Vec<_> = posture
         .gaps
         .iter()
-        .map(|gap| (gap.kind, gap.count))
+        .map(|gap| (gap.kind, gap.count, gap.feed))
         .collect();
+    // Air-gapped before the first import: one `feed_missing` gap names the bundle, after the state gaps.
     assert_eq!(
         kinds,
         [
-            (GapKind::Waiting, 4),
-            (GapKind::Unsupported, 3),
-            (GapKind::Unreachable, 5)
+            (GapKind::Waiting, 4, None),
+            (GapKind::Unsupported, 3, None),
+            (GapKind::FeedMissing, 0, Some(models::FeedName::Bundle)),
+            (GapKind::Unreachable, 5, None)
         ]
     );
     let source = |index: usize| {
@@ -96,24 +115,25 @@ async fn gaps_name_the_biggest_source_and_follow_the_state_order() {
     assert_eq!(source(0), Some(("https://b.example", 3)));
     assert_eq!(source(1), Some(("https://a.example", 2)));
     assert_eq!(posture.gaps[1].media_types.as_ref().map(Vec::len), Some(1));
-    assert!(posture.gaps[2].since.is_some());
+    assert!(posture.gaps[3].since.is_some());
     assert!(posture.checking.active);
     assert_eq!(posture.checking.estimate_seconds, Some(7_200));
-    // No DB: vulnerability data is stale and named; one caveat per gap too. Stories 4.3, 4.4: no KEV,
-    // EPSS, CVE List or OSV snapshot adds one caveat each.
+    // No DB and no snapshot: every feed is stale, and the bundle's gap speaks for them all.
+    assert!(
+        posture
+            .provenance
+            .freshness
+            .iter()
+            .all(|feed| feed.caveat.is_none())
+    );
     assert!(posture.provenance.freshness[0].stale);
     assert_eq!(
         posture.provenance.caveats.len(),
-        8,
-        "{:?}",
+        4,
+        "one per gap: {:?}",
         posture.provenance.caveats
     );
-    assert!(posture.provenance.caveats[3].contains("import a feed bundle"));
-    assert!(posture.provenance.caveats[4].starts_with("No KEV catalogue is present"));
-    assert_eq!(
-        posture.provenance.caveats[5],
-        "No EPSS scores are present, so no issue shows an EPSS value."
-    );
+    assert!(posture.provenance.caveats[2].contains("import a feed bundle"));
 }
 
 pub(super) fn checked(db_version: &str, count: i64) -> Facts {
@@ -149,16 +169,13 @@ pub(super) fn checked(db_version: &str, count: i64) -> Facts {
 pub(super) const DB: &str = "v6.1.10_2026-12-07T06:20:24Z";
 
 pub(super) fn connected(facts: &Facts) -> models::Posture {
-    answer(
-        facts,
-        Some(DB),
-        feeds::built(DB),
-        &feeds(false),
-        &enrichment(),
-        Duration::from_secs(900),
-        &agents(),
-    )
-    .unwrap()
+    answer_on(facts, Some(DB), &feeds(false))
+}
+
+/// Air-gapped with the current DB and a bundle created `bundle_age_us` before now.
+pub(super) fn air_gapped(mut facts: Facts, bundle_age_us: Option<i64>) -> models::Posture {
+    facts.counts.newest_bundle_us = bundle_age_us.map(|age| NOW_US - age);
+    answer_on(&facts, Some(DB), &feeds(true))
 }
 
 #[tokio::test]
@@ -222,35 +239,29 @@ async fn a_waiting_run_keeps_checking_active() {
 }
 
 #[test]
-fn a_failed_update_names_its_reason_and_the_version_that_stays_active() {
+fn a_failed_update_gives_one_plain_caveat_in_freshness_and_caveats() {
     let failure = feeds::UpdateFailure {
         at: "2026-12-07T11:00:00Z".parse().unwrap(),
         reason: "the DB listing: it answered HTTP 503 Service Unavailable".to_owned(),
     };
     let now = time(NOW_US).unwrap();
-    let freshness = [freshness::vulnerability_db(
+    let mut freshness = [freshness::vulnerability_db(
         feeds::built(DB),
         now,
-        false,
+        freshness::DAILY_DEFAULT,
         Some(&failure),
     )];
+    assert!(caveats::mark_stale(&mut freshness, now, false).is_empty());
     let coverage = models::Coverage::new(0, 0, 0, 0, 0, 0, 0);
-    let caveats = |current| {
-        let database = caveats::Database {
-            current,
-            missing: "no vulnerability database yet — the download has not finished",
-            failure: Some(&failure),
-        };
-        caveats::caveats(&coverage, &[], &freshness, &[], &database, &[])
-    };
+    let caveats = caveats::caveats(&coverage, &[], &freshness, &[], "");
+    let sentence = "The last update of the vulnerability data (Grype DB) failed, so new issues may be missing.";
+    assert_eq!(caveats, [sentence]);
+    assert_eq!(freshness[0].caveat.as_deref(), Some(sentence));
     assert_eq!(
-        caveats(Some(DB)),
-        [format!(
-            "The vulnerability database update failed at 2026-12-07T11:00:00Z: the DB listing: it \
-             answered HTTP 503 Service Unavailable; {DB} stays active."
-        )]
+        freshness[0].reason.as_deref(),
+        Some(failure.reason.as_str()),
+        "the reason stays apart"
     );
-    assert!(caveats(None)[0].ends_with("; no vulnerability database is active yet."));
 }
 
 #[tokio::test]
@@ -280,6 +291,36 @@ async fn with_a_current_db_no_database_scans_are_waiting() {
         .map(|gap| (gap.kind, gap.count, gap.source.as_ref().map(|s| s.count)))
         .collect();
     assert_eq!(gaps, [(GapKind::Waiting, 3, Some(3))]);
+}
+
+#[tokio::test]
+async fn no_db_with_software_waiting_adds_no_feed_missing_gap() {
+    let mut facts = checked(DB, 0);
+    facts.counts.in_scope = 1;
+    facts.counts.no_database = 1;
+    facts.gaps = vec![part("no_database", "https://a.example", 1)];
+    let posture = answer_on(&facts, None, &feeds(false));
+    let kinds: Vec<_> = posture.gaps.iter().map(|gap| gap.kind).collect();
+    assert_eq!(
+        kinds,
+        [GapKind::NoDatabase],
+        "no_database already names the missing DB"
+    );
+    let empty = answer_on(&checked(DB, 0), None, &feeds(false));
+    let missing: Vec<_> = empty.gaps.iter().map(|gap| (gap.kind, gap.feed)).collect();
+    assert_eq!(
+        missing,
+        [(
+            GapKind::FeedMissing,
+            Some(models::FeedName::VulnerabilityDb)
+        )]
+    );
+    assert_eq!(
+        empty.provenance.caveats,
+        [
+            "No vulnerability database is present: no vulnerability database yet — the download has not finished."
+        ]
+    );
 }
 
 fn cluster(name: &str, state: &str, quiet_s: Option<i64>) -> agentgw::Cluster {
@@ -366,4 +407,25 @@ async fn runtime_coverage_counts_enrolled_clusters_and_gaps_follow_unreachable()
 async fn before_any_report_the_answer_has_no_runtime() {
     let posture = connected(&checked(DB, 2));
     assert!(posture.provenance.coverage.runtime.is_none());
+}
+
+#[tokio::test]
+async fn each_feed_follows_its_own_threshold() {
+    let mut facts = checked(DB, 2);
+    for snapshot in &mut facts.snapshots {
+        snapshot.retrieved_us = NOW_US - 2 * 3_600_000_000;
+    }
+    let thresholds = freshness::Thresholds {
+        kev: Duration::from_secs(3_600),
+        ..freshness::Thresholds::default()
+    };
+    let posture = answer_with(&facts, Some(DB), &feeds(false), &thresholds);
+    let stale: Vec<_> = (posture.provenance.freshness.iter())
+        .filter(|feed| feed.stale)
+        .map(|feed| feed.feed.as_str())
+        .collect();
+    assert_eq!(stale, ["kev"], "the other feeds keep the 48 h default");
+    let kev = "The exploited list (KEV) is 2 h old, so Actively exploited may be out of date.";
+    assert_eq!(posture.provenance.freshness[2].caveat.as_deref(), Some(kev));
+    assert_eq!(posture.provenance.caveats, [kev]);
 }

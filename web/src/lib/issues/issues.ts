@@ -4,7 +4,7 @@ import type { components, paths } from '$lib/api/schema';
 import { apiError } from '$lib/envelope';
 import { number } from '$lib/messages/home';
 import { GROUP_WORDS, issues, type SeverityGroup } from '$lib/messages/issues';
-import type { Posture } from '$lib/posture/posture';
+import { staleCaveats, type Posture } from '$lib/posture/posture';
 
 type Schemas = components['schemas'];
 export type FindingGroup = Schemas['FindingGroup'];
@@ -70,9 +70,19 @@ export const trendDays = (trend: TrendPoint[]): number =>
 		? 0
 		: Math.round((Date.parse(trend[trend.length - 1].at) - Date.parse(trend[0].at)) / 86_400_000);
 
+/** Nothing needs attention: "today" only when every feed is loaded and fresh, else scoped to the data we have (Story 4.7). */
+export function nothingNeedsYou(posture: Posture): string {
+	// A `no_database` gap stands in for the DB's `feed_missing` gap, so it scopes the claim too.
+	const missing = posture.gaps.some(
+		(gap) => gap.kind === 'feed_missing' || gap.kind === 'no_database'
+	);
+	const scoped = missing || staleCaveats(posture).length > 0;
+	return scoped ? issues.nothingNeedsYouInData : issues.nothingNeedsYou;
+}
+
 /** The summary line once something is checked; before that, the Story 2.9 line stands. */
 export function issuesLine(posture: Posture, counts: FindingCounts): string | undefined {
 	if (posture.provenance.coverage.scanned === 0) return undefined;
-	if (counts.needs_attention === 0) return issues.nothingNeedsYou;
+	if (counts.needs_attention === 0) return nothingNeedsYou(posture);
 	return issues.summary(counts.needs_attention, counts.statuses.untriaged);
 }

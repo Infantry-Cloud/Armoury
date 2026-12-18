@@ -1,5 +1,6 @@
 //! Story 4.1 feeds settings (no database): a zero DB update interval refuses the start; Story 4.3:
-//! so does a zero enrichment interval; Story 4.12: an OSV exclusion entry that is no purl prefix.
+//! so does a zero enrichment interval; Story 4.12: an OSV exclusion entry that is no purl prefix;
+//! Story 4.7: a zero or unitless stale threshold.
 
 use std::time::Duration;
 
@@ -18,6 +19,9 @@ fn a_bad_setting_refuses_to_start() -> TestResult {
         ("ARMOURY_OSV_EXCLUDE", r#"["pkg:/x"]"#),
         ("ARMOURY_OSV_EXCLUDE", r#"["pkg:npm"]"#),
         ("ARMOURY_OSV_EXCLUDE", "pkg:npm/@acme/"),
+        // Story 4.7: like the other interval settings.
+        ("ARMOURY_STALE_AFTER_KEV", "0h"),
+        ("ARMOURY_BUNDLE_STALE_AFTER", "7"),
     ] {
         let mut settings = Settings::without_database(&object_store.endpoint())?;
         settings.serve_env.push((variable, Some(value.to_owned())));

@@ -187,6 +187,8 @@ test('the posture names the bundle and Settings → Sources offers the import to
 		const feeds: string[] = posture.provenance.freshness.map((entry) => entry.feed);
 		expect(feeds, JSON.stringify(posture.provenance.freshness)).toContain('bundle');
 		await session.page.goto('/settings/sources');
+		// Story 4.7: the feed status lists the bundle with the five feeds.
+		await expect(session.page.locator('[data-feed-status] [data-feed]')).toHaveCount(6);
 		await expect(session.page.locator('input[type="file"]')).toHaveCount(1);
 		await expect(session.page.getByRole('button', { name: 'Import', exact: true })).toBeVisible();
 		// A file that is not a bundle is refused, and the page shows the API's reason.

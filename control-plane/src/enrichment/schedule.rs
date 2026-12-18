@@ -130,7 +130,7 @@ impl Enrichment {
                     let wait = backoff(failures).min(interval);
                     tracing::warn!(feed = name, %error, retry_in = ?wait, "updating the enrichment snapshot failed; the current one stays");
                     self.set_check(feed, |check| {
-                        check.failure = Some(UpdateFailure {
+                        check.fail(UpdateFailure {
                             at: Timestamp::now(),
                             reason: error.to_string(),
                         });

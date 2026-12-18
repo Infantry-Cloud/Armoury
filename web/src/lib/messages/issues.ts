@@ -56,6 +56,8 @@ export const issues = {
 	summary: (attention: number, notReviewed: number): string =>
 		`${plural(attention, 'needs', 'need')} attention today. ${number(notReviewed)} not reviewed yet.`,
 	nothingNeedsYou: 'Nothing needs you today.',
+	/** Story 4.7: with any stale feed, the claim is scoped to the data we have. */
+	nothingNeedsYouInData: 'Nothing needs you in the data we have.',
 	scope: (checked: number, waiting: number): string =>
 		waiting === 0
 			? `That covers the ${pieces(checked)} we’ve checked.`

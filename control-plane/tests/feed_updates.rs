@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use crate::blackbox::{
     Server, TestResult, becomes_true,
+    bundle::import::time,
     database::Store,
     findings::get,
     posture::{artifact, connection},
@@ -15,11 +16,15 @@ use crate::blackbox::{
 use serde_json::{Value, json};
 use sqlx::{PgPool, query, query_as, query_scalar};
 
+use crate::feed_sources::connected_feed;
+
 /// Short enough that each step of a test sees the next update within seconds.
 const INTERVAL: &str = "1s";
 const WITHIN: Duration = Duration::from_secs(60);
 const V2: (&str, &str) = ("v6.1.10", "2026-12-06T06:20:24Z");
 const V3: (&str, &str) = ("v6.1.11", "2026-12-07T06:20:24Z");
+const DB_FAILED: &str =
+    "The last update of the vulnerability data (Grype DB) failed, so new issues may be missing.";
 
 fn version((schema, built): (&str, &str)) -> String {
     format!("{schema}_{built}")
@@ -186,11 +191,10 @@ async fn a_db_that_fails_validation_is_never_activated(superuser: PgPool) -> Tes
     );
     let (feed, caveats) = vulnerability_db(&server, &auditor)?;
     assert_eq!(feed["stale"], json!(true), "{feed}");
-    let failed = caveats
-        .iter()
-        .find(|caveat| caveat.starts_with("The vulnerability database update failed at "));
+    // Story 4.7: one plain caveat, the same in the entry and the list; the reason stays in the entry.
+    assert_eq!(feed["caveat"], json!(DB_FAILED), "{feed}");
     assert!(
-        failed.is_some_and(|caveat| caveat.ends_with(&format!("; {DB_VERSION} stays active."))),
+        caveats.iter().any(|caveat| caveat == DB_FAILED),
         "{caveats:?}"
     );
     let software = "00000000-0000-7000-8000-00000000000a";
@@ -208,6 +212,12 @@ async fn a_db_that_fails_validation_is_never_activated(superuser: PgPool) -> Tes
     assert_eq!(feed["stale"], json!(true), "{feed}");
     let reason = feed["reason"].as_str().unwrap_or_default();
     assert!(reason.contains("checksum"), "{feed}");
+    // Story 4.7: Settings → Sources names the DB's last failure and its reason.
+    let status = connected_feed(&server, &auditor, "vulnerability_db")?;
+    let reason = status["last_failure"]["reason"]
+        .as_str()
+        .unwrap_or_default();
+    assert!(reason.contains("checksum"), "{status}");
 
     // Grype fails the import, then reports another DB than the listed one.
     grype.listing.tamper(false);
@@ -239,14 +249,22 @@ async fn a_db_that_fails_validation_is_never_activated(superuser: PgPool) -> Tes
         recorded(&store).await?,
         [DB_VERSION.to_owned(), version(V2)]
     );
+    // The last failure stays after the newer success.
+    let status = connected_feed(&server, &auditor, "vulnerability_db")?;
+    let reason = status["last_failure"]["reason"]
+        .as_str()
+        .unwrap_or_default();
+    assert!(reason.contains("not the listed"), "{status}");
+    let succeeded = time(&status["last_success"])?;
+    assert!(succeeded > time(&status["last_failure"]["at"])?, "{status}");
 
     // A listing outage keeps the activated DB.
     grype.fail_update()?;
     assert!(reason_becomes(&server, &auditor, Some("503"))?);
-    let (_, caveats) = vulnerability_db(&server, &auditor)?;
-    let stays = format!("; {} stays active.", version(V2));
+    let (feed, caveats) = vulnerability_db(&server, &auditor)?;
+    assert_eq!(feed["as_of"], json!(V2.1), "the activated DB stays: {feed}");
     assert!(
-        caveats.iter().any(|caveat| caveat.ends_with(&stays)),
+        caveats.iter().any(|caveat| caveat == DB_FAILED),
         "{caveats:?}"
     );
 

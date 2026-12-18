@@ -87,6 +87,19 @@ enrichment:
     # is not `pkg:<type>/...` refuses the start.
     exclude: []
 
+# When a feed reads stale on Home, in the posture caveats and in Settings → Sources (Story 4.7).
+# Each is a time like `48h`; zero, no unit or an unreadable value refuses the start.
+freshness:
+  # Connected: each daily feed is stale this long after its last update (the Grype DB after its build).
+  staleAfter:
+    vulnerabilityDb: 48h
+    kev: 48h
+    epss: 48h
+    cveList: 48h
+    osv: 48h
+  # Air-gapped: the active bundle, and every feed it brought, is stale this long after its creation.
+  bundleStaleAfter: 168h
+
 # Signed ledger checkpoints (Story 4.11).
 evidence:
   # How often the head of the evidence ledger is signed and kept outside the database (`30m`,

@@ -106,6 +106,7 @@ pub(super) fn api(address_attempts: usize) -> Api {
             crate::enrichment::Enrichment::new(pool.clone()),
             minutes,
             agents.clone(),
+            crate::posture::freshness::Thresholds::default(),
         ),
         issues: crate::posture::Issues::new(pool.clone()),
         software: crate::inventory::Software::new(
@@ -114,6 +115,7 @@ pub(super) fn api(address_attempts: usize) -> Api {
             feeds,
             minutes,
             &agents,
+            &crate::posture::freshness::Thresholds::default(),
         ),
         agents: crate::agentgw::Gateway::new(
             pool.clone(),

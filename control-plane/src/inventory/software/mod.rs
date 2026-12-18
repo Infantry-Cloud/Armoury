@@ -20,7 +20,7 @@ use uuid::Uuid;
 use super::Error;
 use crate::{
     agentgw, feeds,
-    posture::{optional_time, time, trend},
+    posture::{freshness, optional_time, time, trend},
 };
 pub use check::Requester;
 use row::{item, jobs_of};
@@ -37,6 +37,8 @@ pub struct Software {
     reenumerate: Duration,
     /// A cluster's copies read "as of" its last heartbeat from this age (`agentPort.staleAfter`).
     stale_after: Duration,
+    /// The vulnerability data is stale after this (posture's threshold, Story 4.7).
+    db_stale_after: Duration,
 }
 
 /// A read that the caller can refuse: a cursor this list did not give, or an artifact outside scope.
@@ -53,13 +55,16 @@ impl Software {
         feeds: feeds::Feeds,
         reenumerate: Duration,
         agents: &agentgw::Config,
+        thresholds: &freshness::Thresholds,
     ) -> Self {
+        let db_stale_after = thresholds.limit("vulnerability_db", feeds.air_gapped());
         Self {
             pool,
             queue,
             feeds,
             reenumerate,
             stale_after: agents.stale_after,
+            db_stale_after,
         }
     }
 
@@ -148,7 +153,7 @@ impl Software {
         let open: Vec<&Job> = jobs.iter().collect();
         let facts = detail::Facts {
             current_db: current.as_ref().map(|db| db.version.as_str()),
-            air_gapped: self.feeds.air_gapped(),
+            db_stale_after: self.db_stale_after,
             db_failure: self.feeds.failure(),
             reenumerate: self.reenumerate,
             reported,

@@ -84,6 +84,20 @@ export const home = {
 		`${cluster} has not reported for ${quiet}. Its ${plural(copies, 'running copy shows', 'running copies show')} what we knew then. Anything started or stopped since then is unknown, not absent.`,
 	gapNotReportedYet: (cluster: string): string => `${cluster}’s agent has not reported yet.`,
 	runningNotMatched: 'Running, not matched',
+	/** Story 4.7: a feed that was never loaded is a gap row, not an empty column. */
+	notHereYetHeading: 'Not here yet',
+	gapFeedMissing: {
+		vulnerability_db:
+			'Vulnerability data (Grype DB) is not here yet, so no software can be checked against it.',
+		kev: 'The exploited list (KEV) is not here yet, so no issue can be marked Actively exploited.',
+		epss: 'The exploit prediction (EPSS) is not here yet, so no issue shows an EPSS score.',
+		cve_list:
+			'The CVE records (CVE List) are not here yet, so no issue shows its CNA description or CVSS score.',
+		osv: 'The open source advisories (OSV) are not here yet, so no issue shows its OSV advisory.',
+		bundle:
+			'No offline update (feed bundle) has been imported yet, so there is no vulnerability data to check software against.'
+	},
+	gapFeedMissingAny: 'A feed is not here yet, so some issue details are missing.',
 	gapUnmatched: (count: number): string =>
 		`${plural(count, 'running fingerprint', 'running fingerprints')} we can’t match to any connected source.`,
 	seeInSoftware: 'See them in Software',

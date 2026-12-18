@@ -32,7 +32,10 @@ impl Feeds {
             let wait = match self.update(&source).await {
                 Ok(outcome) => {
                     failures = 0;
-                    self.set_failure(None);
+                    self.set_check(|check| {
+                        check.succeeded_at = Some(jiff::Timestamp::now());
+                        check.failure = None;
+                    });
                     match outcome {
                         Outcome::Activated { version, checksum } => {
                             tracing::info!(version, checksum, "Grype DB activated");
@@ -49,10 +52,12 @@ impl Feeds {
                     let wait = backoff(failures).min(interval);
                     let current = self.current().ok().flatten().map(|db| db.version);
                     tracing::warn!(%error, retry_in = ?wait, current, "updating the Grype DB failed");
-                    self.set_failure(Some(UpdateFailure {
-                        at: jiff::Timestamp::now(),
-                        reason: error.to_string(),
-                    }));
+                    self.set_check(|check| {
+                        check.fail(UpdateFailure {
+                            at: jiff::Timestamp::now(),
+                            reason: error.to_string(),
+                        });
+                    });
                     wait
                 }
             };

@@ -26,7 +26,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use sqlx::PgPool;
 
-use crate::feeds::UpdateFailure;
+pub use crate::feeds::Check;
 
 pub const KEV_URL: &str =
     "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json";
@@ -126,15 +126,6 @@ pub struct Source {
     pub osv: OsvSettings,
     /// Where the large downloads are written (`/tmp`, chart `scratchSizeLimit`).
     pub scratch: PathBuf,
-}
-
-/// This process's last check of one source; the first check after a start derives it again.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Check {
-    /// The last check after which the source's current document was active.
-    pub succeeded_at: Option<Timestamp>,
-    /// The last check failed: when and why; None after a success.
-    pub failure: Option<UpdateFailure>,
 }
 
 /// What fleet-scoped OSV checks remember in this process.

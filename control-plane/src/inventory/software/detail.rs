@@ -22,7 +22,8 @@ use crate::{
 /// What the answer needs besides the rows: the current DB and the freshness settings.
 pub struct Facts<'a> {
     pub current_db: Option<&'a str>,
-    pub air_gapped: bool,
+    /// The vulnerability data's stale threshold.
+    pub db_stale_after: Duration,
     /// The last DB update failed: the vulnerability data is stale, with its reason.
     pub db_failure: Option<feeds::UpdateFailure>,
     pub reenumerate: Duration,
@@ -50,7 +51,7 @@ pub fn answer(
         freshness::vulnerability_db(
             facts.current_db.and_then(feeds::built),
             now,
-            facts.air_gapped,
+            facts.db_stale_after,
             facts.db_failure.as_ref(),
         ),
         freshness::sbom_index(at(found.last_success_us)?, now, facts.reenumerate),

@@ -11,8 +11,11 @@ import {
 	gapSentence,
 	percent,
 	pollInterval,
+	staleCaveats,
 	summaryLine,
-	type Posture
+	withCaveats,
+	type Posture,
+	type PostureGap
 } from './posture';
 
 const AS_OF = '2026-12-07T12:00:00Z';
@@ -295,5 +298,56 @@ describe('runtime coverage (Story 3.6)', () => {
 			'Running, not matched'
 		]);
 		expect([quiet, unmatched].map(gapLink)).toEqual(['connections', 'connections']);
+	});
+});
+
+describe('Story 4.7: stale feeds and never-loaded ones', () => {
+	test('each stale caveat follows the line unchanged, in the strip order', () => {
+		const answer = posture();
+		answer.provenance.freshness = [
+			{ feed: 'vulnerability_db', as_of: AS_OF, stale: false },
+			{ feed: 'kev', as_of: AS_OF, stale: true, caveat: 'KEV is old.' },
+			{ feed: 'epss', stale: true },
+			{ feed: 'osv', as_of: AS_OF, stale: true, caveat: 'OSV failed.' }
+		];
+		expect(staleCaveats(answer)).toEqual(['KEV is old.', 'OSV failed.']);
+		expect(withCaveats('All 3 pieces of software checked.', answer)).toBe(
+			'All 3 pieces of software checked. KEV is old. OSV failed.'
+		);
+		expect(withCaveats('No software found yet.', posture())).toBe('No software found yet.');
+	});
+
+	test.each([
+		[
+			'vulnerability_db',
+			'Vulnerability data (Grype DB) is not here yet, so no software can be checked against it.'
+		],
+		[
+			'kev',
+			'The exploited list (KEV) is not here yet, so no issue can be marked Actively exploited.'
+		],
+		['epss', 'The exploit prediction (EPSS) is not here yet, so no issue shows an EPSS score.'],
+		[
+			'osv',
+			'The open source advisories (OSV) are not here yet, so no issue shows its OSV advisory.'
+		],
+		[
+			'bundle',
+			'No offline update (feed bundle) has been imported yet, so there is no vulnerability data to check software against.'
+		]
+	] as const)(
+		'a never-loaded %s is a gap row named in words, linked to Sources',
+		(feed, sentence) => {
+			const gap = { kind: 'feed_missing', count: 0, feed } as const;
+			expect(gapSentence(gap, AS_OF)).toBe(sentence);
+			expect(gapHeading(gap)).toBe('Not here yet');
+			expect(gapLink(gap)).toBe('sources');
+		}
+	);
+	test('a feed name newer than the catalogue reads as the generic sentence', () => {
+		const gap = { kind: 'feed_missing', count: 0, feed: 'nvd' } as unknown as PostureGap;
+		expect(gapSentence(gap, AS_OF)).toBe(
+			'A feed is not here yet, so some issue details are missing.'
+		);
 	});
 });

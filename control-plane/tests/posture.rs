@@ -34,6 +34,11 @@ fn gap(kind: &str, count: u64, url: &str, in_source: u64) -> Value {
                         "connection_id": if url.contains("-a.") { A } else { B } } })
 }
 
+/// Air-gapped before the first import: the one never-loaded feed named.
+fn bundle_missing() -> Value {
+    json!({ "kind": "feed_missing", "count": 0, "feed": "bundle" })
+}
+
 /// The gaps without the unreachable `since`, which the caller checks by age.
 fn gaps_and_since(answer: &Value) -> (Value, Value) {
     let mut gaps = answer["gaps"].clone();
@@ -115,7 +120,8 @@ async fn the_posture_counts_states_gaps_and_sources(superuser: PgPool) -> TestRe
     // snapshot either (Stories 4.3, 4.4) and no imported bundle (Story 4.6).
     let empty = posture(&server, &auditor)?;
     assert_eq!(empty["connections"], 0);
-    assert_eq!(empty["gaps"], json!([]));
+    // Story 4.7: before the first import one `feed_missing` gap names the bundle, for every feed.
+    assert_eq!(empty["gaps"], json!([bundle_missing()]));
     assert_eq!(empty["checking"], json!({ "active": false }));
     assert_eq!(empty["provenance"]["coverage"]["in_scope"], 0);
     assert_eq!(
@@ -194,7 +200,7 @@ async fn the_posture_counts_states_gaps_and_sources(superuser: PgPool) -> TestRe
         "{caveats}"
     );
     assert!(
-        caveats.contains("No vulnerability database is present"),
+        caveats.contains("No feed bundle has been imported"),
         "{caveats}"
     );
 
@@ -221,6 +227,7 @@ async fn the_posture_counts_states_gaps_and_sources(superuser: PgPool) -> TestRe
             gap("waiting", 7, "https://registry-b.example", 4),
             gap("failed", 2, "https://registry-a.example", 2),
             unsupported,
+            bundle_missing(),
             gap("unreachable", 4, "https://registry-b.example", 4),
         ])
     );
@@ -278,8 +285,8 @@ async fn the_posture_counts_states_gaps_and_sources(superuser: PgPool) -> TestRe
         .ok_or("no caveats")?;
     assert_eq!(
         caveats.len(),
-        9,
-        "one per gap, the stale packages, and no KEV, EPSS, CVE List or OSV snapshot: {caveats:?}"
+        6,
+        "one per gap (the bundle's for the missing feeds) and the stale packages: {caveats:?}"
     );
     Ok(())
 }

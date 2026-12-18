@@ -347,6 +347,7 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
 
 
 
+
 /// How the agent's last heartbeat reached the agent port: `grpc` (the gRPC report stream) or `long_poll` (the HTTPS long-poll fallback, where HTTP/2 cannot pass).
 /// Enumeration of values.
 /// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
@@ -6755,6 +6756,609 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FeedBundleIm
 
 
 
+/// The last failed update or import since the start, kept after a later success.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct FeedFailure {
+    #[serde(rename = "at")]
+    pub at: jiff::Timestamp,
+
+    #[serde(rename = "reason")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub reason: String,
+
+}
+
+
+
+impl FeedFailure {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(at: jiff::Timestamp, reason: String, ) -> FeedFailure {
+        FeedFailure {
+ at,
+ reason,
+        }
+    }
+}
+
+/// Converts the FeedFailure value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for FeedFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping at in query parameter serialization
+
+
+            Some("reason".to_string()),
+            Some(self.reason.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a FeedFailure value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for FeedFailure {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub at: Vec<jiff::Timestamp>,
+            pub reason: Vec<String>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing FeedFailure".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "at" => intermediate_rep.at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "reason" => intermediate_rep.reason.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing FeedFailure".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(FeedFailure {
+            at: intermediate_rep.at.into_iter().next().ok_or_else(|| "at missing in FeedFailure".to_string())?,
+            reason: intermediate_rep.reason.into_iter().next().ok_or_else(|| "reason missing in FeedFailure".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<FeedFailure> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<FeedFailure>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<FeedFailure>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for FeedFailure - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FeedFailure> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <FeedFailure as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into FeedFailure - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// Each feed's status for Settings → Sources, in the strip's order; `bundle` only when air-gapped. Last success and last failure are this process's: a restart forgets them.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct FeedList {
+    /// The server time of this answer.
+    #[serde(rename = "as_of")]
+    pub as_of: jiff::Timestamp,
+
+    #[serde(rename = "air_gapped")]
+    pub air_gapped: bool,
+
+    #[serde(rename = "feeds")]
+          #[validate(nested)]
+    pub feeds: Vec<models::FeedStatus>,
+
+}
+
+
+
+impl FeedList {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(as_of: jiff::Timestamp, air_gapped: bool, feeds: Vec<models::FeedStatus>, ) -> FeedList {
+        FeedList {
+ as_of,
+ air_gapped,
+ feeds,
+        }
+    }
+}
+
+/// Converts the FeedList value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for FeedList {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping as_of in query parameter serialization
+
+
+            Some("air_gapped".to_string()),
+            Some(self.air_gapped.to_string()),
+
+            // Skipping feeds in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a FeedList value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for FeedList {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub as_of: Vec<jiff::Timestamp>,
+            pub air_gapped: Vec<bool>,
+            pub feeds: Vec<Vec<models::FeedStatus>>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing FeedList".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "as_of" => intermediate_rep.as_of.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "air_gapped" => intermediate_rep.air_gapped.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "feeds" => return std::result::Result::Err("Parsing a container in this style is not supported in FeedList".to_string()),
+                    _ => return std::result::Result::Err("Unexpected key while parsing FeedList".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(FeedList {
+            as_of: intermediate_rep.as_of.into_iter().next().ok_or_else(|| "as_of missing in FeedList".to_string())?,
+            air_gapped: intermediate_rep.air_gapped.into_iter().next().ok_or_else(|| "air_gapped missing in FeedList".to_string())?,
+            feeds: intermediate_rep.feeds.into_iter().next().ok_or_else(|| "feeds missing in FeedList".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<FeedList> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<FeedList>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<FeedList>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for FeedList - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FeedList> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <FeedList as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into FeedList - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// A feed that Settings → Sources lists; `bundle` is the offline feed bundle (air-gapped only).
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum FeedName {
+    #[serde(rename = "vulnerability_db")]
+    VulnerabilityDb,
+    #[serde(rename = "kev")]
+    Kev,
+    #[serde(rename = "epss")]
+    Epss,
+    #[serde(rename = "cve_list")]
+    CveList,
+    #[serde(rename = "osv")]
+    Osv,
+    #[serde(rename = "bundle")]
+    Bundle,
+}
+
+impl validator::Validate for FeedName
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for FeedName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            FeedName::VulnerabilityDb => write!(f, "vulnerability_db"),
+            FeedName::Kev => write!(f, "kev"),
+            FeedName::Epss => write!(f, "epss"),
+            FeedName::CveList => write!(f, "cve_list"),
+            FeedName::Osv => write!(f, "osv"),
+            FeedName::Bundle => write!(f, "bundle"),
+        }
+    }
+}
+
+impl std::str::FromStr for FeedName {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "vulnerability_db" => std::result::Result::Ok(FeedName::VulnerabilityDb),
+            "kev" => std::result::Result::Ok(FeedName::Kev),
+            "epss" => std::result::Result::Ok(FeedName::Epss),
+            "cve_list" => std::result::Result::Ok(FeedName::CveList),
+            "osv" => std::result::Result::Ok(FeedName::Osv),
+            "bundle" => std::result::Result::Ok(FeedName::Bundle),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
+
+
+/// One feed's newest versions and its last success and failure in this process.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct FeedStatus {
+    #[serde(rename = "feed")]
+          #[validate(nested)]
+    pub feed: models::FeedName,
+
+    /// At most the 10 newest, newest first: Grype DB versions by activation, KEV, EPSS, CVE List and OSV snapshots by activation order, bundles by import (`version` is the manifest digest, `as_of` its creation time).
+    #[serde(rename = "versions")]
+    #[validate(
+            length(max = 10),
+          nested,
+    )]
+    pub versions: Vec<models::FeedVersion>,
+
+    /// The last successful update or import since the start; absent before one.
+    #[serde(rename = "last_success")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub last_success: Option<jiff::Timestamp>,
+
+    #[serde(rename = "last_failure")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub last_failure: Option<models::FeedFailure>,
+
+}
+
+
+
+impl FeedStatus {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(feed: models::FeedName, versions: Vec<models::FeedVersion>, ) -> FeedStatus {
+        FeedStatus {
+ feed,
+ versions,
+ last_success: None,
+ last_failure: None,
+        }
+    }
+}
+
+/// Converts the FeedStatus value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for FeedStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping feed in query parameter serialization
+
+            // Skipping versions in query parameter serialization
+
+            // Skipping last_success in query parameter serialization
+
+            // Skipping last_failure in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a FeedStatus value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for FeedStatus {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub feed: Vec<models::FeedName>,
+            pub versions: Vec<Vec<models::FeedVersion>>,
+            pub last_success: Vec<jiff::Timestamp>,
+            pub last_failure: Vec<models::FeedFailure>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing FeedStatus".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "feed" => intermediate_rep.feed.push(<models::FeedName as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "versions" => return std::result::Result::Err("Parsing a container in this style is not supported in FeedStatus".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "last_success" => intermediate_rep.last_success.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "last_failure" => intermediate_rep.last_failure.push(<models::FeedFailure as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing FeedStatus".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(FeedStatus {
+            feed: intermediate_rep.feed.into_iter().next().ok_or_else(|| "feed missing in FeedStatus".to_string())?,
+            versions: intermediate_rep.versions.into_iter().next().ok_or_else(|| "versions missing in FeedStatus".to_string())?,
+            last_success: intermediate_rep.last_success.into_iter().next(),
+            last_failure: intermediate_rep.last_failure.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<FeedStatus> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<FeedStatus>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<FeedStatus>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for FeedStatus - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FeedStatus> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <FeedStatus as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into FeedStatus - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct FeedVersion {
+    #[serde(rename = "version")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub version: String,
+
+    #[serde(rename = "as_of")]
+    pub as_of: jiff::Timestamp,
+
+}
+
+
+
+impl FeedVersion {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(version: String, as_of: jiff::Timestamp, ) -> FeedVersion {
+        FeedVersion {
+ version,
+ as_of,
+        }
+    }
+}
+
+/// Converts the FeedVersion value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for FeedVersion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("version".to_string()),
+            Some(self.version.to_string()),
+
+            // Skipping as_of in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a FeedVersion value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for FeedVersion {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub version: Vec<String>,
+            pub as_of: Vec<jiff::Timestamp>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing FeedVersion".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "version" => intermediate_rep.version.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "as_of" => intermediate_rep.as_of.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing FeedVersion".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(FeedVersion {
+            version: intermediate_rep.version.into_iter().next().ok_or_else(|| "version missing in FeedVersion".to_string())?,
+            as_of: intermediate_rep.as_of.into_iter().next().ok_or_else(|| "as_of missing in FeedVersion".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<FeedVersion> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<FeedVersion>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<FeedVersion>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for FeedVersion - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FeedVersion> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <FeedVersion as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into FeedVersion - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
 /// Fleet-wide issue counts; the `needs_attention` filter never changes them.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
@@ -7881,7 +8485,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingPlace
 
 
 
-/// The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped), when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev`, `epss`, `cve_list` and `osv`: the last successful check of the source (else its newest snapshot's retrieval), stale after 48 h (7 days air-gapped), when there is no snapshot, or when its last fetch or validation failed. `bundle` (air-gapped only, listed last): the newest imported offline bundle's creation time, stale after 7 days, when none was imported, or when the last import failed.
+/// The age of one source. `vulnerability_db`: the current DB's build time, stale after its threshold, when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev`, `epss`, `cve_list` and `osv`: the last successful check of the source (else its newest snapshot's retrieval), stale after its threshold, when there is no snapshot, or when its last fetch or validation failed. `bundle` (air-gapped only, listed last): the newest imported offline bundle's creation time, stale after the bundle threshold, when none was imported, or when the last import failed. Thresholds are chart values: each daily feed 48 h by default (`control-plane.freshness.staleAfter`); air-gapped, every feed uses the bundle threshold, 7 days by default (`control-plane.freshness.bundleStaleAfter`).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FreshnessFeed {
@@ -7904,6 +8508,12 @@ pub struct FreshnessFeed {
     #[serde(skip_serializing_if="Option::is_none")]
     pub reason: Option<String>,
 
+    /// A stale source's plain-words caveat, the same string as its entry in `provenance.caveats`. Absent when fresh, for a never-loaded feed (a `feed_missing` gap names it) and, air-gapped, for each feed while the bundle is stale (its caveat speaks for them). Never on `sbom_index`.
+    #[serde(rename = "caveat")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub caveat: Option<String>,
+
 }
 
 
@@ -7916,6 +8526,7 @@ impl FreshnessFeed {
  as_of: None,
  stale,
  reason: None,
+ caveat: None,
         }
     }
 }
@@ -7944,6 +8555,14 @@ impl std::fmt::Display for FreshnessFeed {
                 ].join(",")
             }),
 
+
+            self.caveat.as_ref().map(|caveat| {
+                [
+                    "caveat".to_string(),
+                    caveat.to_string(),
+                ].join(",")
+            }),
+
         ];
 
         write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
@@ -7965,6 +8584,7 @@ impl std::str::FromStr for FreshnessFeed {
             pub as_of: Vec<jiff::Timestamp>,
             pub stale: Vec<bool>,
             pub reason: Vec<String>,
+            pub caveat: Vec<String>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -7990,6 +8610,8 @@ impl std::str::FromStr for FreshnessFeed {
                     "stale" => intermediate_rep.stale.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "reason" => intermediate_rep.reason.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "caveat" => intermediate_rep.caveat.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing FreshnessFeed".to_string())
                 }
             }
@@ -8004,6 +8626,7 @@ impl std::str::FromStr for FreshnessFeed {
             as_of: intermediate_rep.as_of.into_iter().next(),
             stale: intermediate_rep.stale.into_iter().next().ok_or_else(|| "stale missing in FreshnessFeed".to_string())?,
             reason: intermediate_rep.reason.into_iter().next(),
+            caveat: intermediate_rep.caveat.into_iter().next(),
         })
     }
 }
@@ -8169,7 +8792,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<GapCluster> 
 
 
 
-/// Why software is not checked: `waiting` its turn, `failed` (SBOM or scan), `unsupported` (a type Syft cannot catalogue), `no_database` (no vulnerability DB), `unreachable` (a failing connection). After any cluster agent has reported: `not_reporting` (an enrolled cluster that is `stale` or `disconnected`) and `unmatched` (running image digests that match no image in scope).
+/// Why software is not checked: `waiting` its turn, `failed` (SBOM or scan), `unsupported` (a type Syft cannot catalogue), `no_database` (no vulnerability DB), `unreachable` (a failing connection). `feed_missing`: a feed that was never loaded (`feed` names it; `count` is 0); no `vulnerability_db` one while `no_database` is present, and air-gapped before the first bundle import only `bundle`. After any cluster agent has reported: `not_reporting` (an enrolled cluster that is `stale` or `disconnected`) and `unmatched` (running image digests that match no image in scope).
 /// Enumeration of values.
 /// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
 /// which helps with FFI.
@@ -8186,6 +8809,8 @@ pub enum GapKind {
     Unsupported,
     #[serde(rename = "no_database")]
     NoDatabase,
+    #[serde(rename = "feed_missing")]
+    FeedMissing,
     #[serde(rename = "unreachable")]
     Unreachable,
     #[serde(rename = "not_reporting")]
@@ -8208,6 +8833,7 @@ impl std::fmt::Display for GapKind {
             GapKind::Failed => write!(f, "failed"),
             GapKind::Unsupported => write!(f, "unsupported"),
             GapKind::NoDatabase => write!(f, "no_database"),
+            GapKind::FeedMissing => write!(f, "feed_missing"),
             GapKind::Unreachable => write!(f, "unreachable"),
             GapKind::NotReporting => write!(f, "not_reporting"),
             GapKind::Unmatched => write!(f, "unmatched"),
@@ -8224,6 +8850,7 @@ impl std::str::FromStr for GapKind {
             "failed" => std::result::Result::Ok(GapKind::Failed),
             "unsupported" => std::result::Result::Ok(GapKind::Unsupported),
             "no_database" => std::result::Result::Ok(GapKind::NoDatabase),
+            "feed_missing" => std::result::Result::Ok(GapKind::FeedMissing),
             "unreachable" => std::result::Result::Ok(GapKind::Unreachable),
             "not_reporting" => std::result::Result::Ok(GapKind::NotReporting),
             "unmatched" => std::result::Result::Ok(GapKind::Unmatched),
@@ -10166,7 +10793,7 @@ pub struct Posture {
           #[validate(nested)]
     pub checking: models::Checking,
 
-    /// One per kind with a count above 0, and one `unreachable` per failing connection, in the order waiting, failed, unsupported, no_database, unreachable.
+    /// One per kind with a count above 0, one `feed_missing` per never-loaded feed and one `unreachable` per failing connection, in the order waiting, failed, unsupported, no_database, feed_missing, unreachable.
     #[serde(rename = "gaps")]
           #[validate(nested)]
     pub gaps: Vec<models::PostureGap>,
@@ -10357,6 +10984,11 @@ pub struct PostureGap {
     #[serde(skip_serializing_if="Option::is_none")]
     pub media_types: Option<Vec<String>>,
 
+    #[serde(rename = "feed")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub feed: Option<models::FeedName>,
+
     /// `unreachable`: the connection's last failure. `not_reporting`: the cluster's last heartbeat, absent before the first.
     #[serde(rename = "since")]
     #[serde(skip_serializing_if="Option::is_none")]
@@ -10375,6 +11007,7 @@ impl PostureGap {
  source: None,
  cluster: None,
  media_types: None,
+ feed: None,
  since: None,
         }
     }
@@ -10404,6 +11037,8 @@ impl std::fmt::Display for PostureGap {
                 ].join(",")
             }),
 
+            // Skipping feed in query parameter serialization
+
             // Skipping since in query parameter serialization
 
         ];
@@ -10428,6 +11063,7 @@ impl std::str::FromStr for PostureGap {
             pub source: Vec<models::GapSource>,
             pub cluster: Vec<models::GapCluster>,
             pub media_types: Vec<Vec<String>>,
+            pub feed: Vec<models::FeedName>,
             pub since: Vec<jiff::Timestamp>,
         }
 
@@ -10456,6 +11092,8 @@ impl std::str::FromStr for PostureGap {
                     "cluster" => intermediate_rep.cluster.push(<models::GapCluster as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     "media_types" => return std::result::Result::Err("Parsing a container in this style is not supported in PostureGap".to_string()),
                     #[allow(clippy::redundant_clone)]
+                    "feed" => intermediate_rep.feed.push(<models::FeedName as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
                     "since" => intermediate_rep.since.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing PostureGap".to_string())
                 }
@@ -10472,6 +11110,7 @@ impl std::str::FromStr for PostureGap {
             source: intermediate_rep.source.into_iter().next(),
             cluster: intermediate_rep.cluster.into_iter().next(),
             media_types: intermediate_rep.media_types.into_iter().next(),
+            feed: intermediate_rep.feed.into_iter().next(),
             since: intermediate_rep.since.into_iter().next(),
         })
     }

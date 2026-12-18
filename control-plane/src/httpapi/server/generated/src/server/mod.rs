@@ -25,7 +25,7 @@ use crate::{
 pub fn new<I, A, E, C>(api_impl: I) -> Router
 where
     I: AsRef<A> + Clone + Send + Sync + 'static,
-    A: apis::artifacts::Artifacts<E, Claims = C> + apis::auth::Auth<E, Claims = C> + apis::clusters::Clusters<E, Claims = C> + apis::connections::Connections<E, Claims = C> + apis::evidence::Evidence<E, Claims = C> + apis::feeds::Feeds<E, Claims = C> + apis::findings::Findings<E, Claims = C> + apis::health::Health<E, Claims = C> + apis::instance::Instance<E> + apis::posture::Posture<E, Claims = C> + apis::preferences::Preferences<E, Claims = C> + apis::software::Software<E, Claims = C> + apis::CookieAuthentication<Claims = C> + Send + Sync + 'static,
+    A: apis::artifacts::Artifacts<E, Claims = C> + apis::auth::Auth<E, Claims = C> + apis::clusters::Clusters<E, Claims = C> + apis::connections::Connections<E, Claims = C> + apis::evidence::Evidence<E, Claims = C> + apis::feeds::Feeds<E, Claims = C> + apis::findings::Findings<E, Claims = C> + apis::health::Health<E, Claims = C> + apis::instance::Instance<E> + apis::posture::Posture<E, Claims = C> + apis::preferences::Preferences<E, Claims = C> + apis::software::Software<E, Claims = C> + apis::sources::Sources<E, Claims = C> + apis::CookieAuthentication<Claims = C> + Send + Sync + 'static,
     E: std::fmt::Debug + Send + Sync + 'static,
     C: Send + Sync + 'static,
 {
@@ -84,6 +84,9 @@ where
         )
         .route("/api/v1/feed-bundles",
             post(import_feed_bundle::<I, A, E, C>)
+        )
+        .route("/api/v1/feeds",
+            get(list_feeds::<I, A, E, C>)
         )
         .route("/api/v1/findings",
             get(list_findings::<I, A, E, C>)
@@ -4445,6 +4448,117 @@ where
                                                 => {
                                                 let mut response = Response::builder();
                                                   let mut response = response.status(404);
+                                                  {
+                                                    let mut response_headers = response.headers_mut().unwrap();
+                                                    response_headers.insert(
+                                                        CONTENT_TYPE,
+                                                        HeaderValue::from_static("application/json"));
+                                                  }
+
+                                                  let body_content =  tokio::task::spawn_blocking(move ||
+                                                      serde_json::to_vec(&body).map_err(|e| {
+                                                        error!(error = ?e);
+                                                        StatusCode::INTERNAL_SERVER_ERROR
+                                                      })).await.unwrap()?;
+                                                  response.body(Body::from(body_content))
+                                                },
+                                            },
+                                            Err(why) => {
+                                                    // Application code returned an error. This should not happen, as the implementation should
+                                                    // return a valid response.
+                                                    return api_impl.as_ref().handle_error(&method, &host, &cookies, why).await;
+                                            },
+                                        };
+
+
+                                        resp.map_err(|e| { error!(error = ?e); StatusCode::INTERNAL_SERVER_ERROR })
+}
+
+
+#[tracing::instrument(skip_all)]
+fn list_feeds_validation(
+) -> std::result::Result<(
+), ValidationErrors>
+{
+
+Ok((
+))
+}
+/// ListFeeds - GET /api/v1/feeds
+#[tracing::instrument(skip_all)]
+async fn list_feeds<I, A, E, C>(
+  method: Method,
+  TypedHeader(host): TypedHeader<Host>,
+  cookies: CookieJar,
+ State(api_impl): State<I>,
+) -> Result<Response, StatusCode>
+where
+    I: AsRef<A> + Send + Sync,
+    A: apis::sources::Sources<E, Claims = C>+ apis::CookieAuthentication<Claims = C> + Send + Sync,
+    E: std::fmt::Debug + Send + Sync + 'static,
+        {
+
+
+    // Authentication
+    let claims_in_cookie = api_impl.as_ref().extract_claims_from_cookie(&cookies, "armoury_session").await;
+    let claims = None
+             .or(claims_in_cookie)
+          ;
+    let Some(claims) = claims else {
+        return response_with_status_code_only(StatusCode::UNAUTHORIZED);
+    };
+
+
+      #[allow(clippy::redundant_closure)]
+      let validation = tokio::task::spawn_blocking(move ||
+    list_feeds_validation(
+    )
+  ).await.unwrap();
+
+  let Ok((
+  )) = validation else {
+    return Response::builder()
+            .status(StatusCode::BAD_REQUEST)
+            .body(Body::from(validation.unwrap_err().to_string()))
+            .map_err(|_| StatusCode::BAD_REQUEST);
+  };
+
+
+
+  let result = api_impl.as_ref().list_feeds(
+      
+      &method,
+      &host,
+      &cookies,
+        &claims,
+  ).await;
+
+  let resp = match result {
+                                            Ok(rsp) => match rsp {
+                                                apis::sources::ListFeedsResponse::Status200_EachFeedInTheStrip
+                                                    (body)
+                                                => {
+                                                let mut response = Response::builder();
+                                                  let mut response = response.status(200);
+                                                  {
+                                                    let mut response_headers = response.headers_mut().unwrap();
+                                                    response_headers.insert(
+                                                        CONTENT_TYPE,
+                                                        HeaderValue::from_static("application/json"));
+                                                  }
+
+                                                  let body_content =  tokio::task::spawn_blocking(move ||
+                                                      serde_json::to_vec(&body).map_err(|e| {
+                                                        error!(error = ?e);
+                                                        StatusCode::INTERNAL_SERVER_ERROR
+                                                      })).await.unwrap()?;
+                                                  response.body(Body::from(body_content))
+                                                },
+                                                apis::sources::ListFeedsResponse::Status401_NoValidSession
+                                                    (body)
+                                                => {
+                                                let mut response = Response::builder();
+                                                  let mut response = response.status(401);
                                                   {
                                                     let mut response_headers = response.headers_mut().unwrap();
                                                     response_headers.insert(

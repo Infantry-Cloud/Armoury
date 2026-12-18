@@ -282,6 +282,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/feeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List each feed's newest versions, last success and last failure (Settings → Sources) */
+        get: operations["listFeeds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/findings": {
         parameters: {
             query?: never;
@@ -795,7 +812,7 @@ export interface components {
              */
             last_checked_at?: string;
             checking: components["schemas"]["Checking"];
-            /** @description One per kind with a count above 0, and one `unreachable` per failing connection, in the order waiting, failed, unsupported, no_database, unreachable. */
+            /** @description One per kind with a count above 0, one `feed_missing` per never-loaded feed and one `unreachable` per failing connection, in the order waiting, failed, unsupported, no_database, feed_missing, unreachable. */
             gaps: components["schemas"]["PostureGap"][];
             /** @description Open issues once a day from `as_of` minus 30 days to `as_of`, oldest first, counted from the findings and their history on the software in scope at each point. Points before the first recorded finding are left out; the last point is `as_of`. */
             issues_trend: components["schemas"]["TrendPoint"][];
@@ -817,10 +834,10 @@ export interface components {
             reevaluating?: number;
         };
         /**
-         * @description Why software is not checked: `waiting` its turn, `failed` (SBOM or scan), `unsupported` (a type Syft cannot catalogue), `no_database` (no vulnerability DB), `unreachable` (a failing connection). After any cluster agent has reported: `not_reporting` (an enrolled cluster that is `stale` or `disconnected`) and `unmatched` (running image digests that match no image in scope).
+         * @description Why software is not checked: `waiting` its turn, `failed` (SBOM or scan), `unsupported` (a type Syft cannot catalogue), `no_database` (no vulnerability DB), `unreachable` (a failing connection). `feed_missing`: a feed that was never loaded (`feed` names it; `count` is 0); no `vulnerability_db` one while `no_database` is present, and air-gapped before the first bundle import only `bundle`. After any cluster agent has reported: `not_reporting` (an enrolled cluster that is `stale` or `disconnected`) and `unmatched` (running image digests that match no image in scope).
          * @enum {string}
          */
-        GapKind: "waiting" | "failed" | "unsupported" | "no_database" | "unreachable" | "not_reporting" | "unmatched";
+        GapKind: "waiting" | "failed" | "unsupported" | "no_database" | "feed_missing" | "unreachable" | "not_reporting" | "unmatched";
         /** @description A coverage gap; its software is counted but its issues are unknown, not absent. */
         PostureGap: {
             kind: components["schemas"]["GapKind"];
@@ -833,6 +850,7 @@ export interface components {
             cluster?: components["schemas"]["GapCluster"];
             /** @description `unsupported` only: up to 3 media types, the most common first. */
             media_types?: string[];
+            feed?: components["schemas"]["FeedName"];
             /**
              * Format: date-time
              * @description `unreachable`: the connection's last failure. `not_reporting`: the cluster's last heartbeat, absent before the first.
@@ -914,7 +932,7 @@ export interface components {
             /** Format: int64 */
             unresolved: number;
         };
-        /** @description The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days air-gapped), when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev`, `epss`, `cve_list` and `osv`: the last successful check of the source (else its newest snapshot's retrieval), stale after 48 h (7 days air-gapped), when there is no snapshot, or when its last fetch or validation failed. `bundle` (air-gapped only, listed last): the newest imported offline bundle's creation time, stale after 7 days, when none was imported, or when the last import failed. */
+        /** @description The age of one source. `vulnerability_db`: the current DB's build time, stale after its threshold, when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev`, `epss`, `cve_list` and `osv`: the last successful check of the source (else its newest snapshot's retrieval), stale after its threshold, when there is no snapshot, or when its last fetch or validation failed. `bundle` (air-gapped only, listed last): the newest imported offline bundle's creation time, stale after the bundle threshold, when none was imported, or when the last import failed. Thresholds are chart values: each daily feed 48 h by default (`control-plane.freshness.staleAfter`); air-gapped, every feed uses the bundle threshold, 7 days by default (`control-plane.freshness.bundleStaleAfter`). */
         FreshnessFeed: {
             /** @enum {string} */
             feed: "vulnerability_db" | "sbom_index" | "kev" | "epss" | "cve_list" | "osv" | "bundle";
@@ -926,6 +944,46 @@ export interface components {
             stale: boolean;
             /** @description Why the last update of the source failed; absent when it succeeded or has not run. The current data stays in use. */
             reason?: string;
+            /** @description A stale source's plain-words caveat, the same string as its entry in `provenance.caveats`. Absent when fresh, for a never-loaded feed (a `feed_missing` gap names it) and, air-gapped, for each feed while the bundle is stale (its caveat speaks for them). Never on `sbom_index`. */
+            caveat?: string;
+        };
+        /**
+         * @description A feed that Settings → Sources lists; `bundle` is the offline feed bundle (air-gapped only).
+         * @enum {string}
+         */
+        FeedName: "vulnerability_db" | "kev" | "epss" | "cve_list" | "osv" | "bundle";
+        /** @description Each feed's status for Settings → Sources, in the strip's order; `bundle` only when air-gapped. Last success and last failure are this process's: a restart forgets them. */
+        FeedList: {
+            /**
+             * Format: date-time
+             * @description The server time of this answer.
+             */
+            as_of: string;
+            air_gapped: boolean;
+            feeds: components["schemas"]["FeedStatus"][];
+        };
+        /** @description One feed's newest versions and its last success and failure in this process. */
+        FeedStatus: {
+            feed: components["schemas"]["FeedName"];
+            /** @description At most the 10 newest, newest first: Grype DB versions by activation, KEV, EPSS, CVE List and OSV snapshots by activation order, bundles by import (`version` is the manifest digest, `as_of` its creation time). */
+            versions: components["schemas"]["FeedVersion"][];
+            /**
+             * Format: date-time
+             * @description The last successful update or import since the start; absent before one.
+             */
+            last_success?: string;
+            last_failure?: components["schemas"]["FeedFailure"];
+        };
+        FeedVersion: {
+            version: string;
+            /** Format: date-time */
+            as_of: string;
+        };
+        /** @description The last failed update or import since the start, kept after a later success. */
+        FeedFailure: {
+            /** Format: date-time */
+            at: string;
+            reason: string;
         };
         /** @description One imported offline bundle: `sha256:<hex>` of its `manifest.json`, its creation time and each component in manifest order. */
         FeedBundleImport: {
@@ -2149,6 +2207,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Posture"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listFeeds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Each feed in the strip's order; read-only, no URL, secret or package name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedList"];
                 };
             };
             /** @description No valid session (code `unauthenticated`). */

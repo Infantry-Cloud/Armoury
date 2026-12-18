@@ -99,11 +99,10 @@ async fn two_deltas_catch_up_in_order_and_a_bad_delta_writes_nothing(
     );
     let (entry, caveats) = freshness(&server, &auditor, "cve_list")?;
     assert_eq!(entry["stale"], true, "{entry}");
-    assert!(
-        caveats.iter().any(|caveat| caveat.contains("not readable")
-            && caveat.ends_with(&format!("; {yesterday} stays active."))),
-        "{caveats:?}"
-    );
+    let failed = "The last update of the CVE records (CVE List) failed, so descriptions and CVSS \
+                  scores may be out of date.";
+    assert_eq!(entry["caveat"], failed, "{entry}");
+    assert!(caveats.iter().any(|caveat| caveat == failed), "{caveats:?}");
     let after = [
         count(&mut sql, CVE_RECORDS).await?,
         count(&mut sql, CVE_SNAPSHOTS).await?,

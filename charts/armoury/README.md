@@ -124,6 +124,8 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `control-plane.feeds.sizeLimit` | `14Gi` | Size limit of the `feeds` emptyDir (`/var/lib/armoury/feeds`) that holds the current and previous Grype vulnerability DBs and a staging import. See "Vulnerability scanning". |
 | `control-plane.feeds.updateInterval` | `6h` | How often a connected control plane checks the Grype DB listing for a newer DB (`30m`, `6h`); it also checks at start. Zero refuses the start. Air-gapped: never. |
 | `control-plane.enrichment.updateInterval` | `6h` | How often a connected control plane fetches the CISA KEV catalogue and the EPSS scores (`30m`, `6h`); it also fetches at start. Zero refuses the start. Air-gapped: never. |
+| `control-plane.freshness.staleAfter.{vulnerabilityDb,kev,epss,cveList,osv}` | `48h` each | Connected: how long after its last update (the Grype DB: after its build) each feed reads stale. A stale feed turns amber on the Home strip, adds one plain caveat to the Home summary and to `provenance.caveats`, and Home no longer claims nothing needs you. Zero, no unit or an unreadable value refuses the start. |
+| `control-plane.freshness.bundleStaleAfter` | `168h` | Air-gapped: how long after its creation the active feed bundle, and every feed it brought, reads stale; its one caveat then speaks for the feeds. Zero, no unit or an unreadable value refuses the start. |
 | `control-plane.evidence.checkpointInterval` | `24h` | How often the head of the evidence ledger is signed and kept outside the database (`30m`, `24h`); at start too when none exists or one is overdue. Zero refuses the start. Air-gapped too. See "Signed ledger checkpoints". |
 | `control-plane.signing.existingSecret` | `""` | Existing Secret with the checkpoint signing key in cosign's `k8s://` layout (`cosign.key`, `cosign.password`); only the control plane mounts it. Only an ECDSA P-256 key is accepted; another key refuses the start. Empty generates a P-256 key and keeps it in `<release>-signing-key`. GitOps tools without `lookup` must set this. |
 | `control-plane.signing.previousPublicKeys` | `[]` | PEM public keys (ECDSA P-256) of earlier signing keys, so their checkpoints still verify after a rotation. An entry that is no such key refuses the start. |
@@ -453,7 +455,7 @@ online updates. A rejected bundle changes nothing: the previous feeds stay activ
 reports each feed and the bundle stale with the reason. A bundle that is not newer than the active
 feeds (each component older or equal, the Grype DB by its build time) is refused with "This bundle
 is not newer than the active feeds". In air-gapped mode the posture shows the bundle age, stale
-after 7 days.
+after `control-plane.freshness.bundleStaleAfter` (default 7 days).
 
 A scoped bundle carries CVE List deltas from the scope's version. When the active CVE List is not
 that version (for example after an older bundle was imported), the import refuses it and names both

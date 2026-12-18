@@ -3619,7 +3619,7 @@
         "story:4:4.6"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "published",
       "remote": {
         "id": "29d3ddce-1403-49bc-b1ad-7736dfe370a9",
@@ -3640,6 +3640,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "c4751aff-bdef-4405-ab84-7ab071c0dd6a"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:4:4.7:in-review:build-oonwxrwz",
+          "kind": "comment",
+          "publication": "published",
+          "id": "1a6ba2d2-4b2b-479b-97bb-7b2994a03abe"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -3653,7 +3659,7 @@
         "source_title": "Honest feed staleness across Home and Issues",
         "source_digest": "sha256:55487260fd8b5e4c"
       },
-      "publication_note": "2026-12-18 (Story 4.7 Build plan, CHECKPOINT 1, unattended): moved to In Progress (confirmed). Tasks T1-T8 stay pending (free issue limit)."
+      "publication_note": "2026-12-18 (Story 4.7 Build plan, CHECKPOINT 1, unattended): moved to In Progress (confirmed). Tasks T1-T8 stay pending (free issue limit). 2026-12-18 (Story 4.7 Build): moved to In Review (confirmed) with its activity note; tasks T1-T8 stay pending (free issue limit)."
     },
     {
       "key": "task:story:4:4.7:t1",

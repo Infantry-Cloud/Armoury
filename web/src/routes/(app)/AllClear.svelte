@@ -6,11 +6,19 @@
 	import { issues } from '$lib/messages/issues';
 
 	let {
+		heading,
 		counts,
 		checked,
 		waiting,
 		percent
-	}: { counts: FindingCounts; checked: number; waiting: number; percent: number } = $props();
+	}: {
+		/** "Nothing needs you today.", or scoped to the data we have while a feed is stale. */
+		heading: string;
+		counts: FindingCounts;
+		checked: number;
+		waiting: number;
+		percent: number;
+	} = $props();
 
 	const stats = $derived([
 		{ value: number(counts.needs_attention), label: issues.statNeedAttention },
@@ -26,7 +34,7 @@
 	class="flex flex-col items-center gap-5 px-detail-cell-x py-12 text-center"
 	data-all-clear
 >
-	<h2 id="all-clear" class="text-30 font-semibold text-text">{issues.nothingNeedsYou}</h2>
+	<h2 id="all-clear" class="text-30 font-semibold text-text">{heading}</h2>
 	<p class="max-w-[58ch] text-15 text-text-2">{issues.scope(checked, waiting)}</p>
 	<dl class="flex divide-x divide-rule border-y border-rule">
 		{#each stats as stat (stat.label)}

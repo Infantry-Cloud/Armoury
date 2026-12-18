@@ -7,7 +7,13 @@
 	import FreshnessStrip from '$lib/design/FreshnessStrip.svelte';
 	import Loaded from '$lib/design/Loaded.svelte';
 	import Surface from '$lib/design/Surface.svelte';
-	import { issuesLine, loadFindings, needsAttentionKey, selected } from '$lib/issues/issues';
+	import {
+		issuesLine,
+		loadFindings,
+		needsAttentionKey,
+		nothingNeedsYou,
+		selected
+	} from '$lib/issues/issues';
 	import { connections, shell } from '$lib/messages/catalogue';
 	import { home } from '$lib/messages/home';
 	import {
@@ -20,7 +26,8 @@
 		percent,
 		pollInterval,
 		postureKey,
-		summaryLine
+		summaryLine,
+		withCaveats
 	} from '$lib/posture/posture';
 	import AcrossAllSoftware from './AcrossAllSoftware.svelte';
 	import AllClear from './AllClear.svelte';
@@ -50,11 +57,12 @@
 	const showConnect = $derived(canManage(data.user?.role) && answer !== undefined && !connected);
 	// Nothing is claimed until the posture answers; with software checked, until the issue counts do,
 	// so the line is announced once. A failed first findings call keeps the Story 2.9 line.
+	// Each stale feed's caveat follows the line, so no claim stands on old data (Story 4.7).
 	const summary = $derived.by(() => {
 		if (!answer) return undefined;
 		const counts = findings.data?.page.counts;
 		if (!counts && checked > 0 && findings.isPending) return undefined;
-		return (counts && issuesLine(answer, counts)) ?? summaryLine(answer);
+		return withCaveats((counts && issuesLine(answer, counts)) ?? summaryLine(answer), answer);
 	});
 	const lastChecked = $derived(
 		answer?.last_checked_at
@@ -136,6 +144,7 @@
 			<IssueOverview {issue} loaded={enrichmentLoaded(answer)} />
 		{:else if allClear && findings.data}
 			<AllClear
+				heading={nothingNeedsYou(answer)}
 				counts={findings.data.page.counts}
 				{checked}
 				waiting={answer.provenance.coverage.waiting}

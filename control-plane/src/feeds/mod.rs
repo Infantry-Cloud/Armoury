@@ -57,6 +57,24 @@ pub struct UpdateFailure {
     pub reason: String,
 }
 
+/// This process's last update of one feed; the first update after a start derives it again.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Check {
+    /// The last update after which the feed's current data was confirmed active.
+    pub succeeded_at: Option<Timestamp>,
+    /// The last update failed: when and why; None after a success.
+    pub failure: Option<UpdateFailure>,
+    /// The newest failure, kept after a later success for Settings → Sources.
+    pub last_failure: Option<UpdateFailure>,
+}
+
+impl Check {
+    pub fn fail(&mut self, failure: UpdateFailure) {
+        self.last_failure = Some(failure.clone());
+        self.failure = Some(failure);
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Feeds {
     /// `<feeds-dir>/grype`.
@@ -65,7 +83,9 @@ pub struct Feeds {
     air_gapped: bool,
     pool: PgPool,
     /// Per process, like the folder it describes: the first update at start derives it again.
-    failure: Arc<Mutex<Option<UpdateFailure>>>,
+    check: Arc<Mutex<Check>>,
+    /// The offline bundle imports of this process (Story 4.6), for Settings → Sources.
+    bundle: Arc<Mutex<Check>>,
 }
 
 impl Feeds {
@@ -81,7 +101,8 @@ impl Feeds {
             grype,
             air_gapped,
             pool,
-            failure: Arc::default(),
+            check: Arc::default(),
+            bundle: Arc::default(),
         };
         match feeds.current()? {
             Some(database) => {
@@ -94,14 +115,31 @@ impl Feeds {
 
     /// The failure of the last update; None after a success or before any update.
     pub fn failure(&self) -> Option<UpdateFailure> {
-        self.failure
+        self.check().failure
+    }
+
+    /// The DB's last update in this process: success, failure and the newest failure.
+    pub fn check(&self) -> Check {
+        self.check
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
     }
 
-    fn set_failure(&self, failure: Option<UpdateFailure>) {
-        *self.failure.lock().unwrap_or_else(PoisonError::into_inner) = failure;
+    fn set_check(&self, update: impl FnOnce(&mut Check)) {
+        update(&mut self.check.lock().unwrap_or_else(PoisonError::into_inner));
+    }
+
+    /// The bundle imports in this process: the last success and the newest failure.
+    pub fn bundle_check(&self) -> Check {
+        self.bundle
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    fn set_bundle_check(&self, update: impl FnOnce(&mut Check)) {
+        update(&mut self.bundle.lock().unwrap_or_else(PoisonError::into_inner));
     }
 
     pub fn air_gapped(&self) -> bool {

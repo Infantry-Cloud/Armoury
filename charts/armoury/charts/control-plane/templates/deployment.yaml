@@ -71,6 +71,18 @@ spec:
               value: {{ .Values.enrichment.osv.mode | quote }}
             - name: ARMOURY_OSV_EXCLUDE
               value: {{ .Values.enrichment.osv.exclude | toJson | quote }}
+            - name: ARMOURY_STALE_AFTER_VULNERABILITY_DB
+              value: {{ .Values.freshness.staleAfter.vulnerabilityDb | toString | quote }}
+            - name: ARMOURY_STALE_AFTER_KEV
+              value: {{ .Values.freshness.staleAfter.kev | toString | quote }}
+            - name: ARMOURY_STALE_AFTER_EPSS
+              value: {{ .Values.freshness.staleAfter.epss | toString | quote }}
+            - name: ARMOURY_STALE_AFTER_CVE_LIST
+              value: {{ .Values.freshness.staleAfter.cveList | toString | quote }}
+            - name: ARMOURY_STALE_AFTER_OSV
+              value: {{ .Values.freshness.staleAfter.osv | toString | quote }}
+            - name: ARMOURY_BUNDLE_STALE_AFTER
+              value: {{ .Values.freshness.bundleStaleAfter | toString | quote }}
             - name: ARMOURY_LEDGER_CHECKPOINT_INTERVAL
               value: {{ .Values.evidence.checkpointInterval | toString | quote }}
             # The checkpoint signing key reaches this Pod as files only: it has no right on Secrets.

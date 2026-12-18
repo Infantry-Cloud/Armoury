@@ -29,5 +29,5 @@ path = "junit.xml"
 db-load = { max-threads = 1 }
 
 [[profile.ci-db.overrides]]
-filter = "binary_id(armoury::database) & (test(/^bundle_import/) | test(/^posture_bundle::/) | test(=agent_reconnects::ten_clusters_reconnecting_at_once_keep_the_api_p95_below_1_s))"
+filter = "binary_id(armoury::database) & (test(/^bundle_import/) | test(/^posture_bundle::/) | test(/^feed_sources::/) | test(=agent_reconnects::ten_clusters_reconnecting_at_once_keep_the_api_p95_below_1_s))"
 test-group = "db-load"

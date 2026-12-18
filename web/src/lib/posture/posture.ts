@@ -1,4 +1,4 @@
-// The posture call (`GET /api/v1/posture`) and its words: summary, ages from the answer's server time, estimate, percent, claim and gap rows.
+// The posture call (`GET /api/v1/posture`) and its words: summary and stale caveats, ages from the answer's server time, estimate, percent, claim and gap rows.
 import createClient from 'openapi-fetch';
 import type { components, paths } from '$lib/api/schema';
 import { apiError } from '$lib/envelope';
@@ -47,6 +47,14 @@ export const estimate = (seconds: number | undefined): string | undefined =>
 export const percent = (checked: number, total: number): number =>
 	total === 0 ? 0 : Math.floor((checked * 100) / total);
 
+/** Each stale feed's one caveat, as the control plane wrote it (Story 4.7). */
+export const staleCaveats = (posture: Posture): string[] =>
+	posture.provenance.freshness.flatMap((feed) => (feed.caveat ? [feed.caveat] : []));
+
+/** The summary line with every stale feed's caveat after it, unchanged. */
+export const withCaveats = (line: string, posture: Posture): string =>
+	[line, ...staleCaveats(posture)].join(' ');
+
 /** The one summary line under the title (before Story 2.10's issue counts). */
 export function summaryLine(posture: Posture): string {
 	const { in_scope: total, scanned } = posture.provenance.coverage;
@@ -88,6 +96,7 @@ const GAP_LINKS: Record<PostureGap['kind'], GapLink> = {
 	failed: 'software',
 	unsupported: 'software',
 	no_database: 'sources',
+	feed_missing: 'sources',
 	unreachable: 'connections',
 	not_reporting: 'connections',
 	unmatched: 'connections'
@@ -111,6 +120,12 @@ export const GAP_LINK_LABELS: Record<GapLink, string> = {
 /** The sentence of a gap row, ending "Their issues are unknown, not absent.", or for an unreachable one what it shows. */
 export function gapSentence(gap: PostureGap, asOf: string): string {
 	if (gap.kind === 'not_reporting') return notReporting(gap, asOf);
+	// A feed name newer than this catalogue, or none, gets the generic sentence.
+	if (gap.kind === 'feed_missing') {
+		const feed = gap.feed;
+		if (feed && Object.hasOwn(home.gapFeedMissing, feed)) return home.gapFeedMissing[feed];
+		return home.gapFeedMissingAny;
+	}
 	const source = gap.source;
 	const where = source ? whereWords(source.count, gap.count, host(source.url)) : '';
 	const body = {
@@ -135,7 +150,8 @@ export function gapSentence(gap: PostureGap, asOf: string): string {
 const GAP_HEADINGS: Partial<Record<PostureGap['kind'], string>> = {
 	unreachable: home.cantBeUpdated,
 	not_reporting: home.cantBeUpdated,
-	unmatched: home.runningNotMatched
+	unmatched: home.runningNotMatched,
+	feed_missing: home.notHereYetHeading
 };
 
 export const gapHeading = (gap: PostureGap): string => GAP_HEADINGS[gap.kind] ?? home.notCheckedYet;

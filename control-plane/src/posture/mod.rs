@@ -5,6 +5,7 @@ mod caveats;
 pub(crate) mod freshness;
 mod issues;
 mod runtime;
+mod sources;
 mod store;
 pub(crate) mod trend;
 
@@ -57,6 +58,8 @@ pub struct Posture {
     reenumerate: Duration,
     /// The agent port settings: a cluster's connection follows their thresholds.
     agents: agentgw::Config,
+    /// When each feed turns stale.
+    thresholds: freshness::Thresholds,
 }
 
 impl Posture {
@@ -66,6 +69,7 @@ impl Posture {
         enrichment: enrichment::Enrichment,
         reenumerate: Duration,
         agents: agentgw::Config,
+        thresholds: freshness::Thresholds,
     ) -> Self {
         Self {
             pool,
@@ -73,6 +77,7 @@ impl Posture {
             enrichment,
             reenumerate,
             agents,
+            thresholds,
         }
     }
 
@@ -86,10 +91,13 @@ impl Posture {
             &facts,
             version,
             built,
-            &self.feeds,
-            &self.enrichment,
-            self.reenumerate,
-            &self.agents,
+            &Settings {
+                feeds: &self.feeds,
+                enrichment: &self.enrichment,
+                reenumerate: self.reenumerate,
+                agents: &self.agents,
+                thresholds: &self.thresholds,
+            },
         )
     }
 }
@@ -102,15 +110,29 @@ pub(crate) fn optional_time(microseconds: Option<i64>) -> Result<Option<Timestam
     microseconds.map(time).transpose()
 }
 
+/// What the answer reads besides the facts: the process state and the settings.
+struct Settings<'a> {
+    feeds: &'a feeds::Feeds,
+    enrichment: &'a enrichment::Enrichment,
+    reenumerate: Duration,
+    agents: &'a agentgw::Config,
+    thresholds: &'a freshness::Thresholds,
+}
+
 fn answer(
     facts: &Facts,
     current_db: Option<&str>,
     built: Option<Timestamp>,
-    feeds: &feeds::Feeds,
-    enrichment: &enrichment::Enrichment,
-    reenumerate: Duration,
-    agents: &agentgw::Config,
+    settings: &Settings<'_>,
 ) -> Result<models::Posture, Error> {
+    let Settings {
+        feeds,
+        enrichment,
+        reenumerate,
+        agents,
+        thresholds,
+    } = *settings;
+    let air_gapped = feeds.air_gapped();
     let counts = &facts.counts;
     let now = time(counts.now_us)?;
     // NOTE: a connected scan snoozes up to 1 h after the DB download, so with a DB it is waiting.
@@ -129,8 +151,9 @@ fn answer(
     );
     coverage.runtime = (facts.runtime.as_ref()).map(|running| runtime::coverage(running, agents));
     let failure = feeds.failure();
+    let db_limit = thresholds.limit("vulnerability_db", air_gapped);
     let mut freshness = vec![
-        freshness::vulnerability_db(built, now, feeds.air_gapped(), failure.as_ref()),
+        freshness::vulnerability_db(built, now, db_limit, failure.as_ref()),
         freshness::sbom_index(optional_time(counts.oldest_success_us)?, now, reenumerate),
     ];
     let checks = ENRICHED.map(|feed| (feed, enrichment.check(feed)));
@@ -143,14 +166,27 @@ fn answer(
             retrieved,
             check,
             now,
-            feeds.air_gapped(),
+            thresholds.limit(feed.name(), air_gapped),
         ));
     }
-    if feeds.air_gapped() {
+    if air_gapped {
         let created = optional_time(counts.newest_bundle_us)?;
-        freshness.push(freshness::bundle(created, now, failure.as_ref()));
+        freshness.push(freshness::bundle(
+            created,
+            now,
+            thresholds.bundle,
+            failure.as_ref(),
+        ));
     }
+    let missing = caveats::mark_stale(&mut freshness, now, air_gapped);
     let mut gaps = gaps(facts, current_db.is_some())?;
+    // After the state gaps, before the failing connections.
+    let state_gaps = gaps
+        .iter()
+        .take_while(|gap| gap.kind != GapKind::Unreachable)
+        .count();
+    let missing = caveats::missing_gaps(&missing, &gaps);
+    gaps.splice(state_gaps..state_gaps, missing);
     if let Some(running) = &facts.runtime {
         gaps.extend(runtime::gaps(running, agents)?);
     }
@@ -167,17 +203,13 @@ fn answer(
             sources.push(source);
         }
     }
-    let database = caveats::Database {
-        current: current_db,
-        missing: feeds.missing_reason(),
-        failure: failure.as_ref(),
-    };
-    let enriched = checks.each_ref().map(|(feed, check)| caveats::Enriched {
-        feed: feed.name(),
-        version: snapshot(facts, *feed).map(|found| found.version.as_str()),
-        failure: check.failure.as_ref(),
-    });
-    let caveats = caveats::caveats(&coverage, &gaps, &freshness, &sources, &database, &enriched);
+    let caveats = caveats::caveats(
+        &coverage,
+        &gaps,
+        &freshness,
+        &sources,
+        feeds.missing_reason(),
+    );
     let provenance = models::Provenance::new(sources, coverage, freshness, caveats);
     // NOTE: a waiting re-evaluation run keeps the band up until it finishes (R2, NFR8).
     let mut checking = models::Checking::new(waiting > 0 || facts.reevaluating.is_some());

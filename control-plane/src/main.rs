@@ -332,6 +332,12 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     let enrichment = enrichment::Enrichment::new(pool.clone());
     let reenumerate = inventory::interval_from_env().map_err(anyhow::Error::msg)?;
     tracing::info!(interval = ?reenumerate, "re-enumeration configured");
+    let thresholds = posture::freshness::Thresholds::from_env().map_err(anyhow::Error::msg)?;
+    tracing::info!(
+        ?thresholds,
+        air_gapped,
+        "feed freshness thresholds configured"
+    );
     let mut workers = riverqueue::Workers::new();
     workers.add(inventory::Enumerator::new(inventory.clone()))?;
     workers.add(inventory::Reenumerator::new(inventory.store.clone()))?;
@@ -395,6 +401,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
             enrichment,
             reenumerate,
             agent_settings.clone(),
+            thresholds,
         ),
         issues: posture::Issues::new(pool.clone()),
         software: inventory::Software::new(
@@ -403,6 +410,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
             feeds,
             reenumerate,
             &agent_settings,
+            &thresholds,
         ),
         storage: health::Storage::new(pool, capacity, storage.warn_percent, checkpoint_failure),
         agents,

@@ -1,7 +1,7 @@
 //! Unit tests of the posture's enrichment parts (Stories 4.3, 4.4): KEV, EPSS, CVE List and OSV
 //! freshness, sources and caveats.
 
-use super::tests::{DB, NOW_US, checked, connected};
+use super::tests::{DB, NOW_US, air_gapped, checked, connected};
 use super::*;
 use enrichment::Check;
 
@@ -54,36 +54,45 @@ async fn current_snapshots_are_fresh_sources_for_every_checked_artifact() {
 }
 
 #[tokio::test]
-async fn a_missing_or_old_snapshot_is_stale_with_a_caveat() {
+async fn a_missing_snapshot_is_a_gap_and_an_old_one_a_plain_caveat() {
     let mut facts = checked(DB, 2);
     facts
         .snapshots
         .retain(|snapshot| snapshot.source == "epss" || snapshot.source == "osv");
-    facts.snapshots[0].retrieved_us = NOW_US - 49 * HOUR_US;
+    facts.snapshots[0].retrieved_us = NOW_US - 73 * HOUR_US;
     let posture = connected(&facts);
     let stale: Vec<_> = posture.provenance.freshness[2..]
         .iter()
-        .map(|feed| (feed.feed.as_str(), feed.stale, feed.reason.clone()))
+        .map(|feed| (feed.feed.as_str(), feed.stale, feed.caveat.clone()))
         .collect();
+    let old = "The exploit prediction (EPSS) is 3 days old, so EPSS scores may be out of date.";
     assert_eq!(
         stale,
         [
             ("kev", true, None),
-            ("epss", true, None),
+            ("epss", true, Some(old.to_owned())),
             ("cve_list", true, None),
             ("osv", false, None)
+        ]
+    );
+    let gaps: Vec<_> = posture
+        .gaps
+        .iter()
+        .map(|gap| (gap.kind, gap.count, gap.feed))
+        .collect();
+    assert_eq!(
+        gaps,
+        [
+            (GapKind::FeedMissing, 0, Some(models::FeedName::Kev)),
+            (GapKind::FeedMissing, 0, Some(models::FeedName::CveList))
         ]
     );
     assert_eq!(
         posture.provenance.caveats,
         [
-            "No KEV catalogue is present, so no issue is marked actively exploited.".to_owned(),
-            format!(
-                "The EPSS scores were last checked at {}, past its freshness threshold.",
-                time(NOW_US - 49 * HOUR_US).unwrap()
-            ),
-            "No CVE List records are present, so no issue shows its CNA description or CVSS."
-                .to_owned()
+            "No KEV catalogue is present, so no issue is marked actively exploited.",
+            "No CVE List records are present, so no issue shows its CNA description or CVSS.",
+            old
         ]
     );
     assert!(
@@ -97,70 +106,69 @@ async fn a_missing_or_old_snapshot_is_stale_with_a_caveat() {
 }
 
 #[test]
-fn a_failed_check_names_its_reason_and_the_snapshot_that_stays_active() {
+fn a_failed_check_gives_a_plain_caveat_and_keeps_its_reason_apart() {
     let now = time(NOW_US).unwrap();
     let failure = feeds::UpdateFailure {
         at: "2026-12-07T11:00:00Z".parse().unwrap(),
         reason: "the document is not valid: its count 3 is not its 2 entries, or not above 0"
             .to_owned(),
     };
-    let check = Check {
-        succeeded_at: None,
-        failure: Some(failure.clone()),
-    };
+    let mut check = Check::default();
+    check.fail(failure.clone());
     let retrieved = Some(time(NOW_US - HOUR_US).unwrap());
-    let freshness = [
-        freshness::enrichment("kev", retrieved, &check, now, false),
-        freshness::enrichment("epss", None, &check, now, false),
-        freshness::enrichment("cve_list", retrieved, &check, now, false),
-        freshness::enrichment("osv", None, &Check::default(), now, false),
+    let limit = freshness::DAILY_DEFAULT;
+    let mut freshness = [
+        freshness::enrichment("kev", retrieved, &check, now, limit),
+        freshness::enrichment("epss", None, &check, now, limit),
+        freshness::enrichment("cve_list", retrieved, &check, now, limit),
+        freshness::enrichment("osv", None, &Check::default(), now, limit),
     ];
     assert!(freshness.iter().all(|feed| feed.stale));
+    let missing = caveats::mark_stale(&mut freshness, now, false);
+    assert_eq!(
+        missing,
+        [models::FeedName::Epss, models::FeedName::Osv],
+        "never loaded: a gap, no caveat"
+    );
     let coverage = models::Coverage::new(0, 0, 0, 0, 0, 0, 0);
-    let database = caveats::Database {
-        current: Some(DB),
-        missing: "",
-        failure: None,
-    };
-    let enriched = [
-        caveats::Enriched {
-            feed: "kev",
-            version: Some("2026.12.06"),
-            failure: Some(&failure),
-        },
-        caveats::Enriched {
-            feed: "epss",
-            version: None,
-            failure: Some(&failure),
-        },
-        caveats::Enriched {
-            feed: "cve_list",
-            version: Some("2026-12-11"),
-            failure: Some(&failure),
-        },
-        caveats::Enriched {
-            feed: "osv",
-            version: None,
-            failure: None,
-        },
-    ];
-    let caveats = caveats::caveats(&coverage, &[], &freshness, &[], &database, &enriched);
+    let caveats = caveats::caveats(&coverage, &[], &freshness, &[], "");
     assert_eq!(
         caveats,
         [
-            format!(
-                "The KEV catalogue update failed at 2026-12-07T11:00:00Z: {}; 2026.12.06 stays active.",
-                failure.reason
-            ),
-            format!(
-                "The EPSS scores update failed at 2026-12-07T11:00:00Z: {}; none is active yet.",
-                failure.reason
-            ),
-            format!(
-                "The CVE List records update failed at 2026-12-07T11:00:00Z: {}; 2026-12-11 stays active.",
-                failure.reason
-            ),
-            "No OSV records are present, so no issue shows its OSV advisory.".to_owned()
+            "The last update of the exploited list (KEV) failed, so Actively exploited may be out of date.",
+            "The last update of the CVE records (CVE List) failed, so descriptions and CVSS scores may be out of date."
         ]
+    );
+    assert_eq!(freshness[0].caveat.as_deref(), Some(caveats[0].as_str()));
+    assert_eq!(
+        freshness[0].reason.as_deref(),
+        Some(failure.reason.as_str())
+    );
+}
+
+#[tokio::test]
+async fn air_gapped_a_stale_bundle_speaks_for_its_feeds() {
+    let day = 24 * HOUR_US;
+    let mut facts = checked(DB, 2);
+    for snapshot in &mut facts.snapshots {
+        snapshot.retrieved_us = NOW_US - 9 * day;
+    }
+    let old = air_gapped(facts, Some(9 * day));
+    let caveats: Vec<_> = old
+        .provenance
+        .freshness
+        .iter()
+        .filter_map(|feed| feed.caveat.clone())
+        .collect();
+    let bundle = "The offline update (feed bundle) is 9 days old, so issues and their details may be out of date.";
+    assert_eq!(caveats, [bundle], "one caveat, for the bundle");
+    assert_eq!(old.provenance.caveats, [bundle]);
+    assert!(old.gaps.is_empty());
+
+    let none = air_gapped(checked(DB, 0), None);
+    let gaps: Vec<_> = none.gaps.iter().map(|gap| (gap.kind, gap.feed)).collect();
+    assert_eq!(
+        gaps,
+        [(GapKind::FeedMissing, Some(models::FeedName::Bundle))]
     );
 }

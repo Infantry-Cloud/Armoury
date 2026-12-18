@@ -569,6 +569,27 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/feeds:
+    get:
+      operationId: listFeeds
+      x-armoury-role: auditor
+      # Not `posture`: a settings status, not an answer about the fleet, so it carries no provenance.
+      tags:
+        - sources
+      summary: List each feed's newest versions, last success and last failure (Settings → Sources)
+      responses:
+        '200':
+          description: Each feed in the strip's order; read-only, no URL, secret or package name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedList'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/findings:
     get:
       operationId: listFindings
@@ -1747,8 +1768,9 @@ components:
           $ref: '#/components/schemas/Checking'
         gaps:
           description: >-
-            One per kind with a count above 0, and one `unreachable` per failing connection, in the
-            order waiting, failed, unsupported, no_database, unreachable.
+            One per kind with a count above 0, one `feed_missing` per never-loaded feed and one
+            `unreachable` per failing connection, in the order waiting, failed, unsupported,
+            no_database, feed_missing, unreachable.
           type: array
           items:
             $ref: '#/components/schemas/PostureGap'
@@ -1789,14 +1811,18 @@ components:
       description: >-
         Why software is not checked: `waiting` its turn, `failed` (SBOM or scan), `unsupported` (a type
         Syft cannot catalogue), `no_database` (no vulnerability DB), `unreachable` (a failing connection).
-        After any cluster agent has reported: `not_reporting` (an enrolled cluster that is `stale` or
-        `disconnected`) and `unmatched` (running image digests that match no image in scope).
+        `feed_missing`: a feed that was never loaded (`feed` names it; `count` is 0); no
+        `vulnerability_db` one while `no_database` is present, and air-gapped before the first bundle
+        import only `bundle`. After any cluster agent has reported: `not_reporting` (an enrolled
+        cluster that is `stale` or `disconnected`) and `unmatched` (running image digests that match
+        no image in scope).
       type: string
       enum:
         - waiting
         - failed
         - unsupported
         - no_database
+        - feed_missing
         - unreachable
         - not_reporting
         - unmatched
@@ -1824,6 +1850,8 @@ components:
           type: array
           items:
             type: string
+        feed:
+          $ref: '#/components/schemas/FeedName'
         since:
           description: >-
             `unreachable`: the connection's last failure. `not_reporting`: the cluster's last
@@ -1996,13 +2024,16 @@ components:
           format: int64
     FreshnessFeed:
       description: >-
-        The age of one source. `vulnerability_db`: the current DB's build time, stale after 48 h (7 days
-        air-gapped), when there is none, or when its last update failed. `sbom_index`: the oldest
+        The age of one source. `vulnerability_db`: the current DB's build time, stale after its
+        threshold, when there is none, or when its last update failed. `sbom_index`: the oldest
         connection's last enumeration, stale after 4 re-enumeration intervals. `kev`, `epss`, `cve_list`
         and `osv`: the last successful check of the source (else its newest snapshot's retrieval), stale
-        after 48 h (7 days air-gapped), when there is no snapshot, or when its last fetch or validation
-        failed. `bundle` (air-gapped only, listed last): the newest imported offline bundle's creation
-        time, stale after 7 days, when none was imported, or when the last import failed.
+        after its threshold, when there is no snapshot, or when its last fetch or validation failed.
+        `bundle` (air-gapped only, listed last): the newest imported offline bundle's creation time,
+        stale after the bundle threshold, when none was imported, or when the last import failed.
+        Thresholds are chart values: each daily feed 48 h by default (`control-plane.freshness.staleAfter`);
+        air-gapped, every feed uses the bundle threshold, 7 days by default
+        (`control-plane.freshness.bundleStaleAfter`).
       type: object
       required:
         - feed
@@ -2028,6 +2059,90 @@ components:
           description: >-
             Why the last update of the source failed; absent when it succeeded or has not run. The
             current data stays in use.
+          type: string
+        caveat:
+          description: >-
+            A stale source's plain-words caveat, the same string as its entry in
+            `provenance.caveats`. Absent when fresh, for a never-loaded feed (a `feed_missing` gap
+            names it) and, air-gapped, for each feed while the bundle is stale (its caveat speaks for
+            them). Never on `sbom_index`.
+          type: string
+    FeedName:
+      description: A feed that Settings → Sources lists; `bundle` is the offline feed bundle (air-gapped only).
+      type: string
+      enum:
+        - vulnerability_db
+        - kev
+        - epss
+        - cve_list
+        - osv
+        - bundle
+    FeedList:
+      description: >-
+        Each feed's status for Settings → Sources, in the strip's order; `bundle` only when
+        air-gapped. Last success and last failure are this process's: a restart forgets them.
+      type: object
+      required:
+        - as_of
+        - air_gapped
+        - feeds
+      properties:
+        as_of:
+          description: The server time of this answer.
+          type: string
+          format: date-time
+        air_gapped:
+          type: boolean
+        feeds:
+          type: array
+          items:
+            $ref: '#/components/schemas/FeedStatus'
+    FeedStatus:
+      description: One feed's newest versions and its last success and failure in this process.
+      type: object
+      required:
+        - feed
+        - versions
+      properties:
+        feed:
+          $ref: '#/components/schemas/FeedName'
+        versions:
+          description: >-
+            At most the 10 newest, newest first: Grype DB versions by activation, KEV, EPSS, CVE List
+            and OSV snapshots by activation order, bundles by import (`version` is the manifest digest,
+            `as_of` its creation time).
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/FeedVersion'
+        last_success:
+          description: The last successful update or import since the start; absent before one.
+          type: string
+          format: date-time
+        last_failure:
+          $ref: '#/components/schemas/FeedFailure'
+    FeedVersion:
+      type: object
+      required:
+        - version
+        - as_of
+      properties:
+        version:
+          type: string
+        as_of:
+          type: string
+          format: date-time
+    FeedFailure:
+      description: The last failed update or import since the start, kept after a later success.
+      type: object
+      required:
+        - at
+        - reason
+      properties:
+        at:
+          type: string
+          format: date-time
+        reason:
           type: string
     FeedBundleImport:
       description: >-

@@ -7,6 +7,7 @@ use std::time::Duration;
 use crate::{
     blackbox::{
         TestResult,
+        bundle::import::time,
         enrichment_stub::{EnrichmentStub, Tamper},
         findings::{Finding, checked, finding, grype_db},
         logged_line,
@@ -18,6 +19,7 @@ use crate::{
     enrichment_updates::{
         ENTRIES, count, freshness, publish_first, reason_becomes, served, snapshots_become,
     },
+    feed_sources::connected_feed,
 };
 use sqlx::PgPool;
 
@@ -49,14 +51,16 @@ async fn a_failed_or_invalid_fetch_keeps_the_previous_snapshot_and_is_stale(
         );
         let (entry, caveats) = freshness(&server, &auditor, feed)?;
         assert_eq!(entry["stale"], true, "{entry}");
-        let version = if feed == "kev" {
-            "2026.12.10"
+        // Story 4.7: one plain caveat in the entry and the list; the reason only in the entry.
+        let failed = if feed == "kev" {
+            "The last update of the exploited list (KEV) failed, so Actively exploited may be out of date."
         } else {
-            "2026-12-11"
+            "The last update of the exploit prediction (EPSS) failed, so EPSS scores may be out of date."
         };
+        assert_eq!(entry["caveat"], failed, "{entry}");
+        assert!(caveats.iter().any(|caveat| caveat == failed), "{caveats:?}");
         assert!(
-            caveats.iter().any(|caveat| caveat.contains(reason)
-                && caveat.ends_with(&format!("; {version} stays active."))),
+            caveats.iter().all(|caveat| !caveat.contains(reason)),
             "{caveats:?}"
         );
     }
@@ -68,6 +72,12 @@ async fn a_failed_or_invalid_fetch_keeps_the_previous_snapshot_and_is_stale(
             "{}",
             server.log()
         );
+        // Story 4.7: Settings → Sources names the failure and its reason.
+        let status = connected_feed(&server, &auditor, feed)?;
+        let reason = status["last_failure"]["reason"]
+            .as_str()
+            .unwrap_or_default();
+        assert!(reason.contains("HTTP 500"), "{status}");
     }
     // Never partially applied: the first snapshots and entries are all there is.
     assert_eq!(
@@ -96,6 +106,14 @@ async fn a_failed_or_invalid_fetch_keeps_the_previous_snapshot_and_is_stale(
             "{}",
             server.log()
         );
+        // The last failure stays after the success, which is newer.
+        let status = connected_feed(&server, &auditor, feed)?;
+        let reason = status["last_failure"]["reason"]
+            .as_str()
+            .unwrap_or_default();
+        assert!(reason.contains("HTTP 500"), "{status}");
+        let succeeded = time(&status["last_success"])?;
+        assert!(succeeded > time(&status["last_failure"]["at"])?, "{status}");
     }
     assert_eq!(
         count(&mut sql, "SELECT count(*) FROM enrichment.snapshots").await?,
@@ -189,12 +207,13 @@ async fn a_refused_cve_list_or_osv_check_writes_nothing_and_is_stale(
             entry["stale"] == true && (feed == "osv" || entry.get("as_of").is_none()),
             "{entry}"
         );
-        assert!(
-            caveats.iter().any(
-                |caveat| caveat.contains("HTTP 500") && caveat.ends_with("none is active yet.")
-            ),
-            "{caveats:?}"
-        );
+        // Never loaded: a `feed_missing` gap's caveat; OSV, dated by its check, its failure.
+        let caveat = if feed == "osv" {
+            "The last update of the open source advisories (OSV) failed, so OSV advisories may be out of date."
+        } else {
+            "No CVE List records are present, so no issue shows its CNA description or CVSS. Its last update failed."
+        };
+        assert!(caveats.iter().any(|found| found == caveat), "{caveats:?}");
     }
     // Never partially applied: no snapshot, record or entry.
     for statement in [

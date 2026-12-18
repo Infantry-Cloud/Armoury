@@ -79,7 +79,10 @@ test('summary rows hide Licences, Negligible and Not rated yet at 0, never the o
 });
 
 test('the summary line: what needs attention, nothing, or the Story 2.9 line before any check', () => {
-	const checked = { provenance: { coverage: { scanned: 6 } } } as Posture;
+	const checked = {
+		gaps: [],
+		provenance: { coverage: { scanned: 6 }, freshness: [] }
+	} as unknown as Posture;
 	const unchecked = { provenance: { coverage: { scanned: 0 } } } as Posture;
 	expect(issuesLine(checked, counts())).toBe('2 need attention today. 210 not reviewed yet.');
 	expect(issuesLine(checked, counts({ needs_attention: 1 }))).toBe(
@@ -87,6 +90,37 @@ test('the summary line: what needs attention, nothing, or the Story 2.9 line bef
 	);
 	expect(issuesLine(checked, counts({ needs_attention: 0 }))).toBe('Nothing needs you today.');
 	expect(issuesLine(unchecked, counts())).toBeUndefined();
+	// Story 4.7: a stale feed's caveat, or a never-loaded feed, scopes the claim to the data we have.
+	const stale = {
+		...checked,
+		provenance: { ...checked.provenance, freshness: [{ feed: 'kev', stale: true, caveat: 'Old.' }] }
+	} as Posture;
+	expect(issuesLine(stale, counts({ needs_attention: 0 }))).toBe(
+		'Nothing needs you in the data we have.'
+	);
+	const missing = {
+		...checked,
+		gaps: [{ kind: 'feed_missing', count: 0, feed: 'kev' }]
+	} as Posture;
+	expect(issuesLine(missing, counts({ needs_attention: 0 }))).toBe(
+		'Nothing needs you in the data we have.'
+	);
+	const noDatabase = {
+		...checked,
+		gaps: [{ kind: 'no_database', count: 3 }]
+	} as Posture;
+	expect(
+		issuesLine(noDatabase, counts({ needs_attention: 0 })),
+		'no DB: its no_database gap hides the feed_missing gap'
+	).toBe('Nothing needs you in the data we have.');
+	const failedOnly = {
+		...checked,
+		provenance: { ...checked.provenance, freshness: [{ feed: 'kev', stale: true }] }
+	} as Posture;
+	expect(
+		issuesLine(failedOnly, counts({ needs_attention: 0 })),
+		'stale without a caveat: the air-gapped feeds'
+	).toBe('Nothing needs you today.');
 });
 
 test('the words for places, more rows, the scope sentence, the badge and the source date', () => {

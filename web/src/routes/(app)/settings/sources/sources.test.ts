@@ -1,5 +1,6 @@
 // Story 4.6 (AC 1, FR10): Settings → Sources imports an offline bundle: the file goes as the request body, the
 // answer lists each component, a refusal shows the API reason, and only an admin gets the import control.
+// Story 4.7 (AC 3, UX-DR15): every role reads each feed's versions, last success and last failure; DW-175.
 import { QueryClient } from '@tanstack/svelte-query';
 import type { Component } from 'svelte';
 import { render } from 'svelte/server';
@@ -11,8 +12,16 @@ import { componentLine } from '$lib/messages/sources';
 import { postureKey } from '$lib/posture/posture';
 import Harness from '../../query-harness.svelte';
 import Page from './+page.svelte';
+import FeedStatus from './FeedStatus.svelte';
 import ImportResult from './ImportResult.svelte';
-import { type FeedBundleImport, importBundle, importMutation } from './sources';
+import {
+	BUNDLE_CAP,
+	type FeedBundleImport,
+	type FeedList,
+	feedsKey,
+	importBundle,
+	importMutation
+} from './sources';
 
 const IMPORTED: FeedBundleImport = {
 	manifest_digest: `sha256:${'a'.repeat(64)}`,
@@ -117,9 +126,92 @@ test('a refused import shows the API reason as an alert, and no result', () => {
 	expect(body).not.toContain('role="status"');
 });
 
-test('any outcome of an import refreshes the posture', async () => {
+test('any outcome of an import refreshes the posture and the feed status', async () => {
 	const client = new QueryClient();
 	client.setQueryData(postureKey, { as_of: '2026-12-17T09:00:00Z' });
+	client.setQueryData(feedsKey, { as_of: '2026-12-17T09:00:00Z' });
 	await importMutation(client, globalThis.fetch).onSettled();
 	expect(client.getQueryState(postureKey)?.isInvalidated).toBe(true);
+	expect(client.getQueryState(feedsKey)?.isInvalidated).toBe(true);
+});
+
+test('DW-175: a bundle above 8 GiB is refused before the upload, and a lost answer says the import may finish', async () => {
+	const { requests, fetch } = answering(201, IMPORTED);
+	const large = new File([], 'big.tar');
+	Object.defineProperty(large, 'size', { value: BUNDLE_CAP + 1 });
+	await expect(importBundle(large, fetch)).rejects.toMatchObject({
+		message: 'This bundle is larger than 8 GiB, the most an import takes.'
+	});
+	expect(requests).toHaveLength(0);
+	const reset = (async () => {
+		throw new TypeError('network error');
+	}) as typeof globalThis.fetch;
+	const lost = importBundle(new File([new Uint8Array([1])], 'b.tar'), reset);
+	await expect(lost).rejects.toBeInstanceOf(ApiError);
+	await expect(lost).rejects.toMatchObject({
+		message: expect.stringContaining('Another import may be running, or the answer was lost')
+	});
+	const proxy = (async () =>
+		new Response('<html>Gateway Timeout</html>', { status: 504 })) as typeof globalThis.fetch;
+	await expect(importBundle(new File([new Uint8Array([1])], 'b.tar'), proxy)).rejects.toMatchObject(
+		{
+			status: 504,
+			message: expect.stringContaining('an import that started still finishes')
+		}
+	);
+	const ingress = (async () =>
+		new Response('<html>413 Request Entity Too Large</html>', {
+			status: 413
+		})) as typeof globalThis.fetch;
+	const tooLarge = importBundle(new File([new Uint8Array([1])], 'b.tar'), ingress);
+	await expect(tooLarge).rejects.toMatchObject({ status: 413 });
+	await expect(tooLarge).rejects.not.toMatchObject({
+		message: expect.stringContaining('still finishes')
+	});
+});
+
+const FEEDS: FeedList = {
+	as_of: '2026-12-17T12:00:00Z',
+	air_gapped: true,
+	feeds: [
+		{
+			feed: 'vulnerability_db',
+			versions: [
+				{ version: 'v6.1.10_2026-12-16T06:20:24Z', as_of: '2026-12-16T08:00:00Z' },
+				{ version: 'v6.1.10_2026-12-15T06:20:24Z', as_of: '2026-12-15T08:00:00Z' }
+			],
+			last_success: '2026-12-17T11:00:00Z',
+			last_failure: { at: '2026-12-17T09:00:00Z', reason: 'the DB archive: its checksum differs' }
+		},
+		{ feed: 'cve_list', versions: [] },
+		{
+			feed: 'bundle',
+			// A re-imported bundle repeats its digest: both rows stay.
+			versions: [
+				{ version: `sha256:${'a'.repeat(64)}`, as_of: '2026-12-16T09:00:00Z' },
+				{ version: `sha256:${'a'.repeat(64)}`, as_of: '2026-12-16T09:00:00Z' }
+			]
+		}
+	]
+};
+
+test('the feed status: each feed in words, its last success and failure with the reason, and its versions', () => {
+	const { body } = render(FeedStatus, { props: { list: FEEDS } });
+	const feeds = [
+		...body.matchAll(
+			/<li [^>]*data-feed="[^"]*"[^>]*>([\s\S]*?)(?=<li [^>]*data-feed=|<\/ul>\s*(?:<!--[^>]*-->\s*)*$)/g
+		)
+	].map(([, inner]) => text(inner));
+	expect(feeds).toEqual([
+		'Vulnerability data (Grype DB) Last success 1 h ago Last failure 3 h ago: the DB archive: its checksum differs v6.1.10_2026-12-16T06:20:24Z · 16 Dec v6.1.10_2026-12-15T06:20:24Z · 15 Dec',
+		'CVE records (CVE List) Last success: not since the start Last failure: not since the start No version yet',
+		`Offline update (feed bundle) Last success: not since the start Last failure: not since the start sha256:${'a'.repeat(64)} · 16 Dec sha256:${'a'.repeat(64)} · 16 Dec`
+	]);
+	expect(body).toContain('aria-label="Vulnerability data (Grype DB) versions"');
+});
+
+test('every role reads the feed status; it loads with the page', () => {
+	for (const role of ['admin', 'analyst', 'auditor'] as const) {
+		expect(page({ username: 'ada', role }), role).toContain('Feed status');
+	}
 });

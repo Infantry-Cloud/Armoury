@@ -1694,11 +1694,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-175: A browser loses the 409 or 413 answer to a large bundle upload
 
-- Status: open
+- Status: resolved
 - Owner: `web/src/routes/(app)/settings/sources/` (the next change to the import page)
 - Source: Story 4.6, Code Review (2026-12-17)
 - Severity: low
 - Detail: `POST /api/v1/feed-bundles` answers 409 `import_running` and the declared-length 413 through `auth::middleware::refuse`, which drains at most 64 KiB. A browser sends no `Expect: 100-continue`, so for a large file the connection resets and Settings → Sources shows a network failure instead of the reason. The tests send `Expect: 100-continue` and do not see it. After a proxy timeout or a lost answer, the page also does not say that the import can still finish (it runs in its own task). Settle: check `file.size` against 8 GiB before the upload, and name both causes (another import, a lost answer) in the network-failure message.
+- Resolution: Story 4.7 (T7): `importBundle` refuses a file above 8 GiB before the upload, and a reset connection or an answer without the envelope (a proxy timeout) reads "Another import may be running, or the answer was lost on the way; an import that started still finishes" (`settings/sources/sources.test.ts`).
 
 ## DW-176: Three upload paths of the bundle import have no test
 
@@ -1707,3 +1708,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.6, Code Review (2026-12-17)
 - Severity: low
 - Detail: no test covers (1) a body without `Content-Length` that goes over the cap while it streams (`Received::TooLarge`, 413, run folder removed); (2) an upload that the client cuts (`Received::Cut`, 400 `invalid_request`, the lock released for the next import; the idle cut has a unit test); (3) a client that closes the socket after the body: the import finishes in its own task and the posture shows it. The cap is a `const`, so (1) needs an injectable cap; (3) needs a socket-close helper that waits for `feeds.bundle_imports`.
+
+## DW-177: `AGENTS.md` layout misses the Story 4.7 feed status and thresholds
+
+- Status: open
+- Owner: `AGENTS.md` (the next agent-context update that Daniel agrees)
+- Source: Story 4.7, Build review (2026-12-18)
+- Severity: low
+- Detail: The `AGENTS.md` "Layout" does not list `control-plane/src/posture/sources.rs` (`GET /api/v1/feeds`, Settings → Sources feed status), the per-feed thresholds in `posture/freshness.rs` (`ARMOURY_STALE_AFTER_*`, `ARMOURY_BUNDLE_STALE_AFTER`, chart `control-plane.freshness.*`), the `feed_missing` gap or `web/src/routes/(app)/settings/sources/FeedStatus.svelte`. Agent-context files change only with Daniel's agreement, so the review deferred it (spec triage R18).

@@ -19,7 +19,7 @@ use tokio::sync::{Mutex, OwnedMutexGuard};
 use super::verify::{Failure, verify_into};
 use crate::{
     enrichment::{self, Enrichment},
-    feeds::{Feeds, UpdateFailure},
+    feeds::{Check, Feeds, UpdateFailure},
     signing::Cosign,
     tools::{self, RunFolder},
 };
@@ -187,16 +187,27 @@ impl Importer {
         activate::activate(&self.feeds, &verified, prepared, actor).await
     }
 
-    /// Each feed's failure state: the five feeds and, through the DB's, the bundle entry.
+    /// Each feed's failure state: the five feeds and, through the DB's, the bundle entry; the
+    /// bundle's own check keeps the last success and the newest failure for Settings → Sources.
     fn mark(&self, reason: Option<&str>) {
+        let now = Timestamp::now();
         let failure = reason.map(|reason| UpdateFailure {
-            at: Timestamp::now(),
+            at: now,
             reason: reason.to_owned(),
         });
-        self.feeds.set_failure(failure.clone());
+        let mark = |check: &mut Check| match &failure {
+            Some(failure) => check.fail(failure.clone()),
+            None => check.failure = None,
+        };
+        self.feeds.set_check(mark);
+        self.feeds.set_bundle_check(|check| {
+            mark(check);
+            if failure.is_none() {
+                check.succeeded_at = Some(now);
+            }
+        });
         for feed in ENRICHED {
-            self.enrichment
-                .set_check(feed, |check| check.failure = failure.clone());
+            self.enrichment.set_check(feed, mark);
         }
     }
 }

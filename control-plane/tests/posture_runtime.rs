@@ -174,12 +174,13 @@ async fn a_quiet_cluster_and_unmatched_digests_are_gaps_with_caveats(
             json!({ "kind": "unmatched", "count": 2 })
         ]
     );
-    // Runtime gaps follow the artifact gaps.
-    let kinds: Vec<&Value> = (answer["gaps"].as_array().into_iter().flatten())
-        .map(|gap| &gap["kind"])
+    // Runtime gaps follow the artifact gaps and the never-loaded enrichment feeds (Story 4.7).
+    let kinds: Vec<&str> = (answer["gaps"].as_array().into_iter().flatten())
+        .filter_map(|gap| gap["kind"].as_str())
         .collect();
-    assert_eq!(kinds.len(), 3, "{kinds:?}");
-    assert_eq!(kinds[0], "waiting");
+    let missing = ["feed_missing"; 4];
+    let expected = [&["waiting"][..], &missing, &["not_reporting", "unmatched"]].concat();
+    assert_eq!(kinds, expected);
     let caveats = runtime_caveats(&answer);
     assert_eq!(caveats.len(), 3, "{caveats:?}");
     let quiet = format!(
