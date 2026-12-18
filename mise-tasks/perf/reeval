@@ -1,0 +1,229 @@
+#!/usr/bin/env bash
+#MISE description="NFR5 one-hour re-evaluation at the scale anchor: the fleet on Grype DB A, then B online (delta, enrichment re-join, full re-check) or by bundle (ARMOURY_REEVAL_SOURCE=bundle), in a fresh armoury-perf-* namespace; appends the row to perf/reeval/record.md; a miss fails (not part of check, ci or e2e)"
+set -euo pipefail
+: "${ARMOURY_OKTETO_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
+: "${ARMOURY_KUBE_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
+# No command may wait for input: a prompt beyond the documented values fails the run.
+exec </dev/null
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+fixtures="$root/perf/reeval"
+scale="$root/perf/scale-anchor"
+record="${ARMOURY_REEVAL_RECORD:-$fixtures/record.md}"
+via="${ARMOURY_REEVAL_SOURCE:-online}"
+repositories="${ARMOURY_SCALE_REPOSITORIES:-300}"
+tags="${ARMOURY_SCALE_TAGS:-10}"
+# NOTE: smoke-run override of the driver's 3-hour cap per phase; it decides no gate (each bound is 1 h).
+phase_s="${ARMOURY_REEVAL_PHASE_S:-10800}"
+for value in "$repositories" "$tags" "$phase_s"; do
+  [[ "$value" =~ ^[1-9][0-9]*$ ]] || { echo "perf:reeval: sizes and the phase cap must be positive integers, not '$value'" >&2; exit 2; }
+done
+[ "$via" = online ] || [ "$via" = bundle ] || { echo "perf:reeval: ARMOURY_REEVAL_SOURCE must be online or bundle, not '$via'" >&2; exit 2; }
+bases=30
+# The driver's caps: 24 h for the initial evaluation, 3 h for each later phase, 1 h for the full re-check.
+wait_s=$((40 * 3600))
+# NOTE: test-only override of the 30 s poll.
+poll_s="${ARMOURY_REEVAL_POLL_S:-30}"
+okteto_flags=(--context "$ARMOURY_OKTETO_CONTEXT" --file okteto.yaml)
+namespace="armoury-perf-$(date +%Y%m%d%H%M%S)-$$-$RANDOM"
+kube=(--context "$ARMOURY_KUBE_CONTEXT" --namespace "$namespace")
+control_plane=(--selector app.kubernetes.io/name=armoury-control-plane)
+work="$(mktemp -d)"
+task=perf:reeval
+# shellcheck source=SCRIPTDIR/../../perf/namespace.sh
+source "$root/perf/namespace.sh"
+gate=http://feed-gate:8080
+# NOTE: the dev vCluster serves DNS on port 1053 (as ci:e2e); the fleet registry, and online the feed gate.
+peer() { printf '{"to":[{"podSelector":{"matchLabels":{"app.kubernetes.io/name":"%s"}}}],"ports":[{"protocol":"TCP","port":%d}]}' "$1" "$2"; }
+egress="[{\"to\":[{\"namespaceSelector\":{}}],\"ports\":[{\"protocol\":\"UDP\",\"port\":1053},{\"protocol\":\"TCP\",\"port\":1053}]},$(peer fleet-registry 5000)"
+if [ "$via" = online ]; then egress+=",$(peer feed-gate 8080)"; fi
+egress+="]"
+
+append_fail_row() {
+  local fleet
+  fleet="$(measure fleetText "$(printf '{"repositories":%d,"tags":%d,"bases":%d,"expected":%d}' "$repositories" "$tags" "$bases" $((repositories * tags + bases)))" 2>/dev/null ||
+    echo "$repositories × $tags + $bases bases")"
+  printf '| %s | %s | %s | %s | %s | - | - | - | - |\n' "$(date -u +%Y-%m-%dT%H:%MZ)" "$(revision)" "$via" "$fleet" "$result" >>"$record"
+  echo "perf:reeval: $result (record: $record)"
+}
+trap_cleanup
+
+# Scope of this instance, `armoury bundle create` of the built image in Pod `$1`, then its tar served (D7).
+make_bundle() {
+  local name="$1" image
+  image="$(kubectl get deployment/armoury-control-plane "${kube[@]}" -o jsonpath='{.spec.template.spec.containers[0].image}')"
+  [ -n "$image" ] || { echo "perf:reeval: the control-plane Deployment names no image" >&2; exit 1; }
+  kubectl exec deployment/armoury-control-plane -c control-plane "${kube[@]}" -- armoury bundle scope >"$work/$name-scope.json"
+  kubectl create configmap "$name-scope" "${kube[@]}" --from-file=scope.json="$work/$name-scope.json"
+  sed -e "s|{{ name }}|$name|g" -e "s|{{ image }}|$image|g" "$fixtures/bundle-maker.yaml" >"$work/$name.yaml"
+  kubectl create "${kube[@]}" -f "$work/$name.yaml"
+  if ! served "$name"; then
+    kubectl logs "pod/$name" -c create --tail=50 "${kube[@]}" >&2 || true
+    echo "perf:reeval: $name did not serve a bundle" >&2
+    exit 1
+  fi
+}
+
+# The bundle server of `$1` is ready within 90 minutes; the Pod retries a failed `bundle create`, and a Failed Pod ends the wait.
+served() {
+  local deadline=$(($(date +%s) + 90 * 60)) state
+  while [ "$(date +%s)" -lt "$deadline" ]; do
+    state="$(kubectl get "pod/$1" "${kube[@]}" -o jsonpath='{.status.phase} {.status.containerStatuses[0].ready}' || true)"
+    case "$state" in
+      "Running true") return 0 ;;
+      Failed*) return 1 ;;
+    esac
+    sleep "$poll_s" &
+    wait $!
+  done
+  return 1
+}
+
+has_line() { [ -n "$(sed -n "/^$1\$/p" "$work/driver.log" 2>/dev/null)" ]; }
+
+cd "$root"
+expected=$((repositories * tags + bases))
+echo "perf:reeval: $via, $repositories repositories x $tags tags + $bases bases ($expected images)"
+
+# seed: the namespace, the fleet registry and the feed gate (D1, D2); they start while the images build.
+current=seed
+create_namespace
+kubectl create configmap fleet-size "${kube[@]}" --from-literal=repositories="$repositories" --from-literal=tags="$tags"
+kubectl create "${kube[@]}" -f "$scale/fleet-registry.yaml"
+kubectl create configmap feed-gate "${kube[@]}" --from-file=feed-gate.mjs="$fixtures/feed-gate.mjs" --from-file=databases.json="$fixtures/databases.json"
+# Online, every enrichment source stays closed until the fleet is on B (D6); the bundle maker needs them open.
+feeds=closed
+if [ "$via" = bundle ]; then feeds=open; fi
+kubectl create configmap feed-gate-settings "${kube[@]}" --from-literal=GATE_LISTING=a --from-literal=GATE_FEEDS="$feeds"
+kubectl create "${kube[@]}" -f "$fixtures/feed-gate.yaml"
+current=build
+okteto build "${okteto_flags[@]}" --namespace "$namespace"
+current=seed
+if ! kubectl wait pod/fleet-registry "${kube[@]}" --for=condition=Ready --timeout=90m; then
+  kubectl logs pod/fleet-registry -c seed --tail=50 "${kube[@]}" >&2 || true
+  echo "perf:reeval: the fleet registry did not turn Ready" >&2
+  exit 1
+fi
+if ! kubectl wait pod/feed-gate "${kube[@]}" --for=condition=Ready --timeout=10m; then
+  kubectl logs pod/feed-gate --tail=20 "${kube[@]}" >&2 || true
+  echo "perf:reeval: the feed gate did not turn Ready (a pinned archive missing?)" >&2
+  exit 1
+fi
+
+# deploy: air-gapped first, so the first Pod fetches nothing from a public source (see record.md "Install").
+current=deploy
+okteto deploy "${okteto_flags[@]}" --namespace "$namespace" --no-build --wait --timeout 30m \
+  --var ARMOURY_AIR_GAPPED=true --var "ARMOURY_EXTRA_EGRESS=$egress"
+
+# env: online, the gate's URLs and short intervals (D2); bundle, the trusted public key (D7).
+current="env"
+if [ "$via" = online ]; then
+  kubectl set env deployment/armoury-control-plane "${kube[@]}" ARMOURY_AIR_GAPPED=false \
+    ARMOURY_TEST_GRYPE_DB_LISTING="$gate/grype/latest.json" ARMOURY_TEST_KEV_URL="$gate/kev" \
+    ARMOURY_TEST_EPSS_URL="$gate/epss" ARMOURY_TEST_CVE_LIST_URL="$gate/cve-list/" \
+    ARMOURY_TEST_OSV_API_URL="$gate/osv-api/" ARMOURY_TEST_OSV_ALL_URL="$gate/osv-all" \
+    ARMOURY_FEEDS_UPDATE_INTERVAL=1m ARMOURY_ENRICHMENT_UPDATE_INTERVAL=2m
+else
+  # The password reaches the cluster as a file, never as an argument.
+  node -e 'process.stdout.write(require("crypto").randomBytes(24).toString("hex"))' >"$work/password"
+  COSIGN_PASSWORD="$(cat "$work/password")" cosign generate-key-pair --output-key-prefix "$work/bundle" >/dev/null
+  kubectl create secret generic bundle-key "${kube[@]}" --from-file=cosign.key="$work/bundle.key" --from-file=password="$work/password"
+  kubectl set env deployment/armoury-control-plane "${kube[@]}" ARMOURY_BUNDLE_TRUSTED_PUBLIC_KEYS="$(cat "$work/bundle.pub")"
+fi
+kubectl rollout status deployment/armoury-control-plane "${kube[@]}" --timeout=20m
+poll_health
+
+# logs: every control-plane line from here on, for the stage times (D4) and the full re-check (D5).
+current=logs
+stream "$work/control-plane.log" deployment/armoury-control-plane "${kube[@]}" &
+streams+=($!)
+
+if [ "$via" = bundle ]; then
+  current=bundle
+  make_bundle bundle-a
+fi
+
+# driver: the scale-anchor driver Pod runs this story's driver.mjs (D3-D6); it asks for a restart or bundle B.
+current=driver
+kubectl create configmap scale-driver "${kube[@]}" --from-file=driver.mjs="$fixtures/driver.mjs" \
+  --from-file=measure.mjs="$fixtures/measure.mjs" --from-file=scale-measure.mjs="$scale/measure.mjs" \
+  --from-file=databases.json="$fixtures/databases.json"
+kubectl create configmap scale-driver-settings "${kube[@]}" --from-literal=SCALE_REPOSITORIES="$repositories" \
+  --from-literal=SCALE_TAGS="$tags" --from-literal=SCALE_BASES="$bases" --from-literal=REEVAL_SOURCE="$via" \
+  --from-literal=SCALE_MEASURE=./scale-measure.mjs --from-literal=REEVAL_PHASE_S="$phase_s"
+kubectl create "${kube[@]}" -f "$scale/driver.yaml"
+stream "$work/driver.log" pod/scale-driver --pod-running-timeout=10m "${kube[@]}" &
+streams+=($!)
+deadline=$(($(date +%s) + wait_s))
+lookups=0
+shown=0
+restarted=0
+bundled=""
+while :; do
+  lines="$(wc -l <"$work/driver.log" 2>/dev/null || echo 0)"
+  if [ "$lines" -gt "$shown" ]; then sed -n "$((shown + 1)),${lines}p" "$work/driver.log"; shown=$lines; fi
+  if [ -z "$bundled" ] && has_line 'NEED bundle-b'; then
+    bundled=1
+    current=bundle
+    make_bundle bundle-b
+    current=driver
+  fi
+  if [ "$restarted" -eq 0 ] && has_line 'NEED restart'; then
+    restarted=1
+    # Its emptyDir goes with it, so the new Pod holds only C and runs `full` (D5); keep its lines first.
+    kubectl logs deployment/armoury-control-plane "${kube[@]}" >>"$work/control-plane.log" || true
+    # C is listed just before the delete: the old Pod's next check is up to a minute away.
+    kubectl exec pod/feed-gate "${kube[@]}" -- node -e \
+      'fetch("http://localhost:8080/admin/listing/c", { method: "POST" }).then((r) => process.exit(r.ok ? 0 : 1))'
+    kubectl delete pod "${kube[@]}" "${control_plane[@]}" --wait=false
+  fi
+  # After the requests: a driver that asked and then ended still gets its answer read.
+  if phase="$(kubectl get pod/scale-driver "${kube[@]}" -o jsonpath='{.status.phase}')"; then
+    lookups=0
+    [ -n "$phase" ] || { echo "perf:reeval: the driver Pod has no phase" >&2; exit 1; }
+    [ "$phase" != Succeeded ] && [ "$phase" != Failed ] || break
+  else
+    lookups=$((lookups + 1))
+    [ "$lookups" -lt 10 ] || { echo "perf:reeval: the driver Pod could not be read" >&2; exit 1; }
+  fi
+  poll_health
+  [ "$(date +%s)" -lt "$deadline" ] || { echo "perf:reeval: the driver did not finish within 40 h" >&2; exit 1; }
+  # In the background, so SIGTERM is handled at once rather than after the sleep.
+  sleep "$poll_s" &
+  wait $!
+done
+poll_health
+# A last full read: the stream may lag behind the container's final lines (repeated lines count once).
+kubectl logs deployment/armoury-control-plane "${kube[@]}" >>"$work/control-plane.log" || true
+stop_streams
+kubectl logs pod/scale-driver "${kube[@]}" >"$work/driver.log"
+sed -n 's/^RESULT //p' "$work/driver.log" | tail -n 1 >"$work/result.json"
+if [ "$phase" != Succeeded ] || [ ! -s "$work/result.json" ]; then
+  sed -n 's/^FAIL /perf:reeval: the driver failed: /p' "$work/driver.log" >&2
+  exit 1
+fi
+
+current=logs
+# The control plane logs its SBOM worker count at start; without it the stream caught nothing.
+if ! node -e 'process.exit(require("fs").readFileSync(process.argv[1], "utf8").includes("SBOM generation configured") ? 0 : 1)' "$work/control-plane.log" 2>/dev/null; then
+  echo "perf:reeval: the control-plane log stream caught no start line" >&2
+  exit 1
+fi
+
+# The row: the verdict, every stage time and, on a miss, the R11 evaluation; the deliberate restart is not counted.
+node --input-type=module -e '
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+const [file, resultFile, logFile, healthFile, restarted, date, revision, out] = process.argv.slice(1);
+const measure = await import(file);
+const result = JSON.parse(readFileSync(resultFile, "utf8"));
+const read = existsSync(healthFile) ? JSON.parse(readFileSync(healthFile, "utf8")) : null;
+const health = read ? { restarts: Math.max(0, read.restarts - Number(restarted)), ooms: read.ooms } : { restarts: "-", ooms: "-" };
+const { status, row, r11 } = measure.report(result, readFileSync(logFile, "utf8").split("\n"), health, date, revision);
+writeFileSync(out, `${status}\n${row}\n${r11}\n`);
+' "$fixtures/measure.mjs" "$work/result.json" "$work/control-plane.log" "$work/health.json" "$restarted" \
+  "$(date -u +%Y-%m-%dT%H:%MZ)" "$(revision)" "$work/row.txt"
+result="$(sed -n 1p "$work/row.txt")"
+sed -n 2p "$work/row.txt" >>"$record"
+echo "perf:reeval: $result (record: $record)"
+sed -n 3p "$work/row.txt"
+finish

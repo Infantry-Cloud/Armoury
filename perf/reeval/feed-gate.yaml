@@ -1,0 +1,59 @@
+# The `perf:reeval` feed gate (Story 4.8, D2): feed-gate.mjs and databases.json from the `feed-gate`
+# ConfigMap, its starting state from `feed-gate-settings`; it fails at start when a pinned archive is gone.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: feed-gate
+  labels:
+    app.kubernetes.io/name: feed-gate
+    app.kubernetes.io/part-of: armoury-perf
+spec:
+  restartPolicy: Never
+  containers:
+    - name: gate
+      # The node image of control-plane/Dockerfile; NOTE: no Docker Hub source (its pull limits).
+      image: public.ecr.aws/docker/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+      command: [node, /gate/feed-gate.mjs]
+      securityContext:
+        allowPrivilegeEscalation: false
+        runAsNonRoot: true
+        runAsUser: 1000
+      envFrom:
+        - configMapRef:
+            name: feed-gate-settings
+      ports:
+        - containerPort: 8080
+      readinessProbe:
+        httpGet:
+          path: /healthz
+          port: 8080
+        periodSeconds: 2
+      resources:
+        requests:
+          cpu: 100m
+          memory: 128Mi
+        limits:
+          cpu: "1"
+          memory: 512Mi
+      volumeMounts:
+        - name: gate
+          mountPath: /gate
+          readOnly: true
+  volumes:
+    - name: gate
+      configMap:
+        name: feed-gate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: feed-gate
+  labels:
+    app.kubernetes.io/part-of: armoury-perf
+spec:
+  selector:
+    app.kubernetes.io/name: feed-gate
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

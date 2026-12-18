@@ -1,7 +1,11 @@
 //! The delta between two Grype DBs: `grype db diff -o json <previous> <current>` through `tools`,
 //! read as the normalised package keys and vulnerability IDs it names; Armoury never reads the DB.
 
-use std::{collections::BTreeSet, path::Path, time::Duration};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use serde::Deserialize;
 
@@ -123,14 +127,15 @@ pub async fn diff(grype: &Path, previous: &Database, current: &Database) -> Resu
     let folder = tools::RunFolder::create(&std::env::temp_dir(), RUN_FOLDER)?;
     let mut env = feeds::db_env(folder.path(), folder.path());
     env.push(("GRYPE_DB_AUTO_UPDATE".to_owned(), "false".to_owned()));
-    let database = |db: &Database| db.folder.join(SCHEMA_FOLDER).display().to_string();
+    // TODO: Grype 0.122.1's diff writes to both DBs (`ANALYZE`, DW-179); only the current one is scanned
+    // again, so only it is copied. Re-check when the pinned Grype moves past 0.122.1.
     let args = vec![
         "db".to_owned(),
         "diff".to_owned(),
         "-o".to_owned(),
         "json".to_owned(),
-        database(previous),
-        database(current),
+        previous.folder.join(SCHEMA_FOLDER).display().to_string(),
+        copy(current, folder.path().join("current")).await?,
     ];
     let output = tools::run(tools::Invocation {
         program: grype,
@@ -148,6 +153,26 @@ pub async fn diff(grype: &Path, previous: &Database, current: &Database) -> Resu
         other => other,
     })?;
     Ok(output.stdout)
+}
+
+/// Copies the files of `db`'s schema folder into `into` and gives the copy's path for Grype.
+async fn copy(db: &Database, into: PathBuf) -> Result<String, Error> {
+    let from = db.folder.join(SCHEMA_FOLDER);
+    let path = into.display().to_string();
+    tokio::task::spawn_blocking(move || -> std::io::Result<()> {
+        std::fs::create_dir_all(&into)?;
+        for entry in std::fs::read_dir(&from)? {
+            let entry = entry?;
+            if entry.file_type()?.is_file() {
+                std::fs::copy(entry.path(), into.join(entry.file_name()))?;
+            }
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|error| Error::Copy(std::io::Error::other(error)))?
+    .map_err(Error::Copy)?;
+    Ok(path)
 }
 
 #[cfg(test)]

@@ -27,6 +27,8 @@ pub enum Error {
     Queue(#[from] riverqueue::Error),
     #[error("Grype's DB diff: {0}")]
     Tool(#[from] tools::Error),
+    #[error("copying a Grype DB for its diff: {0}")]
+    Copy(std::io::Error),
     #[error("Grype's DB diff is not a diff document: {0}")]
     Json(#[from] serde_json::Error),
     #[error("object store: {0}")]

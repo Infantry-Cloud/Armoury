@@ -54,7 +54,8 @@ sbom:
   # How long one Syft run may take (`30s`, `20m`). Empty: 20 minutes. Zero refuses the start.
   timeout: ""
   # The `/tmp` emptyDir where Syft downloads image layers; the root file system stays read-only. A
-  # feed bundle import also uses it: about twice the bundle's size while it runs (Story 4.6).
+  # feed bundle import also uses it: about twice the bundle's size while it runs (Story 4.6). A
+  # feed-delta diff copies the current Grype DB there: about 3.8 GB while it runs (Story 4.8, DW-179).
   scratchSizeLimit: 20Gi
 
 # The Grype vulnerability DB (Stories 2.4, 4.1), at /var/lib/armoury/feeds.

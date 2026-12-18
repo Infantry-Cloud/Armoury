@@ -1,0 +1,129 @@
+# A `perf:reeval` offline bundle (Story 4.8, D7): `armoury bundle create` of the built image against the
+# feed gate, then a static server of the tar. The task renders `{{ name }}` and `{{ image }}` (its digest).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ name }}"
+  labels:
+    app.kubernetes.io/name: "{{ name }}"
+    app.kubernetes.io/part-of: armoury-perf
+spec:
+  # A public source can fail once (KEV answered 502 in a smoke run): retry; the task's 90-minute wait bounds it.
+  restartPolicy: OnFailure
+  initContainers:
+    - name: create
+      # Distroless: the entrypoint is `armoury`, so only its arguments are given; no secret is among them.
+      image: "{{ image }}"
+      args: [bundle, create, --key, /key/cosign.key, --scope, /scope/scope.json, --out, /bundle/bundle.tar]
+      securityContext:
+        allowPrivilegeEscalation: false
+        runAsNonRoot: true
+      env:
+        - name: ARMOURY_AIR_GAPPED
+          value: "false"
+        - name: HOME
+          value: /tmp
+        - name: COSIGN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: bundle-key
+              key: password
+        - name: ARMOURY_TEST_GRYPE_DB_LISTING
+          value: http://feed-gate:8080/grype/latest.json
+        - name: ARMOURY_TEST_KEV_URL
+          value: http://feed-gate:8080/kev
+        - name: ARMOURY_TEST_EPSS_URL
+          value: http://feed-gate:8080/epss
+        - name: ARMOURY_TEST_CVE_LIST_URL
+          value: http://feed-gate:8080/cve-list/
+        - name: ARMOURY_TEST_OSV_API_URL
+          value: http://feed-gate:8080/osv-api/
+        - name: ARMOURY_TEST_OSV_ALL_URL
+          value: http://feed-gate:8080/osv-all
+      resources:
+        requests:
+          cpu: 250m
+          memory: 512Mi
+        limits:
+          cpu: "2"
+          memory: 3Gi
+      volumeMounts:
+        - name: bundle
+          mountPath: /bundle
+        - name: scratch
+          mountPath: /tmp
+        - name: key
+          mountPath: /key
+          readOnly: true
+        - name: scope
+          mountPath: /scope
+          readOnly: true
+  containers:
+    - name: serve
+      # The node image of control-plane/Dockerfile; NOTE: no Docker Hub source (its pull limits).
+      image: public.ecr.aws/docker/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1
+      command:
+        - node
+        - -e
+        - |
+          const { createReadStream, statSync } = require('node:fs');
+          const { pipeline } = require('node:stream');
+          const file = '/bundle/bundle.tar';
+          require('node:http').createServer((req, res) => {
+            if (req.url === '/healthz') { res.writeHead(200); return res.end(); }
+            if (req.url !== '/bundle.tar') { res.writeHead(404); return res.end(); }
+            res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-length': statSync(file).size });
+            if (req.method === 'HEAD') return res.end();
+            // An aborted download closes the file too.
+            pipeline(createReadStream(file), res, () => {});
+          }).listen(8080);
+      securityContext:
+        allowPrivilegeEscalation: false
+        runAsNonRoot: true
+        runAsUser: 1000
+      ports:
+        - containerPort: 8080
+      readinessProbe:
+        httpGet:
+          path: /healthz
+          port: 8080
+        periodSeconds: 5
+      resources:
+        requests:
+          cpu: 100m
+          memory: 64Mi
+        limits:
+          cpu: "1"
+          memory: 256Mi
+      volumeMounts:
+        - name: bundle
+          mountPath: /bundle
+          readOnly: true
+  volumes:
+    - name: bundle
+      emptyDir: {}
+    - name: scratch
+      emptyDir: {}
+    - name: key
+      secret:
+        secretName: bundle-key
+        items:
+          - key: cosign.key
+            path: cosign.key
+    - name: scope
+      configMap:
+        name: "{{ name }}-scope"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: "{{ name }}"
+  labels:
+    app.kubernetes.io/part-of: armoury-perf
+spec:
+  selector:
+    app.kubernetes.io/name: "{{ name }}"
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

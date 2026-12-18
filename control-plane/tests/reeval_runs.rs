@@ -7,7 +7,7 @@ use crate::blackbox::{
     database::Store,
     findings::get,
     reeval::{DIFF, V2, findings, fleet, history, run_becomes, scan_db, selected, sorted, version},
-    scan::{DB_VERSION, FakeGrype, SCAN_OUTPUT},
+    scan::{DB_BUILT, DB_VERSION, FakeGrype, SCAN_OUTPUT},
 };
 use serde_json::{Value, json};
 use sqlx::{PgPool, query_as, query_scalar};
@@ -74,19 +74,30 @@ async fn a_new_db_rescans_only_the_software_its_delta_names(superuser: PgPool) -
         selected(&mut sql, &v2).await?,
         sorted(vec![a.clone(), b.clone()])
     );
+    // The diff writes to the DBs it opens (DW-179): the current DB, which is scanned again, goes as a copy.
     let feeds = fleet.server.feeds.join("grype");
-    let diff = format!(
-        "db diff -o json {} {}",
-        feeds.join(DB_VERSION).join("6").display(),
-        feeds.join(&v2).join("6").display()
-    );
     let calls = grype.calls();
+    let diffs: Vec<_> = calls
+        .iter()
+        .filter(|call| call.starts_with("db diff -o json "))
+        .collect();
+    assert_eq!(diffs.len(), 1, "{calls:?}");
+    let built = format!("diff-built {} {}", DB_BUILT, V2.1);
+    assert!(calls.contains(&built), "previous, then current: {calls:?}");
+    let paths: Vec<_> = diffs[0].split(' ').skip(4).collect();
+    let previous = feeds.join(DB_VERSION).join("6");
+    assert!(
+        paths.len() == 2
+            && paths[0] == previous.to_string_lossy()
+            && paths[1].ends_with("/current")
+            && !paths[1].starts_with(&*feeds.to_string_lossy()),
+        "{paths:?}"
+    );
+    let live = std::fs::metadata(feeds.join(&v2).join("6").join("vulnerability.db"))?;
     assert_eq!(
-        calls
-            .iter()
-            .filter(|call| call.starts_with("db diff"))
-            .collect::<Vec<_>>(),
-        [&diff]
+        live.len(),
+        0,
+        "the diff left the current live DB as imported"
     );
     for (id, db) in [(a, &v2), (b, &v2), (c, &DB_VERSION.to_owned())] {
         assert_eq!(&scan_db(&mut sql, id).await?, db, "{id}");

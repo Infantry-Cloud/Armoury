@@ -25,27 +25,9 @@ namespace="armoury-perf-$(date +%Y%m%d%H%M%S)-$$-$RANDOM"
 kube=(--context "$ARMOURY_KUBE_CONTEXT" --namespace "$namespace")
 control_plane=(--selector app.kubernetes.io/name=armoury-control-plane)
 work="$(mktemp -d)"
-created=""
-interrupted=""
-current=""
-result=""
-streams=()
-
-revision() {
-  local head
-  head="$(cat "$root/.git/HEAD" 2>/dev/null || true)"
-  if [[ "$head" =~ ^[0-9a-f]{40}$ ]]; then echo "${head:0:12}"; else echo unknown; fi
-}
-
-# Runs measure.mjs's `$1` export over the remaining JSON arguments and prints its answer.
-measure() {
-  node --input-type=module -e '
-const [file, name, ...args] = process.argv.slice(1);
-const measure = await import(file);
-const answer = measure[name](...args.map((arg) => JSON.parse(arg)));
-console.log(typeof answer === "string" ? answer : JSON.stringify(answer));
-' "$fixtures/measure.mjs" "$@"
-}
+task=perf:scale-anchor
+# shellcheck source=SCRIPTDIR/../../perf/namespace.sh
+source "$root/perf/namespace.sh"
 
 fleet_json() {
   printf '{"repositories":%d,"tags":%d,"bases":%d,"expected":%d}' "$repositories" "$tags" "$bases" $((repositories * tags + bases))
@@ -57,63 +39,7 @@ append_fail_row() {
   printf '| %s | %s | %s | %s | - | - | - | - | - |\n' "$(date -u +%Y-%m-%dT%H:%MZ)" "$(revision)" "$fleet" "$result" >>"$record"
   echo "perf:scale-anchor: $result (record: $record)"
 }
-
-# Follows `kubectl logs -f` into a file (or stdout), again after each end: a restarted container ends the stream.
-stream() {
-  local into="$1"
-  shift
-  while :; do
-    kubectl logs -f "$@" >>"$into" 2>/dev/null || true
-    sleep 5
-  done
-}
-
-stop_streams() {
-  local pid children
-  for pid in ${streams[@]+"${streams[@]}"}; do
-    children="$(pgrep -P "$pid" 2>/dev/null || true)"
-    kill "$pid" 2>/dev/null || true
-    # shellcheck disable=SC2086 # one pid per word
-    [ -z "$children" ] || kill $children 2>/dev/null || true
-    wait "$pid" 2>/dev/null || true
-  done
-  streams=()
-}
-
-# Adds the control plane's restarts and OOM kills since the last reading to $work/health.json.
-poll_health() {
-  local pods state
-  pods="$(kubectl get pods "${kube[@]}" "${control_plane[@]}" -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.containerStatuses[0].restartCount}{" "}{.status.containerStatuses[0].lastState.terminated.reason}{"\n"}{end}' 2>/dev/null)" || return 0
-  state="$(cat "$work/health.json" 2>/dev/null || echo null)"
-  measure trackHealth "$state" "$(node -e 'console.log(JSON.stringify(process.argv[1].split("\n")))' "$pods")" >"$work/health.next" &&
-    mv "$work/health.next" "$work/health.json" || true
-}
-
-# Deletes only the namespace this run created, also on failure and interrupt; an interrupt adds no row.
-cleanup() {
-  local status=$?
-  trap - EXIT
-  # A second Ctrl-C must not kill `okteto namespace delete` and leave the namespace behind.
-  trap '' INT TERM
-  stop_streams
-  if [ -n "$interrupted" ] || [ "$status" -eq 130 ]; then
-    status="${interrupted:-130}"
-  elif [ -z "$result" ]; then
-    result="fail at ${current:-start}"
-    status=1
-    append_fail_row || echo "perf:scale-anchor: could not append the row to $record" >&2
-  fi
-  if [ -n "$created" ]; then
-    echo "perf:scale-anchor: deleting namespace $namespace"
-    OKTETO_CONTEXT="$ARMOURY_OKTETO_CONTEXT" okteto namespace delete "$namespace" ||
-      echo "perf:scale-anchor: could not delete namespace $namespace; delete it by hand" >&2
-  fi
-  rm -rf "$work"
-  exit "$status"
-}
-trap cleanup EXIT
-trap 'interrupted=130; exit 130' INT
-trap 'interrupted=143; exit 143' TERM
+trap_cleanup
 
 cd "$root"
 expected=$((repositories * tags + bases))
@@ -121,10 +47,7 @@ echo "perf:scale-anchor: $repositories repositories x $tags tags + $bases bases 
 
 # seed: the namespace and the fleet registry; it seeds while the images build.
 current=seed
-echo "perf:scale-anchor: creating namespace $namespace"
-# Set first: an interrupt during the create must still delete the namespace.
-created=1
-OKTETO_CONTEXT="$ARMOURY_OKTETO_CONTEXT" okteto namespace create "$namespace" --use=false
+create_namespace
 kubectl create configmap fleet-size "${kube[@]}" --from-literal=repositories="$repositories" --from-literal=tags="$tags"
 kubectl create "${kube[@]}" -f "$fixtures/fleet-registry.yaml"
 current=build
@@ -209,15 +132,4 @@ result="$(sed -n 1p "$work/row.txt")"
 sed -n 2p "$work/row.txt" >>"$record"
 echo "perf:scale-anchor: $result (record: $record)"
 sed -n 3p "$work/row.txt"
-case "$result" in
-  pass | smoke) exit 0 ;;
-  smoke*)
-    echo "perf:scale-anchor: smoke MISS: below the scale anchor, so not a gate result; look at the missed gates before the full run." >&2
-    exit 1
-    ;;
-  *)
-    echo "perf:scale-anchor: MISS: a scale-anchor gate was missed." >&2
-    echo "perf:scale-anchor: this is a blocking finding: raise it in deferred-work.md with severity high and the R11 line above." >&2
-    exit 1
-    ;;
-esac
+finish

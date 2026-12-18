@@ -65,6 +65,10 @@ db)
     if [ -f "$here/status.json" ]; then /bin/cat "$here/status.json"; else /bin/cat "$GRYPE_DB_CACHE_DIR/6/status.json"; fi ;;
   diff)
     if [ -f "$here/fail-diff" ]; then echo "[0001] ERROR unable to diff the databases" >&2; exit 1; fi
+    if [ ! -f "$5/vulnerability.db" ] || [ ! -f "$6/vulnerability.db" ]; then echo "ERROR no DB to diff" >&2; exit 1; fi
+    echo "diff-built $(/usr/bin/sed -n 's/.*"built":"\([^"]*\)".*/\1/p' "$5/status.json") $(/usr/bin/sed -n 's/.*"built":"\([^"]*\)".*/\1/p' "$6/status.json")" >> "$here/calls"
+    # As Grype 0.122.1: the diff writes to both DBs it opens, so their checksums no longer hold (DW-179).
+    echo analyzed >> "$5/vulnerability.db" && echo analyzed >> "$6/vulnerability.db" || exit 1
     if [ -f "$here/diff.json" ]; then /bin/cat "$here/diff.json"; else echo '{empty}'; fi ;;
   *) echo "ERROR unexpected grype db $2" >&2; exit 9 ;;
   esac ;;
@@ -74,6 +78,7 @@ db)
   if [ ! -f "$GRYPE_DB_CACHE_DIR/6/vulnerability.db" ] || [ "$GRYPE_DB_AUTO_UPDATE" != false ]; then
     echo "ERROR no DB at $GRYPE_DB_CACHE_DIR, or auto-update on" >&2; exit 8
   fi
+  if [ -s "$GRYPE_DB_CACHE_DIR/6/vulnerability.db" ]; then echo "failed to load vulnerability db: bad db checksum" >&2; exit 1; fi
   if [ -f "$here/fail" ]; then /bin/cat "$here/fail" >&2; exit 1; fi
   while [ -f "$here/slow" ]; do /bin/sleep 0.2; done
   out="$here/scan.json"

@@ -87,6 +87,63 @@ fn a_real_diff_gives_every_ecosystem_its_keys() {
     assert_eq!(delta.ids.len(), 24, "the unique IDs of the fixture");
 }
 
+/// The pruned DB fixture, gzipped, and its import record.
+const DB: &[u8] = include_bytes!("../../../tests/fixtures/grype-db/6/vulnerability.db.gz");
+const IMPORT: &str = include_str!("../../../tests/fixtures/grype-db/6/import.json");
+
+/// A DB version folder `<root>/<version>/6/` made from the fixture.
+fn version_folder(root: &Path, version: &str) -> Database {
+    let folder = root.join(version);
+    let schema = folder.join(SCHEMA_FOLDER);
+    std::fs::create_dir_all(&schema).unwrap();
+    let mut db = std::fs::File::create(schema.join("vulnerability.db")).unwrap();
+    std::io::copy(&mut flate2::read::GzDecoder::new(DB), &mut db).unwrap();
+    std::fs::write(schema.join("import.json"), IMPORT).unwrap();
+    Database {
+        version: version.to_owned(),
+        folder,
+    }
+}
+
+/// `grype db status` of a version folder, as each scan's DB check runs it.
+async fn status(grype: &Path, db: &Database, home: &Path) -> Result<Vec<u8>, tools::Error> {
+    let mut env = feeds::db_env(&db.folder, home);
+    env.push(("GRYPE_DB_AUTO_UPDATE".to_owned(), "false".to_owned()));
+    let args = ["db", "status", "-o", "json"].map(str::to_owned).to_vec();
+    let output = tools::run(tools::Invocation {
+        program: grype,
+        args,
+        env,
+        timeout: Duration::from_secs(60),
+        workdir: home,
+    })
+    .await?;
+    Ok(output.stdout)
+}
+
+#[tokio::test]
+async fn the_real_diff_leaves_the_current_database_valid() {
+    let grype = tools::locate("grype", std::env::var_os("PATH"));
+    assert!(grype.is_file(), "no grype on PATH; run `mise install`");
+    let root = std::env::temp_dir().join(format!("armoury-diff-{}", uuid::Uuid::now_v7()));
+    let home = root.join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    let previous = version_folder(&root, "previous");
+    let current = version_folder(&root, "current");
+
+    let output = diff(&grype, &previous, &current).await.unwrap();
+    parse(&output).unwrap();
+    // Only the current DB is scanned again; the previous one may carry the diff's statistics.
+    let answer = status(&grype, &current, &home).await;
+    let valid = answer
+        .as_ref()
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(bytes).ok())
+        .is_some_and(|status| status["valid"] == json!(true));
+    assert!(valid, "{answer:?}");
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 #[test]
 fn an_empty_diff_selects_nothing_and_other_output_is_refused() {
     let empty = json!({ "schema": SCHEMA, "databases": {} }).to_string();
