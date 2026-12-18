@@ -200,6 +200,32 @@ test('every route reflows with no horizontal scroll and every control is reachab
 	await page.setViewportSize({ width: 1280, height: 720 });
 });
 
+test('a feed failure reason with a long URL wraps on Settings → Sources at 320px (Story 4.7)', async () => {
+	const at = new Date().toISOString();
+	const reason = `unreachable: the feed did not answer: error sending request for url (https://grype.anchore.io/databases/v6/${'latest'.repeat(4)}.json)`;
+	await page.route('**/api/v1/feeds', (route) =>
+		route.fulfill({
+			json: {
+				as_of: at,
+				air_gapped: false,
+				feeds: [{ feed: 'vulnerability_db', versions: [], last_failure: { at, reason } }]
+			}
+		})
+	);
+	try {
+		await page.setViewportSize({ width: 320, height: 800 });
+		await visit('/settings/sources');
+		await expect(page.locator('[data-last-failure]')).toContainText('grype.anchore.io');
+		const overflow = await page.evaluate(
+			() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+		);
+		expect(overflow, 'horizontal page scroll').toBeLessThanOrEqual(0);
+	} finally {
+		await page.unroute('**/api/v1/feeds');
+		await page.setViewportSize({ width: 1280, height: 720 });
+	}
+});
+
 test('the polite live region announces each surface by title and summary', async () => {
 	await page.setViewportSize({ width: 1440, height: 800 });
 	await visit('/');

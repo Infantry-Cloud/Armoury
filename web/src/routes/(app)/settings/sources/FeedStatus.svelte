@@ -18,7 +18,7 @@
 					? words.lastSuccess(age(feed.last_success, list.as_of))
 					: words.noSuccess}
 			</p>
-			<p class="text-14 text-text-2" data-last-failure>
+			<p class="text-14 break-words text-text-2" data-last-failure>
 				{feed.last_failure
 					? words.lastFailure(age(feed.last_failure.at, list.as_of), feed.last_failure.reason)
 					: words.noFailure}
