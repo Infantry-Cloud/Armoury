@@ -1268,7 +1268,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.5 close, 2026-12-13): failed in CI run 49159294392 attempt 1 (`cluster` 225/226; API p95 3.55 s over 22 requests, 1.03 s of it the idle test network), so `ci-gate` was red. A re-run of all jobs (attempt 2) passed 226/226. No agent code changed in Story 4.5.
 - Progress (Story 4.11 code review, 2026-12-14): the test failed four times of four in one night, one time in the full run and three times alone on new test Pods (p95 minus floor 1.1 to 1.5 s; the idle floor was 1.3 to 3.1 s, against about 450 ms when this entry was written). The pre-story tree (`239fa3c8`, green in CI run 49159294392), built in a temporary folder, failed the same way in the same hour (p95 3.22 s over 23 requests, 1.43 s of it the idle floor), so the failure does not come from Story 4.11. The floor subtraction does not hold on a slow lab.
 - Progress (Story 4.11 close, 2026-12-16): passed in CI run 49920051643, attempt 1 (`cluster` 248/248), on the first try.
-- Progress (Story 4.6 close, 2026-12-18): failed in CI run 50184389572, attempt 1 (`cluster` 259/260; API p95 3.96 s over 22 requests, 1.58 s of it the idle test network), so `ci-gate` was red; `fast`, `codeql` and `e2e` passed. No agent code changed in Story 4.6. All jobs were re-run (attempt 2), as in the Story 4.5 close.
+- Progress (Story 4.6 close, 2026-12-18): failed in CI run 50184389572, attempt 1 (`cluster` 259/260; API p95 3.96 s over 22 requests, 1.58 s of it the idle test network), so `ci-gate` was red; `fast`, `codeql` and `e2e` passed. No agent code changed in Story 4.6. All jobs were re-run (attempt 2), as in the Story 4.5 close. Attempt 2 failed the same way (p95 3.82 s, idle floor 0.90 s). Change `oryoovtn` (`8cee0796`) then ran this test in a test group with the bundle import tests (`db-load`, one at a time). CI run 50202400593 attempt 1 failed it again (p95 3.28 s, idle floor 1.54 s) with no import test beside it, so the import load was not the cause; attempt 2 passed it (89 s) and `cluster` 260/260. Four failures in five runs on the night of 2026-12-17: the floor subtraction does not hold on a slow lab. The decision for Daniel stays open.
 
 ## DW-130: The agent port's connection cap is one budget for all peers and has no served test
 
@@ -1685,11 +1685,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-174: `posture_bundle` hit a 30 s read timeout when nine import tests ran at once
 
-- Status: open
+- Status: resolved
 - Owner: Story 4.6 (close stage: watch `ci:cluster`)
 - Source: Story 4.6, Build verification (2026-12-17)
 - Severity: low
 - Detail: a filtered `check:test-db` run of the nine bundle import and posture tests failed `posture_bundle::air_gapped_posture_names_the_bundle_age` with `Os { code: 35, kind: WouldBlock }` after 176 s: a read of the blackbox HTTP client (30 s `READ_WAIT`, `tests/blackbox/http.rs`) gave up while eight other served tests each activated a 100,000-record CVE baseline. The test passed in the two earlier runs and alone (148 s). The same pattern as DW-98. Settle: if `ci:cluster` shows it, find the read (a `freshness` GET or the import) and measure the posture answer time under that load before a larger bound.
+- Resolution (Story 4.6 close, 2026-12-18): `ci:cluster` did not show it. `posture_bundle::air_gapped_posture_names_the_bundle_age` passed in all four CI attempts (runs 50184389572 and 50202400593; 140 s and 149 s where read), and the ten other story database tests passed each time. Since change `oryoovtn`, `.config/nextest.toml` runs the bundle import tests one at a time (test group `db-load`), so the load of the failed local run (eight imports at once) no longer happens. Reopen with the failing read if it comes back.
 
 ## DW-175: A browser loses the 409 or 413 answer to a large bundle upload
 

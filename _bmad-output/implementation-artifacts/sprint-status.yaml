@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-06-2026 00:18
-last_updated: 12-17-2026 20:30
+last_updated: 12-18-2026 03:47
 project: Armoury
 project_key: NOKEY
 tracking_system: file-system
@@ -80,7 +80,7 @@ development_status:
   4-5-offline-feed-bundle-format-and-creation: done
   4-11-signed-ledger-checkpoints: done
   4-12-osv-without-package-names-by-default: done
-  4-6-import-an-offline-bundle-into-an-air-gapped-instance: review
+  4-6-import-an-offline-bundle-into-an-air-gapped-instance: done
   4-7-honest-feed-staleness-across-home-and-issues: backlog
   4-8-prove-one-hour-re-evaluation-at-the-scale-anchor: backlog
   4-9-end-of-life-data-for-packages: backlog
