@@ -1408,10 +1408,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-145: A re-evaluation whose diff keeps failing never falls back, and the diff phase is not shown
 
 - Status: open
-- Owner: Story 4.7 (honest feed staleness across Home and Issues)
+- Owner: Story 4.8 (prove one-hour re-evaluation at the scale anchor)
 - Source: Story 4.2, Build review (2026-12-11)
 - Severity: medium
 - Detail: `control-plane/src/reeval/mod.rs::start_new` records nothing until `grype db diff` (17.6 min in dev) and its parse succeed. The Build review patch adds a growing backoff (60 s up to 1 h) between failed starts, but a diff that always fails (a timeout, a full `/tmp`, a schema that `delta::parse` refuses) never ends in a `full` run, so the fleet stays on the old DB. Neither the failure nor the running diff appears in posture: `checking.active` stays false until the run row exists, and only the generic "scanned with an older vulnerability database" caveat shows. Settle: after N failed diffs start a `full` run; hold the diff phase and the last failure (like `feeds::UpdateFailure`) and show them in `checking` and `provenance.caveats` with the Story 4.7 staleness rules.
+- Moved (Story 4.7 close, 2026-12-18): outside the Story 4.7 ACs (plan, "Open deferred work"). Story 4.7 delivered the caveat rules it names (`posture/caveats.rs`, a feed's `last_failure`); Story 4.8 runs real delta re-evaluations on real DBs and owns the fallback and the diff phase.
 
 ## DW-146: How much a daily delta selects, and how much storage its rescans add, is not measured
 
