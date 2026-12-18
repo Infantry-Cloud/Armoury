@@ -82,7 +82,7 @@ development_status:
   4-12-osv-without-package-names-by-default: done
   4-6-import-an-offline-bundle-into-an-air-gapped-instance: done
   4-7-honest-feed-staleness-across-home-and-issues: done
-  4-8-prove-one-hour-re-evaluation-at-the-scale-anchor: backlog
+  4-8-prove-one-hour-re-evaluation-at-the-scale-anchor: in-progress
   4-9-end-of-life-data-for-packages: backlog
   4-10-verify-artifact-signatures-against-trusted-signers: backlog
   4-13-osv-findings-for-vulnerabilities-that-grype-misses: backlog
