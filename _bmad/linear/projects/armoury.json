@@ -3854,6 +3854,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "d2f5cf85-fe43-4b7c-b028-d2186aa2805d"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:4:4.8:done:ab0303c4",
+          "kind": "comment",
+          "publication": "published",
+          "id": "81452d8d-6539-40ad-9d34-e7ae4497e5b3"
         }
       ],
       "description_synced": "2026-11-05 (sprint-change-proposal-2026-11-05.md)",
@@ -3866,7 +3872,8 @@
         "source_id": "4.8",
         "source_title": "Prove one-hour re-evaluation at the scale anchor",
         "source_digest": "sha256:9a30706bb4a91a90"
-      }
+      },
+      "publication_note": "2026-12-19 (Story 4.8 close): moved from In Review to Done (confirmed) with its activity note; tasks T1-T8 stay pending (free issue limit)."
     },
     {
       "key": "story:5:5.1",

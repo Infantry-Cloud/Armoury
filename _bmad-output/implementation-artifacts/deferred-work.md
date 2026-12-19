@@ -684,10 +684,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-76: Ledger verification reads the ledger three times and queues its callers
 
-- Status: open
+- Status: resolved
 - Owner: Story 4.8 (the next scale-anchor run, on a fully evaluated fleet)
 - Source: Story 2.1, code review (2026-12-04)
 - Severity: low
+- Resolution: Story 4.8 close (2026-12-19): measured on fully evaluated scale-anchor fleets, 378 ms for 12,358 entries and 682 ms for 9,689 entries while rescans ran (`perf/reeval/record.md`). The three reads cost far less than any read bound at this size, so the one-pass rewrite and the `try_acquire` limit are not needed; a later scale test that times the verification again can reopen it.
 - Detail: `control-plane/src/evidence/verify.rs` reads every entry in pages, then runs a window count over the whole ledger for stray `seq` values (a full sort) and a `count(*)`. Each call holds one pooled connection and a `REPEATABLE READ` snapshot. A semaphore runs one verification at a time, but the waiters have no limit, and every signed-in user may call the endpoint. A page key of `(seq, id)` from the lowest `seq` would find the stray rows and the count in the one pass; `try_acquire` with a "busy" answer would limit the queue. Story 2.13 (scale anchor) measures the verification on a large ledger and decides.
 - Progress (Story 2.13 Build, 2026-12-08): the full scale-anchor run (`perf/scale-anchor/record.md` row 2026-12-08T11:10Z) verified 3,866 ledger entries in 146 ms (intact), one call at the end. The run stopped at 1.2 h (DW-111), so the ledger of a fully evaluated fleet (about 6,000+ entries) was not measured. Not settled.
 - Progress (Story 2.13 close, 2026-12-08): owner moved from Story 2.13 to Story 4.8. Story 4.8 reuses the scale-anchor fixtures on a fully evaluated fleet, so it can time the verification on the full ledger and decide.
@@ -785,7 +786,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-86: One SBOM run holds the whole SBOM in memory, per connection
 
 - Status: open
-- Owner: Story 4.8 (the scale-anchor run that measures re-evaluation; was Story 4.6)
+- Owner: `charts/armoury/charts/control-plane/` (the next chart change: `ephemeral-storage` requests for the `/tmp` and `feeds` emptyDirs, or a volume for the feeds)
 - Source: Story 2.3, Build (2026-12-05)
 - Severity: low
 - Detail: `tools::run` reads Syft's whole stdout into memory, and the worker parses it and uploads it in one PUT, so each worker holds up to about twice the SBOM size besides Syft itself (default limit 2 workers, `2Gi`). An image digest under two connections gets two Syft runs (spec decision, `ponytail:`); reusing a `done` SBOM of the same digest is the upgrade path. Each job also opens its own registry session (an ECR or Google token exchange per artifact). Measure memory and provider call rates at the scale anchor.
@@ -799,6 +800,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.1 close, 2026-12-10): owner moved from Story 4.1 to Story 4.6. Story 4.1 settled the download, staging and the two-version size (`14Gi`); the open part (a volume claim or `ephemeral-storage` requests, the scratch use of the largest images, the peak of an import beside two Syft runs) belongs with the bundle import, whose DB must survive a Pod restart. Severity stays low.
 - Progress (Story 4.6 close, 2026-12-17): owner moved from Story 4.6 to Story 4.8. Story 4.6 kept the emptyDir (plan decision, unattended, recommended option): after a Pod restart the same bundle imports again, because its Grype DB counts as newer than the missing folder (`bundle_import.rs::after_the_grype_folder_is_gone_the_same_bundle_imports_again_but_an_older_one_does_not`), and the chart README says so. The upload and its unpacked files also use `/tmp` (`control-plane.sbom.scratchSizeLimit`, about twice the bundle). Still open, all measurements: the scratch use of the largest images, the peak of an import or a DB update beside two Syft runs, and then `ephemeral-storage` requests or a volume claim. Story 4.8 runs the scale anchor, where these figures come from. Severity stays low.
 - Progress (Story 4.8 Build, 2026-12-19): the two full `perf:reeval` runs had 0 control-plane restarts and 0 OOM kills (`perf/reeval/record.md` row 2026-12-19T06:22Z (online), row 2026-12-19T06:54Z (bundle)). The lab workers have 26 GB root disks; with two Grype DBs (7.6 GB), the DW-179 copy (3.8 GB) and the 1.1 GB fleet registry, worker 2 had 5.3 GB free during the online diff (the kubelet evicts at about 3.9 GB), and the two 50-image online smoke runs on that node were evicted for ephemeral storage. So `ephemeral-storage` requests (or a volume for the feeds) matter: the scheduler counts no emptyDir use today.
+- Moved (Story 4.8 close, 2026-12-19): the measurements are done (no restart or OOM kill at the scale anchor; the online smoke runs were evicted for node ephemeral storage). The fix is a chart change, which the Story 4.8 Never list forbids (measure, do not tune), so the entry moves to the control-plane chart. Severity stays low.
 
 ## DW-87: Signatures and attestations are enumerated as images and fail their SBOM for ever
 
@@ -1031,14 +1033,15 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-109: The issue reads compute every finding group on each request
 
 - Status: open
-- Owner: Story 4.8 (the next scale-anchor run: the read p95 on a fully evaluated fleet)
+- Owner: Daniel (blocking finding: the Story 2.13 read bound, p95 ≤ 500 ms, is missed on a fully evaluated fleet; decide the fix through Correct Course, with DW-181)
 - Source: Story 2.10, Build (2026-12-07)
-- Severity: medium
+- Severity: high
 - Detail: `GET /api/v1/findings` groups every in-scope finding twice per request, once for the counts and once for the page (`control-plane/src/posture/issues/store.rs`), and `GET /api/v1/posture` rebuilds the 30-day trend from history (`posture/trend.rs`, DW-73). Home calls both, and polls both every 10 s while software waits. The `(app)` layout's badge query (`web/src/routes/(app)/+layout.svelte`) runs the same full findings read on every `(app)` page load and window focus, on any surface. The first version joined the representative and first place over every group and took more than 30 s on the `mise run dev` data (38,005 findings, 12,543 issues). The Build moved those lookups to the page rows only, and grouped by place before issue so that hash aggregation is used. On the dev database, which is slow, the findings call now takes about 1.5 s and the posture call about 1 s. If Story 2.13 misses the p95, the upgrades are: a materialised issue read model kept by the scan job, one query for the counts and the page, a daily snapshot of open issues for the trend, and `jit = off` for these reads.
 - Progress (Story 2.11 Build, 2026-12-08): `GET /api/v1/artifacts` computes each row's state and version over every artifact in scope per page (`ponytail:` in `inventory/software/store.rs`); on the `mise run dev` data (472 in scope) a 100-row page took about 0.6 s end to end. `GET /api/v1/findings?artifact_id=` groups the fleet as before and filters the groups. The step lookup of each list page (`store::jobs`, on every list poll while software is checked) and the Check again lookup (`check.rs`) filter `river.river_job` by `args->>'artifact_id'`, which no index serves. Story 2.13 measures all three.
 - Progress (Story 2.13 Build, 2026-12-08): the full run (`perf/scale-anchor/record.md` row 2026-12-08T11:10Z) read p95 posture 280 ms, findings 242 ms, artifacts 172 ms over 2,067 reads with 0 errors, but it stopped at 1.2 h with only 93 artifacts checked (DW-111). So the p95 at a fully evaluated fleet (about 3,000 artifacts of findings) is still not measured, and this entry stays open.
 - Progress (Story 2.13 close, 2026-12-08): owner moved from Story 2.13 to Story 4.8. Story 4.8 reuses the scale-anchor fixtures and first needs a fully evaluated fleet (after the DW-111 fix), so it can measure the three p95s on full data.
 - Progress (Story 4.8 Build, 2026-12-19): measured on fully evaluated scale-anchor fleets (3,030 images) while re-evaluation rescans ran, with KEV, EPSS, CVE List and OSV loaded: read p95 posture 2.9 s, findings 7.2 s, artifacts 177 ms (`perf/reeval/record.md` row 2026-12-19T06:22Z (online)); posture 1.7 s, findings 5.3 s, artifacts 191 ms (row 2026-12-19T06:54Z (bundle)). Postgres logged hundreds of slow statements (the KEV/EPSS snapshot join and the findings grouping, 1.2 to 3.2 s each). Both reads miss the Story 2.13 bound of 500 ms by far; the upgrade paths in the Detail stand.
+- Moved (Story 4.8 close, 2026-12-19): the measurement this story owned is done, and it misses the Story 2.13 bound (posture 2.9 s, findings 7.2 s at p95). A miss of a measured bound is a blocking finding, so the severity goes from medium to high and the entry moves to Daniel with DW-181. The fix (a read model, one query for counts and page, a trend snapshot) is outside the Story 4.8 ACs.
 
 ## DW-110: Below 1024 px Home never shows its detail column without a selected issue
 
@@ -1273,6 +1276,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.11 code review, 2026-12-14): the test failed four times of four in one night, one time in the full run and three times alone on new test Pods (p95 minus floor 1.1 to 1.5 s; the idle floor was 1.3 to 3.1 s, against about 450 ms when this entry was written). The pre-story tree (`239fa3c8`, green in CI run 49159294392), built in a temporary folder, failed the same way in the same hour (p95 3.22 s over 23 requests, 1.43 s of it the idle floor), so the failure does not come from Story 4.11. The floor subtraction does not hold on a slow lab.
 - Progress (Story 4.11 close, 2026-12-16): passed in CI run 49920051643, attempt 1 (`cluster` 248/248), on the first try.
 - Progress (Story 4.6 close, 2026-12-18): failed in CI run 50184389572, attempt 1 (`cluster` 259/260; API p95 3.96 s over 22 requests, 1.58 s of it the idle test network), so `ci-gate` was red; `fast`, `codeql` and `e2e` passed. No agent code changed in Story 4.6. All jobs were re-run (attempt 2), as in the Story 4.5 close. Attempt 2 failed the same way (p95 3.82 s, idle floor 0.90 s). Change `oryoovtn` (`8cee0796`) then ran this test in a test group with the bundle import tests (`db-load`, one at a time). CI run 50202400593 attempt 1 failed it again (p95 3.28 s, idle floor 1.54 s) with no import test beside it, so the import load was not the cause; attempt 2 passed it (89 s) and `cluster` 260/260. Four failures in five runs on the night of 2026-12-17: the floor subtraction does not hold on a slow lab. The decision for Daniel stays open.
+- Also (Story 4.8 close, 2026-12-19): it failed again in CI run 50465969405, attempt 1 (`cluster`, p95 3.00 s over 25 requests, 1.18 s of it the idle test network; 200 of 262 tests slow on a loaded lab). Attempt 2 passed 262/262.
 
 ## DW-130: The agent port's connection cap is one budget for all peers and has no served test
 
@@ -1403,28 +1407,31 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-144: The delta-against-full equivalence has no real-data check yet
 
 - Status: open
-- Owner: Story 4.8 (prove one-hour re-evaluation at the scale anchor); moved at the Story 4.2 close
+- Owner: `control-plane/src/inventory/sbom/keys.rs` (the next change to the match keys, for example the DW-181 selection fix, runs this check first)
 - Source: Story 4.2, Build (2026-12-11)
 - Severity: medium
 - Detail: AC 2's equivalence test (`control-plane/src/reeval/tests.rs::delta_and_full_rescan_give_the_same_findings`) runs the real selection on a model fleet and model DBs, so it shows that the selection rule is sound, not that the match keys cover every key Grype 0.122.1 matches on with real data. The planned dev check needs two consecutive DB folders; the Build's `dev:migrate` restart removed the 10 Dec folder, so the first dev run was `full`. Settle: after the next real delta run in dev (`reeval.runs.mode = 'delta'`), save `scan.findings`, enqueue a scan for every done artifact (a full rescan on the same DB), and compare the findings; any difference names a missing key kind in `inventory/sbom/keys.rs`.
 - Moved (Story 4.2 close, 2026-12-11 19:00 UTC): the dev Pod still holds one DB folder (`v6.1.10_2026-12-11T06:24:32Z`), so no delta run exists yet. Story 4.8 measures delta runs on real DBs and owns this check.
+- Moved (Story 4.8 close, 2026-12-19): not settled. The Story 4.8 full re-check ran on DB C, not on B, so its findings cannot be compared with the delta run on B. A narrower selection (DW-181, DW-146) changes the match keys, and that change needs this real-data check most, so the entry moves to `keys.rs`.
 
 ## DW-145: A re-evaluation whose diff keeps failing never falls back, and the diff phase is not shown
 
 - Status: open
-- Owner: Story 4.8 (prove one-hour re-evaluation at the scale anchor)
+- Owner: `control-plane/src/reeval/` (the next change to `start_new`, with DW-180 and DW-148)
 - Source: Story 4.2, Build review (2026-12-11)
 - Severity: medium
 - Detail: `control-plane/src/reeval/mod.rs::start_new` records nothing until `grype db diff` (17.6 min in dev) and its parse succeed. The Build review patch adds a growing backoff (60 s up to 1 h) between failed starts, but a diff that always fails (a timeout, a full `/tmp`, a schema that `delta::parse` refuses) never ends in a `full` run, so the fleet stays on the old DB. Neither the failure nor the running diff appears in posture: `checking.active` stays false until the run row exists, and only the generic "scanned with an older vulnerability database" caveat shows. Settle: after N failed diffs start a `full` run; hold the diff phase and the last failure (like `feeds::UpdateFailure`) and show them in `checking` and `provenance.caveats` with the Story 4.7 staleness rules.
 - Moved (Story 4.7 close, 2026-12-18): outside the Story 4.7 ACs (plan, "Open deferred work"). Story 4.7 delivered the caveat rules it names (`posture/caveats.rs`, a feed's `last_failure`); Story 4.8 runs real delta re-evaluations on real DBs and owns the fallback and the diff phase.
 - Progress (Story 4.8 Build, 2026-12-18): a failed copy of a DB for the diff (`reeval::Error::Copy`, e.g. a full `/tmp`) also retries with the growing backoff and never falls back to a `full` run, like a failed diff.
+- Moved (Story 4.8 close, 2026-12-19): Story 4.8 measured the diff (27m 48s online, 23m 31s by bundle) but did not add the fallback or show the diff phase: that code is outside its ACs. The next change to `reeval` owns it with DW-180.
 
 ## DW-146: How much a daily delta selects, and how much storage its rescans add, is not measured
 
-- Status: open
+- Status: superseded
 - Owner: Story 4.8 (prove one-hour re-evaluation at the scale anchor)
 - Source: Story 4.2, Build review (2026-12-11)
 - Severity: medium (unverified)
+- Resolution: Story 4.8 close (2026-12-19): measured (a 7-day delta selects 2,828 of 3,030 artifacts, 93 %; the database grew 327 MB to 373 MB), and the one-hour gate is missed. Superseded by DW-181, which holds the fix options (key by ecosystem or distro first); the object-store growth, not measured here, moves to DW-181 for its next run.
 - Detail: the match keys ignore ecosystem and distro, and keep every bare name and CPE product, so selection is broad by design (over-select, never under-select). The real 10 → 11 Dec diff named 8,930 packages and about 11,000 record IDs. Each selected rescan stores a new Grype output object and a `scan.completed` entry, with no retention. Settle: on the scale-anchor fleet, record the share selected by a daily delta, the run time and the object-store growth; if the one-hour gate or storage misses, key by ecosystem or distro, or keep only changed scan outputs.
 - Progress (Story 4.8 Build, 2026-12-19): the 7-day delta (Grype DBs 2026-12-09 → 2026-12-16; 15,992 match keys, 38,405 IDs) selected 2,828 of 3,030 artifacts (93 %); the diff took 27m 48s online and 23m 31s by bundle; the re-match projected 3.8 h online (`perf/reeval/record.md` row 2026-12-19T06:22Z (online)). The database grew from 327 MB to 373 MB during the online re-evaluation (object-store growth not measured). Broad selection is the main cost: keying by ecosystem or distro is the first upgrade path. Raised as DW-181.
 
@@ -1440,10 +1447,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-148: The failed-diff re-evaluation test waits real backoff time, close to its own limit
 
 - Status: open
-- Owner: Story 4.8 (prove one-hour re-evaluation at the scale anchor), or the next change to `control-plane/src/reeval/`
+- Owner: `control-plane/src/reeval/` (the next change to the re-evaluation backoff or tick, with DW-145 and DW-180)
 - Source: Story 4.2 close (2026-12-11), CI run 48854753002 on `6c85ec3c7118`
 - Severity: low
 - Detail: `control-plane/tests/reeval_fallbacks.rs::a_failed_diff_records_no_run_until_it_succeeds` took 252.6 s in the `cluster` job of CI run 48854753002 (attempt 1). It makes two diffs fail, then waits for the run with a 300 s limit, because `reeval/mod.rs` waits the fixed `inventory::backoff` (60 s, then 120 s) and a 30 s tick between starts. So the margin is about 47 s on a loaded lab. Settle: let the served binary take a shorter re-evaluation backoff and tick (a setting like the other `ARMOURY_TEST_*` knobs), so the test does not depend on wall-clock time near its limit. Do not raise the 300 s limit.
+- Moved (Story 4.8 close, 2026-12-19): Story 4.8 changed only `reeval/delta.rs` (the DW-179 copy), not the backoff or the tick, and a new test setting is outside its ACs. The entry moves to the next change of the re-evaluation loop.
 
 ## DW-149: Findings scanned before Story 4.3 show "CVSS not recorded yet" until a rescan
 
@@ -1542,6 +1550,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.5, TEA test review, fourth run, 2026-12-13): the pin test counts two `COPY --from=cosign` lines in the whole Dockerfile (`bundle_signing.rs:307`). With both lines in the `dev` stage the final image has no cosign and all 44 bundle tests stay green (mutation D1b, test review finding TR36, low). In the running dev Pod, with the image's own cosign, `create --scope` against the real sources and the printed `verify` passed again. Still open: a bundle command in the final image; it also settles TR36.
 - Progress (Story 4.6 close, 2026-12-17): owner moved from Story 4.6. No stage of Story 4.6 ran `bundle create`, `verify` or a trusted-key import in the final image: the `mise run dev` deployment sets no `control-plane.feeds.bundle.trustedPublicKeys` (okteto.yaml has no variable for it) and runs the `cargo watch` build, not the final image. The import itself is held by the database tests with the pinned cosign (`bundle_import.rs`, `bundle_import_trust.rs`). The `ci:e2e` air-gapped redeploy runs the final image, so a trusted key there and one import in `airgap.spec.ts` settle this entry, TR36 and TR18 together.
 - Progress (Story 4.8 Build, 2026-12-18/19): `armoury bundle create` (key file, `--scope` from `armoury bundle scope`), the import with a trusted key (`ARMOURY_BUNDLE_TRUSTED_PUBLIC_KEYS`) and its `verify` ran in the final image of the `perf:reeval` bundle runs: the smoke row 2026-12-18T19:46Z (`smoke`) and the full row 2026-12-19T06:54Z (bundle) (bundles A and B imported in 350 s and 283 s). The close stage decides whether this settles the entry.
+- Progress (Story 4.8 close, 2026-12-19): the final-image part is settled: `bundle create`, the trusted-key import and its `verify` ran with the image's own cosign in the `perf:reeval` bundle runs, so TR36 is settled too. Still open, owner unchanged: an import in an e2e tier (`airgap.spec.ts`, TR18), so that CI holds it on every push.
 
 ## DW-159: `main.rs` has five lines left before the 500-line limit
 
@@ -1737,10 +1746,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-179: A delta re-evaluation leaves the current Grype DB with a bad checksum, so every rescan fails
 
-- Status: open
+- Status: resolved
 - Owner: Story 4.8 (fixed in its Build; resolved at the close when the full `perf:reeval` runs re-evaluate without a checksum failure)
 - Source: Story 4.8, Build smoke run `perf:reeval` bundle path (2026-12-18, namespace `armoury-perf-20261218121709-81120-22670`)
 - Severity: high
+- Resolution: Story 4.8 close (2026-12-19): `reeval/delta.rs::diff` diffs a copy of the current DB, so the live DB keeps its checksum (`delta/tests.rs::the_real_diff_leaves_the_current_database_valid` with the pinned Grype). Both full `perf:reeval` runs rescanned on B without a checksum failure. The run-finish part is DW-180.
 - Detail: bundle B (Grype DB `v6.1.10_2026-12-16T06:19:50Z`) imported at 12:40:33Z; `computing the Grype DB delta` from A at 12:40:37Z; `re-evaluation started` at 13:01:43Z (keys 15,992, IDs 38,405, selected 46 of 50). No scan ran on B before the diff. From 13:02:04Z every scan failed: `Grype exited with status 1: Database checksum invalid ... failed to load vulnerability db: bad db checksum (/var/lib/armoury/feeds/grype/v6.1.10_2026-12-16T06:19:50Z/6/vulnerability.db): "xxh64:219a319751342473" vs "xxh64:a08c1d5d3065e866"`. The run then finished `delta` with `selected 46, not_reevaluated 46` at 13:09:43Z. `delta::diff` passes the two live version folders (`<version>/6`) to `grype db diff`, which appears to write to the SQLite files (for example indexes), so the current DB no longer matches its `import.json` checksum; the previous DB is likely changed too. Until the next DB, every new scan fails as well. Not reproduced outside the cluster. Settle: run the diff on copies (or read-only opens) of both DBs, and add a test that scans with the current DB after a diff; then run `perf:reeval` again (both paths).
 - Progress (Story 4.8 Build, 2026-12-18): reproduced on the online path (namespace started 13:2xZ): B activated from the feed gate, `computing the Grype DB delta` 13:39:40Z, `re-evaluation started` 14:00:34Z (diff 20m 54s; keys 15,992, IDs 38,405, selected 46 of 50), then `fleet evaluated` 14:05:34Z with `not_reevaluated 46`. `perf/reeval/measure.mjs` counts such a run as a miss (`delta not re-evaluated`, `bundle not re-evaluated`).
 - Progress (Story 4.8 Build, 2026-12-18): the failure carries over to the next DB. In the same online smoke run the restarted Pod activated C (fresh folder, 14:56:18Z) and started `full` with 50 selected; it finished 30 s later (14:57:09Z) with `not_reevaluated 46`, and only 4 artifacts were scanned on C in the next 10 minutes. The 46 artifacts whose B rescans failed still had scan jobs with errors (River retries), which `store::finish_ready` does not count as waiting, so C's run did not wait for them either. A fix of the diff alone may leave this second part: a new run should not finish while an older failed rescan of its selection is still retrying.
@@ -1765,3 +1775,4 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.8, Build (2026-12-19)
 - Severity: high
 - Detail: `mise run perf:reeval` on the 3,030-image scale-anchor fleet, default values plus the D2 feed gate. Online (`perf/reeval/record.md` row 2026-12-19T06:22Z (online)): B activated 02:14Z; diff 27m 48s; 2,828 of 3,030 selected (15,992 match keys, 38,405 IDs from the 7-day delta 2026-12-09 → 2026-12-16); 1,945 rescanned in 2.6 h, so activation → done projects 4.3 h; the full re-check on C projected 4.8 h (638 of 3,030 in 1 h), so ARCH6 keeps the delta (`architecture.md`). Bundle (row 2026-12-19T06:54Z (bundle)): import 4m 43s, diff 23m 31s, the same subset, but only 368 rescans in 2.6 h (Grype runs about 48 s on that node, likely page-cache misses: Grype checks the 3.8 GB DB's hash on each start), projected 20.5 h. Enrichment-only re-joins pass: KEV 30 s, EPSS 46 s, CVE List 6m 01s, OSV 32 s. R11 (online): diff 27m 48s + 2,828 × 11.5 s mean Grype run ÷ 2 scan workers = 5.0 h; a long-lived matcher sidecar saves 5.5 s per scan (spawn + DB open) → 2.8 h, so the sidecar alone does not reach 1 h, and it does not shorten the diff. Options, combinable: narrow the selection (match keys by ecosystem or distro, DW-146), more scan workers with CPU, the R11 sidecar, a shorter diff (`--packages` only, or a cached analysed DB), and a 1-day delta as the normal case (this run used a 7-day delta, the air-gapped weekly bundle). Settle: choose the fix, then run `mise run perf:reeval` both ways again.
+- Progress (Story 4.8 close, 2026-12-19): DW-146 is superseded by this entry. The next `perf:reeval` run also records the object-store growth of the rescans (not measured by Story 4.8). DW-109 (read p95 misses on the same fleet) goes to Daniel with this entry.
