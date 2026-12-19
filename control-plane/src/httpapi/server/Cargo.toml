@@ -17,19 +17,19 @@ default = ["server"]
 server = []
 
 [dependencies]
-ammonia = "=4.2.5"
+ammonia = "=4.2.6"
 async-trait.workspace = true
 axum.workspace = true
 axum-extra.workspace = true
-base64 = "=0.22.1"
+base64 = "=0.23.1"
 bytes = "=1.12.2"
 futures-util = "=0.3.34"
 headers.workspace = true
 http.workspace = true
-jiff = { version = "=1.0.3", features = ["serde"] }
+jiff = { version = "=1.1.1", features = ["serde"] }
 regex = "=1.13.2"
-serde = { version = "=1.0.229", features = ["derive"] }
-serde_html_form = "=0.2.8"
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_html_form = "=0.4.2"
 serde_json = { version = "=1.0.157", features = ["raw_value"] }
 tokio.workspace = true
 tracing = { workspace = true, features = ["attributes"] }
