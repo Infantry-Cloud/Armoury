@@ -49,6 +49,6 @@ async fn the_trusted_keys_come_from_the_chart_value(superuser: PgPool) -> TestRe
     // The control: the operator's key from the setting is trusted.
     store.settings.serve_env.push(imports.trust()?);
     let server = store.settings.serve()?;
-    assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 5])?;
+    assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 6])?;
     Ok(())
 }

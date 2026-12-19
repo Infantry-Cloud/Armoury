@@ -6,7 +6,8 @@ export const BUNDLE_COMPONENTS: Record<string, string> = {
 	kev: 'Exploited list (KEV)',
 	epss: 'Exploit prediction (EPSS)',
 	cve_list: 'CVE records (CVE List)',
-	osv: 'Open source advisories (OSV)'
+	osv: 'Open source advisories (OSV)',
+	end_of_life: 'End-of-life data (endoflife.date)'
 };
 
 /** The words of each feed in the feed status, in the strip's order (Story 4.7). */
@@ -16,6 +17,7 @@ export const FEED_NAMES: Record<string, string> = {
 	epss: BUNDLE_COMPONENTS.epss,
 	cve_list: BUNDLE_COMPONENTS.cve_list,
 	osv: BUNDLE_COMPONENTS.osv,
+	end_of_life: BUNDLE_COMPONENTS.end_of_life,
 	bundle: 'Offline update (feed bundle)'
 };
 

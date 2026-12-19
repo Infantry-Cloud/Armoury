@@ -15,6 +15,7 @@ const SETTINGS = {
   "staleAfter.epss": "ARMOURY_STALE_AFTER_EPSS",
   "staleAfter.cveList": "ARMOURY_STALE_AFTER_CVE_LIST",
   "staleAfter.osv": "ARMOURY_STALE_AFTER_OSV",
+  "staleAfter.endOfLife": "ARMOURY_STALE_AFTER_END_OF_LIFE",
   bundleStaleAfter: "ARMOURY_BUNDLE_STALE_AFTER",
 };
 const planeEnv = (docs) =>

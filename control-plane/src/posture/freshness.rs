@@ -23,6 +23,7 @@ pub struct Thresholds {
     pub epss: Duration,
     pub cve_list: Duration,
     pub osv: Duration,
+    pub end_of_life: Duration,
     pub bundle: Duration,
 }
 
@@ -34,6 +35,7 @@ impl Default for Thresholds {
             epss: DAILY_DEFAULT,
             cve_list: DAILY_DEFAULT,
             osv: DAILY_DEFAULT,
+            end_of_life: DAILY_DEFAULT,
             bundle: BUNDLE_DEFAULT,
         }
     }
@@ -56,6 +58,7 @@ impl Thresholds {
             epss: read("ARMOURY_STALE_AFTER_EPSS", DAILY_DEFAULT)?,
             cve_list: read("ARMOURY_STALE_AFTER_CVE_LIST", DAILY_DEFAULT)?,
             osv: read("ARMOURY_STALE_AFTER_OSV", DAILY_DEFAULT)?,
+            end_of_life: read("ARMOURY_STALE_AFTER_END_OF_LIFE", DAILY_DEFAULT)?,
             bundle: read("ARMOURY_BUNDLE_STALE_AFTER", BUNDLE_DEFAULT)?,
         })
     }
@@ -71,6 +74,7 @@ impl Thresholds {
             "epss" => self.epss,
             "cve_list" => self.cve_list,
             "osv" => self.osv,
+            "end_of_life" => self.end_of_life,
             _ => self.bundle,
         }
     }

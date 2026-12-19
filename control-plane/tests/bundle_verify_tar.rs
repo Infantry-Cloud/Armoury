@@ -264,8 +264,8 @@ fn a_reordered_oversized_or_crowded_bundle_fails() -> TestResult {
         run.stderr
     );
 
-    // 257 entries: the bundle's eight and 249 more, each a new path.
-    let extra: Vec<Vec<u8>> = (0..249)
+    // 257 entries: the bundle's nine and 248 more, each a new path.
+    let extra: Vec<Vec<u8>> = (0..248)
         .map(|n| {
             let name = format!("components/kev/extra-{n}.json");
             entry_like(&entries[2], name.as_bytes(), regular, b"{}")
@@ -276,7 +276,7 @@ fn a_reordered_oversized_or_crowded_bundle_fails() -> TestResult {
     let run = fleet.verify(&written(folder, &crowded)?)?;
     assert!(run.refused(), "{:?}\n{}", run.code, run.stdout);
     assert!(
-        run.reason_holds(&["extra-248.json", "too many entries"]),
+        run.reason_holds(&["extra-247.json", "too many entries"]),
         "{}",
         run.stderr
     );

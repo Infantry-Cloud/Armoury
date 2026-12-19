@@ -73,10 +73,11 @@ feeds:
     # Apart from `signing.previousPublicKeys`, which verify ledger checkpoints only.
     trustedPublicKeys: []
 
-# KEV, EPSS, CVE List v5 and OSV enrichment (Stories 4.3, 4.4).
+# KEV, EPSS, CVE List v5, OSV and end-of-life (endoflife.date) enrichment (Stories 4.3, 4.4, 4.9).
 enrichment:
-  # How often a connected control plane fetches KEV, EPSS, the CVE List daily deltas and OSV (`30m`,
-  # `6h`); it also fetches at start. Zero refuses the start. Air-gapped: never.
+  # How often a connected control plane fetches KEV, EPSS, the CVE List daily deltas, OSV and the
+  # end-of-life data (`30m`, `6h`); it also fetches at start. Zero refuses the start. Air-gapped:
+  # never.
   updateInterval: 6h
   osv:
     # `ids`: the OSV API, by the aliases of findings only; no package name leaves. `fleet`: also
@@ -98,6 +99,7 @@ freshness:
     epss: 48h
     cveList: 48h
     osv: 48h
+    endOfLife: 48h
   # Air-gapped: the active bundle, and every feed it brought, is stale this long after its creation.
   bundleStaleAfter: 168h
 

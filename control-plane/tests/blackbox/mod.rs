@@ -18,6 +18,7 @@ pub mod clusters;
 pub mod connections;
 pub mod database;
 pub mod deployment;
+pub mod end_of_life;
 pub mod enrichment_stub;
 pub mod evidence;
 pub mod evidence_search;

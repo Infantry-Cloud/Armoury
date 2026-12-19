@@ -20,7 +20,7 @@ use super::{
 };
 use crate::{
     enrichment::{
-        self, Feed, epss, kev, osv,
+        self, Feed, end_of_life, epss, kev, osv,
         records::QUEUED,
         store::{self, Entries, Snapshot},
         update::blocking,
@@ -57,6 +57,7 @@ pub(super) struct Prepared {
     epss: Option<(epss::Scores, Source)>,
     cve: Vec<CveDocument>,
     osv: Option<(osv::Zip, PathBuf, String, Source)>,
+    end_of_life: Option<(end_of_life::Dataset, Source)>,
 }
 
 /// Validates each newer component (schema, version) and stages the Grype DB; nothing is written.
@@ -66,7 +67,7 @@ pub(super) async fn prepare(
     changes: &Changes,
     extracted: &Path,
 ) -> Result<Prepared, Refusal> {
-    let [grype_db, kev, epss, cve_list, osv] = components(manifest)?;
+    let [grype_db, kev, epss, cve_list, osv, end_of_life] = components(manifest)?;
     let newer = |index: usize| changes.each[index] == Change::Newer;
     let path = |component: &manifest::Component, index: usize| {
         component
@@ -116,12 +117,23 @@ pub(super) async fn prepare(
         }
         false => None,
     };
+    let end_of_life = match newer(5) {
+        true => {
+            let bytes = read(&path(end_of_life, 0)?)?;
+            let dataset = blocking(move || end_of_life::parse(&bytes)).await;
+            let dataset = dataset.map_err(|error| rejected("end_of_life", error))?;
+            same_version(end_of_life, &dataset.version)?;
+            Some((dataset, source(end_of_life, 0)?))
+        }
+        false => None,
+    };
     Ok(Prepared {
         grype,
         kev,
         epss,
         cve,
         osv,
+        end_of_life,
     })
 }
 
@@ -134,7 +146,7 @@ pub(super) async fn activate(
     actor: &str,
 ) -> Result<Imported, Refusal> {
     let manifest = &verified.manifest;
-    let mut outcomes = [Outcome::Unchanged; 5];
+    let mut outcomes = [Outcome::Unchanged; 6];
     let mut transaction = feeds.pool.begin().await.map_err(sql)?;
     // The bulk writes run before the first ledger append, whose chain lock holds until the commit.
     let mut deferred = evidence::Deferred::default();
@@ -181,6 +193,18 @@ pub(super) async fn activate(
             osv::activate(&mut transaction, &snapshot, receiver, Some(&mut deferred)).await;
         let _ = producer.await;
         outcomes[4] = written(activated)?;
+    }
+    if let Some((dataset, source)) = &prepared.end_of_life {
+        let snapshot = document(
+            Feed::EndOfLife,
+            source,
+            &dataset.version,
+            dataset.published,
+            None,
+        );
+        let entries = Entries::EndOfLife(&dataset.rows);
+        let activated = store::activate(&mut transaction, &snapshot, &entries, Some(&mut deferred));
+        outcomes[5] = written(activated.await)?;
     }
     deferred.append_all(&mut transaction).await.map_err(sql)?;
     if let Some(staged) = &prepared.grype {

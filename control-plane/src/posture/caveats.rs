@@ -7,12 +7,13 @@ use jiff::Timestamp;
 use super::{freshness, runtime};
 
 /// The feeds that a freshness entry can name with a caveat or a `feed_missing` gap.
-const FEEDS: [(&str, FeedName); 6] = [
+const FEEDS: [(&str, FeedName); 7] = [
     ("vulnerability_db", FeedName::VulnerabilityDb),
     ("kev", FeedName::Kev),
     ("epss", FeedName::Epss),
     ("cve_list", FeedName::CveList),
     ("osv", FeedName::Osv),
+    ("end_of_life", FeedName::EndOfLife),
     ("bundle", FeedName::Bundle),
 ];
 
@@ -49,6 +50,11 @@ fn words(feed: FeedName) -> Words {
             "open source advisories (OSV)",
             true,
             "OSV advisories may be out of date",
+        ),
+        FeedName::EndOfLife => (
+            "end-of-life data (endoflife.date)",
+            false,
+            "end-of-life dates may be out of date",
         ),
         FeedName::Bundle => (
             "offline update (feed bundle)",
@@ -184,6 +190,7 @@ fn missing_sentence(feed: Option<FeedName>, missing_db: &str) -> String {
         Some(FeedName::Epss) => "No EPSS scores are present, so no issue shows an EPSS value.".to_owned(),
         Some(FeedName::CveList) => "No CVE List records are present, so no issue shows its CNA description or CVSS.".to_owned(),
         Some(FeedName::Osv) => "No OSV records are present, so no issue shows its OSV advisory.".to_owned(),
+        Some(FeedName::EndOfLife) => "No end-of-life data is present, so no package shows its end of life.".to_owned(),
         Some(FeedName::VulnerabilityDb) | None => format!("No vulnerability database is present: {missing_db}."),
     }
 }

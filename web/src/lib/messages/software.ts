@@ -131,6 +131,25 @@ export const software = {
 	checkAgainFor: (name: string): string => `Check again: ${name}`
 } as const;
 
+/** End-of-life words (Story 4.9, O14): plain words, no severity; the source small after a row. */
+export const endOfLife = {
+	none: 'No package is past its end of life.',
+	past: (count: number): string =>
+		count === 1
+			? '1 package is past its end of life.'
+			: `${number(count)} packages are past their end of life.`,
+	noneWithData: 'No package with end-of-life data is past its end of life.',
+	noData: (count: number): string =>
+		`${number(count)} ${count === 1 ? 'has' : 'have'} no end-of-life data.`,
+	notLoaded: 'End-of-life data has not loaded yet.',
+	pastSince: (day: string): string => `Past its end of life since ${day}`,
+	pastUndated: 'Past its end of life',
+	until: (day: string): string => `End of life ${day}`,
+	noDate: 'No end-of-life date announced',
+	noDataRow: 'No end-of-life data',
+	source: 'endoflife.date'
+} as const;
+
 /** The shared list pager (DESIGN.md pager). */
 export const pager = {
 	label: 'Pages',

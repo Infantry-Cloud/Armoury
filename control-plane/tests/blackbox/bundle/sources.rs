@@ -1,4 +1,4 @@
-//! The five sources of a bundle as stubs, with what each publishes, and a fleet scope manifest.
+//! The six sources of a bundle as stubs, with what each publishes, and a fleet scope manifest.
 
 use std::{
     path::{Path, PathBuf},
@@ -21,6 +21,9 @@ use crate::blackbox::{
 
 pub const KEV_VERSION: &str = "2026.12.10";
 pub const EPSS_DATE: &str = "2026-12-11";
+/// The end-of-life document's `generated_at`, and its version (the same time in UTC).
+pub const END_OF_LIFE_GENERATED: &str = "2026-12-12T00:07:21+00:00";
+pub const END_OF_LIFE_VERSION: &str = "2026-12-12T00:07:21Z";
 /// The OSV records of the scope, in ID order: by the Alpine query, the npm query (two pages) and by ID.
 pub const SCOPE_RECORDS: [&str; 4] = [
     "ALPINE-CVE-2026-0007",
@@ -66,7 +69,7 @@ pub fn scope_file(folder: &Path, name: &str, scope: &Value) -> TestResult<(PathB
     Ok((path, format!("sha256:{}", sha256_hex(&bytes))))
 }
 
-/// The five sources as stubs.
+/// The six sources as stubs (the enrichment stub serves KEV, EPSS and end of life).
 pub struct Sources {
     pub grype: GrypeListing,
     pub enrichment: EnrichmentStub,
@@ -79,7 +82,8 @@ pub struct Sources {
 
 impl Sources {
     /// Every source published: a Grype DB, a KEV catalogue, EPSS scores, the CVE List deltas of the
-    /// two days before today (the newer one empty) and the OSV records of the constants above.
+    /// two days before today (the newer one empty), the OSV records of the constants above and the
+    /// end-of-life data.
     pub fn published() -> TestResult<Self> {
         clear_of_day_change()?;
         let grype = GrypeListing::start()?;
@@ -98,6 +102,17 @@ impl Sources {
         sources
             .enrichment
             .publish_epss(EPSS_DATE, &[("CVE-2021-44228", "0.94358")]);
+        sources.enrichment.publish_end_of_life(
+            END_OF_LIFE_GENERATED,
+            &[(
+                "django",
+                &["pkg:pypi/django"],
+                &[
+                    ("3.2", Some("2024-04-01"), true),
+                    ("5.2", Some("2028-04-30"), false),
+                ],
+            )],
+        );
         let changed = cve_record("CVE-2021-44228", "A record.", Some(9.8));
         sources
             .records

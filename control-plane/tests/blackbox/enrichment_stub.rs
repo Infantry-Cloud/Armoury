@@ -1,6 +1,6 @@
-//! A KEV and EPSS stub (Story 4.3, served with `feed_stub::serve`): the KEV catalogue and the EPSS
-//! scores, whose current URL redirects to the dated file as the real one does, with publish, an
-//! outage, tampered documents and a request log.
+//! A KEV, EPSS and end-of-life stub (Stories 4.3, 4.9, served with `feed_stub::serve`): the KEV
+//! catalogue, the EPSS scores, whose current URL redirects to the dated file as the real one does, and
+//! the endoflife.date products document, with publish, an outage, tampered documents and a request log.
 
 use std::{
     io::Write,
@@ -20,8 +20,8 @@ use serde_json::{Value, json};
 
 use super::{TestResult, feed_stub::serve};
 
-/// Every enrichment URL on port 1, which refuses every connection (Stories 4.3, 4.4).
-pub const CLOSED: [(&str, &str); 5] = [
+/// Every enrichment URL on port 1, which refuses every connection (Stories 4.3, 4.4, 4.9).
+pub const CLOSED: [(&str, &str); 6] = [
     (
         "ARMOURY_TEST_KEV_URL",
         "http://127.0.0.1:1/known_exploited_vulnerabilities.json",
@@ -36,10 +36,22 @@ pub const CLOSED: [(&str, &str); 5] = [
     ),
     ("ARMOURY_TEST_OSV_API_URL", "http://127.0.0.1:1/"),
     ("ARMOURY_TEST_OSV_ALL_URL", "http://127.0.0.1:1/all.zip"),
+    (
+        "ARMOURY_TEST_END_OF_LIFE_URL",
+        "http://127.0.0.1:1/api/v1/products/full",
+    ),
 ];
 
 const KEV: &str = "/feeds/known_exploited_vulnerabilities.json";
 const EPSS_CURRENT: &str = "/epss_scores-current.csv.gz";
+const END_OF_LIFE: &str = "/api/v1/products/full";
+
+/// One endoflife.date product: its name, purls and `(cycle, eolFrom, isEol)` releases.
+pub type Product<'a> = (
+    &'a str,
+    &'a [&'a str],
+    &'a [(&'a str, Option<&'a str>, bool)],
+);
 
 /// How a document is served wrong.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,6 +62,8 @@ pub enum Tamper {
     Truncated,
     /// EPSS: the first score is 1.2.
     OutOfRange,
+    /// End of life: `schema_version` 2.0.0.
+    SchemaTwo,
 }
 
 #[derive(Default)]
@@ -58,6 +72,8 @@ struct Stub {
     kev: Option<Value>,
     /// The published scores: the score date and the CSV.
     epss: Option<(String, String)>,
+    /// The published end-of-life document.
+    end_of_life: Option<Value>,
     tamper: Option<Tamper>,
     /// Every answer is HTTP 500.
     failing: bool,
@@ -110,7 +126,7 @@ impl EnrichmentStub {
     }
 
     /// The `serve_env` entries that point the control plane at this stub.
-    pub fn env(&self) -> [(&'static str, Option<String>); 2] {
+    pub fn env(&self) -> [(&'static str, Option<String>); 3] {
         [
             (
                 "ARMOURY_TEST_KEV_URL",
@@ -120,7 +136,48 @@ impl EnrichmentStub {
                 "ARMOURY_TEST_EPSS_URL",
                 Some(format!("http://{}{EPSS_CURRENT}", self.addr)),
             ),
+            (
+                "ARMOURY_TEST_END_OF_LIFE_URL",
+                Some(format!("http://{}{END_OF_LIFE}", self.addr)),
+            ),
         ]
+    }
+
+    /// The bytes of the published end-of-life document, as served untampered.
+    pub fn end_of_life_bytes(&self) -> Vec<u8> {
+        let stub = lock(&self.state);
+        stub.end_of_life
+            .as_ref()
+            .map(served)
+            .unwrap_or_default()
+            .into_bytes()
+    }
+
+    /// Publishes the endoflife.date products document generated at `generated_at` (`...+00:00`).
+    pub fn publish_end_of_life(&self, generated_at: &str, products: &[Product<'_>]) {
+        let result: Vec<Value> = products
+            .iter()
+            .map(|(name, purls, releases)| {
+                let mut identifiers: Vec<Value> = purls
+                    .iter()
+                    .map(|purl| json!({ "type": "purl", "id": purl }))
+                    .collect();
+                identifiers.push(json!({ "type": "repology", "id": name }));
+                let releases: Vec<Value> = releases
+                    .iter()
+                    .map(|(cycle, eol_from, is_eol)| {
+                        json!({ "name": cycle, "label": cycle, "isEol": is_eol, "eolFrom": eol_from,
+                            "isMaintained": !is_eol, "latest": null })
+                    })
+                    .collect();
+                json!({ "name": name, "label": name, "category": "lang", "tags": [],
+                    "identifiers": identifiers, "releases": releases })
+            })
+            .collect();
+        lock(&self.state).end_of_life = Some(json!({
+            "schema_version": "1.2.1", "generated_at": generated_at,
+            "total": result.len(), "result": result,
+        }));
     }
 
     /// The bytes of the published catalogue, as served untampered.
@@ -205,6 +262,15 @@ async fn answer(State(state): State<Shared>, request: Request) -> Response {
     let stub = lock(&state);
     if stub.failing {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    }
+    if path == END_OF_LIFE {
+        let Some(mut document) = stub.end_of_life.clone() else {
+            return StatusCode::NOT_FOUND.into_response();
+        };
+        if stub.tamper == Some(Tamper::SchemaTwo) {
+            document["schema_version"] = json!("2.0.0");
+        }
+        return served(&document).into_response();
     }
     if path == KEV {
         let Some(mut catalogue) = stub.kev.clone() else {

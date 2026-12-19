@@ -27,6 +27,7 @@ mod bundle_scope;
 mod bundle_scope_privacy;
 mod clusters;
 mod connections;
+mod end_of_life;
 mod enrichment_catch_up;
 mod enrichment_failures;
 mod enrichment_issues;

@@ -1,5 +1,6 @@
 //! The not-newer rule of an import: each versioned component against the active one (the Grype DB by
-//! `built`, KEV and EPSS by `published`, the CVE List by its final version), and OSV record by record.
+//! `built`, KEV, EPSS and end of life by `published`, the CVE List by its final version), and OSV
+//! record by record.
 
 use std::path::Path;
 
@@ -23,7 +24,7 @@ pub(super) enum Change {
 
 /// Each component's change in manifest order, and the OSV records newer than the stored ones.
 pub(super) struct Changes {
-    pub each: [Change; 5],
+    pub each: [Change; 6],
     pub osv: osv::Zip,
 }
 
@@ -34,7 +35,7 @@ pub(super) async fn changes(
     manifest: &Manifest,
     extracted: &Path,
 ) -> Result<Changes, Refusal> {
-    let [grype_db, kev, epss, cve_list, osv] = components(manifest)?;
+    let [grype_db, kev, epss, cve_list, osv, end_of_life] = components(manifest)?;
     let active_built = feeds
         .current()
         .map_err(|error| Refusal::Failed(error.to_string()))?
@@ -53,9 +54,10 @@ pub(super) async fn changes(
     };
     let kev = snapshot(pool, enrichment::Feed::Kev, kev).await?;
     let epss = snapshot(pool, enrichment::Feed::Epss, epss).await?;
+    let end_of_life = snapshot(pool, enrichment::Feed::EndOfLife, end_of_life).await?;
     let active_cve = records::cve_version(pool).await.map_err(failed)?;
     let cve = cve_change(cve_list, active_cve).map_err(Refusal::Rejected)?;
-    let mut each = [grype, kev, epss, cve, Change::Equal];
+    let mut each = [grype, kev, epss, cve, Change::Equal, end_of_life];
     // NOTE: an older component refuses the bundle whatever OSV holds, so its zip is not read.
     if any_older(&each) {
         return Err(not_newer(manifest, &each));
@@ -80,26 +82,26 @@ pub(super) async fn changes(
 }
 
 /// The not-newer rule: refused when any component is older than the active one, or none is newer.
-pub(super) fn refused(each: &[Change; 5]) -> bool {
+pub(super) fn refused(each: &[Change; 6]) -> bool {
     any_older(each) || !each.contains(&Change::Newer)
 }
 
 /// Any component older than the active one refuses the bundle, checked before the OSV zip is read.
-fn any_older(each: &[Change; 5]) -> bool {
+fn any_older(each: &[Change; 6]) -> bool {
     each.contains(&Change::Older)
 }
 
-/// The five components, in the order that the manifest rules fix.
-pub(super) fn components(manifest: &Manifest) -> Result<[&Component; 5], Refusal> {
+/// The six components, in the order that the manifest rules fix.
+pub(super) fn components(manifest: &Manifest) -> Result<[&Component; 6], Refusal> {
     match manifest.components.as_slice() {
-        [a, b, c, d, e] => Ok([a, b, c, d, e]),
+        [a, b, c, d, e, f] => Ok([a, b, c, d, e, f]),
         _ => Err(Refusal::Rejected(
-            "the manifest does not list five components".to_owned(),
+            "the manifest does not list six components".to_owned(),
         )),
     }
 }
 
-/// KEV or EPSS by `published`; the active document's checksum is equal.
+/// KEV, EPSS or end of life by `published`; the active document's checksum is equal.
 async fn snapshot(
     pool: &sqlx::PgPool,
     feed: enrichment::Feed,
@@ -189,7 +191,7 @@ pub(super) fn order<T: Ord>(bundle: T, active: Option<T>) -> Change {
     }
 }
 
-fn not_newer(manifest: &Manifest, each: &[Change; 5]) -> Refusal {
+fn not_newer(manifest: &Manifest, each: &[Change; 6]) -> Refusal {
     let named = |wanted: Change| -> Vec<String> {
         manifest
             .components

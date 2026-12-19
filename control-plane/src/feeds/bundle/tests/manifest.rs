@@ -31,6 +31,7 @@ fn manifest() -> Value {
             component("kev", vec![file("components/kev/kev.json")]),
             component("epss", vec![file("components/epss/epss.csv.gz")]),
             cve_list, osv,
+            component("end_of_life", vec![file("components/end_of_life/products-full.json")]),
         ],
     })
 }
@@ -54,7 +55,7 @@ fn a_manifest_that_breaks_a_rule_is_refused() {
     manifest_with(|_| {}).unwrap();
     // The text rule's length limit is inclusive.
     manifest_with(|m| m["components"][1]["version"] = json!("1".repeat(2048))).unwrap();
-    let refused: [Change; 38] = [
+    let refused: [Change; 41] = [
         ("a created_at that is not a time", &|m| {
             m["created_at"] = json!("today")
         }),
@@ -117,6 +118,15 @@ fn a_manifest_that_breaks_a_rule_is_refused() {
         ("another format", &|m| m["format"] = json!("tar")),
         ("an unknown component", &|m| {
             m["components"][1]["name"] = json!("eol")
+        }),
+        ("an end_of_life component without a file", &|m| {
+            m["components"][5]["files"] = json!([])
+        }),
+        ("an end_of_life component before osv", &|m| {
+            m["components"].as_array_mut().unwrap().swap(4, 5);
+        }),
+        ("a kind on end_of_life", &|m| {
+            m["components"][5]["kind"] = json!("baseline")
         }),
         ("a missing component", &|m| {
             m["components"].as_array_mut().unwrap().pop();

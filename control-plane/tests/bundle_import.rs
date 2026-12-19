@@ -1,6 +1,6 @@
 //! Story 4.6 import tests (`test-db` step, served air-gapped binary, a fake Grype, bundles that the real
 //! `armoury bundle create` makes from stubs with the pinned cosign): an admin import verifies and
-//! activates all five components in one transaction (AC 1), and a newer bundle re-evaluates the fleet,
+//! activates all six components in one transaction (AC 1; end of life, Story 4.9), and a newer bundle re-evaluates the fleet,
 //! re-joins the enrichment and is in the ledger with its manifest digest (AC 2), and the same bundle
 //! imports again once its Grype DB folder is gone, as after a Pod restart (DW-86).
 
@@ -24,8 +24,9 @@ use crate::blackbox::{
 };
 
 /// The online entry of each component and the import's own entry.
-const ENTRY_TYPES: [&str; 6] = [
+const ENTRY_TYPES: [&str; 7] = [
     "enrichment.cve_list.activated",
+    "enrichment.end_of_life.activated",
     "enrichment.epss.activated",
     "enrichment.kev.activated",
     "enrichment.osv.activated",
@@ -44,7 +45,7 @@ async fn an_admin_import_activates_every_component_together(superuser: PgPool) -
     let admin = store.session_as("admin", "ada").await?;
     let mut sql = store.sql().await?;
 
-    let answer = assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 5])?;
+    let answer = assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 6])?;
 
     // Every component is active: the DB row and its folder, a snapshot of each source, the records.
     let state = feed_state(&mut sql, &server).await?;
@@ -56,11 +57,16 @@ async fn an_admin_import_activates_every_component_together(superuser: PgPool) -
         .flatten()
         .filter_map(|snapshot| snapshot[0].as_str())
         .collect();
-    assert_eq!(sources, ["kev", "epss", "cve_list", "osv"], "{state}");
+    assert_eq!(
+        sources,
+        ["kev", "epss", "cve_list", "osv", "end_of_life"],
+        "{state}"
+    );
     assert_eq!(
         (state["kev"].clone(), state["epss"].clone()),
         (json!(1), json!(1))
     );
+    assert_eq!(state["end_of_life"], json!(2), "django's two cycles");
     let cve = state["cve"].as_u64().unwrap_or_default();
     assert!(cve >= BASELINE_MINIMUM as u64, "{state}");
     let osv: Vec<&str> = state["osv"]
@@ -143,7 +149,7 @@ async fn a_newer_bundle_re_evaluates_and_is_in_the_ledger(superuser: PgPool) -> 
     trusting(&mut store, &grype, &imports)?;
     let server = store.settings.serve()?;
     let admin = store.session_for("admin").await?;
-    assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 5])?;
+    assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 6])?;
     let fleet = enumerated(&store, server, syft).await?;
     let [a, b, _] = &fleet.ids;
     let mut sql = store.sql().await?;
@@ -156,7 +162,7 @@ async fn a_newer_bundle_re_evaluates_and_is_in_the_ledger(superuser: PgPool) -> 
     grype.diff(Some(DIFF))?;
     let newer = imports.newer()?;
     let response = import(&fleet.server, &admin, &newer)?;
-    assert_imported(&response, &newer, ["activated"; 5])?;
+    assert_imported(&response, &newer, ["activated"; 6])?;
 
     // Story 4.2 as online: a run of the newer DB against the first one rescans what its delta names.
     assert!(
@@ -225,13 +231,20 @@ async fn after_the_grype_folder_is_gone_the_same_bundle_imports_again_but_an_old
     let server = store.settings.serve()?;
     let admin = store.session_for("admin").await?;
     let mut sql = store.sql().await?;
-    assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 5])?;
+    assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 6])?;
     let before = feed_state(&mut sql, &server).await?;
 
     // A Pod restart empties the feeds emptyDir: the DB stays recorded without its folder.
     std::fs::remove_dir_all(server.feeds.join("grype").join(&imports.first_db))?;
     let unchanged = "unchanged";
-    let outcomes = ["activated", unchanged, unchanged, unchanged, unchanged];
+    let outcomes = [
+        "activated",
+        unchanged,
+        unchanged,
+        unchanged,
+        unchanged,
+        unchanged,
+    ];
     let again = assert_imported(&import(&server, &admin, &first)?, &first, outcomes)?;
     let payload: String = query_scalar(
         "SELECT payload::text FROM evidence.ledger \
@@ -243,7 +256,15 @@ async fn after_the_grype_folder_is_gone_the_same_bundle_imports_again_but_an_old
     assert_eq!(payload["components"], again["components"], "{payload}");
     let after = feed_state(&mut sql, &server).await?;
     assert_eq!(after["folders"], json!([imports.first_db]), "{after}");
-    for same in ["grype", "snapshots", "kev", "epss", "cve", "osv"] {
+    for same in [
+        "grype",
+        "snapshots",
+        "kev",
+        "epss",
+        "cve",
+        "osv",
+        "end_of_life",
+    ] {
         assert_eq!(after[same], before[same], "{same}");
     }
     // Only the import entry is new: the DB's row and its online entry stay as they were.

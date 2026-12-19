@@ -1,4 +1,4 @@
-//! Story 4.5 `armoury bundle create` failures after it started (no database; stubs of the five
+//! Story 4.5 `armoury bundle create` failures after it started (no database; stubs of the six
 //! sources, the pinned cosign): a failed source, signature or tar write leaves nothing behind, and an
 //! existing `--out` is kept; `bundle_create_preconditions` has the refusals before any download.
 
@@ -93,11 +93,11 @@ fn a_failed_source_leaves_no_bundle() -> TestResult {
     let none = |_: bool| {};
     let failures = [
         Failure {
-            what: "KEV and EPSS answer HTTP 500",
+            what: "KEV, EPSS and end of life answer HTTP 500",
             fault: &|on| sources.enrichment.fail(on),
             scope: Some(&good),
             env: &env,
-            names: &["kev", "epss"],
+            names: &["kev", "epss", "end_of_life"],
             detail: "500",
             before_downloads: false,
         },
@@ -125,6 +125,15 @@ fn a_failed_source_leaves_no_bundle() -> TestResult {
             env: &env,
             names: &["epss"],
             detail: "has a value outside [0, 1]",
+            before_downloads: false,
+        },
+        Failure {
+            what: "the end-of-life document is schema 2.x",
+            fault: &|on| sources.enrichment.tamper(on.then_some(Document::SchemaTwo)),
+            scope: Some(&good),
+            env: &env,
+            names: &["end_of_life"],
+            detail: "is not 1.x",
             before_downloads: false,
         },
         Failure {

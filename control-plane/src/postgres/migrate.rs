@@ -238,7 +238,9 @@ async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Erro
         // Enrichment (Story 4.3): a snapshot row is never changed; only its entries are replaced.
         format!("GRANT USAGE ON SCHEMA enrichment TO {app}"),
         format!("GRANT SELECT, INSERT ON enrichment.snapshots TO {app}"),
-        format!("GRANT SELECT, INSERT, DELETE ON enrichment.kev, enrichment.epss TO {app}"),
+        format!(
+            "GRANT SELECT, INSERT, DELETE ON enrichment.kev, enrichment.epss, enrichment.end_of_life TO {app}"
+        ),
         // CVE List and OSV records (Story 4.4): never deleted; an update keeps the old version in history.
         format!(
             "GRANT SELECT, INSERT, UPDATE ON enrichment.cve_records, enrichment.osv_records TO {app}"

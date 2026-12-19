@@ -105,6 +105,7 @@ async fn build(
         sources::epss(enrichment, &stage),
         sources::cve_list(enrichment, base, today, &stage),
         sources::osv(enrichment, scope.as_ref(), created_at, &stage),
+        sources::end_of_life(enrichment, &stage),
     )?;
     let manifest = Manifest {
         format: FORMAT.to_owned(),
@@ -118,6 +119,7 @@ async fn build(
             components.2,
             components.3,
             components.4,
+            components.5,
         ],
     };
     manifest
@@ -234,7 +236,7 @@ pub(super) fn header(path: &str, size: u64, mtime: i64) -> std::io::Result<tar::
 fn report(manifest: &Manifest, out: &Path, size: u64, key: &str) -> String {
     let mut lines = vec![format!("Created {} ({size} bytes)", out.display())];
     for component in &manifest.components {
-        lines.push(format!("  {:<9} {}", component.name, component.version));
+        lines.push(format!("  {:<11} {}", component.name, component.version));
     }
     let public = key
         .strip_suffix(".key")

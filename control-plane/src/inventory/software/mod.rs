@@ -1,10 +1,12 @@
 //! Software (Story 2.11): the read-only list and detail of the artifacts in scope, their packages
-//! and audit trail, and the Check again and Try again writes; where each runs (Story 3.5).
+//! and audit trail, and the Check again and Try again writes; where each runs (Story 3.5); each
+//! package's end of life (Story 4.9).
 
 mod api;
 mod check;
 pub(crate) mod deployment;
 mod detail;
+mod end_of_life;
 mod row;
 mod store;
 mod trail;
@@ -19,7 +21,9 @@ use uuid::Uuid;
 
 use super::Error;
 use crate::{
-    agentgw, feeds,
+    agentgw,
+    enrichment::Enrichment,
+    feeds,
     posture::{freshness, optional_time, time, trend},
 };
 pub use check::Requester;
@@ -33,12 +37,15 @@ pub struct Software {
     pool: PgPool,
     queue: riverqueue::Client,
     feeds: feeds::Feeds,
+    /// The end-of-life source's last check in this process.
+    enrichment: Enrichment,
     /// The re-enumeration interval; the package index is stale after 4 of them (as posture).
     reenumerate: Duration,
     /// A cluster's copies read "as of" its last heartbeat from this age (`agentPort.staleAfter`).
     stale_after: Duration,
     /// The vulnerability data is stale after this (posture's threshold, Story 4.7).
     db_stale_after: Duration,
+    end_of_life_stale_after: Duration,
 }
 
 /// A read that the caller can refuse: a cursor this list did not give, or an artifact outside scope.
@@ -53,18 +60,22 @@ impl Software {
         pool: PgPool,
         queue: riverqueue::Client,
         feeds: feeds::Feeds,
+        enrichment: Enrichment,
         reenumerate: Duration,
         agents: &agentgw::Config,
         thresholds: &freshness::Thresholds,
     ) -> Self {
         let db_stale_after = thresholds.limit("vulnerability_db", feeds.air_gapped());
+        let end_of_life_stale_after = thresholds.limit("end_of_life", feeds.air_gapped());
         Self {
             pool,
             queue,
             feeds,
+            enrichment,
             reenumerate,
             stale_after: agents.stale_after,
             db_stale_after,
+            end_of_life_stale_after,
         }
     }
 
@@ -149,6 +160,7 @@ impl Software {
         };
         let jobs = store::jobs(&mut transaction, &[id]).await?;
         let trend = trend::read(&mut transaction, Some(id)).await?;
+        let end_of_life = end_of_life::detail(self, &mut transaction, id, &found).await?;
         transaction.commit().await?;
         let open: Vec<&Job> = jobs.iter().collect();
         let facts = detail::Facts {
@@ -157,6 +169,7 @@ impl Software {
             db_failure: self.feeds.failure(),
             reenumerate: self.reenumerate,
             reported,
+            end_of_life,
         };
         let answer = detail::answer(found, &open, &trend, locations, &facts)?;
         Ok(Read::Found(answer))
@@ -189,6 +202,8 @@ impl Software {
         }
         let (rows, total) =
             trail::packages(&mut transaction, id, after.as_ref(), i64::from(limit)).await?;
+        let joined =
+            end_of_life::join(&mut transaction, rows.iter().map(|row| row.purl.as_str())).await?;
         transaction.commit().await?;
         let mut page = models::Page::new(total);
         if rows.len() == limit as usize {
@@ -203,13 +218,8 @@ impl Software {
         }
         let items = rows
             .into_iter()
-            .map(|row| {
-                let mut package =
-                    models::ArtifactPackage::new(row.name, row.version, row.package_type);
-                package.purl = Some(row.purl).filter(|purl| !purl.is_empty());
-                package
-            })
-            .collect();
+            .map(|row| joined.item(row))
+            .collect::<Result<_, Error>>()?;
         Ok(Read::Found(models::ArtifactPackageList::new(items, page)))
     }
 

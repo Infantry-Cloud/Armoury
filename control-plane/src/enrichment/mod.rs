@@ -1,8 +1,9 @@
-//! Enrichment capability (Stories 4.3, 4.4): the CISA KEV catalogue, the EPSS scores, the CVE List v5
-//! and OSV, fetched on a schedule in connected mode, validated whole and activated as snapshots (KEV,
-//! EPSS) or versioned records (CVE List, OSV) that issues join on any alias.
+//! Enrichment capability (Stories 4.3, 4.4, 4.9): the CISA KEV catalogue, the EPSS scores, the CVE List
+//! v5, OSV and endoflife.date, fetched on a schedule in connected mode, validated whole and activated as
+//! snapshots (KEV, EPSS, end of life) or versioned records (CVE List, OSV) that reads join.
 
 pub(crate) mod cve;
+pub(crate) mod end_of_life;
 pub(crate) mod epss;
 pub(crate) mod kev;
 pub(crate) mod osv;
@@ -37,6 +38,8 @@ pub const CVE_LIST_URL: &str = "https://github.com/CVEProject/cvelistV5/releases
 pub const OSV_API_URL: &str = "https://api.osv.dev/";
 /// Every OSV record in one zip (full mirror mode).
 pub const OSV_ALL_URL: &str = "https://osv-vulnerabilities.storage.googleapis.com/all.zip";
+/// Every endoflife.date product with its release cycles, in one document (MIT).
+pub const END_OF_LIFE_URL: &str = "https://endoflife.date/api/v1/products/full";
 /// The scratch folders of large downloads under the temp dir; a start removes those a killed process left.
 pub const SCRATCH_PREFIX: &str = "armoury-enrichment-";
 
@@ -60,6 +63,7 @@ pub enum Feed {
     Epss,
     CveList,
     Osv,
+    EndOfLife,
 }
 
 impl Feed {
@@ -70,6 +74,7 @@ impl Feed {
             Self::Epss => "epss",
             Self::CveList => "cve_list",
             Self::Osv => "osv",
+            Self::EndOfLife => "end_of_life",
         }
     }
 
@@ -79,6 +84,7 @@ impl Feed {
             Self::Epss => 1,
             Self::CveList => 2,
             Self::Osv => 3,
+            Self::EndOfLife => 4,
         }
     }
 }
@@ -124,6 +130,7 @@ pub struct Source {
     pub osv_api: Url,
     pub osv_all: Url,
     pub osv: OsvSettings,
+    pub end_of_life: Url,
     /// Where the large downloads are written (`/tmp`, chart `scratchSizeLimit`).
     pub scratch: PathBuf,
 }
@@ -141,7 +148,7 @@ struct OsvMemory {
 #[derive(Clone, Debug)]
 pub struct Enrichment {
     pool: PgPool,
-    checks: Arc<Mutex<[Check; 4]>>,
+    checks: Arc<Mutex<[Check; 5]>>,
     osv: Arc<Mutex<OsvMemory>>,
 }
 

@@ -1,6 +1,6 @@
 //! Story 4.7 DB tests (`test-db` step, served air-gapped binary, a fake Grype, real bundles):
 //! Settings → Sources (`GET /api/v1/feeds`) lists each feed's newest versions, last success and
-//! last failure (AC 3), and a stale feed's one caveat is the same in its entry and the list (AC 1).
+//! last failure (AC 3; end of life, Story 4.9), and a stale feed's one caveat is the same in its entry and the list (AC 1).
 
 use serde_json::Value;
 use sqlx::{PgPool, query};
@@ -20,17 +20,18 @@ use crate::blackbox::{
 };
 
 const FEEDS: &str = "/api/v1/feeds";
-const ORDER: [&str; 6] = [
+const ORDER: [&str; 7] = [
     "vulnerability_db",
     "kev",
     "epss",
     "cve_list",
     "osv",
+    "end_of_life",
     "bundle",
 ];
 
 /// A served air-gapped store that trusts the operator key, with the bundle stale after 72 h.
-async fn served(
+pub(crate) async fn served(
     superuser: &PgPool,
     label: &str,
     imports: &Imports,
@@ -95,7 +96,7 @@ async fn every_feed_lists_its_versions_last_success_and_last_failure(
     }
 
     // The import: one version per feed, the bundle by its manifest digest and creation time.
-    assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 5])?;
+    assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 6])?;
     let imported = feeds(&server, &auditor)?;
     for name in ORDER {
         let versions = feed(&imported, name)?["versions"].as_array().cloned();
@@ -114,7 +115,7 @@ async fn every_feed_lists_its_versions_last_success_and_last_failure(
     assert!(bundle.get("last_success").is_some(), "{bundle}");
     assert!(bundle.get("last_failure").is_none(), "{bundle}");
     // Air-gapped, each feed's last success is the bundle's (R5).
-    for name in &ORDER[..5] {
+    for name in &ORDER[..6] {
         assert_eq!(
             feed(&imported, name)?["last_success"],
             bundle["last_success"]
@@ -138,7 +139,7 @@ async fn every_feed_lists_its_versions_last_success_and_last_failure(
     );
 
     // A later intact import: each last failure stays, and every last success advances to it.
-    assert_imported(&import(&server, &admin, &newer)?, &newer, ["activated"; 5])?;
+    assert_imported(&import(&server, &admin, &newer)?, &newer, ["activated"; 6])?;
     let recovered = feeds(&server, &auditor)?;
     let success = &feed(&recovered, "bundle")?["last_success"];
     assert!(
@@ -186,7 +187,7 @@ async fn a_stale_feed_caveat_is_the_same_in_freshness_and_caveats(superuser: PgP
     let (store, server, _grype) = served(&superuser, "feedcaveat", &imports).await?;
     let auditor = store.session_for("auditor").await?;
     let admin = store.session_for("admin").await?;
-    assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 5])?;
+    assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 6])?;
     let mut sql = store.sql().await?;
 
     // A fresh bundle with a KEV snapshot 4 days old: past the 72 h bundle setting (7 days by default).

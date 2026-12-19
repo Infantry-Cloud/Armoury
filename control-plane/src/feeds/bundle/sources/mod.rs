@@ -16,7 +16,7 @@ use super::{
 };
 use crate::{
     enrichment::{
-        self, epss, kev,
+        self, end_of_life, epss, kev,
         update::{self, blocking},
     },
     feeds::{self, listing::read_listing},
@@ -158,5 +158,26 @@ pub(super) async fn epss(
     built
         .files
         .push(stage.write(name, "epss_scores.csv.gz", &bytes)?);
+    Ok(built)
+}
+
+/// The endoflife.date products document, read whole by the end-of-life parser.
+pub(super) async fn end_of_life(
+    source: &enrichment::Source,
+    stage: &Stage<'_>,
+) -> Result<Component, Error> {
+    let name = "end_of_life";
+    let fail = |error: enrichment::Error| failed(name, error);
+    let (bytes, url) = update::download(&source.http, &source.end_of_life, end_of_life::LIMIT)
+        .await
+        .map_err(fail)?;
+    let (dataset, bytes) =
+        blocking(move || end_of_life::parse(&bytes).map(|parsed| (parsed, bytes)))
+            .await
+            .map_err(fail)?;
+    let mut built = component(name, url.as_str(), dataset.version, dataset.published);
+    built
+        .files
+        .push(stage.write(name, "products-full.json", &bytes)?);
     Ok(built)
 }

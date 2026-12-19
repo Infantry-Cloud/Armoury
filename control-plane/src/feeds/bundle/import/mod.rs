@@ -28,11 +28,12 @@ use crate::{
 pub const CAP: u64 = 8 << 30;
 pub const NOT_NEWER: &str = "This bundle is not newer than the active feeds";
 const RUN_FOLDER: &str = "armoury-feed-import-";
-const ENRICHED: [enrichment::Feed; 4] = [
+const ENRICHED: [enrichment::Feed; 5] = [
     enrichment::Feed::Kev,
     enrichment::Feed::Epss,
     enrichment::Feed::CveList,
     enrichment::Feed::Osv,
+    enrichment::Feed::EndOfLife,
 ];
 
 /// What became of one component.
@@ -187,7 +188,7 @@ impl Importer {
         activate::activate(&self.feeds, &verified, prepared, actor).await
     }
 
-    /// Each feed's failure state: the five feeds and, through the DB's, the bundle entry; the
+    /// Each feed's failure state: the six feeds and, through the DB's, the bundle entry; the
     /// bundle's own check keeps the last success and the newest failure for Settings → Sources.
     fn mark(&self, reason: Option<&str>) {
         let now = Timestamp::now();

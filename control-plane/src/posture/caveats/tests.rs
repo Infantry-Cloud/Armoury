@@ -63,6 +63,18 @@ fn each_feed_has_its_subject_and_consequence() {
         )
     );
     assert_eq!(
+        stale(FeedName::EndOfLife).as_deref(),
+        Some(
+            "The end-of-life data (endoflife.date) is 3 days old, so end-of-life dates may be out of date."
+        )
+    );
+    assert_eq!(
+        stale_caveat(FeedName::EndOfLife, Some(now()), true, now()).as_deref(),
+        Some(
+            "The last update of the end-of-life data (endoflife.date) failed, so end-of-life dates may be out of date."
+        )
+    );
+    assert_eq!(
         stale_caveat(FeedName::Epss, Some(now()), true, now()).as_deref(),
         Some(
             "The last update of the exploit prediction (EPSS) failed, so EPSS scores may be out of date."

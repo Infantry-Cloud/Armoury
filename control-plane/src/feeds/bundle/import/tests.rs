@@ -138,14 +138,21 @@ fn a_cve_list_delta_must_start_at_the_active_version() {
 #[test]
 fn a_bundle_is_refused_when_any_component_is_older_or_none_is_newer() {
     use Change::{Equal, Newer, Older};
-    assert!(!refused(&[Newer, Equal, Equal, Equal, Equal]));
-    assert!(!refused(&[Equal, Equal, Equal, Equal, Newer]));
-    assert!(refused(&[Equal; 5]), "none newer");
+    assert!(!refused(&[Newer, Equal, Equal, Equal, Equal, Equal]));
+    assert!(!refused(&[Equal, Equal, Equal, Equal, Newer, Equal]));
     assert!(
-        refused(&[Newer, Older, Equal, Equal, Equal]),
+        !refused(&[Equal, Equal, Equal, Equal, Equal, Newer]),
+        "only the end-of-life data is newer"
+    );
+    assert!(refused(&[Equal; 6]), "none newer");
+    assert!(
+        refused(&[Newer, Older, Equal, Equal, Equal, Equal]),
         "an older KEV"
     );
-    assert!(refused(&[Newer, Newer, Newer, Newer, Older]), "any older");
+    assert!(
+        refused(&[Newer, Newer, Newer, Newer, Newer, Older]),
+        "any older"
+    );
 }
 
 #[test]

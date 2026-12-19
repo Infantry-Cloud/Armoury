@@ -123,8 +123,8 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `control-plane.sbom.scratchSizeLimit` | `20Gi` | Size limit of the `/tmp` emptyDir where Syft downloads image layers. |
 | `control-plane.feeds.sizeLimit` | `14Gi` | Size limit of the `feeds` emptyDir (`/var/lib/armoury/feeds`) that holds the current and previous Grype vulnerability DBs and a staging import. See "Vulnerability scanning". |
 | `control-plane.feeds.updateInterval` | `6h` | How often a connected control plane checks the Grype DB listing for a newer DB (`30m`, `6h`); it also checks at start. Zero refuses the start. Air-gapped: never. |
-| `control-plane.enrichment.updateInterval` | `6h` | How often a connected control plane fetches the CISA KEV catalogue and the EPSS scores (`30m`, `6h`); it also fetches at start. Zero refuses the start. Air-gapped: never. |
-| `control-plane.freshness.staleAfter.{vulnerabilityDb,kev,epss,cveList,osv}` | `48h` each | Connected: how long after its last update (the Grype DB: after its build) each feed reads stale. A stale feed turns amber on the Home strip, adds one plain caveat to the Home summary and to `provenance.caveats`, and Home no longer claims nothing needs you. Zero, no unit or an unreadable value refuses the start. |
+| `control-plane.enrichment.updateInterval` | `6h` | How often a connected control plane fetches the CISA KEV catalogue, the EPSS scores, the CVE List, OSV and the end-of-life data (`30m`, `6h`); it also fetches at start. Zero refuses the start. Air-gapped: never. |
+| `control-plane.freshness.staleAfter.{vulnerabilityDb,kev,epss,cveList,osv,endOfLife}` | `48h` each | Connected: how long after its last update (the Grype DB: after its build) each feed reads stale. A stale feed turns amber on the Home strip, adds one plain caveat to the Home summary and to `provenance.caveats`, and Home no longer claims nothing needs you. The end-of-life data is not on Home: its caveat shows on Software detail and in Settings → Sources. Zero, no unit or an unreadable value refuses the start. |
 | `control-plane.freshness.bundleStaleAfter` | `168h` | Air-gapped: how long after its creation the active feed bundle, and every feed it brought, reads stale; its one caveat then speaks for the feeds. Zero, no unit or an unreadable value refuses the start. |
 | `control-plane.evidence.checkpointInterval` | `24h` | How often the head of the evidence ledger is signed and kept outside the database (`30m`, `24h`); at start too when none exists or one is overdue. Zero refuses the start. Air-gapped too. See "Signed ledger checkpoints". |
 | `control-plane.signing.existingSecret` | `""` | Existing Secret with the checkpoint signing key in cosign's `k8s://` layout (`cosign.key`, `cosign.password`); only the control plane mounts it. Only an ECDSA P-256 key is accepted; another key refuses the start. Empty generates a P-256 key and keeps it in `<release>-signing-key`. GitOps tools without `lookup` must set this. |
@@ -388,6 +388,19 @@ elsewhere is accepted.
   --set-json 'control-plane.enrichment.osv.exclude=["pkg:npm/@acme/","pkg:golang/git.corp.internal/"]'
   ```
 
+- **End-of-life data:** on the same schedule, the control plane fetches the endoflife.date dataset
+  (`https://endoflife.date/api/v1/products/full`, about 3 MB; data and API under the MIT licence,
+  copyright endoflife.date contributors; no image ships it). Each new document (another SHA-256, a
+  `generated_at` not older than the current one) becomes the current snapshot with an
+  `enrichment.end_of_life.activated` ledger entry. Software detail joins each package to it at read
+  time by exact purl (type, namespace and name) and the longest release cycle that the version
+  starts with; a package without such a match reads "No end-of-life data", never supported. OS
+  releases are not covered. End-of-life status makes no issue and no Needs attention count. A
+  distribution package is judged by its upstream release cycle, and a distribution may still patch
+  it after that upstream end of life.
+  Failures behave as for KEV and EPSS. With `networkPolicy.enabled: true` in connected mode, admit
+  `endoflife.date` in `networkPolicy.extraEgress`. Air-gapped: no request is made; the data comes
+  in the offline feed bundle.
 - **Workers:** two Grype runs at once (about 100 MB of memory each).
 - A failed scan marks the image `scan_failed` with the reason and retries after 1 min, doubling to
   at most 1 h; an earlier finished scan and its findings stay.
@@ -395,9 +408,11 @@ elsewhere is accepted.
 ### Offline feed bundles
 
 An offline feed bundle is one uncompressed tar file with the Grype DB, the KEV catalogue, the EPSS
-scores, the CVE List and OSV records, and a `manifest.json` that lists each file's source,
+scores, the CVE List and OSV records, the end-of-life data, and a `manifest.json` that lists each file's source,
 version, retrieval time and SHA-256. The manifest is signed with cosign and your key; the control
-plane image carries the pinned cosign (3.1.6, checked against its published SHA-256).
+plane image carries the pinned cosign (3.1.6, checked against its published SHA-256). Create a bundle
+with the `armoury` binary of the instance's version: an instance refuses a bundle with a component it
+does not know or without one it requires (format 1 now requires the end-of-life data).
 
 1. **Key pair**, once, on the connected machine: `cosign generate-key-pair` writes `cosign.key`
    (encrypted with the password you type) and `cosign.pub`. Keep the private key off the

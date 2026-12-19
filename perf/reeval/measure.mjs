@@ -8,8 +8,8 @@ export const { ENDPOINTS, READ_TIMEOUT_MS, noteRead, summarise, seconds, row, fl
 /** Each bound in seconds (NFR5); the full re-check replaces the delta only within the 25 % margin (ARCH6). */
 export const GATES = { boundS: 3600, fullChoiceS: 2700 };
 export const FULL = { repositories: 300, tags: 10 };
-export const FEEDS = ['kev', 'epss', 'cve_list', 'osv'];
-const FEED_NAMES = { kev: 'KEV', epss: 'EPSS', cve_list: 'CVE List', osv: 'OSV' };
+export const FEEDS = ['kev', 'epss', 'cve_list', 'osv', 'end_of_life'];
+const FEED_NAMES = { kev: 'KEV', epss: 'EPSS', cve_list: 'CVE List', osv: 'OSV', end_of_life: 'End of life' };
 // Pod and driver clocks differ by NTP drift only; an `as_of` this far before the open still counts.
 const SKEW_MS = 60_000;
 
@@ -32,6 +32,13 @@ export function evaluatedOn(posture, version, expected) {
 export function feedSeen(posture, feed, openedAt) {
 	const asOf = (posture?.provenance?.freshness ?? []).find((entry) => entry.feed === feed)?.as_of;
 	return asOf !== undefined && Date.parse(asOf) >= openedAt - SKEW_MS;
+}
+
+/** Story 4.9: end of life is not in the posture (O15), so an artifact detail's `end_of_life` source `at`
+ * from this open on shows its snapshot after the open is active. */
+export function detailSeen(detail, openedAt) {
+	const at = (detail?.provenance?.sources ?? []).find((source) => source.name === 'end_of_life')?.at;
+	return at !== undefined && Date.parse(at) >= openedAt - SKEW_MS;
 }
 
 /** The control plane's JSON log lines as `{at, message, fields}`, oldest first; a repeated line counts once. */

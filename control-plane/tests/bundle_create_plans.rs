@@ -1,4 +1,4 @@
-//! Story 4.5 `armoury bundle create` plans (no database; stubs of the five sources, the pinned
+//! Story 4.5 `armoury bundle create` plans (no database; stubs of the six sources, the pinned
 //! cosign): the CVE List catch-up branches, a scope without a base, a full-mode scope, a fleet
 //! scope that matches no OSV record (architecture item 4) and an `ids` scope (Story 4.12).
 
@@ -59,8 +59,8 @@ fn a_base_over_thirty_days_old_gets_a_baseline() -> TestResult {
     let today = operator.sources.today.to_string();
     publish_baseline(&operator, &today)?;
     let old = operator.sources.day(45)?;
-    // The Grype DB, KEV, EPSS, the CVE List baseline and the fleet OSV zip.
-    let manifest = created(&operator, Some(&scope(old)), 5)?;
+    // The Grype DB, KEV, EPSS, the CVE List baseline, the fleet OSV zip and the end-of-life document.
+    let manifest = created(&operator, Some(&scope(old)), 6)?;
     assert_eq!(manifest["scope"]["cve_list_base"], old.to_string());
     let cve_list = component(&manifest, "cve_list")?;
     assert_eq!(cve_list["kind"], "baseline");
@@ -78,8 +78,8 @@ fn a_scope_without_a_base_gets_a_baseline() -> TestResult {
     // An instance with no CVE List yet exports no base (`sources::scope` always has one).
     let mut fresh = scope(operator.sources.today);
     fresh["cve_list_base"] = Value::Null;
-    // The Grype DB, KEV, EPSS, the CVE List baseline and the fleet OSV zip.
-    let manifest = created(&operator, Some(&fresh), 5)?;
+    // The Grype DB, KEV, EPSS, the CVE List baseline, the fleet OSV zip and the end-of-life document.
+    let manifest = created(&operator, Some(&fresh), 6)?;
     assert_eq!(manifest["scope"]["cve_list_base"], Value::Null);
     assert_eq!(manifest["scope"]["osv_mode"], "fleet");
     let cve_list = component(&manifest, "cve_list")?;
@@ -106,8 +106,8 @@ fn a_missing_delta_of_yesterday_ends_the_plan() -> TestResult {
     let yesterday = operator.sources.day(1)?.to_string();
     operator.sources.records.withdraw_delta(&yesterday);
     let base = operator.sources.day(2)?;
-    // The Grype DB, KEV, EPSS, the delta of the base day and the OSV zip.
-    let manifest = created(&operator, Some(&scope(base)), 5)?;
+    // The Grype DB, KEV, EPSS, the delta of the base day, the OSV zip and the end-of-life document.
+    let manifest = created(&operator, Some(&scope(base)), 6)?;
     let cve_list = component(&manifest, "cve_list")?;
     assert_eq!(cve_list["kind"], "delta");
     assert_eq!(cve_list["base"], base.to_string());
@@ -122,8 +122,8 @@ fn without_todays_baseline_yesterdays_is_carried() -> TestResult {
     let operator = Operator::ready("oldbaseline")?;
     let yesterday = operator.sources.day(1)?.to_string();
     publish_baseline(&operator, &yesterday)?;
-    // The Grype DB, KEV, EPSS, the CVE List baseline and `all.zip`.
-    let manifest = created(&operator, None, 5)?;
+    // The Grype DB, KEV, EPSS, the CVE List baseline, `all.zip` and the end-of-life document.
+    let manifest = created(&operator, None, 6)?;
     let cve_list = component(&manifest, "cve_list")?;
     assert_eq!(cve_list["kind"], "baseline");
     assert_eq!(cve_list["version"], yesterday);
@@ -141,8 +141,8 @@ fn a_full_mode_scope_carries_the_mirror_and_the_deltas() -> TestResult {
     full["osv_mode"] = json!("full");
     full["packages"] = json!([]);
     full["vulnerability_ids"] = json!([]);
-    // The Grype DB, KEV, EPSS, two CVE List deltas and `all.zip`.
-    let manifest = created(&operator, Some(&full), 6)?;
+    // The Grype DB, KEV, EPSS, two CVE List deltas, `all.zip` and the end-of-life document.
+    let manifest = created(&operator, Some(&full), 7)?;
     assert_eq!(manifest["scope"]["osv_mode"], "full");
     let osv = component(&manifest, "osv")?;
     assert_eq!(osv["mode"], "full");
@@ -167,8 +167,8 @@ fn a_fleet_scope_without_a_record_carries_an_empty_zip() -> TestResult {
     let mut unknown = scope(operator.sources.day(2)?);
     unknown["packages"] = json!([]);
     unknown["vulnerability_ids"] = json!([UNKNOWN_ID]);
-    // The Grype DB, KEV, EPSS, two CVE List deltas and the OSV zip.
-    let manifest = created(&operator, Some(&unknown), 6)?;
+    // The Grype DB, KEV, EPSS, two CVE List deltas, the OSV zip and the end-of-life document.
+    let manifest = created(&operator, Some(&unknown), 7)?;
     let osv = component(&manifest, "osv")?;
     assert_eq!(osv["mode"], "fleet");
     // No record matched, so the version is the bundle's own time.
@@ -201,8 +201,8 @@ fn an_ids_scope_carries_the_records_of_its_ids() -> TestResult {
     let mut ids = scope(operator.sources.day(2)?);
     ids["osv_mode"] = json!("ids");
     ids["packages"] = json!([]);
-    // The Grype DB, KEV, EPSS, two CVE List deltas and the OSV zip.
-    let manifest = created(&operator, Some(&ids), 6)?;
+    // The Grype DB, KEV, EPSS, two CVE List deltas, the OSV zip and the end-of-life document.
+    let manifest = created(&operator, Some(&ids), 7)?;
     assert_eq!(manifest["scope"]["osv_mode"], "ids");
     let osv = component(&manifest, "osv")?;
     assert_eq!(osv["mode"], "ids");

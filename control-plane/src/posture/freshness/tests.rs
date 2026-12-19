@@ -161,9 +161,12 @@ fn thresholds_come_from_settings_and_refuse_a_bad_value() {
     let set = Thresholds::read(|name| match name {
         "ARMOURY_STALE_AFTER_KEV" => Some("1m".to_owned()),
         "ARMOURY_BUNDLE_STALE_AFTER" => Some("72h".to_owned()),
+        "ARMOURY_STALE_AFTER_END_OF_LIFE" => Some("2h".to_owned()),
         _ => None,
     })
     .unwrap();
+    assert_eq!(set.limit("end_of_life", false), Duration::from_secs(7200));
+    assert_eq!(set.limit("end_of_life", true), set.bundle);
     assert_eq!(set.kev, Duration::from_secs(60));
     assert_eq!(set.epss, DAILY_DEFAULT, "each feed has its own setting");
     assert_eq!(set.limit("kev", false), Duration::from_secs(60));

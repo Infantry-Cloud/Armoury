@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { get, request } from 'node:http';
 
-import { dbActive, ENDPOINTS, evaluatedOn, FEEDS, feedSeen, noteRead, READ_TIMEOUT_MS, summarise, versionOf } from './measure.mjs';
+import { dbActive, detailSeen, ENDPOINTS, evaluatedOn, FEEDS, feedSeen, noteRead, READ_TIMEOUT_MS, summarise, versionOf } from './measure.mjs';
 
 const env = (name, fallback) => {
 	const value = process.env[name] ?? fallback;
@@ -108,13 +108,13 @@ async function round() {
 	return posture.body ?? null;
 }
 
-/** Rounds every `round_s` until `done(posture)` holds or `capS` passes; gives the time it held (epoch ms) or null. */
+/** Rounds every `round_s` until `done(posture)` (which may be async) holds or `capS` passes; gives the time it held (epoch ms) or null. */
 async function until(label, capS, done) {
 	const deadline = Date.now() + capS * 1000;
 	for (let rounds = 1; ; rounds += 1) {
 		const started = Date.now();
 		const posture = await round();
-		if (posture && done(posture)) {
+		if (posture && (await done(posture))) {
 			log(`${label}: reached`);
 			return Date.now();
 		}
@@ -181,14 +181,24 @@ function upload(url) {
 	});
 }
 
-/** D6: opens every enrichment source at once; each closes again at its first posture `as_of`. */
+/** Whether `feed`'s snapshot after the open is read: end of life on an artifact's detail, the others on the posture. */
+async function joinedSince(posture, feed, openedAt, artifact) {
+	if (feed !== 'end_of_life') return feedSeen(posture, feed, openedAt);
+	if (artifact === undefined) return false;
+	const detail = await read(`/api/v1/artifacts/${artifact}`);
+	return detailSeen(detail.body, openedAt);
+}
+
+/** D6: opens every enrichment source at once; each closes again at its first read with an `as_of` (end of
+ * life: the detail's source `at`, Story 4.9) from the open on. */
 async function enrichment() {
+	const artifact = (await read('/api/v1/artifacts?limit=1')).body?.items?.[0]?.id;
 	for (const feed of FEEDS) await gate(`/admin/feeds/${feed}/open`, 'POST');
 	const opened = (await gate('/admin/state')).feeds;
 	const seen = {};
-	await until('enrichment re-join', timing.phase_s, (posture) => {
+	await until('enrichment re-join', timing.phase_s, async (posture) => {
 		for (const feed of FEEDS) {
-			if (seen[feed] === undefined && feedSeen(posture, feed, opened[feed].opened_at)) {
+			if (seen[feed] === undefined && (await joinedSince(posture, feed, opened[feed].opened_at, artifact))) {
 				seen[feed] = Date.now();
 				gate(`/admin/feeds/${feed}/close`, 'POST').catch((error) => log(`closing ${feed}: ${error.message}`));
 			}

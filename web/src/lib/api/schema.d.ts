@@ -882,10 +882,10 @@ export interface components {
             /** @description Plain technical sentences on what the answer does not cover. */
             caveats: string[];
         };
-        /** @description One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan (grype) with it, or when the DB (grype_db) or the newest enrichment snapshot (kev, epss, cve_list, osv) was retrieved. In the posture answer, the enrichment sources are listed for every checked artifact, whose issues join their snapshots and records at read time. */
+        /** @description One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan (grype) with it, or when the DB (grype_db) or the newest enrichment snapshot (kev, epss, cve_list, osv, end_of_life) was retrieved. In the posture answer, the enrichment sources are listed for every checked artifact, whose issues join their snapshots and records at read time. `end_of_life` (endoflife.date) is listed only by Software detail, whose packages join it at read time; its `count` is 1 when the artifact has a stored SBOM. */
         ProvenanceSource: {
             /** @enum {string} */
-            name: "syft" | "grype" | "grype_db" | "kev" | "epss" | "cve_list" | "osv";
+            name: "syft" | "grype" | "grype_db" | "kev" | "epss" | "cve_list" | "osv" | "end_of_life";
             version: string;
             /**
              * Format: int64
@@ -932,10 +932,10 @@ export interface components {
             /** Format: int64 */
             unresolved: number;
         };
-        /** @description The age of one source. `vulnerability_db`: the current DB's build time, stale after its threshold, when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev`, `epss`, `cve_list` and `osv`: the last successful check of the source (else its newest snapshot's retrieval), stale after its threshold, when there is no snapshot, or when its last fetch or validation failed. `bundle` (air-gapped only, listed last): the newest imported offline bundle's creation time, stale after the bundle threshold, when none was imported, or when the last import failed. Thresholds are chart values: each daily feed 48 h by default (`control-plane.freshness.staleAfter`); air-gapped, every feed uses the bundle threshold, 7 days by default (`control-plane.freshness.bundleStaleAfter`). */
+        /** @description The age of one source. `vulnerability_db`: the current DB's build time, stale after its threshold, when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev`, `epss`, `cve_list`, `osv` and `end_of_life`: the last successful check of the source (else its newest snapshot's retrieval), stale after its threshold, when there is no snapshot, or when its last fetch or validation failed; `end_of_life` is listed only by Software detail. `bundle` (air-gapped only, listed last): the newest imported offline bundle's creation time, stale after the bundle threshold, when none was imported, or when the last import failed. Thresholds are chart values: each daily feed 48 h by default (`control-plane.freshness.staleAfter`); air-gapped, every feed uses the bundle threshold, 7 days by default (`control-plane.freshness.bundleStaleAfter`). */
         FreshnessFeed: {
             /** @enum {string} */
-            feed: "vulnerability_db" | "sbom_index" | "kev" | "epss" | "cve_list" | "osv" | "bundle";
+            feed: "vulnerability_db" | "sbom_index" | "kev" | "epss" | "cve_list" | "osv" | "end_of_life" | "bundle";
             /**
              * Format: date-time
              * @description Absent when the source has no data yet.
@@ -948,10 +948,10 @@ export interface components {
             caveat?: string;
         };
         /**
-         * @description A feed that Settings → Sources lists; `bundle` is the offline feed bundle (air-gapped only).
+         * @description A feed that Settings → Sources lists; `end_of_life` is endoflife.date, `bundle` the offline feed bundle (air-gapped only).
          * @enum {string}
          */
-        FeedName: "vulnerability_db" | "kev" | "epss" | "cve_list" | "osv" | "bundle";
+        FeedName: "vulnerability_db" | "kev" | "epss" | "cve_list" | "osv" | "end_of_life" | "bundle";
         /** @description Each feed's status for Settings → Sources, in the strip's order; `bundle` only when air-gapped. Last success and last failure are this process's: a restart forgets them. */
         FeedList: {
             /**
@@ -965,7 +965,7 @@ export interface components {
         /** @description One feed's newest versions and its last success and failure in this process. */
         FeedStatus: {
             feed: components["schemas"]["FeedName"];
-            /** @description At most the 10 newest, newest first: Grype DB versions by activation, KEV, EPSS, CVE List and OSV snapshots by activation order, bundles by import (`version` is the manifest digest, `as_of` its creation time). */
+            /** @description At most the 10 newest, newest first: Grype DB versions by activation, KEV, EPSS, CVE List, OSV and end-of-life snapshots by activation order, bundles by import (`version` is the manifest digest, `as_of` its creation time). */
             versions: components["schemas"]["FeedVersion"][];
             /**
              * Format: date-time
@@ -996,7 +996,7 @@ export interface components {
         /** @description One component of an import: `activated` when it was newer and is now active, `unchanged` when it equals the active one and was not written. */
         FeedBundleComponent: {
             /** @enum {string} */
-            name: "grype_db" | "kev" | "epss" | "cve_list" | "osv";
+            name: "grype_db" | "kev" | "epss" | "cve_list" | "osv" | "end_of_life";
             version: string;
             /** @enum {string} */
             outcome: "activated" | "unchanged";
@@ -1331,7 +1331,7 @@ export interface components {
              */
             as_of?: string;
         };
-        /** @description The packages of the stored SBOM; `direct` are those no other package depends on, absent when the SBOM records no dependency (or was made before Armoury read them). */
+        /** @description The packages of the stored SBOM; `direct` are those no other package depends on, absent when the SBOM records no dependency (or was made before Armoury read them). `past_end_of_life` and `no_end_of_life_data` count the distinct packages (as the packages list) whose end-of-life status is `past` or `unknown`; both are absent without a stored SBOM or an end-of-life snapshot. */
         ArtifactPackageCounts: {
             /** Format: int64 */
             count: number;
@@ -1339,6 +1339,10 @@ export interface components {
             direct?: number;
             /** Format: int64 */
             indirect?: number;
+            /** Format: int64 */
+            past_end_of_life?: number;
+            /** Format: int64 */
+            no_end_of_life_data?: number;
         };
         /** @description Why the SBOM or scan failed, and when its job runs again. */
         ArtifactFailure: {
@@ -1393,13 +1397,25 @@ export interface components {
             /** @description With `deployment`: where it runs, then where it ran by the latest end; at most 100. */
             locations?: components["schemas"]["RunningLocation"][];
         };
-        /** @description One package of a stored SBOM. */
+        /** @description One package of a stored SBOM, with its end-of-life status at read time. */
         ArtifactPackage: {
             name: string;
             version: string;
             /** @description The package type that Syft reports, for example `apk` or `npm`. */
             type: string;
             purl?: string;
+            end_of_life: components["schemas"]["PackageEndOfLife"];
+        };
+        /** @description A package's end of life by the current endoflife.date snapshot, matched on its exact purl (type, namespace and name) and the longest release cycle that its version starts with. `past`: the cycle's end of life is on or before today (UTC). `supported`: any other matched cycle. `unknown`: no purl, no product with that purl, no matching cycle, or no snapshot; never `supported`. `date` is the cycle's end of life when announced; `release` is `<product> <cycle>` when matched; `version` and `retrieved_at` are the snapshot's, absent without one. Shown only: it makes no issue and no Needs attention count. */
+        PackageEndOfLife: {
+            /** @enum {string} */
+            status: "past" | "supported" | "unknown";
+            /** Format: date */
+            date?: string;
+            release?: string;
+            version?: string;
+            /** Format: date-time */
+            retrieved_at?: string;
         };
         ArtifactPackageList: {
             items: components["schemas"]["ArtifactPackage"][];

@@ -94,6 +94,8 @@ export const home = {
 		cve_list:
 			'The CVE records (CVE List) are not here yet, so no issue shows its CNA description or CVSS score.',
 		osv: 'The open source advisories (OSV) are not here yet, so no issue shows its OSV advisory.',
+		end_of_life:
+			'End-of-life data (endoflife.date) is not here yet, so no package shows its end of life.',
 		bundle:
 			'No offline update (feed bundle) has been imported yet, so there is no vulnerability data to check software against.'
 	},
@@ -116,6 +118,8 @@ export const home = {
 	cveRecordsTerm: 'CVE List',
 	openSourceAdvisories: 'Open source advisories',
 	openSourceAdvisoriesTerm: 'OSV',
+	endOfLifeData: 'End-of-life data',
+	endOfLifeTerm: 'endoflife.date',
 	notHereYet: 'not here yet',
 	notReadYet: 'not read yet',
 	offlineUpdate: 'Offline update',

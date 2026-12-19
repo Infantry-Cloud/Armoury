@@ -5,7 +5,7 @@ use jiff::Timestamp;
 use serde_json::json;
 use sqlx::{PgConnection, PgPool};
 
-use super::{Error, Feed, epss, kev};
+use super::{Error, Feed, end_of_life, epss, kev};
 use crate::evidence;
 
 const ACTOR: &str = "system:enrichment";
@@ -26,6 +26,7 @@ pub struct Snapshot<'a> {
 pub enum Entries<'a> {
     Kev(&'a [kev::Entry]),
     Epss(&'a [epss::Row]),
+    EndOfLife(&'a [end_of_life::Row]),
 }
 
 impl Entries<'_> {
@@ -33,6 +34,7 @@ impl Entries<'_> {
         match self {
             Self::Kev(entries) => entries.len(),
             Self::Epss(rows) => rows.len(),
+            Self::EndOfLife(rows) => rows.len(),
         }
     }
 }
@@ -120,6 +122,7 @@ pub async fn activate(
                 .execute(&mut *transaction)
                 .await?;
         }
+        Entries::EndOfLife(rows) => insert_end_of_life(transaction, id, rows).await?,
     }
     let feed = snapshot.feed.name();
     let mut payload = json!({
@@ -144,4 +147,39 @@ pub async fn activate(
     };
     evidence::append_or_defer(&mut *transaction, fact, deferred).await?;
     Ok(Some(id))
+}
+
+/// The cycles of snapshot `id`, replacing the older snapshot's.
+async fn insert_end_of_life(
+    transaction: &mut PgConnection,
+    id: i64,
+    rows: &[end_of_life::Row],
+) -> Result<(), Error> {
+    let purls: Vec<&str> = rows.iter().map(|row| row.purl.as_str()).collect();
+    let products: Vec<&str> = rows.iter().map(|row| row.product.as_str()).collect();
+    let cycles: Vec<&str> = rows.iter().map(|row| row.cycle.as_str()).collect();
+    let dates: Vec<Option<String>> = rows
+        .iter()
+        .map(|row| row.eol_from.map(|date| date.to_string()))
+        .collect();
+    let is_eol: Vec<bool> = rows.iter().map(|row| row.is_eol).collect();
+    sqlx::query(
+        "INSERT INTO enrichment.end_of_life (snapshot_id, purl, product, cycle, eol_from, is_eol) \
+         SELECT $1, e.purl, e.product, e.cycle, e.eol_from::date, e.is_eol \
+         FROM unnest($2::text[], $3::text[], $4::text[], $5::text[], $6::boolean[]) \
+         AS e (purl, product, cycle, eol_from, is_eol)",
+    )
+    .bind(id)
+    .bind(purls)
+    .bind(products)
+    .bind(cycles)
+    .bind(dates)
+    .bind(is_eol)
+    .execute(&mut *transaction)
+    .await?;
+    sqlx::query("DELETE FROM enrichment.end_of_life WHERE snapshot_id <> $1")
+        .bind(id)
+        .execute(&mut *transaction)
+        .await?;
+    Ok(())
 }

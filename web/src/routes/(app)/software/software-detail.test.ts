@@ -1,4 +1,4 @@
-// Stories 2.11 (AC 1, AC 2), 3.5 (AC 3), 3.6 (AC 2) and 4.2 (AC 5): the Software detail, where it runs, by type and source, Last checked, the mono fingerprint, no freshness strip, and the Issues, Packages and Audit trail tabs with rows.
+// Stories 2.11 (AC 1, AC 2), 3.5 (AC 3), 3.6 (AC 2), 4.2 (AC 5) and 4.9 (AC 5, AC 7): the Software detail, where it runs, by type and source, Last checked, the mono fingerprint, no freshness strip, and the Issues, Packages and Audit trail tabs with rows.
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { text } from '$lib/design/rendered';
 import type {
@@ -46,12 +46,55 @@ const PACKAGES: PackageList = {
 			name: 'log4j-core',
 			version: '2.14.1',
 			type: 'java-archive',
-			purl: 'pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1'
+			purl: 'pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1',
+			end_of_life: { status: 'unknown' }
 		},
-		{ name: 'musl', version: '1.2.4-r2', type: 'apk' }
+		{ name: 'musl', version: '1.2.4-r2', type: 'apk', end_of_life: { status: 'unknown' } }
 	],
 	page: { total: 2 }
 };
+const SNAPSHOT = { version: '2026-12-06T00:07:21Z', retrieved_at: '2026-12-07T06:00:00Z' };
+/** A row of each end-of-life status (Story 4.9). */
+const DATED: PackageList = {
+	items: [
+		{
+			name: 'django',
+			version: '3.2.25',
+			type: 'python',
+			end_of_life: { status: 'past', date: '2024-10-31', release: 'django 3.2', ...SNAPSHOT }
+		},
+		{
+			name: 'django',
+			version: '5.2.1',
+			type: 'python',
+			end_of_life: { status: 'supported', date: '2031-10-31', release: 'django 5.2', ...SNAPSHOT }
+		},
+		{
+			name: 'python3.11',
+			version: '3.11.2-6',
+			type: 'deb',
+			end_of_life: { status: 'supported', release: 'python 3.11', ...SNAPSHOT }
+		},
+		{
+			name: 'perl-base',
+			version: '5.36.0-7',
+			type: 'deb',
+			end_of_life: { status: 'past', release: 'perl 5.36', ...SNAPSHOT }
+		},
+		{
+			name: 'busybox',
+			version: '1.36',
+			type: 'binary',
+			end_of_life: { status: 'unknown', ...SNAPSHOT }
+		}
+	],
+	page: { total: 5 }
+};
+/** The Packages cell of the Overview. */
+const packagesCell = (html: string) => text(section(html, 'data-packages').split('</section>')[0]);
+/** No severity colour: only the text greys (O13). */
+const SEVERITY =
+	/\b(?:text|bg|border)-(?:clay|amber|red|crimson|critical|high|medium|low|lime|forest|slate|sage)\b/;
 const THREE_ENTRIES: AuditEntryList = {
 	items: [
 		...TRAIL.items,
@@ -181,10 +224,28 @@ describe('the tabs with rows', () => {
 		const tab = openTab('packages', PACKAGES);
 		expect(tab.current).toEqual(['Packages 214']);
 		expect(text(tab.html)).toBe(
-			'log4j-core 2.14.1 java-archive · pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1 ' +
-				'musl 1.2.4-r2 apk'
+			'log4j-core 2.14.1 java-archive · pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1 No end-of-life data ' +
+				'musl 1.2.4-r2 apk No end-of-life data'
 		);
 		expect(tab.pager).toBe('1–2 of 2 · page 1 of 1');
+	});
+
+	test('Packages: each row states its end of life in words, the source small, and no severity colour (Story 4.9)', () => {
+		const tab = openTab('packages', { ...DATED }, { ...DETAIL, package_count: 5 });
+		const rows = [...tab.html.matchAll(/<p [^>]*data-end-of-life[^>]*>([\s\S]*?)<\/p>/g)].map(
+			([, inner]) => text(inner)
+		);
+		expect(rows).toEqual([
+			'Past its end of life since 31 Oct 2024 · django 3.2 · endoflife.date',
+			'End of life 31 Oct 2031 · django 5.2 · endoflife.date',
+			'No end-of-life date announced · python 3.11 · endoflife.date',
+			'Past its end of life · perl 5.36 · endoflife.date',
+			'No end-of-life data · endoflife.date'
+		]);
+		expect(tab.html).toMatch(
+			/<span class="text-13 text-text-3">perl 5.36 · endoflife.date<\/span>/
+		);
+		expect(tab.html).not.toMatch(SEVERITY);
 	});
 
 	test('Audit trail: "Entries are never edited or removed", then what happened, who and when', () => {
@@ -216,6 +277,55 @@ describe('the tabs with rows', () => {
 		expect(text(tab.html)).toBe(
 			'Entries are never edited or removed Issues changed with new vulnerability data armoury · 5 min ago'
 		);
+	});
+});
+
+describe('the Packages cell end-of-life line (Story 4.9)', () => {
+	const cell = (packages: ArtifactDetail['packages'], freshness = DETAIL.provenance.freshness) =>
+		softwareView(auditor, {
+			detail: { ...DETAIL, packages, provenance: { ...DETAIL.provenance, freshness } }
+		});
+
+	test.each([
+		[{ past_end_of_life: 0, no_end_of_life_data: 0 }, 'No package is past its end of life.'],
+		[
+			{ past_end_of_life: 2, no_end_of_life_data: 180 },
+			'2 packages are past their end of life. 180 have no end-of-life data.'
+		],
+		[{ past_end_of_life: 1, no_end_of_life_data: 0 }, '1 package is past its end of life.'],
+		[
+			{ past_end_of_life: 0, no_end_of_life_data: 1 },
+			'No package with end-of-life data is past its end of life. 1 has no end-of-life data.'
+		],
+		[{}, 'End-of-life data has not loaded yet.']
+	])('%o reads "%s"', (counts, words) => {
+		const body = cell({ count: 214, direct: 37, indirect: 177, ...counts });
+		expect(packagesCell(body)).toBe(
+			`Packages 214 packages · SBOM Direct 37 · Indirect 177 ${words}`
+		);
+		expect(section(body, 'data-end-of-life').split('</div>')[0]).not.toMatch(SEVERITY);
+	});
+
+	test('a stale source adds its caveat under the line; a fresh one adds none', () => {
+		const caveat =
+			'The end-of-life data (endoflife.date) is 3 days old, so end-of-life dates may be out of date.';
+		const counts = { count: 214, past_end_of_life: 2, no_end_of_life_data: 0 };
+		const stale = cell(counts, [
+			{ feed: 'end_of_life', stale: true, as_of: '2026-12-04T12:00:00Z', caveat }
+		]);
+		expect(packagesCell(stale)).toBe(
+			`Packages 214 packages · SBOM 2 packages are past their end of life. ${caveat}`
+		);
+		expect(stale).toContain('data-end-of-life-caveat');
+		const fresh = cell(counts, [{ feed: 'end_of_life', stale: false, as_of: AS_OF }]);
+		expect(fresh).not.toContain('data-end-of-life-caveat');
+	});
+
+	test('without an SBOM there is no end-of-life line', () => {
+		const body = softwareView(auditor, {
+			detail: { ...DETAIL, package_count: undefined, packages: { count: 0 } }
+		});
+		expect(packagesCell(body)).toBe('Packages Not checked yet');
 	});
 });
 

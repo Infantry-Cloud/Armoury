@@ -1457,7 +1457,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ArtifactList
 
 
 
-/// One package of a stored SBOM.
+/// One package of a stored SBOM, with its end-of-life status at read time.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct ArtifactPackage {
@@ -1479,18 +1479,23 @@ pub struct ArtifactPackage {
     #[serde(skip_serializing_if="Option::is_none")]
     pub purl: Option<String>,
 
+    #[serde(rename = "end_of_life")]
+          #[validate(nested)]
+    pub end_of_life: models::PackageEndOfLife,
+
 }
 
 
 
 impl ArtifactPackage {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(name: String, version: String, r_type: String, ) -> ArtifactPackage {
+    pub fn new(name: String, version: String, r_type: String, end_of_life: models::PackageEndOfLife, ) -> ArtifactPackage {
         ArtifactPackage {
  name,
  version,
  r_type,
  purl: None,
+ end_of_life,
         }
     }
 }
@@ -1521,6 +1526,8 @@ impl std::fmt::Display for ArtifactPackage {
                 ].join(",")
             }),
 
+            // Skipping end_of_life in query parameter serialization
+
         ];
 
         write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
@@ -1542,6 +1549,7 @@ impl std::str::FromStr for ArtifactPackage {
             pub version: Vec<String>,
             pub r_type: Vec<String>,
             pub purl: Vec<String>,
+            pub end_of_life: Vec<models::PackageEndOfLife>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -1567,6 +1575,8 @@ impl std::str::FromStr for ArtifactPackage {
                     "type" => intermediate_rep.r_type.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "purl" => intermediate_rep.purl.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "end_of_life" => intermediate_rep.end_of_life.push(<models::PackageEndOfLife as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing ArtifactPackage".to_string())
                 }
             }
@@ -1581,6 +1591,7 @@ impl std::str::FromStr for ArtifactPackage {
             version: intermediate_rep.version.into_iter().next().ok_or_else(|| "version missing in ArtifactPackage".to_string())?,
             r_type: intermediate_rep.r_type.into_iter().next().ok_or_else(|| "type missing in ArtifactPackage".to_string())?,
             purl: intermediate_rep.purl.into_iter().next(),
+            end_of_life: intermediate_rep.end_of_life.into_iter().next().ok_or_else(|| "end_of_life missing in ArtifactPackage".to_string())?,
         })
     }
 }
@@ -1619,7 +1630,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ArtifactPack
 
 
 
-/// The packages of the stored SBOM; `direct` are those no other package depends on, absent when the SBOM records no dependency (or was made before Armoury read them).
+/// The packages of the stored SBOM; `direct` are those no other package depends on, absent when the SBOM records no dependency (or was made before Armoury read them). `past_end_of_life` and `no_end_of_life_data` count the distinct packages (as the packages list) whose end-of-life status is `past` or `unknown`; both are absent without a stored SBOM or an end-of-life snapshot.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct ArtifactPackageCounts {
@@ -1634,6 +1645,14 @@ pub struct ArtifactPackageCounts {
     #[serde(skip_serializing_if="Option::is_none")]
     pub indirect: Option<i64>,
 
+    #[serde(rename = "past_end_of_life")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub past_end_of_life: Option<i64>,
+
+    #[serde(rename = "no_end_of_life_data")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub no_end_of_life_data: Option<i64>,
+
 }
 
 
@@ -1645,6 +1664,8 @@ impl ArtifactPackageCounts {
  count,
  direct: None,
  indirect: None,
+ past_end_of_life: None,
+ no_end_of_life_data: None,
         }
     }
 }
@@ -1675,6 +1696,22 @@ impl std::fmt::Display for ArtifactPackageCounts {
                 ].join(",")
             }),
 
+
+            self.past_end_of_life.as_ref().map(|past_end_of_life| {
+                [
+                    "past_end_of_life".to_string(),
+                    past_end_of_life.to_string(),
+                ].join(",")
+            }),
+
+
+            self.no_end_of_life_data.as_ref().map(|no_end_of_life_data| {
+                [
+                    "no_end_of_life_data".to_string(),
+                    no_end_of_life_data.to_string(),
+                ].join(",")
+            }),
+
         ];
 
         write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
@@ -1695,6 +1732,8 @@ impl std::str::FromStr for ArtifactPackageCounts {
             pub count: Vec<i64>,
             pub direct: Vec<i64>,
             pub indirect: Vec<i64>,
+            pub past_end_of_life: Vec<i64>,
+            pub no_end_of_life_data: Vec<i64>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -1718,6 +1757,10 @@ impl std::str::FromStr for ArtifactPackageCounts {
                     "direct" => intermediate_rep.direct.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "indirect" => intermediate_rep.indirect.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "past_end_of_life" => intermediate_rep.past_end_of_life.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "no_end_of_life_data" => intermediate_rep.no_end_of_life_data.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing ArtifactPackageCounts".to_string())
                 }
             }
@@ -1731,6 +1774,8 @@ impl std::str::FromStr for ArtifactPackageCounts {
             count: intermediate_rep.count.into_iter().next().ok_or_else(|| "count missing in ArtifactPackageCounts".to_string())?,
             direct: intermediate_rep.direct.into_iter().next(),
             indirect: intermediate_rep.indirect.into_iter().next(),
+            past_end_of_life: intermediate_rep.past_end_of_life.into_iter().next(),
+            no_end_of_life_data: intermediate_rep.no_end_of_life_data.into_iter().next(),
         })
     }
 }
@@ -7020,7 +7065,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FeedList> {
 
 
 
-/// A feed that Settings → Sources lists; `bundle` is the offline feed bundle (air-gapped only).
+/// A feed that Settings → Sources lists; `end_of_life` is endoflife.date, `bundle` the offline feed bundle (air-gapped only).
 /// Enumeration of values.
 /// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
 /// which helps with FFI.
@@ -7039,6 +7084,8 @@ pub enum FeedName {
     CveList,
     #[serde(rename = "osv")]
     Osv,
+    #[serde(rename = "end_of_life")]
+    EndOfLife,
     #[serde(rename = "bundle")]
     Bundle,
 }
@@ -7058,6 +7105,7 @@ impl std::fmt::Display for FeedName {
             FeedName::Epss => write!(f, "epss"),
             FeedName::CveList => write!(f, "cve_list"),
             FeedName::Osv => write!(f, "osv"),
+            FeedName::EndOfLife => write!(f, "end_of_life"),
             FeedName::Bundle => write!(f, "bundle"),
         }
     }
@@ -7073,6 +7121,7 @@ impl std::str::FromStr for FeedName {
             "epss" => std::result::Result::Ok(FeedName::Epss),
             "cve_list" => std::result::Result::Ok(FeedName::CveList),
             "osv" => std::result::Result::Ok(FeedName::Osv),
+            "end_of_life" => std::result::Result::Ok(FeedName::EndOfLife),
             "bundle" => std::result::Result::Ok(FeedName::Bundle),
             _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
         }
@@ -7088,7 +7137,7 @@ pub struct FeedStatus {
           #[validate(nested)]
     pub feed: models::FeedName,
 
-    /// At most the 10 newest, newest first: Grype DB versions by activation, KEV, EPSS, CVE List and OSV snapshots by activation order, bundles by import (`version` is the manifest digest, `as_of` its creation time).
+    /// At most the 10 newest, newest first: Grype DB versions by activation, KEV, EPSS, CVE List, OSV and end-of-life snapshots by activation order, bundles by import (`version` is the manifest digest, `as_of` its creation time).
     #[serde(rename = "versions")]
     #[validate(
             length(max = 10),
@@ -8485,7 +8534,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingPlace
 
 
 
-/// The age of one source. `vulnerability_db`: the current DB's build time, stale after its threshold, when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev`, `epss`, `cve_list` and `osv`: the last successful check of the source (else its newest snapshot's retrieval), stale after its threshold, when there is no snapshot, or when its last fetch or validation failed. `bundle` (air-gapped only, listed last): the newest imported offline bundle's creation time, stale after the bundle threshold, when none was imported, or when the last import failed. Thresholds are chart values: each daily feed 48 h by default (`control-plane.freshness.staleAfter`); air-gapped, every feed uses the bundle threshold, 7 days by default (`control-plane.freshness.bundleStaleAfter`).
+/// The age of one source. `vulnerability_db`: the current DB's build time, stale after its threshold, when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev`, `epss`, `cve_list`, `osv` and `end_of_life`: the last successful check of the source (else its newest snapshot's retrieval), stale after its threshold, when there is no snapshot, or when its last fetch or validation failed; `end_of_life` is listed only by Software detail. `bundle` (air-gapped only, listed last): the newest imported offline bundle's creation time, stale after the bundle threshold, when none was imported, or when the last import failed. Thresholds are chart values: each daily feed 48 h by default (`control-plane.freshness.staleAfter`); air-gapped, every feed uses the bundle threshold, 7 days by default (`control-plane.freshness.bundleStaleAfter`).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FreshnessFeed {
@@ -10637,6 +10686,182 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<OsvSeverity>
 
 
 
+/// A package's end of life by the current endoflife.date snapshot, matched on its exact purl (type, namespace and name) and the longest release cycle that its version starts with. `past`: the cycle's end of life is on or before today (UTC). `supported`: any other matched cycle. `unknown`: no purl, no product with that purl, no matching cycle, or no snapshot; never `supported`. `date` is the cycle's end of life when announced; `release` is `<product> <cycle>` when matched; `version` and `retrieved_at` are the snapshot's, absent without one. Shown only: it makes no issue and no Needs attention count.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct PackageEndOfLife {
+    /// Note: inline enums are not fully supported by openapi-generator
+    #[serde(rename = "status")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub status: String,
+
+    #[serde(rename = "date")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub date: Option<jiff::civil::Date>,
+
+    #[serde(rename = "release")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub release: Option<String>,
+
+    #[serde(rename = "version")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub version: Option<String>,
+
+    #[serde(rename = "retrieved_at")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub retrieved_at: Option<jiff::Timestamp>,
+
+}
+
+
+
+impl PackageEndOfLife {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(status: String, ) -> PackageEndOfLife {
+        PackageEndOfLife {
+ status,
+ date: None,
+ release: None,
+ version: None,
+ retrieved_at: None,
+        }
+    }
+}
+
+/// Converts the PackageEndOfLife value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for PackageEndOfLife {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("status".to_string()),
+            Some(self.status.to_string()),
+
+            // Skipping date in query parameter serialization
+
+
+            self.release.as_ref().map(|release| {
+                [
+                    "release".to_string(),
+                    release.to_string(),
+                ].join(",")
+            }),
+
+
+            self.version.as_ref().map(|version| {
+                [
+                    "version".to_string(),
+                    version.to_string(),
+                ].join(",")
+            }),
+
+            // Skipping retrieved_at in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a PackageEndOfLife value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for PackageEndOfLife {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub status: Vec<String>,
+            pub date: Vec<jiff::civil::Date>,
+            pub release: Vec<String>,
+            pub version: Vec<String>,
+            pub retrieved_at: Vec<jiff::Timestamp>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing PackageEndOfLife".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "status" => intermediate_rep.status.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "date" => intermediate_rep.date.push(<jiff::civil::Date as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "release" => intermediate_rep.release.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "version" => intermediate_rep.version.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "retrieved_at" => intermediate_rep.retrieved_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing PackageEndOfLife".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(PackageEndOfLife {
+            status: intermediate_rep.status.into_iter().next().ok_or_else(|| "status missing in PackageEndOfLife".to_string())?,
+            date: intermediate_rep.date.into_iter().next(),
+            release: intermediate_rep.release.into_iter().next(),
+            version: intermediate_rep.version.into_iter().next(),
+            retrieved_at: intermediate_rep.retrieved_at.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<PackageEndOfLife> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<PackageEndOfLife>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<PackageEndOfLife>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for PackageEndOfLife - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<PackageEndOfLife> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <PackageEndOfLife as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into PackageEndOfLife - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
 /// The cursor page of a list; `next_cursor` is absent on the last page.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
@@ -11426,7 +11651,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Provenance> 
 
 
 
-/// One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan (grype) with it, or when the DB (grype_db) or the newest enrichment snapshot (kev, epss, cve_list, osv) was retrieved. In the posture answer, the enrichment sources are listed for every checked artifact, whose issues join their snapshots and records at read time.
+/// One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan (grype) with it, or when the DB (grype_db) or the newest enrichment snapshot (kev, epss, cve_list, osv, end_of_life) was retrieved. In the posture answer, the enrichment sources are listed for every checked artifact, whose issues join their snapshots and records at read time. `end_of_life` (endoflife.date) is listed only by Software detail, whose packages join it at read time; its `count` is 1 when the artifact has a stored SBOM.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct ProvenanceSource {

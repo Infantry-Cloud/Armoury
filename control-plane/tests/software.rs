@@ -221,7 +221,9 @@ async fn the_detail_has_packages_built_trend_trail_and_provenance(
     assert_eq!(page["page"]["total"], 3, "twins are one package");
     assert_eq!(
         page["items"][0],
-        json!({ "name": "busybox", "version": "1.36", "type": "apk" })
+        json!({ "name": "busybox", "version": "1.36", "type": "apk",
+            "end_of_life": { "status": "unknown" } }),
+        "no end-of-life snapshot: unknown, with no source"
     );
     let cursor = page["page"]["next_cursor"].as_str().ok_or("no cursor")?;
     let last = get(&server, &format!("{path}&cursor={cursor}"), &auditor)?;

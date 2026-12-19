@@ -21,7 +21,7 @@ struct Version {
 /// The newest versions of each feed, newest first; the bundle's by manifest digest and creation time.
 fn versions() -> String {
     let micros = |column: &str| format!("floor(extract(epoch FROM {column}) * 1000000)::bigint");
-    let snapshots = ["kev", "epss", "cve_list", "osv"].map(|source| {
+    let snapshots = ["kev", "epss", "cve_list", "osv", "end_of_life"].map(|source| {
         format!(
             "(SELECT '{source}' AS feed, version, {} AS as_of_us, \
              row_number() OVER (ORDER BY id DESC) AS rank FROM enrichment.snapshots \
@@ -54,6 +54,7 @@ impl Posture {
             FeedName::Epss,
             FeedName::CveList,
             FeedName::Osv,
+            FeedName::EndOfLife,
         ];
         if air_gapped {
             order.push(FeedName::Bundle);
@@ -92,6 +93,7 @@ impl Posture {
             FeedName::Epss => enriched(enrichment::Feed::Epss),
             FeedName::CveList => enriched(enrichment::Feed::CveList),
             FeedName::Osv => enriched(enrichment::Feed::Osv),
+            FeedName::EndOfLife => enriched(enrichment::Feed::EndOfLife),
         }
     }
 }

@@ -128,7 +128,7 @@ describe('the detail', () => {
 			'Data quality Not measured yet Signed Not checked yet Type Image Source Registry · ghcr.io'
 		);
 		expect(text(section(body, 'data-packages'))).toMatch(
-			/^Packages 214 packages · SBOM Direct 37 · Indirect 177 Where it runs No cluster agent connected — where it runs is unknown/
+			/^Packages 214 packages · SBOM Direct 37 · Indirect 177 End-of-life data has not loaded yet. Where it runs No cluster agent connected — where it runs is unknown/
 		);
 		const issues = text(section(body, 'data-issues-cell').split('</section>')[0]);
 		expect(issues).toBe(

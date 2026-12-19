@@ -6,6 +6,7 @@
 	import { number } from '$lib/messages/home';
 	import { software } from '$lib/messages/software';
 	import { lastDeployedWords, runningPaths } from '$lib/software/deployment';
+	import { endOfLifeCaveat, endOfLifeLines } from '$lib/software/end-of-life';
 	import {
 		issuesGap,
 		type ArtifactDetail,
@@ -38,6 +39,8 @@
 	const trend = $derived(detail.issues_trend.map((point) => point.open));
 	const packages = $derived(detail.packages);
 	const paths = $derived(runningPaths(detail.locations));
+	const endOfLife = $derived(endOfLifeLines(detail.packages));
+	const endOfLifeStale = $derived(endOfLifeCaveat(detail));
 	const cell = 'px-detail-cell-x py-detail-cell-y';
 	const heading = 'text-17 font-semibold text-text';
 </script>
@@ -58,6 +61,15 @@
 						{number(packages.indirect)}
 					</p>
 				{/if}
+				<!-- Story 4.9: end of life in plain words, never a severity colour (O13, O14). -->
+				<div data-end-of-life>
+					{#each endOfLife as line, at (at)}
+						<p class={['mt-1 text-14', at === 0 ? 'text-text-2' : 'text-text-3']}>{line}</p>
+					{/each}
+					{#if endOfLifeStale}
+						<p class="mt-1 text-13 text-text-3" data-end-of-life-caveat>{endOfLifeStale}</p>
+					{/if}
+				</div>
 			{:else}
 				<p class="mt-2 text-14 text-text-3">{software.notCheckedYet}</p>
 			{/if}

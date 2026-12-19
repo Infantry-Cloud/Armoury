@@ -29,6 +29,14 @@ pub struct Facts<'a> {
     pub reenumerate: Duration,
     /// Any cluster agent has reported, so the answer says where it runs.
     pub reported: bool,
+    pub end_of_life: EndOfLife,
+}
+
+/// The end-of-life counts, source and freshness entry (Story 4.9).
+pub struct EndOfLife {
+    pub counts: Option<super::end_of_life::Counts>,
+    pub source: Option<models::ProvenanceSource>,
+    pub freshness: models::FreshnessFeed,
 }
 
 pub fn answer(
@@ -47,6 +55,11 @@ pub fn answer(
         packages.direct = Some(i64::from(direct));
         packages.indirect = Some(count - i64::from(direct));
     }
+    let end_of_life = &facts.end_of_life;
+    if let Some(counts) = end_of_life.counts {
+        packages.past_end_of_life = Some(counts.past);
+        packages.no_end_of_life_data = Some(counts.unknown);
+    }
     let freshness = vec![
         freshness::vulnerability_db(
             facts.current_db.and_then(feeds::built),
@@ -55,13 +68,15 @@ pub fn answer(
             facts.db_failure.as_ref(),
         ),
         freshness::sbom_index(at(found.last_success_us)?, now, facts.reenumerate),
+        end_of_life.freshness.clone(),
     ];
-    let provenance = models::Provenance::new(
-        sources(&found, state, facts.current_db)?,
-        coverage(&found, state),
-        freshness,
-        found.caveats.clone().unwrap_or_default(),
-    );
+    let mut sources = sources(&found, state, facts.current_db)?;
+    sources.extend(end_of_life.source.clone());
+    let mut caveats = found.caveats.clone().unwrap_or_default();
+    if end_of_life.counts.is_some() {
+        caveats.extend(end_of_life.freshness.caveat.clone());
+    }
+    let provenance = models::Provenance::new(sources, coverage(&found, state), freshness, caveats);
     let points = trend
         .iter()
         .map(|point| Ok(models::TrendPoint::new(time(point.at_us)?, point.open)))

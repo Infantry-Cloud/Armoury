@@ -41,6 +41,7 @@ impl Source {
             osv_api: url("ARMOURY_TEST_OSV_API_URL", super::OSV_API_URL)?,
             osv_all: url("ARMOURY_TEST_OSV_ALL_URL", super::OSV_ALL_URL)?,
             osv,
+            end_of_life: url("ARMOURY_TEST_END_OF_LIFE_URL", super::END_OF_LIFE_URL)?,
             scratch: std::env::temp_dir(),
         })
     }
@@ -102,7 +103,8 @@ impl Enrichment {
             self.follow(&source, Feed::Kev, interval),
             self.follow(&source, Feed::Epss, interval),
             self.follow(&source, Feed::CveList, interval),
-            self.follow(&source, Feed::Osv, interval)
+            self.follow(&source, Feed::Osv, interval),
+            self.follow(&source, Feed::EndOfLife, interval)
         );
     }
 

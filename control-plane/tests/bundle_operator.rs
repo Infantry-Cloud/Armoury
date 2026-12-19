@@ -1,4 +1,4 @@
-//! Story 4.5 `armoury bundle` as the operator runs it (no database; stubs of the five sources, the
+//! Story 4.5 `armoury bundle` as the operator runs it (no database; stubs of the six sources, the
 //! pinned cosign): relative key paths, the report on stdout and logs on stderr, and an interruption.
 
 use std::{

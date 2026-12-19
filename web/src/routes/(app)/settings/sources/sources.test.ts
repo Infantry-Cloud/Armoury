@@ -1,6 +1,7 @@
 // Story 4.6 (AC 1, FR10): Settings → Sources imports an offline bundle: the file goes as the request body, the
 // answer lists each component, a refusal shows the API reason, and only an admin gets the import control.
 // Story 4.7 (AC 3, UX-DR15): every role reads each feed's versions, last success and last failure; DW-175.
+// Story 4.9 (AC 7): the end-of-life data is listed as "End-of-life data (endoflife.date)".
 import { QueryClient } from '@tanstack/svelte-query';
 import type { Component } from 'svelte';
 import { render } from 'svelte/server';
@@ -31,7 +32,8 @@ const IMPORTED: FeedBundleImport = {
 		{ name: 'kev', version: '2026.12.16', outcome: 'activated' },
 		{ name: 'epss', version: '2026-12-16', outcome: 'activated' },
 		{ name: 'cve_list', version: '2026-12-17', outcome: 'unchanged' },
-		{ name: 'osv', version: '2026-12-16T08:00:00Z', outcome: 'activated' }
+		{ name: 'osv', version: '2026-12-16T08:00:00Z', outcome: 'activated' },
+		{ name: 'end_of_life', version: '2026-12-16T00:07:21Z', outcome: 'activated' }
 	]
 };
 
@@ -111,7 +113,8 @@ test('the result lists each component with its version and outcome, and no alert
 		'Exploited list (KEV): 2026.12.16, activated',
 		'Exploit prediction (EPSS): 2026-12-16, activated',
 		'CVE records (CVE List): 2026-12-17, unchanged',
-		'Open source advisories (OSV): 2026-12-16T08:00:00Z, activated'
+		'Open source advisories (OSV): 2026-12-16T08:00:00Z, activated',
+		'End-of-life data (endoflife.date): 2026-12-16T00:07:21Z, activated'
 	]);
 	expect(text(body)).toContain('The bundle is imported.');
 	expect(body).not.toContain('role="alert"');
@@ -185,6 +188,12 @@ const FEEDS: FeedList = {
 		},
 		{ feed: 'cve_list', versions: [] },
 		{
+			feed: 'end_of_life',
+			versions: [{ version: '2026-12-16T00:07:21Z', as_of: '2026-12-16T06:00:00Z' }],
+			last_success: '2026-12-16T06:00:00Z',
+			last_failure: { at: '2026-12-17T11:00:00Z', reason: 'its schema_version "2.0.0" is not 1.x' }
+		},
+		{
 			feed: 'bundle',
 			// A re-imported bundle repeats its digest: both rows stay.
 			versions: [
@@ -205,6 +214,7 @@ test('the feed status: each feed in words, its last success and failure with the
 	expect(feeds).toEqual([
 		'Vulnerability data (Grype DB) Last success 1 h ago Last failure 3 h ago: the DB archive: its checksum differs v6.1.10_2026-12-16T06:20:24Z · 16 Dec v6.1.10_2026-12-15T06:20:24Z · 15 Dec',
 		'CVE records (CVE List) Last success: not since the start Last failure: not since the start No version yet',
+		'End-of-life data (endoflife.date) Last success 30 h ago Last failure 1 h ago: its schema_version "2.0.0" is not 1.x 2026-12-16T00:07:21Z · 16 Dec',
 		`Offline update (feed bundle) Last success: not since the start Last failure: not since the start sha256:${'a'.repeat(64)} · 16 Dec sha256:${'a'.repeat(64)} · 16 Dec`
 	]);
 	expect(body).toContain('aria-label="Vulnerability data (Grype DB) versions"');

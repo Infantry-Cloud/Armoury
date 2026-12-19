@@ -33,7 +33,7 @@ async fn air_gapped_posture_names_the_bundle_age(superuser: PgPool) -> TestResul
     assert!(bundle.get("as_of").is_none(), "{bundle}");
 
     // After the import: its age is the bundle's creation time.
-    assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 5])?;
+    assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 6])?;
     let created_at = time(&manifest_of(&first)?["created_at"])?;
     let imported = freshness(&server, &auditor)?;
     let bundle = entry(&imported, "bundle")?;

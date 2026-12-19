@@ -1,4 +1,4 @@
-//! Story 4.5 `armoury bundle create` refusals before any download (no database; stubs of the five
+//! Story 4.5 `armoury bundle create` refusals before any download (no database; stubs of the six
 //! sources, the pinned cosign): an air-gapped instance, a bad scope and a missing key password.
 
 use std::path::Path;

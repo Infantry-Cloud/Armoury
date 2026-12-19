@@ -1,4 +1,4 @@
-//! Story 4.5 `armoury bundle create` tests (no database; stubs of the five sources, the pinned cosign):
+//! Story 4.5 `armoury bundle create` tests (no database; stubs of the six sources, the pinned cosign):
 //! a fleet bundle and a complete bundle hold every feed with its manifest (architecture "Offline feed
 //! bundles", items 2 to 5), and fleet OSV asks only for the scope.
 
@@ -16,8 +16,8 @@ use crate::blackbox::{
         },
         bundle, listed,
         sources::{
-            EPSS_DATE, KEV_VERSION, OUTSIDE_RECORD, SCOPE_NEWEST, SCOPE_RECORDS, UNKNOWN_ID,
-            alpine_query, npm_query, scope, scope_file,
+            END_OF_LIFE_VERSION, EPSS_DATE, KEV_VERSION, OUTSIDE_RECORD, SCOPE_NEWEST,
+            SCOPE_RECORDS, UNKNOWN_ID, alpine_query, npm_query, scope, scope_file,
         },
     },
     feed_archives::sha256_hex,
@@ -60,8 +60,8 @@ fn a_fleet_bundle_holds_every_feed_with_its_manifest() -> TestResult {
     assert_eq!(listed(&fleet.operator.out)?, ["fleet.tar"]);
     let entries = entries(&std::fs::read(&fleet.bundle)?)?;
     let manifest = manifest(&entries)?;
-    // The Grype DB, KEV, EPSS, two CVE List deltas and the OSV zip.
-    assert_layout(&entries, &manifest, 6);
+    // The Grype DB, KEV, EPSS, two CVE List deltas, the OSV zip and the end-of-life document.
+    assert_layout(&entries, &manifest, 7);
     let base = sources.day(2)?.to_string();
     let yesterday = sources.day(1)?.to_string();
     let delta = |day: &str| format!("components/cve_list/{day}_delta_CVEs_at_end_of_day.zip");
@@ -78,6 +78,7 @@ fn a_fleet_bundle_holds_every_feed_with_its_manifest() -> TestResult {
             delta(&base),
             delta(&yesterday),
             "components/osv/fleet.zip".to_owned(),
+            "components/end_of_life/products-full.json".to_owned(),
         ]
     );
     assert_eq!(
@@ -95,7 +96,7 @@ fn a_fleet_bundle_holds_every_feed_with_its_manifest() -> TestResult {
     assert_eq!(published(grype)?, DB_BUILT.parse::<Timestamp>()?);
     assert_eq!(grype["files"][0]["checksum"], sources.grype_checksum);
     let kev = component(&manifest, "kev")?;
-    let [(_, kev_url), (_, epss_url)] = sources.enrichment.env();
+    let [(_, kev_url), (_, epss_url), (_, end_of_life_url)] = sources.enrichment.env();
     assert_eq!(kev["source"], kev_url.unwrap_or_default());
     assert_eq!(kev["version"], KEV_VERSION);
     assert_eq!(
@@ -126,6 +127,19 @@ fn a_fleet_bundle_holds_every_feed_with_its_manifest() -> TestResult {
     assert!(scores == sources.enrichment.epss_bytes()?, "the EPSS bytes");
     let scores = gunzipped(scores)?;
     assert!(scores.contains("CVE-2021-44228,0.94358"), "{scores}");
+    // End of life: the products document as served, versioned by its `generated_at` (Story 4.9).
+    let end_of_life = component(&manifest, "end_of_life")?;
+    assert_eq!(end_of_life["source"], end_of_life_url.unwrap_or_default());
+    assert_eq!(end_of_life["version"], END_OF_LIFE_VERSION);
+    assert_eq!(
+        published(end_of_life)?,
+        END_OF_LIFE_VERSION.parse::<Timestamp>()?
+    );
+    let document = only_file(&entries, &manifest, "end_of_life")?;
+    assert!(
+        document == sources.enrichment.end_of_life_bytes(),
+        "the end-of-life bytes"
+    );
 
     // The CVE List: the deltas from the scope's base to today, in order; the newer one is empty.
     let cve_list = component(&manifest, "cve_list")?;
@@ -263,8 +277,8 @@ fn without_a_scope_the_bundle_is_complete() -> TestResult {
     };
     let entries = entries(&std::fs::read(operator.out.join(name))?)?;
     let manifest = manifest(&entries)?;
-    // The Grype DB, KEV, EPSS, the CVE List baseline and `all.zip`.
-    assert_layout(&entries, &manifest, 5);
+    // The Grype DB, KEV, EPSS, the CVE List baseline, `all.zip` and the end-of-life document.
+    assert_layout(&entries, &manifest, 6);
     let created: Timestamp = manifest["created_at"]
         .as_str()
         .unwrap_or_default()
@@ -286,6 +300,7 @@ fn without_a_scope_the_bundle_is_complete() -> TestResult {
     let tail = [
         format!("components/cve_list/{today}_all_CVEs_at_midnight.zip.zip"),
         "components/osv/all.zip".to_owned(),
+        "components/end_of_life/products-full.json".to_owned(),
     ];
     assert_eq!(paths.get(3..), Some(tail.as_slice()));
 
@@ -329,8 +344,8 @@ fn a_current_base_carries_no_cve_list_file() -> TestResult {
     assert_eq!(run.code, Some(0), "{}", run.stderr);
     let entries = entries(&std::fs::read(bundle)?)?;
     let manifest = manifest(&entries)?;
-    // The Grype DB, KEV, EPSS and the OSV zip: the instance has today's CVE List already.
-    assert_layout(&entries, &manifest, 4);
+    // The Grype DB, KEV, EPSS, the OSV zip and end of life: the instance has today's CVE List already.
+    assert_layout(&entries, &manifest, 5);
     let cve_list = component(&manifest, "cve_list")?;
     assert_eq!(cve_list["kind"], "delta");
     assert_eq!(cve_list["base"], today);

@@ -195,6 +195,8 @@ const FEED_WORDS: Record<FeedName, { label: string; term: string; missing: strin
 		term: home.openSourceAdvisoriesTerm,
 		missing: home.notHereYet
 	},
+	// NOTE: the posture never lists it (Story 4.9, O15); Software detail shows its own line.
+	end_of_life: { label: home.endOfLifeData, term: home.endOfLifeTerm, missing: home.notHereYet },
 	bundle: { label: home.offlineUpdate, term: home.offlineUpdateTerm, missing: home.notImportedYet }
 };
 

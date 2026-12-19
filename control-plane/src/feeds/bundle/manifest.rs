@@ -11,7 +11,7 @@ pub const FORMAT_VERSION: u32 = 1;
 pub const MANIFEST: &str = "manifest.json";
 pub const SIGNATURE: &str = "manifest.json.sigstore.json";
 /// The components in their bundle order.
-pub const NAMES: [&str; 5] = ["grype_db", "kev", "epss", "cve_list", "osv"];
+pub const NAMES: [&str; 6] = ["grype_db", "kev", "epss", "cve_list", "osv", "end_of_life"];
 pub const MANIFEST_LIMIT: u64 = 1 << 20;
 /// A delta for each day of the 30-day catch-up is the most files a component has.
 const MAX_FILES: usize = 40;
@@ -107,7 +107,7 @@ impl Manifest {
             }
         }
         match self.components.as_slice() {
-            [.., cve_list, osv] => fits_scope(self.scope.as_ref(), cve_list, osv),
+            [.., cve_list, osv, _end_of_life] => fits_scope(self.scope.as_ref(), cve_list, osv),
             _ => Ok(()),
         }
     }
@@ -133,7 +133,7 @@ impl Component {
             self.mode.as_deref(),
         );
         let allowed = match (self.name.as_str(), kind, base, mode) {
-            ("grype_db" | "kev" | "epss", None, None, None) => files == 1,
+            ("grype_db" | "kev" | "epss" | "end_of_life", None, None, None) => files == 1,
             ("cve_list", Some("baseline"), None, None) => {
                 date(&self.version)?;
                 files == 1

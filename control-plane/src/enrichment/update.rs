@@ -8,7 +8,7 @@ use reqwest::Url;
 use sha2::{Digest, Sha256};
 
 use super::{
-    Enrichment, Error, Feed, Source, epss, kev,
+    Enrichment, Error, Feed, Source, end_of_life, epss, kev,
     store::{self, Entries, Snapshot},
 };
 
@@ -32,6 +32,7 @@ pub(super) enum Outcome {
 enum Document {
     Kev(kev::Catalogue),
     Epss(epss::Scores),
+    EndOfLife(end_of_life::Dataset),
 }
 
 impl Document {
@@ -40,6 +41,7 @@ impl Document {
         tokio::task::spawn_blocking(move || match feed {
             Feed::Kev => kev::parse(&bytes).map(Self::Kev),
             Feed::Epss => epss::parse(&epss::gunzip(&bytes, epss::UNPACKED_LIMIT)?).map(Self::Epss),
+            Feed::EndOfLife => end_of_life::parse(&bytes).map(Self::EndOfLife),
             Feed::CveList | Feed::Osv => Err(Error::Invalid(format!(
                 "{} has records, not a document",
                 feed.name()
@@ -56,6 +58,7 @@ impl Enrichment {
         let (url, limit) = match feed {
             Feed::Kev => (&source.kev, kev::LIMIT),
             Feed::Epss => (&source.epss, epss::LIMIT),
+            Feed::EndOfLife => (&source.end_of_life, end_of_life::LIMIT),
             Feed::CveList => return self.update_cve_list(source).await,
             Feed::Osv => return self.update_osv(source).await,
         };
@@ -84,6 +87,12 @@ impl Enrichment {
                 scores.score_date,
                 Some(scores.model_version.as_str()),
                 Entries::Epss(&scores.rows),
+            ),
+            Document::EndOfLife(dataset) => (
+                dataset.version.clone(),
+                dataset.published,
+                None,
+                Entries::EndOfLife(&dataset.rows),
             ),
         };
         if current.is_some_and(|current| published.as_microsecond() < current.published_us) {

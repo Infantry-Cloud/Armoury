@@ -12,13 +12,13 @@ use serde_json::Value;
 use super::Fleet;
 use crate::blackbox::{TestResult, feed_archives::sha256_hex};
 
-/// The entries of a fleet bundle: the manifest, its signature and six component files.
-pub const ENTRIES: usize = 8;
+/// The entries of a fleet bundle: the manifest, its signature and seven component files.
+pub const ENTRIES: usize = 9;
 pub const BLOCK: usize = 512;
 /// The second entry: the Sigstore bundle of the manifest.
 pub const SIGNATURE: &str = "manifest.json.sigstore.json";
 /// The components in their bundle order.
-const COMPONENTS: [&str; 5] = ["grype_db", "kev", "epss", "cve_list", "osv"];
+const COMPONENTS: [&str; 6] = ["grype_db", "kev", "epss", "cve_list", "osv", "end_of_life"];
 
 /// One entry of a bundle's tar file.
 pub struct Entry {
@@ -135,7 +135,7 @@ pub fn carried_files(entries: &[Entry]) -> Vec<(String, u64, String)> {
 }
 
 /// The checks that hold for every bundle: the entry order, regular files only, the manifest's own
-/// fields, the five components with their facts, and each listed file equal to its entry.
+/// fields, the six components with their facts, and each listed file equal to its entry.
 pub fn assert_layout(entries: &[Entry], manifest: &Value, files: usize) {
     let paths: Vec<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
     assert_eq!(

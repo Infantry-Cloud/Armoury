@@ -323,7 +323,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         .map_err(anyhow::Error::msg)?;
     let enrichment_update = enrichment::interval_from_env().map_err(anyhow::Error::msg)?;
     let osv = enrichment::osv_settings_from_env().map_err(anyhow::Error::msg)?;
-    tracing::info!(interval = ?enrichment_update, air_gapped, osv_mode = osv.mode.name(), osv_excluded_prefixes = osv.exclude.len(), "KEV, EPSS, CVE List and OSV enrichment configured");
+    tracing::info!(interval = ?enrichment_update, air_gapped, osv_mode = osv.mode.name(), osv_excluded_prefixes = osv.exclude.len(), "KEV, EPSS, CVE List, OSV and end-of-life enrichment configured");
     // Air-gapped: no schedule, so no request reaches any enrichment source; only a bundle import adds a snapshot.
     let enrichment_source = (!air_gapped)
         .then(|| enrichment::Source::from_env(osv))
@@ -398,7 +398,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         posture: posture::Posture::new(
             pool.clone(),
             feeds.clone(),
-            enrichment,
+            enrichment.clone(),
             reenumerate,
             agent_settings.clone(),
             thresholds,
@@ -408,6 +408,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
             pool.clone(),
             queue.clone(),
             feeds,
+            enrichment,
             reenumerate,
             &agent_settings,
             &thresholds,

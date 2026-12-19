@@ -8,7 +8,7 @@ use super::{import::MARKED, listed};
 use crate::blackbox::{Server, TestResult};
 
 /// Everything an import writes: the Grype rows and folders, the snapshots, the KEV and EPSS entries,
-/// the CVE and OSV records, the feed entries of the ledger and the import rows.
+/// the CVE and OSV records, the end-of-life cycles, the feed entries of the ledger and the import rows.
 pub async fn feed_state(sql: &mut PgConnection, server: &Server) -> TestResult<Value> {
     let text: String = query_scalar(
         "SELECT json_build_object( \
@@ -18,6 +18,7 @@ pub async fn feed_state(sql: &mut PgConnection, server: &Server) -> TestResult<V
          'kev', (SELECT count(*) FROM enrichment.kev), \
          'epss', (SELECT count(*) FROM enrichment.epss), \
          'cve', (SELECT count(*) FROM enrichment.cve_records), \
+         'end_of_life', (SELECT count(*) FROM enrichment.end_of_life), \
          'osv', (SELECT coalesce(json_agg(json_build_array(id, modified) ORDER BY id), '[]') \
            FROM enrichment.osv_records), \
          'entries', (SELECT coalesce(json_agg(entry_type ORDER BY seq), '[]') FROM evidence.ledger \

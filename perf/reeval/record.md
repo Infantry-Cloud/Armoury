@@ -12,7 +12,8 @@ SIGTERM) adds no row. It is never part of `mise run check`, `ci:*` or `mise run 
   v6.1.10) and C (2026-12-17, v6.1.11, the full re-check) by path and SHA-256 from `grype.anchore.io`. The feed gate
   checks each archive at start; a missing one fails the run at `seed`.
 - **Feed gate (D2, `feed-gate.mjs`):** lists A, B or C at `/grype/latest.json`, proxies only the pinned archives,
-  and proxies KEV, EPSS, the CVE List and OSV, each closed (503) or open, noting its first request after an open.
+  and proxies KEV, EPSS, the CVE List, OSV and the end-of-life data (Story 4.9), each closed (503) or open, noting
+  its first request after an open.
   A CVE List baseline missing from its `cve_<day>_0000Z` release is served from the day's other releases (DW-178).
 - **Install:** default chart values, deployed with `airGapped: true` and egress to DNS, the fleet registry and
   (online) the gate only. Online, `kubectl set env` then sets `ARMOURY_AIR_GAPPED=false`, the gate's
@@ -25,10 +26,11 @@ SIGTERM) adds no row. It is never part of `mise run check`, `ci:*` or `mise run 
   `computing the Grype DB delta` → `re-evaluation started`; subset = its `selected` of the checked fleet (with
   the delta's match keys and IDs); re-match = `re-evaluation started` → done. The diff stage includes copying
   the current DB (DW-179), so diff times of rows before that fix are not comparable.
-- **Enrichment re-join (D6, online):** every source stays closed until the fleet is on B, then all four open at
+- **Enrichment re-join (D6, online):** every source stays closed until the fleet is on B, then all five open at
   once. Joins are at read time, so each re-join = its first proxied request after the open → the first posture
   read whose `as_of` for that feed is from the open on (a first load: the CVE List baseline, OSV records of every
-  finding alias). Each closes again at that read.
+  finding alias). End of life is not in the posture (O15): its re-join ends at the first artifact-detail read
+  whose `end_of_life` source `at` is from the open on (Story 4.9). Each closes again at that read.
 - **Full re-check (D5, online, last):** the task lists C and deletes the control-plane Pod; its emptyDir then holds
   only C, so `reeval` runs `full`. Timed from C's activation until done or 60 minutes; when not done, the
   `SBOM scanned` lines give `not done (N of M, projected X)`. Choice: `full` only when done in ≤ 45 minutes, else
@@ -61,3 +63,4 @@ SIGTERM) adds no row. It is never part of `mise run check`, `ci:*` or `mise run 
 | 2026-12-18T23:09Z | d83f8756cf2b | bundle | 300 × 10 + 30 bases (3,030) | fail at driver | - | - | - | - |
 | 2026-12-19T06:22Z | d83f8756cf2b | online | 300 × 10 + 30 bases (3,030) | miss: delta, delta re-match, delta posture | online not done (activation → done, projected 4.3 h) · diff 27m 48s · subset 2,828 of 3,030 (keys 15,992, IDs 38,405) · re-match - (1,945 rescanned in 2.6 h, projected 3.8 h) | KEV 0m 30s · EPSS 0m 46s · CVE List 6m 01s · OSV 0m 32s | not done (638 of 3,030, projected 4.8 h) · choice delta | initial evaluation on A 5.5 h · read p95 posture 2.9 s · findings 7.2 s · artifacts 177 ms (4,650 reads, errors 0) · verification 378 ms (intact, 12,358 entries) · restarts 0, OOM 0 · database 12 MB → 327 MB → 373 MB · R11: diff 27m 48s + 2,828 selected × 11.5 s mean Grype run ÷ 2 scan workers = 5.0 h against 1 h; a long-lived matcher sidecar saves 5.5 s per scan (spawn + DB open): 2.8 h, so it would not bring it under 1 h; it does not shorten the diff |
 | 2026-12-19T06:54Z | d83f8756cf2b | bundle | 300 × 10 + 30 bases (3,030) | miss: bundle, bundle re-match, bundle posture | bundle not done (upload start → done, projected 20.5 h) · import 4m 43s · diff 23m 31s · subset 2,828 of 3,030 (keys 15,992, IDs 38,405) · re-match - (368 rescanned in 2.6 h, projected 20.1 h) | - | - | initial evaluation on A 4.3 h · read p95 posture 1.7 s · findings 5.3 s · artifacts 191 ms (5,150 reads, errors 0) · verification 682 ms (intact, 9,689 entries) · restarts 0, OOM 0 · database 12 MB → 769 MB → 786 MB · R11: diff 23m 31s + 2,828 selected × 14.4 s mean Grype run ÷ 2 scan workers = 6.1 h against 1 h; a long-lived matcher sidecar saves 5.3 s per scan (spawn + DB open): 4.0 h, so it would not bring it under 1 h; it does not shorten the diff |
+| 2026-12-20T00:23Z | b87ad0d689d5 | online | 300 × 10 + 30 bases (3,030) | miss: delta, delta re-match, delta posture | online not done (activation → done, projected 18.6 h) · diff 24m 39s · subset 2,828 of 3,030 (keys 15,992, IDs 38,405) · re-match - (430 rescanned in 2.8 h, projected 18.1 h) | KEV 0m 26s · EPSS 0m 37s · CVE List 7m 25s · OSV 0m 31s · End of life 0m 04s | not done (795 of 3,026, projected 3.8 h) · choice delta | initial evaluation on A 4.3 h · read p95 posture 1.9 s · findings 4.9 s · artifacts 185 ms (5,525 reads, errors 0) · verification 385 ms (intact, 9,823 entries) · restarts 0, OOM 0 · database 12 MB → 327 MB → 340 MB · R11: diff 24m 39s + 2,828 selected × 13.4 s mean Grype run ÷ 2 scan workers = 5.7 h against 1 h; a long-lived matcher sidecar saves 5.5 s per scan (spawn + DB open): 3.5 h, so it would not bring it under 1 h; it does not shorten the diff |

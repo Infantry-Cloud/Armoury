@@ -2,11 +2,6 @@
 //! a changed byte in any entry's data, another key and a signed manifest that breaks a rule each fail
 //! (architecture "Offline feed bundles", items 2, 3 and 7); `bundle_verify_tar` has the tar file's bytes.
 
-use std::{
-    path::Path,
-    process::{Command, Stdio},
-};
-
 use serde_json::Value;
 
 use crate::blackbox::{
@@ -14,40 +9,10 @@ use crate::blackbox::{
     bundle::{
         Fleet, KeyPair,
         archive::{ENTRIES, Entry, SIGNATURE, entry_like, raw, verified, written},
-        cosign,
+        resign::signature_of,
     },
     secret,
 };
-
-/// The Sigstore bundle of `manifest`, signed in `folder` with `keys` as architecture item 6 signs.
-fn signature_of(folder: &Path, keys: &KeyPair, manifest: &[u8]) -> TestResult<Vec<u8>> {
-    std::fs::write(folder.join("manifest.json"), manifest)?;
-    let signing = Command::new(cosign()?)
-        .env_clear()
-        .env("HOME", folder)
-        .env("COSIGN_PASSWORD", &keys.password)
-        .current_dir(folder)
-        .args(["sign-blob", "--key"])
-        .arg(&keys.private)
-        .args([
-            "--use-signing-config=false",
-            "--tlog-upload=false",
-            "--bundle",
-            SIGNATURE,
-            "manifest.json",
-        ])
-        .stdin(Stdio::null())
-        .output()?;
-    if !signing.status.success() {
-        let stderr = String::from_utf8_lossy(&signing.stderr);
-        return Err(format!("cosign sign-blob: {stderr}").into());
-    }
-    // As `bundle create` writes it: some cosign binaries add a space after a comma, and no value
-    // holds one. Not through `serde_json::Value`, which puts the keys in another order.
-    let mut signature = std::fs::read(folder.join(SIGNATURE))?;
-    signature.retain(|byte| !byte.is_ascii_whitespace());
-    Ok(signature)
-}
 
 /// How one byte is changed.
 type Change = fn(u8) -> u8;

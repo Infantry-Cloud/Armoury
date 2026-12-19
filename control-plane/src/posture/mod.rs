@@ -1,7 +1,7 @@
 //! Posture capability: the read-only Home summary — fleet counts, checking, coverage gaps, provenance and issues.
 
 mod api;
-mod caveats;
+pub(crate) mod caveats;
 pub(crate) mod freshness;
 mod issues;
 mod runtime;

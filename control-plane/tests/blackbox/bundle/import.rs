@@ -45,6 +45,8 @@ pub const MARKED: [&str; 6] = [
     "osv",
     "bundle",
 ];
+/// The newer bundle's end-of-life `generated_at`, a day after the first's.
+pub const NEWER_END_OF_LIFE: &str = "2026-12-13T00:07:21+00:00";
 /// An issue of the scan fixture that only the newer bundle's KEV lists.
 pub const NEWLY_EXPLOITED: &str = "CVE-2023-44487";
 
@@ -101,7 +103,8 @@ impl Imports {
         scope
     }
 
-    /// Publishes a newer DB, KEV (with `NEWLY_EXPLOITED`), EPSS and OSV record; their bundle on yesterday.
+    /// Publishes a newer DB, KEV (with `NEWLY_EXPLOITED`), EPSS, OSV record and end-of-life document;
+    /// their bundle on yesterday.
     pub fn newer(&self) -> TestResult<PathBuf> {
         let sources = &self.operator.sources;
         sources.grype.publish(DB_SCHEMA, &self.newer_built);
@@ -119,6 +122,17 @@ impl Imports {
         );
         let corrected = osv_record(SCOPE_RECORDS[3], "2026-12-12T08:00:00Z", &[], "Go, again.");
         sources.records.publish_osv(corrected, &[]);
+        sources.enrichment.publish_end_of_life(
+            NEWER_END_OF_LIFE,
+            &[(
+                "django",
+                &["pkg:pypi/django"],
+                &[
+                    ("3.2", Some("2024-04-01"), true),
+                    ("5.2", Some("2028-04-30"), false),
+                ],
+            )],
+        );
         self.on_base("newer", sources.day(1)?, &self.operator.keys)
     }
 
@@ -215,7 +229,7 @@ pub fn time(value: &Value) -> TestResult<Timestamp> {
 pub fn assert_imported(
     response: &Response,
     bundle: &Path,
-    outcomes: [&str; 5],
+    outcomes: [&str; 6],
 ) -> TestResult<Value> {
     assert_eq!(response.status, 201, "{}", response.body);
     let answer = response.json()?;

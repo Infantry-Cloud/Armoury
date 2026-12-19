@@ -6936,7 +6936,7 @@
         "story:4:4.8"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "published",
       "remote": {
         "id": "0514655c-f677-468c-a783-1694f6b22eca",
@@ -6960,7 +6960,15 @@
         "source_id": "4.9",
         "source_title": "End-of-life data for packages",
         "source_digest": "sha256:a6d522842156e605"
-      }
+      },
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:4:4.9:in-review:build-mxsxvmpt",
+          "kind": "comment",
+          "publication": "published",
+          "id": "08242d02-0328-491a-96ad-95e4bca66143"
+        }
+      ]
     },
     {
       "key": "story:4:4.10",

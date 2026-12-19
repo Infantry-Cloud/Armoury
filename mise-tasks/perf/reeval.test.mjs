@@ -1,4 +1,4 @@
-// Story 4.8: the `perf/reeval/measure.mjs` stage times and gates, and `perf:reeval`'s rows, exits and cleanup
+// Stories 4.8 and 4.9: the `perf/reeval/measure.mjs` stage times and gates (end of life read on a detail), and `perf:reeval`'s rows, exits and cleanup
 // through `okteto`/`kubectl`/`cosign` shims (SA_FAIL fails a call, SA_INTERRUPT / SA_TERMINATE signal the task).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -110,10 +110,13 @@ test('reeval measure times the stages, the full re-check, each re-join, the gate
 	assert.equal(twice.done_s, null);
 	assert.equal(measure.choice(twice), 'delta');
 
-	assert.deepEqual(measure.rejoins(feeds(600)), { kev: 600, epss: 600, cve_list: 600, osv: 600 });
+	assert.deepEqual(measure.rejoins(feeds(600)), { kev: 600, epss: 600, cve_list: 600, osv: 600, end_of_life: 600 });
 	assert.equal(measure.rejoins({ kev: { first_request_at: at(1) } }).kev, null);
 	assert.deepEqual(measure.misses(ONLINE, stages, measure.rejoins(feeds(600)), full), []);
-	assert.deepEqual(measure.misses(ONLINE, { ...stages, total_s: 3601 }, measure.rejoins(feeds(3601)), full), ['delta', 'kev re-join', 'epss re-join', 'cve_list re-join', 'osv re-join']);
+	assert.deepEqual(measure.misses(ONLINE, { ...stages, total_s: 3601 }, measure.rejoins(feeds(3601)), full), ['delta', 'kev re-join', 'epss re-join', 'cve_list re-join', 'osv re-join', 'end_of_life re-join']);
+	// Story 4.9: an end-of-life re-join over the 1 h bound misses alone.
+	const slowEndOfLife = { ...feeds(600), end_of_life: { ...feeds(600).end_of_life, seen_at: at(1950 + 3601) } };
+	assert.deepEqual(measure.misses(ONLINE, stages, measure.rejoins(slowEndOfLife), full), ['end_of_life re-join']);
 	// A stage not measured is a miss.
 	assert.deepEqual(measure.misses(ONLINE, measure.reevaluation([], V.b), measure.rejoins(feeds(1)), full), ['delta', 'delta diff', 'delta subset', 'delta re-match']);
 	// The full re-check: not measured, or finished with rescans not re-evaluated, is a miss; not done in its cap is not.
@@ -154,16 +157,23 @@ test('reeval measure times the stages, the full re-check, each re-join, the gate
 	assert.equal(measure.feedSeen(posture(false, [], [{ feed: 'kev', as_of: new Date(at(100)).toISOString() }]), 'kev', at(130)), true);
 	assert.equal(measure.feedSeen(posture(false, [], [{ feed: 'kev', as_of: new Date(at(0)).toISOString() }]), 'kev', at(3600)), false);
 	assert.equal(measure.feedSeen(posture(false, [], [{ feed: 'kev' }]), 'kev', at(0)), false);
+	// Story 4.9: end of life is read on an artifact's detail, by its `end_of_life` source `at`.
+	const detail = (sources) => ({ provenance: { sources } });
+	const eol = (s) => ({ name: 'end_of_life', version: 'v', count: 1, at: new Date(at(s)).toISOString() });
+	assert.equal(measure.detailSeen(detail([eol(100)]), at(130)), true);
+	assert.equal(measure.detailSeen(detail([eol(0)]), at(3600)), false);
+	assert.equal(measure.detailSeen(detail([{ name: 'grype_db', version: 'v', count: 1, at: new Date(at(100)).toISOString() }]), at(0)), false);
+	assert.equal(measure.detailSeen(undefined, at(0)), false);
 
 	const pass = measure.report(ONLINE, ONLINE_LOG, HEALTH, 'D', 'R');
 	assert.equal(pass.status, 'pass');
-	assert.match(pass.row, /^\| D \| R \| online \| 300 × 10 \+ 30 bases \(3,030\) \| pass \| online 31m 00s \(activation → done\) · diff 10m 00s · subset 40 of 3,030 \(keys 8,930, IDs 11,000\) · re-match 20m 00s \| KEV 10m 00s · EPSS 10m 00s · CVE List 10m 00s · OSV 10m 00s \| done 30m 00s \(50 of 50, full\) · choice full \| initial evaluation on A 5\.8 h · read p95 posture 120 ms .*verification 900 ms \(intact, 9,000 entries\) · restarts 0, OOM 0 · database 40 MB → 900 MB → 950 MB \|$/);
+	assert.match(pass.row, /^\| D \| R \| online \| 300 × 10 \+ 30 bases \(3,030\) \| pass \| online 31m 00s \(activation → done\) · diff 10m 00s · subset 40 of 3,030 \(keys 8,930, IDs 11,000\) · re-match 20m 00s \| KEV 10m 00s · EPSS 10m 00s · CVE List 10m 00s · OSV 10m 00s · End of life 10m 00s \| done 30m 00s \(50 of 50, full\) · choice full \| initial evaluation on A 5\.8 h · read p95 posture 120 ms .*verification 900 ms \(intact, 9,000 entries\) · restarts 0, OOM 0 · database 40 MB → 900 MB → 950 MB \|$/);
 	assert.doesNotMatch(pass.row, /R11/);
 	const rerouted = { ...feeds(600), cve_list: { ...feeds(600).cve_list, baseline_rerouted: 1 } };
 	assert.match(measure.report({ ...ONLINE, enrichment: rerouted }, ONLINE_LOG, HEALTH, 'D', 'R').row, /· CVE List 10m 00s \(baseline rerouted, DW-178\) · OSV/);
 	assert.equal(measure.versionOf(databases.b), 'v6.1.10_2026-12-16T06:19:50Z');
 	const miss = measure.report({ ...ONLINE, enrichment: feeds(4000) }, ONLINE_LOG, HEALTH, 'D', 'R');
-	assert.match(miss.row, /\| miss: kev re-join, epss re-join, cve_list re-join, osv re-join \|.* · R11: /);
+	assert.match(miss.row, /\| miss: kev re-join, epss re-join, cve_list re-join, osv re-join, end_of_life re-join \|.* · R11: /);
 	assert.match(measure.report(BUNDLE, BUNDLE_LOG, HEALTH, 'D', 'R').row, /\| bundle \| .* \| pass \| bundle 36m 00s \(upload start → done\) · import 1m 40s · diff 10m 00s .* \| - \| - \|/);
 });
 
@@ -261,7 +271,7 @@ test('perf:reeval records pass, miss, smoke and fail rows, adds none on interrup
 	const smoke = { ...ONLINE, fleet: { repositories: 10, tags: 2, bases: 30, expected: 50 } };
 	const runs = {
 		pass: [runTask(dir, bin), 0, row('online', 'pass')],
-		miss: [runTask(dir, bin, { result: { ...ONLINE, enrichment: feeds(3700) } }), 1, row('online', 'miss: kev re-join, epss re-join, cve_list re-join, osv re-join')],
+		miss: [runTask(dir, bin, { result: { ...ONLINE, enrichment: feeds(3700) } }), 1, row('online', 'miss: kev re-join, epss re-join, cve_list re-join, osv re-join, end_of_life re-join')],
 		fullSlower: [runTask(dir, bin, { controlPlane: [...TOOLS, ...DELTA, ...FULL_RUN].join('\n') }), 0, row('online', 'pass')],
 		bundle: [runTask(dir, bin, { result: BUNDLE, controlPlane: BUNDLE_LOG.join('\n') }), 0, row('bundle', 'pass')],
 		smoke: [runTask(dir, bin, { result: smoke, ARMOURY_SCALE_REPOSITORIES: '10', ARMOURY_SCALE_TAGS: '2' }), 0, row('online', 'smoke')],
@@ -290,7 +300,7 @@ test('perf:reeval records pass, miss, smoke and fail rows, adds none on interrup
 	// Online: deployed air-gapped, then connected to the gate; C is listed just before the deliberate delete.
 	const online = runs.pass[0].calls;
 	assert.ok(online.some((call) => /^okteto deploy .*--var ARMOURY_AIR_GAPPED=true --var ARMOURY_EXTRA_EGRESS=.*feed-gate/.test(call)));
-	assert.ok(online.some((call) => /^kubectl set env .*ARMOURY_AIR_GAPPED=false .*ARMOURY_FEEDS_UPDATE_INTERVAL=1m ARMOURY_ENRICHMENT_UPDATE_INTERVAL=2m/.test(call)));
+	assert.ok(online.some((call) => /^kubectl set env .*ARMOURY_AIR_GAPPED=false .*ARMOURY_TEST_END_OF_LIFE_URL=\S*\/end-of-life .*ARMOURY_FEEDS_UPDATE_INTERVAL=1m ARMOURY_ENRICHMENT_UPDATE_INTERVAL=2m/.test(call)));
 	const listC = online.findIndex((call) => /^kubectl exec .*pod\/feed-gate .*listing\/c/.test(call));
 	const restart = online.findIndex((call) => /^kubectl delete pod .*app\.kubernetes\.io\/name=armoury-control-plane/.test(call));
 	assert.ok(listC >= 0 && restart === listC + 1, online.join('\n'));

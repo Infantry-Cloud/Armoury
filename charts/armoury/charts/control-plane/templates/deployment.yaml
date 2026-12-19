@@ -81,6 +81,8 @@ spec:
               value: {{ .Values.freshness.staleAfter.cveList | toString | quote }}
             - name: ARMOURY_STALE_AFTER_OSV
               value: {{ .Values.freshness.staleAfter.osv | toString | quote }}
+            - name: ARMOURY_STALE_AFTER_END_OF_LIFE
+              value: {{ .Values.freshness.staleAfter.endOfLife | toString | quote }}
             - name: ARMOURY_BUNDLE_STALE_AFTER
               value: {{ .Values.freshness.bundleStaleAfter | toString | quote }}
             - name: ARMOURY_LEDGER_CHECKPOINT_INTERVAL

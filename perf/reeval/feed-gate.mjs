@@ -1,5 +1,6 @@
 // The `perf:reeval` feed gate (Story 4.8, D2, D6): lists Grype DB A, B or C, proxies only their pinned
-// archives and the four enrichment sources, answers 503 for a closed source and notes its first request.
+// archives and the five enrichment sources (end of life, Story 4.9), answers 503 for a closed source and
+// notes its first request.
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { Readable } from 'node:stream';
@@ -15,8 +16,9 @@ const ROUTES = [
 	{ prefix: '/cve-list/', feed: 'cve_list', upstream: CVE_RELEASES },
 	{ prefix: '/osv-api/', feed: 'osv', upstream: 'https://api.osv.dev/' },
 	{ prefix: '/osv-all', feed: 'osv', upstream: 'https://osv-vulnerabilities.storage.googleapis.com/all.zip', exact: true },
+	{ prefix: '/end-of-life', feed: 'end_of_life', upstream: 'https://endoflife.date/api/v1/products/full', exact: true },
 ];
-const FEEDS = ['kev', 'epss', 'cve_list', 'osv'];
+const FEEDS = ['kev', 'epss', 'cve_list', 'osv', 'end_of_life'];
 const KEPT_HEADERS = ['content-type', 'content-length', 'last-modified', 'etag'];
 
 const state = {

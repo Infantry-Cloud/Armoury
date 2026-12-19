@@ -1,12 +1,12 @@
-//! Stories 4.3 and 4.4 enrichment failures (`test-db` step, served binary, the KEV and EPSS stub and
-//! the CVE List and OSV stub): a failed or invalid document keeps the previous snapshot or records and
-//! is stale; air-gapped makes no request.
+//! Stories 4.3, 4.4 and 4.9 enrichment failures (`test-db` step, served binary, the KEV, EPSS and
+//! end-of-life stub and the CVE List and OSV stub): a failed or invalid document keeps the previous
+//! snapshot or records and is stale; air-gapped makes no request.
 
 use std::time::Duration;
 
 use crate::{
     blackbox::{
-        TestResult,
+        TestResult, becomes_true,
         bundle::import::time,
         enrichment_stub::{EnrichmentStub, Tamper},
         findings::{Finding, checked, finding, grype_db},
@@ -29,9 +29,30 @@ async fn a_failed_or_invalid_fetch_keeps_the_previous_snapshot_and_is_stale(
 ) -> TestResult {
     let stub = EnrichmentStub::start()?;
     publish_first(&stub);
+    stub.publish_end_of_life(
+        "2026-12-12T00:07:21+00:00",
+        &[(
+            "django",
+            &["pkg:pypi/django"],
+            &[("3.2", Some("2024-04-01"), true)],
+        )],
+    );
     let (store, server, auditor) = served(&superuser, "enrichrefused", &stub, false).await?;
     let mut sql = store.sql().await?;
     assert!(snapshots_become(&mut sql, 1, 1).await?, "{}", server.log());
+    let end_of_life = "SELECT count(*) FROM enrichment.snapshots WHERE source = 'end_of_life'";
+    assert!(
+        becomes_true(Duration::from_secs(60), || Ok(connected_feed(
+            &server,
+            &auditor,
+            "end_of_life"
+        )?["versions"]
+            .as_array()
+            .is_some_and(|versions| versions.len() == 1)))?,
+        "{}",
+        server.log()
+    );
+    assert_eq!(count(&mut sql, end_of_life).await?, 1);
 
     let cases = [
         (
@@ -64,8 +85,20 @@ async fn a_failed_or_invalid_fetch_keeps_the_previous_snapshot_and_is_stale(
             "{caveats:?}"
         );
     }
+    // End of life (Story 4.9): a schema 2.x document is refused whole; Settings → Sources says why.
+    stub.tamper(Some(Tamper::SchemaTwo));
+    assert!(
+        feed_failure_becomes(&server, &auditor, "end_of_life", "is not 1.x")?,
+        "{}",
+        server.log()
+    );
     stub.tamper(None);
     stub.fail(true);
+    assert!(
+        feed_failure_becomes(&server, &auditor, "end_of_life", "HTTP 500")?,
+        "{}",
+        server.log()
+    );
     for feed in ["kev", "epss"] {
         assert!(
             reason_becomes(&server, &auditor, feed, Some("HTTP 500"))?,
@@ -82,7 +115,11 @@ async fn a_failed_or_invalid_fetch_keeps_the_previous_snapshot_and_is_stale(
     // Never partially applied: the first snapshots and entries are all there is.
     assert_eq!(
         count(&mut sql, "SELECT count(*) FROM enrichment.snapshots").await?,
-        2
+        3
+    );
+    assert_eq!(
+        count(&mut sql, "SELECT count(*) FROM enrichment.end_of_life").await?,
+        1
     );
     assert_eq!(
         count(&mut sql, "SELECT count(*) FROM enrichment.kev").await?,
@@ -92,7 +129,7 @@ async fn a_failed_or_invalid_fetch_keeps_the_previous_snapshot_and_is_stale(
         count(&mut sql, "SELECT count(*) FROM enrichment.epss").await?,
         2
     );
-    assert_eq!(count(&mut sql, ENTRIES).await?, 2);
+    assert_eq!(count(&mut sql, ENTRIES).await?, 3);
     assert!(logged_line(
         &server,
         &["WARN", "the current one stays", "kev"]
@@ -117,9 +154,25 @@ async fn a_failed_or_invalid_fetch_keeps_the_previous_snapshot_and_is_stale(
     }
     assert_eq!(
         count(&mut sql, "SELECT count(*) FROM enrichment.snapshots").await?,
-        2
+        3
     );
     Ok(())
+}
+
+/// Polls Settings → Sources until `feed`'s last failure holds `part`.
+fn feed_failure_becomes(
+    server: &crate::blackbox::Server,
+    session: &str,
+    feed: &str,
+    part: &str,
+) -> TestResult<bool> {
+    becomes_true(Duration::from_secs(60), || {
+        let status = connected_feed(server, session, feed)?;
+        let reason = status["last_failure"]["reason"]
+            .as_str()
+            .unwrap_or_default();
+        Ok(reason.contains(part))
+    })
 }
 
 #[sqlx::test(migrations = false)]
@@ -129,14 +182,17 @@ async fn air_gapped_makes_no_enrichment_request(superuser: PgPool) -> TestResult
     let (store, server, auditor) = served(&superuser, "enrichairgap", &stub, true).await?;
     assert!(logged_line(
         &server,
-        &["KEV, EPSS, CVE List and OSV enrichment configured", "true"]
+        &[
+            "KEV, EPSS, CVE List, OSV and end-of-life enrichment configured",
+            "true"
+        ]
     )?);
     // Three intervals: a connected control plane would have checked each source by now.
     tokio::time::sleep(Duration::from_secs(3)).await;
     assert_eq!(
         stub.requests(),
         Vec::<String>::new(),
-        "no request reaches KEV or EPSS"
+        "no request reaches KEV, EPSS or end of life"
     );
     for feed in ["kev", "epss"] {
         let (entry, _) = freshness(&server, &auditor, feed)?;

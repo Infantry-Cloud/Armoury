@@ -113,6 +113,7 @@ pub(super) fn api(address_attempts: usize) -> Api {
             pool.clone(),
             queue.clone(),
             feeds,
+            crate::enrichment::Enrichment::new(pool.clone()),
             minutes,
             &agents,
             &crate::posture::freshness::Thresholds::default(),

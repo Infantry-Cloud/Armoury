@@ -1,7 +1,8 @@
 //! Story 4.6 refusal tests (`test-db` step, served air-gapped binary, a fake Grype, real bundles): a
 //! broken or untrusted bundle and a CVE List delta on another base are rejected as a whole and mark
 //! every feed stale with the reason (AC 1), a bundle that is not newer is refused (AC 3), and only an
-//! admin imports a tar stream, one at a time and within the cap.
+//! admin imports a tar stream, one at a time and within the cap; a signed end-of-life document that
+//! fails validation is refused too (Story 4.9).
 
 use std::io::Write;
 
@@ -18,6 +19,7 @@ use crate::blackbox::{
             import, import_bytes, import_head, import_typed, trusting,
         },
         listed,
+        resign::end_of_life_schema_two,
     },
     checkpoints,
     database::Store,
@@ -40,7 +42,7 @@ async fn imported_first(
     // The start's checkpoint signs in a run folder of its own in the scratch dir: let it finish.
     checkpoints::started(&store, &server).await?;
     let admin = store.session_for("admin").await?;
-    assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 5])?;
+    assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 6])?;
     Ok((store, server, admin, grype))
 }
 
@@ -102,7 +104,7 @@ async fn a_tampered_partial_unsigned_or_untrusted_bundle_changes_nothing(
     grype.fail_import(false)?;
 
     // The control: the intact bundle imports, and its success clears every failure.
-    assert_imported(&import(&server, &admin, &newer)?, &newer, ["activated"; 5])?;
+    assert_imported(&import(&server, &admin, &newer)?, &newer, ["activated"; 6])?;
     let after = freshness(&server, &admin)?;
     assert_no_failure(&after, "after the intact import")?;
     assert_eq!(entry(&after, "bundle")?["stale"], false);
@@ -126,7 +128,7 @@ async fn a_bundle_not_newer_than_the_active_feeds_is_refused(superuser: PgPool) 
         (code.as_str(), message.as_str()),
         ("bundle_not_newer", NOT_NEWER)
     );
-    let all = ["grype_db", "kev", "epss", "cve_list", "osv"];
+    let all = ["grype_db", "kev", "epss", "cve_list", "osv", "end_of_life"];
     assert_eq!(
         again.json()?["error"]["details"],
         json!({ "older": [], "unchanged": all })
@@ -143,7 +145,7 @@ async fn a_bundle_not_newer_than_the_active_feeds_is_refused(superuser: PgPool) 
 
     // After a newer bundle, the first is older: refused, with the older component named.
     let newer = imports.newer()?;
-    assert_imported(&import(&server, &admin, &newer)?, &newer, ["activated"; 5])?;
+    assert_imported(&import(&server, &admin, &newer)?, &newer, ["activated"; 6])?;
     let before = feed_state(&mut sql, &server).await?;
     let older = import(&server, &admin, &first)?;
     assert_eq!(older.status, 409, "{}", older.body);
@@ -198,6 +200,36 @@ async fn a_cve_list_delta_on_another_base_is_refused(superuser: PgPool) -> TestR
         &freshness(&server, &admin)?,
         &base,
         "a delta on another base",
+    )?;
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_signed_bundle_with_an_invalid_end_of_life_document_is_refused(
+    superuser: PgPool,
+) -> TestResult {
+    let imports = Imports::ready("importeol")?;
+    let (store, server, admin, _grype) = imported_first(&superuser, "importeol", &imports).await?;
+    let newer = imports.newer()?;
+    let folder = imports.operator.work.folder("resigned")?;
+    let tar = end_of_life_schema_two(&newer, &folder, &imports.operator.keys)?;
+    let mut sql = store.sql().await?;
+    let before = feed_state(&mut sql, &server).await?;
+
+    let response = import_bytes(&server, &admin, &tar)?;
+    assert_eq!(response.status, 400, "{}", response.body);
+    let (code, message) = response.error()?;
+    assert_eq!(code, "bundle_rejected");
+    assert!(message.contains("schema_version"), "{message}");
+    assert_eq!(
+        feed_state(&mut sql, &server).await?,
+        before,
+        "nothing written"
+    );
+    assert_marked(
+        &freshness(&server, &admin)?,
+        "schema_version",
+        "an invalid end-of-life document",
     )?;
     Ok(())
 }
@@ -270,6 +302,6 @@ async fn only_an_admin_imports_one_bundle_at_a_time_within_the_cap(
     assert_eq!(second.error()?.0, "import_running");
     streaming.write_all(&tar[tar.len() / 2..])?;
     let done = answer(streaming, "the first import")?;
-    assert_imported(&done, &first, ["activated"; 5])?;
+    assert_imported(&done, &first, ["activated"; 6])?;
     Ok(())
 }

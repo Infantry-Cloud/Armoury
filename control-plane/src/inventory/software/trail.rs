@@ -59,6 +59,19 @@ pub async fn packages(
     Ok((rows, total))
 }
 
+/// The purl and version of every distinct package of the stored SBOM, unordered (the end-of-life counts).
+pub async fn all_packages(
+    connection: &mut PgConnection,
+    id: Uuid,
+) -> Result<Vec<(String, String)>, Error> {
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "{DISTINCT}SELECT purl, version FROM distinct_packages"
+    )))
+    .bind(id)
+    .fetch_all(connection)
+    .await?)
+}
+
 /// Where an audit-trail page starts: the last entry of the previous page.
 #[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EntryAfter {

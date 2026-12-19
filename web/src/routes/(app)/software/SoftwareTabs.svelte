@@ -7,6 +7,7 @@
 	import Pager, { keepPage } from '$lib/design/Pager.svelte';
 	import { number } from '$lib/messages/home';
 	import { software } from '$lib/messages/software';
+	import { endOfLifeRow, endOfLifeSource } from '$lib/software/end-of-life';
 	import {
 		OVERVIEW_ENTRIES,
 		OVERVIEW_ISSUES,
@@ -153,6 +154,7 @@
 			{#snippet children(list)}
 				{#if list.items.length === 0}<p class={empty}>{software.noPackagesListed}</p>{/if}
 				{#each list.items as item (`${item.name}@${item.version}@${item.type}@${item.purl ?? ''}`)}
+					{@const source = endOfLifeSource(item.end_of_life)}
 					<div class="flex flex-col gap-1 border-t border-rule px-detail-cell-x py-row-y">
 						<p class="truncate text-15 font-semibold text-text">
 							{item.name} <span class="font-normal text-text-3">{item.version}</span>
@@ -162,6 +164,13 @@
 									class="font-mono text-13"
 								>
 									{item.purl}
+								</span>{/if}
+						</p>
+						<p class="text-14 text-text-2" data-end-of-life>
+							{endOfLifeRow(item.end_of_life)}{#if source}<span class="text-text-3"> · </span><span
+									class="text-13 text-text-3"
+								>
+									{source}
 								</span>{/if}
 						</p>
 					</div>
