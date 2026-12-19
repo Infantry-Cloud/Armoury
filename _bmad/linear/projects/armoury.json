@@ -6936,7 +6936,7 @@
         "story:4:4.8"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "0514655c-f677-468c-a783-1694f6b22eca",
@@ -16822,6 +16822,177 @@
       "milestone_key": "epic:4",
       "notes": [],
       "publication_note": "2026-12-18 (Story 4.8 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6bdb8e8ad694482); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.9:t1",
+      "kind": "task",
+      "title": "Task T1: migration and grants for end-of-life snapshots",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-9-end-of-life-data-for-packages.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:4:4.9",
+      "after": [],
+      "done_when": "Story 4.9 AC 2 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-19 (Story 4.9 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6c5f5f60b67e6ef); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.9:t2",
+      "kind": "task",
+      "title": "Task T2: end-of-life parser, validation and matcher",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-9-end-of-life-data-for-packages.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:4:4.9",
+      "after": [],
+      "done_when": "Story 4.9 AC 2, 3 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-19 (Story 4.9 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6c5f5f60b67e6ef); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.9:t3",
+      "kind": "task",
+      "title": "Task T3: read-time join on Software detail and packages",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-9-end-of-life-data-for-packages.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:4:4.9",
+      "after": [],
+      "done_when": "Story 4.9 AC 3, 5, 6, 7 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-19 (Story 4.9 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6c5f5f60b67e6ef); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.9:t4",
+      "kind": "task",
+      "title": "Task T4: threshold, caveat words, Settings Sources and chart",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-9-end-of-life-data-for-packages.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:4:4.9",
+      "after": [],
+      "done_when": "Story 4.9 AC 7 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-19 (Story 4.9 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6c5f5f60b67e6ef); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.9:t5",
+      "kind": "task",
+      "title": "Task T5: OpenAPI and gen:api",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-9-end-of-life-data-for-packages.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:4:4.9",
+      "after": [],
+      "done_when": "Story 4.9 AC 6 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-19 (Story 4.9 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6c5f5f60b67e6ef); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.9:t6",
+      "kind": "task",
+      "title": "Task T6: offline bundle component end_of_life",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-9-end-of-life-data-for-packages.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:4:4.9",
+      "after": [],
+      "done_when": "Story 4.9 AC 4 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-19 (Story 4.9 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6c5f5f60b67e6ef); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.9:t7",
+      "kind": "task",
+      "title": "Task T7: Software detail and Settings Sources web copy",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-9-end-of-life-data-for-packages.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:4:4.9",
+      "after": [],
+      "done_when": "Story 4.9 AC 5, 7 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-19 (Story 4.9 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6c5f5f60b67e6ef); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.9:t8",
+      "kind": "task",
+      "title": "Task T8: database and bundle tests",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-9-end-of-life-data-for-packages.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:4:4.9",
+      "after": [],
+      "done_when": "Story 4.9 AC 2-7 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-19 (Story 4.9 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6c5f5f60b67e6ef); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.9:t9",
+      "kind": "task",
+      "title": "Task T9: perf:reeval end-of-life re-join and full run row",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-9-end-of-life-data-for-packages.md",
+        "id": "task-t9"
+      },
+      "parent_key": "story:4:4.9",
+      "after": [],
+      "done_when": "Story 4.9 AC 8 delivered under story-lifecycle.md (Build review, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-19 (Story 4.9 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6c5f5f60b67e6ef); pending for Reconcile."
     }
   ],
   "workspace": {
