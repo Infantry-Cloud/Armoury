@@ -39,11 +39,13 @@ pub mod records_stub;
 pub mod records_zip;
 pub mod reeval;
 pub mod registry_image;
+pub mod registry_push;
 pub mod registry_stub;
 pub mod running;
 pub mod s3_stub;
 pub mod sbom;
 pub mod scan;
+pub mod signatures;
 pub mod software;
 pub mod tls_capture;
 

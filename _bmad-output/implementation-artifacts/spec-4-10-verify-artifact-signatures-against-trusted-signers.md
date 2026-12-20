@@ -80,6 +80,21 @@ context:
 
 **Open deferred work this story owns or touches:** DW-105 and DW-106 (only if `oci_artifacts.rs` or `media.rs` change), DW-169 (new database tests add to the full `check:test-db` run), DW-158 (the air-gap spec gains cosign checks; not settled here), DW-59 (shared test helpers: reuse `bundle/mod.rs` cosign helpers). New: DW-183 trusted-root refresh, DW-184 re-check after a later signature.
 
+**Acceptance tests (ATDD, 2026-12-20; failing until Build, ordinary code):** `_bmad-output/test-artifacts/atdd-checklist-4-10-verify-artifact-signatures-against-trusted-signers.md` has the red results, the probes and the notes for Build.
+- `control-plane/tests/signature_policy.rs` -- `a_default_install_has_no_policy_and_checks_nothing`, `a_policy_change_is_a_ledgered_version_and_needs_admin`, `a_helm_policy_is_read_only` -- AC 2
+- `control-plane/tests/signature_policy_refusals.rs` -- `a_bad_signer_is_refused` -- AC 2
+- `control-plane/tests/signature_checks.rs` -- `discovery_checks_with_cosign_and_ledgers_the_result`, `a_policy_change_rechecks_without_an_sbom_job` -- AC 3
+- `control-plane/tests/signature_detail.rs` -- `the_detail_carries_the_signature_result` (AC 7), `check_again_checks_the_signature_again` (AC 3)
+- `control-plane/tests/signature_refusals.rs` -- `a_tampered_image_is_not_verified`, `a_removed_key_is_not_verified`, `a_keyless_identity_that_does_not_match_is_not_verified` -- AC 6
+- `control-plane/tests/signature_failures.rs` -- `a_registry_failure_is_failed_with_its_reason_and_retried`, `an_answer_that_is_no_verification_is_never_verified` -- AC 5, AC 6 (D4)
+- `control-plane/tests/signature_cosign_calls.rs` -- `the_registry_password_reaches_cosign_only_in_its_docker_config` (AC 3), `cosign_reaches_only_the_registry` (AC 4)
+- `control-plane/tests/signature_trusted_root.rs` -- `a_replaced_trusted_root_is_the_only_trust_anchor` -- AC 4
+- `mise-tasks/check/chart-signatures.test.mjs` -- four tests: no signer by default, the signers and the trusted root from the values, the README -- AC 2, AC 4
+- `web/src/routes/(app)/settings/policy/policy.test.ts` -- six tests: the empty words, each signer for every role, no control below admin, a Helm policy read-only, `savePolicy` -- AC 2
+- `web/src/routes/(app)/software/software-signature.test.ts` -- seven tests: the words of each state, the technical details, no severity colour, `not_checked` -- AC 5
+- `web/e2e/airgap.spec.ts` -- `BLOCKED` has the three Sigstore hosts (`ci:e2e` only) -- AC 4
+- Support: `tests/blackbox/registry_push.rs` (the stub takes the real `cosign sign`), `tests/blackbox/signatures/` (`fleet`, `signer`, `keyless`, `watch`), `tests/fixtures/signatures/podinfo-7.0.0/` (a real public keyless signature)
+
 **Acceptance Criteria:**
 - Given the open signature-verification decision (FR32, ARCH40), when this story is planned, then the trust configuration (public keys and keyless signer identities; fleet-wide or per registry connection), the result states and their names, the signature formats read from the registry, the artifact types in scope, and how the Sigstore trusted root reaches air-gapped instances are recorded as an amendment to `architecture.md` and approved by the user before implementation.
 - Given Settings → Policy (signature policy, admin only) or Helm values, when an admin adds or removes trusted signers, then they can add public keys and keyless signer identities (OIDC issuer and subject); the default is none (PROC2), so a default install verifies nothing and says so; each change is a new policy version appended to the evidence ledger; analysts and auditors see the policy read-only with edit controls absent (UX-DR28, UX-DR31).
@@ -94,12 +109,12 @@ context:
 | AC | Planned test (`path::name`) | Level | Result |
 |----|-----------------------------|-------|--------|
 | 1 | Manual: `architecture.md` "Decided 2026-12-20" bullet and the closed FR32 gap | review | present |
-| 2 | `tests/signatures.rs::a_policy_change_is_a_ledgered_version_and_needs_admin`; `::a_helm_policy_is_read_only`; `signatures/tests.rs` (validation); `settings/policy/policy.test.ts` (no controls for analyst, auditor; empty words) | database + unit + component | |
-| 3 | `tests/signatures.rs::discovery_checks_with_cosign_and_ledgers_the_result`; `::a_policy_change_rechecks_without_an_sbom_job`; `cosign.rs` tests (no secret in argv; `DOCKER_CONFIG` auth) | database + unit | |
-| 4 | `tests/signatures.rs::cosign_reaches_only_the_registry` (recording proxy, key and keyless); `web/e2e/airgap.spec.ts` Sigstore hosts blocked | database + e2e | |
-| 5 | `web/src/routes/(app)/software/software-detail.test.ts` (each state's words, technical details, no colour class, `not_checked`) | component | |
-| 6 | `tests/signatures.rs::a_tampered_image_is_not_verified`; `::a_removed_key_is_not_verified`; `::a_keyless_identity_that_does_not_match_is_not_verified`; `outcome.rs` tests | database + unit | |
-| 7 | `tests/signatures.rs::the_detail_carries_the_signature_result` | database | |
+| 2 | `tests/signature_policy.rs::a_default_install_has_no_policy_and_checks_nothing`; `::a_policy_change_is_a_ledgered_version_and_needs_admin`; `::a_helm_policy_is_read_only`; `tests/signature_policy_refusals.rs::a_bad_signer_is_refused`; `chart-signatures.test.mjs` (default, the signers value, README); `settings/policy/policy.test.ts` (no controls for analyst, auditor; empty words; Helm); `signatures/tests.rs` (validation, Build) | database + chart + component + unit | red (ATDD) |
+| 3 | `tests/signature_checks.rs::discovery_checks_with_cosign_and_ledgers_the_result`; `::a_policy_change_rechecks_without_an_sbom_job`; `tests/signature_detail.rs::check_again_checks_the_signature_again`; `tests/signature_cosign_calls.rs::the_registry_password_reaches_cosign_only_in_its_docker_config`; `cosign.rs` tests (argv, Docker config; Build) | database + unit | red (ATDD) |
+| 4 | `tests/signature_cosign_calls.rs::cosign_reaches_only_the_registry` (recording proxy, key and keyless, air-gapped); `tests/signature_trusted_root.rs::a_replaced_trusted_root_is_the_only_trust_anchor`; `chart-signatures.test.mjs` (the trusted root value); `web/e2e/airgap.spec.ts` Sigstore hosts blocked | database + chart + e2e | red (ATDD); e2e in `ci:e2e` |
+| 5 | `web/src/routes/(app)/software/software-signature.test.ts` (each state's words, technical details, no colour class, `not_checked`); `tests/signature_failures.rs::a_registry_failure_is_failed_with_its_reason_and_retried` | component + database | red (ATDD) |
+| 6 | `tests/signature_refusals.rs::a_tampered_image_is_not_verified`; `::a_removed_key_is_not_verified`; `::a_keyless_identity_that_does_not_match_is_not_verified`; `tests/signature_failures.rs::an_answer_that_is_no_verification_is_never_verified`; `outcome.rs` tests (Build) | database + unit | red (ATDD) |
+| 7 | `tests/signature_detail.rs::the_detail_carries_the_signature_result` | database | red (ATDD) |
 
 ## Implementation Notes
 
@@ -110,6 +125,12 @@ context:
 - 2026-12-20 -- Unattended: risk `high`. The story verifies cryptographic signatures and signer identity, which the high-risk rule covers (`flow.json` does not list 4.10, so the rule's question at CHECKPOINT 1 took the recommended answer). Build stops after the plan; next: `bmad-testarch-atdd` with this spec. Spec about 2,800 tokens, inside the 4,000 target. Advisor (initial): on track; the architecture diff and the two DW entries were checked (`jj diff`).
 - 2026-12-20 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue", limited by the high-risk rule to stop after the plan). Status `ready-for-dev`.
 - 2026-12-20 -- Linear: drift gate `plan --check` reports only `no-baseline` for stories 4.12 and 4.13. INF-113 moved to In Progress (confirmed). Creating task T1 failed with the free issue limit (HTTP 400, request `a6cb7d32b9ca71db`), so T1-T8 are `pending` in the manifest for Reconcile.
+
+- 2026-12-20 -- ATDD (`bmad-testarch-atdd`, `anthropic/claude-fable-5-2`, change `qklqyztt` `test(story-4.10): add acceptance tests`). Unattended: mode Create; AI generation in one sequential writer (no recording, no subagent); real failing tests without `#[ignore]` or `test.skip` (team override). The planned `tests/signatures.rs` is eight files by behaviour group (`signature_*.rs`, each under 300 lines), and the chart tests are in a new `chart-signatures.test.mjs`; the AC-to-test table has the real paths.
+- 2026-12-20 -- ATDD, Unattended: the tests define the names that the plan left open: `ARMOURY_SIGNATURES_TRUSTED_SIGNERS` (the Helm list as JSON, key `publicKey`), `ARMOURY_SIGNATURES_TRUSTED_ROOT` (the root document), the ledger payload fields `state`, `signer`, `policy_version` and `version`, `changed_by` as the user name, 400 `invalid_request` for a bad signer, a check job with `max_attempts` 5, and the web modules `settings/policy/+page.svelte` and `policy.ts` (`policyKey`, `savePolicy`). The checklist "Notes for Build" lists them; Build changes a name in the test with a line here.
+- 2026-12-20 -- ATDD, Unattended: key signatures come from the real `cosign sign`, which pushes to the registry stub (new `registry_push.rs`), in the bundle form and the `.sig` form. The keyless case is a committed copy of `ghcr.io/stefanprodan/podinfo:7.0.0` (index, bundle manifest, Sigstore bundle; 13 kB). A probe verified it offline with `trusted_root.json` of `sigstore/root-signing` at commit `c9bda74a` (SHA-256 `6494e21e...0b66`): T3 must pin a root that verifies this fixture.
+- 2026-12-20 -- ATDD red results: 16 of 16 database tests fail (`/api/v1/signature-policy` 404; no `signature` in the detail); `vitest` 16 of 621 fail (the two new files); `check:test-tasks` 3 new chart tests fail (and DW-136, not from this change). 53 database tests that use the changed registry stub pass; `check:test-rust` 448 pass; `check:rust`, `check:lob`, `check:pins`, `check:secrets`, Prettier, ESLint and `svelte-check` are clean. Dev deployment (`/readyz` 200): `GET /api/v1/signature-policy` 404, the artifact detail has no `signature`. `mise run e2e` did not run: no changed flow exists yet.
+- 2026-12-20 -- ATDD, Linear: no write. INF-113 stays In Progress and no agreed ATDD issue exists; T1-T8 stay `pending` for Reconcile. Next: `bmad-build` with this spec path.
 
 ## Review Triage Log
 

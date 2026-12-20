@@ -1,6 +1,7 @@
 //! A real, minimal OCI image for the registry stub: one uncompressed tar layer with an Alpine
 //! `os-release` and an apk database of one package, so Syft finds exactly that package; the OCI
-//! artifacts beyond images (Story 2.8); and the stub's answers to manifest and blob requests.
+//! artifacts beyond images (Story 2.8); and the stub's answers to manifest and blob requests,
+//! pushed ones included (Story 4.10).
 
 use std::collections::BTreeMap;
 
@@ -17,6 +18,8 @@ const IMAGE_CONFIG: &str = "application/vnd.oci.image.config.v1+json";
 pub const HELM_CONFIG: &str = "application/vnd.cncf.helm.config.v1+json";
 pub const SIGNATURE_LAYER: &str = "application/vnd.dev.cosign.simplesigning.v1+json";
 pub const MODEL_CONFIG: &str = "application/vnd.docker.ai.model.config.v0.1+json";
+/// The artifact type of a Sigstore bundle that cosign 3 attaches as a referrer (Story 4.10).
+pub const BUNDLE_TYPE: &str = "application/vnd.dev.sigstore.bundle.v0.3+json";
 /// The model's name and version in its GGUF header, as Syft reports its package.
 pub const MODEL: (&str, &str) = ("tinymodel", "1.0");
 
@@ -127,6 +130,19 @@ impl Image {
         )
     }
 
+    /// A manifest with exactly these bytes, as a real registry served it, and its blobs.
+    pub fn raw(manifest: &[u8], content_type: &'static str, blobs: &[&[u8]]) -> Self {
+        Self {
+            digest: sha256(manifest),
+            manifest: manifest.to_vec(),
+            content_type,
+            blobs: blobs
+                .iter()
+                .map(|blob| (sha256(blob), blob.to_vec()))
+                .collect(),
+        }
+    }
+
     /// An OCI image manifest of `config` and `layers`, each (media type, bytes).
     fn manifest(config: (&str, Vec<u8>), layers: &[(&str, Vec<u8>)]) -> Self {
         let descriptor = |media_type: &str, bytes: &[u8]| json!({ "mediaType": media_type, "digest": sha256(bytes), "size": bytes.len() });
@@ -164,7 +180,7 @@ impl Image {
 /// digest.
 #[derive(Default)]
 pub struct Served {
-    manifests: BTreeMap<String, (Vec<u8>, &'static str)>,
+    manifests: BTreeMap<String, (Vec<u8>, String)>,
     blobs: BTreeMap<String, Vec<u8>>,
 }
 
@@ -172,9 +188,24 @@ impl Served {
     pub fn add(&mut self, image: &Image) {
         self.manifests.insert(
             image.digest.clone(),
-            (image.manifest.clone(), image.content_type),
+            (image.manifest.clone(), image.content_type.to_owned()),
         );
         self.blobs.extend(image.blobs.clone());
+    }
+
+    /// A manifest that a client pushed (`registry_push`); gives its digest.
+    pub(super) fn pushed_manifest(&mut self, manifest: Vec<u8>, content_type: &str) -> String {
+        let digest = sha256(&manifest);
+        self.manifests
+            .insert(digest.clone(), (manifest, content_type.to_owned()));
+        digest
+    }
+
+    /// A blob that a client pushed; gives its digest.
+    pub(super) fn pushed_blob(&mut self, blob: Vec<u8>) -> String {
+        let digest = sha256(&blob);
+        self.blobs.insert(digest.clone(), blob);
+        digest
     }
 
     /// The answer to a blob or manifest request (`rest` is the path after `/v2/`), with the
@@ -212,7 +243,7 @@ impl Served {
                     status: "200 OK",
                     headers: vec![
                         ("Docker-Content-Digest", digest.clone()),
-                        ("Content-Type", (*content_type).to_owned()),
+                        ("Content-Type", content_type.clone()),
                     ],
                     body: manifest.clone(),
                 },

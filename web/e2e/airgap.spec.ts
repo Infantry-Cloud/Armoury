@@ -25,8 +25,16 @@ import {
 } from './cluster';
 import { signInAdmin, signOut } from './session';
 
-// Targets that the egress policy must block, as `host:port`.
-const BLOCKED = ['1.1.1.1:80', '1.1.1.1:53', 'kubernetes.default.svc.cluster.local:443'];
+// Targets that the egress policy must block, as `host:port`. The Sigstore hosts are the public
+// Fulcio, Rekor and TUF repository, which a signature check must never call (Story 4.10, AC 4).
+const BLOCKED = [
+	'1.1.1.1:80',
+	'1.1.1.1:53',
+	'kubernetes.default.svc.cluster.local:443',
+	'fulcio.sigstore.dev:443',
+	'rekor.sigstore.dev:443',
+	'tuf-repo-cdn.sigstore.dev:443'
+];
 const CONNECT_SECONDS = 5;
 
 interface NetworkPolicy {

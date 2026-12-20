@@ -1,6 +1,7 @@
 //! A local stub of a container registry (distribution API) and the Docker Hub listing API: Basic
 //! or Bearer challenges, `_catalog` with `n`, `last` and `Link`, `tags/list` and manifest `HEAD`;
-//! `registry_image` serves the manifests and blobs of real images for Syft.
+//! `registry_image` serves the manifests and blobs of real images for Syft, `registry_push` takes
+//! the pushes of the real cosign.
 //!
 //! It is a test double, not an oracle: the assertions stay in the test files.
 
@@ -15,7 +16,7 @@ use std::{
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::json;
 
-use super::registry_image;
+use super::{registry_image, registry_push};
 
 /// How the registry fails once its page budget is spent.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +55,7 @@ struct State {
     tags_delay: Duration,
     /// Real images; a tag of another digest answers `{}`.
     images: registry_image::Served,
+    uploads: registry_push::Uploads,
     requests: Vec<String>,
 }
 
@@ -89,6 +91,7 @@ impl RegistryStub {
             fail_after: None,
             tags_delay: Duration::ZERO,
             images: registry_image::Served::default(),
+            uploads: registry_push::Uploads::default(),
             requests: Vec::new(),
         }));
         let shared = Arc::clone(&state);
@@ -191,6 +194,17 @@ impl RegistryStub {
     pub fn requests(&self) -> Vec<String> {
         lock(&self.state).requests.clone()
     }
+
+    /// The tags of `repository` as (tag, digest), pushed ones included.
+    pub fn tags_of(&self, repository: &str) -> Vec<(String, String)> {
+        let state = lock(&self.state);
+        state.tags.get(repository).cloned().unwrap_or_default()
+    }
+
+    /// The address as an image reference names it: `127.0.0.1:<port>`.
+    pub fn authority(&self) -> String {
+        self.addr.to_string()
+    }
 }
 
 fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
@@ -223,6 +237,7 @@ fn answer(stream: TcpStream, addr: SocketAddr, state: &Mutex<State>) -> std::io:
     let method = parts.next().unwrap_or_default().to_owned();
     let target = parts.next().unwrap_or_default().to_owned();
     let (mut length, mut authorization) = (0_usize, String::new());
+    let (mut content_type, mut chunked) = (String::new(), false);
     loop {
         let mut header = String::new();
         if reader.read_line(&mut header)? == 0 || header.trim().is_empty() {
@@ -232,17 +247,24 @@ fn answer(stream: TcpStream, addr: SocketAddr, state: &Mutex<State>) -> std::io:
         match name.trim().to_ascii_lowercase().as_str() {
             "content-length" => length = value.trim().parse().unwrap_or(0),
             "authorization" => value.trim().clone_into(&mut authorization),
+            "content-type" => value.trim().clone_into(&mut content_type),
+            "transfer-encoding" => chunked = value.trim().eq_ignore_ascii_case("chunked"),
             _ => {}
         }
     }
     let mut body = Vec::new();
-    reader.by_ref().take(length as u64).read_to_end(&mut body)?;
+    if chunked {
+        body = registry_push::chunked(&mut reader)?;
+    } else {
+        reader.by_ref().take(length as u64).read_to_end(&mut body)?;
+    }
+    let written = Written { content_type, body };
 
     if target.contains("/tags/list") {
         let delay = lock(state).tags_delay;
         std::thread::sleep(delay);
     }
-    let Some(reply) = route(&method, &target, &authorization, addr, state) else {
+    let Some(reply) = route(&method, &target, &authorization, written, addr, state) else {
         // Unreachable: close without an answer.
         return Ok(());
     };
@@ -268,10 +290,17 @@ fn answer(stream: TcpStream, addr: SocketAddr, state: &Mutex<State>) -> std::io:
     Ok(())
 }
 
+/// What a request carries besides its line and its credentials.
+struct Written {
+    content_type: String,
+    body: Vec<u8>,
+}
+
 fn route(
     method: &str,
     target: &str,
     authorization: &str,
+    written: Written,
     addr: SocketAddr,
     state: &Mutex<State>,
 ) -> Option<Reply> {
@@ -358,6 +387,22 @@ fn route(
         return Some(answer);
     }
     let rest = path.trim_start_matches("/v2/");
+    if !matches!(method, "GET" | "HEAD") {
+        let push = registry_push::Push {
+            method,
+            rest,
+            digest: param("digest"),
+            content_type: &written.content_type,
+            body: written.body,
+        };
+        let State {
+            uploads,
+            images,
+            tags,
+            ..
+        } = &mut *state;
+        return Some(registry_push::answer(push, uploads, images, tags));
+    }
     if let Some(repository) = rest.strip_suffix("/tags/list") {
         let Some(tags) = state.tags.get(repository) else {
             // GHCR answers 401, not 404, for a name the caller cannot see.
