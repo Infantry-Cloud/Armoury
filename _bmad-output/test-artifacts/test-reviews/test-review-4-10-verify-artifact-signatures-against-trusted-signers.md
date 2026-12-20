@@ -2,7 +2,7 @@
 workflowType: 'testarch-test-review'
 stepsCompleted: ['step-01-load-context', 'step-02-discover-tests', 'step-03-quality-evaluation', 'step-03f-aggregate-scores', 'step-04-generate-report']
 lastStep: 'step-04-generate-report'
-lastSaved: '2026-12-20'
+lastSaved: '2026-12-20'  # second pass (re-review) added on the same date
 inputDocuments:
   - _bmad-output/implementation-artifacts/spec-4-10-verify-artifact-signatures-against-trusted-signers.md
   - .agents/skills/bmad-testarch-test-review/steps-c/criteria-registry.md
@@ -10,6 +10,113 @@ inputDocuments:
 ---
 
 # Test Quality Review: Story 4.10 (Verify artifact signatures against trusted signers)
+
+## Re-review (2026-12-20): changes-requested
+
+**Reviewed tip**: `onrzsomr` (`6a061db78279`, `test(story-4.10): address the test review findings`); the fix range is `6f1691e8261e`..`6a061db78279`. **Review change**: `pwysoyyy` (`docs(story-4.10): record the second TEA test review`).
+**Date**: 2026-12-20 (unattended run, BMAD loop stage `test-review`, fresh session).
+**Execution Mode**: subagent. Four read-only reviewers on `anthropic/claude-fable-5-2` (determinism and isolation; maintainability and performance; an AC auditor for the Rust fixes; an AC auditor for the table and the web fix); all four completed. This session ran every test and every mutation itself.
+**Context basis**: `pr_diff` (the story spec, its `## AC-to-test` table, the first-pass findings TR1 to TR8 and the product code that the fixes test).
+
+**Score**: 79/100 (C) by the registry (raw 83, capped at 79 by one HIGH row). **Recommendation (registry)**: Request Changes (1 HIGH).
+**Team verdict**: `test_review: 'changes-requested'`. One medium finding is open: TR9, the rest of TR1.
+
+TR2, TR3, TR4 and TR6 are fixed, and each mutation that survived the first pass now fails a test. The H1 hard wait is fixed. TR1 is fixed for the mutations that the first pass named (WM4, WM10). One mutation of the same kind still keeps every test green: a remove that always drops the first signer (WM11). The first pass prescribed one assertion, and Build added exactly that assertion. That assertion cannot tell "the clicked signer" from "the first signer", because the test clicks the first signer. So the gap is in the first-pass fix text, not in the Build work.
+
+### Runs of this pass
+
+| Run | Where | Result |
+| The 21 database tests that match `signature_` (the 20 story tests and `ledger_checkpoint_tamper::a_trusted_fingerprint_without_its_signature_is_refused`) | real tree, own test database Pod `armoury-test-db-tr410b-61207` | 21 of 21 passed (539 s; each test 142 to 306 s) |
+| 19 unit tests (`inventory::signatures`, `inventory::registry::referrers`) and `signature_settings` (standalone) | real tree | 20 of 20 passed |
+| Web: `policy.test.ts`, `software-signature.test.ts`, `software-detail.test.ts`, `surfaces.test.ts` | real tree | 91 of 91 passed |
+| Chart: `chart-signatures.test.mjs` | real tree | 4 of 4 passed |
+| e2e: `web/e2e/policy.spec.ts` | `mise run dev`, `localhost:8080` | 2 of 2 passed |
+| 10 product mutations | a copy of the repository (`/tmp/tr410b/m`, removed); the web build of the copy on port 8099 with the dev API behind it | 9 fail a test, 1 green (WM11) |
+
+The baseline ran before the first mutation build. The copy used the repository's `target` folder, so after the last mutation run this session built `armoury` again from the real tree and ran the `cosign` unit tests and `signature_settings` there (4 of 4 passed). Not run: the full `mise run check` and `mise run check:test-db` (Build ran `check` on this tip; DW-169 holds the Pod deadline), `mise run check:codeql`, the full `mise run e2e` and the air-gap e2e (close stage and `ci:e2e`). B2 (TR5, optional and not changed) was not run again.
+
+### Mutation runs of this pass
+
+| ID | Product change | Result |
+| B1 | `cosign.rs:42`: `--allow-http-registry` on every call | fails `cosign::tests::only_an_http_registry_allows_plain_http` |
+| N1 | `registry/mod.rs:91`: `http: true` in `pull_access` | fails `cosign::tests::only_an_http_registry_allows_plain_http` |
+| W3 | `job.rs:93`: a check that cannot start returns `Ok` and records nothing | fails `signature_unstarted::a_check_without_a_cosign_version_is_failed_and_retried` (`pending`, not `failed` under version 1) |
+| B5 | `software/signature.rs:49-54`: the `no_policy` rule before the `not_checked` rule | fails `signature_policy::a_default_install_has_no_policy_and_checks_nothing` at `:80` (`no_policy`, expected `not_checked`) |
+| B6 | `record.rs:59-60`: the ledger payload has no `checked_at` and no `reason` | fails `signature_checks::discovery_checks_with_cosign_and_ledgers_the_result` ("not a time") and `signature_failures::a_registry_failure_is_failed_with_its_reason_and_retried` at `:80` (a null reason) |
+| B7 | `policy.rs:155-157`: the policy entry has no `source` and no `changed_by` | fails `signature_policy::a_policy_change_is_a_ledgered_version_and_needs_admin` at `:153` and `signature_helm::a_helm_policy_is_read_only` at `:155` |
+| B8 | `policy.rs:128`: a `PUT` with a version above the current one is accepted | fails `signature_policy::a_policy_change_is_a_ledgered_version_and_needs_admin` at `:166` (200, expected 409) |
+| WM4 | `+page.svelte:60`: a remove drops the last signer, not the clicked one | fails `policy.spec.ts:104` (the key stays in the body) |
+| WM10 | `+page.svelte:60`: a remove sends an empty list | fails `policy.spec.ts:104` |
+| WM11 | `+page.svelte:60`: a remove always drops the first signer (`withoutSigner(shown.signers, 0)`) | **green**: vitest 53 of 53 (`policy.test.ts`, `surfaces.test.ts`), `policy.spec.ts` 2 of 2 on a build of the mutated page → TR9 |
+
+B1, W3, B5, B6 and B7 ran in one build; each has target tests of its own, and each failure message names its assertion. B8 and N1 ran in a second build.
+
+### First-pass findings
+
+| Finding | Result | Evidence |
+| TR1 (medium) | partly fixed | WM4 and WM10 fail `policy.spec.ts:104`. WM11 is green → TR9 |
+| TR2 (medium) | fixed | B1 and N1 fail the new unit test; the access comes from `Registry::pull_access` and a saved URL |
+| TR3 (medium) | fixed | W3 fails the new database test; the test also asserts `unknown` in the row and the ledger, no `verify` call, a retry with 5 attempts and a control that verifies |
+| TR4 (low) | fixed | B5 fails |
+| TR5 (low, optional) | not changed | B2 was green in the first pass; the residual is DW-190 |
+| TR6 (low) | fixed | B6, B7 and B8 fail |
+| TR7 (low) | H1 fixed (a poll of 250 × 20 ms for the refused connection, `guard.rs:263-271`); H4 not changed | the H4 registry row still fires |
+| TR8 (low, optional) | L1 fixed; M3, M4, M2 and L6 not changed | see the registry rows below |
+
+No assertion became weaker and no test was lost in the moves. `a_helm_policy_is_read_only` is in `signature_helm.rs:108` with its old body and a stronger ledger block. The River helpers in `blackbox/signatures/jobs.rs` have their old text. `tests/database.rs:94-104` declares the 11 database files and `tests/standalone.rs:20` declares `signature_settings`.
+
+### AC audit of this pass
+
+Each test that rows 2 to 7 of the `## AC-to-test` table name exists under its name in its file, and each one exercises its AC (one reviewer read each of them; this session ran them). The `Level` column is right. No statement of the table is false. Four statements are imprecise (low, TR10): in row 3 the `::` short form of the two `signature_checks.rs` tests follows a `signatures/cosign.rs` path; the TR6 item of row 2 and the run folder sweep of row 3 name no test; the "Acceptance tests" list in the Tasks section still has `a_helm_policy_is_read_only` under `signature_policy.rs`.
+
+### Findings of this pass
+
+#### TR9 (medium; AC 2 "an admin adds or removes trusted signers", D3 "each add or remove saves at once"; the rest of TR1)
+
+No test removes a signer that is not the first one of its list. `policy.spec.ts:101` clicks the Remove of the key, which is index 0 of two signers, and `:112` clicks the only signer. `policy.test.ts:139-140` asserts `withoutSigner` alone, and `:97-100` counts the two Remove buttons. Proven: with `removeAt` always at index 0 (WM11), vitest and `policy.spec.ts` stay green on a build of the mutated page. With WM11 an admin removes the second signer, and Armoury removes the first one and keeps the clicked one trusted. This is the same harm as WM4, which the first pass rated medium.
+**Fix**: in the second test of `web/e2e/policy.spec.ts`, give `refuseNext.signers` two keyless signers (`OTHER` and one more subject). After the refusal, click the Remove of the last signer by its label, and assert `saves[3]` as `{ version: 3, signers: [the first signer] }`. Then remove the last signer and assert the empty words and `saves[4]` as `{ version: 4, signers: [] }`. A `keyless(subject)` helper for the literal also clears the new M2 row.
+
+#### TR10 (low, optional; this pass)
+
+- A false failure is possible in `signature_trusted_root.rs:43`. The test stops the server as soon as the detail reads `untrusted`. The check writes its result (`job.rs:103`) before River marks the job as completed. A stop between the two leaves the job `running`, the `POST .../checks` at `:45` is then a duplicate that is not retried (`signatures/mod.rs:183-189`), and `:49` waits 120 s for nothing. The test passed in each run of this story. **Fix**: `jobs_finalised(&mut sql, &artifact)` before `:43`.
+- `signature_unstarted.rs:88`: the comment says that each field is new, but `assert_checked(..., restarted)` allows 60 s before `restarted`, so the old check time also passes. `signature_checks.rs:207` and `:220` already catch a check time that is not replaced. **Fix**: keep the first `checked_at` and assert that the new one is later.
+- `cosign.rs:246-249`: the HTTPS case has no port and the HTTP case has one, so `http` from "the URL has a port" passes. **Fix**: add `https://registry.example:5000` (no flag) and `http://registry.example` (the flag) to the loop.
+- `signature_failures.rs:243-257`: the second `POST .../checks` can arrive while the failed job is still `running`. Then the job's own retry after 60 s makes the test pass, inside the 120 s wait. The test cannot fail falsely from this; it runs longer. **Fix**: wait for `retryable` first, as `:75` does.
+- `signature_helm.rs:81-83` and `:180-182` read "a start with the same list writes nothing" at once after the restart, while the Helm sync runs in the background. The end assertions (`:87-98`, `:190-204`) catch a wrong version only when it is written before the next stop. Not changed by this stage; the first pass read it (Code Review F17).
+- Only one of the four causes of a check that cannot start runs (no cosign version). The other three (credentials that do not open, a registry session that does not open, a guard that does not start) reach `failed` through the same arm (`job.rs:91-94`), which W3 now pins.
+- The four imprecise statements of the `## AC-to-test` table and the Tasks list (see "AC audit of this pass").
+
+### Registry rows of this pass
+
+| Row | Severity | Where | Note |
+| H4 | HIGH | `web/e2e/policy.spec.ts:27-33` | not changed: `stored`, `saves` and `refuseNext` at file level; the second test needs the first; `mode: 'serial'` fixes the order (triaged low, TR7) |
+| M3 | MEDIUM × 3 | `signature_checks.rs:139`, `signature_policy.rs:92`, `signature_helm.rs:26` | not changed. `a_helm_policy_is_read_only` (`signature_helm.rs:108`) is the body that the first pass did not fire on; one reviewer would fire it. This pass keeps the first-pass reading |
+| M4 | MEDIUM × 2 | `policy.test.ts:62`, `chart-signatures.test.mjs:19` | not changed |
+| M2 | MEDIUM × 2 | `policy.test.ts:31`, `policy.spec.ts:88` | the second one is new: the TR1 fix wrote the keyless signer a third time (`:88`, `:98`, `:106`) |
+| L6 | LOW × 3 | `signatures/tests.rs:39`, `signature_policy_refusals.rs:71`, `signature_policy.rs:93` | not changed |
+
+Fixed: H1 (`guard.rs`) and L1 (`policy.spec.ts`). Not fired: C1 to C7, H2, H3, H5, H10, M1, M5, M6, M7, L3, L5, L7; M9, L9 and M10 do not exist for this run (the packages are not installed). M2 did not fire on `cosign.rs:136-139` (the test module's own `signers()` helper is not a repository factory; the keyless literal is there twice). Convention baseline: the same 8 sampled files as in the first pass, measured again (`priorityMarkers` 0 of 8, `testIds` 0 of 8, `networkFirst` 0 of 8, `playwrightUtils` 0 of 8, `dataFactories` 0 of 8; `bddNaming` 8 of 8, `fixtures` 7 of 8, `assertionStyle` 8 of 8).
+
+```text
+Starting Score:          100
+Critical Violations:     -0 × 10 = -0
+High Violations:         -1 × 5 = -5
+Medium Violations:       -7 × 2 = -14
+Low Violations:          -3 × 1 = -3
+Bonus Points:            +5 (Excellent BDD)
+Raw Deduction Score:     83/100
+Score Cap:               79/100 (HIGH)
+Effective Score:         79/100
+Grade:                   C
+```
+
+The team verdict follows story-lifecycle.md. The HIGH row is triaged low, as in the first pass. The open medium finding TR9 gives `changes-requested`.
+
+### Dev deployment of this pass
+
+`mise run dev` (started by this session): `/readyz` 200. The Pod's `job.rs`, `cosign.rs`, `guard.rs`, `record.rs`, `policy.rs` and `software/signature.rs` have the workstation's SHA-256, and `cargo run` started the built binary without a rebuild. This stage changed tests only. `GET /api/v1/signature-policy` gave version 12 with no signer. `PUT` with the podinfo 7.0.0 keyless identity gave version 13 by `admin`. A second `PUT` with version 12 answered 409 `policy_changed`, and a `PUT` with version 99 (a version ahead, the TR6 case) answered 409 `policy_changed`. After the checks, of the 474 artifacts 1 read `verified` (podinfo 7.0.0, cosign `v3.1.6`, policy version 13), 52 `untrusted`, 48 `not_signed`, 373 `not_checked`, 0 `failed` and 0 `pending`: the same counts as in the first pass. The policy was set back to no signer (version 14): 101 `no_policy` (76 images, 25 OCI artifacts) and 373 `not_checked` (327 packages, 46 signature manifests), which is the TR4 rule on real data. `GET /api/v1/evidence/verification` answered `intact` (5842 entries). `web/e2e/policy.spec.ts` passed against the deployment (2 of 2).
+
+The sections below are the first pass (reviewed tip `zkvslpqw`), kept as the record.
 
 **Reviewed tip**: `zkvslpqw` (`5ba68ba6c45e`, `fix(story-4.10): address code review findings`); the story range is `1428f0c8`..`5ba68ba6`.
 **Review change**: `oywotlty` (`docs(story-4.10): record the TEA test review`).
