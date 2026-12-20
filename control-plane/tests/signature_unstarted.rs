@@ -5,6 +5,7 @@
 use crate::blackbox::{
     TestResult,
     bundle::Workspace,
+    posture::timestamp,
     registry_image::Image,
     registry_stub::Auth,
     signatures::{
@@ -57,6 +58,7 @@ async fn a_check_without_a_cosign_version_is_failed_and_retried(superuser: PgPoo
     assert!(reason.contains("did not report its version"), "{seen}");
     assert_eq!(seen["cosign_version"], "unknown", "{seen}");
     assert!(seen["signer"].is_null(), "{seen}");
+    let failed_at = timestamp(&seen["checked_at"])?;
     assert_eq!(
         cosign.verifications()?.len(),
         0,
@@ -83,9 +85,10 @@ async fn a_check_without_a_cosign_version_is_failed_and_retried(superuser: PgPoo
     let seen = fleet
         .server
         .checked_under(&fleet.auditor, &artifact, "verified", 1)?;
-    // The new row replaces each field of the failed one: the real version, no reason.
+    // The new row replaces each field of the failed one: the real version, no reason, a later time.
     let fingerprint = signer.fingerprint()?;
     assert_checked(&seen, "verified", Some(&fingerprint), 1, restarted)?;
     assert!(seen["reason"].is_null(), "{seen}");
+    assert!(timestamp(&seen["checked_at"])? > failed_at, "{seen}");
     Ok(())
 }

@@ -242,11 +242,18 @@ mod tests {
     #[test]
     fn only_an_http_registry_allows_plain_http() {
         // With the flag, cosign falls back from HTTPS to HTTP and can send the credentials in clear.
+        let allowed = ["--allow-http-registry".to_owned()];
+        let urls: [(&str, &[String]); 4] = [
+            ("https://registry.example", &[]),
+            ("https://registry.example:5000", &[]),
+            ("http://registry.example", &allowed),
+            ("http://registry.example:5000", &allowed),
+        ];
         for signer in &signers() {
-            let https = arguments_with("https://registry.example", signer, "allow-http");
-            assert_eq!(https, Vec::<String>::new());
-            let http = arguments_with("http://registry.example:5000", signer, "allow-http");
-            assert_eq!(http, ["--allow-http-registry"]);
+            for (url, flags) in urls {
+                let arguments = arguments_with(url, signer, "allow-http");
+                assert_eq!(arguments, flags, "{url} {}", signer.label());
+            }
         }
     }
 }

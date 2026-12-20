@@ -177,17 +177,34 @@ async fn an_answer_that_is_no_verification_is_never_verified(superuser: PgPool) 
     Ok(())
 }
 
-/// Waits until no check job of the artifact is open: Check again skips a check that still runs.
-async fn checks_ended(sql: &mut PgConnection, artifact: &str) -> TestResult {
+/// Waits until the artifact's check jobs satisfy `done`; `what` names the awaited state.
+async fn check_jobs_become(
+    sql: &mut PgConnection,
+    artifact: &str,
+    done: fn(&[(String, i16, i16)]) -> bool,
+    what: &str,
+) -> TestResult {
     let mut jobs = Vec::new();
     for _ in 0..240 {
         jobs = check_jobs(sql, artifact).await?;
-        if jobs.iter().all(|(state, _, _)| state == "completed") {
+        if done(&jobs) {
             return Ok(());
         }
         tokio::time::sleep(Duration::from_millis(250)).await;
     }
-    Err(format!("check jobs of {artifact} are still open: {jobs:?}").into())
+    Err(format!("check jobs of {artifact}: no {what}: {jobs:?}").into())
+}
+
+/// Waits until no check job of the artifact is open: Check again skips a check that still runs.
+async fn checks_ended(sql: &mut PgConnection, artifact: &str) -> TestResult {
+    let ended = |jobs: &[(String, i16, i16)]| jobs.iter().all(|(state, _, _)| state == "completed");
+    check_jobs_become(sql, artifact, ended, "end").await
+}
+
+/// Waits until a check job of the artifact waits for its retry.
+async fn check_retryable(sql: &mut PgConnection, artifact: &str) -> TestResult {
+    let waits = |jobs: &[(String, i16, i16)]| jobs.iter().any(|(state, _, _)| state == "retryable");
+    check_jobs_become(sql, artifact, waits, "retry").await
 }
 
 /// Which read paths of the registry stub answer 500.
@@ -247,6 +264,8 @@ async fn a_signature_read_that_the_registry_fails_is_failed_never_not_signed(
             .ok_or("a failed check has a reason")?;
         assert!(reason.contains(words), "{seen}");
         assert!(!reason.contains(fleet.password.as_str()), "{seen}");
+        // Check again skips a check that still runs, so the failed one must wait for its retry.
+        check_retryable(&mut sql, &artifact).await?;
 
         // The registry answers again: the same check verifies the signature.
         fleet.registry.recover();

@@ -13,6 +13,7 @@ const FINGERPRINT = `sha256:${'5e'.repeat(32)}`;
 const ISSUER = 'https://token.actions.githubusercontent.com';
 const SUBJECT = 'https://github.com/acme/app/.github/workflows/release.yml@refs/tags/v1';
 const OTHER = 'https://github.com/acme/other/.github/workflows/release.yml@refs/tags/v2';
+const THIRD = 'https://github.com/acme/third/.github/workflows/release.yml@refs/tags/v3';
 const CHANGED = 'Another admin changed the signature policy. Read it again, then save.';
 
 type Signer = {
@@ -31,6 +32,9 @@ let stored: Policy;
 let saves: { version: number; signers: Signer[] }[];
 /** The next `PUT` answers 409 and another admin's policy becomes the stored one. */
 let refuseNext: Policy | undefined;
+
+const keyless = (subject: string): Signer => ({ kind: 'keyless', issuer: ISSUER, subject });
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 test.beforeAll(async ({ browser, baseURL, request }) => {
 	session = await signInAdmin(browser, baseURL, request);
@@ -83,10 +87,7 @@ test('each add is saved at once with the version that it replaces', async () => 
 	await expect(page.getByText(/Version 2\b/)).toBeVisible();
 	expect(saves[1]).toEqual({
 		version: 1,
-		signers: [
-			{ kind: 'key', public_key: PEM },
-			{ kind: 'keyless', issuer: ISSUER, subject: SUBJECT }
-		]
+		signers: [{ kind: 'key', public_key: PEM }, keyless(SUBJECT)]
 	});
 });
 
@@ -95,21 +96,24 @@ test('a refused save shows its reason and reads the policy again', async () => {
 	refuseNext = {
 		version: 3,
 		source: 'settings',
-		signers: [{ kind: 'keyless', issuer: ISSUER, subject: OTHER }],
+		signers: [keyless(OTHER), keyless(THIRD)],
 		changed_by: 'grace'
 	};
 	await page.getByRole('button', { name: `Remove ${FINGERPRINT}` }).click();
 	await expect(page.getByRole('alert')).toHaveText(CHANGED);
 	// The clicked signer, and only it, leaves the list that this save replaces.
-	expect(saves[2]).toEqual({
-		version: 2,
-		signers: [{ kind: 'keyless', issuer: ISSUER, subject: SUBJECT }]
-	});
-	await expect(signers()).toHaveText([new RegExp(OTHER.replaceAll('.', '\\.'))]);
+	expect(saves[2]).toEqual({ version: 2, signers: [keyless(SUBJECT)] });
+	await expect(signers()).toHaveText([new RegExp(escaped(OTHER)), new RegExp(escaped(THIRD))]);
 	await expect(page.getByText(/Version 3\b/)).toBeVisible();
 
-	// The next save replaces the version that was read again.
-	await page.getByRole('button', { name: /^Remove / }).click();
+	// The next save replaces the version that was read again; the last signer, not the first, leaves.
+	await page.getByRole('button', { name: `Remove ${THIRD} (${ISSUER})`, exact: true }).click();
+	await expect(signers()).toHaveText([new RegExp(escaped(OTHER))]);
+	await expect(page.getByText(/Version 4\b/)).toBeVisible();
+	await expect(page.getByRole('alert')).toHaveCount(0);
+	expect(saves[3]).toEqual({ version: 3, signers: [keyless(OTHER)] });
+
+	await page.getByRole('button', { name: `Remove ${OTHER} (${ISSUER})`, exact: true }).click();
 	await expect(empty()).toContainText('No trusted signers.');
-	expect(saves[3]).toEqual({ version: 3, signers: [] });
+	expect(saves[4]).toEqual({ version: 4, signers: [] });
 });

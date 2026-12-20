@@ -11,6 +11,7 @@ use crate::blackbox::{
     signatures::{
         TRUSTED_ROOT, artifact_of, checks_of,
         fleet::Fleet,
+        jobs::jobs_finalised,
         keyless::{self, Podinfo},
         keyless_signer,
     },
@@ -40,6 +41,8 @@ async fn a_replaced_trusted_root_is_the_only_trust_anchor(superuser: PgPool) -> 
     assert!(seen["signer"].is_null(), "{seen}");
 
     // The control: with the built-in root, the same policy and signature verify at Check again.
+    // The job ends first, so the restart leaves no `running` job that Check again would skip.
+    jobs_finalised(&mut sql, &artifact).await?;
     fleet.restart(vec![(TRUSTED_ROOT, None)])?;
     let checks = format!("/api/v1/artifacts/{artifact}/checks");
     let accepted = fleet.server.with_session("POST", &checks, &fleet.analyst)?;
