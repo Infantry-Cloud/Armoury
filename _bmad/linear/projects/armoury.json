@@ -6990,7 +6990,7 @@
         "story:4:4.9"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "e8fc1054-f237-47d2-900d-8d3809bbe08b",
@@ -17007,6 +17007,158 @@
       "milestone_key": "epic:4",
       "notes": [],
       "publication_note": "2026-12-19 (Story 4.9 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6c5f5f60b67e6ef); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.10:t1",
+      "kind": "task",
+      "title": "Task T1: migration and grants for signature policies and results",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-10-verify-artifact-signatures-against-trusted-signers.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:4:4.10",
+      "after": [],
+      "done_when": "Story 4.10 AC 2, 3 delivered under story-lifecycle.md (ATDD, Build review, Code Review, test review, green ci-gate)",
+      "local_status": "pending",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-20 (Story 4.10 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6cb7d32b9ca71db); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.10:t2",
+      "kind": "task",
+      "title": "Task T2: signature policy store, versions and Helm sync",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-10-verify-artifact-signatures-against-trusted-signers.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:4:4.10",
+      "after": [],
+      "done_when": "Story 4.10 AC 2, 3 delivered under story-lifecycle.md (ATDD, Build review, Code Review, test review, green ci-gate)",
+      "local_status": "pending",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-20 (Story 4.10 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6cb7d32b9ca71db); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.10:t3",
+      "kind": "task",
+      "title": "Task T3: cosign verification job, outcome classifier and pinned trusted root",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-10-verify-artifact-signatures-against-trusted-signers.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:4:4.10",
+      "after": [],
+      "done_when": "Story 4.10 AC 3, 4, 6 delivered under story-lifecycle.md (ATDD, Build review, Code Review, test review, green ci-gate)",
+      "local_status": "pending",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-20 (Story 4.10 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6cb7d32b9ca71db); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.10:t4",
+      "kind": "task",
+      "title": "Task T4: signature triggers, detail read rule and wiring",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-10-verify-artifact-signatures-against-trusted-signers.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:4:4.10",
+      "after": [],
+      "done_when": "Story 4.10 AC 3, 7 delivered under story-lifecycle.md (ATDD, Build review, Code Review, test review, green ci-gate)",
+      "local_status": "pending",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-20 (Story 4.10 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6cb7d32b9ca71db); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.10:t5",
+      "kind": "task",
+      "title": "Task T5: OpenAPI signature policy and artifact signature",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-10-verify-artifact-signatures-against-trusted-signers.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:4:4.10",
+      "after": [],
+      "done_when": "Story 4.10 AC 2, 7 delivered under story-lifecycle.md (ATDD, Build review, Code Review, test review, green ci-gate)",
+      "local_status": "pending",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-20 (Story 4.10 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6cb7d32b9ca71db); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.10:t6",
+      "kind": "task",
+      "title": "Task T6: chart values and README for trusted signers and root",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-10-verify-artifact-signatures-against-trusted-signers.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:4:4.10",
+      "after": [],
+      "done_when": "Story 4.10 AC 2, 4 delivered under story-lifecycle.md (ATDD, Build review, Code Review, test review, green ci-gate)",
+      "local_status": "pending",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-20 (Story 4.10 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6cb7d32b9ca71db); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.10:t7",
+      "kind": "task",
+      "title": "Task T7: Settings Policy panel and Software Signed row",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-10-verify-artifact-signatures-against-trusted-signers.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:4:4.10",
+      "after": [],
+      "done_when": "Story 4.10 AC 2, 5 delivered under story-lifecycle.md (ATDD, Build review, Code Review, test review, green ci-gate)",
+      "local_status": "pending",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-20 (Story 4.10 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6cb7d32b9ca71db); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.10:t8",
+      "kind": "task",
+      "title": "Task T8: signature tests and air-gap proof",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-10-verify-artifact-signatures-against-trusted-signers.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:4:4.10",
+      "after": [],
+      "done_when": "Story 4.10 AC 3, 4, 6 delivered under story-lifecycle.md (ATDD, Build review, Code Review, test review, green ci-gate)",
+      "local_status": "pending",
+      "publication": "pending",
+      "remote": null,
+      "milestone_key": "epic:4",
+      "notes": [],
+      "publication_note": "2026-12-20 (Story 4.10 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6cb7d32b9ca71db); pending for Reconcile."
     }
   ],
   "workspace": {

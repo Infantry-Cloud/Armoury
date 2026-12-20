@@ -1789,3 +1789,19 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.9 close (2026-12-20)
 - Severity: low
 - Detail: In the `e2e` job, `okteto test` prints "Executing test container 'e2e'" and then, 10 minutes later, "Error executing test container 'e2e'", with no `npm ci` or Playwright output. The air-gap container that follows in the same job passes (3/3). Seen on `develop` in CI run 50254867934 attempt 1 (Story 4.7 close, 2026-12-18), run 50465969405 attempt 1 (Story 4.8 close, 2026-12-19) and run 50561285516 attempt 1 (Story 4.9 close, 2026-12-20, 01:01:54Z to 01:12:05Z). Each time a re-run of the failed jobs passed `e2e`, so `ci-gate` goes red without a product defect. Find why the container does not start its command (image pull, Pod scheduling or the Okteto test timeout), then fix it or add a bounded retry with the reason logged.
+
+## DW-183: The Sigstore trusted root is not refreshed
+
+- Status: open
+- Owner: `control-plane/src/signing/` (a later `signing` story: an online refresh in connected mode, or a bundle component for air-gapped instances)
+- Source: Story 4.10, plan (2026-12-20)
+- Severity: low
+- Detail: The Story 4.10 amendment (O8) builds the public-good `trusted_root.json` into the binary, with the Helm value `control-plane.signatures.trustedRoot` as a replacement. When Sigstore rotates a Fulcio CA, a CT log or a Rekor key, keyless signatures made after the rotation are `failed` or `untrusted` until an upgrade or an admin-supplied root. Settle: a refresh owned by `signing` (TUF in connected mode) and/or an offline-bundle component, with the root's version in the result.
+
+## DW-184: A digest signed after its check stays `not_signed`
+
+- Status: open
+- Owner: `control-plane/src/inventory/signatures/` (the next change to the signature triggers)
+- Source: Story 4.10, plan (2026-12-20)
+- Severity: low
+- Detail: The amendment checks a digest at first discovery, at Check again and at each policy change. CI pipelines often push an image and sign it seconds later; if enumeration sees the digest in between, the result stays `not_signed` until one of those events. Settle: re-check `not_signed` results on re-enumeration at a bounded rate, or when the `.sig` tag or a referrer appears.
