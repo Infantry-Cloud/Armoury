@@ -256,6 +256,7 @@ const ENTRY_WORDS: Record<string, string> = {
 	'sbom.generated': entries.sbomGenerated,
 	'scan.completed': entries.scanCompleted,
 	'scan.reevaluated': entries.scanReevaluated,
+	'scan.osv_evaluated': entries.osvEvaluated,
 	'artifact.check_requested': entries.checkRequested,
 	'artifact.signature_checked': entries.signatureChecked
 };

@@ -33,6 +33,7 @@ pub mod grype_listing;
 pub mod http;
 pub mod idp;
 pub mod onboarding;
+pub mod osv;
 pub mod posture;
 pub mod provider_stub;
 pub mod records_stub;

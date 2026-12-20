@@ -85,6 +85,8 @@ pub struct Row {
     pub place_version: Option<String>,
     /// Every alias of every place, sorted.
     pub aliases: Vec<String>,
+    /// What found the places (`grype_db`, `osv`), sorted.
+    pub sources: Vec<String>,
     pub kev_added: Option<String>,
     pub kev_version: Option<String>,
     pub kev_retrieved_us: Option<i64>,
@@ -182,7 +184,9 @@ fn page() -> String {
          coalesce(a.version, (SELECT min(tag) FROM unnest(a.tags) AS tag)) AS place_version \
          FROM scan.findings f JOIN inventory.artifacts a ON a.id = f.artifact_id \
          WHERE {PLACES_OF} ORDER BY 1, 2 NULLS LAST, a.id LIMIT 1) p \
-         CROSS JOIN LATERAL (SELECT array_agg(DISTINCT alias ORDER BY alias) AS aliases \
+         CROSS JOIN LATERAL (SELECT array_agg(DISTINCT alias ORDER BY alias) AS aliases, \
+         coalesce(array_agg(DISTINCT f.source ORDER BY f.source) \
+         FILTER (WHERE $10::uuid IS NULL OR f.artifact_id = $10), '{{}}') AS sources \
          FROM scan.findings f JOIN inventory.artifacts a ON a.id = f.artifact_id \
          CROSS JOIN LATERAL unnest(f.aliases) AS alias WHERE {PLACES_OF}) x \
          LEFT JOIN LATERAL (SELECT to_char(k.date_added, 'YYYY-MM-DD') AS kev_added, \

@@ -1,17 +1,19 @@
-//! The scan job's rows: the stored SBOM it reads, a `done` scan with its findings and ledger entry in
-//! one transaction (on a re-evaluation also the findings it resolved and their changes), a
+//! The scan job's rows: the stored SBOM it reads, a `done` scan with its findings, its OSV findings and
+//! ledger entry in one transaction (on a re-evaluation also the findings it resolved and their changes), a
 //! `no_database` or `scan_failed` reason, and the scans missing at a start.
 
 use riverqueue::Client;
 use serde_json::json;
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
-use super::{ACTOR, Error, Scan, grype::Finding};
-use crate::evidence;
+use super::{ACTOR, Error, Scan, grype::Finding, osv};
+use crate::{enrichment::OsvMode, evidence};
 
 /// The jobs inserted per batch by the start's backfill.
 const BATCH: usize = 1000;
+/// A Grype scan replaces only its own findings; `scan.completed` counts only these.
+const GRYPE: &str = "grype_db";
 
 /// A `done` SBOM: its object and digest.
 #[derive(sqlx::FromRow)]
@@ -28,6 +30,8 @@ pub struct Done<'a> {
     pub db_version: &'a str,
     pub output_key: &'a str,
     pub findings: &'a [Finding],
+    /// The instance's OSV mode, which the same transaction evaluates the artifact's OSV findings in.
+    pub osv_mode: OsvMode,
 }
 
 pub async fn sbom(pool: &PgPool, id: Uuid) -> Result<Option<Sbom>, Error> {
@@ -41,27 +45,27 @@ pub async fn sbom(pool: &PgPool, id: Uuid) -> Result<Option<Sbom>, Error> {
 
 /// A finding the scan dropped, as `scan.resolved_findings` keeps it.
 #[derive(sqlx::FromRow)]
-struct Dropped {
-    vulnerability_id: String,
-    package_id: String,
+pub(super) struct Dropped {
+    pub vulnerability_id: String,
+    pub package_id: String,
     package_name: String,
     package_version: String,
 }
 
 /// A finding the scan added (else changed).
 #[derive(sqlx::FromRow)]
-struct Written {
-    vulnerability_id: String,
-    package_id: String,
-    added: bool,
+pub(super) struct Written {
+    pub vulnerability_id: String,
+    pub package_id: String,
+    pub added: bool,
 }
 
-fn key(vulnerability_id: &str, package_id: &str) -> serde_json::Value {
+pub(super) fn key(vulnerability_id: &str, package_id: &str) -> serde_json::Value {
     json!({ "vulnerability_id": vulnerability_id, "package_id": package_id })
 }
 
-/// The scan `done`, changed findings written and `scan.completed`, in one transaction; on a
-/// re-evaluation (same SBOM, other DB) also the resolved findings and `scan.reevaluated` (FR8).
+/// The scan `done`, changed findings written, `scan.completed` and the OSV findings evaluated, in one
+/// transaction; on a re-evaluation (same SBOM, other DB) also the resolved findings and `scan.reevaluated` (FR8).
 pub async fn done(pool: &PgPool, scan: &Done<'_>) -> Result<(), Error> {
     let count = i32::try_from(scan.findings.len()).unwrap_or(i32::MAX);
     let findings = serde_json::to_string(scan.findings).map_err(Error::Json)?;
@@ -92,49 +96,10 @@ pub async fn done(pool: &PgPool, scan: &Done<'_>) -> Result<(), Error> {
     .bind(scan.output_key)
     .execute(&mut *transaction)
     .await?;
-    let dropped: Vec<Dropped> = sqlx::query_as(
-        "DELETE FROM scan.findings f WHERE f.artifact_id = $1 AND NOT EXISTS (SELECT 1 \
-         FROM jsonb_to_recordset($2::jsonb) AS n (vulnerability_id text, package_id text) \
-         WHERE n.vulnerability_id = f.vulnerability_id AND n.package_id = f.package_id) \
-         RETURNING f.vulnerability_id, f.package_id, f.package_name, f.package_version",
-    )
-    .bind(scan.artifact_id)
-    .bind(&findings)
-    .fetch_all(&mut *transaction)
-    .await?;
-    let written: Vec<Written> = sqlx::query_as(
-        "INSERT INTO scan.findings (artifact_id, package_id, vulnerability_id, aliases, severity, \
-         severity_source, description, package_name, package_version, package_type, purl, \
-         fix_state, fix_versions, cvss) \
-         SELECT $1, n.package_id, n.vulnerability_id, \
-         ARRAY(SELECT a FROM jsonb_array_elements_text(n.aliases) WITH ORDINALITY AS e (a, i) ORDER BY i), \
-         n.severity, n.severity_source, n.description, n.package_name, n.package_version, \
-         n.package_type, n.purl, n.fix_state, \
-         ARRAY(SELECT v FROM jsonb_array_elements_text(n.fix_versions) WITH ORDINALITY AS e (v, i) ORDER BY i), \
-         n.cvss \
-         FROM jsonb_to_recordset($2::jsonb) AS n (package_id text, vulnerability_id text, \
-         aliases jsonb, severity text, severity_source text, description text, package_name text, \
-         package_version text, package_type text, purl text, fix_state text, fix_versions jsonb, \
-         cvss jsonb) \
-         ON CONFLICT (artifact_id, vulnerability_id, package_id) DO UPDATE SET \
-         aliases = EXCLUDED.aliases, severity = EXCLUDED.severity, \
-         severity_source = EXCLUDED.severity_source, description = EXCLUDED.description, \
-         package_name = EXCLUDED.package_name, package_version = EXCLUDED.package_version, \
-         package_type = EXCLUDED.package_type, purl = EXCLUDED.purl, fix_state = EXCLUDED.fix_state, \
-         fix_versions = EXCLUDED.fix_versions, cvss = EXCLUDED.cvss \
-         WHERE (scan.findings.aliases, scan.findings.severity, scan.findings.severity_source, \
-         scan.findings.description, scan.findings.package_name, scan.findings.package_version, \
-         scan.findings.package_type, scan.findings.purl, scan.findings.fix_state, \
-         scan.findings.fix_versions, scan.findings.cvss) IS DISTINCT FROM (EXCLUDED.aliases, \
-         EXCLUDED.severity, EXCLUDED.severity_source, EXCLUDED.description, EXCLUDED.package_name, \
-         EXCLUDED.package_version, EXCLUDED.package_type, EXCLUDED.purl, EXCLUDED.fix_state, \
-         EXCLUDED.fix_versions, EXCLUDED.cvss) \
-         RETURNING vulnerability_id, package_id, xmax = 0 AS added",
-    )
-    .bind(scan.artifact_id)
-    .bind(&findings)
-    .fetch_all(&mut *transaction)
-    .await?;
+    let dropped = drop_absent(&mut transaction, scan.artifact_id, GRYPE, &findings).await?;
+    let written = write(&mut transaction, scan.artifact_id, GRYPE, &findings).await?;
+    // Before the scan's own entries: the first append holds the ledger chain until the commit.
+    osv::evaluate(&mut transaction, scan.artifact_id, scan.osv_mode).await?;
     if let Some(previous_db) = previous_db {
         reevaluated(&mut transaction, scan, &previous_db, &dropped, &written).await?;
     }
@@ -155,6 +120,71 @@ pub async fn done(pool: &PgPool, scan: &Done<'_>) -> Result<(), Error> {
     evidence::append(&mut transaction, &fact).await?;
     transaction.commit().await?;
     Ok(())
+}
+
+/// Deletes the artifact's `source` findings that `findings` (JSON) does not hold.
+pub(super) async fn drop_absent(
+    connection: &mut PgConnection,
+    artifact_id: Uuid,
+    source: &str,
+    findings: &str,
+) -> Result<Vec<Dropped>, Error> {
+    Ok(sqlx::query_as(
+        "DELETE FROM scan.findings f WHERE f.artifact_id = $1 AND f.source = $3 AND NOT EXISTS \
+         (SELECT 1 FROM jsonb_to_recordset($2::jsonb) AS n (vulnerability_id text, package_id text) \
+         WHERE n.vulnerability_id = f.vulnerability_id AND n.package_id = f.package_id) \
+         RETURNING f.vulnerability_id, f.package_id, f.package_name, f.package_version",
+    )
+    .bind(artifact_id)
+    .bind(findings)
+    .bind(source)
+    .fetch_all(connection)
+    .await?)
+}
+
+/// Writes `findings` (JSON) as the artifact's `source` findings; an unchanged row is not written,
+/// and a row of the other source is never touched.
+pub(super) async fn write(
+    connection: &mut PgConnection,
+    artifact_id: Uuid,
+    source: &str,
+    findings: &str,
+) -> Result<Vec<Written>, Error> {
+    Ok(sqlx::query_as(
+        "INSERT INTO scan.findings (artifact_id, package_id, vulnerability_id, aliases, severity, \
+         severity_source, description, package_name, package_version, package_type, purl, \
+         fix_state, fix_versions, cvss, source) \
+         SELECT $1, n.package_id, n.vulnerability_id, \
+         ARRAY(SELECT a FROM jsonb_array_elements_text(n.aliases) WITH ORDINALITY AS e (a, i) ORDER BY i), \
+         n.severity, n.severity_source, n.description, n.package_name, n.package_version, \
+         n.package_type, n.purl, n.fix_state, \
+         ARRAY(SELECT v FROM jsonb_array_elements_text(n.fix_versions) WITH ORDINALITY AS e (v, i) ORDER BY i), \
+         n.cvss, $3 \
+         FROM jsonb_to_recordset($2::jsonb) AS n (package_id text, vulnerability_id text, \
+         aliases jsonb, severity text, severity_source text, description text, package_name text, \
+         package_version text, package_type text, purl text, fix_state text, fix_versions jsonb, \
+         cvss jsonb) \
+         ON CONFLICT (artifact_id, vulnerability_id, package_id) DO UPDATE SET \
+         aliases = EXCLUDED.aliases, severity = EXCLUDED.severity, \
+         severity_source = EXCLUDED.severity_source, description = EXCLUDED.description, \
+         package_name = EXCLUDED.package_name, package_version = EXCLUDED.package_version, \
+         package_type = EXCLUDED.package_type, purl = EXCLUDED.purl, fix_state = EXCLUDED.fix_state, \
+         fix_versions = EXCLUDED.fix_versions, cvss = EXCLUDED.cvss \
+         WHERE scan.findings.source = $3 AND (scan.findings.aliases, scan.findings.severity, \
+         scan.findings.severity_source, scan.findings.description, scan.findings.package_name, \
+         scan.findings.package_version, scan.findings.package_type, scan.findings.purl, \
+         scan.findings.fix_state, scan.findings.fix_versions, scan.findings.cvss) \
+         IS DISTINCT FROM (EXCLUDED.aliases, EXCLUDED.severity, EXCLUDED.severity_source, \
+         EXCLUDED.description, EXCLUDED.package_name, EXCLUDED.package_version, \
+         EXCLUDED.package_type, EXCLUDED.purl, EXCLUDED.fix_state, EXCLUDED.fix_versions, \
+         EXCLUDED.cvss) \
+         RETURNING vulnerability_id, package_id, xmax = 0 AS added",
+    )
+    .bind(artifact_id)
+    .bind(findings)
+    .bind(source)
+    .fetch_all(connection)
+    .await?)
 }
 
 /// The findings a re-evaluation resolved, and its `scan.reevaluated` entry when anything changed.

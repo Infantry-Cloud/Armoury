@@ -1,4 +1,6 @@
-// The message catalogue, Settings → Sources part (UX-DR33): the feed status (Story 4.7) and the offline feed bundle import (Story 4.6).
+// The message catalogue, Settings → Sources part (UX-DR33): the feed status (Story 4.7), the OSV mode note (Story 4.13) and the offline feed bundle import (Story 4.6).
+
+import type { components } from '$lib/api/schema';
 
 /** The words of each bundle component name in an import answer. */
 export const BUNDLE_COMPONENTS: Record<string, string> = {
@@ -49,6 +51,13 @@ export const sources = {
 	activated: 'activated',
 	unchanged: 'unchanged'
 } as const;
+
+/** What OSV adds in each OSV mode (Story 4.13), shown under the OSV feed. */
+export const OSV_MODE_NOTES: Record<components['schemas']['OsvMode'], string> = {
+	ids: 'Asks OSV only about vulnerabilities that Grype found, so OSV adds no issues of its own.',
+	fleet: 'Also finds vulnerabilities that Grype misses in npm, PyPI, Go and crates.io packages.',
+	full: 'Also finds vulnerabilities that Grype misses in npm, PyPI, Go and crates.io packages.'
+};
 
 /** One component line of an import answer: its words, version and outcome. */
 export const componentLine = (name: string, version: string, outcome: string): string =>

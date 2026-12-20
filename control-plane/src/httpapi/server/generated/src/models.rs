@@ -5726,16 +5726,16 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Credentials>
 
 
 
-/// One CVSS entry of a Grype record of the issue.
+/// One CVSS entry of a vulnerability record of the issue: a Grype record, or for an issue that OSV found an OSV record (`source` `osv`, Story 4.13).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct CvssDetail {
-    /// The ID of the Grype record that carries it.
+    /// The ID of the Grype or OSV record that carries it.
     #[serde(rename = "record")]
           #[validate(custom(function = "check_xss_string"))]
     pub record: String,
 
-    /// Who scored it, as the record names it; absent when the record names nobody.
+    /// Who scored it, as a Grype record names it; `osv` for a vector from an OSV record; absent when the record names nobody.
     #[serde(rename = "source")]
           #[validate(custom(function = "check_xss_string"))]
     #[serde(skip_serializing_if="Option::is_none")]
@@ -5752,7 +5752,7 @@ pub struct CvssDetail {
     #[serde(rename = "base_score")]
     pub base_score: f64,
 
-    /// When the Grype DB that gave the record was retrieved (`activated_at`).
+    /// When the Grype DB that gave the record was retrieved (`activated_at`); for source `osv`, the `retrieved_at` of the OSV snapshot of the record that the issue joins.
     #[serde(rename = "retrieved_at")]
     pub retrieved_at: jiff::Timestamp,
 
@@ -7154,6 +7154,10 @@ pub struct FeedList {
     #[serde(rename = "air_gapped")]
     pub air_gapped: bool,
 
+    #[serde(rename = "osv_mode")]
+          #[validate(nested)]
+    pub osv_mode: models::OsvMode,
+
     #[serde(rename = "feeds")]
           #[validate(nested)]
     pub feeds: Vec<models::FeedStatus>,
@@ -7164,10 +7168,11 @@ pub struct FeedList {
 
 impl FeedList {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(as_of: jiff::Timestamp, air_gapped: bool, feeds: Vec<models::FeedStatus>, ) -> FeedList {
+    pub fn new(as_of: jiff::Timestamp, air_gapped: bool, osv_mode: models::OsvMode, feeds: Vec<models::FeedStatus>, ) -> FeedList {
         FeedList {
  as_of,
  air_gapped,
+ osv_mode,
  feeds,
         }
     }
@@ -7184,6 +7189,8 @@ impl std::fmt::Display for FeedList {
 
             Some("air_gapped".to_string()),
             Some(self.air_gapped.to_string()),
+
+            // Skipping osv_mode in query parameter serialization
 
             // Skipping feeds in query parameter serialization
 
@@ -7206,6 +7213,7 @@ impl std::str::FromStr for FeedList {
         struct IntermediateRep {
             pub as_of: Vec<jiff::Timestamp>,
             pub air_gapped: Vec<bool>,
+            pub osv_mode: Vec<models::OsvMode>,
             pub feeds: Vec<Vec<models::FeedStatus>>,
         }
 
@@ -7228,6 +7236,8 @@ impl std::str::FromStr for FeedList {
                     "as_of" => intermediate_rep.as_of.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "air_gapped" => intermediate_rep.air_gapped.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "osv_mode" => intermediate_rep.osv_mode.push(<models::OsvMode as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     "feeds" => return std::result::Result::Err("Parsing a container in this style is not supported in FeedList".to_string()),
                     _ => return std::result::Result::Err("Unexpected key while parsing FeedList".to_string())
                 }
@@ -7241,6 +7251,7 @@ impl std::str::FromStr for FeedList {
         std::result::Result::Ok(FeedList {
             as_of: intermediate_rep.as_of.into_iter().next().ok_or_else(|| "as_of missing in FeedList".to_string())?,
             air_gapped: intermediate_rep.air_gapped.into_iter().next().ok_or_else(|| "air_gapped missing in FeedList".to_string())?,
+            osv_mode: intermediate_rep.osv_mode.into_iter().next().ok_or_else(|| "osv_mode missing in FeedList".to_string())?,
             feeds: intermediate_rep.feeds.into_iter().next().ok_or_else(|| "feeds missing in FeedList".to_string())?,
         })
     }
@@ -7800,7 +7811,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingCount
 
 
 
-/// The fix from the vulnerability record: `state` as Grype reports it (`fixed`, `not-fixed`, `wont-fix` or `unknown`) and the fixed versions.
+/// The fix from the vulnerability record: `state` as Grype reports it (`fixed`, `not-fixed`, `wont-fix` or `unknown`), or for an OSV-found issue `fixed` when a range that holds the version has a `fixed` event, else `unknown`; and the fixed versions.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FindingFix {
@@ -7980,6 +7991,14 @@ pub struct FindingGroup {
           #[validate(nested)]
     pub fix: models::FindingFix,
 
+    /// What found the issue: the distinct sources of its places, sorted. `osv` is a local evaluation of an OSV record that Grype does not match (Story 4.13).
+    #[serde(rename = "sources")]
+    #[validate(
+            length(min = 1),
+          nested,
+    )]
+    pub sources: Vec<models::FindingSource>,
+
     #[serde(rename = "details")]
           #[validate(nested)]
     #[serde(skip_serializing_if="Option::is_none")]
@@ -7991,7 +8010,7 @@ pub struct FindingGroup {
 
 impl FindingGroup {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(id: String, vulnerability_id: String, package: models::FindingPackage, group: models::SeverityGroup, kev: bool, places: i64, first_place: models::FindingPlace, triage_status: models::TriageStatus, needs_attention: bool, fix: models::FindingFix, ) -> FindingGroup {
+    pub fn new(id: String, vulnerability_id: String, package: models::FindingPackage, group: models::SeverityGroup, kev: bool, places: i64, first_place: models::FindingPlace, triage_status: models::TriageStatus, needs_attention: bool, fix: models::FindingFix, sources: Vec<models::FindingSource>, ) -> FindingGroup {
         FindingGroup {
  id,
  vulnerability_id,
@@ -8004,6 +8023,7 @@ impl FindingGroup {
  needs_attention,
  sentence: None,
  fix,
+ sources,
  details: None,
         }
     }
@@ -8047,6 +8067,8 @@ impl std::fmt::Display for FindingGroup {
 
             // Skipping fix in query parameter serialization
 
+            // Skipping sources in query parameter serialization
+
             // Skipping details in query parameter serialization
 
         ];
@@ -8077,6 +8099,7 @@ impl std::str::FromStr for FindingGroup {
             pub needs_attention: Vec<bool>,
             pub sentence: Vec<models::IssueSentence>,
             pub fix: Vec<models::FindingFix>,
+            pub sources: Vec<Vec<models::FindingSource>>,
             pub details: Vec<models::IssueDetails>,
         }
 
@@ -8117,6 +8140,7 @@ impl std::str::FromStr for FindingGroup {
                     "sentence" => intermediate_rep.sentence.push(<models::IssueSentence as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "fix" => intermediate_rep.fix.push(<models::FindingFix as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "sources" => return std::result::Result::Err("Parsing a container in this style is not supported in FindingGroup".to_string()),
                     #[allow(clippy::redundant_clone)]
                     "details" => intermediate_rep.details.push(<models::IssueDetails as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing FindingGroup".to_string())
@@ -8140,6 +8164,7 @@ impl std::str::FromStr for FindingGroup {
             needs_attention: intermediate_rep.needs_attention.into_iter().next().ok_or_else(|| "needs_attention missing in FindingGroup".to_string())?,
             sentence: intermediate_rep.sentence.into_iter().next(),
             fix: intermediate_rep.fix.into_iter().next().ok_or_else(|| "fix missing in FindingGroup".to_string())?,
+            sources: intermediate_rep.sources.into_iter().next().ok_or_else(|| "sources missing in FindingGroup".to_string())?,
             details: intermediate_rep.details.into_iter().next(),
         })
     }
@@ -8747,6 +8772,50 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingPlace
     }
 }
 
+
+
+/// What made a finding; `grype_db` a Grype scan, `osv` the OSV range evaluation.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum FindingSource {
+    #[serde(rename = "grype_db")]
+    GrypeDb,
+    #[serde(rename = "osv")]
+    Osv,
+}
+
+impl validator::Validate for FindingSource
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for FindingSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            FindingSource::GrypeDb => write!(f, "grype_db"),
+            FindingSource::Osv => write!(f, "osv"),
+        }
+    }
+}
+
+impl std::str::FromStr for FindingSource {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "grype_db" => std::result::Result::Ok(FindingSource::GrypeDb),
+            "osv" => std::result::Result::Ok(FindingSource::Osv),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
 
 
 /// The age of one source. `vulnerability_db`: the current DB's build time, stale after its threshold, when there is none, or when its last update failed. `sbom_index`: the oldest connection's last enumeration, stale after 4 re-enumeration intervals. `kev`, `epss`, `cve_list`, `osv` and `end_of_life`: the last successful check of the source (else its newest snapshot's retrieval), stale after its threshold, when there is no snapshot, or when its last fetch or validation failed; `end_of_life` is listed only by Software detail. `bundle` (air-gapped only, listed last): the newest imported offline bundle's creation time, stale after the bundle threshold, when none was imported, or when the last import failed. Thresholds are chart values: each daily feed 48 h by default (`control-plane.freshness.staleAfter`); air-gapped, every feed uses the bundle threshold, 7 days by default (`control-plane.freshness.bundleStaleAfter`).
@@ -10767,6 +10836,54 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<OsvDetail> {
     }
 }
 
+
+
+/// The instance's own OSV mode (`ARMOURY_OSV_MODE`, never an imported bundle's). `ids` asks OSV only about the vulnerabilities that Grype found, so OSV adds no findings of its own; `fleet` and `full` also make findings for OSV records that Grype misses in npm, PyPI, Go and crates.io packages.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum OsvMode {
+    #[serde(rename = "ids")]
+    Ids,
+    #[serde(rename = "fleet")]
+    Fleet,
+    #[serde(rename = "full")]
+    Full,
+}
+
+impl validator::Validate for OsvMode
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for OsvMode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            OsvMode::Ids => write!(f, "ids"),
+            OsvMode::Fleet => write!(f, "fleet"),
+            OsvMode::Full => write!(f, "full"),
+        }
+    }
+}
+
+impl std::str::FromStr for OsvMode {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "ids" => std::result::Result::Ok(OsvMode::Ids),
+            "fleet" => std::result::Result::Ok(OsvMode::Fleet),
+            "full" => std::result::Result::Ok(OsvMode::Full),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
 
 
 /// One `severity[]` entry of an OSV record.

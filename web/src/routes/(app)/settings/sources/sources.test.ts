@@ -2,6 +2,7 @@
 // answer lists each component, a refusal shows the API reason, and only an admin gets the import control.
 // Story 4.7 (AC 3, UX-DR15): every role reads each feed's versions, last success and last failure; DW-175.
 // Story 4.9 (AC 7): the end-of-life data is listed as "End-of-life data (endoflife.date)".
+// Story 4.13 (AC 2): the OSV feed says whether OSV adds findings of its own in this instance's mode.
 import { QueryClient } from '@tanstack/svelte-query';
 import type { Component } from 'svelte';
 import { render } from 'svelte/server';
@@ -176,6 +177,7 @@ test('DW-175: a bundle above 8 GiB is refused before the upload, and a lost answ
 const FEEDS: FeedList = {
 	as_of: '2026-12-17T12:00:00Z',
 	air_gapped: true,
+	osv_mode: 'ids',
 	feeds: [
 		{
 			feed: 'vulnerability_db',
@@ -224,4 +226,24 @@ test('every role reads the feed status; it loads with the page', () => {
 	for (const role of ['admin', 'analyst', 'auditor'] as const) {
 		expect(page({ username: 'ada', role }), role).toContain('Feed status');
 	}
+});
+
+test('Story 4.13: the OSV feed says in plain words what its mode adds', () => {
+	const osv = { feed: 'osv' as const, versions: [] };
+	const note = (osv_mode: FeedList['osv_mode']) => {
+		const { body } = render(FeedStatus, { props: { list: { ...FEEDS, osv_mode, feeds: [osv] } } });
+		const found = body.match(/<p[^>]*data-osv-mode="[^"]*"[^>]*>([\s\S]*?)<\/p>/);
+		return found && text(found[1]);
+	};
+	expect(note('ids')).toBe(
+		'Asks OSV only about vulnerabilities that Grype found, so OSV adds no issues of its own.'
+	);
+	for (const mode of ['fleet', 'full'] as const) {
+		expect(note(mode)).toBe(
+			'Also finds vulnerabilities that Grype misses in npm, PyPI, Go and crates.io packages.'
+		);
+	}
+	// No other feed carries the note.
+	const { body } = render(FeedStatus, { props: { list: FEEDS } });
+	expect(body).not.toContain('data-osv-mode');
 });

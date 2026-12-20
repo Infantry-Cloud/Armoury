@@ -238,6 +238,8 @@ async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Erro
         format!("GRANT USAGE ON SCHEMA reeval TO {app}"),
         format!("GRANT SELECT, INSERT, UPDATE ON reeval.runs TO {app}"),
         format!("GRANT SELECT, INSERT ON reeval.selected TO {app}"),
+        // OSV passes (Story 4.13): a pass is inserted at its start and updated once at its finish.
+        format!("GRANT SELECT, INSERT, UPDATE ON scan.osv_runs TO {app}"),
         // Enrichment (Story 4.3): a snapshot row is never changed; only its entries are replaced.
         format!("GRANT USAGE ON SCHEMA enrichment TO {app}"),
         format!("GRANT SELECT, INSERT ON enrichment.snapshots TO {app}"),

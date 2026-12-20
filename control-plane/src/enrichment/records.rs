@@ -20,7 +20,7 @@ pub const BATCH: usize = 1000;
 /// Batches the parser may run ahead of the database.
 pub const QUEUED: usize = 4;
 /// The issues in scope: what the fleet-scoped reads join (the Story 2.9 rule).
-const IN_SCOPE: &str = "a.removed_at IS NULL AND a.connection_id IS NOT NULL";
+pub(crate) const IN_SCOPE: &str = "a.removed_at IS NULL AND a.connection_id IS NOT NULL";
 
 /// Records from the parser, in order; an `Err` stops the activation and writes nothing.
 pub enum Batch {

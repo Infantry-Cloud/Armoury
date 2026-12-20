@@ -117,6 +117,12 @@ fn item(row: Row) -> Result<models::FindingGroup, Error> {
         .triage_status
         .parse::<TriageStatus>()
         .map_err(Error::Status)?;
+    let sources = row
+        .sources
+        .iter()
+        .map(|source| source.parse::<models::FindingSource>())
+        .collect::<Result<_, _>>()
+        .map_err(Error::Source)?;
     let mut issue = models::FindingGroup::new(
         id(&row),
         row.vulnerability_id.clone(),
@@ -128,6 +134,7 @@ fn item(row: Row) -> Result<models::FindingGroup, Error> {
         triage_status,
         row.needs_attention,
         models::FindingFix::new(row.fix_state.clone(), row.fix_versions.clone()),
+        sources,
     );
     issue.sentence = details::sentence(&row)?;
     issue.details = Some(details::details(&row)?);

@@ -20,6 +20,7 @@ axum = { version = "=0.8.9", features = ["multipart"] }
 axum-extra = { version = "=0.12.6", features = ["cookie", "query", "typed-header"] }
 base64 = "=0.22.1"
 bytes = "=1.12.2"
+cvss = "=3.0.0"
 flate2 = "=1.1.11"
 futures = { version = "=0.3.34", default-features = false, features = ["std"] }
 getrandom = "=0.4.3"
@@ -34,6 +35,7 @@ k8s-openapi = { version = "=0.29.0", features = ["v1_33"] }
 kube = { version = "=5.2.0", default-features = false, features = ["client", "runtime", "rustls-tls", "aws-lc-rs"] }
 oci-client = { version = "=0.18.0", default-features = false, features = ["rustls-tls"] }
 openidconnect = { version = "=4.1.0", default-features = false }
+pep440_rs = "=0.7.3"
 percent-encoding = "=2.3.2"
 prost = "=0.14.6"
 prost-reflect = "=0.16.5"
@@ -46,6 +48,7 @@ rustls = { version = "=0.23.46", default-features = false, features = ["aws-lc-r
 rusty-s3 = { version = "=0.12.0", default-features = false, features = ["rustcrypto", "xml"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.157"
+semver = "=1.0.28"
 sha2 = "=0.11.1"
 sqlx = { version = "=0.9.1", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls", "uuid", "migrate"] }
 tar = { version = "=0.4.46", default-features = false }

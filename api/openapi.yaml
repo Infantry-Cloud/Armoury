@@ -2156,6 +2156,7 @@ components:
       required:
         - as_of
         - air_gapped
+        - osv_mode
         - feeds
       properties:
         as_of:
@@ -2164,10 +2165,22 @@ components:
           format: date-time
         air_gapped:
           type: boolean
+        osv_mode:
+          $ref: '#/components/schemas/OsvMode'
         feeds:
           type: array
           items:
             $ref: '#/components/schemas/FeedStatus'
+    OsvMode:
+      description: >-
+        The instance's own OSV mode (`ARMOURY_OSV_MODE`, never an imported bundle's). `ids` asks OSV
+        only about the vulnerabilities that Grype found, so OSV adds no findings of its own; `fleet` and
+        `full` also make findings for OSV records that Grype misses in npm, PyPI, Go and crates.io packages.
+      type: string
+      enum:
+        - ids
+        - fleet
+        - full
     FeedStatus:
       description: One feed's newest versions and its last success and failure in this process.
       type: object
@@ -2501,7 +2514,9 @@ components:
           type: string
           format: date-time
     CvssDetail:
-      description: One CVSS entry of a Grype record of the issue.
+      description: >-
+        One CVSS entry of a vulnerability record of the issue: a Grype record, or for an issue that
+        OSV found an OSV record (`source` `osv`, Story 4.13).
       type: object
       required:
         - record
@@ -2511,10 +2526,12 @@ components:
         - retrieved_at
       properties:
         record:
-          description: The ID of the Grype record that carries it.
+          description: The ID of the Grype or OSV record that carries it.
           type: string
         source:
-          description: Who scored it, as the record names it; absent when the record names nobody.
+          description: >-
+            Who scored it, as a Grype record names it; `osv` for a vector from an OSV record; absent
+            when the record names nobody.
           type: string
         version:
           type: string
@@ -2524,13 +2541,16 @@ components:
           type: number
           format: double
         retrieved_at:
-          description: When the Grype DB that gave the record was retrieved (`activated_at`).
+          description: >-
+            When the Grype DB that gave the record was retrieved (`activated_at`); for source `osv`,
+            the `retrieved_at` of the OSV snapshot of the record that the issue joins.
           type: string
           format: date-time
     FindingFix:
       description: >-
         The fix from the vulnerability record: `state` as Grype reports it (`fixed`, `not-fixed`,
-        `wont-fix` or `unknown`) and the fixed versions.
+        `wont-fix` or `unknown`), or for an OSV-found issue `fixed` when a range that holds the
+        version has a `fixed` event, else `unknown`; and the fixed versions.
       type: object
       required:
         - state
@@ -2559,6 +2579,7 @@ components:
         - triage_status
         - needs_attention
         - fix
+        - sources
       properties:
         id:
           description: Opaque and stable while the key ID and package version stay the same.
@@ -2592,8 +2613,22 @@ components:
           $ref: '#/components/schemas/IssueSentence'
         fix:
           $ref: '#/components/schemas/FindingFix'
+        sources:
+          description: >-
+            What found the issue: the distinct sources of its places, sorted. `osv` is a local
+            evaluation of an OSV record that Grype does not match (Story 4.13).
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/FindingSource'
         details:
           $ref: '#/components/schemas/IssueDetails'
+    FindingSource:
+      description: What made a finding; `grype_db` a Grype scan, `osv` the OSV range evaluation.
+      type: string
+      enum:
+        - grype_db
+        - osv
     SeverityGroupCounts:
       description: The issues in each group.
       type: object

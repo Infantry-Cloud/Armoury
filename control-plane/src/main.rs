@@ -327,6 +327,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     let osv = enrichment::osv_settings_from_env().map_err(anyhow::Error::msg)?;
     tracing::info!(interval = ?enrichment_update, air_gapped, osv_mode = osv.mode.name(), osv_excluded_prefixes = osv.exclude.len(), "KEV, EPSS, CVE List, OSV and end-of-life enrichment configured");
     // Air-gapped: no schedule, so no request reaches any enrichment source; only a bundle import adds a snapshot.
+    let osv_mode = osv.mode;
     let enrichment_source = (!air_gapped)
         .then(|| enrichment::Source::from_env(osv))
         .transpose()
@@ -354,6 +355,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         store.clone(),
         feeds.clone(),
         grype,
+        osv_mode,
     ))?;
     let queue = riverqueue::Client::builder(postgres::queue_database(pool.clone())?)
         .workers(workers)
@@ -390,6 +392,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     }
     let reeval = reeval::Reeval::new(pool.clone(), store.clone(), feeds.clone(), queue.clone());
     tokio::spawn(reeval.follow());
+    tokio::spawn(scan::follow_osv(pool.clone(), osv_mode));
     let api = httpapi::Api {
         readiness: health::Readiness::new(
             pool.clone(),
@@ -411,6 +414,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
             reenumerate,
             agent_settings.clone(),
             thresholds,
+            osv_mode,
         ),
         issues: posture::Issues::new(pool.clone()),
         software: inventory::Software::new(

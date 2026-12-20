@@ -34,6 +34,8 @@ pub enum Error {
     Rank(i32),
     #[error("a review status: {0}")]
     Status(String),
+    #[error("a finding source: {0}")]
+    Source(String),
     #[error("the clusters: {0}")]
     Agents(#[from] agentgw::Error),
     #[error("a stored CVSS list: {0}")]
@@ -60,6 +62,8 @@ pub struct Posture {
     agents: agentgw::Config,
     /// When each feed turns stale.
     thresholds: freshness::Thresholds,
+    /// The instance's OSV mode, which Settings → Sources names.
+    osv_mode: enrichment::OsvMode,
 }
 
 impl Posture {
@@ -70,6 +74,7 @@ impl Posture {
         reenumerate: Duration,
         agents: agentgw::Config,
         thresholds: freshness::Thresholds,
+        osv_mode: enrichment::OsvMode,
     ) -> Self {
         Self {
             pool,
@@ -78,6 +83,7 @@ impl Posture {
             reenumerate,
             agents,
             thresholds,
+            osv_mode,
         }
     }
 

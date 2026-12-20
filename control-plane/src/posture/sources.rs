@@ -1,5 +1,5 @@
 //! Settings → Sources (`GET /api/v1/feeds`, Story 4.7): each feed's newest versions from the
-//! database, and its last success and last failure from this process.
+//! database, its last success and last failure from this process, and the OSV mode (Story 4.13).
 
 use armoury_httpapi::models::{self, FeedName};
 use sqlx::{AssertSqlSafe, PgPool};
@@ -80,7 +80,17 @@ impl Posture {
                 Ok(status(feed, versions, &check))
             })
             .collect::<Result<_, Error>>()?;
-        Ok(models::FeedList::new(time(now_us)?, air_gapped, feeds))
+        let osv_mode = match self.osv_mode {
+            enrichment::OsvMode::Ids => models::OsvMode::Ids,
+            enrichment::OsvMode::Fleet => models::OsvMode::Fleet,
+            enrichment::OsvMode::Full => models::OsvMode::Full,
+        };
+        Ok(models::FeedList::new(
+            time(now_us)?,
+            air_gapped,
+            osv_mode,
+            feeds,
+        ))
     }
 
     /// This process's last update or import of `feed`.

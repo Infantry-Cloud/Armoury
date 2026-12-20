@@ -82,19 +82,27 @@ pub fn details(row: &Row) -> Result<models::IssueDetails, Error> {
             at,
         ));
     }
-    // CVSS is the Grype record's, so it is as of the Grype DB that gave the record.
+    // CVSS is the Grype record's, as of the Grype DB that gave it; an OSV finding's (source `osv`,
+    // Story 4.13) is as of the OSV snapshot, and without a joined OSV record it is left out, never
+    // dated by the Grype DB.
     if let (Some(stored), Some(retrieved)) = (&row.cvss, optional_time(row.retrieved_us)?) {
         let entries: Vec<Cvss> = serde_json::from_str(stored).map_err(Error::Cvss)?;
-        let cvss = entries.into_iter().map(|entry| {
+        let osv_retrieved = optional_time(row.osv_retrieved_us)?;
+        let cvss = entries.into_iter().filter_map(|entry| {
+            let at = if entry.source.as_deref() == Some("osv") {
+                osv_retrieved?
+            } else {
+                retrieved
+            };
             let mut detail = models::CvssDetail::new(
                 entry.record,
                 entry.version,
                 entry.vector,
                 entry.base_score.0,
-                retrieved,
+                at,
             );
             detail.source = entry.source;
-            detail
+            Some(detail)
         });
         details.cvss = Some(cvss.collect());
     }

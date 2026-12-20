@@ -9,7 +9,7 @@ use crate::tools;
 
 mod cvss;
 
-pub use cvss::Cvss;
+pub use cvss::{Cvss, Score};
 
 /// The SBOM's file name in the run folder; Grype's argv names only this path.
 pub const SBOM_FILE: &str = "sbom.json";
@@ -282,7 +282,7 @@ fn clean(value: &str) -> String {
     value.replace('\0', "")
 }
 
-fn indexable(value: &str) -> bool {
+pub(super) fn indexable(value: &str) -> bool {
     !value.is_empty() && value.len() <= INDEXED_LIMIT
 }
 

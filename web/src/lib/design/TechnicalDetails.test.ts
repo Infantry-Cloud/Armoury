@@ -1,11 +1,14 @@
-// Stories 4.3 and 4.4 (FR12, UX-DR9): the technical details name every alias, KEV, each CVSS (Grype DB and CNA), the OSV severity and the raw EPSS value, each with its own source and retrieval day; a missing datum says so plainly.
+// Stories 4.3, 4.4 and 4.13 (FR12, UX-DR9): the technical details name every alias, what found it, KEV, each CVSS (Grype DB and CNA), the OSV severity and the raw EPSS value, each with its own source and retrieval day; a missing datum says so plainly.
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
 import type { FindingGroup } from '$lib/issues/issues';
 import TechnicalDetails from './TechnicalDetails.svelte';
 import { text } from './rendered';
 
-const issue = (details?: FindingGroup['details']): FindingGroup => ({
+const issue = (
+	details?: FindingGroup['details'],
+	sources: FindingGroup['sources'] = ['grype_db']
+): FindingGroup => ({
 	id: 'i1',
 	vulnerability_id: 'GHSA-hrxh-6v49-42gf',
 	package: { name: 'google.golang.org/grpc', version: 'v1.58.2', type: 'go-module' },
@@ -16,6 +19,7 @@ const issue = (details?: FindingGroup['details']): FindingGroup => ({
 	triage_status: 'untriaged',
 	needs_attention: false,
 	fix: { state: 'fixed', versions: ['1.82.1'] },
+	sources,
 	details
 });
 const LOADED = { kev: true, epss: true, cveList: true, osv: true };
@@ -83,6 +87,7 @@ test('every datum carries its source and retrieval day; the raw EPSS value names
 	expect(rows(html)).toEqual([
 		'Vulnerability: GHSA-hrxh-6v49-42gf',
 		'Aliases: CVE-2026-0042',
+		'Found by: Vulnerability data · Grype DB',
 		'KEV: listed, added 2026-12-01 · KEV 2026.12.10 · retrieved 11 Dec',
 		'CVSS 4.0: 8.8 · CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:H/VA:H/SC:N/SI:N/SA:N · GHSA-hrxh-6v49-42gf · Grype DB · retrieved 6 Dec',
 		'CVSS 3.1: 7.5 · CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H · CVE-2026-0042 · scored by nvd@nist.gov · Grype DB · retrieved 6 Dec',
@@ -102,6 +107,7 @@ test('every datum carries its source and retrieval day; the raw EPSS value names
 test('scanned before CVSS was recorded, not listed and no score; an empty CVSS list is none in the record', () => {
 	expect(rows(block({ aliases: ['GHSA-hrxh-6v49-42gf'] }))).toEqual([
 		'Vulnerability: GHSA-hrxh-6v49-42gf',
+		'Found by: Vulnerability data · Grype DB',
 		'KEV: not listed',
 		'CVSS: not recorded yet',
 		'CVE record: no CVE record',
@@ -138,6 +144,7 @@ test('with no enrichment snapshot yet (air-gapped, before the first fetch), no c
 	const details = { aliases: ['GHSA-hrxh-6v49-42gf'] };
 	expect(rows(block(details, NOTHING))).toEqual([
 		'Vulnerability: GHSA-hrxh-6v49-42gf',
+		'Found by: Vulnerability data · Grype DB',
 		'KEV: no KEV data yet',
 		'CVSS: not recorded yet',
 		'CVE record: no CVE List data yet',
@@ -147,4 +154,32 @@ test('with no enrichment snapshot yet (air-gapped, before the first fetch), no c
 	const onlyKev = rows(block(details, { ...NOTHING, kev: true }));
 	expect(onlyKev).toContain('KEV: not listed');
 	expect(onlyKev).toContain('EPSS: no EPSS data yet');
+});
+
+test('Story 4.13: an issue that OSV found names that source; one both found names each', () => {
+	const found = (sources: FindingGroup['sources']) =>
+		rows(
+			render(TechnicalDetails, {
+				props: { issue: issue({ aliases: ['CVE-1', 'GHSA-x'] }, sources), loaded: LOADED }
+			}).body
+		).filter((row) => row.startsWith('Found by'));
+	expect(found(['osv'])).toEqual(['Found by: Open source advisory · OSV']);
+	const cvss = {
+		record: 'GHSA-x',
+		source: 'osv',
+		version: '3.1',
+		vector: 'CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H',
+		base_score: 9.8,
+		retrieved_at: '2026-12-12T02:00:00Z'
+	};
+	const html = render(TechnicalDetails, {
+		props: { issue: issue({ aliases: ['CVE-1', 'GHSA-x'], cvss: [cvss] }, ['osv']), loaded: LOADED }
+	}).body;
+	expect(rows(html)).toContain(
+		'CVSS 3.1: 9.8 · CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H · GHSA-x · OSV · retrieved 12 Dec'
+	);
+	expect(found(['grype_db', 'osv'])).toEqual([
+		'Found by: Vulnerability data · Grype DB',
+		'Found by: Open source advisory · OSV'
+	]);
 });

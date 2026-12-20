@@ -59,6 +59,8 @@ export const entries = {
 	sbomGenerated: 'Packages read',
 	scanCompleted: 'Checked for issues',
 	scanReevaluated: 'Issues changed with new vulnerability data',
+	/** Story 4.13: OSV advisories added or removed issues that Grype does not find. */
+	osvEvaluated: 'Issues changed with open source advisories',
 	checkRequested: 'Check again requested',
 	signatureChecked: 'Signature checked'
 } as const;

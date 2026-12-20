@@ -279,6 +279,24 @@ describe('the tabs with rows', () => {
 		);
 	});
 
+	test('Audit trail: an OSV evaluation that changed issues reads in plain words (Story 4.13)', () => {
+		const evaluated: AuditEntryList = {
+			items: [
+				{
+					id: 't6',
+					recorded_at: '2026-12-07T11:55:00Z',
+					entry_type: 'scan.osv_evaluated',
+					actor: 'armoury',
+					tool_versions: { osv: '2026-12-07T11:00:00Z' }
+				}
+			],
+			page: { total: 1 }
+		};
+		expect(text(openTab('audit-trail', evaluated).html)).toBe(
+			'Entries are never edited or removed Issues changed with open source advisories armoury · 5 min ago'
+		);
+	});
+
 	test('Audit trail: a signature check reads in plain words (Story 4.10)', () => {
 		const checked: AuditEntryList = {
 			items: [

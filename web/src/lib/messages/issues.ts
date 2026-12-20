@@ -5,6 +5,7 @@ import { number, pieces } from './home';
 type Schemas = components['schemas'];
 export type SeverityGroup = Schemas['SeverityGroup'];
 type SentenceSource = Schemas['IssueSentence']['source'];
+type FindingSource = Schemas['FindingSource'];
 
 const plural = (count: number, one: string, many: string) =>
 	`${number(count)} ${count === 1 ? one : many}`;
@@ -33,6 +34,10 @@ export const SOURCE_TERMS: Record<SentenceSource, string> = {
 	grype_db: 'Grype DB',
 	osv: 'OSV'
 };
+
+/** What found an issue (Story 4.13): "Open source advisory · OSV". */
+export const foundByWords = (source: FindingSource): string =>
+	`${SOURCE_WORDS[source]} · ${SOURCE_TERMS[source]}`;
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -85,7 +90,9 @@ export const issues = {
 	noChange: 'No change',
 	badge: (label: string, count: number): string =>
 		`${label}, ${plural(count, 'needs', 'need')} attention`,
-	kevTag: 'KEV'
+	kevTag: 'KEV',
+	/** An issue row that OSV found, not Grype (Story 4.13). */
+	foundBy: (source: FindingSource): string => `Found by ${foundByWords(source)}`
 } as const;
 
 /** The technical-details block (UX-DR9, FR12): terms stay technical; EPSS is a raw value only. */
@@ -93,6 +100,7 @@ export const technical = {
 	heading: 'Technical details',
 	vulnerability: 'Vulnerability',
 	aliases: 'Aliases',
+	foundBy: 'Found by',
 	kev: 'KEV',
 	cvss: 'CVSS',
 	epss: 'EPSS',

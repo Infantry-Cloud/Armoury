@@ -1,7 +1,7 @@
-<!-- The technical-details block (DESIGN.md technical-details, FR12): the vulnerability ID and its aliases, KEV, each CVSS (Grype DB, CNA), the OSV severity and the raw EPSS value, each with its own source and retrieval time; no claim before a snapshot. -->
+<!-- The technical-details block (DESIGN.md technical-details, FR12): the vulnerability ID, its aliases and what found it (Story 4.13), KEV, each CVSS (Grype DB, CNA), the OSV severity and the raw EPSS value, each with its own source and retrieval time; no claim before a snapshot. -->
 <script lang="ts">
 	import type { FindingGroup } from '$lib/issues/issues';
-	import { technical } from '$lib/messages/issues';
+	import { foundByWords, technical } from '$lib/messages/issues';
 	import type { EnrichmentLoaded } from '$lib/posture/posture';
 
 	type Details = NonNullable<FindingGroup['details']>;
@@ -66,13 +66,18 @@
 		]);
 	const severityLine = (record: Osv, severity: Osv['severity'][number]) =>
 		line([severity.score, record.id, technical.osvSource(record.retrieved_at)]);
+	// Story 4.13: an OSV finding's CVSS comes from its OSV record, not a Grype record.
 	const cvssLine = (cvss: Cvss) =>
 		line([
 			String(cvss.base_score),
 			cvss.vector,
 			cvss.record,
-			cvss.source ? technical.scoredBy(cvss.source) : undefined,
-			technical.grypeSource(cvss.retrieved_at)
+			cvss.source === 'osv'
+				? technical.osvSource(cvss.retrieved_at)
+				: line([
+						cvss.source ? technical.scoredBy(cvss.source) : undefined,
+						technical.grypeSource(cvss.retrieved_at)
+					])
 		]);
 </script>
 
@@ -93,6 +98,10 @@
 			<dt>{technical.aliases}</dt>
 			<dd>{aliases.join(', ')}</dd>
 		{/if}
+		{#each issue.sources as source (source)}
+			<dt>{technical.foundBy}</dt>
+			<dd data-found-by>{foundByWords(source)}</dd>
+		{/each}
 		<dt>{technical.kev}</dt>
 		<dd data-kev>{kev}</dd>
 		{#if details?.cvss && details.cvss.length > 0}

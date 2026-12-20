@@ -120,6 +120,7 @@ pub(super) fn api(address_attempts: usize) -> Api {
             minutes,
             agents.clone(),
             crate::posture::freshness::Thresholds::default(),
+            crate::enrichment::OsvMode::default(),
         ),
         issues: crate::posture::Issues::new(pool.clone()),
         software: crate::inventory::Software::new(

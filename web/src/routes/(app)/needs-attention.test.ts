@@ -45,6 +45,7 @@ function issue(id: string, more: Partial<FindingGroup> = {}): FindingGroup {
 		triage_status: 'untriaged',
 		needs_attention: true,
 		fix: { state: 'fixed', versions: ['2.17.1'] },
+		sources: ['grype_db'],
 		...more
 	};
 }
@@ -180,7 +181,8 @@ describe('with issues that need attention', () => {
 				'Vulnerability data · Grype DB · retrieved 6 Dec Critical ' +
 				'Vulnerability CVE-2021-44228 Found in 3 pieces of software The fix Fixed in 2.17.1 ' +
 				'Review status Not reviewed yet ' +
-				'Technical details Vulnerability CVE-2021-44228 KEV not listed CVSS not recorded yet ' +
+				'Technical details Vulnerability CVE-2021-44228 Found by Vulnerability data · Grype DB ' +
+				'KEV not listed CVSS not recorded yet ' +
 				'CVE record no CVE record OSV no OSV advisory EPSS no score'
 		);
 		expect(overview).not.toMatch(/data-kev-tag|Actively exploited/);
@@ -189,7 +191,8 @@ describe('with issues that need attention', () => {
 		// No KEV or EPSS snapshot yet (air-gapped, before the first fetch): no check is claimed.
 		const before = part(view(checked, admin, Home, LIST), 'data-issue-overview');
 		expect(text(section(before, 'data-technical-details'))).toBe(
-			'Technical details Vulnerability CVE-2021-44228 KEV no KEV data yet CVSS not recorded yet ' +
+			'Technical details Vulnerability CVE-2021-44228 Found by Vulnerability data · Grype DB ' +
+				'KEV no KEV data yet CVSS not recorded yet ' +
 				'CVE record no CVE List data yet OSV no OSV data yet EPSS no EPSS data yet'
 		);
 		const quiet = section(view(checked, admin, Home, LIST, 'b'), 'data-issue-overview');
@@ -258,6 +261,7 @@ describe('with issues that need attention', () => {
 		);
 		expect(text(section(overview, 'data-technical-details'))).toBe(
 			'Technical details Vulnerability CVE-2026-0042 Aliases GHSA-hrxh-6v49-42gf ' +
+				'Found by Vulnerability data · Grype DB ' +
 				'KEV listed, added 2026-12-01 · KEV 2026.12.10 · retrieved 11 Dec ' +
 				'CVSS 3.1 9.8 · CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H · CVE-2026-0042 · scored by nvd@nist.gov · Grype DB · retrieved 6 Dec ' +
 				'CVE record CVE-2026-0042 · assigned by GitHub_M · CVE List · retrieved 12 Dec ' +

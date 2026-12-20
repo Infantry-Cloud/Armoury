@@ -1,10 +1,13 @@
 //! Scan capability: the scan job runs the pinned Grype, only here in the control plane, with one
-//! fleet-wide call on a stored SBOM and the current DB, and stores its findings and `scan.completed`.
+//! fleet-wide call on a stored SBOM and the current DB, and stores its findings and `scan.completed`;
+//! `osv` adds the findings of OSV records that Grype misses (Story 4.13).
 
 mod grype;
+mod osv;
 mod store;
 
 pub use grype::Cvss;
+pub use osv::follow as follow_osv;
 
 use std::{path::PathBuf, time::Duration};
 
@@ -15,7 +18,7 @@ use riverqueue::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::{blob, feeds, inventory::backoff, tools};
+use crate::{blob, enrichment::OsvMode, feeds, inventory::backoff, tools};
 use grype::{SBOM_FILE, grype_call, parse, redact};
 
 /// The River queue of the scan jobs.
@@ -79,15 +82,24 @@ pub struct Scanner {
     blob: blob::Store,
     feeds: feeds::Feeds,
     grype: PathBuf,
+    /// The instance's own OSV mode, never a bundle's: `fleet` and `full` make OSV findings.
+    osv_mode: OsvMode,
 }
 
 impl Scanner {
-    pub fn new(pool: sqlx::PgPool, blob: blob::Store, feeds: feeds::Feeds, grype: PathBuf) -> Self {
+    pub fn new(
+        pool: sqlx::PgPool,
+        blob: blob::Store,
+        feeds: feeds::Feeds,
+        grype: PathBuf,
+        osv_mode: OsvMode,
+    ) -> Self {
         Self {
             pool,
             blob,
             feeds,
             grype,
+            osv_mode,
         }
     }
 
@@ -141,6 +153,7 @@ impl Scanner {
             db_version: &scanned.db_version,
             output_key: &key,
             findings: &scanned.findings,
+            osv_mode: self.osv_mode,
         };
         store::done(&self.pool, &done).await?;
         tracing::info!(artifact_id = %id, key, findings = scanned.findings.len(), spawn_ms = tools::millis(output.spawn), run_ms = tools::millis(output.elapsed), grype = scanned.grype_version, db = scanned.db_version, "SBOM scanned");

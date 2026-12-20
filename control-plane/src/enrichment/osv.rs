@@ -1,8 +1,10 @@
 //! OSV (Story 4.4): each record validated and projected to its keys, severity and affected packages;
 //! the fleet's purls as OSV queries; the query answers; the members of the full mirror's zip.
 
+pub(crate) mod ecosystem;
 mod exclude;
 pub(crate) mod fleet;
+pub(crate) mod ranges;
 mod run;
 
 pub(crate) use run::{Snapshot, Zip, activate, read_zip, stream};

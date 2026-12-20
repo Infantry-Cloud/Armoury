@@ -390,6 +390,18 @@ elsewhere is accepted.
   --set-json 'control-plane.enrichment.osv.exclude=["pkg:npm/@acme/","pkg:golang/git.corp.internal/"]'
   ```
 
+  **OSV findings (Story 4.13):** in `fleet` and `full` mode (connected, or by bundle) the control
+  plane also evaluates the stored OSV records itself, with no network call, against the npm, PyPI,
+  Go and crates.io packages of each stored SBOM: a record whose `SEMVER` or `ECOSYSTEM` range holds
+  a package version, and that no Grype finding of the same package aliases, becomes a finding with
+  the source `osv` (`GET /api/v1/findings` gives each issue its `sources`). It runs in each Grype
+  scan and, within 30 s of each new OSV snapshot or a mode change, over every artifact in scope,
+  with `scan.osv_evaluated` and `scan.osv_fleet_evaluated` ledger entries. A later Grype match or a
+  withdrawn record removes the finding. Maven, NuGet, RubyGems and Packagist packages, `GIT` ranges
+  and versions that do not parse are not evaluated in v1, and the pass counts them as
+  `not_evaluated`. Distribution packages (deb, rpm, apk) are not evaluated and not counted. In `ids`
+  mode OSV adds no finding, and Settings → Sources says so.
+
 - **End-of-life data:** on the same schedule, the control plane fetches the endoflife.date dataset
   (`https://endoflife.date/api/v1/products/full`, about 3 MB; data and API under the MIT licence,
   copyright endoflife.date contributors; no image ships it). Each new document (another SHA-256, a

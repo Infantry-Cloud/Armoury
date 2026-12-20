@@ -100,7 +100,8 @@ export const ISSUES: FindingList = {
 			first_place: { name: 'payments-api', version: '3.4.1' },
 			triage_status: 'untriaged',
 			needs_attention: true,
-			fix: { state: 'fixed', versions: ['2.17.1'] }
+			fix: { state: 'fixed', versions: ['2.17.1'] },
+			sources: ['grype_db']
 		}
 	],
 	page: { total: 1, counts: counts({ open: 1 }) }
