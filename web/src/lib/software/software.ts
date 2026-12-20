@@ -256,7 +256,8 @@ const ENTRY_WORDS: Record<string, string> = {
 	'sbom.generated': entries.sbomGenerated,
 	'scan.completed': entries.scanCompleted,
 	'scan.reevaluated': entries.scanReevaluated,
-	'artifact.check_requested': entries.checkRequested
+	'artifact.check_requested': entries.checkRequested,
+	'artifact.signature_checked': entries.signatureChecked
 };
 
 /** A trail entry in plain words: its type, then who and when. */

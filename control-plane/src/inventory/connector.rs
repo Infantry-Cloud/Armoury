@@ -10,6 +10,7 @@ use super::{
     discovery::{Cursor, Page, Session},
     packages::{self, Cargo, Feed, Go, Known, Maven, Npm, Published, Pypi},
     providers::Endpoints,
+    registry::PullAccess,
     sbom::syft::{artifact_source, package_call, platform, syft_call},
 };
 
@@ -87,6 +88,14 @@ impl Connector {
             Self::Maven(maven) => maven.feed().secrets(),
             Self::Cargo(cargo) => cargo.feed().secrets(),
             Self::Go(go) => go.feed().secrets(),
+        }
+    }
+
+    /// A registry's address and auth for another client (cosign); None for a package feed.
+    pub fn pull_access(&self) -> Option<PullAccess> {
+        match self {
+            Self::Registry(session) => Some(session.pull_access()),
+            _ => None,
         }
     }
 

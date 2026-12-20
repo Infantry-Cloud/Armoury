@@ -130,6 +130,8 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `control-plane.signing.existingSecret` | `""` | Existing Secret with the checkpoint signing key in cosign's `k8s://` layout (`cosign.key`, `cosign.password`); only the control plane mounts it. Only an ECDSA P-256 key is accepted; another key refuses the start. Empty generates a P-256 key and keeps it in `<release>-signing-key`. GitOps tools without `lookup` must set this. |
 | `control-plane.signing.previousPublicKeys` | `[]` | PEM public keys (ECDSA P-256) of earlier signing keys, so their checkpoints still verify after a rotation. An entry that is no such key refuses the start. |
 | `control-plane.feeds.bundle.trustedPublicKeys` | `[]` | PEM public keys (cosign ECDSA P-256) that an offline feed bundle import trusts; empty refuses every import. Remove a key to stop trusting it. An entry that is no such key refuses the start. Apart from `signing.previousPublicKeys`. See "Offline feed bundles". |
+| `control-plane.signatures.trustedSigners` | `[]` | The signers whose artifact signatures Armoury trusts: `{kind: key, publicKey: <PEM>}` (ECDSA P-256) or `{kind: keyless, issuer: <OIDC issuer>, subject: <certificate subject>}`, exact strings. Not empty: this list is the signature policy, Settings → Policy is read-only, and a changed list is a new policy version at start. Empty: admins set the signers in Settings → Policy, and until then no signature is checked; a list that was set and is then emptied becomes a new empty version at start, so its signers are no longer trusted. An entry that is not valid refuses the start. See "Artifact signatures". |
+| `control-plane.signatures.trustedRoot` | `""` | A Sigstore `trusted_root.json` (its text: `--set-file control-plane.signatures.trustedRoot=trusted_root.json`) that replaces the built-in public-good root, for a private Sigstore or a newer root. Empty: the built-in root. Text that is not JSON, or JSON without the trusted root `mediaType`, refuses the start. |
 | `control-plane.resources` | requests `100m`/`128Mi`, limits `4` CPU/`5Gi` | The control-plane container; Syft and Grype run inside it and share its CPU and memory. |
 | `postgres-age.persistence.size` | `20Gi` | Bundled Postgres volume. |
 | `postgres-age.persistence.storageClass` | `""` | Empty: the cluster default StorageClass. |
@@ -530,6 +532,28 @@ has no client label, so it loses the object store and is not ready until the new
 
 The object store ingress policy needs a CNI that enforces NetworkPolicy (for example Cilium or
 Calico). Without one every Pod in the cluster can read the stored objects through the filer port.
+
+## Artifact signatures
+
+The control plane runs the pinned cosign to check the signatures of each registry image and OCI
+artifact (not the signature, attestation and Sigstore bundle manifests, package feed versions or
+uploads) against the trusted signers: at its first discovery, at Check again and after each change
+of the signers. It reads the cosign signature (`sha256-<hex>.sig`) and the Sigstore bundle attached
+as a referrer, by digest, from the same registry with the connection's read-only credentials, which
+reach cosign only in a Docker `config.json` in its private run folder. A result is shown on
+Software detail and appended to the evidence ledger; it is never an issue and never counts toward
+Needs attention.
+
+A signature check never calls public Fulcio, Rekor or the Sigstore TUF repository, connected or
+air-gapped: a key signer is checked without the transparency log, a keyless signer only against the
+trusted root (built in, pinned by SHA-256, or `control-plane.signatures.trustedRoot`), and every
+cosign call goes through its own loopback proxy, which refuses the Sigstore hosts and those that the
+trusted root names. Other hosts pass, because many registries redirect blobs to another host (GHCR
+to `pkg-containers.githubusercontent.com`; "Air-gapped mode" lists the egress rules). It tunnels
+HTTPS only, so a plain-HTTP registry must serve its blobs itself. A host that the proxy refuses or
+cannot reach makes the check `failed`, never "No signature found". A keyless signature needs its
+certificate chain, timestamp and log entry in the signature itself. The built-in root is not
+refreshed online; replace it with the value when Sigstore rotates its keys.
 
 ## Signed ledger checkpoints
 

@@ -95,6 +95,8 @@ mod signature_checks;
 mod signature_cosign_calls;
 mod signature_detail;
 mod signature_failures;
+mod signature_guard;
+mod signature_helm;
 mod signature_policy;
 mod signature_policy_refusals;
 mod signature_refusals;

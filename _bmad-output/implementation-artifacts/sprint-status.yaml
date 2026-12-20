@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-06-2026 00:18
-last_updated: 12-20-2026 03:04
+last_updated: 12-20-2026 07:55
 project: Armoury
 project_key: NOKEY
 tracking_system: file-system
@@ -84,7 +84,7 @@ development_status:
   4-7-honest-feed-staleness-across-home-and-issues: done
   4-8-prove-one-hour-re-evaluation-at-the-scale-anchor: done
   4-9-end-of-life-data-for-packages: done
-  4-10-verify-artifact-signatures-against-trusted-signers: backlog
+  4-10-verify-artifact-signatures-against-trusted-signers: review
   4-13-osv-findings-for-vulnerabilities-that-grype-misses: backlog
   epic-4-retrospective: optional
 

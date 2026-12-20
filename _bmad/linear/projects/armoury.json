@@ -6990,7 +6990,7 @@
         "story:4:4.9"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-progress",
+      "local_status": "review",
       "publication": "published",
       "remote": {
         "id": "e8fc1054-f237-47d2-900d-8d3809bbe08b",
@@ -7014,7 +7014,15 @@
         "source_id": "4.10",
         "source_title": "Verify artifact signatures against trusted signers",
         "source_digest": "sha256:fa073b950ef95919"
-      }
+      },
+      "notes": [
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:4:4.10:in-review:build-lvvzmrys",
+          "kind": "comment",
+          "publication": "published",
+          "id": "55ed7727-576f-46c9-a8e3-4a7cef54a26c"
+        }
+      ]
     },
     {
       "key": "story:4:4.13",

@@ -17,4 +17,5 @@ mod instance;
 mod oidc;
 mod oidc_callback;
 mod sign_in;
+mod signature_settings;
 mod store_check;

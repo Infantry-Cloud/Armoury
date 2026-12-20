@@ -220,6 +220,9 @@ async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Erro
              inventory.sboms, inventory.sbom_packages, inventory.sbom_match_keys, \
              inventory.repository_visits TO {app}"
         ),
+        // Signatures (Story 4.10): a policy version is never changed; a check replaces its row.
+        format!("GRANT SELECT, INSERT ON inventory.signature_policies TO {app}"),
+        format!("GRANT SELECT, INSERT, UPDATE ON inventory.signature_checks TO {app}"),
         // Feeds and scans: an activated DB is recorded once; only a row from before Story 4.1 gets
         // its checksum and retrieval time once. Scans replace findings.
         format!("GRANT USAGE ON SCHEMA feeds, scan TO {app}"),

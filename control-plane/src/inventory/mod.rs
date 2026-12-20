@@ -11,6 +11,7 @@ mod providers;
 mod reenumerate;
 mod registry;
 mod sbom;
+mod signatures;
 mod software;
 mod store;
 mod validate;
@@ -34,6 +35,10 @@ pub(crate) use sbom::keys::{cpe_product, match_keys};
 pub use sbom::{
     Generator, SBOM_QUEUE, index_missing_keys, sweep_run_folders, syft_timeout,
     workers as sbom_workers,
+};
+pub use signatures::{
+    Checker as SignatureChecker, QUEUE as SIGNATURE_QUEUE, Signatures,
+    WORKERS as SIGNATURE_WORKERS, sweep_run_folders as sweep_signature_folders,
 };
 pub use software::Software;
 pub(crate) use software::deployment::{COPY, running_match};
@@ -63,6 +68,9 @@ pub enum Error {
     /// A package archive that is not used: a checksum mismatch, a path or link out, too large.
     #[error("package archive: {0}")]
     Archive(String),
+    /// A signature check that could not run (Story 4.10): recorded as `failed`, then retried.
+    #[error("the signature check could not run: {0}")]
+    Unchecked(String),
     #[error("Syft: {0}")]
     Tool(#[from] tools::Error),
     #[error("object store: {0}")]

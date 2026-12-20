@@ -6,6 +6,7 @@ type Schemas = components['schemas'];
 type ArtifactState = Schemas['ArtifactState'];
 type ArtifactStep = Schemas['ArtifactStep'];
 type ArtifactType = Schemas['ArtifactType'];
+type SignatureState = Schemas['ArtifactSignature']['state'];
 
 const plural = (count: number, one: string, many: string) =>
 	`${number(count)} ${count === 1 ? one : many}`;
@@ -32,12 +33,34 @@ export const TYPE_WORDS: Record<ArtifactType, string> = {
 	filesystem: 'Filesystem'
 };
 
+/** The Signed row (O7): only a verified signature reads "Yes"; plain words, never a severity. */
+export const SIGNATURE_WORDS: Record<SignatureState, string> = {
+	verified: 'Yes',
+	not_signed: 'No signature found',
+	untrusted: 'Signed, but not by a trusted signer',
+	failed: 'Could not check the signature',
+	not_checked: 'Not checked for this type of software',
+	no_policy: 'Not checked: no trusted signers are set',
+	pending: 'Not checked yet'
+};
+
+/** The technical details under the Signed row. */
+export const signatureDetails = {
+	summary: 'Technical details',
+	signer: (signer: string): string => `Signer: ${signer}`,
+	checked: (age: string): string => `Checked ${age}`,
+	policy: (version: number): string => `Signature policy version ${number(version)}`,
+	cosign: (version: string): string => `cosign ${version}`,
+	reason: (reason: string): string => `Reason: ${reason}`
+} as const;
+
 /** The audit trail's entry types in plain words (`lib/software` maps the recorded types). */
 export const entries = {
 	sbomGenerated: 'Packages read',
 	scanCompleted: 'Checked for issues',
 	scanReevaluated: 'Issues changed with new vulnerability data',
-	checkRequested: 'Check again requested'
+	checkRequested: 'Check again requested',
+	signatureChecked: 'Signature checked'
 } as const;
 
 /** Software copy (EXPERIENCE Software; Story 2.11 and 3.5 Decisions). */

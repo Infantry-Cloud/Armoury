@@ -94,6 +94,13 @@ spec:
             - name: ARMOURY_SIGNING_PREVIOUS_PUBLIC_KEYS
               value: {{ join "\n" . | quote }}
             {{- end }}
+            # The trusted signers of artifact signature checks; empty: Settings → Policy sets them.
+            - name: ARMOURY_SIGNATURES_TRUSTED_SIGNERS
+              value: {{ .Values.signatures.trustedSigners | default list | toJson | quote }}
+            {{- with .Values.signatures.trustedRoot }}
+            - name: ARMOURY_SIGNATURES_TRUSTED_ROOT
+              value: {{ . | quote }}
+            {{- end }}
             {{- /* not `with`: it drops 0, which the binary must see to refuse it */}}
             {{- $workers := .Values.sbom.workers }}
             {{- if and (not (kindIs "invalid" $workers)) (ne (toString $workers) "") }}

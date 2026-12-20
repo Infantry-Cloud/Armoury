@@ -278,6 +278,25 @@ describe('the tabs with rows', () => {
 			'Entries are never edited or removed Issues changed with new vulnerability data armoury · 5 min ago'
 		);
 	});
+
+	test('Audit trail: a signature check reads in plain words (Story 4.10)', () => {
+		const checked: AuditEntryList = {
+			items: [
+				{
+					id: 't5',
+					recorded_at: '2026-12-07T11:55:00Z',
+					entry_type: 'artifact.signature_checked',
+					actor: 'armoury',
+					tool_versions: { cosign: 'v3.1.6' }
+				}
+			],
+			page: { total: 1 }
+		};
+		const tab = openTab('audit-trail', checked);
+		expect(text(tab.html)).toBe(
+			'Entries are never edited or removed Signature checked armoury · 5 min ago'
+		);
+	});
 });
 
 describe('the Packages cell end-of-life line (Story 4.9)', () => {

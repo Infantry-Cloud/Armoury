@@ -418,6 +418,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/signature-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The fleet-wide signature policy, the signers whose signatures Armoury trusts */
+        get: operations["getSignaturePolicy"];
+        /** Replace the signer list; a change is the next version and checks every artifact again */
+        put: operations["updateSignaturePolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clusters": {
         parameters: {
             query?: never;
@@ -1396,6 +1414,48 @@ export interface components {
             deployment?: components["schemas"]["ArtifactDeployment"];
             /** @description With `deployment`: where it runs, then where it ran by the latest end; at most 100. */
             locations?: components["schemas"]["RunningLocation"][];
+            signature: components["schemas"]["ArtifactSignature"];
+        };
+        /** @description The signature check of this software under the current signature policy (FR32). `verified`: a trusted signer's signature verifies; `not_signed`: no signature; `untrusted`: signed, but by no trusted signer or not for this digest; `failed`: the check could not run (`reason`); `not_checked`: a type that is not checked; `no_policy`: no trusted signer is set; `pending`: no result for the current policy version yet. The other fields come with a check (`verified`, `not_signed`, `untrusted`, `failed`). Shown only: never an issue or a Needs attention count. */
+        ArtifactSignature: {
+            /** @enum {string} */
+            state: "verified" | "not_signed" | "untrusted" | "failed" | "not_checked" | "no_policy" | "pending";
+            /** @description With `verified`, the key's `sha256:` fingerprint, or `<subject> (<issuer>)`. */
+            signer?: string;
+            /** Format: int64 */
+            policy_version?: number;
+            cosign_version?: string;
+            /** Format: date-time */
+            checked_at?: string;
+            /** @description With `failed`, why the check could not run. */
+            reason?: string;
+        };
+        /** @description The fleet-wide signature policy: the signers whose signatures Armoury trusts. `source` is `helm` when the Helm list `control-plane.signatures.trustedSigners` sets it (read-only), else `settings`. Version 0 has no signer: nothing is checked. */
+        SignaturePolicy: {
+            /** Format: int64 */
+            version: number;
+            /** @enum {string} */
+            source: "settings" | "helm";
+            signers: components["schemas"]["Signer"][];
+            /** Format: date-time */
+            changed_at?: string;
+            /** @description The user name of the admin who saved it; absent for a Helm version. */
+            changed_by?: string;
+        };
+        /** @description The full signer list that replaces the policy `version`, the current one. */
+        SignaturePolicyInput: {
+            /** Format: int64 */
+            version: number;
+            signers: components["schemas"]["Signer"][];
+        };
+        /** @description A trusted signer: `key`, an ECDSA P-256 PEM public key (`public_key`; the answer adds its `sha256:` `fingerprint`), or `keyless`, an exact OIDC `issuer` and certificate `subject`. */
+        Signer: {
+            /** @enum {string} */
+            kind: "key" | "keyless";
+            public_key?: string;
+            fingerprint?: string;
+            issuer?: string;
+            subject?: string;
         };
         /** @description One package of a stored SBOM, with its end-of-life status at read time. */
         ArtifactPackage: {
@@ -2570,6 +2630,86 @@ export interface operations {
             };
             /** @description No connection has this ID (code `not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getSignaturePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current policy; version 0 with no signer until one is set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignaturePolicy"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateSignaturePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignaturePolicyInput"];
+            };
+        };
+        responses: {
+            /** @description The current policy. A list that changes nothing writes nothing; a change is the next version, a `signature.policy.changed` entry, and a check of every artifact in scope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignaturePolicy"];
+                };
+            };
+            /** @description A signer is not valid (code `invalid_request`): a key that is no ECDSA P-256 PEM public key, an empty issuer or subject, or the same signer twice. Nothing is stored. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `version` is not the current one (code `policy_changed`), or the policy comes from the Helm values (code `policy_from_helm`). Nothing is stored. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

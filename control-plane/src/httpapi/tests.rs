@@ -82,6 +82,19 @@ pub(super) fn api(address_attempts: usize) -> Api {
         disconnected_after: Duration::from_secs(3600),
         operator: None,
     };
+    let inventory = crate::inventory::Inventory::new(
+        crate::inventory::Store::new(pool.clone()),
+        crate::keyring::MasterKeys::new(&hex::encode(password), None).unwrap(),
+        crate::inventory::Endpoints {
+            http: reqwest::Client::new(),
+            ecr: None,
+            artifact_registry: reqwest::Url::parse("http://127.0.0.1:9").unwrap(),
+            google_token: reqwest::Url::parse("http://127.0.0.1:9").unwrap(),
+            docker_hub: reqwest::Url::parse("http://127.0.0.1:9").unwrap(),
+            provider_registry: None,
+        },
+        store.clone(),
+    );
     Api {
         readiness: Readiness::new(pool.clone(), store.clone(), "127.0.0.1:9".to_owned(), 1),
         air_gapped: false,
@@ -123,19 +136,8 @@ pub(super) fn api(address_attempts: usize) -> Api {
             crate::keyring::MasterKeys::new(&hex::encode(password), None).unwrap(),
             agents.clone(),
         ),
-        inventory: crate::inventory::Inventory::new(
-            crate::inventory::Store::new(pool.clone()),
-            crate::keyring::MasterKeys::new(&hex::encode(password), None).unwrap(),
-            crate::inventory::Endpoints {
-                http: reqwest::Client::new(),
-                ecr: None,
-                artifact_registry: reqwest::Url::parse("http://127.0.0.1:9").unwrap(),
-                google_token: reqwest::Url::parse("http://127.0.0.1:9").unwrap(),
-                docker_hub: reqwest::Url::parse("http://127.0.0.1:9").unwrap(),
-                provider_registry: None,
-            },
-            store,
-        ),
+        signatures: crate::inventory::Signatures::unconfigured(inventory.clone()),
+        inventory,
         queue,
     }
 }

@@ -141,7 +141,7 @@ async fn the_registry_password_reaches_cosign_only_in_its_docker_config(
 async fn cosign_reaches_only_the_registry(superuser: PgPool) -> TestResult {
     let work = Workspace::create("sigegress")?;
     let cosign = WatchedCosign::create(&work)?;
-    // Every call that cosign sends to a proxy reaches this recorder, in place of the closed port.
+    // Every call that cosign sends to a proxy reaches this recorder, in place of the proxy guard.
     let recorder = Recorder::start()?;
     cosign.through(&recorder.url())?;
     let fleet = Fleet::start_in(
@@ -200,7 +200,7 @@ async fn cosign_reaches_only_the_registry(superuser: PgPool) -> TestResult {
             .flag("--trusted-root")
             .ok_or("a verify call without --trusted-root")?;
         assert!(!root.is_empty(), "{:?}", call.arguments);
-        // The control plane's own proxy guard: a closed loopback port for every host but the registry.
+        // The proxy guard (DW-185): a loopback proxy of this call only, refusing Sigstore; gone after it.
         for name in ["HTTPS_PROXY", "HTTP_PROXY"] {
             let proxy = call.variable(name).ok_or("no proxy guard")?;
             let port = proxy
@@ -208,7 +208,7 @@ async fn cosign_reaches_only_the_registry(superuser: PgPool) -> TestResult {
                 .ok_or_else(|| format!("{name}={proxy} is not a loopback port"))?;
             assert!(
                 TcpStream::connect(format!("127.0.0.1:{port}")).is_err(),
-                "{name}={proxy} accepts connections"
+                "{name}={proxy} outlived its call"
             );
         }
         assert_eq!(call.variable("NO_PROXY"), Some(authority.as_str()));

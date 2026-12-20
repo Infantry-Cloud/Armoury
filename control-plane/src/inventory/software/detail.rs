@@ -30,6 +30,8 @@ pub struct Facts<'a> {
     /// Any cluster agent has reported, so the answer says where it runs.
     pub reported: bool,
     pub end_of_life: EndOfLife,
+    /// The Signed result (Story 4.10, D2).
+    pub signature: models::ArtifactSignature,
 }
 
 /// The end-of-life counts, source and freshness entry (Story 4.9).
@@ -101,6 +103,7 @@ pub fn answer(
         packages,
         points,
         provenance,
+        facts.signature.clone(),
     );
     detail.version = listed.version;
     detail.step = listed.step;

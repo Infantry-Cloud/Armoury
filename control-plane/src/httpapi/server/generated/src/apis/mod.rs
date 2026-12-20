@@ -9,6 +9,7 @@ pub mod health;
 pub mod instance;
 pub mod posture;
 pub mod preferences;
+pub mod signatures;
 pub mod software;
 pub mod sources;
 

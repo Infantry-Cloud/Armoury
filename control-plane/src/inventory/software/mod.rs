@@ -1,6 +1,6 @@
 //! Software (Story 2.11): the read-only list and detail of the artifacts in scope, their packages
 //! and audit trail, and the Check again and Try again writes; where each runs (Story 3.5); each
-//! package's end of life (Story 4.9).
+//! package's end of life (Story 4.9); its signature result (Story 4.10).
 
 mod api;
 mod check;
@@ -8,6 +8,7 @@ pub(crate) mod deployment;
 mod detail;
 mod end_of_life;
 mod row;
+mod signature;
 mod store;
 mod trail;
 
@@ -161,6 +162,7 @@ impl Software {
         let jobs = store::jobs(&mut transaction, &[id]).await?;
         let trend = trend::read(&mut transaction, Some(id)).await?;
         let end_of_life = end_of_life::detail(self, &mut transaction, id, &found).await?;
+        let signature = signature::read(&mut transaction, id).await?;
         transaction.commit().await?;
         let open: Vec<&Job> = jobs.iter().collect();
         let facts = detail::Facts {
@@ -170,6 +172,8 @@ impl Software {
             reenumerate: self.reenumerate,
             reported,
             end_of_life,
+            signature: signature
+                .unwrap_or_else(|| models::ArtifactSignature::new("pending".into())),
         };
         let answer = detail::answer(found, &open, &trend, locations, &facts)?;
         Ok(Read::Found(answer))

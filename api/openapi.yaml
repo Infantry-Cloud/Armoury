@@ -900,6 +900,69 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/signature-policy:
+    get:
+      operationId: getSignaturePolicy
+      x-armoury-role: auditor
+      tags:
+        - signatures
+      summary: The fleet-wide signature policy, the signers whose signatures Armoury trusts
+      responses:
+        '200':
+          description: The current policy; version 0 with no signer until one is set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignaturePolicy'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: updateSignaturePolicy
+      x-armoury-role: admin
+      tags:
+        - signatures
+      summary: Replace the signer list; a change is the next version and checks every artifact again
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignaturePolicyInput'
+      responses:
+        '200':
+          description: >-
+            The current policy. A list that changes nothing writes nothing; a change is the next
+            version, a `signature.policy.changed` entry, and a check of every artifact in scope.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SignaturePolicy'
+        '400':
+          description: >-
+            A signer is not valid (code `invalid_request`): a key that is no ECDSA P-256 PEM public
+            key, an empty issuer or subject, or the same signer twice. Nothing is stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: >-
+            `version` is not the current one (code `policy_changed`), or the policy comes from the
+            Helm values (code `policy_from_helm`). Nothing is stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/clusters:
     get:
       operationId: listClusters
@@ -2902,6 +2965,7 @@ components:
         - packages
         - issues_trend
         - provenance
+        - signature
       properties:
         id:
           type: string
@@ -2958,6 +3022,109 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/RunningLocation'
+        signature:
+          $ref: '#/components/schemas/ArtifactSignature'
+    ArtifactSignature:
+      description: >-
+        The signature check of this software under the current signature policy (FR32). `verified`:
+        a trusted signer's signature verifies; `not_signed`: no signature; `untrusted`: signed, but
+        by no trusted signer or not for this digest; `failed`: the check could not run (`reason`);
+        `not_checked`: a type that is not checked; `no_policy`: no trusted signer is set; `pending`:
+        no result for the current policy version yet. The other fields come with a check (`verified`,
+        `not_signed`, `untrusted`, `failed`). Shown only: never an issue or a Needs attention count.
+      type: object
+      required:
+        - state
+      properties:
+        state:
+          type: string
+          enum:
+            - verified
+            - not_signed
+            - untrusted
+            - failed
+            - not_checked
+            - no_policy
+            - pending
+        signer:
+          description: With `verified`, the key's `sha256:` fingerprint, or `<subject> (<issuer>)`.
+          type: string
+        policy_version:
+          type: integer
+          format: int64
+        cosign_version:
+          type: string
+        checked_at:
+          type: string
+          format: date-time
+        reason:
+          description: With `failed`, why the check could not run.
+          type: string
+    SignaturePolicy:
+      description: >-
+        The fleet-wide signature policy: the signers whose signatures Armoury trusts. `source` is
+        `helm` when the Helm list `control-plane.signatures.trustedSigners` sets it (read-only), else
+        `settings`. Version 0 has no signer: nothing is checked.
+      type: object
+      required:
+        - version
+        - source
+        - signers
+      properties:
+        version:
+          type: integer
+          format: int64
+        source:
+          type: string
+          enum:
+            - settings
+            - helm
+        signers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Signer'
+        changed_at:
+          type: string
+          format: date-time
+        changed_by:
+          description: The user name of the admin who saved it; absent for a Helm version.
+          type: string
+    SignaturePolicyInput:
+      description: The full signer list that replaces the policy `version`, the current one.
+      type: object
+      required:
+        - version
+        - signers
+      properties:
+        version:
+          type: integer
+          format: int64
+        signers:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Signer'
+    Signer:
+      description: >-
+        A trusted signer: `key`, an ECDSA P-256 PEM public key (`public_key`; the answer adds its
+        `sha256:` `fingerprint`), or `keyless`, an exact OIDC `issuer` and certificate `subject`.
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          enum:
+            - key
+            - keyless
+        public_key:
+          type: string
+        fingerprint:
+          type: string
+        issuer:
+          type: string
+        subject:
+          type: string
     ArtifactPackage:
       description: One package of a stored SBOM, with its end-of-life status at read time.
       type: object

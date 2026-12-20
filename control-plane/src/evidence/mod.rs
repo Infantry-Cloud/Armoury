@@ -64,6 +64,18 @@ pub async fn append(transaction: &mut PgConnection, fact: &Fact<'_>) -> sqlx::Re
     .await
 }
 
+/// The advisory lock key of the ledger chain that `evidence.append` takes ('evidence' as ASCII bytes).
+pub const CHAIN_LOCK: i64 = 7_311_146_925_001_958_245;
+
+/// Takes the chain lock that `append` takes, until the caller commits: ledger writers wait from here.
+pub async fn hold_chain(transaction: &mut PgConnection) -> sqlx::Result<()> {
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(CHAIN_LOCK)
+        .execute(transaction)
+        .await
+        .map(|_| ())
+}
+
 /// Facts held back to the end of a transaction: `append` takes the chain lock until the commit, so
 /// the bundle import's bulk writes run first and other ledger writers wait seconds, not minutes.
 #[derive(Default)]

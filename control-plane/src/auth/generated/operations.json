@@ -244,6 +244,24 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/signature-policy",
+    "operation_id": "getSignaturePolicy",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/signature-policy",
+    "operation_id": "updateSignaturePolicy",
+    "role": "admin",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/clusters",
     "operation_id": "listClusters",
     "role": "auditor",

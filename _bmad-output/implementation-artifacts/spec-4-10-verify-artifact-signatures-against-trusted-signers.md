@@ -2,7 +2,8 @@
 title: 'Story 4.10: Verify artifact signatures against trusted signers'
 type: 'feature'
 created: '2026-12-20'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: '8d5f82446aa8d9a41919e70069947b1d67230868'
 route: 'dispatch'
 risk: 'high'
 review_loop_iteration: 0
@@ -69,16 +70,16 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `control-plane/migrations/0030_signatures.sql`, `src/postgres/migrate.rs` -- `inventory.signature_policies(version, source, signers jsonb, changed_at, changed_by)`, `inventory.signature_checks(artifact_id PK, state, signer, policy_version, cosign_version, checked_at, reason)` + history, grants -- AC 2, 3
-- [ ] T2 `control-plane/src/inventory/signatures/{mod.rs,policy.rs,tests.rs}` -- policy store, validation, versions, Helm sync at start, ledger entry and re-check queueing in one transaction -- AC 2, 3
-- [ ] T3 `control-plane/src/inventory/signatures/{cosign.rs,outcome.rs,job.rs}`, `assets/trusted_root.json` (pinned commit + SHA-256) -- invocation (env, Docker config, proxy guard), D4 classifier, River job and result row + ledger -- AC 3, 4, 6
-- [ ] T4 `enumerate/record/artifact.rs`, `software/check.rs`, `software/signature.rs` + `detail.rs`, `src/main.rs` -- triggers, D2 read rule, wiring -- AC 3, 7
-- [ ] T5 `api/openapi.yaml` + `mise run gen:api`, handlers in `inventory/signatures/api.rs` -- D1, D2 -- AC 2, 7
-- [ ] T6 chart values, deployment env, README, chart test -- AC 2, 4
-- [ ] T7 web `settings/policy/`, `SoftwareInfo.svelte`, messages, tests -- D3 -- AC 2, 5
-- [ ] T8 `control-plane/tests/signatures.rs` (+ blackbox fixtures), `web/e2e/airgap.spec.ts` -- the matrix rows, the no-egress proof -- AC 3, 4, 6
+- [x] T1 `control-plane/migrations/0030_signatures.sql`, `src/postgres/migrate.rs` -- `inventory.signature_policies(version, source, signers jsonb, changed_at, changed_by)`, `inventory.signature_checks(artifact_id PK, state, signer, policy_version, cosign_version, checked_at, reason)` + history, grants -- AC 2, 3
+- [x] T2 `control-plane/src/inventory/signatures/{mod.rs,policy.rs,tests.rs}` -- policy store, validation, versions, Helm sync at start, ledger entry and re-check queueing in one transaction -- AC 2, 3
+- [x] T3 `control-plane/src/inventory/signatures/{cosign.rs,outcome.rs,job.rs}`, `assets/trusted_root.json` (pinned commit + SHA-256) -- invocation (env, Docker config, proxy guard), D4 classifier, River job and result row + ledger -- AC 3, 4, 6
+- [x] T4 `enumerate/record/artifact.rs`, `software/check.rs`, `software/signature.rs` + `detail.rs`, `src/main.rs` -- triggers, D2 read rule, wiring -- AC 3, 7
+- [x] T5 `api/openapi.yaml` + `mise run gen:api`, handlers in `inventory/signatures/api.rs` -- D1, D2 -- AC 2, 7
+- [x] T6 chart values, deployment env, README, chart test -- AC 2, 4
+- [x] T7 web `settings/policy/`, `SoftwareInfo.svelte`, messages, tests -- D3 -- AC 2, 5
+- [x] T8 `control-plane/tests/signatures.rs` (+ blackbox fixtures), `web/e2e/airgap.spec.ts` -- the matrix rows, the no-egress proof -- AC 3, 4, 6
 
-**Open deferred work this story owns or touches:** DW-105 and DW-106 (only if `oci_artifacts.rs` or `media.rs` change), DW-169 (new database tests add to the full `check:test-db` run), DW-158 (the air-gap spec gains cosign checks; not settled here), DW-59 (shared test helpers: reuse `bundle/mod.rs` cosign helpers). New: DW-183 trusted-root refresh, DW-184 re-check after a later signature.
+**Open deferred work this story owns or touches:** DW-105 and DW-106 (only if `oci_artifacts.rs` or `media.rs` change), DW-169 (new database tests add to the full `check:test-db` run), DW-158 (the air-gap spec gains cosign checks; not settled here), DW-59 (shared test helpers: reuse `bundle/mod.rs` cosign helpers). New: DW-183 trusted-root refresh, DW-184 re-check after a later signature, DW-185 (Build: the proxy guard and registries that redirect blobs; fixed in Build, the O8 wording is open for Daniel through Correct Course), DW-186 (policy change under the chain lock at scale), DW-187 (out-of-order versions test).
 
 **Acceptance tests (ATDD, 2026-12-20; failing until Build, ordinary code):** `_bmad-output/test-artifacts/atdd-checklist-4-10-verify-artifact-signatures-against-trusted-signers.md` has the red results, the probes and the notes for Build.
 - `control-plane/tests/signature_policy.rs` -- `a_default_install_has_no_policy_and_checks_nothing`, `a_policy_change_is_a_ledgered_version_and_needs_admin`, `a_helm_policy_is_read_only` -- AC 2
@@ -109,14 +110,20 @@ context:
 | AC | Planned test (`path::name`) | Level | Result |
 |----|-----------------------------|-------|--------|
 | 1 | Manual: `architecture.md` "Decided 2026-12-20" bullet and the closed FR32 gap | review | present |
-| 2 | `tests/signature_policy.rs::a_default_install_has_no_policy_and_checks_nothing`; `::a_policy_change_is_a_ledgered_version_and_needs_admin`; `::a_helm_policy_is_read_only`; `tests/signature_policy_refusals.rs::a_bad_signer_is_refused`; `chart-signatures.test.mjs` (default, the signers value, README); `settings/policy/policy.test.ts` (no controls for analyst, auditor; empty words; Helm); `signatures/tests.rs` (validation, Build) | database + chart + component + unit | red (ATDD) |
-| 3 | `tests/signature_checks.rs::discovery_checks_with_cosign_and_ledgers_the_result`; `::a_policy_change_rechecks_without_an_sbom_job`; `tests/signature_detail.rs::check_again_checks_the_signature_again`; `tests/signature_cosign_calls.rs::the_registry_password_reaches_cosign_only_in_its_docker_config`; `cosign.rs` tests (argv, Docker config; Build) | database + unit | red (ATDD) |
-| 4 | `tests/signature_cosign_calls.rs::cosign_reaches_only_the_registry` (recording proxy, key and keyless, air-gapped); `tests/signature_trusted_root.rs::a_replaced_trusted_root_is_the_only_trust_anchor`; `chart-signatures.test.mjs` (the trusted root value); `web/e2e/airgap.spec.ts` Sigstore hosts blocked | database + chart + e2e | red (ATDD); e2e in `ci:e2e` |
-| 5 | `web/src/routes/(app)/software/software-signature.test.ts` (each state's words, technical details, no colour class, `not_checked`); `tests/signature_failures.rs::a_registry_failure_is_failed_with_its_reason_and_retried` | component + database | red (ATDD) |
-| 6 | `tests/signature_refusals.rs::a_tampered_image_is_not_verified`; `::a_removed_key_is_not_verified`; `::a_keyless_identity_that_does_not_match_is_not_verified`; `tests/signature_failures.rs::an_answer_that_is_no_verification_is_never_verified`; `outcome.rs` tests (Build) | database + unit | red (ATDD) |
-| 7 | `tests/signature_detail.rs::the_detail_carries_the_signature_result` | database | red (ATDD) |
+| 2 | `tests/signature_policy.rs::a_default_install_has_no_policy_and_checks_nothing`; `::a_policy_change_is_a_ledgered_version_and_needs_admin`; `::a_helm_policy_is_read_only`; `tests/signature_policy_refusals.rs::a_bad_signer_is_refused`; `chart-signatures.test.mjs` (default, the signers value, README); `settings/policy/policy.test.ts` (no controls for analyst, auditor; empty words; Helm; the add and remove lists); `signatures/tests.rs` (validation, Build); `tests/signature_helm.rs::a_withdrawn_helm_list_trusts_nobody`; `tests/signature_settings.rs::a_bad_signature_setting_refuses_to_start` | database + chart + component + unit + standalone | green (Build) |
+| 3 | `tests/signature_checks.rs::discovery_checks_with_cosign_and_ledgers_the_result`; `::a_policy_change_rechecks_without_an_sbom_job`; `tests/signature_detail.rs::check_again_checks_the_signature_again`; `tests/signature_cosign_calls.rs::the_registry_password_reaches_cosign_only_in_its_docker_config`; `signatures/cosign.rs::tests::a_call_has_credentials_only_in_its_docker_config` (argv, Docker config; Build) | database + unit | green (Build) |
+| 4 | `tests/signature_cosign_calls.rs::cosign_reaches_only_the_registry` (recording proxy, key and keyless, air-gapped); `tests/signature_trusted_root.rs::a_replaced_trusted_root_is_the_only_trust_anchor`; `chart-signatures.test.mjs` (the trusted root value); `inventory/signatures/guard.rs` tests (Sigstore hosts refused, other hosts tunnelled); `tests/signature_guard.rs::the_proxy_of_a_check_refuses_sigstore_and_tunnels_other_hosts` (the live guard of a held check); `web/e2e/airgap.spec.ts` Sigstore hosts blocked | database + unit + chart + e2e | green (Build; e2e in `ci:e2e`, not run here) |
+| 5 | `web/src/routes/(app)/software/software-signature.test.ts` (each state's words, technical details, no colour class, `not_checked`); `tests/signature_failures.rs::a_registry_failure_is_failed_with_its_reason_and_retried` (and Check again runs the waiting retry); `software-detail.test.ts` (the audit-trail words of a signature check) | component + database | green (Build) |
+| 6 | `tests/signature_refusals.rs::a_tampered_image_is_not_verified`; `::a_removed_key_is_not_verified`; `::a_keyless_identity_that_does_not_match_is_not_verified`; `tests/signature_failures.rs::an_answer_that_is_no_verification_is_never_verified`; `signatures/tests.rs::only_a_json_answer_for_this_digest_is_verified`, `::cosign_texts_give_their_outcome`, `::the_artifact_state_prefers_verified_then_failed_then_untrusted` (Build) | database + unit | green (Build) |
+| 7 | `tests/signature_detail.rs::the_detail_carries_the_signature_result` | database | green (Build) |
 
 ## Implementation Notes
+
+- `inventory/signatures/`: `signer.rs` (validation, Helm list), `policy.rs` (versions, the change in one transaction: chain lock, row, `signature.policy.changed`, checks), `cosign.rs` (run folder: `config.json`, `trusted_root.json`, `signer.pub`; argv; the six variables), `guard.rs` (the loopback CONNECT proxy of each check, DW-185), `outcome.rs` (D4), `job.rs` (`inventory.signature`, queue `signatures`, 2 workers, `max_attempts` 5, backoff 1 min doubling), `record.rs` (the result row and its ledger entry), `api.rs` (D1). `software/signature.rs` is the D2 read rule.
+- A policy change takes the ledger chain lock first: discovery appends `artifact.discovered` (which holds that lock) before it reads the policy, so an artifact discovered during a change is either seen by the change or reads its version.
+- The job's arguments carry the policy version, so a change during a running check queues its own check (River's unique states must include `running`); an older-version job skips, and a result of an older version never replaces a newer row.
+- `verified` needs exit 0 and a JSON array whose every claim names the digest; "no matching signatures/attestations" is `untrusted` unless the text names a network or registry fault; "no signatures found" is `not_signed`; anything else is `failed`.
+- `main.rs` stays under 500 lines: the master-key re-wrap loop moved into `keyring::MasterKeys::rewrap_previous_until_done`.
 
 ## Spec Change Log
 
@@ -132,13 +139,64 @@ context:
 - 2026-12-20 -- ATDD red results: 16 of 16 database tests fail (`/api/v1/signature-policy` 404; no `signature` in the detail); `vitest` 16 of 621 fail (the two new files); `check:test-tasks` 3 new chart tests fail (and DW-136, not from this change). 53 database tests that use the changed registry stub pass; `check:test-rust` 448 pass; `check:rust`, `check:lob`, `check:pins`, `check:secrets`, Prettier, ESLint and `svelte-check` are clean. Dev deployment (`/readyz` 200): `GET /api/v1/signature-policy` 404, the artifact detail has no `signature`. `mise run e2e` did not run: no changed flow exists yet.
 - 2026-12-20 -- ATDD, Linear: no write. INF-113 stays In Progress and no agreed ATDD issue exists; T1-T8 stay `pending` for Reconcile. Next: `bmad-build` with this spec path.
 
+- 2026-12-20 -- Build (`bmad-build`, implementation only, child agent): T1-T8 implemented as planned; the ATDD tests unchanged. Unattended: the cosign version read at start (None: each check is `failed` with the reason, cosign version `unknown`); a stored Helm version reads as `settings` once Helm sets no list, so an admin can replace it (the open question of the ATDD notes); keyless issuer and subject are trimmed; at most 100 signers; the policy panel words live in `lib/messages/policy.ts` (added to the copy guard's catalogue list); `surfaces.test.ts` counts the Policy panel as its own case (14 pages).
+- 2026-12-20 -- Build checks: `cargo test signatures` 8 unit tests pass; the 17 `signature` database tests pass (`check:test-db` steps with `-E 'test(/signature/)'`, 407 s); `mise run check` passes (with `MISE_SHELLCHECK_VERSION=0.12.0`, DW-136); `check:test-tasks` 128 pass (the 4 chart-signatures tests included); vitest 621 pass.
+- 2026-12-20 -- Build, dev deployment (`mise run dev:migrate`, `mise run dev`, `/api/v1/readyz` 200): `GET /api/v1/signature-policy` gives version 0; `PUT` with the podinfo 7.0.0 keyless identity gives version 1 by `admin`; 51 GHCR images were checked (`not_signed` for unsigned ones), but the signed podinfo 7.0.0 read `not_signed` and 6.9.4 `failed` (`proxyconnect tcp: dial tcp 127.0.0.1:1`): GHCR redirects blobs to `pkg-containers.githubusercontent.com`, which the O8 proxy guard sends to the closed port. The same cosign call in the Pod without the proxy variables verified 7.0.0. New DW-185 (high, blocking, owner Daniel through Correct Course): the guard is an amendment mechanism that the tests assert, so Build did not change it. The dev policy was set back to no signer (version 2). `mise run e2e`: 48 passed, 2 failed; `software.spec.ts` failed because its stubbed detail had no `signature` (now required), so the stub gained `signature: {state: pending}` and the file passes (7 of 7); `shell.spec.ts:59` timed out once and passed on a re-run (1.7 min of its 2 min budget).
+- 2026-12-20 -- Build, full `mise run check:test-db` (284 tests; run beside `mise run e2e` and the dev loop): 214 passed, then the port-forward died and 56 failed with `PoolTimedOut`; 14 others failed under load. The 70 failed tests ran again with the dev loop stopped: 68 passed; `posture::the_posture_counts_states_gaps_and_sources` (a 30 s timing tolerance) and `agent_reconnects::ten_clusters_reconnecting_at_once_keep_the_api_p95_below_1_s` (an API p95 bound) failed again, then both passed run alone (77 s, 97 s). So every database test passed in a run; the two are load-sensitive (DW-169).
+- 2026-12-20 -- Build, Unattended: DW-185 took its first option (a), which keeps the O8 guarantee. The closed proxy port is now `inventory/signatures/guard.rs`: a loopback CONNECT proxy for each check that refuses `*.sigstore.dev`, the trusted root's own service hosts and every request that is not CONNECT, and tunnels other hosts (the blob hosts of GHCR, Docker Hub, ECR). This differs from the frozen "closed loopback port" words; the intent (no call reaches Fulcio, Rekor or TUF) holds, and DW-185 carries the `architecture.md` O8 wording to Correct Course. `signature_cosign_calls.rs`: comments and one message only; its assertion (the proxy port is closed after the call) still holds. README updated. Checks: `cargo test signatures` 11 unit tests pass (3 new); the 17 signature database tests pass (434 s).
+- 2026-12-20 -- Build, dev deployment (`mise run dev`, `/api/v1/readyz` 200, the guard build served): `PUT /api/v1/signature-policy` with the podinfo 7.0.0 keyless identity gave version 3; podinfo 7.0.0 read `verified` with its signer, cosign `v3.1.6` and policy version 3; 6.9.4 and 6.9.3 `untrusted`; 5.0.0 `not_signed`; over the 147 registry artifacts: 52 `untrusted`, 48 `not_signed`, 46 `not_checked` (the `.sig` manifests), 1 `verified`, 0 `failed`. The policy was set back to no signer (version 4).
+
+- 2026-12-20 -- Build review (iteration 1, four layers on `anthropic/claude-fable-5-2`): 25 rows in the Review Triage Log; 17 patched by the parent session (the implementation child could not be re-engaged), 3 deferred (DW-177 extended, DW-186, DW-187; DW-184 extended), 4 rejected. Unattended: R25 (the guard against the frozen bullet) is an intent gap that would loop back to Daniel; the recommended option keeps the guard and leaves the decision to Daniel through Correct Course (DW-185), because a revert restores a known wrong `not_signed`.
+
+- 2026-12-20 -- Build review checks after the patches: `mise run check` passes (with `MISE_SHELLCHECK_VERSION=0.12.0`, DW-136; `test-rust` 460 of 460, including `signature_settings`); the 19 signature database tests passed (`signature_helm` failed once on a start race and now waits for the background withdrawal; then `signature_helm`, `signature_guard`, `signature_failures` 4 of 4); vitest of the changed pages pass. Dev deployment (`mise run dev`, `/api/v1/readyz` 200, the patched build running since 07:08:54): the podinfo 7.0.0 keyless policy gave version 5; 7.0.0 `verified`, 52 `untrusted`, 48 `not_signed`, 46 `not_checked`, 0 `failed`; the audit trail lists `artifact.signature_checked`; a subject with a control character answers the new 400 message; the policy was set back to no signer (version 6). Process note: one `git checkout` without arguments ran by mistake in this session (a no-op that printed the file list); no git state changed.
+
+- 2026-12-20 -- Build review: the ATDD test `signature_policy.rs::a_helm_policy_is_read_only` now waits for each Helm version with the new `Server::policy_becomes` (twice) instead of reading it once. Reason: R7 moved the Helm sync off the start path, so the version appears moments after the API answers; the test still asserts the same versions, sources and ledger entries. `signature_helm.rs` uses the same helper.
+
+- 2026-12-20 -- Build review, final checks on the patched tree: `mise run check` passes (`test-rust` 460 of 460; with `MISE_SHELLCHECK_VERSION=0.12.0`, DW-136); the 20 signature database tests pass (`-E 'test(/signature|returned/)'`, 621 s, all 20 green, including `signature_guard`, `signature_helm` and the edited `signature_policy`); `enumeration::a_stopped_enumeration_resumes_at_its_cursor` failed twice in loaded runs (database slow, its connection still `pending`) and passed alone (170 s), recorded in DW-169. Not run: `check:codeql` and `mise run e2e` on the final tree (the close stage runs both). Next: `bmad-code-review` in a fresh session (high-risk story).
+
+- 2026-12-20 -- Linear: drift gate `plan --check` reports only `no-baseline` for stories 4.12 and 4.13 (as at the plan). INF-113 moved to In Review (confirmed) with the activity note `55ed7727` (marker `story:4:4.10:in-review:build-lvvzmrys`), recorded in the manifest. T1-T8 stay `pending` (free issue limit) for Reconcile.
+
+- 2026-12-20 -- Build review, full `mise run check:test-db` on the final tree (dev loop stopped): 215 of 286 passed in 3786 s; the Pod reached its 3600 s deadline, so the last 69 tests failed with `PoolTimedOut` (DW-169), and `posture::the_posture_counts_states_gaps_and_sources` failed on its 30 s timing tolerance. The 71 failed tests ran again on a new Pod: 70 passed (1450 s); `posture::...` failed again under load (48.8 s off) and passed alone (73 s). So every database test passed in a run. The 20 new signature tests make the deadline risk of DW-169 larger (extended).
+
+- 2026-12-20 -- `mise run check:test-tasks` on the final tree: 128 of 128 pass (the 4 `chart-signatures` tests included; with `MISE_SHELLCHECK_VERSION=0.12.0`, DW-136). The final `mise run check` log ends "check: all steps passed" (vitest 623 of 623, `svelte-check` 0 errors).
+
 ## Review Triage Log
+
+Build review, iteration 1 (2026-12-20; Blind Hunter B, Edge Case Hunter E, Verification Gap V, Acceptance Auditor A; `anthropic/claude-fable-5-2`; diff `8d5f8244..@`).
+
+| # | Finding (layers) | Verdict | Route | Evidence and action |
+|---|------------------|---------|-------|---------------------|
+| R1 | `cargo fmt --check` fails on `guard.rs`, `tests.rs` (B) | medium | patch | Reproduced by `mise run check` (step `rust`). `cargo fmt`. |
+| R2 | A check that reaches the 19-min deadline records nothing and stays `pending` (B, E) | medium | patch | 100 signers x 120 s is possible. `job.rs`: `CALLS_BUDGET` 18 min; a signer past it is `failed` "ran out of time", so the result is recorded. |
+| R3 | A blob the guard refuses or cannot reach can read `not_signed` (B, E, A) | medium | patch | DW-185 showed cosign says "no signatures found" for a failed blob read. `Guard::take_failure`; `job.rs` turns `not_signed`/`untrusted` of that call into `failed` with the host; `guard.rs` tests. |
+| R4 | `failed` is final after 5 attempts (B, E) | low | reject | D4 (frozen) sets 5 attempts; Check again recovers. The re-check gap is added to DW-184. |
+| R5 | A returned digest gets no check and can read `pending` forever (B, E, A) | medium | patch | `artifact.rs` queued only `if inserted`; `enqueue_all` skips removed rows. Now `inserted || returned`. |
+| R6 | The classifier reads the 500-byte redacted tail (B, E) | medium | patch | `sbom::syft::redact` cut to 500 bytes before `classify`. `job.rs` classifies cosign's whole tail, then redacts only the stored reason. `signature_failures.rs` still proves no password is stored. |
+| R7 | `sync_helm` blocks the start before the API binds (B, E) | medium | patch | It looped forever on a database error before the listener bound. It now runs in the background (retrying every 2 s), so the start never waits for the database; `GET` shows `helm` while the list is set and `PUT` answers 409, so the short window until the version is written changes nothing an admin can do. A bounded first try was tried and dropped: it held a database-less start for 5 s (`sign_in::a_session_lookup_without_the_database_fails_closed_with_an_error_log`) and still raced under load. |
+| R8 | A policy change enqueues the fleet under the chain lock (B, E) | maybe-false | defer | Medium if true; dev fleet (147) is instant, no scale-anchor measurement. DW-186. |
+| R9 | A check of an artifact whose connection was deleted fails 5 times (B) | low | patch | `connection_id` is `SET NULL` and Software hides those rows. `job.rs` skips them. |
+| R10 | Emptying the Helm list keeps its signers trusted; the README says otherwise (B, E, A, V) | high | patch | `sync_helm` returned early on an empty list. Now a stored Helm policy is withdrawn by an empty version (ledgered); README and values updated; `tests/signature_helm.rs` covers withdraw, edit and Helm again. |
+| R11 | No test runs cosign through the real guard (B, V, A) | medium | patch | The recorder replaced the guard. New `tests/signature_guard.rs`: a held check's live proxy refuses Sigstore and a trusted-root host (403) and tunnels the registry (200), then verifies. |
+| R12 | A custom trusted root is only checked for JSON (B, E) | low | patch | `{}` started. `from_env` requires the trusted-root `mediaType`; README, values, `signature_settings.rs`. |
+| R13 | "needs an subject"; one message for too long or a control character (B) | low | patch | `signer.rs` messages corrected. |
+| R14 | `AGENTS.md` Layout has no row for the story (B) | low | defer | Agent-context file; added to DW-177. |
+| R15 | Spec record drift: DW-185 line, notes without `guard.rs`, AC-to-test paths, Verification path (B, A, V) | low | reject | Spec edit; the record sections were corrected as bookkeeping. |
+| R16 | `signatures/tests.rs` 331 lines (B); `job.rs` 308 after R2-R6 | low | patch | The cosign-call test moved into `cosign.rs`; `record.rs` holds the result row and entry. |
+| R17 | The guard refuses plain-HTTP requests, so an HTTP registry's redirect fails (E, V) | low | reject | Rare (HTTP registries serve blobs themselves); after R3 it is `failed`, never hidden; README says HTTPS only. Forwarding would add a second proxy mode. |
+| R18 | The cosign version is read once at start (E) | low | reject | A one-off failure of `cosign version --json` is unlikely; a fix adds lazy shared state. |
+| R19 | Credentials sit in a temp file during the call (E, claim) | false | reject | The approved Credentials rule requires the 0700 run-folder Docker config, removed after the call and swept at start. |
+| R20 | Check again on a retryable check is untested (V) | medium | patch | `signature_failures.rs` uses `POST .../checks` in place of moving the job by SQL. |
+| R21 | Out-of-order results across versions are untested (V) | low | defer | The watched cosign has one global hold. DW-187. |
+| R22 | Start refusal for a bad Helm list or trusted root is untested (V) | medium | patch | New standalone `tests/signature_settings.rs`. |
+| R23 | The panel's add and remove lists are untested (V, A) | medium | patch | `withSigner`/`withoutSigner` in `policy.ts`, used by the page; `policy.test.ts` asserts both. The inline error rendering stays untested (low). |
+| R24 | The audit-trail words of `artifact.signature_checked` are unasserted (V) | low | patch | One more case in `software-detail.test.ts`. |
+| R25 | The proxy guard contradicts the frozen "closed loopback port" bullet and O8 (A) | high | intent_gap | Unattended: kept (DW-185's first option keeps O8's guarantee; a revert brings back wrong `not_signed` on GHCR). No loopback; DW-185 (medium) asks Daniel to decide through Correct Course. |
 
 ## Verification
 
 **Commands:**
 - `mise run gen:api` then `mise run check` -- all steps pass
-- `mise run check:test-db` -- `tests/signatures.rs` and the extended tests pass
+- `mise run check:test-db` -- the `tests/signature_*.rs` files and the extended tests pass
 - `mise run e2e` and the air-gapped e2e (`ci:e2e`) -- the Sigstore hosts are blocked
 
 **Manual checks:**

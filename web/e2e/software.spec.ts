@@ -69,7 +69,8 @@ const detail = (n: number, step?: string) => ({
 		},
 		freshness: [],
 		caveats: []
-	}
+	},
+	signature: { state: 'pending' }
 });
 
 const EMPTY_FINDINGS = {

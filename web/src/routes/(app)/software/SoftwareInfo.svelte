@@ -8,6 +8,7 @@
 	import { runsInWords } from '$lib/software/deployment';
 	import { builtWords, howWeKnow, sourceWords, type ArtifactDetail } from '$lib/software/software';
 	import CheckAgain from './CheckAgain.svelte';
+	import Signed from './Signed.svelte';
 
 	let {
 		detail,
@@ -69,7 +70,7 @@
 		{@render row(software.lastChecked, checked)}
 		{#snippet quality()}<span class="text-text-3">{software.notMeasuredYet}</span>{/snippet}
 		{@render row(software.dataQuality, quality)}
-		{#snippet signed()}<span class="text-text-3">{software.notCheckedYet}</span>{/snippet}
+		{#snippet signed()}<Signed signature={detail.signature} {now} />{/snippet}
 		{@render row(software.signed, signed)}
 		{#snippet type()}{TYPE_WORDS[detail.type]}{/snippet}
 		{@render row(software.type, type)}

@@ -31,7 +31,7 @@ use crate::{
     evidence,
     feeds::bundle::{self, Importer},
     health::{Readiness, Storage},
-    inventory::{Inventory, Software},
+    inventory::{Inventory, Signatures, Software},
     posture::{Issues, Posture},
     preferences,
 };
@@ -52,6 +52,8 @@ pub struct Api {
     pub posture: Posture,
     pub issues: Issues,
     pub software: Software,
+    /// The signature policy and its checks (Story 4.10).
+    pub signatures: Signatures,
     /// Clusters and their enrollment tokens; the agent port shares it.
     pub agents: agentgw::Gateway,
     /// Inserts jobs; the client that works them runs beside the server.

@@ -226,7 +226,7 @@ async fn a_helm_policy_is_read_only(superuser: PgPool) -> TestResult {
     let artifact = artifact_of(&mut sql, &image.digest).await?;
 
     // The Helm list is the policy: version 1 at the first start, in the ledger.
-    let policy = fleet.server.policy(&fleet.auditor)?;
+    let policy = fleet.server.policy_becomes(&fleet.auditor, 1)?;
     assert_eq!(
         (&policy["version"], &policy["source"]),
         (&json!(1), &json!("helm")),
@@ -269,7 +269,7 @@ async fn a_helm_policy_is_read_only(superuser: PgPool) -> TestResult {
         helm_key(&trusted.public_pem()?),
     ];
     fleet.restart(vec![helm_signers(&both)])?;
-    let policy = fleet.server.policy(&fleet.auditor)?;
+    let policy = fleet.server.policy_becomes(&fleet.auditor, 2)?;
     assert_eq!(
         (&policy["version"], &policy["source"]),
         (&json!(2), &json!("helm")),

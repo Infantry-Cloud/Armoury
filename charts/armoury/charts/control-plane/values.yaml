@@ -121,6 +121,20 @@ signing:
   # key at start).
   previousPublicKeys: []
 
+# Artifact signature checks (Story 4.10): cosign verifies each registry image and OCI artifact
+# against the trusted signers; a result is shown only, never an issue.
+signatures:
+  # The trusted signers: `{kind: key, publicKey: <PEM, ECDSA P-256>}` or `{kind: keyless, issuer:
+  # <OIDC issuer>, subject: <certificate subject>}`, exact strings. Not empty: this list is the
+  # policy and Settings → Policy is read-only; a changed list is a new version at start. Empty:
+  # admins set it in Settings → Policy, and until then nothing is checked; a list emptied later is
+  # withdrawn by an empty version at start. A bad entry refuses the start.
+  trustedSigners: []
+  # A Sigstore `trusted_root.json` (the document's text, `--set-file`) that replaces the built-in
+  # public-good root, for a private Sigstore or a newer root. Empty: the built-in root. Not a
+  # Sigstore trusted root (JSON with its `mediaType`): the start is refused.
+  trustedRoot: ""
+
 # Syft and Grype run in this container and share its memory: a large image needs about 1 GiB per
 # Syft run and a Grype run about 100 MB, so 5Gi fits the default workers and the server.
 resources:

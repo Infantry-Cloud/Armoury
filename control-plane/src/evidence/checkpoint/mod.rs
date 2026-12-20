@@ -44,8 +44,7 @@ pub const DEFAULT_INTERVAL: Duration = Duration::from_secs(24 * 3600);
 const INTERVAL_SETTING: &str = "ARMOURY_LEDGER_CHECKPOINT_INTERVAL";
 /// One advisory lock key for the key entry, so two starts record one key once.
 const KEY_ENTRY_LOCK: i64 = 0x6b65_795f_6164_6464;
-/// The advisory lock key of the ledger chain that `evidence.append` takes ('evidence' as ASCII bytes).
-const CHAIN_LOCK: i64 = 7_311_146_925_001_958_245;
+use super::CHAIN_LOCK;
 
 /// What verification needs: cosign, the trusted public keys and the object store.
 #[derive(Clone, Debug)]

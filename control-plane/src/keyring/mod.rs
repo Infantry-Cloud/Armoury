@@ -10,6 +10,8 @@ use uuid::Uuid;
 /// The Secret value must carry at least this much entropy text; the chart generates 64 characters.
 const MIN_SECRET_CHARS: usize = 32;
 const DATA_KEY_BYTES: usize = 32;
+/// How long a re-wrap after a master-key rotation waits before it tries again.
+const REWRAP_RETRY: std::time::Duration = std::time::Duration::from_secs(10);
 
 /// A table of sealed values: its select (`$1` the previous key ID) and its update (`$1` the record).
 struct SealedTable {
@@ -199,6 +201,29 @@ impl MasterKeys {
         }
         transaction.commit().await?;
         Ok(rewrapped)
+    }
+
+    /// `rewrap_previous`, tried again until the database answers; for a task spawned at start.
+    pub async fn rewrap_previous_until_done(self, pool: PgPool) {
+        loop {
+            match self.rewrap_previous(&pool).await {
+                Ok(rewrapped) => {
+                    // NOTE: the rotation steps (chart README) wait for this line, also when nothing moved.
+                    if self.rotating() {
+                        tracing::info!(
+                            rewrapped,
+                            current = self.current_id(),
+                            "credentials re-wrapped under the current master key"
+                        );
+                    }
+                    return;
+                }
+                Err(error) => {
+                    tracing::warn!(%error, "re-wrapping credentials failed; trying again");
+                    tokio::time::sleep(REWRAP_RETRY).await;
+                }
+            }
+        }
     }
 
     fn key(&self, key_id: &str) -> Result<&MasterKey, Error> {

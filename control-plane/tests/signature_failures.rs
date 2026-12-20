@@ -102,9 +102,11 @@ async fn a_registry_failure_is_failed_with_its_reason_and_retried(superuser: PgP
     );
     assert_log_holds_none(&fleet.server, &[password], "a failed signature check");
 
-    // The registry answers again: the retry verifies, and the reason is gone.
+    // The registry answers again: Check again runs the waiting retry now, and the reason is gone.
     cosign.allow()?;
-    run_check_jobs_now(&mut sql, &artifact).await?;
+    let checks = format!("/api/v1/artifacts/{artifact}/checks");
+    let accepted = fleet.server.with_session("POST", &checks, &fleet.analyst)?;
+    assert_eq!(accepted.status, 202, "{}", accepted.body);
     let seen = fleet
         .server
         .checked_under(&fleet.auditor, &artifact, "verified", 1)?;

@@ -34,10 +34,8 @@ const DEFAULT_LISTEN_ADDR: &str = "0.0.0.0:8080";
 const DEFAULT_WEB_ROOT: &str = "/usr/share/armoury/web";
 /// Worker slots of the inventory queue (enumeration).
 const INVENTORY_WORKERS: usize = 2;
-/// NOTE: must stay above every job timeout (SBOM 25 min, enumeration 15 min, scan 12 min).
+/// NOTE: must stay above every job timeout (SBOM 25 min, signatures 20, enumeration 15, scan 12).
 const RESCUE_AFTER: Duration = Duration::from_secs(26 * 60);
-/// How long a re-wrap after a master-key rotation waits before it tries again.
-const REWRAP_RETRY: Duration = Duration::from_secs(10);
 /// How long `armoury migrate` waits for the database to answer.
 const DEFAULT_MIGRATE_TIMEOUT: Duration = Duration::from_secs(600);
 
@@ -248,7 +246,8 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     let sbom_workers = inventory::sbom_workers(sbom_setting.as_deref(), cpus)
         .map_err(anyhow::Error::msg)
         .context("ARMOURY_SBOM_WORKERS")?;
-    let pool = database.lazy_pool(INVENTORY_WORKERS + sbom_workers + scan::WORKERS);
+    let job_slots = INVENTORY_WORKERS + sbom_workers + scan::WORKERS + inventory::SIGNATURE_WORKERS;
+    let pool = database.lazy_pool(job_slots);
     let storage = health::StorageConfig::from_env().context("storage health settings")?;
     let capacity = match (storage.volume_claim, storage.budget) {
         (Some(claim), _) => health::Capacity::Volume {
@@ -273,7 +272,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     tokio::spawn(checkpoints.every(checkpoint_interval));
     let keys = keyring::MasterKeys::from_env().context("master key (ARMOURY_MASTER_KEY)")?;
     tracing::info!(master_key = ?keys, "master key loaded");
-    tokio::spawn(rewrap_previous_key(keys.clone(), pool.clone()));
+    tokio::spawn(keys.clone().rewrap_previous_until_done(pool.clone()));
     let agent_listen = agent_port.listen;
     // Posture and Software read each cluster's connection by the same thresholds.
     let agent_settings = agent_port.clone();
@@ -297,6 +296,9 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         .map_err(anyhow::Error::msg)
         .context("ARMOURY_SBOM_TIMEOUT")?;
     tracing::info!(sbom_workers, syft = %syft.display(), ?syft_timeout, "SBOM generation configured");
+    let cosign = tools::program_from_env("cosign", "ARMOURY_TEST_COSIGN");
+    let signatures = inventory::Signatures::from_env(inventory.clone(), cosign).await;
+    let signatures = signatures.map_err(anyhow::Error::msg)?;
     let air_gapped = instance::air_gapped_from_env()?;
     let feeds_dir = feeds::dir_from_env();
     let grype = tools::program_from_env("grype", "ARMOURY_TEST_GRYPE");
@@ -346,6 +348,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         syft,
         syft_timeout,
     ))?;
+    workers.add(inventory::SignatureChecker::new(signatures.clone()))?;
     workers.add(scan::Scanner::new(
         pool.clone(),
         store.clone(),
@@ -363,14 +366,20 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
             riverqueue::QueueConfig::new(sbom_workers),
         )
         .queue(scan::QUEUE, riverqueue::QueueConfig::new(scan::WORKERS))
+        .queue(
+            inventory::SIGNATURE_QUEUE,
+            riverqueue::QueueConfig::new(inventory::SIGNATURE_WORKERS),
+        )
         .periodic_job(inventory::periodic_job(reenumerate)?)
         .maintenance(riverqueue::MaintenanceConfig::default().with_rescue_after(RESCUE_AFTER))
         .build()
         .context("job queue")?;
     inventory::sweep_run_folders(&std::env::temp_dir());
     tools::sweep(&std::env::temp_dir(), scan::RUN_FOLDER);
+    inventory::sweep_signature_folders(&std::env::temp_dir());
     tools::sweep(&std::env::temp_dir(), enrichment::SCRATCH_PREFIX);
     let mut jobs = queue.start().context("starting the job queue")?;
+    tokio::spawn(signatures.clone().sync_helm(queue.clone()));
     tokio::spawn(scan::enqueue_missing(pool.clone(), queue.clone()));
     tokio::spawn(inventory::index_missing_keys(pool.clone(), store.clone()));
     if let Some(source) = feeds_source {
@@ -416,6 +425,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         storage: health::Storage::new(pool, capacity, storage.warn_percent, checkpoint_failure),
         agents,
         inventory,
+        signatures,
         queue,
     };
     let policies = auth::rbac::Policies::generated().context("RBAC policy table")?;
@@ -443,29 +453,6 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     }
     stopped.context("stopping the job queue")?;
     served
-}
-
-/// After a master-key rotation, moves every data key under the current key; waits for the database.
-async fn rewrap_previous_key(keys: keyring::MasterKeys, pool: sqlx::PgPool) {
-    loop {
-        match keys.rewrap_previous(&pool).await {
-            Ok(rewrapped) => {
-                // NOTE: the rotation steps (chart README) wait for this line, also when nothing moved.
-                if keys.rotating() {
-                    tracing::info!(
-                        rewrapped,
-                        current = keys.current_id(),
-                        "credentials re-wrapped under the current master key"
-                    );
-                }
-                return;
-            }
-            Err(error) => {
-                tracing::warn!(%error, "re-wrapping credentials failed; trying again");
-                tokio::time::sleep(REWRAP_RETRY).await;
-            }
-        }
-    }
 }
 
 /// The Kubernetes client that reads the database volume claim; none when no configuration exists

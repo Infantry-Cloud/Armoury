@@ -1,5 +1,5 @@
-//! The two writes of Software: Check again (one artifact's SBOM and scan queued again, with its
-//! ledger entry) and Try again (a connection's enumeration due now).
+//! The two writes of Software: Check again (one artifact's SBOM, scan and signature check queued
+//! again, with its ledger entry) and Try again (a connection's enumeration due now).
 
 use riverqueue::{Client, database::begin_postgres};
 use serde_json::json;
@@ -9,7 +9,7 @@ use uuid::Uuid;
 use super::store::{SBOM_JOB, SCAN_JOB, in_scope};
 use crate::{
     evidence,
-    inventory::{Error, enumerate::Enumerate, sbom::Sbom},
+    inventory::{Error, enumerate::Enumerate, sbom::Sbom, signatures},
 };
 
 /// Who asks: the actor `user:<id>` and the name the audit trail shows.
@@ -49,6 +49,14 @@ pub async fn check(
     for job in waiting {
         queue.jobs().retry(job).tx(&mut transaction).await?;
     }
+    let (artifact_type, media_type): (String, Option<String>) =
+        sqlx::query_as("SELECT artifact_type, media_type FROM inventory.artifacts WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut *transaction)
+            .await?;
+    // DW-184: a digest signed after its check is checked again here.
+    let media_type = media_type.as_deref();
+    signatures::enqueue(&mut transaction, queue, id, &artifact_type, media_type).await?;
     let actor = format!("user:{}", requester.user_id);
     let fact = evidence::Fact {
         entry_type: "artifact.check_requested",

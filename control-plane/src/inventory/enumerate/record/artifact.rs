@@ -1,5 +1,5 @@
 //! One enumerated artifact's writes: its row (reclassified when its media type is first read), its
-//! `artifact.discovered` entry and its SBOM job.
+//! `artifact.discovered` entry, its SBOM job and, at its first discovery, its signature check.
 
 use riverqueue::Client;
 use serde_json::json;
@@ -9,7 +9,9 @@ use uuid::Uuid;
 use super::Run;
 use crate::{
     evidence,
-    inventory::{Error, connector::Item, enumerate::ACTOR, registry::media, sbom::Sbom},
+    inventory::{
+        Error, connector::Item, enumerate::ACTOR, registry::media, sbom::Sbom, signatures,
+    },
 };
 
 /// Upserts one registry artifact or package version; a new or returned artifact gets an
@@ -83,6 +85,10 @@ pub async fn record(
             actor: ACTOR,
         };
         evidence::append(transaction, &fact).await?;
+        // After the append: it holds the chain lock, which a policy change takes before it reads.
+        // A returned digest is checked again: a policy change skipped it while it was removed.
+        let media_type = media_type.as_deref();
+        signatures::enqueue(transaction, queue, id, &artifact_type, media_type).await?;
     }
     // ponytail: `unsupported` is final; a Syft upgrade that catalogues a new type needs a re-check
     // of those rows (a migration that deletes their `unsupported` SBOMs).

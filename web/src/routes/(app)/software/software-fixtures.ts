@@ -84,7 +84,8 @@ export const DETAIL: ArtifactDetail = {
 		},
 		freshness: [],
 		caveats: []
-	}
+	},
+	signature: { state: 'pending' }
 };
 
 export const ISSUES: FindingList = {

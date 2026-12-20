@@ -31,6 +31,8 @@ type PolicyCalls = {
 		body: { version: number; signers: Signer[] },
 		fetch: typeof globalThis.fetch
 	) => Promise<Policy>;
+	withSigner: (signers: Signer[], signer: Signer) => Signer[];
+	withoutSigner: (signers: Signer[], index: number) => Signer[];
 };
 
 // NOTE: a glob, not an import: the type check and the other tests stay green until Build writes the panel.
@@ -155,4 +157,14 @@ test('a refused save throws the API reason, for the inline error', async () => {
 	const refused = savePolicy({ version: 3, signers: [] }, fetch);
 	await expect(refused).rejects.toBeInstanceOf(ApiError);
 	await expect(refused).rejects.toMatchObject({ status: 409, message });
+});
+
+test('an add sends every signer and the new one; a remove sends every signer but that one', async () => {
+	const { withSigner, withoutSigner } = await calls();
+	const key = { kind: 'key' as const, public_key: PEM };
+	const keyless = { kind: 'keyless' as const, issuer: ISSUER, subject: SUBJECT };
+	const other = { kind: 'keyless' as const, issuer: ISSUER, subject: `${SUBJECT}-2` };
+	expect(withSigner(TWO.signers, other)).toEqual([key, keyless, other]);
+	expect(withoutSigner(TWO.signers, 0)).toEqual([keyless]);
+	expect(withoutSigner(TWO.signers, 1)).toEqual([key]);
 });

@@ -338,6 +338,8 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
 
 
 
+
+
     #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
     #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
     pub struct GetArtifactPathParams {
@@ -895,13 +897,17 @@ pub struct ArtifactDetail {
     #[serde(skip_serializing_if="Option::is_none")]
     pub locations: Option<Vec<models::RunningLocation>>,
 
+    #[serde(rename = "signature")]
+          #[validate(nested)]
+    pub signature: models::ArtifactSignature,
+
 }
 
 
 
 impl ArtifactDetail {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(id: uuid::Uuid, name: String, r_type: models::ArtifactType, source: models::ArtifactSource, state: models::ArtifactState, digest: String, tags: Vec<String>, packages: models::ArtifactPackageCounts, issues_trend: Vec<models::TrendPoint>, provenance: models::Provenance, ) -> ArtifactDetail {
+    pub fn new(id: uuid::Uuid, name: String, r_type: models::ArtifactType, source: models::ArtifactSource, state: models::ArtifactState, digest: String, tags: Vec<String>, packages: models::ArtifactPackageCounts, issues_trend: Vec<models::TrendPoint>, provenance: models::Provenance, signature: models::ArtifactSignature, ) -> ArtifactDetail {
         ArtifactDetail {
  id,
  name,
@@ -922,6 +928,7 @@ impl ArtifactDetail {
  provenance,
  deployment: None,
  locations: None,
+ signature,
         }
     }
 }
@@ -994,6 +1001,8 @@ impl std::fmt::Display for ArtifactDetail {
 
             // Skipping locations in query parameter serialization
 
+            // Skipping signature in query parameter serialization
+
         ];
 
         write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
@@ -1030,6 +1039,7 @@ impl std::str::FromStr for ArtifactDetail {
             pub provenance: Vec<models::Provenance>,
             pub deployment: Vec<models::ArtifactDeployment>,
             pub locations: Vec<Vec<models::RunningLocation>>,
+            pub signature: Vec<models::ArtifactSignature>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -1082,6 +1092,8 @@ impl std::str::FromStr for ArtifactDetail {
                     #[allow(clippy::redundant_clone)]
                     "deployment" => intermediate_rep.deployment.push(<models::ArtifactDeployment as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     "locations" => return std::result::Result::Err("Parsing a container in this style is not supported in ArtifactDetail".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "signature" => intermediate_rep.signature.push(<models::ArtifactSignature as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing ArtifactDetail".to_string())
                 }
             }
@@ -1111,6 +1123,7 @@ impl std::str::FromStr for ArtifactDetail {
             provenance: intermediate_rep.provenance.into_iter().next().ok_or_else(|| "provenance missing in ArtifactDetail".to_string())?,
             deployment: intermediate_rep.deployment.into_iter().next(),
             locations: intermediate_rep.locations.into_iter().next(),
+            signature: intermediate_rep.signature.into_iter().next().ok_or_else(|| "signature missing in ArtifactDetail".to_string())?,
         })
     }
 }
@@ -1929,6 +1942,208 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ArtifactPack
                     match <ArtifactPackageList as std::str::FromStr>::from_str(value) {
                         std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
                         std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into ArtifactPackageList - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// The signature check of this software under the current signature policy (FR32). `verified`: a trusted signer's signature verifies; `not_signed`: no signature; `untrusted`: signed, but by no trusted signer or not for this digest; `failed`: the check could not run (`reason`); `not_checked`: a type that is not checked; `no_policy`: no trusted signer is set; `pending`: no result for the current policy version yet. The other fields come with a check (`verified`, `not_signed`, `untrusted`, `failed`). Shown only: never an issue or a Needs attention count.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct ArtifactSignature {
+    /// Note: inline enums are not fully supported by openapi-generator
+    #[serde(rename = "state")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub state: String,
+
+    /// With `verified`, the key's `sha256:` fingerprint, or `<subject> (<issuer>)`.
+    #[serde(rename = "signer")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub signer: Option<String>,
+
+    #[serde(rename = "policy_version")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub policy_version: Option<i64>,
+
+    #[serde(rename = "cosign_version")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub cosign_version: Option<String>,
+
+    #[serde(rename = "checked_at")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub checked_at: Option<jiff::Timestamp>,
+
+    /// With `failed`, why the check could not run.
+    #[serde(rename = "reason")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub reason: Option<String>,
+
+}
+
+
+
+impl ArtifactSignature {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(state: String, ) -> ArtifactSignature {
+        ArtifactSignature {
+ state,
+ signer: None,
+ policy_version: None,
+ cosign_version: None,
+ checked_at: None,
+ reason: None,
+        }
+    }
+}
+
+/// Converts the ArtifactSignature value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for ArtifactSignature {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("state".to_string()),
+            Some(self.state.to_string()),
+
+
+            self.signer.as_ref().map(|signer| {
+                [
+                    "signer".to_string(),
+                    signer.to_string(),
+                ].join(",")
+            }),
+
+
+            self.policy_version.as_ref().map(|policy_version| {
+                [
+                    "policy_version".to_string(),
+                    policy_version.to_string(),
+                ].join(",")
+            }),
+
+
+            self.cosign_version.as_ref().map(|cosign_version| {
+                [
+                    "cosign_version".to_string(),
+                    cosign_version.to_string(),
+                ].join(",")
+            }),
+
+            // Skipping checked_at in query parameter serialization
+
+
+            self.reason.as_ref().map(|reason| {
+                [
+                    "reason".to_string(),
+                    reason.to_string(),
+                ].join(",")
+            }),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a ArtifactSignature value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for ArtifactSignature {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub state: Vec<String>,
+            pub signer: Vec<String>,
+            pub policy_version: Vec<i64>,
+            pub cosign_version: Vec<String>,
+            pub checked_at: Vec<jiff::Timestamp>,
+            pub reason: Vec<String>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing ArtifactSignature".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "state" => intermediate_rep.state.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "signer" => intermediate_rep.signer.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "policy_version" => intermediate_rep.policy_version.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "cosign_version" => intermediate_rep.cosign_version.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "checked_at" => intermediate_rep.checked_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "reason" => intermediate_rep.reason.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing ArtifactSignature".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(ArtifactSignature {
+            state: intermediate_rep.state.into_iter().next().ok_or_else(|| "state missing in ArtifactSignature".to_string())?,
+            signer: intermediate_rep.signer.into_iter().next(),
+            policy_version: intermediate_rep.policy_version.into_iter().next(),
+            cosign_version: intermediate_rep.cosign_version.into_iter().next(),
+            checked_at: intermediate_rep.checked_at.into_iter().next(),
+            reason: intermediate_rep.reason.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<ArtifactSignature> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<ArtifactSignature>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<ArtifactSignature>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for ArtifactSignature - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ArtifactSignature> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <ArtifactSignature as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into ArtifactSignature - {err}"#))
                     }
              },
              std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
@@ -13809,6 +14024,495 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<SignInLimits
                     match <SignInLimitsConfig as std::str::FromStr>::from_str(value) {
                         std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
                         std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into SignInLimitsConfig - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// The fleet-wide signature policy: the signers whose signatures Armoury trusts. `source` is `helm` when the Helm list `control-plane.signatures.trustedSigners` sets it (read-only), else `settings`. Version 0 has no signer: nothing is checked.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct SignaturePolicy {
+    #[serde(rename = "version")]
+    pub version: i64,
+
+    /// Note: inline enums are not fully supported by openapi-generator
+    #[serde(rename = "source")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub source: String,
+
+    #[serde(rename = "signers")]
+          #[validate(nested)]
+    pub signers: Vec<models::Signer>,
+
+    #[serde(rename = "changed_at")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub changed_at: Option<jiff::Timestamp>,
+
+    /// The user name of the admin who saved it; absent for a Helm version.
+    #[serde(rename = "changed_by")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub changed_by: Option<String>,
+
+}
+
+
+
+impl SignaturePolicy {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(version: i64, source: String, signers: Vec<models::Signer>, ) -> SignaturePolicy {
+        SignaturePolicy {
+ version,
+ source,
+ signers,
+ changed_at: None,
+ changed_by: None,
+        }
+    }
+}
+
+/// Converts the SignaturePolicy value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for SignaturePolicy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("version".to_string()),
+            Some(self.version.to_string()),
+
+
+            Some("source".to_string()),
+            Some(self.source.to_string()),
+
+            // Skipping signers in query parameter serialization
+
+            // Skipping changed_at in query parameter serialization
+
+
+            self.changed_by.as_ref().map(|changed_by| {
+                [
+                    "changed_by".to_string(),
+                    changed_by.to_string(),
+                ].join(",")
+            }),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a SignaturePolicy value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for SignaturePolicy {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub version: Vec<i64>,
+            pub source: Vec<String>,
+            pub signers: Vec<Vec<models::Signer>>,
+            pub changed_at: Vec<jiff::Timestamp>,
+            pub changed_by: Vec<String>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing SignaturePolicy".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "version" => intermediate_rep.version.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "source" => intermediate_rep.source.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "signers" => return std::result::Result::Err("Parsing a container in this style is not supported in SignaturePolicy".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "changed_at" => intermediate_rep.changed_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "changed_by" => intermediate_rep.changed_by.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing SignaturePolicy".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(SignaturePolicy {
+            version: intermediate_rep.version.into_iter().next().ok_or_else(|| "version missing in SignaturePolicy".to_string())?,
+            source: intermediate_rep.source.into_iter().next().ok_or_else(|| "source missing in SignaturePolicy".to_string())?,
+            signers: intermediate_rep.signers.into_iter().next().ok_or_else(|| "signers missing in SignaturePolicy".to_string())?,
+            changed_at: intermediate_rep.changed_at.into_iter().next(),
+            changed_by: intermediate_rep.changed_by.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<SignaturePolicy> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<SignaturePolicy>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<SignaturePolicy>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for SignaturePolicy - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<SignaturePolicy> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <SignaturePolicy as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into SignaturePolicy - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// The full signer list that replaces the policy `version`, the current one.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct SignaturePolicyInput {
+    #[serde(rename = "version")]
+    pub version: i64,
+
+    #[serde(rename = "signers")]
+    #[validate(
+            length(max = 100),
+          nested,
+    )]
+    pub signers: Vec<models::Signer>,
+
+}
+
+
+
+impl SignaturePolicyInput {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(version: i64, signers: Vec<models::Signer>, ) -> SignaturePolicyInput {
+        SignaturePolicyInput {
+ version,
+ signers,
+        }
+    }
+}
+
+/// Converts the SignaturePolicyInput value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for SignaturePolicyInput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("version".to_string()),
+            Some(self.version.to_string()),
+
+            // Skipping signers in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a SignaturePolicyInput value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for SignaturePolicyInput {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub version: Vec<i64>,
+            pub signers: Vec<Vec<models::Signer>>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing SignaturePolicyInput".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "version" => intermediate_rep.version.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "signers" => return std::result::Result::Err("Parsing a container in this style is not supported in SignaturePolicyInput".to_string()),
+                    _ => return std::result::Result::Err("Unexpected key while parsing SignaturePolicyInput".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(SignaturePolicyInput {
+            version: intermediate_rep.version.into_iter().next().ok_or_else(|| "version missing in SignaturePolicyInput".to_string())?,
+            signers: intermediate_rep.signers.into_iter().next().ok_or_else(|| "signers missing in SignaturePolicyInput".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<SignaturePolicyInput> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<SignaturePolicyInput>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<SignaturePolicyInput>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for SignaturePolicyInput - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<SignaturePolicyInput> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <SignaturePolicyInput as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into SignaturePolicyInput - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// A trusted signer: `key`, an ECDSA P-256 PEM public key (`public_key`; the answer adds its `sha256:` `fingerprint`), or `keyless`, an exact OIDC `issuer` and certificate `subject`.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct Signer {
+    /// Note: inline enums are not fully supported by openapi-generator
+    #[serde(rename = "kind")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub kind: String,
+
+    #[serde(rename = "public_key")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub public_key: Option<String>,
+
+    #[serde(rename = "fingerprint")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub fingerprint: Option<String>,
+
+    #[serde(rename = "issuer")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub issuer: Option<String>,
+
+    #[serde(rename = "subject")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub subject: Option<String>,
+
+}
+
+
+
+impl Signer {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(kind: String, ) -> Signer {
+        Signer {
+ kind,
+ public_key: None,
+ fingerprint: None,
+ issuer: None,
+ subject: None,
+        }
+    }
+}
+
+/// Converts the Signer value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for Signer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("kind".to_string()),
+            Some(self.kind.to_string()),
+
+
+            self.public_key.as_ref().map(|public_key| {
+                [
+                    "public_key".to_string(),
+                    public_key.to_string(),
+                ].join(",")
+            }),
+
+
+            self.fingerprint.as_ref().map(|fingerprint| {
+                [
+                    "fingerprint".to_string(),
+                    fingerprint.to_string(),
+                ].join(",")
+            }),
+
+
+            self.issuer.as_ref().map(|issuer| {
+                [
+                    "issuer".to_string(),
+                    issuer.to_string(),
+                ].join(",")
+            }),
+
+
+            self.subject.as_ref().map(|subject| {
+                [
+                    "subject".to_string(),
+                    subject.to_string(),
+                ].join(",")
+            }),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a Signer value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for Signer {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub kind: Vec<String>,
+            pub public_key: Vec<String>,
+            pub fingerprint: Vec<String>,
+            pub issuer: Vec<String>,
+            pub subject: Vec<String>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing Signer".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "kind" => intermediate_rep.kind.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "public_key" => intermediate_rep.public_key.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "fingerprint" => intermediate_rep.fingerprint.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "issuer" => intermediate_rep.issuer.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "subject" => intermediate_rep.subject.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing Signer".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(Signer {
+            kind: intermediate_rep.kind.into_iter().next().ok_or_else(|| "kind missing in Signer".to_string())?,
+            public_key: intermediate_rep.public_key.into_iter().next(),
+            fingerprint: intermediate_rep.fingerprint.into_iter().next(),
+            issuer: intermediate_rep.issuer.into_iter().next(),
+            subject: intermediate_rep.subject.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<Signer> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<Signer>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<Signer>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for Signer - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Signer> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <Signer as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into Signer - {err}"#))
                     }
              },
              std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))

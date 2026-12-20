@@ -67,6 +67,21 @@ impl Server {
         response.json()
     }
 
+    /// Waits until the policy has `version`: the start records the Helm list in the background.
+    pub fn policy_becomes(&self, session: &str, version: i64) -> TestResult<Value> {
+        let mut seen = Value::Null;
+        let reached = becomes_true(CHECKS_WITHIN, || {
+            seen = self.policy(session)?;
+            Ok(seen["version"] == version)
+        })?;
+        assert!(
+            reached,
+            "the policy never reached version {version}: {seen}\n{}",
+            self.log()
+        );
+        Ok(seen)
+    }
+
     /// `PUT /api/v1/signature-policy` with `{version, signers}`; `version` is the one it replaces.
     pub fn put_policy(
         &self,
