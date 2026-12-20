@@ -7,7 +7,7 @@
 // One flat test, no subtests, so the JUnit testcase keeps the planned check name.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { test } from 'node:test';
@@ -66,10 +66,14 @@ function runTask(dir, bin, extra) {
 	const calls = join(workdir, 'calls.log');
 	const record = join(workdir, 'record.md');
 	writeFileSync(record, HEADER);
+	// NOTE: a file, not `input`: a task that exits before it reads a pipe fails the write with EPIPE (CI run 50644643467).
+	const offered = join(workdir, 'stdin.txt');
+	writeFileSync(offered, 'yes\n');
+	const stdin = openSync(offered, 'r');
 	const result = spawnSync(TASK, [], {
 		cwd: workdir,
 		encoding: 'utf8',
-		input: 'yes\n',
+		stdio: [stdin, 'pipe', 'pipe'],
 		timeout: 60_000,
 		env: {
 			PATH: `${bin}${delimiter}${process.env.PATH}`,
@@ -84,6 +88,7 @@ function runTask(dir, bin, extra) {
 			...extra,
 		},
 	});
+	closeSync(stdin);
 	const parsed = (existsSync(calls) ? readFileSync(calls, 'utf8').split('\n').filter(Boolean) : []).map((line) => {
 		const [tool, stdin, args] = line.split('\t');
 		return { tool, stdin, args };
