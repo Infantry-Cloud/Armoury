@@ -10,7 +10,8 @@ metadata:
 spec:
   restartPolicy: Never
   # Safety net: stops the Pod if a run dies without its cleanup (for example SIGKILL).
-  activeDeadlineSeconds: 3600
+  # NOTE: 288 tests outran 3600 s in CI runs 50644643467 and 50646725573 (DW-169); keep it above a full run.
+  activeDeadlineSeconds: 7200
   containers:
     - name: age
       image: docker.io/apache/age:release_PG18_1.8.0@sha256:47a0b054c3663a3e64a25fc0c5a982f1b58348019274b326a691cdf77f78eb58
