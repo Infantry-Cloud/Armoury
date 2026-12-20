@@ -830,10 +830,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-89: Grype's coverage alerts are not kept
 
 - Status: open
-- Owner: Story 4.9 (end-of-life data for packages)
+- Owner: Story 8.1 (data-quality scoring model: scan coverage and record quality are its inputs)
 - Source: Story 2.4, Build review (2026-12-06)
 - Severity: low
 - Detail: Grype's JSON output has a top-level `alertsByPackage` (the podinfo probe: 110 packages "from EOL distro alpine 3.18.3 - vulnerability data may be incomplete"), and its stderr warns when Go matching falls back to module granularity. `scan/grype.rs::parse` reads neither, and `tools::run` drops stderr on success, so such an artifact is a plain `done` scan. The whole output is kept in the object store (`scan.scans.output_key`), so the alerts can be read later. Fix with Story 4.9 (end-of-life) or Story 2.9 (coverage): store an alert count or an end-of-life flag on `scan.scans`.
+- Progress (Story 4.9 close, 2026-12-20): owner moved from Story 4.9. Its decision D3 (`architecture.md` "End-of-life data") leaves OS releases out: endoflife.date names them without a package purl, and the SBOM's distro is not stored. So Story 4.9 judges packages only and does not read Grype's alerts. An EOL-distro or incomplete-data alert is a data-quality input (scan coverage, record quality), so Story 8.1 owns it. Severity stays low.
 
 ## DW-90: The control plane's 5-connection pool times out at start under the parallel served tests
 
@@ -1277,6 +1278,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.11 close, 2026-12-16): passed in CI run 49920051643, attempt 1 (`cluster` 248/248), on the first try.
 - Progress (Story 4.6 close, 2026-12-18): failed in CI run 50184389572, attempt 1 (`cluster` 259/260; API p95 3.96 s over 22 requests, 1.58 s of it the idle test network), so `ci-gate` was red; `fast`, `codeql` and `e2e` passed. No agent code changed in Story 4.6. All jobs were re-run (attempt 2), as in the Story 4.5 close. Attempt 2 failed the same way (p95 3.82 s, idle floor 0.90 s). Change `oryoovtn` (`8cee0796`) then ran this test in a test group with the bundle import tests (`db-load`, one at a time). CI run 50202400593 attempt 1 failed it again (p95 3.28 s, idle floor 1.54 s) with no import test beside it, so the import load was not the cause; attempt 2 passed it (89 s) and `cluster` 260/260. Four failures in five runs on the night of 2026-12-17: the floor subtraction does not hold on a slow lab. The decision for Daniel stays open.
 - Also (Story 4.8 close, 2026-12-19): it failed again in CI run 50465969405, attempt 1 (`cluster`, p95 3.00 s over 25 requests, 1.18 s of it the idle test network; 200 of 262 tests slow on a loaded lab). Attempt 2 passed 262/262.
+- Also (Story 4.9 close, 2026-12-20): it failed again in CI run 50561285516, attempt 1 (`cluster` 267/268; API p95 3.49 s over 24 requests, 2.01 s of it the idle test network; 212 of 268 tests slow). No agent code changed in Story 4.9. The failed jobs were re-run (attempt 2).
 
 ## DW-130: The agent port's connection cap is one budget for all peers and has no served test
 
@@ -1521,11 +1523,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-156: `bundle create` ignores proxy settings on the connected machine
 
 - Status: open
-- Owner: `control-plane/src/feeds/bundle/create.rs` and the `from_env` source constructors (the next change to `bundle create`)
+- Owner: Story 10.2 (Armoury-published feed bundles; its workflow runs `armoury bundle create`)
 - Source: Story 4.5, Build review (2026-12-12)
 - Severity: medium
 - Detail: `main.rs` `grype_db_source` and `enrichment_source` build their clients with `.no_proxy()`, which is right in the Pod (direct egress). `bundle create` uses the same clients on an operator machine, which can reach the internet only through an HTTP proxy. The chart README now says that `create` connects directly. Settle it by building the `create` clients from `HTTPS_PROXY`/`NO_PROXY` (a `direct: bool` on the two constructors), with a black-box test through a CONNECT proxy stub.
 - Progress (Story 4.6 close, 2026-12-17): owner moved from Story 4.6. The import runs in the Pod and downloads nothing, so it did not change `create` or its clients (the constructors are now `feeds::Source::from_env` and `enrichment::Source::from_env`, DW-159). The chart README still says that `create` connects directly. No later Epic 4 story changes `create`, so the next change to it owns this.
+- Progress (Story 4.9 close, 2026-12-20): owner moved from the next change to `create`. Story 4.9 changed `create` only to add the `end_of_life` component (`feeds/bundle/create.rs`, `sources/mod.rs`); its clients still use `.no_proxy()`, and the chart README still says that `create` connects directly. A proxy setting is outside the Story 4.9 ACs. Story 10.2 is the next planned story that runs `create`, so it owns this.
 
 ## DW-157: A fleet bundle does not carry the OSV IDs that OSV does not have
 
@@ -1631,11 +1634,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-166: `bundle create` and `verify` test gaps of the fifth Story 4.5 test review
 
 - Status: open
-- Owner: `control-plane/tests/bundle_*.rs` (the next change to the `bundle create` or `verify` tests)
+- Owner: Story 10.2 (Armoury-published feed bundles: the next planned change to `bundle create` and `verify`)
 - Source: Story 4.5, TEA test review, fifth run (2026-12-13), TR43 to TR46 and TR48
 - Severity: low
 - Detail: four product mutations keep the 45 bundle and signing tests green; the product is right today. (1) TR43: `failed("epss", error)` on the KEV download (`feeds/bundle/sources/mod.rs:128`; the same for EPSS at `:148`): a failed KEV download then has the name `epss`. Fix: a fault for one path of `blackbox/enrichment_stub.rs` and two rows in `bundle_create_refusals.rs` (KEV 500 alone with `["kev"]`, EPSS 500 alone with `["epss"]`). (2) TR44: `("verify", [bundle, ..], Some(key))` in `feeds/bundle/mod.rs:118`: `verify` with two bundles checks only the first one. Fix: `"verify --key k.pub a.tar b.tar"` in the refused list of `feeds/bundle/tests/mod.rs:43`. (3) TR45: a `tracing::debug!` line with cosign's environment (`signing/mod.rs:122`): no test runs a bundle command below the `info` log level. Fix: `RUST_LOG=trace` in the environment of `bundle_signing.rs::the_key_password_reaches_cosign_only_through_its_environment`, after a check that the test is green with it. (4) TR46: `key.replace(".key", ".pub")` in `feeds/bundle/create.rs:241`: a key at `.keys/operator.key` prints another folder. Fix: a third `create` in `bundle_operator.rs::relative_key_paths_sign_and_the_printed_command_verifies`. Registry structure rows of the same run (TR48; MEDIUM and LOW in the registry, low for the team verdict): M3 `bundle_scope.rs:70`, `bundle_create_refusals.rs:38`, `bundle_signing.rs:126` (split each test by subject); L6 `bundle_create.rs:103`, `bundle_scope.rs:157`, `feeds/bundle/tests/tar.rs:32`, `signing/tests.rs:58` (name each value); L7 `bundle_signing.rs:240` (`TestResult` in place of `.expect`). Advisory, no registry row: `Workspace::create` names its folder by a label and the clock only (`blackbox/bundle/mod.rs:29`; also DW-80), and three direct cosign calls of the tests have no time limit (`blackbox/bundle/mod.rs:82`, `bundle_signing.rs:48`, `bundle_verify.rs:40`).
 - Progress (Story 4.6 close, 2026-12-17): owner moved from Story 4.6. The import uses the one-pass check of `verify` (DW-162) and has its own tests (`bundle_import*.rs`, `feeds/bundle/import/tests.rs`), but it changed none of the four mutated lines and none of the named tests, so each gap stays as written. Severity stays low.
+- Progress (Story 4.9 close, 2026-12-20): owner moved from the next change to the bundle tests. Story 4.9 changed `bundle_create.rs`, `bundle_create_refusals.rs`, `bundle_verify.rs` and `bundle_verify_tar.rs` only to add the `end_of_life` component. The KEV and EPSS names (TR43, now `sources/mod.rs:127` and `:147`), TR44 to TR46 and the TR48 rows stay as written. They are outside the Story 4.9 ACs, so Story 10.2 owns them.
 
 ## DW-167: Checkpoint times are not checked for order against the newest outside checkpoint
 
@@ -1777,3 +1781,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Detail: `mise run perf:reeval` on the 3,030-image scale-anchor fleet, default values plus the D2 feed gate. Online (`perf/reeval/record.md` row 2026-12-19T06:22Z (online)): B activated 02:14Z; diff 27m 48s; 2,828 of 3,030 selected (15,992 match keys, 38,405 IDs from the 7-day delta 2026-12-09 → 2026-12-16); 1,945 rescanned in 2.6 h, so activation → done projects 4.3 h; the full re-check on C projected 4.8 h (638 of 3,030 in 1 h), so ARCH6 keeps the delta (`architecture.md`). Bundle (row 2026-12-19T06:54Z (bundle)): import 4m 43s, diff 23m 31s, the same subset, but only 368 rescans in 2.6 h (Grype runs about 48 s on that node, likely page-cache misses: Grype checks the 3.8 GB DB's hash on each start), projected 20.5 h. Enrichment-only re-joins pass: KEV 30 s, EPSS 46 s, CVE List 6m 01s, OSV 32 s. R11 (online): diff 27m 48s + 2,828 × 11.5 s mean Grype run ÷ 2 scan workers = 5.0 h; a long-lived matcher sidecar saves 5.5 s per scan (spawn + DB open) → 2.8 h, so the sidecar alone does not reach 1 h, and it does not shorten the diff. Options, combinable: narrow the selection (match keys by ecosystem or distro, DW-146), more scan workers with CPU, the R11 sidecar, a shorter diff (`--packages` only, or a cached analysed DB), and a 1-day delta as the normal case (this run used a 7-day delta, the air-gapped weekly bundle). Settle: choose the fix, then run `mise run perf:reeval` both ways again.
 - Progress (Story 4.8 close, 2026-12-19): DW-146 is superseded by this entry. The next `perf:reeval` run also records the object-store growth of the rescans (not measured by Story 4.8). DW-109 (read p95 misses on the same fleet) goes to Daniel with this entry.
 - Progress (Story 4.9, Build, 2026-12-20): one more full online `perf:reeval` run (row 2026-12-20T00:23Z, revision `b87ad0d689d5`) misses the same gates: diff 24m 39s, 2,828 of 3,030 selected, 430 rescanned in 2.8 h (13.4 s mean Grype run), activation → done projected 18.6 h; full re-check on C projected 3.8 h, so the choice stays `delta`. The enrichment re-joins, the new end-of-life one included (4 s), stay within 1 h.
+
+## DW-182: The CI `e2e` test container sometimes runs no command for 10 minutes
+
+- Status: open
+- Owner: `mise-tasks/ci/e2e` and the `test.e2e` container of `okteto.yaml` (the next change to `ci:e2e`)
+- Source: Story 4.9 close (2026-12-20)
+- Severity: low
+- Detail: In the `e2e` job, `okteto test` prints "Executing test container 'e2e'" and then, 10 minutes later, "Error executing test container 'e2e'", with no `npm ci` or Playwright output. The air-gap container that follows in the same job passes (3/3). Seen on `develop` in CI run 50254867934 attempt 1 (Story 4.7 close, 2026-12-18), run 50465969405 attempt 1 (Story 4.8 close, 2026-12-19) and run 50561285516 attempt 1 (Story 4.9 close, 2026-12-20, 01:01:54Z to 01:12:05Z). Each time a re-run of the failed jobs passed `e2e`, so `ci-gate` goes red without a product defect. Find why the container does not start its command (image pull, Pod scheduling or the Okteto test timeout), then fix it or add a bounded retry with the reason logged.
