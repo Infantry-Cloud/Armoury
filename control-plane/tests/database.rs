@@ -101,6 +101,7 @@ mod signature_policy;
 mod signature_policy_refusals;
 mod signature_refusals;
 mod signature_trusted_root;
+mod signature_unstarted;
 mod software;
 mod software_as_of;
 mod software_check;

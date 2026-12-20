@@ -64,10 +64,11 @@ test.afterAll(async () => {
 });
 
 const form = (title: string) => page.locator('form', { hasText: title });
+const empty = () => page.locator('[data-policy-empty]');
 const signers = () => page.getByRole('list', { name: 'Trusted signers' }).getByRole('listitem');
 
 test('each add is saved at once with the version that it replaces', async () => {
-	await expect(page.getByText('No trusted signers.')).toBeVisible();
+	await expect(empty()).toContainText('No trusted signers.');
 	await form('Add a public key').getByLabel('Public key (PEM)').fill(PEM);
 	await form('Add a public key').getByRole('button', { name: 'Add' }).click();
 	await expect(signers()).toHaveText([new RegExp(FINGERPRINT)]);
@@ -99,12 +100,16 @@ test('a refused save shows its reason and reads the policy again', async () => {
 	};
 	await page.getByRole('button', { name: `Remove ${FINGERPRINT}` }).click();
 	await expect(page.getByRole('alert')).toHaveText(CHANGED);
-	expect(saves[2].version).toBe(2);
+	// The clicked signer, and only it, leaves the list that this save replaces.
+	expect(saves[2]).toEqual({
+		version: 2,
+		signers: [{ kind: 'keyless', issuer: ISSUER, subject: SUBJECT }]
+	});
 	await expect(signers()).toHaveText([new RegExp(OTHER.replaceAll('.', '\\.'))]);
 	await expect(page.getByText(/Version 3\b/)).toBeVisible();
 
 	// The next save replaces the version that was read again.
 	await page.getByRole('button', { name: /^Remove / }).click();
-	await expect(page.getByText('No trusted signers.')).toBeVisible();
+	await expect(empty()).toContainText('No trusted signers.');
 	expect(saves[3]).toEqual({ version: 3, signers: [] });
 });

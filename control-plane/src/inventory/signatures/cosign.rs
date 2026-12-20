@@ -111,7 +111,7 @@ mod tests {
     use oci_client::secrets::RegistryAuth;
 
     use super::*;
-    use crate::inventory::signatures::BUILT_IN_ROOT;
+    use crate::inventory::{registry::Registry, signatures::BUILT_IN_ROOT};
 
     const DIGEST: &str = "sha256:c65807f0db417acb213e4e982c1be730f93a58f34a06ff5115c81b0fc0fa8ddf";
     const ISSUER: &str = "https://token.actions.githubusercontent.com";
@@ -199,13 +199,12 @@ mod tests {
         Ok(())
     }
 
-    #[test]
-    fn only_a_key_signer_skips_the_transparency_log() -> Result<(), tools::Error> {
-        let access = PullAccess {
-            authority: "registry.example".to_owned(),
-            http: false,
-            auth: RegistryAuth::Anonymous,
-        };
+    /// The arguments of one call that contain `word`, for a registry saved as `url`.
+    fn arguments_with(url: &str, signer: &Signer, word: &str) -> Vec<String> {
+        let base = reqwest::Url::parse(url).expect("a registry URL");
+        let registry = Registry::new(base, RegistryAuth::Anonymous, reqwest::Client::new())
+            .expect("a registry session");
+        let access = registry.pull_access();
         let target = Target {
             access: &access,
             repository: "team/app",
@@ -213,23 +212,41 @@ mod tests {
             trusted_root: BUILT_IN_ROOT,
             proxy: "http://127.0.0.1:41234",
         };
-        let insecure = |signer: &Signer| -> Result<Vec<String>, tools::Error> {
-            let folder = tools::RunFolder::create(&std::env::temp_dir(), "armoury-cosign-test-")?;
-            let (args, _) = prepare(&target, signer, folder.path())?;
-            let flags = args.into_iter().filter(|arg| arg.contains("insecure"));
-            Ok(flags.collect())
-        };
+        let folder = tools::RunFolder::create(&std::env::temp_dir(), "armoury-cosign-test-")
+            .expect("a run folder");
+        let (args, _) = prepare(&target, signer, folder.path()).expect("a call");
+        args.into_iter().filter(|arg| arg.contains(word)).collect()
+    }
+
+    fn signers() -> [Signer; 2] {
         let key = Signer::Key {
             public_key: "-----BEGIN PUBLIC KEY-----\n".to_owned(),
             fingerprint: "sha256:00".to_owned(),
         };
-        // O9: a key signature needs no log entry; a keyless one is checked against the log.
-        assert_eq!(insecure(&key)?, ["--insecure-ignore-tlog"]);
         let keyless = Signer::Keyless {
             issuer: ISSUER.to_owned(),
             subject: SUBJECT.to_owned(),
         };
-        assert_eq!(insecure(&keyless)?, Vec::<String>::new());
-        Ok(())
+        [key, keyless]
+    }
+
+    #[test]
+    fn only_a_key_signer_skips_the_transparency_log() {
+        let [key, keyless] = signers();
+        // O9: a key signature needs no log entry; a keyless one is checked against the log.
+        let insecure = |signer| arguments_with("https://registry.example", signer, "insecure");
+        assert_eq!(insecure(&key), ["--insecure-ignore-tlog"]);
+        assert_eq!(insecure(&keyless), Vec::<String>::new());
+    }
+
+    #[test]
+    fn only_an_http_registry_allows_plain_http() {
+        // With the flag, cosign falls back from HTTPS to HTTP and can send the credentials in clear.
+        for signer in &signers() {
+            let https = arguments_with("https://registry.example", signer, "allow-http");
+            assert_eq!(https, Vec::<String>::new());
+            let http = arguments_with("http://registry.example:5000", signer, "allow-http");
+            assert_eq!(http, ["--allow-http-registry"]);
+        }
     }
 }

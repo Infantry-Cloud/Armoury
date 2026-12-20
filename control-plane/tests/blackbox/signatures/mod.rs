@@ -1,9 +1,10 @@
 //! Story 4.10 helpers: the signature policy calls, an artifact's signature result in its detail and
 //! the ledger entries of a check; `fleet` starts a control plane beside a registry stub, `signer`
 //! signs an image in the stub with the real cosign, `keyless` is a public keyless-signed image,
-//! `watch` a cosign that the tests can watch and steer.
+//! `watch` a cosign that the tests can watch and steer, `jobs` the River jobs of the checks.
 
 pub mod fleet;
+pub mod jobs;
 pub mod keyless;
 pub mod signer;
 pub mod watch;
@@ -11,7 +12,7 @@ pub mod watch;
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use sqlx::{PgConnection, query, query_as, query_scalar};
+use sqlx::{PgConnection, query_as, query_scalar};
 
 use jiff::Timestamp;
 
@@ -213,49 +214,14 @@ pub async fn policy_changes(sql: &mut PgConnection) -> TestResult<Vec<Recorded>>
     recorded(sql, POLICY_CHANGED, None).await
 }
 
-/// Waits until no job of the artifact is open, so a check that was queued has run to its end.
-pub async fn jobs_finalised(sql: &mut PgConnection, artifact: &str) -> TestResult {
-    let open = "SELECT count(*) FROM river.river_job WHERE args->>'artifact_id' = $1 \
-                AND finalized_at IS NULL";
-    for _ in 0..480 {
-        let count: i64 = query_scalar(open)
-            .bind(artifact)
-            .fetch_one(&mut *sql)
-            .await?;
-        if count == 0 {
-            return Ok(());
-        }
-        tokio::time::sleep(Duration::from_millis(250)).await;
-    }
-    Err(format!("jobs of {artifact} are still open").into())
-}
-
-/// The artifact's signature check jobs: (state, attempt, max attempts).
-pub async fn check_jobs(
-    sql: &mut PgConnection,
-    artifact: &str,
-) -> TestResult<Vec<(String, i16, i16)>> {
+/// The stored policy versions as (version, source, number of signers), oldest first.
+pub async fn policy_versions(sql: &mut PgConnection) -> TestResult<Vec<(i64, String, i32)>> {
     Ok(query_as(
-        "SELECT state::text, attempt, max_attempts FROM river.river_job \
-         WHERE args->>'artifact_id' = $1 AND kind = 'inventory.signature' \
-         ORDER BY id",
+        "SELECT version::bigint, source, jsonb_array_length(signers) \
+         FROM inventory.signature_policies ORDER BY version",
     )
-    .bind(artifact)
     .fetch_all(sql)
     .await?)
-}
-
-/// Makes the artifact's waiting check jobs due now, instead of after their backoff.
-pub async fn run_check_jobs_now(sql: &mut PgConnection, artifact: &str) -> TestResult {
-    query(
-        "UPDATE river.river_job SET state = 'available', scheduled_at = now() \
-         WHERE args->>'artifact_id' = $1 AND kind = 'inventory.signature' \
-         AND state IN ('retryable', 'scheduled')",
-    )
-    .bind(artifact)
-    .execute(sql)
-    .await?;
-    Ok(())
 }
 
 const CLOCKS_AGREE_WITHIN: Duration = Duration::from_secs(60);

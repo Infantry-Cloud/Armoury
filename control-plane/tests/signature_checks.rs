@@ -11,7 +11,8 @@ use crate::blackbox::{
     signatures::{
         Recorded, artifact_of, assert_checked, checks, checks_of,
         fleet::Fleet,
-        jobs_finalised, key_signer, pinned_cosign, policy_changes,
+        jobs::jobs_finalised,
+        key_signer, pinned_cosign, policy_changes,
         signer::{Form, Signer, signature_tags},
     },
     software,
@@ -84,6 +85,10 @@ async fn discovery_checks_with_cosign_and_ledgers_the_result(superuser: PgPool) 
         assert_eq!(entry.payload["state"], "verified", "{entry:?}");
         assert_eq!(entry.payload["signer"], fingerprint.as_str(), "{entry:?}");
         assert_eq!(entry.payload["policy_version"], 1, "{entry:?}");
+        // The entry holds the check time and the reason that the detail shows, not the append time.
+        let at = timestamp(&entry.payload["checked_at"])?;
+        assert_eq!(at, timestamp(&seen["checked_at"])?, "{entry:?}");
+        assert_eq!(entry.payload.get("reason"), Some(&Value::Null), "{entry:?}");
         let cosign = entry.tool_versions["cosign"]
             .as_str()
             .ok_or("no cosign tool version")?;

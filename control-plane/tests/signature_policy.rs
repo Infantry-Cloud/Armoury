@@ -1,9 +1,9 @@
 //! Story 4.10 (AC 2; PROC2, UX-DR31) the signature policy (`test-db` step, served binary): none by
-//! default, so nothing is checked; an admin changes it, each change is a new version in the ledger,
-//! and a policy from the Helm values is read-only.
+//! default, so nothing is checked; an admin changes it, and each change is a new version in the
+//! ledger. The Helm list is in `signature_helm.rs`.
 
 use serde_json::{Value, json};
-use sqlx::{PgPool, query_as};
+use sqlx::PgPool;
 
 use crate::blackbox::{
     TestResult,
@@ -15,24 +15,15 @@ use crate::blackbox::{
     signatures::{
         POLICY, artifact_of, checks,
         fleet::Fleet,
-        helm_key, helm_signers, jobs_finalised, key_signer, keyless_signer, policy_changes,
-        signer::{Form, Signer},
+        jobs::jobs_finalised,
+        key_signer, keyless_signer, policy_changes, policy_versions,
+        signer::{Form, Signer, signature_tags},
         watch::WatchedCosign,
     },
 };
 
 const ISSUER: &str = "https://token.actions.githubusercontent.com";
 const SUBJECT: &str = "https://github.com/acme/app/.github/workflows/release.yml@refs/tags/v1";
-
-/// The stored policy versions as (version, source, number of signers), oldest first.
-async fn versions(sql: &mut sqlx::PgConnection) -> TestResult<Vec<(i64, String, i32)>> {
-    Ok(query_as(
-        "SELECT version::bigint, source, jsonb_array_length(signers) \
-         FROM inventory.signature_policies ORDER BY version",
-    )
-    .fetch_all(sql)
-    .await?)
-}
 
 #[sqlx::test(migrations = false)]
 async fn a_default_install_has_no_policy_and_checks_nothing(superuser: PgPool) -> TestResult {
@@ -78,6 +69,15 @@ async fn a_default_install_has_no_policy_and_checks_nothing(superuser: PgPool) -
     // The detail says that nothing is checked: not "No signature found" and not "Not checked yet".
     let seen = fleet.server.signature(&fleet.auditor, &artifact)?;
     assert_eq!(seen["state"], "no_policy", "{seen}");
+    // O10 before the policy: a signature manifest is a type that is never checked, with or without signers.
+    let tags = signature_tags(&fleet.registry, "team/app", &image.digest);
+    let [(tag, digest)] = tags.as_slice() else {
+        return Err(format!("the bundle has one referrers tag: {tags:?}").into());
+    };
+    let manifest = artifact_of(&mut sql, digest).await?;
+    jobs_finalised(&mut sql, &manifest).await?;
+    let seen = fleet.server.signature(&fleet.auditor, &manifest)?;
+    assert_eq!(seen["state"], "not_checked", "{tag}: {seen}");
     assert_eq!(
         cosign.verifications()?.len(),
         0,
@@ -150,6 +150,8 @@ async fn a_policy_change_is_a_ledgered_version_and_needs_admin(superuser: PgPool
     };
     assert_eq!(change.actor, "user:test#admin", "{change:?}");
     assert_eq!(change.payload["version"], 1, "{change:?}");
+    assert_eq!(change.payload["source"], "settings", "{change:?}");
+    assert_eq!(change.payload["changed_by"], "admin-user", "{change:?}");
     assert!(
         change.payload.to_string().contains(&first.fingerprint()?),
         "{change:?}"
@@ -159,6 +161,10 @@ async fn a_policy_change_is_a_ledgered_version_and_needs_admin(superuser: PgPool
     let stale = server.put_policy(admin, 0, &[key_signer(&second.public_pem()?)])?;
     assert_eq!(stale.status, 409, "{}", stale.body);
     assert_eq!(stale.error()?.0, "policy_changed", "{}", stale.body);
+    // A version that does not exist yet is not the current one either.
+    let ahead = server.put_policy(admin, 2, &[key_signer(&second.public_pem()?)])?;
+    assert_eq!(ahead.status, 409, "{}", ahead.body);
+    assert_eq!(ahead.error()?.0, "policy_changed", "{}", ahead.body);
     // The same signers again write nothing.
     let same = server.put_policy(admin, 1, std::slice::from_ref(&key))?;
     assert_eq!(same.status, 200, "{}", same.body);
@@ -191,7 +197,7 @@ async fn a_policy_change_is_a_ledgered_version_and_needs_admin(superuser: PgPool
     // Each version stays, with its full signer list, and each change is one ledger entry.
     let settings = |version, signers| (version, "settings".to_owned(), signers);
     assert_eq!(
-        versions(&mut sql).await?,
+        policy_versions(&mut sql).await?,
         [settings(1, 1), settings(2, 2), settings(3, 0)]
     );
     let recorded: Vec<Value> = policy_changes(&mut sql)
@@ -200,93 +206,5 @@ async fn a_policy_change_is_a_ledgered_version_and_needs_admin(superuser: PgPool
         .map(|entry| entry.payload["version"].clone())
         .collect();
     assert_eq!(recorded, [1, 2, 3]);
-    Ok(())
-}
-
-#[sqlx::test(migrations = false)]
-async fn a_helm_policy_is_read_only(superuser: PgPool) -> TestResult {
-    let (trusted, other) = (
-        Signer::generate("helm-trusted")?,
-        Signer::generate("helm-other")?,
-    );
-    // The Helm list trusts another key than the one that signed the image.
-    let env = vec![helm_signers(&[helm_key(&other.public_pem()?)])];
-    let mut fleet = Fleet::start(&superuser, "sighelm", Auth::Anonymous, env).await?;
-    let image = Image::alpine("helm");
-    fleet.registry.image("team/app", "1", &image);
-    trusted.sign(
-        &fleet.registry,
-        None,
-        "team/app",
-        &image.digest,
-        Form::Bundle,
-    )?;
-    fleet.connect()?;
-    let mut sql = fleet.store.sql().await?;
-    let artifact = artifact_of(&mut sql, &image.digest).await?;
-
-    // The Helm list is the policy: version 1 at the first start, in the ledger.
-    let policy = fleet.server.policy_becomes(&fleet.auditor, 1)?;
-    assert_eq!(
-        (&policy["version"], &policy["source"]),
-        (&json!(1), &json!("helm")),
-        "{policy}"
-    );
-    assert_eq!(
-        policy["signers"][0]["fingerprint"],
-        other.fingerprint()?.as_str(),
-        "{policy}"
-    );
-    assert_eq!(
-        policy["signers"].as_array().map(Vec::len),
-        Some(1),
-        "{policy}"
-    );
-    assert_eq!(versions(&mut sql).await?, [(1, "helm".to_owned(), 1)]);
-    assert_eq!(policy_changes(&mut sql).await?.len(), 1);
-    fleet
-        .server
-        .checked_under(&fleet.auditor, &artifact, "untrusted", 1)?;
-
-    // Nobody changes it in the panel, an admin included.
-    let key = key_signer(&trusted.public_pem()?);
-    for (session, status, code) in [
-        (&fleet.admin, 409, "policy_from_helm"),
-        (&fleet.analyst, 403, "forbidden"),
-    ] {
-        let refused = fleet
-            .server
-            .put_policy(session, 1, std::slice::from_ref(&key))?;
-        assert_eq!(refused.status, status, "{}", refused.body);
-        assert_eq!(refused.error()?.0, code, "{}", refused.body);
-    }
-    assert_eq!(fleet.server.policy(&fleet.admin)?, policy);
-
-    // A start with the same list is no new version.
-    fleet.restart(Vec::new())?;
-    assert_eq!(fleet.server.policy(&fleet.auditor)?["version"], 1);
-    assert_eq!(policy_changes(&mut sql).await?.len(), 1);
-
-    // A changed list at a start is version 2, and every artifact in scope is checked again.
-    let both = [
-        helm_key(&other.public_pem()?),
-        helm_key(&trusted.public_pem()?),
-    ];
-    fleet.restart(vec![helm_signers(&both)])?;
-    let policy = fleet.server.policy_becomes(&fleet.auditor, 2)?;
-    assert_eq!(
-        (&policy["version"], &policy["source"]),
-        (&json!(2), &json!("helm")),
-        "{policy}"
-    );
-    let seen = fleet
-        .server
-        .checked_under(&fleet.auditor, &artifact, "verified", 2)?;
-    assert_eq!(seen["signer"], trusted.fingerprint()?.as_str(), "{seen}");
-    assert_eq!(
-        versions(&mut sql).await?,
-        [(1, "helm".to_owned(), 1), (2, "helm".to_owned(), 2)]
-    );
-    assert_eq!(policy_changes(&mut sql).await?.len(), 2);
     Ok(())
 }

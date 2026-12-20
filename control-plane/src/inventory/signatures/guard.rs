@@ -259,11 +259,16 @@ mod tests {
         assert_eq!(guard.take_failure().as_deref(), Some("127.0.0.1"));
         let address = guard.url().trim_start_matches("http://").to_owned();
         drop(guard);
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        assert!(
-            TcpStream::connect(address).await.is_err(),
-            "the guard outlived its call"
-        );
+        // The listener closes on the runtime after the drop: poll, with a bound, for the refusal.
+        let mut refused = false;
+        for _ in 0..250 {
+            if TcpStream::connect(&address).await.is_err() {
+                refused = true;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert!(refused, "the guard outlived its call");
         Ok(())
     }
 

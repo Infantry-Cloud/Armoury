@@ -1,6 +1,6 @@
 //! Story 4.10: a cosign that writes down each call (arguments, environment, Docker config), can
-//! hold or refuse `verify`, and runs the real cosign otherwise; and a proxy that records each
-//! request that reaches it.
+//! hold or refuse `verify` or fail `version`, and runs the real cosign otherwise; and a proxy that
+//! records each request that reaches it.
 
 use std::{
     collections::BTreeMap,
@@ -66,6 +66,10 @@ if [ -n "$DOCKER_CONFIG" ] && [ -r "$DOCKER_CONFIG/config.json" ]; then
 fi
 for argument in "$@"; do echo "$argument"; done > "$call.draft"
 /bin/mv "$call.draft" "$call.arguments"
+if [ "$1" = version ] && [ -e "$seen/no-version" ]; then
+  echo 'Error: cosign could not start' >&2
+  exit 1
+fi
 if [ "$1" = verify ]; then
   while [ -e "$seen/hold" ]; do /bin/sleep 0.1; done
   if [ -e "$seen/refuse" ]; then
@@ -102,6 +106,11 @@ exec '{real}' "$@"
     pub fn refuse(&self, status: i32, stderr: &str) -> TestResult {
         self.flag("refuse-status", Some(&format!("{status}\n")))?;
         self.flag("refuse", Some(stderr))
+    }
+
+    /// While true, `version` exits 1; the control plane reads the version once, at its start.
+    pub fn without_version(&self, broken: bool) -> TestResult {
+        self.flag("no-version", broken.then_some(""))
     }
 
     /// `verify` runs the real cosign again.

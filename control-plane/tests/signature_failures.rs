@@ -11,32 +11,16 @@ use crate::blackbox::{
     registry_image::Image,
     registry_stub::Auth,
     signatures::{
-        artifact_of, check_jobs, checks_of,
+        artifact_of, checks_of,
         fleet::Fleet,
-        key_signer, run_check_jobs_now,
+        jobs::{check_jobs, run_check_jobs_now, waits_for_retry},
+        key_signer,
         signer::{Form, Signer},
         watch::WatchedCosign,
     },
 };
 use serde_json::Value;
 use sqlx::{PgConnection, PgPool};
-
-/// Polls until the artifact's one check job waits for its retry after `attempt` attempts; gives
-/// its attempt limit.
-async fn waits_for_retry(sql: &mut PgConnection, artifact: &str, attempt: i16) -> TestResult<i16> {
-    let mut jobs = Vec::new();
-    for _ in 0..480 {
-        jobs = check_jobs(sql, artifact).await?;
-        if let [(state, attempts, limit)] = jobs.as_slice()
-            && state == "retryable"
-            && *attempts == attempt
-        {
-            return Ok(*limit);
-        }
-        tokio::time::sleep(Duration::from_millis(250)).await;
-    }
-    Err(format!("no check job of {artifact} waits after attempt {attempt}: {jobs:?}").into())
-}
 
 /// The states of an artifact's ledgered checks, oldest first.
 async fn states(sql: &mut PgConnection, artifact: &str) -> TestResult<Vec<Value>> {
@@ -91,6 +75,12 @@ async fn a_registry_failure_is_failed_with_its_reason_and_retried(superuser: PgP
     assert_eq!(waits_for_retry(&mut sql, &artifact, 1).await?, 5);
     let first = states(&mut sql, &artifact).await?;
     assert_eq!(first.last(), Some(&Value::from("failed")), "{first:?}");
+    let entries = checks_of(&mut sql, &artifact).await?;
+    let entry = entries.last().ok_or("no ledgered check")?;
+    assert_eq!(
+        entry.payload["reason"], reason,
+        "the ledger holds the shown reason"
+    );
     // The password is in no reason, no ledger entry, no other row and no log line.
     assert!(
         !reason.contains(password.as_str()),

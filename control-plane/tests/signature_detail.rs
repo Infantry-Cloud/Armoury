@@ -12,7 +12,8 @@ use crate::blackbox::{
     signatures::{
         artifact_of, assert_checked, checks_of,
         fleet::Fleet,
-        jobs_finalised, key_signer,
+        jobs::jobs_finalised,
+        key_signer,
         signer::{Form, Signer},
         watch::WatchedCosign,
     },
