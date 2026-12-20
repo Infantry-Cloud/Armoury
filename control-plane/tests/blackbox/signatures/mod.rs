@@ -230,14 +230,14 @@ pub async fn jobs_finalised(sql: &mut PgConnection, artifact: &str) -> TestResul
     Err(format!("jobs of {artifact} are still open").into())
 }
 
-/// The artifact's jobs that are neither an SBOM job nor a scan job: (state, attempt, max attempts).
+/// The artifact's signature check jobs: (state, attempt, max attempts).
 pub async fn check_jobs(
     sql: &mut PgConnection,
     artifact: &str,
 ) -> TestResult<Vec<(String, i16, i16)>> {
     Ok(query_as(
         "SELECT state::text, attempt, max_attempts FROM river.river_job \
-         WHERE args->>'artifact_id' = $1 AND kind NOT IN ('inventory.sbom', 'scan.artifact') \
+         WHERE args->>'artifact_id' = $1 AND kind = 'inventory.signature' \
          ORDER BY id",
     )
     .bind(artifact)
@@ -249,7 +249,7 @@ pub async fn check_jobs(
 pub async fn run_check_jobs_now(sql: &mut PgConnection, artifact: &str) -> TestResult {
     query(
         "UPDATE river.river_job SET state = 'available', scheduled_at = now() \
-         WHERE args->>'artifact_id' = $1 AND kind NOT IN ('inventory.sbom', 'scan.artifact') \
+         WHERE args->>'artifact_id' = $1 AND kind = 'inventory.signature' \
          AND state IN ('retryable', 'scheduled')",
     )
     .bind(artifact)

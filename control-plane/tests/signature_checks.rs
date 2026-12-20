@@ -4,7 +4,7 @@
 
 use crate::blackbox::{
     TestResult, assert_log_holds_none,
-    posture::{artifact as stored_artifact, connection},
+    posture::{artifact as stored_artifact, connection, timestamp},
     registry_image::Image,
     registry_stub::{Auth, TOKEN},
     sbom::sbom_becomes,
@@ -199,6 +199,7 @@ async fn a_policy_change_rechecks_without_an_sbom_job(superuser: PgPool) -> Test
         .server
         .checked_under(&fleet.auditor, &signed, "verified", 1)?;
     assert_checked(&seen, "verified", Some(&fingerprint), 1, started)?;
+    let first_check = timestamp(&seen["checked_at"])?;
     fleet
         .server
         .checked_under(&fleet.auditor, &unsigned, "not_signed", 1)?;
@@ -210,6 +211,8 @@ async fn a_policy_change_rechecks_without_an_sbom_job(superuser: PgPool) -> Test
         .server
         .checked_under(&fleet.auditor, &signed, "verified", 2)?;
     assert_checked(&seen, "verified", Some(&fingerprint), 2, changed)?;
+    // The re-check has its own time: both times are the database's, so they compare exactly.
+    assert!(timestamp(&seen["checked_at"])? > first_check, "{seen}");
     fleet
         .server
         .checked_under(&fleet.auditor, &unsigned, "not_signed", 2)?;
@@ -240,5 +243,26 @@ async fn a_policy_change_rechecks_without_an_sbom_job(superuser: PgPool) -> Test
         jobs_finalised(&mut sql, artifact).await?;
     }
     assert_eq!(checks(&mut sql).await?.len(), 4);
+
+    // A digest that left the registry is not checked by a policy change; discovery checks it when
+    // it returns, under the policy of that time (it never stays "Not checked yet").
+    fleet.registry.untag("team/app", "2");
+    fleet.enumerate_again(&connection_id)?;
+    fleet
+        .server
+        .set_policy(&fleet.admin, &[key_signer(&signer.public_pem()?)])?;
+    fleet
+        .server
+        .checked_under(&fleet.auditor, &signed, "verified", 3)?;
+    jobs_finalised(&mut sql, &unsigned).await?;
+    assert_eq!(versions(checks_of(&mut sql, &unsigned).await?), [1, 2]);
+    let returned = Image::alpine("unsigned");
+    assert_eq!(artifact_of(&mut sql, &returned.digest).await?, unsigned);
+    fleet.registry.image("team/app", "2", &returned);
+    fleet.enumerate_again(&connection_id)?;
+    fleet
+        .server
+        .checked_under(&fleet.auditor, &unsigned, "not_signed", 3)?;
+    assert_eq!(versions(checks_of(&mut sql, &unsigned).await?), [1, 2, 3]);
     Ok(())
 }

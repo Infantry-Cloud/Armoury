@@ -54,16 +54,18 @@ impl WatchedCosign {
     pub fn create(work: &Workspace) -> TestResult<Self> {
         let seen = work.folder("cosign-watched")?;
         let path = seen.join("cosign");
-        // NOTE: built-ins and `/bin/sleep` only: cosign runs with a cleared environment and no `PATH`.
+        // NOTE: built-ins, `/bin/sleep` and `/bin/mv` only: cosign runs with a cleared environment and
+        // no `PATH`. The arguments file comes last and whole: `calls` lists a call by it.
         let script = format!(
             r#"#!/bin/sh
 seen='{seen}'
 call="$seen/call-$$"
-for argument in "$@"; do echo "$argument"; done > "$call.arguments"
 export -p > "$call.environment"
 if [ -n "$DOCKER_CONFIG" ] && [ -r "$DOCKER_CONFIG/config.json" ]; then
   while IFS= read -r line || [ -n "$line" ]; do echo "$line"; done < "$DOCKER_CONFIG/config.json" > "$call.config"
 fi
+for argument in "$@"; do echo "$argument"; done > "$call.draft"
+/bin/mv "$call.draft" "$call.arguments"
 if [ "$1" = verify ]; then
   while [ -e "$seen/hold" ]; do /bin/sleep 0.1; done
   if [ -e "$seen/refuse" ]; then

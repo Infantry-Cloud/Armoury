@@ -2,6 +2,7 @@
 
 mod catalog;
 pub mod media;
+mod referrers;
 
 use std::collections::{BTreeMap, BTreeSet};
 

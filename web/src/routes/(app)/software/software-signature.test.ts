@@ -5,16 +5,7 @@ import type { ArtifactDetail } from '$lib/software/software';
 import { AS_OF, auditor, section } from '../home-fixtures';
 import { DETAIL, softwareView } from './software-fixtures';
 
-/** `ArtifactDetail.signature` (D2), until `gen:api` adds it to the generated type. */
-type Signature = {
-	state:
-		'verified' | 'not_signed' | 'untrusted' | 'failed' | 'not_checked' | 'no_policy' | 'pending';
-	signer?: string;
-	policy_version?: number;
-	cosign_version?: string;
-	checked_at?: string;
-	reason?: string;
-};
+type Signature = ArtifactDetail['signature'];
 
 // The check time reads from the fixtures' noon.
 beforeAll(() => {
@@ -32,9 +23,11 @@ const CHECKED = { policy_version: 47, cosign_version: '3.1.6', checked_at: '2026
 const REASON = 'Get "https://registry.acme.internal/v2/": connection refused';
 /** The check time in any of the forms that the app writes a time in. */
 const CHECK_TIME = /5 min ago|7 Dec|2026-12-07/;
-/** No severity colour, in any state (NFR8, O13). */
+/** No severity colour, in any state (NFR8, O13): no utility of a severity or status token. */
 const SEVERITY =
-	/\b(?:text|bg|border)-(?:clay|amber|red|crimson|critical|high|medium|low|lime|forest|slate|sage)\b/;
+	/\b(?:text|bg|border|fill|stroke|ring|outline|decoration)-(?:clay|amber|red|crimson|critical|high|medium|low|lime|forest|slate|sage|destructive|warning|success)\b|var\(--(?:clay|amber|lime|forest|slate|sage|destructive)\b/;
+/** D3: the words of each state are in `text-2` (the details in `text-3`), never the accent of a state. */
+const WORDS_COLOUR = /<span class="text-text-2" data-signature-state=/;
 
 const withSignature = (signature: Signature, more: Partial<ArtifactDetail> = {}): ArtifactDetail =>
 	({ ...DETAIL, ...more, signature }) as ArtifactDetail;
@@ -71,6 +64,7 @@ describe('the Signed row', () => {
 		expect(cell.words).toBe(words);
 		// A missing or failed signature is shown, and never in a severity colour.
 		expect(cell.html).not.toMatch(SEVERITY);
+		expect(cell.html).toMatch(WORDS_COLOUR);
 	});
 
 	test('only a verified signature reads "Yes"', () => {

@@ -2,7 +2,13 @@
 //! binary, the registry stub, a watched real cosign): the registry password only in a per-call
 //! Docker config, and no call beyond the registry for a key or a keyless signer.
 
-use std::{net::TcpStream, path::Path, process::Command, time::Duration};
+use std::{
+    io::{Read, Write},
+    net::TcpStream,
+    path::Path,
+    process::Command,
+    time::Duration,
+};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde_json::Value;
@@ -34,6 +40,23 @@ const ALLOWED: [&str; 6] = [
     "NO_PROXY",
     "TMPDIR",
 ];
+
+/// True when a call's proxy guard still answers on `port`: only the guard refuses a Sigstore host
+/// with 403. A listener of another test on the same freed port is no guard.
+fn guard_answers(port: &str) -> bool {
+    let Ok(mut stream) = TcpStream::connect(format!("127.0.0.1:{port}")) else {
+        return false;
+    };
+    let request =
+        b"CONNECT fulcio.sigstore.dev:443 HTTP/1.1\r\nHost: fulcio.sigstore.dev:443\r\n\r\n";
+    let mut answer = [0_u8; 12];
+    stream
+        .set_read_timeout(Some(Duration::from_secs(2)))
+        .is_ok()
+        && stream.write_all(request).is_ok()
+        && stream.read_exact(&mut answer).is_ok()
+        && &answer == b"HTTP/1.1 403"
+}
 
 /// The calls that verified `digest`; an error when there is none.
 fn calls_for(cosign: &WatchedCosign, digest: &str) -> TestResult<Vec<Call>> {
@@ -206,10 +229,7 @@ async fn cosign_reaches_only_the_registry(superuser: PgPool) -> TestResult {
             let port = proxy
                 .strip_prefix("http://127.0.0.1:")
                 .ok_or_else(|| format!("{name}={proxy} is not a loopback port"))?;
-            assert!(
-                TcpStream::connect(format!("127.0.0.1:{port}")).is_err(),
-                "{name}={proxy} outlived its call"
-            );
+            assert!(!guard_answers(port), "{name}={proxy} outlived its call");
         }
         assert_eq!(call.variable("NO_PROXY"), Some(authority.as_str()));
         // Exact identities only (O6).

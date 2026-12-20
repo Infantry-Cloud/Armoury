@@ -119,7 +119,7 @@ impl Signatures {
     }
 
     /// Makes the Helm list the policy, or withdraws a list that Helm no longer sets, retrying while
-    /// the database does not answer. Spawned: the start never waits for the database (DW-185 review).
+    /// the database does not answer. Spawned: the start never waits for the database.
     pub async fn sync_helm(self, queue: Client) {
         let pool = self.inventory.store.pool();
         while let Err(error) = policy::sync_helm(pool, &queue, &self.helm).await {

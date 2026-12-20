@@ -9,7 +9,7 @@ use crate::signing::PublicKey;
 /// The most signers a policy holds: each one is one cosign call per check.
 pub const SIGNER_LIMIT: usize = 100;
 /// A keyless issuer or subject longer than this is no identity that a certificate carries.
-const IDENTITY_LIMIT: usize = 2048;
+pub const IDENTITY_LIMIT: usize = 2048;
 
 /// A trusted signer as stored and checked; keyless identities are exact strings (no pattern).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

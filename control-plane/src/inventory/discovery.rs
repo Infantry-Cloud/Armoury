@@ -109,6 +109,11 @@ impl Session {
         self.registry.manifest(repository, digest).await
     }
 
+    /// True when the registry lists a Sigstore bundle for `digest`; Err when a read failed.
+    pub async fn lists_signature_bundle(&self, repo: &str, digest: &str) -> Result<bool, Failure> {
+        self.registry.lists_signature_bundle(repo, digest).await
+    }
+
     pub async fn images(&self, repository: &str, known: &Known) -> Result<Vec<Image>, Failure> {
         self.registry.images(repository, known).await
     }

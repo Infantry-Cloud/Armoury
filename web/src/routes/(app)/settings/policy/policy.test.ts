@@ -7,41 +7,15 @@ import type { User } from '$lib/auth/session';
 import { controls, text } from '$lib/design/rendered';
 import { ApiError } from '$lib/envelope';
 import Harness from '../../query-harness.svelte';
-
-/** `SignaturePolicy` (D1), as `GET /api/v1/signature-policy` answers. */
-type Signer = {
-	kind: 'key' | 'keyless';
-	public_key?: string;
-	fingerprint?: string;
-	issuer?: string;
-	subject?: string;
-};
-type Policy = {
-	version: number;
-	source: 'settings' | 'helm';
-	signers: Signer[];
-	changed_at?: string;
-	changed_by?: string;
-};
-
-/** What `./policy.ts` exports for the panel and these tests. */
-type PolicyCalls = {
-	policyKey: readonly unknown[];
-	savePolicy: (
-		body: { version: number; signers: Signer[] },
-		fetch: typeof globalThis.fetch
-	) => Promise<Policy>;
-	withSigner: (signers: Signer[], signer: Signer) => Signer[];
-	withoutSigner: (signers: Signer[], index: number) => Signer[];
-};
-
-// NOTE: a glob, not an import: the type check and the other tests stay green until Build writes the panel.
-const written = import.meta.glob(['./+page.svelte', './policy.ts']);
-async function load<T>(path: string): Promise<T> {
-	expect(Object.keys(written), `${path} exists`).toContain(path);
-	return (await written[path]()) as T;
-}
-const calls = () => load<PolicyCalls>('./policy.ts');
+import Page from './+page.svelte';
+import {
+	policyKey,
+	savePolicy,
+	withSigner,
+	withoutSigner,
+	type SignaturePolicy as Policy,
+	type Signer
+} from './policy';
 
 const FINGERPRINT = `sha256:${'5e'.repeat(32)}`;
 const ISSUER = 'https://token.actions.githubusercontent.com';
@@ -64,11 +38,11 @@ const HELM_WORDS = 'Set in Helm values (control-plane.signatures.trustedSigners)
 
 /** The Policy panel for `role` with `policy` in the cache. */
 async function panel(role: User['role'], policy: Policy): Promise<string> {
-	const page = await load<{ default: Component<{ data: unknown }> }>('./+page.svelte');
 	const client = new QueryClient();
-	client.setQueryData((await calls()).policyKey, policy);
+	client.setQueryData(policyKey, policy);
 	const user: User = { username: 'ada', role };
-	return render(Harness, { props: { client, page: page.default, data: { user } } }).body;
+	const page = Page as unknown as Component<{ data: unknown }>;
+	return render(Harness, { props: { client, page, data: { user } } }).body;
 }
 
 /** A fetch that records each request and answers `status` with `body`. */
@@ -140,7 +114,6 @@ test('a save sends the version that it replaces and the full signer list', async
 	const saved: Policy = { ...TWO, version: 4, signers: [TWO.signers[1]] };
 	const { requests, fetch } = answering(200, saved);
 	const signers: Signer[] = [{ kind: 'keyless', issuer: ISSUER, subject: SUBJECT }];
-	const { savePolicy } = await calls();
 	expect(await savePolicy({ version: 3, signers }, fetch)).toEqual(saved);
 	expect(requests).toHaveLength(1);
 	const [request] = requests;
@@ -153,14 +126,12 @@ test('a save sends the version that it replaces and the full signer list', async
 test('a refused save throws the API reason, for the inline error', async () => {
 	const message = 'Another admin changed the signature policy. Read it again, then save.';
 	const { fetch } = answering(409, { error: { code: 'policy_changed', message } });
-	const { savePolicy } = await calls();
 	const refused = savePolicy({ version: 3, signers: [] }, fetch);
 	await expect(refused).rejects.toBeInstanceOf(ApiError);
 	await expect(refused).rejects.toMatchObject({ status: 409, message });
 });
 
 test('an add sends every signer and the new one; a remove sends every signer but that one', async () => {
-	const { withSigner, withoutSigner } = await calls();
 	const key = { kind: 'key' as const, public_key: PEM };
 	const keyless = { kind: 'keyless' as const, issuer: ISSUER, subject: SUBJECT };
 	const other = { kind: 'keyless' as const, issuer: ISSUER, subject: `${SUBJECT}-2` };

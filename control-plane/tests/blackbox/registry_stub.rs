@@ -53,6 +53,8 @@ struct State {
     fail_after: Option<(usize, Fault)>,
     /// How long each `tags/list` answer waits, so an enumeration takes a while.
     tags_delay: Duration,
+    /// Read paths (after `/v2/`) that answer 500, as a registry with a broken store.
+    broken: Option<fn(&str) -> bool>,
     /// Real images; a tag of another digest answers `{}`.
     images: registry_image::Served,
     uploads: registry_push::Uploads,
@@ -90,6 +92,7 @@ impl RegistryStub {
             served_pages: 0,
             fail_after: None,
             tags_delay: Duration::ZERO,
+            broken: None,
             images: registry_image::Served::default(),
             uploads: registry_push::Uploads::default(),
             requests: Vec::new(),
@@ -186,8 +189,14 @@ impl RegistryStub {
         lock(&self.state).tags_delay = delay;
     }
 
+    /// Each `GET` or `HEAD` whose path after `/v2/` matches `broken` answers 500 from now on.
+    pub fn break_reads(&self, broken: fn(&str) -> bool) {
+        lock(&self.state).broken = Some(broken);
+    }
+
     pub fn recover(&self) {
-        lock(&self.state).fail_after = None;
+        let mut state = lock(&self.state);
+        (state.fail_after, state.broken) = (None, None);
     }
 
     /// Every request line so far.
@@ -402,6 +411,9 @@ fn route(
             ..
         } = &mut *state;
         return Some(registry_push::answer(push, uploads, images, tags));
+    }
+    if state.broken.is_some_and(|broken| broken(rest)) {
+        return Some(reply("500 Internal Server Error", errors("UNKNOWN")));
     }
     if let Some(repository) = rest.strip_suffix("/tags/list") {
         let Some(tags) = state.tags.get(repository) else {

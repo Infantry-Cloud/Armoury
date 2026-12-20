@@ -21,15 +21,26 @@ pub enum Outcome {
 /// digest; a registry or network fault inside them is still `Failed`.
 const UNTRUSTED: [&str; 2] = ["no matching signatures", "no matching attestations"];
 const NOT_SIGNED: &str = "no signatures found";
-const FAULTS: [&str; 8] = [
+/// NOTE: case-sensitive on purpose: "x509: certificate signed by unknown authority" is a verdict.
+const FAULTS: [&str; 18] = [
     "dial tcp",
     "connection refused",
+    "connection reset",
+    "broken pipe",
     "i/o timeout",
+    "no such host",
+    "server misbehaving",
+    "proxyconnect",
     "UNAUTHORIZED",
     "DENIED",
     "TOOMANYREQUESTS",
+    "UNKNOWN:",
+    "unexpected status code",
     "tls:",
+    "TLS handshake",
+    "Client.Timeout",
     "context deadline exceeded",
+    ": EOF",
 ];
 
 #[derive(Deserialize)]
@@ -48,7 +59,8 @@ struct ClaimedImage {
     digest: String,
 }
 
-/// The outcome of one call for `digest`; `stderr` of a failed run is already redacted.
+/// The outcome of one call for `digest`. NOTE: a `Failed` reason is cosign's own text, not yet
+/// redacted: the caller redacts it before it is stored or logged.
 pub fn classify(run: Result<tools::Output, tools::Error>, digest: &str) -> Outcome {
     match run {
         Ok(output) => verified(&output.stdout, digest),
@@ -118,6 +130,32 @@ fn last_words(stderr: &str) -> String {
     line.strip_prefix("Error: ").unwrap_or(line).to_owned()
 }
 
+/// A verdict after what the call's proxy guard saw: cosign turns a read that the guard refused or
+/// did not reach into "no signatures found" or "no matching signatures" (DW-185).
+pub fn guarded(outcome: Outcome, unreached: Option<String>) -> Outcome {
+    match (outcome, unreached) {
+        (Outcome::NotSigned | Outcome::Untrusted, Some(host)) => Outcome::Failed(format!(
+            "cosign could not read the registry: the proxy guard refused or did not reach {host}"
+        )),
+        (outcome, _) => outcome,
+    }
+}
+
+/// `NotSigned` after the control plane's own read (`listed`: a Sigstore bundle of the digest, or why
+/// the read failed): cosign 3.1.6 also says "no signatures found" when its own read failed.
+pub fn confirmed(listed: Result<bool, String>) -> Outcome {
+    match listed {
+        Ok(false) => Outcome::NotSigned,
+        Ok(true) => Outcome::Failed(
+            "the registry lists a signature bundle of this digest, but cosign could not read it"
+                .to_owned(),
+        ),
+        Err(reason) => Outcome::Failed(format!(
+            "the registry did not answer the read of its signatures: {reason}"
+        )),
+    }
+}
+
 /// The artifact's state from its signers' outcomes, in policy order: verified when any verifies
 /// (with that signer), else failed when any failed, else untrusted when any saw a signature.
 pub fn combine(outcomes: &[(String, Outcome)]) -> (State, Option<String>, Option<String>) {
@@ -161,3 +199,6 @@ impl State {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

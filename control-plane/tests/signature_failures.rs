@@ -107,6 +107,11 @@ async fn a_registry_failure_is_failed_with_its_reason_and_retried(superuser: PgP
     let checks = format!("/api/v1/artifacts/{artifact}/checks");
     let accepted = fleet.server.with_session("POST", &checks, &fleet.analyst)?;
     assert_eq!(accepted.status, 202, "{}", accepted.body);
+    // NOTE: well inside the 60 s that the job's own first retry waits, so only Check again did it.
+    let at_once = becomes_true(Duration::from_secs(30), || {
+        Ok(fleet.server.signature(&fleet.auditor, &artifact)?["state"] == "verified")
+    })?;
+    assert!(at_once, "Check again did not run the waiting check");
     let seen = fleet
         .server
         .checked_under(&fleet.auditor, &artifact, "verified", 1)?;
@@ -179,5 +184,91 @@ async fn an_answer_that_is_no_verification_is_never_verified(superuser: PgPool) 
         Ok(fleet.server.signature(&fleet.auditor, &artifact)?["state"] == "verified")
     })?;
     assert!(verified, "{}", fleet.server.log());
+    Ok(())
+}
+
+/// Waits until no check job of the artifact is open: Check again skips a check that still runs.
+async fn checks_ended(sql: &mut PgConnection, artifact: &str) -> TestResult {
+    let mut jobs = Vec::new();
+    for _ in 0..240 {
+        jobs = check_jobs(sql, artifact).await?;
+        if jobs.iter().all(|(state, _, _)| state == "completed") {
+            return Ok(());
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    Err(format!("check jobs of {artifact} are still open: {jobs:?}").into())
+}
+
+/// Which read paths of the registry stub answer 500.
+type Broken = fn(&str) -> bool;
+
+/// The referrers tag of a digest (`sha256-<hex>`), but not its `.sig` tag.
+fn referrers_tag(path: &str) -> bool {
+    path.contains("/manifests/sha256-") && !path.ends_with(".sig")
+}
+
+fn blob(path: &str) -> bool {
+    path.contains("/blobs/")
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_signature_read_that_the_registry_fails_is_failed_never_not_signed(
+    superuser: PgPool,
+) -> TestResult {
+    // The real cosign: 3.1.6 says "no signatures found" when its read of the referrers or of a
+    // bundle fails, so only the control plane's own read keeps that out of the result.
+    let fleet = Fleet::start(&superuser, "sigbroken", Auth::Basic, Vec::new()).await?;
+    let signer = Signer::generate("broken")?;
+    let image = Image::alpine("broken");
+    fleet.registry.image("team/app", "1", &image);
+    signer.sign(
+        &fleet.registry,
+        fleet.credentials(),
+        "team/app",
+        &image.digest,
+        Form::Bundle,
+    )?;
+    fleet
+        .server
+        .set_policy(&fleet.admin, &[key_signer(&signer.public_pem()?)])?;
+    fleet.connect()?;
+    let mut sql = fleet.store.sql().await?;
+    let artifact = artifact_of(&mut sql, &image.digest).await?;
+    fleet
+        .server
+        .checked_under(&fleet.auditor, &artifact, "verified", 1)?;
+    checks_ended(&mut sql, &artifact).await?;
+    let checks = format!("/api/v1/artifacts/{artifact}/checks");
+
+    let faults: [(Broken, &str); 2] = [
+        (referrers_tag, "did not answer the read of its signatures"),
+        (blob, "lists a signature bundle"),
+    ];
+    for (broken, words) in faults {
+        fleet.registry.break_reads(broken);
+        let accepted = fleet.server.with_session("POST", &checks, &fleet.analyst)?;
+        assert_eq!(accepted.status, 202, "{}", accepted.body);
+        let seen = fleet
+            .server
+            .signature_becomes(&fleet.auditor, &artifact, "failed")?;
+        let reason = seen["reason"]
+            .as_str()
+            .ok_or("a failed check has a reason")?;
+        assert!(reason.contains(words), "{seen}");
+        assert!(!reason.contains(fleet.password.as_str()), "{seen}");
+
+        // The registry answers again: the same check verifies the signature.
+        fleet.registry.recover();
+        let accepted = fleet.server.with_session("POST", &checks, &fleet.analyst)?;
+        assert_eq!(accepted.status, 202, "{}", accepted.body);
+        fleet
+            .server
+            .signature_becomes(&fleet.auditor, &artifact, "verified")?;
+        checks_ended(&mut sql, &artifact).await?;
+    }
+    let all = states(&mut sql, &artifact).await?;
+    assert!(!all.contains(&Value::from("not_signed")), "{all:?}");
+    assert_eq!(all.last(), Some(&Value::from("verified")), "{all:?}");
     Ok(())
 }

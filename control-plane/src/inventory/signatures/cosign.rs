@@ -198,4 +198,38 @@ mod tests {
         );
         Ok(())
     }
+
+    #[test]
+    fn only_a_key_signer_skips_the_transparency_log() -> Result<(), tools::Error> {
+        let access = PullAccess {
+            authority: "registry.example".to_owned(),
+            http: false,
+            auth: RegistryAuth::Anonymous,
+        };
+        let target = Target {
+            access: &access,
+            repository: "team/app",
+            digest: DIGEST,
+            trusted_root: BUILT_IN_ROOT,
+            proxy: "http://127.0.0.1:41234",
+        };
+        let insecure = |signer: &Signer| -> Result<Vec<String>, tools::Error> {
+            let folder = tools::RunFolder::create(&std::env::temp_dir(), "armoury-cosign-test-")?;
+            let (args, _) = prepare(&target, signer, folder.path())?;
+            let flags = args.into_iter().filter(|arg| arg.contains("insecure"));
+            Ok(flags.collect())
+        };
+        let key = Signer::Key {
+            public_key: "-----BEGIN PUBLIC KEY-----\n".to_owned(),
+            fingerprint: "sha256:00".to_owned(),
+        };
+        // O9: a key signature needs no log entry; a keyless one is checked against the log.
+        assert_eq!(insecure(&key)?, ["--insecure-ignore-tlog"]);
+        let keyless = Signer::Keyless {
+            issuer: ISSUER.to_owned(),
+            subject: SUBJECT.to_owned(),
+        };
+        assert_eq!(insecure(&keyless)?, Vec::<String>::new());
+        Ok(())
+    }
 }

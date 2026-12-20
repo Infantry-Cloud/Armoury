@@ -17,7 +17,7 @@ use super::{
     cosign::{self, RUN_FOLDER},
     guard::{self, Guard},
     in_scope,
-    outcome::{Outcome, State, classify, combine},
+    outcome::{Outcome, State, classify, combine, confirmed, guarded},
     policy,
     record::{Checked, record},
     signer::Signer,
@@ -37,6 +37,8 @@ const JOB_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 const DEADLINE: Duration = Duration::from_secs(19 * 60);
 /// The cosign calls of one attempt end in time for its result to be recorded before `DEADLINE`.
 const CALLS_BUDGET: Duration = Duration::from_secs(18 * 60);
+/// The control plane's own read of the registry's signature list, inside the rest of `DEADLINE`.
+const LISTING_TIMEOUT: Duration = Duration::from_secs(45);
 
 /// Checks one artifact; the policy version keeps a check queued by a newer version apart from one
 /// that runs for an older version.
@@ -111,7 +113,8 @@ impl Checker {
         }
     }
 
-    /// Each signer's outcome in policy order, up to the first that verifies; Err: no call could run.
+    /// Each signer's outcome in policy order, up to the first that verifies or finds no signature;
+    /// Err: no call could run.
     async fn verify(
         &self,
         artifact: &Artifact,
@@ -143,9 +146,10 @@ impl Checker {
         let connector = Connector::open(&target, &credentials, endpoints)
             .await
             .map_err(|failure| failure.redacted(&credentials.secrets()).message)?;
-        let access = connector
-            .pull_access()
+        let registry = connector
+            .registry()
             .ok_or("its connection is no registry")?;
+        let access = registry.pull_access();
         let mut secrets = credentials.secrets();
         secrets.extend(connector.secrets());
         let guard = Guard::start(guard::service_hosts(&self.signatures.trusted_root))
@@ -162,7 +166,7 @@ impl Checker {
         let started = std::time::Instant::now();
         for signer in signers {
             // An attempt that ran out of time records nothing, so it stops before its deadline.
-            if started.elapsed() + COSIGN_TIMEOUT > CALLS_BUDGET {
+            if started.elapsed() + COSIGN_TIMEOUT + LISTING_TIMEOUT > CALLS_BUDGET {
                 let late = "the check ran out of time before it reached this signer";
                 outcomes.push((signer.label(), Outcome::Failed(late.to_owned())));
                 break;
@@ -179,20 +183,25 @@ impl Checker {
                 workdir: folder.path(),
             })
             .await;
-            // Classified on cosign's whole tail: a cut message can lose its verdict.
-            let outcome = match (classify(run, &artifact.digest), guard.take_failure()) {
-                (Outcome::Failed(reason), _) => {
-                    Outcome::Failed(redacted(&reason, &secrets, &folder))
+            // Classified on the tail that `tools` keeps, before the cut of a stored reason.
+            let said = guarded(classify(run, &artifact.digest), guard.take_failure());
+            // "No signatures found" is the same for every signer, so the loop ends with it.
+            let last = matches!(said, Outcome::Verified | Outcome::NotSigned);
+            let outcome = match said {
+                Outcome::Failed(reason) => Outcome::Failed(redacted(&reason, &secrets, &folder)),
+                Outcome::NotSigned => {
+                    let read =
+                        registry.lists_signature_bundle(&artifact.repository, &artifact.digest);
+                    confirmed(match tokio::time::timeout(LISTING_TIMEOUT, read).await {
+                        Ok(listed) => listed.map_err(|failure| failure.redacted(&secrets).message),
+                        Err(_) => Err(format!("no answer within {} s", LISTING_TIMEOUT.as_secs())),
+                    })
                 }
-                (Outcome::NotSigned | Outcome::Untrusted, Some(host)) => Outcome::Failed(format!(
-                    "cosign could not read the registry: the proxy guard refused or did not reach {host}"
-                )),
-                (outcome, _) => outcome,
+                outcome => outcome,
             };
             drop(folder);
-            let verified = outcome == Outcome::Verified;
             outcomes.push((signer.label(), outcome));
-            if verified {
+            if last {
                 break;
             }
         }

@@ -158,7 +158,7 @@ async fn a_policy_change_is_a_ledgered_version_and_needs_admin(superuser: PgPool
     // A version that is not the current one is refused: another admin changed the policy first.
     let stale = server.put_policy(admin, 0, &[key_signer(&second.public_pem()?)])?;
     assert_eq!(stale.status, 409, "{}", stale.body);
-    assert!(!stale.error()?.0.is_empty(), "{}", stale.body);
+    assert_eq!(stale.error()?.0, "policy_changed", "{}", stale.body);
     // The same signers again write nothing.
     let same = server.put_policy(admin, 1, std::slice::from_ref(&key))?;
     assert_eq!(same.status, 200, "{}", same.body);
@@ -250,11 +250,15 @@ async fn a_helm_policy_is_read_only(superuser: PgPool) -> TestResult {
 
     // Nobody changes it in the panel, an admin included.
     let key = key_signer(&trusted.public_pem()?);
-    for (session, status) in [(&fleet.admin, 409), (&fleet.analyst, 403)] {
+    for (session, status, code) in [
+        (&fleet.admin, 409, "policy_from_helm"),
+        (&fleet.analyst, 403, "forbidden"),
+    ] {
         let refused = fleet
             .server
             .put_policy(session, 1, std::slice::from_ref(&key))?;
         assert_eq!(refused.status, status, "{}", refused.body);
+        assert_eq!(refused.error()?.0, code, "{}", refused.body);
     }
     assert_eq!(fleet.server.policy(&fleet.admin)?, policy);
 

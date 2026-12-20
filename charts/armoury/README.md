@@ -551,7 +551,10 @@ cosign call goes through its own loopback proxy, which refuses the Sigstore host
 trusted root names. Other hosts pass, because many registries redirect blobs to another host (GHCR
 to `pkg-containers.githubusercontent.com`; "Air-gapped mode" lists the egress rules). It tunnels
 HTTPS only, so a plain-HTTP registry must serve its blobs itself. A host that the proxy refuses or
-cannot reach makes the check `failed`, never "No signature found". A keyless signature needs its
+cannot reach makes the check `failed`, never "No signature found". cosign also says "no signatures
+found" when the registry fails its read of the referrers or of a bundle, so the control plane reads
+the referrers itself before it records "No signature found": a failed read, or a listed Sigstore
+bundle that cosign did not read, makes the check `failed`. A keyless signature needs its
 certificate chain, timestamp and log entry in the signature itself. The built-in root is not
 refreshed online; replace it with the value when Sigstore rotates its keys.
 

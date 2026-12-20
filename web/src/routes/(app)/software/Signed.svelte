@@ -22,10 +22,7 @@
 	);
 </script>
 
-<span
-	class={signature.state === 'verified' ? 'text-text' : 'text-text-2'}
-	data-signature-state={signature.state}
->
+<span class="text-text-2" data-signature-state={signature.state}>
 	{SIGNATURE_WORDS[signature.state]}
 </span>
 {#if lines.length > 0}
