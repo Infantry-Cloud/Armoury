@@ -24,10 +24,10 @@ Keep findings current and explainable without rescans. When the vulnerability da
 
 ## Requirements & Constraints
 
-- **Signature verification (current story):** container images and other OCI artifacts in connected registries are checked against admin-trusted signers: public keys, or keyless identities (OIDC issuer and subject). Each result records state, signer, trust-policy version, cosign version and check time. It goes to the evidence ledger and `GET /api/v1/artifacts/{id}`. A check runs on discovery and again on every trust-policy change, without rescanning SBOMs.
+- **Signature verification (Story 4.10, done):** container images and other OCI artifacts in connected registries are checked against admin-trusted signers: public keys, or keyless identities (OIDC issuer and subject). Each result records state, signer, trust-policy version, cosign version and check time. It goes to the evidence ledger and `GET /api/v1/artifacts/{id}`. A check runs on discovery and again on every trust-policy change, without rescanning SBOMs.
 - **Trust policy:** set in Helm values or Settings → Policy (admin only). The default is no trusted signers, so a default install verifies nothing and says so. Each change is a new policy version appended to the ledger.
 - **Must not verify:** a tampered image, a signature by a removed key, or a keyless identity that does not match must never read "verified". Tests must prove each case.
-- **Planning gate before 4.10 Build:** an `architecture.md` amendment approved by the user must settle these open questions:
+- **Planning gate before 4.10 Build (settled by the `architecture.md` amendment "Artifact signature verification → Decided 2026-12-20", O6–O10):** the amendment answered these questions:
   - trust scope: fleet-wide only, or also per registry connection;
   - result states and their names: verified, not signed, untrusted signer, check failed, type not checked, no signature policy;
   - signature formats read: cosign signatures, OCI referrers, attestations;
@@ -73,8 +73,8 @@ Keep findings current and explainable without rescans. When the vulnerability da
 
 ## Cross-Story Dependencies
 
-- 4.1–4.9, 4.11 and 4.12 are done. The order still to build is 4.10, then 4.13.
-- 4.10 builds on:
+- 4.1–4.12 are done. Only 4.13 is still to build.
+- 4.10 built on:
   - registry connections, discovery and read-only credentials (Epic 2 `inventory`);
   - the cosign binary and `tools` (4.5);
   - `signing` verification patterns (4.5, 4.11);
