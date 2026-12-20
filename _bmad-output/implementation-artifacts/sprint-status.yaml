@@ -85,7 +85,7 @@ development_status:
   4-8-prove-one-hour-re-evaluation-at-the-scale-anchor: done
   4-9-end-of-life-data-for-packages: done
   4-10-verify-artifact-signatures-against-trusted-signers: done
-  4-13-osv-findings-for-vulnerabilities-that-grype-misses: backlog
+  4-13-osv-findings-for-vulnerabilities-that-grype-misses: in-progress
   epic-4-retrospective: optional
 
   epic-5: backlog

@@ -7068,12 +7068,12 @@
         "story:4:4.10"
       ],
       "done_when": "Done under story-lifecycle.md: review complete, mise run check passed, green CI ci-gate",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "pending",
       "remote": null,
       "evidence": null,
       "milestone_key": "epic:4",
-      "publication_note": "2026-12-13: save_issue refused with the workspace free issue limit (HTTP 400, request a696c79b3cea15c9); Reconcile retries."
+      "publication_note": "2026-12-13: save_issue refused with the workspace free issue limit (HTTP 400, request a696c79b3cea15c9); Reconcile retries. 2026-12-20 (Build CHECKPOINT 1): save_issue refused again with the free issue limit (HTTP 400, request a6d150988b9463d2); Reconcile retries."
     },
     {
       "key": "task:story:1:1.1:t13",
@@ -17197,6 +17197,158 @@
       "milestone_key": "epic:4",
       "notes": [],
       "publication_note": "2026-12-20 (Story 4.10 Build plan, CHECKPOINT 1): task creation failed with the free issue limit (HTTP 400, request a6cb7d32b9ca71db); pending for Reconcile."
+    },
+    {
+      "key": "task:story:4:4.13:t1",
+      "kind": "task",
+      "title": "Task T1: migration, grants and pinned crates for OSV findings",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-13-osv-findings-for-vulnerabilities-that-grype-misses.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:4:4.13",
+      "after": [],
+      "done_when": "Story 4.13 AC 2, 4 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-20: not created; the story issue was refused by the free issue limit (request a6d150988b9463d2). Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.13:t2",
+      "kind": "task",
+      "title": "Task T2: OSV ecosystems, version order and range rules",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-13-osv-findings-for-vulnerabilities-that-grype-misses.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:4:4.13",
+      "after": [],
+      "done_when": "Story 4.13 AC 2 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-20: not created; the story issue was refused by the free issue limit (request a6d150988b9463d2). Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.13:t3",
+      "kind": "task",
+      "title": "Task T3: OSV evaluation in the Grype scan transaction",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-13-osv-findings-for-vulnerabilities-that-grype-misses.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:4:4.13",
+      "after": [],
+      "done_when": "Story 4.13 AC 2, 3 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-20: not created; the story issue was refused by the free issue limit (request a6d150988b9463d2). Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.13:t4",
+      "kind": "task",
+      "title": "Task T4: OSV follower pass and its ledger entries",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-13-osv-findings-for-vulnerabilities-that-grype-misses.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:4:4.13",
+      "after": [],
+      "done_when": "Story 4.13 AC 3, 4 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-20: not created; the story issue was refused by the free issue limit (request a6d150988b9463d2). Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.13:t5",
+      "kind": "task",
+      "title": "Task T5: API sources and OSV mode",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-13-osv-findings-for-vulnerabilities-that-grype-misses.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:4:4.13",
+      "after": [],
+      "done_when": "Story 4.13 AC 2 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-20: not created; the story issue was refused by the free issue limit (request a6d150988b9463d2). Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.13:t6",
+      "kind": "task",
+      "title": "Task T6: web source words, issue rows and feed note",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-13-osv-findings-for-vulnerabilities-that-grype-misses.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:4:4.13",
+      "after": [],
+      "done_when": "Story 4.13 AC 2 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-20: not created; the story issue was refused by the free issue limit (request a6d150988b9463d2). Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.13:t7",
+      "kind": "task",
+      "title": "Task T7: OSV findings database tests",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-13-osv-findings-for-vulnerabilities-that-grype-misses.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:4:4.13",
+      "after": [],
+      "done_when": "Story 4.13 AC 2, 3, 4 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-20: not created; the story issue was refused by the free issue limit (request a6d150988b9463d2). Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.13:t8",
+      "kind": "task",
+      "title": "Task T8: chart README for OSV findings",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-13-osv-findings-for-vulnerabilities-that-grype-misses.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:4:4.13",
+      "after": [],
+      "done_when": "Story 4.13 AC 2 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-20: not created; the story issue was refused by the free issue limit (request a6d150988b9463d2). Reconcile publishes it."
     }
   ],
   "workspace": {
