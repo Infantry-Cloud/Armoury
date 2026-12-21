@@ -15,7 +15,8 @@ SIGTERM) adds no row. It is never part of `mise run check`, `ci:*` or `mise run 
   and proxies KEV, EPSS, the CVE List, OSV and the end-of-life data (Story 4.9), each closed (503) or open, noting
   its first request after an open.
   A CVE List baseline missing from its `cve_<day>_0000Z` release is served from the day's other releases (DW-178).
-- **Install:** default chart values, deployed with `airGapped: true` and egress to DNS, the fleet registry and
+- **Install:** default chart values (`ARMOURY_REEVAL_MEMORY`, for example `12Gi`, sets the control-plane
+  memory limit for the run and the row names it; DW-181), deployed with `airGapped: true` and egress to DNS, the fleet registry and
   (online) the gate only. Online, `kubectl set env` then sets `ARMOURY_AIR_GAPPED=false`, the gate's
   `ARMOURY_TEST_*` URLs, `ARMOURY_FEEDS_UPDATE_INTERVAL=1m` and `ARMOURY_ENRICHMENT_UPDATE_INTERVAL=2m`: the
   measured instance is connected, but no Pod of it ever reaches a public source, so every feed's first load

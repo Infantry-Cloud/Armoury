@@ -240,7 +240,7 @@ export function rowCells(result, { stages, joined, full, health, status, r11 }) 
 		`initial evaluation on A ${result.initial?.done_s === null || result.initial?.done_s === undefined ? `not done (${result.initial?.stop ?? '-'})` : seconds(result.initial.done_s)}`,
 		`read p95 ${reads} (${count(samples)} reads, errors ${errors})`,
 		verification,
-		`restarts ${health.restarts}, OOM ${health.ooms}`,
+		`restarts ${health.restarts}, OOM ${health.ooms}${health.memory ? ` (memory limit ${health.memory})` : ''}`,
 		`database ${megabytes(storage.before)} → ${megabytes(storage.evaluated)} → ${megabytes(storage.reevaluated)}`,
 	];
 	if (status !== 'pass' && status !== 'smoke') other.push(r11);

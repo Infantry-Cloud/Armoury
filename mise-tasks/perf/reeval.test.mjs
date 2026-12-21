@@ -271,6 +271,7 @@ test('perf:reeval records pass, miss, smoke and fail rows, adds none on interrup
 	const smoke = { ...ONLINE, fleet: { repositories: 10, tags: 2, bases: 30, expected: 50 } };
 	const runs = {
 		pass: [runTask(dir, bin), 0, row('online', 'pass')],
+		memory: [runTask(dir, bin, { ARMOURY_REEVAL_MEMORY: '12Gi' }), 0, row('online', 'pass')],
 		miss: [runTask(dir, bin, { result: { ...ONLINE, enrichment: feeds(3700) } }), 1, row('online', 'miss: kev re-join, epss re-join, cve_list re-join, osv re-join, end_of_life re-join')],
 		fullSlower: [runTask(dir, bin, { controlPlane: [...TOOLS, ...DELTA, ...FULL_RUN].join('\n') }), 0, row('online', 'pass')],
 		bundle: [runTask(dir, bin, { result: BUNDLE, controlPlane: BUNDLE_LOG.join('\n') }), 0, row('bundle', 'pass')],
@@ -306,6 +307,12 @@ test('perf:reeval records pass, miss, smoke and fail rows, adds none on interrup
 	assert.ok(listC >= 0 && restart === listC + 1, online.join('\n'));
 	// The new Pod after the deliberate delete is not counted as a restart.
 	assert.match(runs.pass[0].rows[0], /· restarts 0, OOM 0 ·/);
+	// DW-181: a memory limit for the run is set before the rollout and named in the row; none by default.
+	assert.ok(!online.some((call) => call.startsWith('kubectl set resources ')));
+	const memory = runs.memory[0].calls;
+	const limit = memory.findIndex((call) => /^kubectl set resources deployment\/armoury-control-plane .*-c control-plane --limits=memory=12Gi/.test(call));
+	assert.ok(limit >= 0 && limit < memory.findIndex((call) => call.startsWith('kubectl rollout status ')), memory.join('\n'));
+	assert.match(runs.memory[0].rows[0], /· restarts 0, OOM 0 \(memory limit 12Gi\) ·/);
 	assert.ok(online.some((call) => call.startsWith('kubectl create configmap feed-gate-settings ') && call.includes('--from-literal=GATE_FEEDS=closed')));
 	assert.ok(runs.bundle[0].calls.some((call) => call.startsWith('kubectl create configmap feed-gate-settings ') && call.includes('--from-literal=GATE_FEEDS=open')));
 	// Every kubectl call names the kube context and this run's own namespace.

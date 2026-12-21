@@ -19,6 +19,9 @@ for value in "$repositories" "$tags" "$phase_s"; do
   [[ "$value" =~ ^[1-9][0-9]*$ ]] || { echo "perf:reeval: sizes and the phase cap must be positive integers, not '$value'" >&2; exit 2; }
 done
 [ "$via" = online ] || [ "$via" = bundle ] || { echo "perf:reeval: ARMOURY_REEVAL_SOURCE must be online or bundle, not '$via'" >&2; exit 2; }
+# The control-plane memory limit for this run (for example 12Gi, DW-181); empty: the chart's value.
+memory="${ARMOURY_REEVAL_MEMORY:-}"
+[ -z "$memory" ] || [[ "$memory" =~ ^[1-9][0-9]*(Mi|Gi)$ ]] || { echo "perf:reeval: ARMOURY_REEVAL_MEMORY must be like 12Gi or 12288Mi, not '$memory'" >&2; exit 2; }
 bases=30
 # The driver's caps: 24 h for the initial evaluation, 3 h for each later phase, 1 h for the full re-check.
 wait_s=$((40 * 3600))
@@ -131,6 +134,9 @@ else
   kubectl create secret generic bundle-key "${kube[@]}" --from-file=cosign.key="$work/bundle.key" --from-file=password="$work/password"
   kubectl set env deployment/armoury-control-plane "${kube[@]}" ARMOURY_BUNDLE_TRUSTED_PUBLIC_KEYS="$(cat "$work/bundle.pub")"
 fi
+if [ -n "$memory" ]; then
+  kubectl set resources deployment/armoury-control-plane "${kube[@]}" -c control-plane --limits="memory=$memory"
+fi
 kubectl rollout status deployment/armoury-control-plane "${kube[@]}" --timeout=20m
 poll_health
 
@@ -214,15 +220,15 @@ fi
 # The row: the verdict, every stage time and, on a miss, the R11 evaluation; the deliberate restart is not counted.
 node --input-type=module -e '
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-const [file, resultFile, logFile, healthFile, restarted, date, revision, out] = process.argv.slice(1);
+const [file, resultFile, logFile, healthFile, restarted, date, revision, out, memory] = process.argv.slice(1);
 const measure = await import(file);
 const result = JSON.parse(readFileSync(resultFile, "utf8"));
 const read = existsSync(healthFile) ? JSON.parse(readFileSync(healthFile, "utf8")) : null;
-const health = read ? { restarts: Math.max(0, read.restarts - Number(restarted)), ooms: read.ooms } : { restarts: "-", ooms: "-" };
+const health = { ...(read ? { restarts: Math.max(0, read.restarts - Number(restarted)), ooms: read.ooms } : { restarts: "-", ooms: "-" }), memory };
 const { status, row, r11 } = measure.report(result, readFileSync(logFile, "utf8").split("\n"), health, date, revision);
 writeFileSync(out, `${status}\n${row}\n${r11}\n`);
 ' "$fixtures/measure.mjs" "$work/result.json" "$work/control-plane.log" "$work/health.json" "$restarted" \
-  "$(date -u +%Y-%m-%dT%H:%MZ)" "$(revision)" "$work/row.txt"
+  "$(date -u +%Y-%m-%dT%H:%MZ)" "$(revision)" "$work/row.txt" "$memory"
 result="$(sed -n 1p "$work/row.txt")"
 sed -n 2p "$work/row.txt" >>"$record"
 echo "perf:reeval: $result (record: $record)"

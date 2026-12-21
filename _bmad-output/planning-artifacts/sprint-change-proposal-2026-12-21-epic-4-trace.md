@@ -1,6 +1,8 @@
 # Sprint Change Proposal 2026-12-21: Epic 4 trace gaps
 
-- Status: **draft, waiting for Daniel's decision on each item** (mode: batch).
+- Status: approved by Daniel, 2026-12-21: each item takes its recommended option ("go with
+  recommended"). Applied in change `docs(epic-4): apply the approved Correct Course for the Epic 4
+  trace gaps`. Mode: batch.
 - Trigger: the Epic 4 trace (`_bmad-output/test-artifacts/traceability/epic-4-trace.md`) is FAIL:
   P0 90 %, P1 67 %, overall 82 %. Daniel chose route A on 2026-12-21: fix DW-178, correct the
   acceptance criteria (ACs) whose words differ from the product, add two tests, trace again.

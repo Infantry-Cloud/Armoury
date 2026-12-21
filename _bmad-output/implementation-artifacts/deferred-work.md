@@ -1407,6 +1407,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 4.2, plan (2026-12-11)
 - Severity: low
 - Detail: Story 4.2 AC 5 names "Answered N min ago" on Exposure after a re-evaluation. Exposure is an empty surface until Story 6.3 (`web/src/routes/(app)/exposure/+page.svelte`), so Story 4.2 provides the effective evaluation (`scan.evaluations`: a done scan's own DB version and time, or the latest finished re-evaluation run's version and finish time) and shows it on Software detail and in the posture provenance. Settle: Story 6.3 reads `scan.evaluations` for the answer's time, never `scan.scans.evaluated_at` alone.
+- Progress (2026-12-21, sprint-change-proposal-2026-12-21-epic-4-trace.md, approved by Daniel): Story 4.2 AC 5 now says that Exposure answers arrive in Story 6.3, which shows "Answered N min ago". The owner stays Story 6.3.
 
 ## DW-144: The delta-against-full equivalence has no real-data check yet
 
@@ -1687,12 +1688,13 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-170: Planning artifacts still say that the control plane generates the signing key
 
-- Status: open
+- Status: resolved
 - Owner: Correct Course (`bmad-correct-course`; Daniel decides at the Epic 4 decision report)
 - Source: Story 4.11, code review (2026-12-14)
 - Severity: low
 - Detail: Story 4.11 took the chart-generated signing key (`genPrivateKey`, `lookup`, keep) as an `Unattended:` decision and amended the Signing `key` bullet of `architecture.md`. These lines still state runtime generation: `architecture.md:188` ("the control plane generates one on first start and stores it in a Secret (same pattern as the signing key)", which is also wrong for the master key, see `charts/armoury/templates/master-key-secret.yaml`), `epics.md:128` (ARCH18, "generated on first start"; also "public key shown in Settings", which Story 5.5 owns), `epics.md:1392` (Story 4.11 AC 3) and the "Checkpoints" line of `epic-4-context.md`. Settle: Daniel accepts the chart-generated key, then Correct Course changes the four lines; or he rejects it and Story 4.11 reopens. A later story that reads ARCH18 (9.4 `keyless`) must not build runtime generation from the stale text.
 - Progress (Epic 4 trace, 2026-12-21): Story 4.11 AC 3 is PARTIAL in the trace (gap G2, P0) for the clause "generates a key on first start". With DW-192 item 1 it keeps the P0 coverage below 100 %, which is one of the two rules that make the gate FAIL.
+- Resolution (2026-12-21, sprint-change-proposal-2026-12-21-epic-4-trace.md, approved by Daniel): the Correct Course accepts the chart-generated key. `epics.md` ARCH18 and Story 4.11 AC 3 and `architecture.md` Secrets at rest now say that the chart generates the key (and the master key) at the first install. The fourth line that the Detail names (`epic-4-context.md` "Checkpoints") no longer exists: the compiled context names no key generation.
 
 ## DW-171: Two checkpoint behaviours have no automated proof
 
@@ -1757,13 +1759,14 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-178: The CVE List baseline URL misses a baseline named after the day before
 
-- Status: open
+- Status: resolved
 - Owner: Daniel (the fix belongs to `control-plane/src/enrichment/cve.rs::baseline_url`, Story 4.4 code; outside the Story 4.8 ACs)
 - Source: Story 4.8, Build smoke run (2026-12-18)
 - Severity: high
 - Detail: `baseline_url` asks for `cve_<day>_0000Z/<day>_all_CVEs_at_midnight.zip.zip`, today's and then yesterday's. On 2026-12-18 both answered HTTP 404: the `cve_2026-12-18_0000Z` release holds `2026-12-17_all_CVEs_at_midnight.zip.zip`, and `cve_2026-12-17_0000Z` holds the 12-16 file (`cve_2026-12-15_0000Z` holds its own day's; the hourly releases of a day, such as `cve_2026-12-18_1100Z`, hold that day's baseline). So a connected first load of the CVE List fails, and `armoury bundle create` fails whole (`try_join!`), which blocks every air-gapped bundle: the `perf:reeval` bundle smoke run stopped in `bundle create` with "cve_list: the download: /cve-list/cve_2026-12-17_0000Z/2026-12-17_all_CVEs_at_midnight.zip.zip answered HTTP 404". Workaround in the perf harness only: the Story 4.8 feed gate (`perf/reeval/feed-gate.mjs::baselineAsset`) serves a baseline missing from the `0000Z` release from the day's other releases, and logs it. Settle: look the baseline asset up by name in the day's releases (or the release list), in both the online update and `bundle create` (`feeds/bundle/sources/records.rs`), with a test of the misnamed release.
 - Progress (Story 4.8 Build, 2026-12-19): in the full online run the CVE List first load took 6m 01s with no baseline reroute (`perf/reeval/record.md` row 2026-12-19T06:22Z (online)): the 2026-12-19 release names its baseline correctly, so the defect depends on the day. Still open.
 - Progress (Epic 4 trace, 2026-12-21): the trace counts Story 4.4 AC 2 (gap G6) and Story 4.5 AC 2 (gap G7) as PARTIAL (P1) for this defect. The stub and `enrichment/cve/tests.rs::the_release_urls_follow_the_cve_list_tags` hold the same URL rule, so CI cannot see it.
+- Resolution (2026-12-21, sprint-change-proposal-2026-12-21-epic-4-trace.md, approved by Daniel): fixed in change `kuumwrml` (`fix(epic-4): find the CVE List baseline in each release of its day (DW-178)`). `enrichment::cve::baseline_candidates` gives each hourly release of today, then of yesterday, and the online update and `bundle create` take the first one that holds the baseline by name. Checked against the real releases: `cve_2026-12-18_0000Z` answers 404 for its own file and `_0100Z` answers 200. Tests: `enrichment::cve::tests::the_release_urls_follow_the_cve_list_tags`, `bundle_create_plans::a_baseline_in_a_later_release_of_its_day_is_found` and `enrichment_records::a_cve_baseline_then_daily_deltas_are_stored_attributed_and_ledgered` (the baseline in `_0100Z`); each fails with the old rule. `mise run check` passed; `check:test-db` 291 of 295 (the four failures are the load cases of DW-129 and DW-169). The CI run of the next push confirms it; the perf harness reroute (`perf/reeval/feed-gate.mjs::baselineAsset`) can go at the next change to the feed gate.
 
 ## DW-179: A delta re-evaluation leaves the current Grype DB with a bad checksum, so every rescan fails
 
@@ -1792,7 +1795,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-181: Re-evaluation misses the one-hour bound at the scale anchor (a 7-day delta selects 93 % of the fleet)
 
 - Status: open
-- Owner: Daniel (blocking finding: decide the fix through Correct Course; NFR5, ARCH28 R2, R11)
+- Owner: Story 4.15 (backlog, before Epic 6; NFR5, ARCH28 R2, R11)
 - Source: Story 4.8, Build (2026-12-19)
 - Severity: high
 - Detail: `mise run perf:reeval` on the 3,030-image scale-anchor fleet, default values plus the D2 feed gate. Online (`perf/reeval/record.md` row 2026-12-19T06:22Z (online)): B activated 02:14Z; diff 27m 48s; 2,828 of 3,030 selected (15,992 match keys, 38,405 IDs from the 7-day delta 2026-12-09 → 2026-12-16); 1,945 rescanned in 2.6 h, so activation → done projects 4.3 h; the full re-check on C projected 4.8 h (638 of 3,030 in 1 h), so ARCH6 keeps the delta (`architecture.md`). Bundle (row 2026-12-19T06:54Z (bundle)): import 4m 43s, diff 23m 31s, the same subset, but only 368 rescans in 2.6 h (Grype runs about 48 s on that node, likely page-cache misses: Grype checks the 3.8 GB DB's hash on each start), projected 20.5 h. Enrichment-only re-joins pass: KEV 30 s, EPSS 46 s, CVE List 6m 01s, OSV 32 s. R11 (online): diff 27m 48s + 2,828 × 11.5 s mean Grype run ÷ 2 scan workers = 5.0 h; a long-lived matcher sidecar saves 5.5 s per scan (spawn + DB open) → 2.8 h, so the sidecar alone does not reach 1 h, and it does not shorten the diff. Options, combinable: narrow the selection (match keys by ecosystem or distro, DW-146), more scan workers with CPU, the R11 sidecar, a shorter diff (`--packages` only, or a cached analysed DB), and a 1-day delta as the normal case (this run used a 7-day delta, the air-gapped weekly bundle). Settle: choose the fix, then run `mise run perf:reeval` both ways again.
@@ -1800,6 +1803,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.9, Build, 2026-12-20): one more full online `perf:reeval` run (row 2026-12-20T00:23Z, revision `b87ad0d689d5`) misses the same gates: diff 24m 39s, 2,828 of 3,030 selected, 430 rescanned in 2.8 h (13.4 s mean Grype run), activation → done projected 18.6 h; full re-check on C projected 3.8 h, so the choice stays `delta`. The enrichment re-joins, the new end-of-life one included (4 s), stay within 1 h.
 - Progress (Epic 4 trace, 2026-12-21): Story 4.8 AC 1 and AC 3 are PARTIAL (gaps G4 and G5, P1, criterion not met), and Story 4.13 AC 4 has no scale measure (gap G9, DW-194). The trace gate is FAIL (P1 coverage 67 %), so `main` does not move at the Epic 4 end until Daniel decides.
 - Progress (2026-12-21, dev instance, change `kuumwrml` deployed): (1) the first real 1-day delta with the DW-179 fix: DB `v6.1.11_2026-12-21T06:26:26Z` against `2026-12-20`, 112 of 404 artifacts selected (28 %), about 40 min from activation (09:36Z) to the run start (copy and diff), 56 min 37 s of re-match with 2 workers (the full `check:test-db` ran on the same node, so both times are high). The 1-day deltas before the fix selected 57 % and 31 %. Six of the eight dev runs since 2026-12-11 were `full`, because a Pod restart empties the `feeds` emptyDir and loses the previous DB. (2) One Grype 0.122.1 run with the product's environment on a 1- to 3-package input took 48 to 51 s; `-vv` gave `loaded DB ... time=57.0s` and `found vulnerability matches time=38ms`. `GRYPE_DB_VALIDATE_BY_HASH_ON_START=false` changed nothing (48.9 to 49.8 s). The run used 8.3 s of CPU in 48.7 s, so it waits for disk reads: the Pod has `memory.max` 6 GiB, its page cache was full (`file` 5.86 GiB), `memory.events max` was 208,591, and the `feeds` folder holds 8.1 GB (two DBs of 4.1 GB). So the 4.3 GB `vulnerability.db` cannot stay cached, and each scan reads it again. The node has 4 CPUs and about 22 GB of memory. This replaces the R11 estimate above ("a sidecar saves 5.5 s per scan"): where the DB is not cached, almost the whole per-scan cost is the DB load, and a matcher that keeps the DB open saves it. Next measurements: one Grype run with a memory limit that holds the DB (for example 12 GiB), then `perf:reeval` with that limit; more scan workers on a 4-CPU node cannot help while each run waits for the disk.
+- Moved (2026-12-21, sprint-change-proposal-2026-12-21-epic-4-trace.md, approved by Daniel): `main` may move at the Epic 4 end with this entry open. The new backlog Story 4.15 owns the fix: choose it from the measured options, keep the previous Grype DB over a Pod restart, and pass `perf:reeval` online and by bundle. The next measurement is one `perf:reeval` run with a control-plane memory limit that holds the DB (about 12 GiB).
 
 ## DW-182: The CI `e2e` test container sometimes runs no command for 10 minutes
 
@@ -1827,11 +1831,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-185: The cosign proxy guard breaks registries that redirect blobs to another host
 
-- Status: open
+- Status: resolved
 - Owner: Daniel, through Correct Course (the guard keeps O8's guarantee, but `architecture.md` O8 and the frozen Story 4.10 bullet still name the closed port; the Build review's Acceptance Auditor routed this as an intent gap)
 - Source: Story 4.10, Build, dev deployment check (2026-12-20)
 - Severity: medium (the defect is fixed; the decision on the changed mechanism is open)
 - Detail: Each `cosign verify` gets `HTTPS_PROXY`/`HTTP_PROXY` on a closed loopback port and `NO_PROXY` = the registry authority (amendment O8; `signature_cosign_calls.rs` asserts exactly that). GHCR (and Docker Hub, ECR, Artifact Registry) answer a blob `GET` with a redirect to another host (`pkg-containers.githubusercontent.com` for GHCR), so cosign cannot read a signature blob. On the dev deployment, with a keyless signer for `ghcr.io/stefanprodan/podinfo`: 7.0.0 (keyless-signed, bundle referrer) read `not_signed` (cosign says "no signatures found" when the bundle blob fails), and 6.9.4 read `failed` (`proxyconnect tcp: dial tcp 127.0.0.1:1: connect: connection refused`). The same cosign call in the Pod without the proxy variables verified 7.0.0 (exit 0) with `--trusted-root`, so the trusted root alone already keeps cosign from TUF. The registry stub of the tests serves blobs itself, so no test sees this. A wrong `not_signed` is a signature shown as missing. Options: (a) a loopback CONNECT proxy in the control plane that refuses the Sigstore hosts (`*.sigstore.dev` and any configured Fulcio/Rekor) and tunnels every other host; (b) `NO_PROXY` with the registry and the hosts it redirects blobs to (learnt from the redirect); (c) no proxy variables, relying on `--trusted-root`, `--insecure-ignore-tlog` for keys and the air-gapped egress NetworkPolicy. Settle: choose through Correct Course, change `cosign.rs` and the `cosign_reaches_only_the_registry` assertions, and add a stub route that redirects blobs to a second host. Build (2026-12-20, Unattended: option (a), the first listed and the one that keeps O8's guarantee): `inventory/signatures/guard.rs` is a loopback CONNECT proxy for each check, gone after it; it refuses `sigstore.dev` and its subdomains, the hosts that the trusted root names (Rekor, Fulcio, CT log, TSA) and every request that is not CONNECT, and tunnels other hosts. Unit tests in `guard.rs`; the 17 signature database tests pass. Dev deployment: with the podinfo 7.0.0 keyless signer, 7.0.0 reads `verified`, other signed tags `untrusted`, unsigned tags `not_signed`, none `failed`. No database test can show the redirect: Go never proxies the loopback stub. Build review (2026-12-20): the guard now reports each host it refused or could not reach, and the check turns a `not_signed` or `untrusted` verdict of that call into `failed` with the host; it logs only the host of a refused plain-HTTP request (a blob URL carries a signed query). `tests/signature_guard.rs` proves the live guard of a held check refuses Sigstore and a trusted-root host and tunnels the registry.
+- Resolution (2026-12-21, sprint-change-proposal-2026-12-21-epic-4-trace.md, approved by Daniel): the Correct Course accepts the proxy guard. `architecture.md` O8 now describes the CONNECT proxy of each call, which refuses the Sigstore hosts and tunnels the blob hosts. The frozen Story 4.10 bullet stays as history in its spec.
 
 ## DW-186: A signature policy change enqueues every check while it holds the ledger chain lock
 
@@ -1878,27 +1883,30 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-191: OSV findings: other ecosystems, `GIT` ranges and `versions` lists are not evaluated
 
 - Status: open
-- Owner: Daniel (Correct Course: accept the v1 scope in Story 4.13 AC 2, or add a backlog story for `control-plane/src/scan/osv/`)
+- Owner: Story 4.14 (`control-plane/src/scan/osv/`)
 - Source: Story 4.13, Build (2026-12-20)
 - Severity: medium
 - Detail: the local OSV evaluation (Story 4.13) covers npm, PyPI, Go and crates.io `SEMVER` and `ECOSYSTEM` ranges only. A record that names a Maven, NuGet, RubyGems or Packagist package, a `GIT` range, a `versions` list (not stored since Story 4.4) or a version or bound that does not parse makes no OSV finding; each pass counts such (package, record) pairs as `not_evaluated` in `scan.osv_fleet_evaluated`. Distribution ecosystems (Debian, Alpine and the others) are not even counted: their names carry a release that the purl's `distro` qualifier would have to give. Go `stdlib` versions (`go1.21.1`) do not parse as SemVer and are counted. Also from the Build review (2026-12-20): a record without a CVSS vector or an `Ubuntu` word is `unrated` (Not rated yet), which includes the malicious-package records (`MAL-`) and records whose severity is only in `database_specific` (not stored); they never count toward Needs attention. Settle: decide a rule for `MAL-` IDs, or store `database_specific.severity`. Settle: per ecosystem, a version order (Maven's ComparableVersion, NuGet, RubyGems, Composer) and the purl mapping, each with its own tests; then decide whether distributions are in scope, since Grype's distribution data is usually complete.
 - Moved (Epic 4 trace, 2026-12-21): the trace decision is made. Story 4.13 AC 2 is PARTIAL (gap G8, P1) for this scope and for the bundle path (DW-194). The AC says each OSV record that holds a package version; the v1 scope is in `architecture.md`, not in the AC. A story or an AC change needs Daniel, so he is the owner now.
+- Moved (2026-12-21, sprint-change-proposal-2026-12-21-epic-4-trace.md, approved by Daniel): the Correct Course accepts the v1 scope in Story 4.13 AC 2 (npm, PyPI, Go and crates.io; the other pairs counted as `not_evaluated`). The other ecosystems, the `MAL-` and `database_specific` rule and the decision on distribution packages are the ACs of the new backlog Story 4.14.
 
 ## DW-192: Four Epic 4 acceptance criteria have words that differ from the product
 
-- Status: open
+- Status: resolved
 - Owner: Daniel, through Correct Course (`bmad-correct-course`; with DW-170 and DW-185)
 - Source: Epic 4 trace, 2026-12-21
 - Severity: medium
 - Detail: the trace counts an AC as PARTIAL when the product does not do what a clause says. (1) Story 4.10 AC 3 (`epics.md:1590`; ARCH40 at `epics.md:168`): "credentials in per-invocation env (never argv)". The product writes a 0600 `config.json` into a per-call 0700 folder, and the environment only names that folder (`DOCKER_CONFIG`, `control-plane/src/inventory/signatures/cosign.rs`). `architecture.md` "Credentials" decides this, because cosign 3.1.6 reads no credential variable. The AC is P0, so this item and DW-170 keep the P0 coverage below 100 % (gap G3). (2) Story 4.13 AC 4 cites NFR4 for the one-hour bound; the bound is NFR5. (3) Story 4.9 AC 6 names `GET /api/v1/artifacts/{id}` for each package; the package rows are on `/api/v1/artifacts/{id}/packages` (spec decision D7). (4) Story 4.4 AC 4 lists a "check time" in the technical-details block; the block has no such line (gap G11). Settle: Daniel accepts each product behaviour and Correct Course changes the AC words, or a story changes the product.
+- Resolution (2026-12-21, sprint-change-proposal-2026-12-21-epic-4-trace.md, approved by Daniel): the Correct Course changes the four AC words: Story 4.10 AC 3 and ARCH40 (a per-call Docker config, never argv), Story 4.13 AC 4 (NFR5), Story 4.4 AC 4 (the block on the Home issue overview; the check time in Story 5.4). Item (3), Story 4.9 AC 6: the AC names the artifact API, and the package rows are on its `/packages` resource; the Correct Course keeps the AC words, and the trace counts this as a weak spot of a FULL criterion.
 
 ## DW-193: The technical-details block and the Actively exploited pill are only on Home's issue overview
 
 - Status: open
-- Owner: Story 5.2 (the Issues list rows) and Story 5.4 (the Issues detail column); `web/src/routes/(app)/software/` (the next change to the issue rows of the Software detail)
+- Owner: Story 5.2 (the Software detail row opens the issue in the Issues detail) and Story 5.4 (the pill, the KEV tag and the block with its check time in the Issues detail)
 - Source: Epic 4 trace, 2026-12-21
 - Severity: medium
 - Detail: Story 4.3 AC 3 and Story 4.4 AC 4 name Home, Issues and Software detail. `web/src/lib/design/TechnicalDetails.svelte` is used only in `web/src/routes/(app)/IssueOverview.svelte` (Home). The issue rows of the Software detail show the Actively exploited marker and the Found by line, but no pill, no KEV tag and no block. Issues is an empty surface until Epic 5 (Story 4.3, unattended decision). No Playwright spec asserts the marker, the pill, the tag or the block (gaps G10 and G11). Settle: Stories 5.2 and 5.4 render the marker, the pill and the block and add a test for each surface; decide if the Software detail opens the same issue overview.
+- Moved (2026-12-21, sprint-change-proposal-2026-12-21-epic-4-trace.md, approved by Daniel): Story 4.3 AC 3 and Story 4.4 AC 4 now name the Home issue overview. Story 5.2 gains one AC: a Software detail issue row opens the issue in the Issues detail, with the pill, the tag and the block. Story 5.4 already lists them.
 
 ## DW-194: OSV findings have no bundle test and no scale-anchor measure, and the fleet bundle size is not recorded
 
