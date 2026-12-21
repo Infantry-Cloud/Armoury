@@ -37,24 +37,45 @@ created=1
 kubectl create "${kube[@]}" -f "$work/pod.yaml"
 kubectl wait "pod/$pod" "${kube[@]}" --for=condition=Ready --timeout=300s
 
-kubectl port-forward "pod/$pod" "${kube[@]}" --address 127.0.0.1 :5432 >"$work/forward.log" 2>&1 &
-forward_pid=$!
-port=""
-for _ in $(seq 1 300); do
-  # Check liveness before reading, so a port-forward that printed and exited is still read.
-  alive=""
-  if kill -0 "$forward_pid" 2>/dev/null; then alive=1; fi
-  port="$(sed -n 's/^Forwarding from 127\.0\.0\.1:\([0-9][0-9]*\) -> 5432$/\1/p' "$work/forward.log" | head -n 1)"
-  if [ -n "$port" ] || [ -z "$alive" ]; then break; fi
-  sleep 0.1
-done
-if [ -z "$port" ]; then
-  cat "$work/forward.log" >&2
-  echo "test-db: port-forward to Pod $pod did not start" >&2
-  exit 1
-fi
-
-export DATABASE_URL="postgres://postgres@127.0.0.1:$port/postgres"
+# NOTE: `pod-ip` (ci:cluster) connects to the Pod directly; a port-forward adds 1 to 2.5 s to an
+# idle API read in CI, which no timing test can subtract (DW-129). The workstation keeps the default.
+access="${ARMOURY_TEST_DB_ACCESS:-port-forward}"
+case "$access" in
+  pod-ip)
+    ip="$(kubectl get "pod/$pod" "${kube[@]}" -o 'jsonpath={.status.podIP}')"
+    if [ -z "$ip" ] || ! timeout 10 bash -c "exec 3<>/dev/tcp/$ip/5432" 2>/dev/null; then
+      echo "test-db: Pod $pod is not reachable at '$ip:5432' (ARMOURY_TEST_DB_ACCESS=pod-ip)" >&2
+      exit 1
+    fi
+    host="$ip" port=5432
+    ;;
+  port-forward)
+    kubectl port-forward "pod/$pod" "${kube[@]}" --address 127.0.0.1 :5432 >"$work/forward.log" 2>&1 &
+    forward_pid=$!
+    port=""
+    for _ in $(seq 1 300); do
+      # Check liveness before reading, so a port-forward that printed and exited is still read.
+      alive=""
+      if kill -0 "$forward_pid" 2>/dev/null; then alive=1; fi
+      port="$(sed -n 's/^Forwarding from 127\.0\.0\.1:\([0-9][0-9]*\) -> 5432$/\1/p' "$work/forward.log" | head -n 1)"
+      if [ -n "$port" ] || [ -z "$alive" ]; then break; fi
+      sleep 0.1
+    done
+    if [ -z "$port" ]; then
+      cat "$work/forward.log" >&2
+      echo "test-db: port-forward to Pod $pod did not start" >&2
+      exit 1
+    fi
+    host=127.0.0.1
+    ;;
+  *)
+    echo "test-db: ARMOURY_TEST_DB_ACCESS must be port-forward or pod-ip, not '$access'" >&2
+    exit 2
+    ;;
+esac
+echo "test-db: the tests reach the database at $host:$port ($access)"
+export ARMOURY_TEST_DB_ACCESS="$access"
+export DATABASE_URL="postgres://postgres@$host:$port/postgres"
 cd "$root"
 mkdir -p "$reports"
 # NOTE: Cargo never deletes an old build unit, so a local run keeps only the latest build above the limit (CI jobs share one folder).

@@ -1,5 +1,6 @@
 # AGE test database for the `test-db` gate step (D6). `check/test-db` renames the Pod to a
-# run-unique name, reaches it through `kubectl port-forward` and deletes it on exit.
+# run-unique name, reaches it through `kubectl port-forward` (workstation) or its Pod IP (ci:cluster)
+# and deletes it on exit.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -19,7 +20,7 @@ spec:
       # Parallel served tests each open up to SBOM workers + 12 connections (DW-90), above the default 100.
       args: [postgres, -c, shared_preload_libraries=age, -c, max_connections=400, -c, fsync=off, -c, synchronous_commit=off, -c, full_page_writes=off]
       env:
-        # Reachable only inside the namespace and through the step's port-forward; holds no real data.
+        # Holds only throwaway test data: the cluster network reaches the Pod IP (no NetworkPolicy), as ci:cluster does.
         - name: POSTGRES_HOST_AUTH_METHOD
           value: trust
       ports:

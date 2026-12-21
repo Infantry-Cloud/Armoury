@@ -1,4 +1,5 @@
-// `check`, `check:fast` and `ci:cluster` run their steps in order, stop at the first failing step and name it.
+// `check`, `check:fast` and `ci:cluster` run their steps in order, stop at the first failing step and name it;
+// only `ci:cluster` reaches the test database by Pod IP (DW-129).
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,7 +21,10 @@ function tree(dir) {
 		chmodSync(join(dir, folder, runner), 0o755);
 	}
 	for (const step of new Set([...FAST, ...CLUSTER])) {
-		writeFileSync(join(dir, 'check', step), `#!/bin/sh\necho ${step} >> "$CHECK_CALLS"\n[ "$CHECK_FAIL" = ${step} ] && exit 1\nexit 0\n`);
+		writeFileSync(
+			join(dir, 'check', step),
+			`#!/bin/sh\necho ${step} >> "$CHECK_CALLS"\necho "\${ARMOURY_TEST_DB_ACCESS:-unset}" >> "$CHECK_CALLS.access"\n[ "$CHECK_FAIL" = ${step} ] && exit 1\nexit 0\n`,
+		);
 		chmodSync(join(dir, 'check', step), 0o755);
 	}
 }
@@ -28,14 +32,14 @@ function tree(dir) {
 let runCount = 0;
 function run(dir, runner, failing) {
 	const calls = join(dir, `calls-${(runCount += 1)}.log`);
-	const result = spawnSync(join(dir, runner), [], {
-		encoding: 'utf8',
-		env: { ...process.env, CHECK_CALLS: calls, CHECK_FAIL: failing ?? '' },
-		timeout: 30_000,
-	});
+	const env = { ...process.env, CHECK_CALLS: calls, CHECK_FAIL: failing ?? '' };
+	delete env.ARMOURY_TEST_DB_ACCESS;
+	const result = spawnSync(join(dir, runner), [], { encoding: 'utf8', env, timeout: 30_000 });
+	const lines = (file) => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean) : []);
 	return {
 		status: result.status,
-		calls: existsSync(calls) ? readFileSync(calls, 'utf8').split('\n').filter(Boolean) : [],
+		calls: lines(calls),
+		access: [...new Set(lines(`${calls}.access`))],
 		namesStep: failing === undefined || `${result.stdout}${result.stderr}`.includes(`FAILED at step '${failing}'`),
 	};
 }
@@ -45,10 +49,12 @@ test('check, check:fast and ci:cluster run their steps in order and stop at the 
 	t.after(() => rmSync(dir, { recursive: true, force: true }));
 	tree(dir);
 
+	const access = { 'check/fast': ['unset'], 'check/_default': ['unset'], 'ci/cluster': ['pod-ip'] };
 	for (const [runner, steps] of [['check/fast', FAST], ['check/_default', HANDOFF], ['ci/cluster', CLUSTER]]) {
-		assert.deepEqual(run(dir, runner), { status: 0, calls: steps, namesStep: true }, runner);
+		assert.deepEqual(run(dir, runner), { status: 0, calls: steps, access: access[runner], namesStep: true }, runner);
 		for (const [index, failing] of steps.entries()) {
-			assert.deepEqual(run(dir, runner, failing), { status: 1, calls: steps.slice(0, index + 1), namesStep: true }, `${runner} ${failing}`);
+			const { status, calls, namesStep } = run(dir, runner, failing);
+			assert.deepEqual({ status, calls, namesStep }, { status: 1, calls: steps.slice(0, index + 1), namesStep: true }, `${runner} ${failing}`);
 		}
 	}
 });

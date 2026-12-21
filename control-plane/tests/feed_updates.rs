@@ -97,9 +97,11 @@ async fn the_schedule_activates_a_newer_db_and_keeps_the_previous(superuser: PgP
     assert!(first, "no first DB:\n{}", server.log());
 
     grype.listing.publish(V2.0, V2.1);
-    let second = becomes_true(WITHIN, || Ok(is_dir(&server, &version(V2))))?;
-    assert!(second, "no newer DB:\n{}", server.log());
-    assert_eq!(folders(&server)?, [DB_VERSION.to_owned(), version(V2)]);
+    // The staging folder goes when the update returns, just after the rename (CI run 50873461477).
+    let second = becomes_true(WITHIN, || {
+        Ok(folders(&server)? == [DB_VERSION.to_owned(), version(V2)])
+    })?;
+    assert!(second, "{:?}:\n{}", folders(&server)?, server.log());
 
     // A third version: the oldest goes, the current and the previous stay.
     grype.listing.publish(V3.0, V3.1);

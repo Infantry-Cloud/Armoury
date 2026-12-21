@@ -43,6 +43,8 @@
 //   selector or `-f`, no `okteto down --volumes` or `okteto destroy` there.
 // - `check/test-db` names its Pod in the port-forward and the delete, treats the `Forwarding from`
 //   line as ready (no TCP probe), runs `cargo`, and deletes the Pod on exit, failure and SIGINT.
+//   With ARMOURY_TEST_DB_ACCESS=pod-ip it reads the Pod IP instead; an unreachable IP or another
+//   value fails before `cargo`, and the Pod is still deleted (DW-129).
 //   `ci/e2e` deletes its `armoury-ci-*` namespace also when `okteto test` fails.
 // One flat test, no subtests, so the JUnit testcase keeps the planned check name.
 import assert from 'node:assert/strict';
@@ -392,9 +394,14 @@ test('VAL-15 cluster tasks require and pass an explicit Okteto and kube context'
 	const testDbPass = runCase(dir, bin, byName('test-db'), VARIABLES);
 	const testDbFail = runCase(dir, bin, byName('test-db'), VARIABLES, { VAL_15_FAIL: 'cargo' });
 	const testDbInterrupt = runCase(dir, bin, byName('test-db'), VARIABLES, { VAL_15_INTERRUPT: 'cargo' });
+	// The shim `kubectl get` prints no Pod IP, so the Pod is unreachable.
+	const testDbNoPodIp = runCase(dir, bin, byName('test-db'), VARIABLES, { ARMOURY_TEST_DB_ACCESS: 'pod-ip' });
+	const testDbBadAccess = runCase(dir, bin, byName('test-db'), VARIABLES, { ARMOURY_TEST_DB_ACCESS: 'tunnel' });
 	const e2eFail = runCase(dir, bin, byName('ci:e2e (workstation)'), VARIABLES, { VAL_15_FAIL: 'okteto test' });
 	const publishBranch = runCase(dir, bin, { ...byName('ci:publish'), github: PUSH('val-15-branch') }, VARIABLES);
-	for (const run of [testDbPass, testDbFail, testDbInterrupt, e2eFail, publishBranch]) foreignRemovals.push(...run.foreignRemovals);
+	for (const run of [testDbPass, testDbFail, testDbInterrupt, testDbNoPodIp, testDbBadAccess, e2eFail, publishBranch]) {
+		foreignRemovals.push(...run.foreignRemovals);
+	}
 	assert.deepEqual(
 		{
 			testDbDeletesItsPod: testDbPass.deletedPods.length > 0,
@@ -405,6 +412,12 @@ test('VAL-15 cluster tasks require and pass an explicit Okteto and kube context'
 			testDbInterruptExitsNonZero: testDbInterrupt.failed,
 			testDbDeletesOnInterrupt: testDbInterrupt.deletedPods.length > 0,
 			testDbRunsUseDifferentPods: !testDbPass.deletedPods.some((pod) => testDbFail.deletedPods.includes(pod)),
+			testDbPassForwards: testDbPass.called('kubectl', 'port-forward'),
+			testDbNoPodIpFailsBeforeCargo: testDbNoPodIp.failed && !testDbNoPodIp.called('cargo') && !testDbNoPodIp.called('kubectl', 'port-forward'),
+			testDbNoPodIpNamesIt: testDbNoPodIp.output.includes('is not reachable'),
+			testDbNoPodIpDeletesItsPod: testDbNoPodIp.deletedPods.length > 0,
+			testDbBadAccessFailsBeforeCargo: testDbBadAccess.failed && !testDbBadAccess.called('cargo'),
+			testDbBadAccessDeletesItsPod: testDbBadAccess.deletedPods.length > 0,
 			e2eFailRanOktetoTest: e2eFail.called('okteto', 'test'),
 			e2eFailExitsNonZero: e2eFail.failed,
 			e2eDeletesItsNamespaceOnFailure: e2eFail.clusterCalls.some(
@@ -422,6 +435,12 @@ test('VAL-15 cluster tasks require and pass an explicit Okteto and kube context'
 			testDbInterruptExitsNonZero: true,
 			testDbDeletesOnInterrupt: true,
 			testDbRunsUseDifferentPods: true,
+			testDbPassForwards: true,
+			testDbNoPodIpFailsBeforeCargo: true,
+			testDbNoPodIpNamesIt: true,
+			testDbNoPodIpDeletesItsPod: true,
+			testDbBadAccessFailsBeforeCargo: true,
+			testDbBadAccessDeletesItsPod: true,
 			e2eFailRanOktetoTest: true,
 			e2eFailExitsNonZero: true,
 			e2eDeletesItsNamespaceOnFailure: true,

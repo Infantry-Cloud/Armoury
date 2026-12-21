@@ -2,6 +2,8 @@
 #MISE description="CI tier cluster (ARC runners): api, test-db and test-tasks-cluster; ci:fast runs the fast tier"
 set -uo pipefail
 steps="$(cd "$(dirname "${BASH_SOURCE[0]}")/../check" && pwd)"
+# The ARC runner reaches the test database Pod directly, with no port-forward (DW-129).
+export ARMOURY_TEST_DB_ACCESS=pod-ip
 
 for step in api test-db test-tasks-cluster; do
   echo "==> check:$step"

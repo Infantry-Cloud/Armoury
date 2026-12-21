@@ -1,11 +1,12 @@
-//! Story 3.3 reconnect tests (`test-db` step, served binary, gRPC client; AC 1, AC 2, DW-118): a
-//! snapshot after a restart reconciles the stored rows, ten clusters reconnecting at once leave the
-//! REST API responsive, and SIGTERM ends report streams as `UNAVAILABLE`.
+//! Story 3.3 reconnect tests (`test-db` step, served binary, gRPC client; AC 1, AC 2, DW-118,
+//! DW-129): a snapshot after a restart reconciles the stored rows, repeated storms of ten clusters
+//! reconnecting at once leave the REST API responsive, and SIGTERM ends report streams as
+//! `UNAVAILABLE`.
 
 use std::{
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -117,10 +118,17 @@ async fn a_snapshot_after_a_restart_adds_updates_and_ends_rows(superuser: PgPool
 const CLUSTER_COUNT: usize = 10;
 const CONTAINERS: usize = 500;
 const READERS: usize = 4;
+/// Storms repeat until the readers made this many requests, so the p95 is not the slowest one.
+const MIN_READS: usize = 100;
+const STORMS_WITHIN: Duration = Duration::from_secs(300);
+/// How `check/test-db` reaches the test database; a p95 through `port-forward` measures the tunnel.
+const ACCESS: &str = "ARMOURY_TEST_DB_ACCESS";
 
-/// Times `GET` on `paths` in turn until `done`; each answer must be 200.
+/// Times `GET` on `paths` in turn until `done`, and counts each request in `made`; each answer
+/// must be 200.
 async fn read_until(
     done: Arc<AtomicBool>,
+    made: Arc<AtomicUsize>,
     base: String,
     cookie: String,
     paths: Vec<String>,
@@ -143,11 +151,23 @@ async fn read_until(
         let status = response.status();
         response.bytes().await?;
         timings.push(started.elapsed());
+        made.fetch_add(1, Ordering::SeqCst);
         if status != 200 {
             return Err(format!("GET {path} answered {status}").into());
         }
     }
     Ok(timings)
+}
+
+/// The full snapshot of storm `round`: new pod UIDs, so each storm ends and adds every row.
+fn storm_snapshot(round: usize) -> Value {
+    let pods: Vec<Value> = (0..CONTAINERS)
+        .map(|index| {
+            let name = format!("web-{round}-{index}");
+            one(&name, "registry.example/web:1", &name)
+        })
+        .collect();
+    snapshot(&pods)
 }
 
 #[sqlx::test(migrations = false)]
@@ -159,66 +179,88 @@ async fn ten_clusters_reconnecting_at_once_keep_the_api_p95_below_1_s(
     for index in 0..CLUSTER_COUNT {
         agents.push(plane.enrolled(&format!("cluster-{index}")).await?);
     }
-    let pods: Vec<Value> = (0..CONTAINERS)
-        .map(|index| {
-            let name = format!("web-{index}");
-            one(&name, "registry.example/web:1", &name)
-        })
-        .collect();
-    let full = snapshot(&pods);
-    let mut streams = Vec::new();
-    for agent in &agents {
-        streams.push(plane.port.open_reports(&agent.trust, agent.identity())?);
-    }
-
     let ids: Vec<String> = agents.iter().map(|agent| agent.id.clone()).collect();
-    let reading = |done: &Arc<AtomicBool>| readers(&plane, &ids, done);
+    let (done, made) = (
+        Arc::new(AtomicBool::new(false)),
+        Arc::new(AtomicUsize::new(0)),
+    );
+    let reading = readers(&plane, &ids, &done, &made);
 
-    // The same readers on an idle control plane first: what the test network alone costs.
-    let done = Arc::new(AtomicBool::new(false));
-    let idle = reading(&done);
-    tokio::time::sleep(Duration::from_secs(3)).await;
-    done.store(true, Ordering::SeqCst);
-    let floor = median(collected(idle).await?);
-
-    // Every agent sends its full snapshot at the same moment, as after a control-plane restart.
-    let done = Arc::new(AtomicBool::new(false));
-    let storm = reading(&done);
-    for stream in &streams {
-        stream.send(&full).await?;
+    // Each storm: every agent reconnects and sends its full snapshot at the same moment, as after a
+    // control-plane restart; storms repeat while the readers time the API.
+    let started = Instant::now();
+    let mut rounds = 0;
+    loop {
+        let full = storm_snapshot(rounds);
+        let mut streams = Vec::new();
+        for agent in &agents {
+            streams.push(plane.port.open_reports(&agent.trust, agent.identity())?);
+        }
+        for stream in &streams {
+            stream.send(&full).await?;
+        }
+        let finished: Vec<_> = streams
+            .into_iter()
+            .map(|stream| tokio::spawn(stream.finish()))
+            .collect();
+        for finish in finished {
+            let ended = finish.await??;
+            assert!(ended.is_ok(), "each snapshot is stored: {ended:?}");
+        }
+        rounds += 1;
+        // A reader that stopped (a failed read) ends the storms; `collected` gives its error.
+        let stopped = reading.iter().any(tokio::task::JoinHandle::is_finished);
+        if stopped || made.load(Ordering::SeqCst) >= MIN_READS || started.elapsed() > STORMS_WITHIN
+        {
+            break;
+        }
     }
-    let finished: Vec<_> = streams
-        .into_iter()
-        .map(|stream| tokio::spawn(stream.finish()))
-        .collect();
-    for finish in finished {
-        let ended = finish.await??;
-        assert!(ended.is_ok(), "each snapshot is stored: {ended:?}");
-    }
     done.store(true, Ordering::SeqCst);
-    let mut timings = collected(storm).await?;
+    let mut timings = collected(reading).await?;
 
     let mut sql = plane.store.sql().await?;
-    let stored: i64 =
-        query_scalar("SELECT count(*) FROM agentgw.containers WHERE ended_at IS NULL")
+    let open: i64 = query_scalar("SELECT count(*) FROM agentgw.containers WHERE ended_at IS NULL")
+        .fetch_one(&mut sql)
+        .await?;
+    assert_eq!(
+        open,
+        i64::try_from(CLUSTER_COUNT * CONTAINERS)?,
+        "the last snapshot is open"
+    );
+    let ended: i64 =
+        query_scalar("SELECT count(*) FROM agentgw.containers WHERE ended_at IS NOT NULL")
             .fetch_one(&mut sql)
             .await?;
-    assert_eq!(stored, i64::try_from(CLUSTER_COUNT * CONTAINERS)?);
+    assert_eq!(
+        ended,
+        i64::try_from((rounds - 1) * CLUSTER_COUNT * CONTAINERS)?,
+        "each storm ends the rows of the one before"
+    );
     assert!(
-        timings.len() >= 8,
-        "the readers ran during the reconnects: {} requests",
+        timings.len() >= MIN_READS,
+        "{} requests in {rounds} storms within {STORMS_WITHIN:?}",
         timings.len()
     );
     timings.sort();
     let p95 = timings[(timings.len() * 95).div_ceil(100) - 1];
-    // NOTE: the test database is reached through `kubectl port-forward` (about 60 ms a statement,
-    // so about 450 ms a request here), which an in-cluster database does not add; the idle median
-    // takes it out (DW-129). The bound itself has its own test: `agent_snapshot_bound.rs`.
-    assert!(
-        p95.saturating_sub(floor) < Duration::from_secs(1),
-        "API p95 {p95:?} over {} requests, {floor:?} of it the idle test network; all: {timings:?}",
+    let summary = format!(
+        "API p95 {p95:?} over {} requests in {rounds} storms; slowest {:?}",
         timings.len(),
+        timings.last().copied().unwrap_or_default()
     );
+    // NOTE: through `kubectl port-forward` every statement pays the tunnel (1 to 2.5 s an idle read in CI
+    // run 50873461477), so the bound holds only with the database in the cluster (DW-129).
+    eprintln!("{summary}");
+    match std::env::var(ACCESS).as_deref() {
+        Ok("pod-ip") => assert!(p95 < Duration::from_secs(1), "{summary}"),
+        _ if std::env::var_os("CI").is_some() => {
+            return Err(format!(
+                "CI must reach the test database by Pod IP ({ACCESS}=pod-ip): {summary}"
+            )
+            .into());
+        }
+        _ => eprintln!("the 1 s bound is checked only with {ACCESS}=pod-ip"),
+    }
     Ok(())
 }
 
@@ -227,6 +269,7 @@ fn readers(
     plane: &Plane,
     ids: &[String],
     done: &Arc<AtomicBool>,
+    made: &Arc<AtomicUsize>,
 ) -> Vec<tokio::task::JoinHandle<TestResult<Vec<Duration>>>> {
     let base = format!("http://{}", plane.server.addr);
     let cookie = format!("{COOKIE}={}", plane.admin);
@@ -239,6 +282,7 @@ fn readers(
             ];
             tokio::spawn(read_until(
                 done.clone(),
+                made.clone(),
                 base.clone(),
                 cookie.clone(),
                 paths,
@@ -255,11 +299,6 @@ async fn collected(
         timings.extend(reader.await??);
     }
     Ok(timings)
-}
-
-fn median(mut timings: Vec<Duration>) -> Duration {
-    timings.sort();
-    timings.get(timings.len() / 2).copied().unwrap_or_default()
 }
 
 #[sqlx::test(migrations = false)]
