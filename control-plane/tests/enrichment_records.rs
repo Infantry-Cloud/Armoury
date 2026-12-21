@@ -119,7 +119,9 @@ async fn a_cve_baseline_then_daily_deltas_are_stored_attributed_and_ledgered(
         BASELINE_MINIMUM,
     )?;
     let checksum = format!("sha256:{}", hex::encode(Sha256::digest(&bytes)));
-    stub.publish_baseline(&yesterday, bytes);
+    // DW-178: yesterday's `_0000Z` release lacks its baseline; its `_0100Z` release holds it.
+    let later = format!("cve_{yesterday}_0100Z");
+    stub.publish_baseline_in(&later, &yesterday, bytes);
     let (store, server, auditor) = served(&superuser, "cvebaseline", &stub, "fleet", false).await?;
     let mut sql = store.sql().await?;
     assert!(
@@ -132,7 +134,9 @@ async fn a_cve_baseline_then_daily_deltas_are_stored_attributed_and_ledgered(
     let requests = stub.requests();
     let asked = |part: &str| requests.iter().position(|request| request.contains(part));
     let today_first = asked(&format!("cve_{today}_0000Z"));
-    assert!(today_first.is_some() && today_first < asked(&format!("cve_{yesterday}_0000Z")));
+    let midnight_release = asked(&format!("cve_{yesterday}_0000Z"));
+    assert!(today_first.is_some() && today_first < midnight_release);
+    assert!(midnight_release < asked(&later), "{requests:?}");
     let delta_asked = format!("cve_{yesterday}_at_end_of_day");
     assert!(becomes_true(WITHIN, || Ok(stub
         .requests()
@@ -154,7 +158,10 @@ async fn a_cve_baseline_then_daily_deltas_are_stored_attributed_and_ledgered(
     );
     assert!(same, "{payload}");
     assert_eq!(payload["kind"], "baseline");
-    assert_eq!(payload["url"], stub.baseline_url(&yesterday).as_str());
+    assert_eq!(
+        payload["url"],
+        stub.baseline_url_in(&later, &yesterday).as_str()
+    );
     assert_eq!(payload["checksum"], checksum.as_str());
     assert_eq!(
         payload["published"],

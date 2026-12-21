@@ -138,12 +138,24 @@ impl RecordsStub {
     }
 
     pub fn baseline_url(&self, day: &str) -> String {
-        format!("http://{}{RELEASES}{}", self.addr, baseline_path(day))
+        self.baseline_url_in(&format!("cve_{day}_0000Z"), day)
     }
 
-    /// Publishes the baseline of `day` (`YYYY-MM-DD`).
+    /// The URL of the baseline of `day` in the release `tag`.
+    pub fn baseline_url_in(&self, tag: &str, day: &str) -> String {
+        format!("http://{}{RELEASES}{}", self.addr, baseline_path(tag, day))
+    }
+
+    /// Publishes the baseline of `day` (`YYYY-MM-DD`) in its `cve_<day>_0000Z` release.
     pub fn publish_baseline(&self, day: &str, bytes: Vec<u8>) {
-        lock(&self.state).assets.insert(baseline_path(day), bytes);
+        self.publish_baseline_in(&format!("cve_{day}_0000Z"), day, bytes);
+    }
+
+    /// Publishes the baseline of `day` in the release `tag`, as the CVE List sometimes does (DW-178).
+    pub fn publish_baseline_in(&self, tag: &str, day: &str, bytes: Vec<u8>) {
+        lock(&self.state)
+            .assets
+            .insert(baseline_path(tag, day), bytes);
     }
 
     /// Publishes the end-of-day delta of `day`.
@@ -202,13 +214,15 @@ impl RecordsStub {
         lock(&self.state).failing = failing;
     }
 
-    /// The baseline of `day` answers HTTP 500 while `failing`; every other path is unchanged.
+    /// The baseline of `day` in `cve_<day>_0000Z` answers HTTP 500 while `failing`; every other path is
+    /// unchanged.
     pub fn fail_baseline(&self, day: &str, failing: bool) {
+        let path = baseline_path(&format!("cve_{day}_0000Z"), day);
         let mut stub = lock(&self.state);
         if failing {
-            stub.failing_assets.insert(baseline_path(day));
+            stub.failing_assets.insert(path);
         } else {
-            stub.failing_assets.remove(&baseline_path(day));
+            stub.failing_assets.remove(&path);
         }
     }
 
@@ -246,8 +260,8 @@ fn delta_path(day: &str) -> String {
     format!("cve_{day}_at_end_of_day/{day}_delta_CVEs_at_end_of_day.zip")
 }
 
-fn baseline_path(day: &str) -> String {
-    format!("cve_{day}_0000Z/{day}_all_CVEs_at_midnight.zip.zip")
+fn baseline_path(tag: &str, day: &str) -> String {
+    format!("{tag}/{day}_all_CVEs_at_midnight.zip.zip")
 }
 
 async fn answer(State(state): State<Shared>, request: Request) -> Response {

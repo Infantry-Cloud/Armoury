@@ -37,6 +37,16 @@ fn grype_gets_one_fixed_call() {
 }
 
 #[test]
+fn scan_workers_are_two_unless_set_and_never_zero() {
+    assert_eq!(workers(None), Ok(2));
+    assert_eq!(workers(Some(" ")), Ok(2), "an empty Helm value");
+    assert_eq!(workers(Some("8")), Ok(8));
+    assert!(workers(Some("0")).is_err());
+    assert!(workers(Some("-1")).is_err());
+    assert!(workers(Some("many")).is_err());
+}
+
+#[test]
 fn the_insert_options_pin_queue_uniqueness_and_attempts() {
     let options = Scan::default_insert_opts();
     assert_eq!(options.max_attempts(), Some(i32::from(i16::MAX)));

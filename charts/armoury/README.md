@@ -119,6 +119,7 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `agent.watch.scope` | `cluster` | What the agent reads: `cluster` (a ClusterRole; every namespace) or `namespace` (a Role with the same rules; the release namespace only, for a namespace that cannot create cluster objects). Any other value does not render. |
 | `control-plane.enumeration.interval` | `15m` | How often every connection is enumerated again (`30s`, `15m`, `1h`); new digests are then SBOM'd and scanned without a trigger, and digests the registry no longer lists (no tag points at them) are marked no longer present. Zero refuses the start. |
 | `control-plane.sbom.workers` | `""` | Concurrent Syft runs (SBOM jobs); empty: the CPU limit of the Pod, at least 2. See "SBOM generation". |
+| `control-plane.scan.workers` | `""` | Concurrent Grype runs (scan jobs, re-evaluation rescans included); empty: 2. Zero or another value that is not a positive whole number refuses the start. See "Vulnerability scanning". |
 | `control-plane.sbom.timeout` | `""` | How long one Syft run may take (`30s`, `20m`) before it is killed and the SBOM job retries; empty: 20 minutes. Zero refuses the start. A value above 24 minutes has no effect: an SBOM job attempt ends then. |
 | `control-plane.sbom.scratchSizeLimit` | `20Gi` | Size limit of the `/tmp` emptyDir where Syft downloads image layers. |
 | `control-plane.feeds.sizeLimit` | `14Gi` | Size limit of the `feeds` emptyDir (`/var/lib/armoury/feeds`) that holds the current and previous Grype vulnerability DBs and a staging import. See "Vulnerability scanning". |
@@ -243,8 +244,8 @@ The server must load AGE (`shared_preload_libraries = 'age'`). `armoury migrate`
 application login owns nothing and cannot create schemas or tables, temporary tables included
 (`armoury migrate` revokes `TEMPORARY` on the database from `PUBLIC`).
 
-The control plane opens at most `control-plane.sbom.workers` + 12 connections as `armoury_app`
-(one for each job worker and 8 shared), so leave that room below the server's `max_connections`.
+The control plane opens at most `control-plane.sbom.workers` + `control-plane.scan.workers` + 10
+connections as `armoury_app` (one for each job worker and 8 shared), so leave that room below the server's `max_connections`.
 
 ## Air-gapped mode and the egress NetworkPolicy
 
@@ -363,8 +364,9 @@ elsewhere is accepted.
   `epss.empiricalsecurity.com` in `networkPolicy.extraEgress`. Air-gapped: no request is made.
 - **CVE List and OSV enrichment:** on the same schedule, the control plane mirrors the CVE List v5
   from its GitHub releases (`https://github.com/CVEProject/cvelistV5/releases/download/`): a
-  baseline of every record (about 700 MB, unpacked in the scratch folder, so allow about 1.5 GB of
-  `scratchSizeLimit`), then each end-of-day delta. `control-plane.enrichment.osv.mode` picks how OSV
+  baseline of every record (looked for in each hourly release of today, then of yesterday; about
+  700 MB, unpacked in the scratch folder, so allow about 1.5 GB of `scratchSizeLimit`), then each
+  end-of-day delta. `control-plane.enrichment.osv.mode` picks how OSV
   records are fetched: `ids` (default) asks `https://api.osv.dev` only for the records of the
   aliases of findings (`GET /v1/vulns/{id}`) and sends no package name, version or purl; `fleet`
   (opt-in) also sends the purl of each package in stored SBOMs, except those that start with a
@@ -415,7 +417,9 @@ elsewhere is accepted.
   Failures behave as for KEV and EPSS. With `networkPolicy.enabled: true` in connected mode, admit
   `endoflife.date` in `networkPolicy.extraEgress`. Air-gapped: no request is made; the data comes
   in the offline feed bundle.
-- **Workers:** two Grype runs at once (about 100 MB of memory each).
+- **Workers:** at most `control-plane.scan.workers` Grype runs at once (default 2). Each run opens
+  the Grype DB (about 3.8 GB) from the `feeds` folder, so more workers need a higher CPU and memory
+  limit. A feed-delta re-evaluation rescans the software that the delta selects with these workers.
 - A failed scan marks the image `scan_failed` with the reason and retries after 1 min, doubling to
   at most 1 h; an earlier finished scan and its findings stay.
 

@@ -58,6 +58,12 @@ sbom:
   # feed-delta diff copies the current Grype DB there: about 3.8 GB while it runs (Story 4.8, DW-179).
   scratchSizeLimit: 20Gi
 
+# Vulnerability scanning with Grype (Story 2.4).
+scan:
+  # Concurrent Grype runs (scan jobs, re-evaluation rescans included). Empty: 2. Each run opens the
+  # Grype DB (about 3.8 GB), so raise resources.limits.cpu and memory with it (DW-181).
+  workers: ""
+
 # The Grype vulnerability DB (Stories 2.4, 4.1), at /var/lib/armoury/feeds.
 feeds:
   # The emptyDir of the DB folders: the current and previous v6 DBs (about 3.5 GB each unpacked)

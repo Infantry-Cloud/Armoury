@@ -107,6 +107,11 @@ spec:
             - name: ARMOURY_SBOM_WORKERS
               value: {{ $workers | toString | quote }}
             {{- end }}
+            {{- $scanWorkers := .Values.scan.workers }}
+            {{- if and (not (kindIs "invalid" $scanWorkers)) (ne (toString $scanWorkers) "") }}
+            - name: ARMOURY_SCAN_WORKERS
+              value: {{ $scanWorkers | toString | quote }}
+            {{- end }}
             {{- $syftTimeout := .Values.sbom.timeout }}
             {{- if and (not (kindIs "invalid" $syftTimeout)) (ne (toString $syftTimeout) "") }}
             - name: ARMOURY_SBOM_TIMEOUT

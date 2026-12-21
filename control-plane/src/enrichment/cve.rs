@@ -110,12 +110,20 @@ pub fn next(current: Option<Date>, today: Date) -> Step {
     }
 }
 
-/// The baseline asset of `day`: the state at 00:00 UTC.
-pub fn baseline_url(base: &Url, day: Date) -> Result<Url, Error> {
-    join(
-        base,
-        &format!("cve_{day}_0000Z/{day}_all_CVEs_at_midnight.zip.zip"),
-    )
+/// The releases that can hold the 00:00 UTC baseline: each hourly one of today, then of yesterday.
+// NOTE: a `cve_<day>_0000Z` release sometimes holds the baseline of the day before (DW-178).
+pub fn baseline_candidates(base: &Url, today: Date) -> Result<Vec<(Date, Url)>, Error> {
+    let yesterday = today
+        .yesterday()
+        .map_err(|error| Error::Invalid(error.to_string()))?;
+    let mut candidates = Vec::with_capacity(48);
+    for day in [today, yesterday] {
+        for hour in 0..24 {
+            let path = format!("cve_{day}_{hour:02}00Z/{day}_all_CVEs_at_midnight.zip.zip");
+            candidates.push((day, join(base, &path)?));
+        }
+    }
+    Ok(candidates)
 }
 
 /// The end-of-day delta of `day`: the changes that give the state at 00:00 UTC the next day.

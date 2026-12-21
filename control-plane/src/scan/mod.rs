@@ -23,8 +23,8 @@ use grype::{SBOM_FILE, grype_call, parse, redact};
 
 /// The River queue of the scan jobs.
 pub const QUEUE: &str = "scan";
-/// Concurrent Grype runs; one used about 100 MB and 3 s per image with Grype 0.122.1.
-pub const WORKERS: usize = 2;
+/// Concurrent Grype runs unless set; one used about 100 MB and 3 s per image with Grype 0.122.1.
+const DEFAULT_WORKERS: usize = 2;
 const GRYPE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 const JOB_TIMEOUT: Duration = Duration::from_secs(12 * 60);
 /// An attempt ends itself before River's timeout aborts it, so its failure is recorded.
@@ -84,6 +84,19 @@ pub struct Scanner {
     grype: PathBuf,
     /// The instance's own OSV mode, never a bundle's: `fleet` and `full` make OSV findings.
     osv_mode: OsvMode,
+}
+
+/// The scan worker count (`ARMOURY_SCAN_WORKERS`): the setting, else 2; Err for a setting that is
+/// not a positive whole number.
+pub fn workers(setting: Option<&str>) -> Result<usize, String> {
+    match setting.map(str::trim).filter(|value| !value.is_empty()) {
+        Some(value) => value
+            .parse::<usize>()
+            .ok()
+            .filter(|count| *count > 0)
+            .ok_or_else(|| format!("{value:?} is not a positive whole number")),
+        None => Ok(DEFAULT_WORKERS),
+    }
 }
 
 impl Scanner {

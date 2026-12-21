@@ -13,8 +13,8 @@ use sha2::{Digest, Sha256};
 use tokio::sync::mpsc;
 
 use super::{
-    BASELINE_LIMIT, BASELINE_MINIMUM, DELTA_LIMIT, Record, Step, baseline_url, delta_url, midnight,
-    next, records, unpack_baseline,
+    BASELINE_LIMIT, BASELINE_MINIMUM, DELTA_LIMIT, Record, Step, baseline_candidates, delta_url,
+    midnight, next, records, unpack_baseline,
 };
 use crate::{
     enrichment::{
@@ -89,12 +89,8 @@ impl Enrichment {
         let folder = RunFolder::create(&source.scratch, SCRATCH_PREFIX)
             .map_err(|error| Error::Download(format!("the scratch folder: {error}")))?;
         let asset = folder.path().join("baseline.zip");
-        let yesterday = today
-            .yesterday()
-            .map_err(|error| Error::Invalid(error.to_string()))?;
         let mut found = None;
-        for day in [today, yesterday] {
-            let url = baseline_url(&source.cve_list, day)?;
+        for (day, url) in baseline_candidates(&source.cve_list, today)? {
             match update::download_file(
                 &source.http,
                 &url,
@@ -108,12 +104,14 @@ impl Enrichment {
                     found = Some((day, url, checksum));
                     break;
                 }
-                Err(Error::NotPublished(_)) if day == today => {}
+                Err(Error::NotPublished(_)) => {}
                 Err(error) => return Err(error),
             }
         }
         let Some((day, url, checksum)) = found else {
-            return Err(Error::Invalid("no baseline was found".to_owned()));
+            return Err(Error::Download(format!(
+                "no release of {today} or the day before holds its baseline"
+            )));
         };
         let retrieved_at = retrieved_now();
         let (inner, entries) =

@@ -246,7 +246,10 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     let sbom_workers = inventory::sbom_workers(sbom_setting.as_deref(), cpus)
         .map_err(anyhow::Error::msg)
         .context("ARMOURY_SBOM_WORKERS")?;
-    let job_slots = INVENTORY_WORKERS + sbom_workers + scan::WORKERS + inventory::SIGNATURE_WORKERS;
+    let scan_workers = scan::workers(std::env::var("ARMOURY_SCAN_WORKERS").ok().as_deref())
+        .map_err(anyhow::Error::msg)
+        .context("ARMOURY_SCAN_WORKERS")?;
+    let job_slots = INVENTORY_WORKERS + sbom_workers + scan_workers + inventory::SIGNATURE_WORKERS;
     let pool = database.lazy_pool(job_slots);
     let storage = health::StorageConfig::from_env().context("storage health settings")?;
     let capacity = match (storage.volume_claim, storage.budget) {
@@ -313,7 +316,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
         feeds = %feeds_dir.display(),
         grype = %grype.display(),
         air_gapped,
-        scan_workers = scan::WORKERS,
+        scan_workers,
         "scanning configured"
     );
     let feeds_update = feeds::interval_from_env().map_err(anyhow::Error::msg)?;
@@ -367,7 +370,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
             inventory::SBOM_QUEUE,
             riverqueue::QueueConfig::new(sbom_workers),
         )
-        .queue(scan::QUEUE, riverqueue::QueueConfig::new(scan::WORKERS))
+        .queue(scan::QUEUE, riverqueue::QueueConfig::new(scan_workers))
         .queue(
             inventory::SIGNATURE_QUEUE,
             riverqueue::QueueConfig::new(inventory::SIGNATURE_WORKERS),

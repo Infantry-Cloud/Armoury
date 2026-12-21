@@ -87,10 +87,8 @@ async fn cve_baseline(
 ) -> Result<Component, Error> {
     let name = "cve_list";
     let fail = |error: enrichment::Error| failed(name, error);
-    let yesterday = today.yesterday().map_err(|error| failed(name, error))?;
     let mut found = None;
-    for day in [today, yesterday] {
-        let url = cve::baseline_url(&source.cve_list, day).map_err(fail)?;
+    for (day, url) in cve::baseline_candidates(&source.cve_list, today).map_err(fail)? {
         let (staged, path) = stage.place(name, &format!("{day}_all_CVEs_at_midnight.zip.zip"))?;
         let downloaded = update::download_file(
             &source.http,
@@ -105,12 +103,15 @@ async fn cve_baseline(
                 found = Some((day, url, staged, path, checksum));
                 break;
             }
-            Err(enrichment::Error::NotPublished(_)) if day == today => {}
+            Err(enrichment::Error::NotPublished(_)) => {}
             Err(error) => return Err(fail(error)),
         }
     }
     let Some((day, url, staged, path, checksum)) = found else {
-        return Err(failed(name, "no baseline was found"));
+        return Err(failed(
+            name,
+            format!("no release of {today} or the day before holds its baseline"),
+        ));
     };
     let unpack = run_folder(stage.root, ".unpack-").map_err(|reason| failed(name, reason))?;
     let (asset, folder) = (staged.clone(), unpack.path().to_path_buf());

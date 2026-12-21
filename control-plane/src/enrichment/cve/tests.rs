@@ -72,10 +72,26 @@ fn a_check_takes_a_baseline_then_each_delta_until_today() {
 #[test]
 fn the_release_urls_follow_the_cve_list_tags() {
     let base = Url::parse(crate::enrichment::CVE_LIST_URL).unwrap();
-    assert_eq!(
-        baseline_url(&base, day("2026-12-11")).unwrap().as_str(),
-        "https://github.com/CVEProject/cvelistV5/releases/download/cve_2026-12-11_0000Z/2026-12-11_all_CVEs_at_midnight.zip.zip"
-    );
+    let candidates = baseline_candidates(&base, day("2026-12-18")).unwrap();
+    let releases = "https://github.com/CVEProject/cvelistV5/releases/download/";
+    let at = |index: usize| {
+        (
+            candidates[index].0.to_string(),
+            candidates[index].1.to_string(),
+        )
+    };
+    assert_eq!(candidates.len(), 48);
+    // On 2026-12-18 `cve_2026-12-18_0000Z` held the baseline of 12-17, and `_0100Z` held its own.
+    for (index, tag, file) in [
+        (0, "cve_2026-12-18_0000Z", "2026-12-18"),
+        (1, "cve_2026-12-18_0100Z", "2026-12-18"),
+        (23, "cve_2026-12-18_2300Z", "2026-12-18"),
+        (24, "cve_2026-12-17_0000Z", "2026-12-17"),
+        (47, "cve_2026-12-17_2300Z", "2026-12-17"),
+    ] {
+        let url = format!("{releases}{tag}/{file}_all_CVEs_at_midnight.zip.zip");
+        assert_eq!(at(index), (file.to_owned(), url), "candidate {index}");
+    }
     assert_eq!(
         delta_url(&base, day("2026-12-11")).unwrap().as_str(),
         "https://github.com/CVEProject/cvelistV5/releases/download/cve_2026-12-11_at_end_of_day/2026-12-11_delta_CVEs_at_end_of_day.zip"

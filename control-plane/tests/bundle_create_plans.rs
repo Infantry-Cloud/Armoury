@@ -134,6 +134,33 @@ fn without_todays_baseline_yesterdays_is_carried() -> TestResult {
 }
 
 #[test]
+fn a_baseline_in_a_later_release_of_its_day_is_found() -> TestResult {
+    let operator = Operator::ready("laterrelease")?;
+    let (today, yesterday) = (
+        operator.sources.today.to_string(),
+        operator.sources.day(1)?.to_string(),
+    );
+    // DW-178: `cve_<today>_0000Z` holds the day before's baseline, and `_0100Z` holds today's.
+    let record = || cve_record("CVE-2021-44228", "A record.", Some(10.0));
+    let records = &operator.sources.records;
+    let midnight_tag = format!("cve_{today}_0000Z");
+    records.publish_baseline_in(
+        &midnight_tag,
+        &yesterday,
+        baseline(&[record()], BASELINE_MINIMUM)?,
+    );
+    let later = format!("cve_{today}_0100Z");
+    records.publish_baseline_in(&later, &today, baseline(&[record()], BASELINE_MINIMUM)?);
+    // The Grype DB, KEV, EPSS, the CVE List baseline, `all.zip` and the end-of-life document.
+    let manifest = created(&operator, None, 6)?;
+    let cve_list = component(&manifest, "cve_list")?;
+    assert_eq!(cve_list["kind"], "baseline");
+    assert_eq!(cve_list["version"], today);
+    assert_eq!(cve_list["source"], records.baseline_url_in(&later, &today));
+    Ok(())
+}
+
+#[test]
 fn a_full_mode_scope_carries_the_mirror_and_the_deltas() -> TestResult {
     let operator = Operator::ready("fullscope")?;
     let base = operator.sources.day(2)?;
