@@ -1,0 +1,2064 @@
+{
+ "epic": 4,
+ "date": "2026-12-21",
+ "codeUnderTrace": "abe580167f31",
+ "ciRun": 50696758793,
+ "gateDecision": "FAIL",
+ "rationale": "P1 coverage is 67% (minimum: 80%) and P0 coverage is 90% (required: 100%). Overall coverage is 82% (minimum: 80%).",
+ "note": "Each AC has its main tests, its gaps, its weak spots and the errors of its spec table. DOCUMENT counts as FULL.",
+ "summary": {
+  "P0": {
+   "criteria": 31,
+   "full": 28,
+   "pct": 90
+  },
+  "P1": {
+   "criteria": 24,
+   "full": 16,
+   "pct": 67
+  },
+  "P2": {
+   "criteria": 11,
+   "full": 10,
+   "pct": 91
+  },
+  "P3": {
+   "criteria": 0,
+   "full": 0,
+   "pct": null
+  },
+  "total": {
+   "criteria": 66,
+   "full": 54,
+   "pct": 82
+  }
+ },
+ "stories": [
+  {
+   "story": "4.1",
+   "title": "Scheduled vulnerability database updates with versioned history",
+   "acs": [
+    {
+     "ac": 1,
+     "summary": "Scheduled download (6 h, Helm value), checksum and schema check, atomic activation; each version stored and in the ledger",
+     "priority": "P1",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/scan_feeds.rs:21 a_connected_start_fetches_the_db_into_its_version_folder",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/feed_updates.rs:92 the_schedule_activates_a_newer_db_and_keeps_the_previous",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/src/feeds/tests.rs:103 a_listing_is_checked_before_any_download",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/feeds/tests.rs:146 the_imported_db_must_be_the_listed_one",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "mise-tasks/check/chart-sbom.test.mjs:62 the Grype DB listing is checked at the update interval",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "Every database test uses a fake Grype and a listing stub. The real `grype db import` runs only in `perf:reeval` and in manual dev checks.",
+      "Atomic activation holds by construction (`std::fs::rename`); no test covers a failed rename after the ledger commit."
+     ]
+    },
+    {
+     "ac": 2,
+     "summary": "A failed download or a failed validation keeps the previous version, reports the feed stale with the reason, and activates nothing partial",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/feed_updates.rs:175 a_db_that_fails_validation_is_never_activated",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/src/posture/freshness/tests.rs:31 a_failed_update_makes_the_vulnerability_data_stale_with_its_reason",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/posture/tests.rs:242 a_failed_update_gives_one_plain_caveat_in_freshness_and_caveats",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/feeds/tests.rs:50 staging_folders_are_removed_at_open",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "An archive HTTP error and the 2 GiB cap of `update.rs::download` have no test (DW-141).",
+      "No test covers a crash between the ledger commit and the rename."
+     ]
+    },
+    {
+     "ac": 3,
+     "summary": "Air-gapped: no outbound request; only a bundle import changes the database",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/scan_feeds.rs:116 an_air_gapped_start_without_a_db_reports_it_and_runs_no_grype",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "web/e2e/airgap.spec.ts:111 air-gapped control plane makes no outbound connections @VAL-13",
+       "ciJob": "e2e"
+      },
+      {
+       "ref": "control-plane/tests/bundle_import.rs:38 an_admin_import_activates_every_component_together",
+       "ciJob": "cluster"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The database test sees only the start, not a later tick. That no schedule exists rests on the `main.rs` wiring.",
+      "The e2e test proves the egress policy, not that the binary attempts no call."
+     ]
+    },
+    {
+     "ac": 4,
+     "summary": "Retention keeps the current and the previous version",
+     "priority": "P2",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/src/feeds/tests.rs:162 retention_keeps_the_current_and_previous_versions",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/feed_updates.rs:92 the_schedule_activates_a_newer_db_and_keeps_the_previous",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "mise-tasks/check/chart-sbom.test.mjs:46 the Grype DB lives in the feeds emptyDir",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The feeds folder is an emptyDir: after a Pod restart the next run is `full`, not a delta."
+     ]
+    }
+   ],
+   "tableErrors": [
+    "Row 2 names `posture/tests.rs::a_failed_update_names_its_reason_and_the_version_that_stays_active`. This test does not exist (Story 4.7 replaced it with `a_failed_update_gives_one_plain_caveat_in_freshness_and_caveats`).",
+    "Row 2 lists `scan_feeds.rs::a_scan_waits_for_a_failed_download_to_succeed`, which asserts no clause of AC 2.",
+    "Row 2 has a moved path (`posture/freshness/tests.rs`). Row 1 lists no test for the 6 h default."
+   ]
+  },
+  {
+   "story": "4.2",
+   "title": "Feed-delta re-evaluation of stored SBOMs",
+   "acs": [
+    {
+     "ac": 1,
+     "summary": "Delta through `grype db diff` and `tools`, selection through the package index, re-match of the subset; no SQLite read, no pull, no new SBOM",
+     "priority": "P1",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/reeval_runs.rs:27 a_new_db_rescans_only_the_software_its_delta_names",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/src/reeval/delta/tests.rs:13 the_diff_gives_package_keys_and_record_ids",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/reeval/delta/tests.rs:60 a_real_diff_gives_every_ecosystem_its_keys",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/inventory/sbom/keys/tests.rs:13 keys_cover_the_names_grype_matches_on",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "perf/reeval/record.md:61 row 2026-12-18T19:46Z (bundle smoke): real diff, subset 46 of 50",
+       "ciJob": "perf-record"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "\"Never reads the Grype SQLite schema\" and \"no image is pulled\" hold by construction and by ledger counts; no guard test.",
+      "\"Selects only\" holds on a 3-artifact fixture. A real 7-day delta selects 2,828 of 3,030 (DW-181)."
+     ]
+    },
+    {
+     "ac": 2,
+     "summary": "Delta re-evaluation and a full rescan give identical findings (equivalence test)",
+     "priority": "P0",
+     "coverage": "UNIT-ONLY",
+     "tests": [
+      {
+       "ref": "control-plane/src/reeval/tests/mod.rs:135 delta_and_full_rescan_give_the_same_findings",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": "G1",
+     "ledger": "DW-144",
+     "gaps": [
+      "\"When delta re-evaluation and a full rescan are both run, they produce identical findings\": the test is a model. A hand-written matcher and the test's own copy of the selection rule (`selected`, `reeval/tests/mod.rs:104`) stand in for Grype and for the SQL selection. Only `package_keys` and `delta::parse` are product code. No test compares stored findings after a real delta run and a real full run (DW-144)."
+     ],
+     "weakSpots": [
+      "The fixture fleet has 10 packages, one for each matcher kind.",
+      "The DW-181 fix will narrow the match keys. That change needs this check most."
+     ]
+    },
+    {
+     "ac": 3,
+     "summary": "New time and version, added findings, resolved-by-feed with the version, each change in the ledger, no history version for unaffected findings, one run entry",
+     "priority": "P1",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/reeval_runs.rs:132 a_dropped_finding_is_resolved_by_the_new_version",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/reeval_runs.rs:217 unaffected_software_reads_the_run_without_a_history_version",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/reeval_view.rs:21 each_scan_reads_its_own_or_the_runs_evaluation",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/reeval_fallbacks.rs:158 a_failed_rescan_is_counted_and_an_unindexed_sbom_is_selected",
+       "ciJob": "cluster"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "\"One run entry\" is read with `fetch_one`, which does not fail on a second entry; one per version holds by the primary key.",
+      "The time and the version are on the scan row, not on each finding."
+     ]
+    },
+    {
+     "ac": 4,
+     "summary": "A newer version during a run: work is coalesced and the backlog is shown, never hidden",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/reeval_coalesce.rs:15 a_newer_db_supersedes_a_waiting_run",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/src/posture/tests.rs:220 a_waiting_run_keeps_checking_active",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/src/routes/(app)/home.test.ts:74 a re-evaluation keeps the band up with its own words, never hidden",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "DW-145: `checking.active` stays false while `grype db diff` runs (17 to 28 min on real DBs) when no older run waits, and a diff that always fails is not shown.",
+      "The fake diff is instant, so no test has a new version during a long diff."
+     ]
+    },
+    {
+     "ac": 5,
+     "summary": "Software detail, Exposure answers and posture provenance show the evaluation inline, with no rescan",
+     "priority": "P2",
+     "coverage": "PARTIAL",
+     "tests": [
+      {
+       "ref": "web/src/routes/(app)/software/software-detail.test.ts:158 Story 4.2: after a re-evaluation, how we know names the new DB and when it was checked",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/reeval_runs.rs:217 unaffected_software_reads_the_run_without_a_history_version",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/reeval_view.rs:21 each_scan_reads_its_own_or_the_runs_evaluation",
+       "ciJob": "cluster"
+      }
+     ],
+     "gapId": "G12",
+     "ledger": "DW-143",
+     "gaps": [
+      "\"and, on Exposure, 'Answered N min ago'\": Exposure is an empty surface until Story 6.3 (DW-143)."
+     ],
+     "weakSpots": [
+      "No e2e test covers the UI after a served re-evaluation."
+     ]
+    }
+   ],
+   "tableErrors": [
+    "Row 2 lists `a_real_diff_gives_every_ecosystem_its_keys`, which says nothing about identical findings. Its result \"unit pass\" claims more than the model test shows.",
+    "Row 5 lists the Checking band test of `home.test.ts`, which belongs to AC 4."
+   ]
+  },
+  {
+   "story": "4.3",
+   "title": "KEV and EPSS enrichment with source attribution",
+   "acs": [
+    {
+     "ac": 1,
+     "summary": "Scheduled fetch of KEV and EPSS, validation, snapshots with source, version and retrieved_at, ledger entries",
+     "priority": "P1",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/enrichment_updates.rs:126 kev_and_epss_snapshots_are_stored_attributed_and_ledgered",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/enrichment_updates.rs:250 an_older_document_never_replaces_the_current_snapshot",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/src/enrichment/kev/tests.rs:51 a_catalogue_that_fails_any_check_is_refused_whole",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/enrichment/epss/tests.rs:48 scores_that_fail_any_check_are_refused_whole",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "mise-tasks/check/chart-sbom.test.mjs:74 KEV and EPSS are fetched at the enrichment interval",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "A stub stands in for CISA and EPSS. The real sources ran in `perf:reeval` and in manual dev checks."
+     ]
+    },
+    {
+     "ac": 2,
+     "summary": "A new snapshot re-joins findings on any alias without a re-match; each datum has its source and time",
+     "priority": "P1",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/enrichment_issues.rs:119 a_new_snapshot_rejoins_issues_by_any_alias_without_a_scan",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/enrichment_issues.rs:224 a_kev_listed_issue_below_critical_needs_attention",
+       "ciJob": "cluster"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The EPSS `retrieved_at` is only asserted to be a string."
+     ]
+    },
+    {
+     "ac": 3,
+     "summary": "A KEV-listed issue on Home, Issues and Software detail: the clay marker, the pill with the KEV tag, the technical-details block; EPSS never a rating",
+     "priority": "P1",
+     "coverage": "PARTIAL",
+     "tests": [
+      {
+       "ref": "web/src/routes/(app)/needs-attention.test.ts:99 an exploited issue says \"Actively exploited\" in its row",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/src/routes/(app)/needs-attention.test.ts:213 a KEV-listed issue: the pill with a grey KEV tag, and the technical details with every source (Story 4.3)",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/src/routes/(app)/software/software-detail.test.ts:205 Issues: a KEV-listed issue says Actively exploited in clay with the pulse icon, never shrunk (Story 4.3)",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/src/lib/design/TechnicalDetails.test.ts:34 every datum carries its source and retrieval day; the raw EPSS value names its CVE alias",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": "G10",
+     "ledger": "DW-193",
+     "gaps": [
+      "\"an issue in the UI (Home, Issues, Software detail)\": the Issues surface is empty until Epic 5, so it has no test.",
+      "\"detail views show the Actively exploited pill with a grey KEV tag, and the technical-details block\": only Home's issue overview has them (`TechnicalDetails.svelte` is used only in `IssueOverview.svelte`). Software detail has the row marker only."
+     ],
+     "weakSpots": [
+      "No Playwright spec asserts the marker, the pill, the tag or the block.",
+      "\"Never dropped when a row truncates\" is the `shrink-0` class in rendered HTML, not a layout test."
+     ]
+    },
+    {
+     "ac": 4,
+     "summary": "A fetch or validation failure keeps the previous snapshot and reports the source stale; nothing partial",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/enrichment_failures.rs:27 a_failed_or_invalid_fetch_keeps_the_previous_snapshot_and_is_stale",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/src/posture/freshness/tests.rs:50 an_enrichment_source_is_stale_without_a_snapshot_after_a_failure_or_48_hours_or_7_days_air_gapped",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/posture/enrichment_tests.rs:109 a_failed_check_gives_a_plain_caveat_and_keeps_its_reason_apart",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "\"Stays active\" is shown by row and ledger counts; no findings read after a failure checks that `kev` still joins."
+     ]
+    },
+    {
+     "ac": 5,
+     "summary": "Air-gapped: no outbound request; enrichment arrives only by bundle",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/enrichment_failures.rs:179 air_gapped_makes_no_enrichment_request",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "web/e2e/airgap.spec.ts:111 air-gapped control plane makes no outbound connections @VAL-13",
+       "ciJob": "e2e"
+      },
+      {
+       "ref": "control-plane/tests/bundle_import.rs:38 an_admin_import_activates_every_component_together",
+       "ciJob": "cluster"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "\"No request\" is 3 s of silence at a 1 s interval against the stub."
+     ]
+    }
+   ],
+   "tableErrors": [
+    "AC 4 row names `posture.test.ts::the strip draws KEV as the Exploited list…`. The test is now `the strip draws each enrichment source in plain words with its term small (Stories 4.3, 4.4)`.",
+    "AC 3 row says pass for Home, Issues and Software detail; no listed test covers the Issues surface or the pill and the block on Software detail.",
+    "AC 5 row lists no test for \"only by bundle\" (`bundle_import.rs:38`)."
+   ]
+  },
+  {
+   "story": "4.4",
+   "title": "OSV and CNA record enrichment",
+   "acs": [
+    {
+     "ac": 1,
+     "summary": "Q2 (the description of the issue sentence) recorded in `architecture.md` and approved",
+     "priority": "P2",
+     "coverage": "DOCUMENT",
+     "tests": [
+      {
+       "ref": "_bmad-output/planning-artifacts/architecture.md:309 \"Q2 precedence (decided 2026-12-12 ...)\": CNA, then Grype DB, then OSV",
+       "ciJob": "document"
+      },
+      {
+       "ref": "spec-4-4 Change Log: \"Unattended: plan approved\"",
+       "ciJob": "document"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The approval is the standing approval of the unattended loop."
+     ]
+    },
+    {
+     "ac": 2,
+     "summary": "CVE List v5 baseline and daily deltas as versioned snapshots; OSV in a configured mode; both join on any alias",
+     "priority": "P1",
+     "coverage": "PARTIAL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/enrichment_records.rs:111 a_cve_baseline_then_daily_deltas_are_stored_attributed_and_ledgered",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/enrichment_catch_up.rs:23 two_deltas_catch_up_in_order_and_a_bad_delta_writes_nothing",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/enrichment_osv.rs:78 osv_fleet_scope_asks_for_sbom_packages_and_finding_aliases",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/enrichment_osv.rs:209 osv_full_mirror_stores_every_record",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/enrichment_record_issues.rs:55 cna_and_osv_join_on_any_alias_and_keep_their_own_labels",
+       "ciJob": "cluster"
+      }
+     ],
+     "gapId": "G6",
+     "ledger": "DW-178",
+     "gaps": [
+      "\"an initial full snapshot\": `cve.rs::baseline_url` asks for `cve_<day>_0000Z/<day>_all_CVEs_at_midnight.zip.zip`. On some days the release holds the file of the day before, both tries answer 404 and the first load fails (DW-178, high). The stub and `cve/tests.rs:73` hold the same URL rule, so CI cannot see the defect."
+     ],
+     "weakSpots": [
+      "The default mode is now `ids` (Story 4.12). `fleet` is tested only when set.",
+      "The full mirror is a two-record stub archive."
+     ]
+    },
+    {
+     "ac": 3,
+     "summary": "Each value shows with its own source label; no source overwrites another",
+     "priority": "P1",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/enrichment_record_issues.rs:55 cna_and_osv_join_on_any_alias_and_keep_their_own_labels",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "web/src/lib/design/TechnicalDetails.test.ts:34 every datum carries its source and retrieval day; the raw EPSS value names its CVE alias",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/src/routes/(app)/needs-attention.test.ts:173 the Overview: one tab, the title, the sentence and its source, severity and the facts",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The labels show only where the block exists (Home's issue overview)."
+     ]
+    },
+    {
+     "ac": 4,
+     "summary": "Software detail and the Issues detail: the block lists each source with its time; the strip has an entry for each enrichment source",
+     "priority": "P1",
+     "coverage": "PARTIAL",
+     "tests": [
+      {
+       "ref": "web/src/lib/design/TechnicalDetails.test.ts:34 every datum carries its source and retrieval day; the raw EPSS value names its CVE alias",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/src/lib/posture/posture.test.ts:203 the strip draws each enrichment source in plain words with its term small (Stories 4.3, 4.4)",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/src/routes/(app)/home.test.ts:180 a stale source turns amber with a dot and its age in words; the term is small in text-3",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/posture.rs:105 the_posture_counts_states_gaps_and_sources",
+       "ciJob": "cluster"
+      }
+     ],
+     "gapId": "G11",
+     "ledger": "DW-193, DW-192",
+     "gaps": [
+      "\"Given Software detail and the Issues detail ... its technical-details block\": the block is on neither surface (Home's issue overview only).",
+      "\"check time\": the block has no check-time line."
+     ],
+     "weakSpots": [
+      "The three strip labels were decided unattended; no UX confirmation is recorded."
+     ]
+    },
+    {
+     "ac": 5,
+     "summary": "A later correction is a superseding version",
+     "priority": "P1",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/enrichment_records.rs:219 a_corrected_record_supersedes_and_keeps_its_history",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/enrichment_osv_refetch.rs:18 a_fleet_record_not_fetched_for_7_days_is_fetched_again_and_superseded",
+       "ciJob": "cluster"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": []
+    }
+   ],
+   "tableErrors": [
+    "AC 2 row lists an air-gap test that asserts no clause of AC 2.",
+    "AC 2 row: the OSV mode tests now assert the default `ids`, not `fleet`.",
+    "AC 4 row says pass for surfaces that no listed test renders."
+   ]
+  },
+  {
+   "story": "4.5",
+   "title": "Offline feed bundle format and creation",
+   "acs": [
+    {
+     "ac": 1,
+     "summary": "Bundle format recorded as an `architecture.md` amendment and approved",
+     "priority": "P2",
+     "coverage": "DOCUMENT",
+     "tests": [
+      {
+       "ref": "_bmad-output/planning-artifacts/architecture.md:335 \"Offline feed bundles (ARCH20, decided 2026-12-12, Story 4.5)\" items 1-8",
+       "ciJob": "document"
+      },
+      {
+       "ref": "spec-4-5 Change Log: \"Unattended: plan approved\"",
+       "ciJob": "document"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "Items 2, 4, 6 and 7 changed after the approval (Build review, Code Review)."
+     ]
+    },
+    {
+     "ac": 2,
+     "summary": "`bundle create` writes one archive with every feed and a manifest; CVE List as deltas on a base; OSV in the configured mode; a small fleet bundle",
+     "priority": "P1",
+     "coverage": "PARTIAL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/bundle_create.rs:57 a_fleet_bundle_holds_every_feed_with_its_manifest",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/bundle_create.rs:338 a_current_base_carries_no_cve_list_file",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/bundle_create_plans.rs:74 a_scope_without_a_base_gets_a_baseline",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/bundle_create_plans.rs:137 a_full_mode_scope_carries_the_mirror_and_the_deltas",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/bundle_create_refusals.rs:38 a_failed_source_leaves_no_bundle",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": "G7",
+     "ledger": "DW-178, DW-194",
+     "gaps": [
+      "\"a full snapshot only when the target instance has no base\" with the real source: on 2026-12-18 `bundle create` failed whole on HTTP 404 for the CVE List baseline (DW-178, high). The tests use a stub.",
+      "\"a routine fleet-scoped bundle stays in the low hundreds of MB\": no test and no record asserts a size. The evidence is a manual run (225.6 MB, spec Change Log)."
+     ],
+     "weakSpots": [
+      "`create` ignores proxy settings (DW-156).",
+      "CI runs the cargo-built binary; the image ran `bundle create` only in `perf:reeval` (DW-158)."
+     ]
+    },
+    {
+     "ac": 3,
+     "summary": "The scope manifest lists IDs and package coordinates only, and `create` uses it",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/bundle_scope.rs:73 the_scope_lists_only_vulnerability_ids_and_package_coordinates",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/bundle_create.rs:215 fleet_osv_asks_only_for_the_scope",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/bundle_create_preconditions.rs:41 a_bad_scope_is_refused_before_any_download",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/feeds/bundle/tests/scope.rs:33 a_scope_that_breaks_a_rule_is_refused",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "\"No internal hostnames\" holds for registry hosts and connection names. In `fleet` mode a private Go module path is a coordinate and is listed unless `osv.exclude` names it (review decision; Story 4.12 changes the default to `ids`)."
+     ]
+    },
+    {
+     "ac": 4,
+     "summary": "The manifest is signed with cosign and the offline command is printed; the `signing` module; the pinned cosign in the image",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/bundle_signing.rs:53 the_manifest_is_signed_and_the_printed_command_verifies",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/bundle_signing.rs:126 the_key_password_reaches_cosign_only_through_its_environment",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/bundle_signing.rs:233 the_image_and_the_gate_pin_the_same_cosign",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/bundle_operator.rs:46 relative_key_paths_sign_and_the_printed_command_verifies",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "perf/reeval/record.md:61 bundle smoke row: `bundle create` of the built image, then the import",
+       "ciJob": "perf-record"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "No CI test runs a bundle command with the cosign of the built image (DW-158).",
+      "A KMS key cannot sign (DW-155)."
+     ]
+    },
+    {
+     "ac": 5,
+     "summary": "Any changed byte fails verification",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/bundle_verify.rs:85 any_changed_byte_fails_verification",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/bundle_verify.rs:115 another_key_fails",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/bundle_verify_tar.rs:18 an_added_removed_or_repeated_entry_fails",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/bundle_verify_tar.rs:81 a_changed_header_padding_or_end_fails",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/feeds/bundle/tests/tar.rs:44 a_change_to_any_byte_that_is_not_entry_data_is_refused",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "Entry data bytes are sampled (first, middle, last); the other bytes hold by SHA-256 and the signature.",
+      "No test refuses `verify` with two bundles (DW-166)."
+     ]
+    }
+   ],
+   "tableErrors": [
+    "Row 2 says \"size\", but no listed test asserts a size.",
+    "Row 2 lists five tests that assert no clause of AC 2 (signal, hangup, failed tar write, OSV severity parse, air-gap refusal)."
+   ]
+  },
+  {
+   "story": "4.11",
+   "title": "Signed ledger checkpoints (high risk)",
+   "acs": [
+    {
+     "ac": 1,
+     "summary": "The three decisions recorded in `architecture.md` (Retention) and approved",
+     "priority": "P2",
+     "coverage": "DOCUMENT",
+     "tests": [
+      {
+       "ref": "_bmad-output/planning-artifacts/architecture.md:258 Retention item 2 \"Decisions (Story 4.11, 2026-12-13)\"",
+       "ciJob": "document"
+      },
+      {
+       "ref": "spec-4-11 Change Log 2026-12-13: \"Unattended: plan approved\"",
+       "ciJob": "document"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The Restore decision has an open defect when the database clock goes back (DW-167)."
+     ]
+    },
+    {
+     "ac": 2,
+     "summary": "A daily checkpoint by default; the interval is a Helm value",
+     "priority": "P2",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "mise-tasks/check/chart-signing.test.mjs:93 the checkpoint interval is 24h unless the value sets another",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/evidence/checkpoint/tests.rs:27 the_interval_is_daily_unless_set_and_never_zero",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/ledger_checkpoints.rs:205 a_checkpoint_follows_each_interval_and_skips_an_idle_ledger",
+       "ciJob": "cluster"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The loop is observed at 3 s only; the 24 h period holds by the parsed value."
+     ]
+    },
+    {
+     "ac": 3,
+     "summary": "The operator key from the Secret, or a generated key in a named Secret; each public key in the ledger; the private key never leaks",
+     "priority": "P0",
+     "coverage": "PARTIAL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/ledger_checkpoint_key.rs:101 an_operator_cosign_key_signs_the_checkpoints",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/ledger_checkpoint_key.rs:52 each_public_key_in_use_is_appended_once",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/ledger_checkpoint_secrecy.rs:21 the_private_key_never_reaches_the_database_the_api_or_the_logs",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "mise-tasks/check/chart-signing.test.mjs:34 the chart generates and keeps a P-256 key unless an existing Secret is set",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/e2e/airgap.spec.ts:159 the redeploy keeps the signing key, so the ledger and its checkpoints verify",
+       "ciJob": "e2e"
+      }
+     ],
+     "gapId": "G2",
+     "ledger": "DW-170",
+     "gaps": [
+      "\"or generates a key on first start and stores it in a named Secret\": the control plane generates no key. The chart does, at the first install (`genPrivateKey`, `lookup`). Without a key the binary refuses the start, and the chart test asserts that the control plane has no right on Secrets. The Secret exists, so the outcome holds; the actor differs, and a GitOps render without `lookup` makes a new key (DW-170)."
+     ],
+     "weakSpots": [
+      "The other three clauses are met as worded (operator key, public keys in the ledger, no private key in the database, the API or the logs).",
+      "Old checkpoints stay verifiable only when the old key is in `previousPublicKeys`."
+     ]
+    },
+    {
+     "ac": 4,
+     "summary": "A signed checkpoint entry, the same bytes outside the database and never overwritten; a signing failure keeps the previous one, shows in health and is retried",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/ledger_checkpoints.rs:62 a_checkpoint_seals_the_head_and_is_kept_outside_the_database",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/ledger_checkpoint_failures.rs:50 a_signing_failure_keeps_the_previous_checkpoint_and_is_retried",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/ledger_checkpoint_failures.rs:250 an_outside_checkpoint_is_never_overwritten",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/ledger_checkpoint_failures.rs:139 a_failed_outside_write_is_written_from_the_ledger",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/src/blob/once.rs:117 a_write_once_put_never_replaces_and_accepts_the_same_bytes",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "\"Never overwritten\" rests on the store's 412. The S3 stub gives that answer; the bundled SeaweedFS was checked by hand only (DW-171).",
+      "The retry is seen at a 2 s interval, where the backoff equals the interval (DW-171)."
+     ]
+    },
+    {
+     "ac": 5,
+     "summary": "Verification checks each checkpoint signature and position with keys from outside the database; a recompute, a removed tail and another key are reported",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/ledger_checkpoint_tamper.rs:43 a_full_recompute_fails_at_the_first_checkpoint_after_the_change",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/ledger_checkpoint_tamper.rs:100 a_removed_tail_ends_before_the_newest_outside_checkpoint",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/ledger_checkpoint_tamper.rs:133 a_checkpoint_signed_with_another_key_is_refused",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/ledger_checkpoint_tamper.rs:279 an_older_checkpoint_appended_again_is_refused",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/ledger_checkpoint_trust.rs:76 an_unreadable_object_store_never_reports_intact",
+       "ciJob": "cluster"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "A person with the database superuser and the right to delete objects removes the tail and its outside objects, and the report is `intact` (DW-168). The AC does not state this case; the README does.",
+      "No test sets the database clock back (DW-167)."
+     ]
+    },
+    {
+     "ac": 6,
+     "summary": "The verification answer names the latest checkpoint, its time and the uncovered entries; the README has the offline command and the limits",
+     "priority": "P1",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/ledger_checkpoints.rs:254 the_verification_names_the_latest_checkpoint_and_the_uncovered_entries",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "mise-tasks/check/chart-signing.test.mjs:105 the README gives the offline verification command and states the limits",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/e2e/airgap.spec.ts:159 the redeploy keeps the signing key, so the ledger and its checkpoints verify",
+       "ciJob": "e2e"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The README test matches words in a paragraph; a weaker sentence can pass."
+     ]
+    }
+   ],
+   "tableErrors": [
+    "AC 3 row says pass and does not mark the deviation from the AC words.",
+    "AC 5 row lists `a_cosign_that_a_signal_ends_is_an_error_and_not_a_refusal`, which asserts no clause of AC 5.",
+    "AC 4 row names three files without a test name and gives no limit for the 412 (DW-171).",
+    "AC 3 and AC 6 rows omit `airgap.spec.ts:159`, the one CI test on a real deployment."
+   ]
+  },
+  {
+   "story": "4.12",
+   "title": "OSV without package names by default",
+   "acs": [
+    {
+     "ac": 1,
+     "summary": "Mode unset or `ids`: only `GET /v1/vulns/{id}` for in-scope aliases; no package name, version or purl is sent",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/enrichment_osv_privacy.rs:100 by_default_osv_is_asked_by_vulnerability_id_only",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/enrichment_record_issues.rs:55 cna_and_osv_join_on_any_alias_and_keep_their_own_labels",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/src/enrichment/schedule.rs:181 the_osv_mode_is_ids_unless_fleet_or_full_and_nothing_else",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "\"To any endpoint\": only the requests on the OSV paths of the stub are read, not the requests to the other feed sources. Headers are not recorded."
+     ]
+    },
+    {
+     "ac": 2,
+     "summary": "`fleet` mode sends no package of the exclusion list; the log gives a count only; a bad entry refuses the start",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/enrichment_osv_privacy.rs:137 fleet_mode_leaves_out_the_exclusion_list",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/feed_settings.rs:10 a_bad_setting_refuses_to_start",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/enrichment/osv/exclude.rs:136 an_entry_that_is_not_a_purl_prefix_is_refused_by_name",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/enrichment/osv/exclude.rs:170 a_prefix_matches_decoded_and_without_ascii_case",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "A mistyped type (`pkg:go/`) matches no package, and the package is sent; only the `unused_prefixes` count shows it."
+     ]
+    },
+    {
+     "ac": 3,
+     "summary": "`bundle scope`: no package in `ids` mode, no excluded package in `fleet` mode; `create`, `verify` and the manifest accept `ids`",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/bundle_scope_privacy.rs:54 the_scope_holds_no_excluded_package_and_ids_mode_no_package",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/bundle_create_plans.rs:199 an_ids_scope_carries_the_records_of_its_ids",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/feeds/bundle/tests/manifest.rs:54 a_manifest_that_breaks_a_rule_is_refused",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "`bundle create` applies no exclusion of its own: a `fleet` scope from an older instance is sent as it is."
+     ]
+    },
+    {
+     "ac": 4,
+     "summary": "An upgrade with the value unset runs `ids`; the README states the change",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/src/enrichment/schedule.rs:181 the_osv_mode_is_ids_unless_fleet_or_full_and_nothing_else",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "mise-tasks/check/chart-sbom.test.mjs:82 the OSV mode is a Helm value",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/enrichment_osv_privacy.rs:100 by_default_osv_is_asked_by_vulnerability_id_only",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "charts/armoury/README.md:383 \"Upgrade note (Story 4.12)\"",
+       "ciJob": "document"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "No test starts from an instance with `fleet` state, and no test holds the README upgrade note. The dev deployment answers `osv_mode: ids` (this trace)."
+     ]
+    },
+    {
+     "ac": 5,
+     "summary": "A test proves that no request holds a package name (`ids`) or an excluded package (`fleet`)",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/enrichment_osv_privacy.rs:100 by_default_osv_is_asked_by_vulnerability_id_only",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/enrichment_osv_privacy.rs:137 fleet_mode_leaves_out_the_exclusion_list",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/bundle_scope_privacy.rs:54 the_scope_holds_no_excluded_package_and_ids_mode_no_package",
+       "ciJob": "cluster"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": []
+    }
+   ],
+   "tableErrors": [
+    "Row 1 omits the alias-join test. Row 4 rests half on a manual README read. Row 5 names no test."
+   ]
+  },
+  {
+   "story": "4.6",
+   "title": "Import an offline bundle into an air-gapped instance (high risk)",
+   "acs": [
+    {
+     "ac": 1,
+     "summary": "Admin-only import: signature against the chart's keys, each checksum and schema, one activation; a bad bundle is rejected whole with its reason",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/bundle_import.rs:38 an_admin_import_activates_every_component_together",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/bundle_import_refusals.rs:50 a_tampered_partial_unsigned_or_untrusted_bundle_changes_nothing",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/bundle_import_refusals.rs:238 only_an_admin_imports_one_bundle_at_a_time_within_the_cap",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/bundle_import_trust.rs:17 the_trusted_keys_come_from_the_chart_value",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/bundle_import_refusals.rs:208 a_signed_bundle_with_an_invalid_end_of_life_document_is_refused",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "web/e2e/airgap.spec.ts:183 the posture names the bundle and Settings → Sources offers the import to an admin",
+       "ciJob": "e2e"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The checksum case changes the KEV file only; a signed document that fails its schema is tested for `end_of_life` only.",
+      "No trusted-key import runs in an e2e tier (DW-158). An upload cut during the stream has a unit test only (DW-176).",
+      "The Grype folder rename follows the commit; no test covers a crash between them."
+     ]
+    },
+    {
+     "ac": 2,
+     "summary": "After activation the re-evaluation and the re-join run; the import is in the ledger with the manifest digest",
+     "priority": "P1",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/bundle_import.rs:143 a_newer_bundle_re_evaluates_and_is_in_the_ledger",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/bundle_import.rs:221 after_the_grype_folder_is_gone_the_same_bundle_imports_again_but_an_older_one_does_not",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "perf/reeval/record.md:61 bundle smoke row (import, diff, re-match, ledger intact)",
+       "ciJob": "perf-record"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "Only the KEV flag of one issue is read after the import. \"Exactly as for online updates\" holds by shared code."
+     ]
+    },
+    {
+     "ac": 3,
+     "summary": "A bundle that is not newer is refused with the stated words",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/bundle_import_refusals.rs:115 a_bundle_not_newer_than_the_active_feeds_is_refused",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/src/feeds/bundle/import/tests.rs:139 a_bundle_is_refused_when_any_component_is_older_or_none_is_newer",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/feeds/bundle/import/tests.rs:62 a_kev_or_epss_document_is_older_only_when_published_before_the_active_one",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "Each served 409 is decided by the Grype DB. A newer DB with an older KEV, EPSS or CVE List is refused in unit tests only."
+     ]
+    },
+    {
+     "ac": 4,
+     "summary": "Air-gapped: the strip shows the bundle age and offers \"Import bundle\" to admins",
+     "priority": "P1",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/posture_bundle.rs:19 air_gapped_posture_names_the_bundle_age",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "web/src/routes/(app)/import-bundle.test.ts:8 the air-gapped strip shows the bundle age and Import bundle to an admin only",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/src/lib/posture/posture.test.ts:230 the strip names the bundle age in plain words, stale without an import",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/e2e/airgap.spec.ts:183 the posture names the bundle and Settings → Sources offers the import to an admin",
+       "ciJob": "e2e"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The strip is a rendered fixture. No browser test opens Home air-gapped."
+     ]
+    }
+   ],
+   "tableErrors": [
+    "Row 4 has a moved path (`posture/freshness/tests.rs:113`) and claims more for `airgap.spec.ts` than the spec asserts.",
+    "Row 1 omits `bundle_import_refusals.rs:208` (Story 4.9). The spec text says five components; the tests assert six."
+   ]
+  },
+  {
+   "story": "4.7",
+   "title": "Honest feed staleness across Home and Issues",
+   "acs": [
+    {
+     "ac": 1,
+     "summary": "Thresholds from Helm values; a stale or failed feed turns amber, Home gets a scoped caveat, no claim on old data, the same text in `provenance.caveats[]`",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "mise-tasks/check/chart-freshness.test.mjs:24 by default each daily feed is stale after 48h and the bundle after 168h",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/posture/freshness/tests.rs:156 thresholds_come_from_settings_and_refuse_a_bad_value",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/posture/tests.rs:413 each_feed_follows_its_own_threshold",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/feed_sources.rs:184 a_stale_feed_caveat_is_the_same_in_freshness_and_caveats",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "web/src/routes/(app)/stale-feeds.test.ts:27 its caveat follows the summary line, and nothing is claimed for today",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/src/routes/(app)/stale-feeds.test.ts:51 the strip turns amber with the age in words",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The connected 48 h rule and each `ARMOURY_STALE_AFTER_*` value are unit-level. The served binary is aged only air-gapped.",
+      "The amber strip and the Home caveat are rendered fixtures; no browser test shows a stale feed.",
+      "The copy was decided unattended; no UX confirmation is recorded."
+     ]
+    },
+    {
+     "ac": 2,
+     "summary": "A feed that was never loaded is a coverage-gap row that names the feed",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/src/posture/caveats/tests.rs:140 feed_missing_gaps_skip_a_db_without_scans_and_air_gapped_name_only_the_bundle",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/posture/enrichment_tests.rs:57 a_missing_snapshot_is_a_gap_and_an_old_one_a_plain_caveat",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/posture.rs:105 the_posture_counts_states_gaps_and_sources",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "web/src/routes/(app)/stale-feeds.test.ts:64 a never-loaded feed is a gap row that names it and links to Sources, with no age caveat",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The served connected test asserts the gap kinds, not the feed that each gap names."
+     ]
+    },
+    {
+     "ac": 3,
+     "summary": "The Sources link opens Settings → Sources with each feed's versions, last success, last failure and reason",
+     "priority": "P2",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/feed_sources.rs:76 every_feed_lists_its_versions_last_success_and_last_failure",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "web/src/routes/(app)/settings/sources/sources.test.ts:209 the feed status: each feed in words, its last success and failure with the reason, and its versions",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/e2e/airgap.spec.ts:183 the posture names the bundle and Settings → Sources offers the import to an admin",
+       "ciJob": "e2e"
+      },
+      {
+       "ref": "web/e2e/a11y.spec.ts:161 every route reflows with no horizontal scroll and every control is reachable by keyboard",
+       "ciJob": "e2e"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "No test clicks the Sources link; the `href` is asserted. The last success and the last failure are in process memory."
+     ]
+    }
+   ],
+   "tableErrors": [
+    "Row 3 has \"manual: Sources link on dev\" with no recorded click, and claims more for `airgap.spec.ts` than its 7-row count."
+   ]
+  },
+  {
+   "story": "4.8",
+   "title": "Prove one-hour re-evaluation at the scale anchor",
+   "acs": [
+    {
+     "ac": 1,
+     "summary": "Fleet-wide re-evaluation within one hour, each stage measured; a full re-check measured; the choice recorded (ARCH6)",
+     "priority": "P1",
+     "coverage": "PARTIAL",
+     "tests": [
+      {
+       "ref": "perf/reeval/record.md:64 row 2026-12-19T06:22Z online (3,030): miss; diff 27m 48s; subset 2,828 of 3,030; projected 4.3 h; full re-check projected 4.8 h; choice delta",
+       "ciJob": "perf-record"
+      },
+      {
+       "ref": "perf/reeval/record.md:66 row 2026-12-20T00:23Z online (3,030): miss; diff 24m 39s; projected 18.6 h",
+       "ciJob": "perf-record"
+      },
+      {
+       "ref": "_bmad-output/planning-artifacts/architecture.md:361 \"Delta or full (Story 4.8, ARCH6, measured 2026-12-19)\"",
+       "ciJob": "document"
+      },
+      {
+       "ref": "mise-tasks/perf/reeval.test.mjs:64 reeval measure times the stages, the full re-check, each re-join, the gates and the row",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": "G4",
+     "ledger": "DW-181",
+     "gaps": [
+      "\"fleet-wide re-evaluation completes within one hour\": NOT MET. Both full online runs miss (projected 4.3 h and 18.6 h). DW-181 is open (high, blocking).",
+      "\"re-match time measured separately\" and \"a full re-check is measured\": the runs did not end, so both are projections from a sample."
+     ],
+     "weakSpots": [
+      "Met: the diff time, the subset size, both results recorded, the choice `delta` in `architecture.md`.",
+      "The two `fast` tests prove the arithmetic of the task, not NFR5."
+     ]
+    },
+    {
+     "ac": 2,
+     "summary": "An enrichment-only update completes within the one-hour bound",
+     "priority": "P1",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "perf/reeval/record.md:64 row 2026-12-19T06:22Z: KEV 0m 30s, EPSS 0m 46s, CVE List 6m 01s, OSV 0m 32s",
+       "ciJob": "perf-record"
+      },
+      {
+       "ref": "perf/reeval/record.md:66 row 2026-12-20T00:23Z: KEV 0m 26s, EPSS 0m 37s, CVE List 7m 25s, OSV 0m 31s",
+       "ciJob": "perf-record"
+      },
+      {
+       "ref": "mise-tasks/perf/reeval.test.mjs:64 reeval measure times the stages, the full re-check, each re-join, the gates and the row",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "Each time is a first load. The join is at read time, so its cost is in each read: findings p95 7.2 s in the same row (DW-109).",
+      "The feeds opened while the delta re-evaluation was not finished."
+     ]
+    },
+    {
+     "ac": 3,
+     "summary": "A bundle import of the same delta meets the same bound",
+     "priority": "P1",
+     "coverage": "PARTIAL",
+     "tests": [
+      {
+       "ref": "perf/reeval/record.md:65 row 2026-12-19T06:54Z bundle (3,030): miss; import 4m 43s; diff 23m 31s; projected 20.5 h",
+       "ciJob": "perf-record"
+      },
+      {
+       "ref": "perf/reeval/record.md:61 row 2026-12-18T19:46Z bundle (50 images): smoke, 30m 42s",
+       "ciJob": "perf-record"
+      },
+      {
+       "ref": "mise-tasks/perf/reeval.test.mjs:64 reeval measure times the stages, the full re-check, each re-join, the gates and the row",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": "G5",
+     "ledger": "DW-181",
+     "gaps": [
+      "\"it meets the same bound\": NOT MET. 368 of 2,828 rescans in 2.6 h, projected 20.5 h (DW-181). Only the 50-image smoke row is below one hour."
+     ],
+     "weakSpots": [
+      "One full bundle run only."
+     ]
+    },
+    {
+     "ac": 4,
+     "summary": "Results in the committed record; a miss is a blocking finding with the R11 fallback evaluated",
+     "priority": "P1",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "perf/reeval/record.md:64-66 three full rows, each a miss with its R11 line",
+       "ciJob": "perf-record"
+      },
+      {
+       "ref": "_bmad-output/implementation-artifacts/deferred-work.md DW-181: open, high, owner Daniel, blocking",
+       "ciJob": "document"
+      },
+      {
+       "ref": "mise-tasks/perf/reeval.test.mjs:267 perf:reeval records pass, miss, smoke and fail rows, adds none on interrupt and always deletes its namespace",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "\"Blocking\" is a record only: Stories 4.9, 4.10 and 4.13 closed after it with no fix chosen. This trace gate is the first place that enforces it.",
+      "The R11 line is arithmetic on the mean Grype run, not a prototype."
+     ]
+    },
+    {
+     "ac": 5,
+     "summary": "The load test is its own mise task outside `mise run check`",
+     "priority": "P2",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "mise-tasks/perf/reeval.test.mjs:267 perf:reeval records pass, miss, smoke and fail rows, adds none on interrupt and always deletes its namespace",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "mise-tasks/check/check.test.mjs:43 check, check:fast and ci:cluster run their steps in order and stop at the first failure",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "That `ci:e2e` and `mise run e2e` do not call the task rests on a search."
+     ]
+    }
+   ],
+   "tableErrors": [
+    "AC 1 row lists two tests that assert no clause of AC 1 (`the_real_diff_leaves_the_current_database_valid`, `a_new_db_rescans_only_the_software_its_delta_names`).",
+    "The table does not list the third full row (2026-12-20T00:23Z, miss)."
+   ]
+  },
+  {
+   "story": "4.9",
+   "title": "End-of-life data for packages",
+   "acs": [
+    {
+     "ac": 1,
+     "summary": "The end-of-life decisions recorded as an `architecture.md` amendment and approved",
+     "priority": "P2",
+     "coverage": "DOCUMENT",
+     "tests": [
+      {
+       "ref": "_bmad-output/planning-artifacts/architecture.md:213-219 \"End-of-life data ... Decided 2026-12-19\"",
+       "ciJob": "document"
+      },
+      {
+       "ref": "spec-4-9 Change Log 2026-12-19: \"Unattended: plan approved\"",
+       "ciJob": "document"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": []
+    },
+    {
+     "ac": 2,
+     "summary": "Scheduled fetch, validation, a versioned snapshot in the ledger; a failure keeps the previous snapshot and reports the source stale",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/end_of_life.rs:29 a_snapshot_is_stored_attributed_and_ledgered",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/enrichment_failures.rs:27 a_failed_or_invalid_fetch_keeps_the_previous_snapshot_and_is_stale",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/src/enrichment/end_of_life/tests.rs:79 a_document_that_fails_any_check_is_refused_whole",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The source is a stub; the real endoflife.date fetch is a manual dev check and the `perf:reeval` run."
+     ]
+    },
+    {
+     "ac": 3,
+     "summary": "A new snapshot re-joins each package without a re-match; a package without data is `unknown`, never `supported`",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/end_of_life.rs:130 a_new_snapshot_rejoins_every_package_without_a_scan",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/src/enrichment/end_of_life/tests.rs:143 a_package_matches_only_its_exact_purl_and_longest_cycle",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/src/enrichment/end_of_life/tests.rs:225 two_products_under_one_purl_take_the_longer_cycle_then_the_first_name",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The join is at read time; nothing is stored for each package."
+     ]
+    },
+    {
+     "ac": 4,
+     "summary": "Air-gapped: no outbound request; the dataset is one more bundle component, verified and activated with the others",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/enrichment_failures.rs:179 air_gapped_makes_no_enrichment_request",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/bundle_create.rs:57 a_fleet_bundle_holds_every_feed_with_its_manifest",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/bundle_import.rs:38 an_admin_import_activates_every_component_together",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/bundle_import_refusals.rs:208 a_signed_bundle_with_an_invalid_end_of_life_document_is_refused",
+       "ciJob": "cluster"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "No CI run imports a bundle with the `end_of_life` component into the built image (DW-158)."
+     ]
+    },
+    {
+     "ac": 5,
+     "summary": "Software detail: one end-of-life line scoped to the data; each package row in words; no severity colour, no issue, no Needs attention",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "web/src/routes/(app)/software/software-detail.test.ts:233 Packages: each row states its end of life in words, the source small, and no severity colour (Story 4.9)",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/end_of_life.rs:281 end_of_life_makes_no_issue_and_no_needs_attention",
+       "ciJob": "cluster"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "No Playwright test renders the line or the rows. The O14 copy was decided unattended."
+     ]
+    },
+    {
+     "ac": 6,
+     "summary": "The artifact API carries each package's status, date and source; the source version and age are in `provenance.sources`",
+     "priority": "P1",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/end_of_life.rs:181 the_detail_and_packages_carry_status_date_source_and_provenance",
+       "ciJob": "cluster"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The AC names `GET /api/v1/artifacts/{id}`; the package rows are on `/api/v1/artifacts/{id}/packages` (spec decision D7; DW-192). The dev deployment answers this way (this trace)."
+     ]
+    },
+    {
+     "ac": 7,
+     "summary": "Settings → Sources lists the source with its history and failures; the Software detail line has a scoped caveat when stale",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/src/posture/caveats/tests.rs:36 each_feed_has_its_subject_and_consequence",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/feed_sources.rs:76 every_feed_lists_its_versions_last_success_and_last_failure",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/end_of_life.rs:181 the_detail_and_packages_carry_status_date_source_and_provenance",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "web/src/routes/(app)/settings/sources/sources.test.ts:209 the feed status: each feed in words, its last success and failure with the reason, and its versions",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The connected 48 h caveat on the detail has no served test. O15 (not on the Home strip) was decided unattended."
+     ]
+    },
+    {
+     "ac": 8,
+     "summary": "The end-of-life re-join is within the one-hour bound at the scale anchor and in the record",
+     "priority": "P1",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "perf/reeval/record.md:66 row 2026-12-20T00:23Z: End of life 0m 04s",
+       "ciJob": "perf-record"
+      },
+      {
+       "ref": "mise-tasks/perf/reeval.test.mjs:64 reeval measure times the stages, the full re-check, each re-join, the gates and the row",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The 4 s is a first load seen on one artifact detail, and its row is a `miss` row for the Story 4.8 gates."
+     ]
+    }
+   ],
+   "tableErrors": [
+    "Several rows have no test name; row 4 calls `bundle_create` a database test (it runs in `fast`)."
+   ]
+  },
+  {
+   "story": "4.10",
+   "title": "Verify artifact signatures against trusted signers (high risk)",
+   "acs": [
+    {
+     "ac": 1,
+     "summary": "The FR32 decisions recorded as an `architecture.md` amendment and approved",
+     "priority": "P2",
+     "coverage": "DOCUMENT",
+     "tests": [
+      {
+       "ref": "_bmad-output/planning-artifacts/architecture.md:205-212 \"Artifact signature verification ... Decided 2026-12-20\" (O6-O10)",
+       "ciJob": "document"
+      },
+      {
+       "ref": "spec-4-10 Change Log: \"Unattended: plan approved\"",
+       "ciJob": "document"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The O8 text (\"a closed local port\") no longer describes the product, which has a proxy guard (DW-185)."
+     ]
+    },
+    {
+     "ac": 2,
+     "summary": "An admin adds and removes keys and keyless identities; default none; each change is a ledgered version; other roles read only",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/signature_policy.rs:92 a_policy_change_is_a_ledgered_version_and_needs_admin",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/signature_policy.rs:29 a_default_install_has_no_policy_and_checks_nothing",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/signature_helm.rs:108 a_helm_policy_is_read_only",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "web/src/routes/(app)/settings/policy/policy.test.ts:87 analysts and auditors get no add or remove control; an admin can remove each signer",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/e2e/policy.spec.ts:74 each add is saved at once with the version that it replaces",
+       "ciJob": "e2e"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "`policy.spec.ts` answers the policy API with a stub; the database tests hold the real API."
+     ]
+    },
+    {
+     "ac": 3,
+     "summary": "cosign through `tools` at discovery or a policy change, credentials in per-invocation env (never argv), the result recorded and in the ledger; no SBOM rescan",
+     "priority": "P0",
+     "coverage": "PARTIAL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/signature_checks.rs:38 discovery_checks_with_cosign_and_ledgers_the_result",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/signature_checks.rs:139 a_policy_change_rechecks_without_an_sbom_job",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/signature_cosign_calls.rs:76 the_registry_password_reaches_cosign_only_in_its_docker_config",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/src/inventory/signatures/cosign.rs:121 tests::a_call_has_credentials_only_in_its_docker_config",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": "G3",
+     "ledger": "DW-192",
+     "gaps": [
+      "\"credentials in per-invocation env\": not met as worded. The credential is in a 0600 `config.json` in a per-call 0700 folder, and the environment only names the folder (`DOCKER_CONFIG`). The tests assert that the environment holds no credential. `architecture.md:211` decides this, because cosign 3.1.6 reads no credential variable; `epics.md:1590` still has the old words (DW-192)."
+     ],
+     "weakSpots": [
+      "\"Never argv\", the per-call folder and its removal are tested.",
+      "A failure reason can carry a pre-signed URL (DW-189, unverified). No signed OCI artifact other than an image is verified."
+     ]
+    },
+    {
+     "ac": 4,
+     "summary": "Air-gapped: no network call for keys; keyless uses the offline trusted root; no call to Fulcio, Rekor or TUF",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/signature_cosign_calls.rs:164 cosign_reaches_only_the_registry",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/signature_trusted_root.rs:24 a_replaced_trusted_root_is_the_only_trust_anchor",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/signature_guard.rs:50 the_proxy_of_a_check_refuses_sigstore_and_tunnels_other_hosts",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "web/e2e/airgap.spec.ts:111 air-gapped control plane makes no outbound connections @VAL-13",
+       "ciJob": "e2e"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The air-gap e2e test is an egress probe of three Sigstore hosts; no signature check runs in that deployment. The database test with the recording proxy is the proof that a check makes no call.",
+      "The guard tunnels each host that is not a Sigstore host, which differs from the approved O8 text (DW-185)."
+     ]
+    },
+    {
+     "ac": 5,
+     "summary": "\"Signed\" reads \"Yes\" only for a verified trusted signature; plain words for each other state; never hidden, no severity colour; a type that is not checked says so",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "web/src/routes/(app)/software/software-signature.test.ts:54 %s reads its plain words",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/src/routes/(app)/software/software-signature.test.ts:70 only a verified signature reads \"Yes\"",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/signature_failures.rs:35 a_registry_failure_is_failed_with_its_reason_and_retried",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/signature_failures.rs:223 a_signature_read_that_the_registry_fails_is_failed_never_not_signed",
+       "ciJob": "cluster"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The words are a rendered fixture; no e2e test renders the Signed row from a real result.",
+      "A failed read of one bundle among several reads `untrusted`, not `failed` (DW-190). No open case reads `verified` wrongly."
+     ]
+    },
+    {
+     "ac": 6,
+     "summary": "A tampered image, a removed key and a keyless identity that does not match are never verified",
+     "priority": "P0",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/signature_refusals.rs:49 a_tampered_image_is_not_verified",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/signature_refusals.rs:92 a_removed_key_is_not_verified",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/signature_refusals.rs:146 a_keyless_identity_that_does_not_match_is_not_verified",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/src/inventory/signatures/outcome/tests.rs:33 only_a_json_answer_for_this_digest_is_verified",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "\"Tampered\" is the real signature of another digest; no test changes signature bytes (cosign's own check holds that case)."
+     ]
+    },
+    {
+     "ac": 7,
+     "summary": "`GET /api/v1/artifacts/{id}` includes the signature result",
+     "priority": "P1",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/signature_detail.rs:26 the_detail_carries_the_signature_result",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/signature_checks.rs:38 discovery_checks_with_cosign_and_ledgers_the_result",
+       "ciJob": "cluster"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The dev deployment answers `signature: {state: no_policy}` for an image (this trace)."
+     ]
+    }
+   ],
+   "tableErrors": [
+    "Row 5 lists the audit-trail test of `software-detail.test.ts`, which asserts no clause of AC 5.",
+    "Row 3 is green without a note on the credential words. Row 4 says the air-gap e2e was not run; it ran in CI."
+   ]
+  },
+  {
+   "story": "4.13",
+   "title": "OSV findings for vulnerabilities that Grype misses",
+   "acs": [
+    {
+     "ac": 1,
+     "summary": "The design recorded in `architecture.md` and approved",
+     "priority": "P2",
+     "coverage": "DOCUMENT",
+     "tests": [
+      {
+       "ref": "_bmad-output/planning-artifacts/architecture.md:223-230 \"OSV findings ... Decided 2026-12-20\"",
+       "ciJob": "document"
+      },
+      {
+       "ref": "spec-4-13 Change Log: \"Unattended: plan approved\"",
+       "ciJob": "document"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The amendment limits v1 to four ecosystems, which narrows AC 2 (DW-191)."
+     ]
+    },
+    {
+     "ac": 2,
+     "summary": "`fleet` or `full` mode (connected, or by bundle): an OSV record that holds a package version and that Grype did not match becomes a finding with the source OSV; `ids` mode makes none",
+     "priority": "P1",
+     "coverage": "PARTIAL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/osv_findings.rs:43 fleet_mode_makes_a_finding_for_a_record_grype_misses",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/osv_modes.rs:97 pypi_go_and_crates_packages_meet_their_records",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/osv_findings.rs:91 ids_mode_makes_no_osv_finding_and_the_feeds_say_so",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/src/scan/osv/tests.rs:82 records_that_alias_each_other_give_one_finding_with_the_cve_key",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/src/routes/(app)/software/IssueRows.test.ts:12 an OSV-found issue has its Found by line in text-3; a Grype-only one has none",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/src/routes/(app)/settings/sources/sources.test.ts:231 Story 4.13: the OSV feed says in plain words what its mode adds",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": "G8",
+     "ledger": "DW-191, DW-194",
+     "gaps": [
+      "\"an OSV record whose affected ranges hold the version of a package in a stored SBOM\": met only for npm, PyPI, Go and crates.io with `SEMVER` or `ECOSYSTEM` ranges. Maven, NuGet, RubyGems, Packagist, distributions, `GIT` ranges and `versions` lists make no finding, and tests assert that (DW-191).",
+      "\"(connected, or by bundle)\": no test makes an OSV finding or a pass from an imported bundle. The path holds by construction only (DW-194)."
+     ],
+     "weakSpots": [
+      "No Playwright spec has an OSV-found issue. On Home the source shows only in the technical-details block.",
+      "A record without a CVSS vector (for example `MAL-`) is `unrated` and never counts toward Needs attention."
+     ]
+    },
+    {
+     "ac": 3,
+     "summary": "A later Grype match leaves one finding; a withdrawn record removes its OSV finding",
+     "priority": "P1",
+     "coverage": "FULL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/osv_findings.rs:146 a_grype_alias_of_the_record_keeps_one_finding",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/osv_passes.rs:22 a_withdrawn_record_removes_its_finding",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/src/scan/osv/tests.rs:82 records_that_alias_each_other_give_one_finding_with_the_cve_key",
+       "ciJob": "fast"
+      }
+     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
+     "weakSpots": [
+      "The withdrawal is tested in `full` mode only. Grype is a fake and OSV is a stub."
+     ]
+    },
+    {
+     "ac": 4,
+     "summary": "A new OSV snapshot: the findings are evaluated again within the one-hour bound, and the evaluation is in the ledger",
+     "priority": "P1",
+     "coverage": "PARTIAL",
+     "tests": [
+      {
+       "ref": "control-plane/tests/osv_passes.rs:57 a_new_osv_snapshot_is_evaluated_and_recorded",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/osv_passes.rs:22 a_withdrawn_record_removes_its_finding",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/osv_modes.rs:56 a_mode_that_returns_on_the_same_snapshot_gets_a_pass",
+       "ciJob": "cluster"
+      }
+     ],
+     "gapId": "G9",
+     "ledger": "DW-181, DW-194",
+     "gaps": [
+      "\"within the same one-hour bound as a feed delta\": the only evidence is the assertion at `osv_passes.rs:114` on one artifact under a 120 s poll, so the bound cannot fail. `perf:reeval` never sets `fleet` or `full` mode and never reads `scan.osv_fleet_evaluated`; no scale-anchor measure exists (DW-194). The feed-delta bound itself is a measured miss (DW-181)."
+     ],
+     "weakSpots": [
+      "The ledger clause is established (`scan.osv_fleet_evaluated`, `scan.osv_evaluated`).",
+      "The AC cites NFR4; the one-hour bound is NFR5 (DW-192)."
+     ]
+    }
+   ],
+   "tableErrors": [
+    "AC 2 row: three web entries have no test name, and no listed test covers \"or by bundle\".",
+    "AC 4 row claims the one-hour bound from a one-artifact test; its dev check (`ids`, 0 artifacts) establishes no clause."
+   ]
+  }
+ ]
+}
