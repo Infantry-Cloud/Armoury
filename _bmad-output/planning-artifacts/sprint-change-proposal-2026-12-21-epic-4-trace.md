@@ -158,12 +158,18 @@ Story 5.4 adds the check time in the Issues detail. If item 6 is skipped, add a 
 Recommended: keep NFR5 as written for now, accept that `main` moves with DW-181 open, and add
 Story 4.15 to the backlog, ahead of Epic 6:
 
-- Measure first: a 1-day delta and a run with 8 scan workers (`control-plane.scan.workers`, added
-  in change `kuumwrml`), each with `mise run perf:reeval`.
-- Find the cause of the slow runs (about 48 s per Grype run on some nodes).
-- Then choose the fix from DW-181's list (more workers with more CPU, the R11 matcher that keeps the
-  DB open, a narrower selection after the DW-144 test, a shorter diff), and prove it with
-  `perf:reeval` on both paths.
+- Evidence from the dev instance (2026-12-21, DW-181): a 1-day delta selected 28 % of the fleet. One
+  Grype run spends 57 s loading the DB and 38 ms matching, because the Pod's memory limit (5 to
+  6 GiB) cannot keep the 4.3 GB DB in the page cache, so each scan reads it from disk again.
+- Measure next: one Grype run, then `mise run perf:reeval`, with a memory limit that holds the DB
+  (about 12 GiB on a node with 22 GB). More scan workers (`control-plane.scan.workers`, change
+  `kuumwrml`) help only after that: the lab nodes have 4 CPUs, and each run now waits for the disk.
+- Consider the R11 matcher that keeps the DB open: where the DB is not cached it removes almost the
+  whole cost of each scan, not the 5.5 s that the earlier R11 line estimated.
+- Then choose the fix (memory limit, the R11 matcher, more workers, a narrower selection after the
+  DW-144 test, a shorter diff), and prove it with `perf:reeval` on both paths.
+- Keep the previous DB over a Pod restart (a volume, not an emptyDir): today a restart makes the next
+  update a full re-check of the fleet.
 - Only after the 1-day measurement: decide whether NFR5 gets a separate bound for the weekly
   air-gapped bundle (a PRD change, its own Correct Course).
 
