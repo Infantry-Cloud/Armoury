@@ -121,6 +121,7 @@ Each AC has one real test or more, and each mapped test passed in CI. No mapped 
 | CI `codeql` | 50696758793 | `abe580167f31` | success |
 | CI `e2e` | 50696758793 | `abe580167f31` | success: 61 of 61 (14 spec files), durability 1 of 1, air gap 3 of 3 |
 | CI `ci-gate` | 50696758793 | `abe580167f31` | success (2026-12-21T01:08:37Z) |
+| CI, epic end push | 50709381868, attempt 2 | `601a67fad4e3` (this report) | success after one rerun of the failed job: `fast`, `codeql`, `cluster` (295 of 295 in 3,913 s), `e2e` (61 of 61, durability 1 of 1, air gap 3 of 3) and `ci-gate`. Attempt 1: `e2e` failed on a time bound of `airgap.spec.ts:111` (DW-195). Recorded after the push |
 | Local `mise run e2e` | 2026-12-21, this trace | dev deployment (`/readyz` 200) | 58 of 58 in 11.6 min |
 | `mise run perf:reeval` | `perf/reeval/record.md`, 3 full rows (2026-12-19, 2026-12-20) | `d83f8756cf2b`, `b87ad0d689d5` | **miss** in each row (DW-181); not run again by this trace |
 
@@ -379,8 +380,8 @@ The matrix JSON has the weak spots of each AC. These are the ones that matter mo
 ## For Daniel
 
 Source: `_bmad-output/implementation-artifacts/epic-4-unattended-decisions.md` (140 unattended decisions, 32 open
-deferred entries of the epic), with the findings of this trace. The trace added DW-192, DW-193 and DW-194, so 35
-entries are open. Each line is one item that needs you.
+deferred entries of the epic), with the findings of this trace. The trace added DW-192, DW-193, DW-194 and DW-195, so
+36 entries are open. Each line is one item that needs you.
 
 ### Decide before `main` moves
 
@@ -438,6 +439,8 @@ entries are open. Each line is one item that needs you.
 - **DW-88:** the ARC runner cache volume fills up; it stopped the Story 4.4 close until it was freed.
 - **DW-173, DW-177 (low):** the `AGENTS.md` layout does not name the OSV modes, the exclusion list and the Story 4.7
   feed status.
+- **DW-195 (medium, new):** the epic end push was red on its first CI attempt. The air-gap probe took 10 s for one
+  Sigstore host against its bound of 6 s; the block itself held. One rerun was green. Decide if the loop may rerun.
 - **DW-136:** `check:workflows` needs `MISE_SHELLCHECK_VERSION=0.12.0` on this host; each push of the epic used it.
 - **Linear:** Stories 4.12 and 4.13 and their tasks are not published (the free issue limit of the workspace).
 
@@ -469,6 +472,21 @@ entries are open. Each line is one item that needs you.
   script computes the percentages from the matrix. The advisor named `git status`; this repository uses `jj` only.
 - Unattended: `develop` is pushed one time with this report (jj-vcs.md "Epic end", step 1). The commands for `main`
   and the tag are not shown, because the gate decision is FAIL.
+
+- Epic end push (recorded after it): `MISE_SHELLCHECK_VERSION=0.12.0 jj push --bookmark develop` moved `develop` forward
+  from `abe580167f31` to `601a67fad4e3` (push gate: the fast checks passed, task tests 128 of 128). CI run 50709381868
+  (https://github.com/Infantry-Cloud/Armoury/actions/runs/50709381868), attempt 1: `fast`, `codeql` and `cluster`
+  success; `e2e` failure; `ci-gate` failure. The main e2e container passed 61 of 61 and durability 1 of 1. In the
+  air-gapped container `airgap.spec.ts:111` failed at line 153: `tuf-repo-cdn.sigstore.dev:443 fails within 5 seconds`,
+  expected 6 or less, received 10. The state assertion at line 152 passed for each target, so the egress policy held:
+  the Pod reached no blocked host. The commit holds documents only. The probe is `nc -z -w 5`, and the host has an A
+  and an AAAA record today, so two tries of 5 s are the likely cause (not verified in the CI Pod). New DW-195.
+- Unattended: one rerun of the failed job (`gh run rerun 50709381868 --failed`), as the story closes of this epic did
+  for a failure outside the pushed change. Attempt 2: `e2e` success (61 of 61, durability 1 of 1, air gap 3 of 3; the
+  air-gap test took 35.8 s) and `ci-gate` success at 03:17:58Z. The `build` run 50709381804 is green too. For Daniel:
+  the green result is attempt 2. No command for `main` or the tag is shown, because the gate decision is FAIL.
+- The change that records this result (`docs(epic-4): record the epic end push and its CI result`) stays local. It
+  goes out with the next push.
 
 ## Next Actions
 

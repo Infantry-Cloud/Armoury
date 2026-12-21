@@ -773,7 +773,8 @@
         "trace_gate": "FAIL",
         "decision_report": "_bmad-output/implementation-artifacts/epic-4-unattended-decisions.md",
         "lifecycle": "_bmad/custom/story-lifecycle.md",
-        "in_review_pending": "2026-12-21 (Epic 4 trace): each of the 13 stories is done locally. 11 are Done in Linear (INF-50 to INF-57, INF-85, INF-112, INF-113, read 2026-12-21). Stories 4.12 and 4.13 are not published (free issue limit of the workspace; last refusal 2026-12-21, request a6d3087afd2abea1), so INF-16 stays In Progress. The In Review move and its note (marker BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:epic:4:in-review:abe58016) stay pending for Reconcile."
+        "in_review_pending": "2026-12-21 (Epic 4 trace): each of the 13 stories is done locally. 11 are Done in Linear (INF-50 to INF-57, INF-85, INF-112, INF-113, read 2026-12-21). Stories 4.12 and 4.13 are not published (free issue limit of the workspace; last refusal 2026-12-21, request a6d3087afd2abea1), so INF-16 stays In Progress. The In Review move and its note (marker BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:epic:4:in-review:abe58016) stay pending for Reconcile.",
+        "epic_end_ci_run": "50709381868 on 601a67fad4e3: attempt 1 e2e failed (DW-195), attempt 2 ci-gate green"
       },
       "milestone_key": "epic:4",
       "synced": {
