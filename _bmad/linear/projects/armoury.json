@@ -17374,6 +17374,160 @@
       "evidence": null,
       "milestone_key": "epic:4",
       "publication_note": "2026-12-20: not created; the story issue was refused by the free issue limit (request a6d150988b9463d2). Reconcile publishes it."
+    },
+    {
+      "key": "story:4:4.14",
+      "kind": "story",
+      "title": "Story 4.14: OSV findings for Maven, NuGet, RubyGems and Packagist",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/planning-artifacts/epics.md",
+        "id": "story-4.14"
+      },
+      "parent_key": "epic:4",
+      "after": [
+        "story:4:4.13"
+      ],
+      "done_when": "Done under story-lifecycle.md: review complete, mise run check passed, green CI ci-gate",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-22 (Build CHECKPOINT 1): CreateIssue refused with the workspace free issue limit; Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.14:t1",
+      "kind": "task",
+      "title": "Task T1: Version orders of Maven, NuGet, RubyGems and Packagist",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-14-osv-findings-for-maven-nuget-rubygems-and-packagist.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:4:4.14",
+      "after": [],
+      "done_when": "Story 4.14 AC 1 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-22: not created; the story issue was refused by the free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.14:t2",
+      "kind": "task",
+      "title": "Task T2: purl mapping, names, prefilter keys and the event rule",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-14-osv-findings-for-maven-nuget-rubygems-and-packagist.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:4:4.14",
+      "after": [],
+      "done_when": "Story 4.14 AC 1 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-22: not created; the story issue was refused by the free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.14:t3",
+      "kind": "task",
+      "title": "Task T3: severity word, MAL- rule and the one-time read of stored records",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-14-osv-findings-for-maven-nuget-rubygems-and-packagist.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:4:4.14",
+      "after": [],
+      "done_when": "Story 4.14 AC 2 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-22: not created; the story issue was refused by the free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.14:t4",
+      "kind": "task",
+      "title": "Task T4: rules version of an OSV pass",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-14-osv-findings-for-maven-nuget-rubygems-and-packagist.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:4:4.14",
+      "after": [],
+      "done_when": "Story 4.14 AC 1 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-22: not created; the story issue was refused by the free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.14:t5",
+      "kind": "task",
+      "title": "Task T5: API and web words",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-14-osv-findings-for-maven-nuget-rubygems-and-packagist.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:4:4.14",
+      "after": [],
+      "done_when": "Story 4.14 AC 1, 2 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-22: not created; the story issue was refused by the free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.14:t6",
+      "kind": "task",
+      "title": "Task T6: served-binary database tests",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-14-osv-findings-for-maven-nuget-rubygems-and-packagist.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:4:4.14",
+      "after": [],
+      "done_when": "Story 4.14 AC 1, 2 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-22: not created; the story issue was refused by the free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.14:t7",
+      "kind": "task",
+      "title": "Task T7: chart README",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-14-osv-findings-for-maven-nuget-rubygems-and-packagist.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:4:4.14",
+      "after": [],
+      "done_when": "Story 4.14 AC 1, 2, 3 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "todo",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-22: not created; the story issue was refused by the free issue limit. Reconcile publishes it."
     }
   ],
   "workspace": {

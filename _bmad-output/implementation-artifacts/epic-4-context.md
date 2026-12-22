@@ -4,7 +4,7 @@
 
 ## Goal
 
-Keep findings current and explainable without rescans. When a vulnerability or enrichment feed updates, online or by a signed offline bundle, stored SBOMs are re-evaluated within one hour, and every finding carries KEV, EPSS, CNA and OSV data with its source. By default no package name goes to a public endpoint, and OSV can add findings that Grype misses. Packages carry end-of-life data, registry artifacts are checked against trusted signers, and signed checkpoints make a database administrator's rewrite of the evidence ledger detectable. Two backlog stories remain: more OSV ecosystems (4.14) and the one-hour bound, which measurements at the scale anchor miss today (4.15).
+Keep findings current and explainable without rescans. When a vulnerability or enrichment feed updates, online or by a signed offline bundle, stored SBOMs are re-evaluated within one hour, and every finding carries KEV, EPSS, CNA and OSV data with its source. By default no package name goes to a public endpoint, and OSV can add findings that Grype misses. Packages carry end-of-life data, registry artifacts are checked against trusted signers, and signed checkpoints make a database administrator's rewrite of the evidence ledger detectable. Measurements at the scale anchor miss the one-hour bound today (Story 4.15).
 
 ## Stories
 
@@ -41,19 +41,19 @@ Keep findings current and explainable without rescans. When a vulnerability or e
 ## Technical Decisions
 
 - **Re-evaluation:** `grype db diff` between the previous and current DB selects SBOMs through the package index; `scan` re-matches them. Armoury never reads the Grype SQLite schema. The diff runs on a copy of the DB, because it writes to the DBs it opens. Work coalesces to the newest DB; unaffected findings get one run entry, not new history.
-- **Delta stays the choice** (a full re-check qualifies only at 45 minutes or less). On 3,030 images, the 7-day diff took about 28 min and selected 93 %, about 4.3 h projected in all; the full re-check projected 4.8 h.
+- **The delta is the approved design** (a full re-check qualifies only at 45 minutes or less). On 3,030 images the 7-day delta selected 93 % and projected 4.3 h; the full re-check projected 4.8 h.
 - **Story 4.15 inputs:**
-  - Options: more scan workers, a narrower selection, a matcher that keeps the DB open, a shorter diff, more memory.
-  - The story's premise (57 s DB load, DB not cached) came from a dev Pod with a full page cache. Tests on 2026-12-22 show that the default 5 GiB limit holds the DB: about 3.8 s of load plus 2.5 to 6.7 s of matching per real SBOM. More memory is therefore not the leading option, and an open matcher saves only the load.
-  - The Grype folders are an emptyDir, so a Pod restart loses the previous DB and forces a full re-check; the story must fix this.
-  - Next measurement: re-evaluate an already evaluated fleet with 4 workers. Both `mise run perf:reeval` rows must pass to close.
+  - Approved options: more memory, a matcher that keeps the DB open, more scan workers, a narrower selection, a shorter diff. The previous Grype DB must survive a Pod restart (its emptyDir loses it today). Both `mise run perf:reeval` rows must pass, with a 1-day delta recorded.
+  - Corrected cause (2026-12-22): the default 5 GiB limit holds the DB; the story's 57 s load came from a dev Pod with a full page cache. The fixed cost, about 3.8 s per scan, is Grype hashing the whole DB twice (anchore/grype issue 3946). More memory is therefore not the leading option.
+  - With that defect fixed, 4 cores do 3,030 scans in 53 to 60 min (Grype only; the full system is slower). The diff takes 24 to 28 min whatever the size of the change.
+  - Never match several SBOMs in one Grype run: it loses matches.
+  - **Proposal, not approved** (`sprint-change-proposal-2026-12-22-full-recheck.md`): a Grype build with the hash fix, 8 cores for about 3,000 images, and a full re-check on every update in place of the delta, so no previous DB is needed. Its 26 to 55 min is an estimate; it keeps the delta code until an 8-core measurement projects 45 min or less. Until approval, the approved criteria above apply.
 - **OSV findings:**
   - Same table as Grype findings, with `source` `osv`. They exist only when the instance's own mode is `fleet` or `full`, whatever an imported bundle's mode is.
   - None exists where a Grype finding of the same artifact and package has an alias of the record. A withdrawn record removes its finding.
   - v1 evaluates `SEMVER` and `ECOSYSTEM` ranges for npm, PyPI, Go and crates.io. Maven, NuGet, RubyGems and Packagist packages, `GIT` ranges and unparsable versions count as `not_evaluated`, never guessed. Distribution packages are neither evaluated nor counted.
   - Severity is the CVSS base score (v4, v3, then v2), else an Ubuntu word, else unrated.
   - Evaluation runs in each scan's transaction, and over the fleet after each OSV activation or mode change.
-  - 4.14 adds a tested version order and purl mapping per ecosystem, and updates the chart README's list of ecosystems.
 - **Read-time joins:** KEV, EPSS, CVE List and OSV on any alias; end-of-life data by exact purl type, namespace and name, with "unknown" as the default.
 - **Offline bundle:** a tar whose cosign-signed manifest binds every component. Readers refuse unknown components and fields, so a new component ships with its reader. A bundle that is not newer is refused.
 - **Signing and trust:** without an operator key, the chart (not the control plane) generates one at the first install. Checkpoint, bundle and artifact-signer trust are separate lists. cosign reads registry credentials from a per-call Docker config, never argv, and a per-call CONNECT proxy keeps it away from Sigstore hosts.
@@ -64,7 +64,7 @@ Keep findings current and explainable without rescans. When a vulnerability or e
 - **Technical details** (Home issue overview): vulnerability ID and aliases, KEV, CVSS and raw EPSS, with source and retrieval time. EPSS is never a rating, tag or column.
 - **OSV findings** show their source in the Home issue overview and Software. In `ids` mode, Settings → Sources says that OSV adds none.
 - **Freshness strip:** a stale source turns amber with its age in words. Air-gapped, it shows the bundle age and an admin-only "Import bundle".
-- **Backlog is visible:** the Checking band shows a re-evaluation still running.
+- **Checking band:** shows a re-evaluation still running.
 - **Signed and end-of-life states** use plain words and no severity colour, create no issue and never count toward Needs attention.
 
 ## Cross-Story Dependencies
