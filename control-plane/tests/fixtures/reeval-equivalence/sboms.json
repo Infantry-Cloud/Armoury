@@ -1,0 +1,2494 @@
+{
+ "apk-cpe": {
+  "artifactRelationships": [],
+  "artifacts": [
+   {
+    "cpes": [
+     {
+      "cpe": "cpe:2.3:a:sqlite-libs:sqlite-libs:3.40.0-r0:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:sqlite-libs:sqlite_libs:3.40.0-r0:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:sqlite_libs:sqlite-libs:3.40.0-r0:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:sqlite_libs:sqlite_libs:3.40.0-r0:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:sqlite:sqlite-libs:3.40.0-r0:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:sqlite:sqlite_libs:3.40.0-r0:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     }
+    ],
+    "foundBy": "apk-db-cataloger",
+    "id": "dd93472d961a2d9c",
+    "language": "",
+    "licenses": [
+     {
+      "locations": [
+       {
+        "accessPath": "/lib/apk/db/installed",
+        "annotations": {
+         "evidence": "primary"
+        },
+        "layerID": "sha256:1e8819c423127a2e1fee7c01792bc01732114f126c8144ae760d72004f90c2b3",
+        "path": "/lib/apk/db/installed"
+       }
+      ],
+      "spdxExpression": "blessing",
+      "type": "declared",
+      "urls": [],
+      "value": "blessing"
+     }
+    ],
+    "locations": [],
+    "metadata": {
+     "architecture": "x86_64",
+     "description": "Sqlite3 library",
+     "files": [],
+     "gitCommitOfApkPort": "911b91c80c3b062cce7f5fcbe779798109e04f77",
+     "installedSize": 1032192,
+     "maintainer": "Carlo Landmeter <clandmeter@alpinelinux.org>",
+     "originPackage": "sqlite",
+     "package": "sqlite-libs",
+     "provides": [
+      "so:libsqlite3.so.0=0.8.6"
+     ],
+     "pullChecksum": "Q14WIuavL3ty3SIMd88lSpC3wtEpk=",
+     "pullDependencies": [
+      "so:libc.musl-x86_64.so.1"
+     ],
+     "size": 542054,
+     "url": "https://www.sqlite.org/",
+     "version": "3.40.0-r0"
+    },
+    "metadataType": "apk-db-entry",
+    "name": "sqlite-libs",
+    "purl": "pkg:apk/alpine/sqlite-libs@3.40.0-r0?arch=x86_64&distro=alpine-3.17.0&upstream=sqlite",
+    "type": "apk",
+    "version": "3.40.0-r0"
+   }
+  ],
+  "descriptor": {
+   "name": "syft",
+   "version": "1.57.2"
+  },
+  "distro": {
+   "bugReportURL": "https://gitlab.alpinelinux.org/alpine/aports/-/issues",
+   "homeURL": "https://alpinelinux.org/",
+   "id": "alpine",
+   "name": "Alpine Linux",
+   "prettyName": "Alpine Linux v3.17",
+   "versionID": "3.17.0"
+  },
+  "schema": {
+   "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json",
+   "version": "16.1.13"
+  },
+  "source": {
+   "id": "apk-cpe",
+   "metadata": {},
+   "name": "apk-cpe",
+   "type": "image",
+   "version": "1"
+  }
+ },
+ "binary": {
+  "artifactRelationships": [],
+  "artifacts": [
+   {
+    "cpes": [
+     {
+      "cpe": "cpe:2.3:a:python_software_foundation:python:3.11.7:*:*:*:*:*:*:*",
+      "source": "nvd-cpe-dictionary"
+     },
+     {
+      "cpe": "cpe:2.3:a:python:python:3.11.7:*:*:*:*:*:*:*",
+      "source": "nvd-cpe-dictionary"
+     }
+    ],
+    "foundBy": "binary-classifier-cataloger",
+    "id": "9a5747a279ce0c47",
+    "language": "",
+    "licenses": [],
+    "locations": [],
+    "metadata": {
+     "matches": [
+      {
+       "classifier": "python-binary",
+       "location": {
+        "accessPath": "/usr/local/bin/python3.11",
+        "annotations": {
+         "evidence": "primary"
+        },
+        "layerID": "sha256:ee03a3ee4c2e3f31a4ef9e4e18a0388e5afe0b20b2b8a611beed4f8b222c9700",
+        "path": "/usr/local/bin/python3.11"
+       }
+      },
+      {
+       "classifier": "python-binary",
+       "location": {
+        "accessPath": "/usr/local/lib/libpython3.11.so.1.0",
+        "annotations": {
+         "evidence": "supporting"
+        },
+        "layerID": "sha256:ee03a3ee4c2e3f31a4ef9e4e18a0388e5afe0b20b2b8a611beed4f8b222c9700",
+        "path": "/usr/local/lib/libpython3.11.so.1.0"
+       }
+      }
+     ]
+    },
+    "metadataType": "binary-signature",
+    "name": "python",
+    "purl": "pkg:generic/python@3.11.7",
+    "type": "binary",
+    "version": "3.11.7"
+   }
+  ],
+  "descriptor": {
+   "name": "syft",
+   "version": "1.57.2"
+  },
+  "distro": {
+   "bugReportURL": "https://bugs.debian.org/",
+   "homeURL": "https://www.debian.org/",
+   "id": "debian",
+   "name": "Debian GNU/Linux",
+   "prettyName": "Debian GNU/Linux 12 (bookworm)",
+   "supportURL": "https://www.debian.org/support",
+   "version": "12 (bookworm)",
+   "versionCodename": "bookworm",
+   "versionID": "12.4"
+  },
+  "schema": {
+   "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json",
+   "version": "16.1.13"
+  },
+  "source": {
+   "id": "binary",
+   "metadata": {},
+   "name": "binary",
+   "type": "image",
+   "version": "1"
+  }
+ },
+ "deb-added": {
+  "artifactRelationships": [],
+  "artifacts": [
+   {
+    "cpes": [
+     {
+      "cpe": "cpe:2.3:a:perl-base:perl-base:5.36.0-7\\+deb12u1:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:perl-base:perl_base:5.36.0-7\\+deb12u1:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:perl_base:perl-base:5.36.0-7\\+deb12u1:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:perl_base:perl_base:5.36.0-7\\+deb12u1:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:perl:perl-base:5.36.0-7\\+deb12u1:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:perl:perl_base:5.36.0-7\\+deb12u1:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     }
+    ],
+    "foundBy": "dpkg-db-cataloger",
+    "id": "39500f819c1a54b5",
+    "language": "",
+    "licenses": [
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "Artistic"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "Artistic-2.0",
+      "type": "declared",
+      "urls": [],
+      "value": "Artistic-2"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "Artistic-dist",
+      "type": "declared",
+      "urls": [],
+      "value": "Artistic-dist"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "BSD-3-Clause",
+      "type": "declared",
+      "urls": [],
+      "value": "BSD-3-clause"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "BSD-3-clause-GENERIC"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "BSD-3-clause-with-weird-numbering"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "BSD-4-clause-POWERDOG"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "BZIP"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "DONT-CHANGE-THE-GPL"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "Expat"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "GPL-1.0-only",
+      "type": "declared",
+      "urls": [],
+      "value": "GPL-1"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "GPL-1.0-or-later",
+      "type": "declared",
+      "urls": [],
+      "value": "GPL-1+"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "GPL-2.0-only",
+      "type": "declared",
+      "urls": [],
+      "value": "GPL-2"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "GPL-2.0-or-later",
+      "type": "declared",
+      "urls": [],
+      "value": "GPL-2+"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "GPL-3+-WITH-BISON-EXCEPTION"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "HSIEH-BSD"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "HSIEH-DERIVATIVE"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "LGPL-2.1-only",
+      "type": "declared",
+      "urls": [],
+      "value": "LGPL-2.1"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "REGCOMP"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "REGCOMP,"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "RRA-KEEP-THIS-NOTICE"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "SDBM-PUBLIC-DOMAIN"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "TEXT-TABS"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "Unicode"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/perl-base/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/perl-base/copyright"
+       }
+      ],
+      "spdxExpression": "Zlib",
+      "type": "declared",
+      "urls": [],
+      "value": "ZLIB"
+     }
+    ],
+    "locations": [],
+    "metadata": {
+     "architecture": "amd64",
+     "files": [],
+     "installedSize": 7638,
+     "maintainer": "Niko Tyni <ntyni@debian.org>",
+     "package": "perl-base",
+     "preDepends": [
+      "libc6 (>= 2.35)",
+      "libcrypt1 (>= 1:4.1.0)",
+      "dpkg (>= 1.17.17)"
+     ],
+     "provides": [
+      "libfile-path-perl (= 2.18)",
+      "libfile-temp-perl (= 0.2311)",
+      "libio-socket-ip-perl (= 0.41)",
+      "libscalar-list-utils-perl (= 1:1.62)",
+      "libsocket-perl (= 2.033)",
+      "libxsloader-perl (= 0.31)",
+      "perlapi-5.36.0"
+     ],
+     "source": "perl",
+     "sourceVersion": "",
+     "version": "5.36.0-7+deb12u1"
+    },
+    "metadataType": "dpkg-db-entry",
+    "name": "perl-base",
+    "purl": "pkg:deb/debian/perl-base@5.36.0-7%2Bdeb12u1?arch=amd64&distro=debian-12.4&upstream=perl",
+    "type": "deb",
+    "version": "5.36.0-7+deb12u1"
+   }
+  ],
+  "descriptor": {
+   "name": "syft",
+   "version": "1.57.2"
+  },
+  "distro": {
+   "bugReportURL": "https://bugs.debian.org/",
+   "homeURL": "https://www.debian.org/",
+   "id": "debian",
+   "name": "Debian GNU/Linux",
+   "prettyName": "Debian GNU/Linux 12 (bookworm)",
+   "supportURL": "https://www.debian.org/support",
+   "version": "12 (bookworm)",
+   "versionCodename": "bookworm",
+   "versionID": "12.4"
+  },
+  "schema": {
+   "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json",
+   "version": "16.1.13"
+  },
+  "source": {
+   "id": "deb-added",
+   "metadata": {},
+   "name": "deb-added",
+   "type": "image",
+   "version": "1"
+  }
+ },
+ "deb-fix": {
+  "artifactRelationships": [],
+  "artifacts": [
+   {
+    "cpes": [
+     {
+      "cpe": "cpe:2.3:a:util-linux-extra:util-linux-extra:2.38.1-5\\+b1:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:util-linux-extra:util_linux_extra:2.38.1-5\\+b1:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:util_linux_extra:util-linux-extra:2.38.1-5\\+b1:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:util_linux_extra:util_linux_extra:2.38.1-5\\+b1:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:util-linux:util-linux-extra:2.38.1-5\\+b1:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:util-linux:util_linux_extra:2.38.1-5\\+b1:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:util_linux:util-linux-extra:2.38.1-5\\+b1:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:util_linux:util_linux_extra:2.38.1-5\\+b1:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:util:util-linux-extra:2.38.1-5\\+b1:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:util:util_linux_extra:2.38.1-5\\+b1:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     }
+    ],
+    "foundBy": "dpkg-db-cataloger",
+    "id": "7abe9865ac156656",
+    "language": "",
+    "licenses": [
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/util-linux-extra/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/util-linux-extra/copyright"
+       }
+      ],
+      "spdxExpression": "BSD-3-Clause",
+      "type": "declared",
+      "urls": [],
+      "value": "BSD-3-clause"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/util-linux-extra/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/util-linux-extra/copyright"
+       }
+      ],
+      "spdxExpression": "BSD-4-Clause",
+      "type": "declared",
+      "urls": [],
+      "value": "BSD-4-clause"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/util-linux-extra/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/util-linux-extra/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "BSLA"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/util-linux-extra/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/util-linux-extra/copyright"
+       }
+      ],
+      "spdxExpression": "GPL-2.0-only",
+      "type": "declared",
+      "urls": [],
+      "value": "GPL-2"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/util-linux-extra/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/util-linux-extra/copyright"
+       }
+      ],
+      "spdxExpression": "GPL-2.0-or-later",
+      "type": "declared",
+      "urls": [],
+      "value": "GPL-2+"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/util-linux-extra/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/util-linux-extra/copyright"
+       }
+      ],
+      "spdxExpression": "GPL-3.0-only",
+      "type": "declared",
+      "urls": [],
+      "value": "GPL-3"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/util-linux-extra/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/util-linux-extra/copyright"
+       }
+      ],
+      "spdxExpression": "GPL-3.0-or-later",
+      "type": "declared",
+      "urls": [],
+      "value": "GPL-3+"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/util-linux-extra/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/util-linux-extra/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "LGPL"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/util-linux-extra/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/util-linux-extra/copyright"
+       }
+      ],
+      "spdxExpression": "LGPL-2.0-only",
+      "type": "declared",
+      "urls": [],
+      "value": "LGPL-2"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/util-linux-extra/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/util-linux-extra/copyright"
+       }
+      ],
+      "spdxExpression": "LGPL-2.0-or-later",
+      "type": "declared",
+      "urls": [],
+      "value": "LGPL-2+"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/util-linux-extra/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/util-linux-extra/copyright"
+       }
+      ],
+      "spdxExpression": "LGPL-2.1-only",
+      "type": "declared",
+      "urls": [],
+      "value": "LGPL-2.1"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/util-linux-extra/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/util-linux-extra/copyright"
+       }
+      ],
+      "spdxExpression": "LGPL-2.1-or-later",
+      "type": "declared",
+      "urls": [],
+      "value": "LGPL-2.1+"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/util-linux-extra/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/util-linux-extra/copyright"
+       }
+      ],
+      "spdxExpression": "LGPL-3.0-only",
+      "type": "declared",
+      "urls": [],
+      "value": "LGPL-3"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/util-linux-extra/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/util-linux-extra/copyright"
+       }
+      ],
+      "spdxExpression": "LGPL-3.0-or-later",
+      "type": "declared",
+      "urls": [],
+      "value": "LGPL-3+"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/util-linux-extra/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/util-linux-extra/copyright"
+       }
+      ],
+      "spdxExpression": "MIT",
+      "type": "declared",
+      "urls": [],
+      "value": "MIT"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/util-linux-extra/copyright",
+        "layerID": "sha256:571ade696b261f0ff46e3cdac4635afc009c4ed3429950cb95cd7e5f70ba0a07",
+        "path": "/usr/share/doc/util-linux-extra/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "public-domain"
+     }
+    ],
+    "locations": [],
+    "metadata": {
+     "architecture": "amd64",
+     "depends": [
+      "libaudit1 (>= 1:2.2.1)",
+      "libc6 (>= 2.34)",
+      "libsmartcols1 (>= 2.38)"
+     ],
+     "files": [],
+     "installedSize": 367,
+     "maintainer": "util-linux packagers <util-linux@packages.debian.org>",
+     "package": "util-linux-extra",
+     "source": "util-linux",
+     "sourceVersion": "2.38.1-5",
+     "version": "2.38.1-5+b1"
+    },
+    "metadataType": "dpkg-db-entry",
+    "name": "util-linux-extra",
+    "purl": "pkg:deb/debian/util-linux-extra@2.38.1-5%2Bb1?arch=amd64&distro=debian-12.4&upstream=util-linux%402.38.1-5",
+    "type": "deb",
+    "version": "2.38.1-5+b1"
+   }
+  ],
+  "descriptor": {
+   "name": "syft",
+   "version": "1.57.2"
+  },
+  "distro": {
+   "bugReportURL": "https://bugs.debian.org/",
+   "homeURL": "https://www.debian.org/",
+   "id": "debian",
+   "name": "Debian GNU/Linux",
+   "prettyName": "Debian GNU/Linux 12 (bookworm)",
+   "supportURL": "https://www.debian.org/support",
+   "version": "12 (bookworm)",
+   "versionCodename": "bookworm",
+   "versionID": "12.4"
+  },
+  "schema": {
+   "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json",
+   "version": "16.1.13"
+  },
+  "source": {
+   "id": "deb-fix",
+   "metadata": {},
+   "name": "deb-fix",
+   "type": "image",
+   "version": "1"
+  }
+ },
+ "deb-removed": {
+  "artifactRelationships": [],
+  "artifacts": [
+   {
+    "cpes": [
+     {
+      "cpe": "cpe:2.3:a:libsqlite3-0:libsqlite3-0:3.40.1-2:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:libsqlite3-0:libsqlite3_0:3.40.1-2:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:libsqlite3_0:libsqlite3-0:3.40.1-2:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:libsqlite3_0:libsqlite3_0:3.40.1-2:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:libsqlite3:libsqlite3-0:3.40.1-2:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:libsqlite3:libsqlite3_0:3.40.1-2:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     }
+    ],
+    "foundBy": "dpkg-db-cataloger",
+    "id": "6e9ff0921d62d343",
+    "language": "",
+    "licenses": [
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/libsqlite3-0/copyright",
+        "layerID": "sha256:ee03a3ee4c2e3f31a4ef9e4e18a0388e5afe0b20b2b8a611beed4f8b222c9700",
+        "path": "/usr/share/doc/libsqlite3-0/copyright"
+       }
+      ],
+      "spdxExpression": "GPL-2.0-only",
+      "type": "declared",
+      "urls": [],
+      "value": "GPL-2"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/libsqlite3-0/copyright",
+        "layerID": "sha256:ee03a3ee4c2e3f31a4ef9e4e18a0388e5afe0b20b2b8a611beed4f8b222c9700",
+        "path": "/usr/share/doc/libsqlite3-0/copyright"
+       }
+      ],
+      "spdxExpression": "GPL-2.0-or-later",
+      "type": "declared",
+      "urls": [],
+      "value": "GPL-2+"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/libsqlite3-0/copyright",
+        "layerID": "sha256:ee03a3ee4c2e3f31a4ef9e4e18a0388e5afe0b20b2b8a611beed4f8b222c9700",
+        "path": "/usr/share/doc/libsqlite3-0/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "public-domain"
+     }
+    ],
+    "locations": [],
+    "metadata": {
+     "architecture": "amd64",
+     "depends": [
+      "libc6 (>= 2.34)"
+     ],
+     "files": [],
+     "installedSize": 1682,
+     "maintainer": "Laszlo Boszormenyi (GCS) <gcs@debian.org>",
+     "package": "libsqlite3-0",
+     "source": "sqlite3",
+     "sourceVersion": "",
+     "version": "3.40.1-2"
+    },
+    "metadataType": "dpkg-db-entry",
+    "name": "libsqlite3-0",
+    "purl": "pkg:deb/debian/libsqlite3-0@3.40.1-2?arch=amd64&distro=debian-12.4&upstream=sqlite3",
+    "type": "deb",
+    "version": "3.40.1-2"
+   }
+  ],
+  "descriptor": {
+   "name": "syft",
+   "version": "1.57.2"
+  },
+  "distro": {
+   "bugReportURL": "https://bugs.debian.org/",
+   "homeURL": "https://www.debian.org/",
+   "id": "debian",
+   "name": "Debian GNU/Linux",
+   "prettyName": "Debian GNU/Linux 12 (bookworm)",
+   "supportURL": "https://www.debian.org/support",
+   "version": "12 (bookworm)",
+   "versionCodename": "bookworm",
+   "versionID": "12.4"
+  },
+  "schema": {
+   "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json",
+   "version": "16.1.13"
+  },
+  "source": {
+   "id": "deb-removed",
+   "metadata": {},
+   "name": "deb-removed",
+   "type": "image",
+   "version": "1"
+  }
+ },
+ "deb-ubuntu": {
+  "artifactRelationships": [],
+  "artifacts": [
+   {
+    "cpes": [
+     {
+      "cpe": "cpe:2.3:a:curl:curl:7.81.0-1ubuntu1.15:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     }
+    ],
+    "foundBy": "dpkg-db-cataloger",
+    "id": "7f5afd36e2a50847",
+    "language": "",
+    "licenses": [
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/curl/copyright",
+        "layerID": "sha256:f2d20993b4834e2a08d0c92c26bcb4d83405f91ecc6ef529b3d38ecca2c7b18c",
+        "path": "/usr/share/doc/curl/copyright"
+       }
+      ],
+      "spdxExpression": "BSD-3-Clause",
+      "type": "declared",
+      "urls": [],
+      "value": "BSD-3-Clause"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/curl/copyright",
+        "layerID": "sha256:f2d20993b4834e2a08d0c92c26bcb4d83405f91ecc6ef529b3d38ecca2c7b18c",
+        "path": "/usr/share/doc/curl/copyright"
+       }
+      ],
+      "spdxExpression": "BSD-4-Clause",
+      "type": "declared",
+      "urls": [],
+      "value": "BSD-4-Clause"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/curl/copyright",
+        "layerID": "sha256:f2d20993b4834e2a08d0c92c26bcb4d83405f91ecc6ef529b3d38ecca2c7b18c",
+        "path": "/usr/share/doc/curl/copyright"
+       }
+      ],
+      "spdxExpression": "ISC",
+      "type": "declared",
+      "urls": [],
+      "value": "ISC"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/curl/copyright",
+        "layerID": "sha256:f2d20993b4834e2a08d0c92c26bcb4d83405f91ecc6ef529b3d38ecca2c7b18c",
+        "path": "/usr/share/doc/curl/copyright"
+       }
+      ],
+      "spdxExpression": "curl",
+      "type": "declared",
+      "urls": [],
+      "value": "curl"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/curl/copyright",
+        "layerID": "sha256:f2d20993b4834e2a08d0c92c26bcb4d83405f91ecc6ef529b3d38ecca2c7b18c",
+        "path": "/usr/share/doc/curl/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "other"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/share/doc/curl/copyright",
+        "layerID": "sha256:f2d20993b4834e2a08d0c92c26bcb4d83405f91ecc6ef529b3d38ecca2c7b18c",
+        "path": "/usr/share/doc/curl/copyright"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "public-domain"
+     }
+    ],
+    "locations": [],
+    "metadata": {
+     "architecture": "amd64",
+     "depends": [
+      "libc6 (>= 2.34)",
+      "libcurl4 (= 7.81.0-1ubuntu1.15)",
+      "zlib1g (>= 1:1.1.4)"
+     ],
+     "files": [],
+     "installedSize": 443,
+     "maintainer": "Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>",
+     "package": "curl",
+     "source": "",
+     "sourceVersion": "",
+     "version": "7.81.0-1ubuntu1.15"
+    },
+    "metadataType": "dpkg-db-entry",
+    "name": "curl",
+    "purl": "pkg:deb/ubuntu/curl@7.81.0-1ubuntu1.15?arch=amd64&distro=ubuntu-22.04",
+    "type": "deb",
+    "version": "7.81.0-1ubuntu1.15"
+   }
+  ],
+  "descriptor": {
+   "name": "syft",
+   "version": "1.57.2"
+  },
+  "distro": {
+   "bugReportURL": "https://bugs.launchpad.net/ubuntu/",
+   "homeURL": "https://www.ubuntu.com/",
+   "id": "ubuntu",
+   "idLike": [
+    "debian"
+   ],
+   "name": "Ubuntu",
+   "prettyName": "Ubuntu 22.04.3 LTS",
+   "privacyPolicyURL": "https://www.ubuntu.com/legal/terms-and-policies/privacy-policy",
+   "supportURL": "https://help.ubuntu.com/",
+   "version": "22.04.3 LTS (Jammy Jellyfish)",
+   "versionCodename": "jammy",
+   "versionID": "22.04"
+  },
+  "schema": {
+   "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json",
+   "version": "16.1.13"
+  },
+  "source": {
+   "id": "deb-ubuntu",
+   "metadata": {},
+   "name": "deb-ubuntu",
+   "type": "image",
+   "version": "1"
+  }
+ },
+ "gem": {
+  "artifactRelationships": [],
+  "artifacts": [
+   {
+    "cpes": [
+     {
+      "cpe": "cpe:2.3:a:ruby-lang:net\\:\\:imap:0.3.4:*:*:*:*:ruby:*:*",
+      "source": "nvd-cpe-dictionary"
+     }
+    ],
+    "foundBy": "ruby-installed-gemspec-cataloger",
+    "id": "05df59710112b604",
+    "language": "ruby",
+    "licenses": [
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/local/lib/ruby/gems/3.2.0/specifications/net-imap-0.3.4.gemspec",
+        "annotations": {
+         "evidence": "primary"
+        },
+        "layerID": "sha256:bc7ab3c53adb3290e0f18c4d3258d968bd9b6766c0fa57597af7f8a4127800ac",
+        "path": "/usr/local/lib/ruby/gems/3.2.0/specifications/net-imap-0.3.4.gemspec"
+       }
+      ],
+      "spdxExpression": "BSD-2-Clause",
+      "type": "declared",
+      "urls": [],
+      "value": "BSD-2-Clause"
+     },
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/local/lib/ruby/gems/3.2.0/specifications/net-imap-0.3.4.gemspec",
+        "annotations": {
+         "evidence": "primary"
+        },
+        "layerID": "sha256:bc7ab3c53adb3290e0f18c4d3258d968bd9b6766c0fa57597af7f8a4127800ac",
+        "path": "/usr/local/lib/ruby/gems/3.2.0/specifications/net-imap-0.3.4.gemspec"
+       }
+      ],
+      "spdxExpression": "Ruby",
+      "type": "declared",
+      "urls": [],
+      "value": "Ruby"
+     }
+    ],
+    "locations": [],
+    "metadata": {
+     "authors": [
+      "Shugo Maeda",
+      "nicholas a. evans"
+     ],
+     "homepage": "https://github.com/ruby/net-imap",
+     "name": "net-imap",
+     "version": "0.3.4"
+    },
+    "metadataType": "ruby-gemspec",
+    "name": "net-imap",
+    "purl": "pkg:gem/net-imap@0.3.4",
+    "type": "gem",
+    "version": "0.3.4"
+   }
+  ],
+  "descriptor": {
+   "name": "syft",
+   "version": "1.57.2"
+  },
+  "distro": {
+   "bugReportURL": "https://bugs.debian.org/",
+   "homeURL": "https://www.debian.org/",
+   "id": "debian",
+   "name": "Debian GNU/Linux",
+   "prettyName": "Debian GNU/Linux 12 (bookworm)",
+   "supportURL": "https://www.debian.org/support",
+   "version": "12 (bookworm)",
+   "versionCodename": "bookworm",
+   "versionID": "12.4"
+  },
+  "schema": {
+   "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json",
+   "version": "16.1.13"
+  },
+  "source": {
+   "id": "gem",
+   "metadata": {},
+   "name": "gem",
+   "type": "image",
+   "version": "1"
+  }
+ },
+ "go-module": {
+  "artifactRelationships": [],
+  "artifacts": [
+   {
+    "cpes": [
+     {
+      "cpe": "cpe:2.3:a:klauspost:compress:v1.15.0:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     }
+    ],
+    "foundBy": "go-module-binary-cataloger",
+    "id": "47a3a3cf1a26e544",
+    "language": "go",
+    "licenses": [],
+    "locations": [],
+    "metadata": {
+     "architecture": "amd64",
+     "goCompiledVersion": "go1.20.3",
+     "h1Digest": "h1:xqfchp4whNFxn5A4XFyyYtitiWI8Hy5EW59jEwcyL6U=",
+     "mainModule": "github.com/traefik/traefik/v2"
+    },
+    "metadataType": "go-module-buildinfo-entry",
+    "name": "github.com/klauspost/compress",
+    "purl": "pkg:golang/github.com/klauspost/compress@v1.15.0",
+    "type": "go-module",
+    "version": "v1.15.0"
+   }
+  ],
+  "descriptor": {
+   "name": "syft",
+   "version": "1.57.2"
+  },
+  "distro": {
+   "bugReportURL": "https://gitlab.alpinelinux.org/alpine/aports/-/issues",
+   "homeURL": "https://alpinelinux.org/",
+   "id": "alpine",
+   "name": "Alpine Linux",
+   "prettyName": "Alpine Linux v3.17",
+   "versionID": "3.17.3"
+  },
+  "schema": {
+   "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json",
+   "version": "16.1.13"
+  },
+  "source": {
+   "id": "go-module",
+   "metadata": {},
+   "name": "go-module",
+   "type": "image",
+   "version": "1"
+  }
+ },
+ "go-stdlib": {
+  "artifactRelationships": [],
+  "artifacts": [
+   {
+    "cpes": [
+     {
+      "cpe": "cpe:2.3:a:golang:go:1.16.5:-:*:*:*:*:*:*",
+      "source": "syft-generated"
+     }
+    ],
+    "foundBy": "go-module-binary-cataloger",
+    "id": "2408467e26f42cd4",
+    "language": "go",
+    "licenses": [
+     {
+      "locations": [],
+      "spdxExpression": "BSD-3-Clause",
+      "type": "declared",
+      "urls": [],
+      "value": "BSD-3-Clause"
+     }
+    ],
+    "locations": [],
+    "metadata": {
+     "architecture": "",
+     "goCompiledVersion": "go1.16.5"
+    },
+    "metadataType": "go-module-buildinfo-entry",
+    "name": "stdlib",
+    "purl": "pkg:golang/stdlib@1.16.5",
+    "type": "go-module",
+    "version": "go1.16.5"
+   }
+  ],
+  "descriptor": {
+   "name": "syft",
+   "version": "1.57.2"
+  },
+  "distro": {
+   "bugReportURL": "https://bugs.alpinelinux.org/",
+   "homeURL": "https://alpinelinux.org/",
+   "id": "alpine",
+   "name": "Alpine Linux",
+   "prettyName": "Alpine Linux v3.14",
+   "versionID": "3.14.0"
+  },
+  "schema": {
+   "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json",
+   "version": "16.1.13"
+  },
+  "source": {
+   "id": "go-stdlib",
+   "metadata": {},
+   "name": "go-stdlib",
+   "type": "image",
+   "version": "1"
+  }
+ },
+ "npm": {
+  "artifactRelationships": [],
+  "artifacts": [
+   {
+    "cpes": [
+     {
+      "cpe": "cpe:2.3:a:npmjs:semver:7.5.4:*:*:*:*:node.js:*:*",
+      "source": "nvd-cpe-dictionary"
+     }
+    ],
+    "foundBy": "javascript-package-cataloger",
+    "id": "c88b75cba41948ec",
+    "language": "javascript",
+    "licenses": [
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/local/lib/node_modules/npm/node_modules/semver/package.json",
+        "annotations": {
+         "evidence": "primary"
+        },
+        "layerID": "sha256:0a8791b51316d56394859c1c7aab8d8bcc76ec764b53b07073098408c07774f4",
+        "path": "/usr/local/lib/node_modules/npm/node_modules/semver/package.json"
+       }
+      ],
+      "spdxExpression": "ISC",
+      "type": "declared",
+      "urls": [],
+      "value": "ISC"
+     }
+    ],
+    "locations": [],
+    "metadata": {
+     "author": "GitHub Inc.",
+     "description": "The semantic version parser used by npm.",
+     "homepage": "",
+     "name": "semver",
+     "private": false,
+     "url": "https://github.com/npm/node-semver.git",
+     "version": "7.5.4"
+    },
+    "metadataType": "javascript-npm-package",
+    "name": "semver",
+    "purl": "pkg:npm/semver@7.5.4",
+    "type": "npm",
+    "version": "7.5.4"
+   }
+  ],
+  "descriptor": {
+   "name": "syft",
+   "version": "1.57.2"
+  },
+  "distro": {
+   "bugReportURL": "https://bugs.debian.org/",
+   "homeURL": "https://www.debian.org/",
+   "id": "debian",
+   "name": "Debian GNU/Linux",
+   "prettyName": "Debian GNU/Linux 12 (bookworm)",
+   "supportURL": "https://www.debian.org/support",
+   "version": "12 (bookworm)",
+   "versionCodename": "bookworm",
+   "versionID": "12.5"
+  },
+  "schema": {
+   "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json",
+   "version": "16.1.13"
+  },
+  "source": {
+   "id": "npm",
+   "metadata": {},
+   "name": "npm",
+   "type": "image",
+   "version": "1"
+  }
+ },
+ "rpm-added": {
+  "artifactRelationships": [],
+  "artifacts": [
+   {
+    "cpes": [
+     {
+      "cpe": "cpe:2.3:a:curl-minimal:curl-minimal:7.76.1-26.el9_3.3:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:curl-minimal:curl_minimal:7.76.1-26.el9_3.3:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:curl_minimal:curl-minimal:7.76.1-26.el9_3.3:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:curl_minimal:curl_minimal:7.76.1-26.el9_3.3:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:redhat:curl-minimal:7.76.1-26.el9_3.3:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:redhat:curl_minimal:7.76.1-26.el9_3.3:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:curl:curl-minimal:7.76.1-26.el9_3.3:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:curl:curl_minimal:7.76.1-26.el9_3.3:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     }
+    ],
+    "foundBy": "rpm-db-cataloger",
+    "id": "ac8d0477c7efe77e",
+    "language": "",
+    "licenses": [
+     {
+      "locations": [
+       {
+        "accessPath": "/var/lib/rpm/rpmdb.sqlite",
+        "annotations": {
+         "evidence": "primary"
+        },
+        "layerID": "sha256:c0c2749c4e74a284f08b5efadde6f82ec265042f04dd159a478239c61b9ef037",
+        "path": "/var/lib/rpm/rpmdb.sqlite"
+       }
+      ],
+      "spdxExpression": "MIT",
+      "type": "declared",
+      "urls": [],
+      "value": "MIT"
+     }
+    ],
+    "locations": [],
+    "metadata": {
+     "architecture": "x86_64",
+     "epoch": null,
+     "files": [],
+     "modularityLabel": "",
+     "name": "curl-minimal",
+     "provides": [
+      "curl",
+      "curl-minimal",
+      "curl-minimal(x86-64)"
+     ],
+     "release": "26.el9_3.3",
+     "requires": [
+      "libc.so.6()(64bit)",
+      "libc.so.6(GLIBC_2.14)(64bit)",
+      "libc.so.6(GLIBC_2.17)(64bit)",
+      "libc.so.6(GLIBC_2.2.5)(64bit)",
+      "libc.so.6(GLIBC_2.3)(64bit)",
+      "libc.so.6(GLIBC_2.3.4)(64bit)",
+      "libc.so.6(GLIBC_2.33)(64bit)",
+      "libc.so.6(GLIBC_2.34)(64bit)",
+      "libc.so.6(GLIBC_2.4)(64bit)",
+      "libc.so.6(GLIBC_2.7)(64bit)",
+      "libcurl(x86-64)",
+      "libcurl.so.4()(64bit)",
+      "rpmlib(CompressedFileNames)",
+      "rpmlib(FileDigests)",
+      "rpmlib(PayloadFilesHavePrefix)",
+      "rpmlib(PayloadIsZstd)",
+      "rtld(GNU_HASH)"
+     ],
+     "signatures": [
+      {
+       "algo": "RSA",
+       "created": "Wed Dec 13 15:01:28 2023",
+       "hash": "SHA256",
+       "issuer": "199e2f91fd431d51"
+      },
+      {
+       "algo": "RSA",
+       "created": "Wed Dec 13 15:01:28 2023",
+       "hash": "SHA256",
+       "issuer": "199e2f91fd431d51"
+      }
+     ],
+     "size": 245113,
+     "sourceRpm": "curl-7.76.1-26.el9_3.3.src.rpm",
+     "vendor": "Red Hat, Inc.",
+     "version": "7.76.1"
+    },
+    "metadataType": "rpm-db-entry",
+    "name": "curl-minimal",
+    "purl": "pkg:rpm/redhat/curl-minimal@7.76.1-26.el9_3.3?arch=x86_64&distro=rhel-9.3&upstream=curl-7.76.1-26.el9_3.3.src.rpm",
+    "type": "rpm",
+    "version": "7.76.1-26.el9_3.3"
+   }
+  ],
+  "descriptor": {
+   "name": "syft",
+   "version": "1.57.2"
+  },
+  "distro": {
+   "bugReportURL": "https://bugzilla.redhat.com/",
+   "cpeName": "cpe:/o:redhat:enterprise_linux:9::baseos",
+   "homeURL": "https://www.redhat.com/",
+   "id": "rhel",
+   "idLike": [
+    "fedora"
+   ],
+   "name": "Red Hat Enterprise Linux",
+   "prettyName": "Red Hat Enterprise Linux 9.3 (Plow)",
+   "version": "9.3 (Plow)",
+   "versionID": "9.3"
+  },
+  "schema": {
+   "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json",
+   "version": "16.1.13"
+  },
+  "source": {
+   "id": "rpm-added",
+   "metadata": {},
+   "name": "rpm-added",
+   "type": "image",
+   "version": "1"
+  }
+ },
+ "rpm-fix": {
+  "artifactRelationships": [],
+  "artifacts": [
+   {
+    "cpes": [
+     {
+      "cpe": "cpe:2.3:a:rpm-libs:rpm-libs:4.16.1.3-27.el9_3:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:rpm-libs:rpm_libs:4.16.1.3-27.el9_3:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:rpm_libs:rpm-libs:4.16.1.3-27.el9_3:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:rpm_libs:rpm_libs:4.16.1.3-27.el9_3:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:redhat:rpm-libs:4.16.1.3-27.el9_3:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:redhat:rpm_libs:4.16.1.3-27.el9_3:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:rpm:rpm-libs:4.16.1.3-27.el9_3:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:rpm:rpm_libs:4.16.1.3-27.el9_3:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     }
+    ],
+    "foundBy": "rpm-db-cataloger",
+    "id": "0c6cf74fdfaa3d42",
+    "language": "",
+    "licenses": [
+     {
+      "locations": [
+       {
+        "accessPath": "/var/lib/rpm/rpmdb.sqlite",
+        "annotations": {
+         "evidence": "primary"
+        },
+        "layerID": "sha256:c0c2749c4e74a284f08b5efadde6f82ec265042f04dd159a478239c61b9ef037",
+        "path": "/var/lib/rpm/rpmdb.sqlite"
+       }
+      ],
+      "spdxExpression": "",
+      "type": "declared",
+      "urls": [],
+      "value": "GPLv2+ and LGPLv2+ with exceptions"
+     }
+    ],
+    "locations": [],
+    "metadata": {
+     "architecture": "x86_64",
+     "epoch": null,
+     "files": [],
+     "modularityLabel": "",
+     "name": "rpm-libs",
+     "provides": [
+      "librpm.so.9()(64bit)",
+      "librpmio.so.9()(64bit)",
+      "rpm-libs",
+      "rpm-libs(x86-64)"
+     ],
+     "release": "27.el9_3",
+     "requires": [
+      "ld-linux-x86-64.so.2()(64bit)",
+      "ld-linux-x86-64.so.2(GLIBC_2.3)(64bit)",
+      "libacl.so.1()(64bit)",
+      "libacl.so.1(ACL_1.0)(64bit)",
+      "libaudit.so.1()(64bit)",
+      "libbz2.so.1()(64bit)",
+      "libc.so.6()(64bit)",
+      "libc.so.6(GLIBC_2.14)(64bit)",
+      "libc.so.6(GLIBC_2.15)(64bit)",
+      "libc.so.6(GLIBC_2.16)(64bit)",
+      "libc.so.6(GLIBC_2.17)(64bit)",
+      "libc.so.6(GLIBC_2.2.5)(64bit)",
+      "libc.so.6(GLIBC_2.3)(64bit)",
+      "libc.so.6(GLIBC_2.3.4)(64bit)",
+      "libc.so.6(GLIBC_2.32)(64bit)",
+      "libc.so.6(GLIBC_2.33)(64bit)",
+      "libc.so.6(GLIBC_2.34)(64bit)",
+      "libc.so.6(GLIBC_2.4)(64bit)",
+      "libc.so.6(GLIBC_2.6)(64bit)",
+      "libc.so.6(GLIBC_2.7)(64bit)",
+      "libcap.so.2()(64bit)",
+      "libcrypto.so.3()(64bit)",
+      "libcrypto.so.3(OPENSSL_3.0.0)(64bit)",
+      "liblua-5.4.so()(64bit)",
+      "liblzma.so.5()(64bit)",
+      "liblzma.so.5(XZ_5.0)(64bit)",
+      "liblzma.so.5(XZ_5.2)(64bit)",
+      "libm.so.6()(64bit)",
+      "libpopt.so.0()(64bit)",
+      "libpopt.so.0(LIBPOPT_0)(64bit)",
+      "librpmio.so.9()(64bit)",
+      "libsqlite3.so.0()(64bit)",
+      "libz.so.1()(64bit)",
+      "libzstd.so.1()(64bit)",
+      "rpm",
+      "rpmlib(CompressedFileNames)",
+      "rpmlib(FileDigests)",
+      "rpmlib(PayloadFilesHavePrefix)",
+      "rpmlib(PayloadIsZstd)",
+      "rtld(GNU_HASH)"
+     ],
+     "signatures": [
+      {
+       "algo": "RSA",
+       "created": "Tue Dec 19 14:31:52 2023",
+       "hash": "SHA256",
+       "issuer": "199e2f91fd431d51"
+      },
+      {
+       "algo": "RSA",
+       "created": "Tue Dec 19 14:31:52 2023",
+       "hash": "SHA256",
+       "issuer": "199e2f91fd431d51"
+      }
+     ],
+     "size": 768980,
+     "sourceRpm": "rpm-4.16.1.3-27.el9_3.src.rpm",
+     "vendor": "Red Hat, Inc.",
+     "version": "4.16.1.3"
+    },
+    "metadataType": "rpm-db-entry",
+    "name": "rpm-libs",
+    "purl": "pkg:rpm/redhat/rpm-libs@4.16.1.3-27.el9_3?arch=x86_64&distro=rhel-9.3&upstream=rpm-4.16.1.3-27.el9_3.src.rpm",
+    "type": "rpm",
+    "version": "4.16.1.3-27.el9_3"
+   }
+  ],
+  "descriptor": {
+   "name": "syft",
+   "version": "1.57.2"
+  },
+  "distro": {
+   "bugReportURL": "https://bugzilla.redhat.com/",
+   "cpeName": "cpe:/o:redhat:enterprise_linux:9::baseos",
+   "homeURL": "https://www.redhat.com/",
+   "id": "rhel",
+   "idLike": [
+    "fedora"
+   ],
+   "name": "Red Hat Enterprise Linux",
+   "prettyName": "Red Hat Enterprise Linux 9.3 (Plow)",
+   "version": "9.3 (Plow)",
+   "versionID": "9.3"
+  },
+  "schema": {
+   "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json",
+   "version": "16.1.13"
+  },
+  "source": {
+   "id": "rpm-fix",
+   "metadata": {},
+   "name": "rpm-fix",
+   "type": "image",
+   "version": "1"
+  }
+ },
+ "rpm-severity": {
+  "artifactRelationships": [],
+  "artifacts": [
+   {
+    "cpes": [
+     {
+      "cpe": "cpe:2.3:a:krb5-libs:krb5-libs:1.21.1-1.el9:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:krb5-libs:krb5_libs:1.21.1-1.el9:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:krb5_libs:krb5-libs:1.21.1-1.el9:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:krb5_libs:krb5_libs:1.21.1-1.el9:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:redhat:krb5-libs:1.21.1-1.el9:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:redhat:krb5_libs:1.21.1-1.el9:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:krb5:krb5-libs:1.21.1-1.el9:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:krb5:krb5_libs:1.21.1-1.el9:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     }
+    ],
+    "foundBy": "rpm-db-cataloger",
+    "id": "12dad4f827888522",
+    "language": "",
+    "licenses": [
+     {
+      "locations": [
+       {
+        "accessPath": "/var/lib/rpm/rpmdb.sqlite",
+        "annotations": {
+         "evidence": "primary"
+        },
+        "layerID": "sha256:c0c2749c4e74a284f08b5efadde6f82ec265042f04dd159a478239c61b9ef037",
+        "path": "/var/lib/rpm/rpmdb.sqlite"
+       }
+      ],
+      "spdxExpression": "MIT",
+      "type": "declared",
+      "urls": [],
+      "value": "MIT"
+     }
+    ],
+    "locations": [],
+    "metadata": {
+     "architecture": "x86_64",
+     "epoch": null,
+     "files": [],
+     "modularityLabel": "",
+     "name": "krb5-libs",
+     "provides": [
+      "config(krb5-libs)",
+      "krb5-libs",
+      "krb5-libs(x86-64)",
+      "libgssapi_krb5.so.2()(64bit)",
+      "libgssapi_krb5.so.2(HIDDEN)(64bit)",
+      "libgssapi_krb5.so.2(gssapi_krb5_2_MIT)(64bit)",
+      "libgssrpc.so.4()(64bit)",
+      "libgssrpc.so.4(HIDDEN)(64bit)",
+      "libgssrpc.so.4(gssrpc_4_MIT)(64bit)",
+      "libk5crypto.so.3()(64bit)",
+      "libk5crypto.so.3(HIDDEN)(64bit)",
+      "libk5crypto.so.3(k5crypto_3_MIT)(64bit)",
+      "libkdb5.so.10()(64bit)",
+      "libkdb5.so.10(HIDDEN)(64bit)",
+      "libkdb5.so.10(kdb5_10_MIT)(64bit)",
+      "libkrad.so.0()(64bit)",
+      "libkrad.so.0(HIDDEN)(64bit)",
+      "libkrad.so.0(krad_0_MIT)(64bit)",
+      "libkrb5.so.3()(64bit)",
+      "libkrb5.so.3(HIDDEN)(64bit)",
+      "libkrb5.so.3(krb5_3_MIT)(64bit)",
+      "libkrb5support.so.0()(64bit)",
+      "libkrb5support.so.0(HIDDEN)(64bit)",
+      "libkrb5support.so.0(krb5support_0_MIT)(64bit)"
+     ],
+     "release": "1.el9",
+     "requires": [
+      "/bin/sh",
+      "/etc/crypto-policies/back-ends/krb5.config",
+      "config(krb5-libs)",
+      "coreutils",
+      "gawk",
+      "grep",
+      "keyutils-libs",
+      "ld-linux-x86-64.so.2()(64bit)",
+      "ld-linux-x86-64.so.2(GLIBC_2.3)(64bit)",
+      "libc.so.6()(64bit)",
+      "libc.so.6(GLIBC_2.14)(64bit)",
+      "libc.so.6(GLIBC_2.15)(64bit)",
+      "libc.so.6(GLIBC_2.16)(64bit)",
+      "libc.so.6(GLIBC_2.17)(64bit)",
+      "libc.so.6(GLIBC_2.2.5)(64bit)",
+      "libc.so.6(GLIBC_2.25)(64bit)",
+      "libc.so.6(GLIBC_2.27)(64bit)",
+      "libc.so.6(GLIBC_2.3)(64bit)",
+      "libc.so.6(GLIBC_2.3.4)(64bit)",
+      "libc.so.6(GLIBC_2.33)(64bit)",
+      "libc.so.6(GLIBC_2.34)(64bit)",
+      "libc.so.6(GLIBC_2.4)(64bit)",
+      "libc.so.6(GLIBC_2.7)(64bit)",
+      "libc.so.6(GLIBC_2.8)(64bit)",
+      "libcom_err.so.2()(64bit)",
+      "libcrypto.so.3()(64bit)",
+      "libcrypto.so.3(OPENSSL_3.0.0)(64bit)",
+      "libgssapi_krb5.so.2()(64bit)",
+      "libgssapi_krb5.so.2(gssapi_krb5_2_MIT)(64bit)",
+      "libgssrpc.so.4()(64bit)",
+      "libgssrpc.so.4(gssrpc_4_MIT)(64bit)",
+      "libk5crypto.so.3()(64bit)",
+      "libk5crypto.so.3(k5crypto_3_MIT)(64bit)",
+      "libkeyutils.so.1()(64bit)",
+      "libkeyutils.so.1(KEYUTILS_0.3)(64bit)",
+      "libkeyutils.so.1(KEYUTILS_1.0)(64bit)",
+      "libkeyutils.so.1(KEYUTILS_1.5)(64bit)",
+      "libkrb5.so.3()(64bit)",
+      "libkrb5.so.3(krb5_3_MIT)(64bit)",
+      "libkrb5support.so.0()(64bit)",
+      "libkrb5support.so.0(krb5support_0_MIT)(64bit)",
+      "libresolv.so.2()(64bit)",
+      "libresolv.so.2(GLIBC_2.9)(64bit)",
+      "libselinux.so.1()(64bit)",
+      "libselinux.so.1(LIBSELINUX_1.0)(64bit)",
+      "libssl.so.3()(64bit)",
+      "libssl.so.3(OPENSSL_3.0.0)(64bit)",
+      "libverto.so.1()(64bit)",
+      "openssl-libs",
+      "rpmlib(CompressedFileNames)",
+      "rpmlib(FileDigests)",
+      "rpmlib(PayloadFilesHavePrefix)",
+      "rpmlib(PayloadIsZstd)",
+      "rtld(GNU_HASH)",
+      "sed"
+     ],
+     "signatures": [
+      {
+       "algo": "RSA",
+       "created": "Wed Aug 16 12:59:15 2023",
+       "hash": "SHA256",
+       "issuer": "199e2f91fd431d51"
+      },
+      {
+       "algo": "RSA",
+       "created": "Wed Aug 16 12:59:15 2023",
+       "hash": "SHA256",
+       "issuer": "199e2f91fd431d51"
+      }
+     ],
+     "size": 2498748,
+     "sourceRpm": "krb5-1.21.1-1.el9.src.rpm",
+     "vendor": "Red Hat, Inc.",
+     "version": "1.21.1"
+    },
+    "metadataType": "rpm-db-entry",
+    "name": "krb5-libs",
+    "purl": "pkg:rpm/redhat/krb5-libs@1.21.1-1.el9?arch=x86_64&distro=rhel-9.3&upstream=krb5-1.21.1-1.el9.src.rpm",
+    "type": "rpm",
+    "version": "1.21.1-1.el9"
+   }
+  ],
+  "descriptor": {
+   "name": "syft",
+   "version": "1.57.2"
+  },
+  "distro": {
+   "bugReportURL": "https://bugzilla.redhat.com/",
+   "cpeName": "cpe:/o:redhat:enterprise_linux:9::baseos",
+   "homeURL": "https://www.redhat.com/",
+   "id": "rhel",
+   "idLike": [
+    "fedora"
+   ],
+   "name": "Red Hat Enterprise Linux",
+   "prettyName": "Red Hat Enterprise Linux 9.3 (Plow)",
+   "version": "9.3 (Plow)",
+   "versionID": "9.3"
+  },
+  "schema": {
+   "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json",
+   "version": "16.1.13"
+  },
+  "source": {
+   "id": "rpm-severity",
+   "metadata": {},
+   "name": "rpm-severity",
+   "type": "image",
+   "version": "1"
+  }
+ },
+ "same-apk": {
+  "artifactRelationships": [],
+  "artifacts": [
+   {
+    "cpes": [
+     {
+      "cpe": "cpe:2.3:a:libcrypto3:libcrypto3:3.1.3-r0:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:libcrypto3:libcrypto:3.1.3-r0:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:libcrypto:libcrypto3:3.1.3-r0:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:libcrypto:libcrypto:3.1.3-r0:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     }
+    ],
+    "foundBy": "apk-db-cataloger",
+    "id": "0a919aef63c75d5f",
+    "language": "",
+    "licenses": [
+     {
+      "locations": [
+       {
+        "accessPath": "/lib/apk/db/installed",
+        "annotations": {
+         "evidence": "primary"
+        },
+        "layerID": "sha256:cc2447e1835a40530975ab80bb1f872fbab0f2a0faecf2ab16fbbb89b3589438",
+        "path": "/lib/apk/db/installed"
+       }
+      ],
+      "spdxExpression": "Apache-2.0",
+      "type": "declared",
+      "urls": [],
+      "value": "Apache-2.0"
+     }
+    ],
+    "locations": [],
+    "metadata": {
+     "architecture": "x86_64",
+     "description": "Crypto library from openssl",
+     "files": [],
+     "gitCommitOfApkPort": "9bb5ef035c4b50c9d9da0ec98a3935f17276e75a",
+     "installedSize": 4575232,
+     "maintainer": "Ariadne Conill <ariadne@dereferenced.org>",
+     "originPackage": "openssl",
+     "package": "libcrypto3",
+     "provides": [
+      "so:libcrypto.so.3=3"
+     ],
+     "pullChecksum": "Q1+hLHhXUQEYytDHHiaVNhV0493Ts=",
+     "pullDependencies": [
+      "so:libc.musl-x86_64.so.1"
+     ],
+     "size": 1740783,
+     "url": "https://www.openssl.org/",
+     "version": "3.1.3-r0"
+    },
+    "metadataType": "apk-db-entry",
+    "name": "libcrypto3",
+    "purl": "pkg:apk/alpine/libcrypto3@3.1.3-r0?arch=x86_64&distro=alpine-3.18.4&upstream=openssl",
+    "type": "apk",
+    "version": "3.1.3-r0"
+   }
+  ],
+  "descriptor": {
+   "name": "syft",
+   "version": "1.57.2"
+  },
+  "distro": {
+   "bugReportURL": "https://gitlab.alpinelinux.org/alpine/aports/-/issues",
+   "homeURL": "https://alpinelinux.org/",
+   "id": "alpine",
+   "name": "Alpine Linux",
+   "prettyName": "Alpine Linux v3.18",
+   "versionID": "3.18.4"
+  },
+  "schema": {
+   "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json",
+   "version": "16.1.13"
+  },
+  "source": {
+   "id": "same-apk",
+   "metadata": {},
+   "name": "same-apk",
+   "type": "image",
+   "version": "1"
+  }
+ },
+ "same-java": {
+  "artifactRelationships": [],
+  "artifacts": [
+   {
+    "cpes": [
+     {
+      "cpe": "cpe:2.3:a:io.netty.handler:netty-handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:io.netty.handler:netty_handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:netty-handler:netty-handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:netty-handler:netty_handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:netty-project:netty-handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:netty-project:netty_handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:netty_handler:netty-handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:netty_handler:netty_handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:netty_project:netty-handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:netty_project:netty_handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:io.netty.handler:handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:io.netty:netty-handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:io.netty:netty_handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:handler:netty-handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:handler:netty_handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:netty-handler:handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:netty-project:handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:netty_handler:handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:netty_project:handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:netty:netty-handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:netty:netty_handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:io.netty:handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:handler:handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     },
+     {
+      "cpe": "cpe:2.3:a:netty:handler:4.1.94.Final:*:*:*:*:*:*:*",
+      "source": "syft-generated"
+     }
+    ],
+    "foundBy": "java-archive-cataloger",
+    "id": "f31985a6d7235eec",
+    "language": "java",
+    "licenses": [
+     {
+      "locations": [
+       {
+        "accessPath": "/apache-zookeeper-3.8.3-bin/lib/netty-handler-4.1.94.Final.jar",
+        "annotations": {
+         "evidence": "primary"
+        },
+        "layerID": "sha256:b296029cc4333888142567f47d167f3561b98ca8afceadbe356200d598caf3f3",
+        "path": "/apache-zookeeper-3.8.3-bin/lib/netty-handler-4.1.94.Final.jar"
+       }
+      ],
+      "spdxExpression": "Apache-2.0",
+      "type": "declared",
+      "urls": [],
+      "value": "https://www.apache.org/licenses/LICENSE-2.0"
+     }
+    ],
+    "locations": [],
+    "metadata": {
+     "digest": [
+      {
+       "algorithm": "sha1",
+       "value": "cd9121ce24d6d3f2898946d04b0ef3ec548b00b4"
+      }
+     ],
+     "manifest": {
+      "main": [
+       {
+        "key": "Manifest-Version",
+        "value": "1.0"
+       },
+       {
+        "key": "Implementation-Title",
+        "value": "Netty/Handler"
+       },
+       {
+        "key": "Bundle-Description",
+        "value": "Netty is an asynchronous event-driven network application framework for    rapid development of maintainable high performance protocol servers and    clients."
+       },
+       {
+        "key": "Automatic-Module-Name",
+        "value": "io.netty.handler"
+       },
+       {
+        "key": "Bundle-License",
+        "value": "https://www.apache.org/licenses/LICENSE-2.0"
+       },
+       {
+        "key": "Bundle-SymbolicName",
+        "value": "io.netty.handler"
+       },
+       {
+        "key": "Implementation-Version",
+        "value": "4.1.94.Final"
+       },
+       {
+        "key": "Built-By",
+        "value": "norman"
+       },
+       {
+        "key": "Bnd-LastModified",
+        "value": "1687267853944"
+       },
+       {
+        "key": "Bundle-ManifestVersion",
+        "value": "2"
+       },
+       {
+        "key": "Implementation-Vendor-Id",
+        "value": "io.netty"
+       },
+       {
+        "key": "Bundle-DocURL",
+        "value": "https://netty.io/"
+       },
+       {
+        "key": "Bundle-Vendor",
+        "value": "The Netty Project"
+       },
+       {
+        "key": "Import-Package",
+        "value": "sun.security.ssl;resolution:=optional,sun.security.x509;resolution:=optional,org.eclipse.jetty.npn;version=\"[1,2)\";resolution:=optional,org.eclipse.jetty.alpn;version=\"[1,2)\";resolution:=optional,io.netty.buffer;version=\"[4.1,5)\",io.netty.channel;version=\"[4.1,5)\",io.netty.channel.socket;version=\"[4.1,5)\",io.netty.channel.unix;version=\"[4.1,5)\",io.netty.handler.codec;version=\"[4.1,5)\",io.netty.handler.codec.base64;version=\"[4.1,5)\",io.netty.handler.ssl,io.netty.handler.ssl.util,io.netty.internal.tcnative;version=\"[2.0,3)\";resolution:=optional,io.netty.resolver;version=\"[4.1,5)\",io.netty.util;version=\"[4.1,5)\",io.netty.util.concurrent;version=\"[4.1,5)\",io.netty.util.internal;version=\"[4.1,5)\",io.netty.util.internal.logging;version=\"[4.1,5)\",javax.crypto,javax.crypto.spec,javax.net.ssl,javax.security.auth.x500,javax.security.cert,org.bouncycastle.asn1.pkcs;version=\"[1.69,2)\";resolution:=optional,org.bouncycastle.asn1.x500;version=\"[1.69,2)\";resolution:=optional,org.bouncycastle.cert;version=\"[1.69,2)\";resolution:=optional,org.bouncycastle.cert.jcajce;version=\"[1.69,2)\";resolution:=optional,org.bouncycastle.jce.provider;version=\"[1.69,2)\";resolution:=optional,org.bouncycastle.jsse;version=\"[1.69,2)\";resolution:=optional,org.bouncycastle.jsse.provider;version=\"[1.69,2)\";resolution:=optional,org.bouncycastle.openssl;version=\"[1.69,2)\";resolution:=optional,org.bouncycastle.openssl.jcajce;version=\"[1.69,2)\";resolution:=optional,org.bouncycastle.operator;version=\"[1.69,2)\";resolution:=optional,org.bouncycastle.operator.jcajce;version=\"[1.69,2)\";resolution:=optional,org.bouncycastle.pkcs;version=\"[1.69,2)\";resolution:=optional,org.conscrypt;version=\"[2.5,3)\";resolution:=optional,sun.nio.ch;resolution:=optional"
+       },
+       {
+        "key": "Require-Capability",
+        "value": "osgi.ee;filter:=\"(&(osgi.ee=JavaSE)(version=1.6))\""
+       },
+       {
+        "key": "Tool",
+        "value": "Bnd-6.3.1.202206071316"
+       },
+       {
+        "key": "Implementation-Vendor",
+        "value": "The Netty Project"
+       },
+       {
+        "key": "Export-Package",
+        "value": "io.netty.handler.address;uses:=\"io.netty.channel,io.netty.resolver\";version=\"4.1.94\",io.netty.handler.flow;uses:=\"io.netty.channel\";version=\"4.1.94\",io.netty.handler.flush;uses:=\"io.netty.channel\";version=\"4.1.94\",io.netty.handler.ipfilter;uses:=\"io.netty.channel\";version=\"4.1.94\",io.netty.handler.logging;uses:=\"io.netty.channel,io.netty.util.internal.logging\";version=\"4.1.94\",io.netty.handler.pcap;uses:=\"io.netty.channel\";version=\"4.1.94\",io.netty.handler.ssl;uses:=\"io.netty.buffer,io.netty.channel,io.netty.handler.codec,io.netty.util,io.netty.util.concurrent,javax.crypto,javax.net.ssl\";version=\"4.1.94\",io.netty.handler.ssl.ocsp;uses:=\"io.netty.channel,io.netty.handler.ssl\";version=\"4.1.94\",io.netty.handler.ssl.util;uses:=\"javax.net.ssl,javax.security.auth.x500,javax.security.cert\";version=\"4.1.94\",io.netty.handler.stream;uses:=\"io.netty.buffer,io.netty.channel\";version=\"4.1.94\",io.netty.handler.timeout;uses:=\"io.netty.channel\";version=\"4.1.94\",io.netty.handler.traffic;uses:=\"io.netty.channel,io.netty.util.concurrent\";version=\"4.1.94\""
+       },
+       {
+        "key": "Bundle-Name",
+        "value": "Netty/Handler"
+       },
+       {
+        "key": "Bundle-Version",
+        "value": "4.1.94.Final"
+       },
+       {
+        "key": "Build-Jdk-Spec",
+        "value": "1.8"
+       },
+       {
+        "key": "Created-By",
+        "value": "Apache Maven Bundle Plugin 5.1.8"
+       },
+       {
+        "key": "Build-Jdk",
+        "value": "1.8.0_252"
+       },
+       {
+        "key": "Implementation-URL",
+        "value": "https://netty.io/netty-handler/"
+       }
+      ]
+     },
+     "pomProject": {
+      "artifactId": "netty-handler",
+      "groupId": "io.netty",
+      "name": "Netty/Handler",
+      "parent": {
+       "artifactId": "netty-parent",
+       "groupId": "io.netty",
+       "version": "4.1.94.Final"
+      },
+      "path": "META-INF/maven/io.netty/netty-handler/pom.xml",
+      "version": "4.1.94.Final"
+     },
+     "pomProperties": {
+      "artifactId": "netty-handler",
+      "groupId": "io.netty",
+      "name": "",
+      "path": "META-INF/maven/io.netty/netty-handler/pom.properties",
+      "version": "4.1.94.Final"
+     },
+     "virtualPath": "/apache-zookeeper-3.8.3-bin/lib/netty-handler-4.1.94.Final.jar"
+    },
+    "metadataType": "java-archive",
+    "name": "netty-handler",
+    "purl": "pkg:maven/io.netty/netty-handler@4.1.94.Final",
+    "type": "java-archive",
+    "version": "4.1.94.Final"
+   }
+  ],
+  "descriptor": {
+   "name": "syft",
+   "version": "1.57.2"
+  },
+  "distro": {
+   "bugReportURL": "https://bugs.launchpad.net/ubuntu/",
+   "homeURL": "https://www.ubuntu.com/",
+   "id": "ubuntu",
+   "idLike": [
+    "debian"
+   ],
+   "name": "Ubuntu",
+   "prettyName": "Ubuntu 22.04.4 LTS",
+   "privacyPolicyURL": "https://www.ubuntu.com/legal/terms-and-policies/privacy-policy",
+   "supportURL": "https://help.ubuntu.com/",
+   "version": "22.04.4 LTS (Jammy Jellyfish)",
+   "versionCodename": "jammy",
+   "versionID": "22.04"
+  },
+  "schema": {
+   "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json",
+   "version": "16.1.13"
+  },
+  "source": {
+   "id": "same-java",
+   "metadata": {},
+   "name": "same-java",
+   "type": "image",
+   "version": "1"
+  }
+ },
+ "same-python": {
+  "artifactRelationships": [],
+  "artifacts": [
+   {
+    "cpes": [
+     {
+      "cpe": "cpe:2.3:a:python:setuptools:65.5.1:*:*:*:*:*:*:*",
+      "source": "nvd-cpe-dictionary"
+     }
+    ],
+    "foundBy": "python-installed-package-cataloger",
+    "id": "5350b48d047c94e5",
+    "language": "python",
+    "licenses": [
+     {
+      "locations": [
+       {
+        "accessPath": "/usr/local/lib/python3.11/site-packages/setuptools-65.5.1.dist-info/LICENSE",
+        "layerID": "sha256:d369fa6642a99392862af4ec18f3e99ef377694fd76c7c61b9781701b6364770",
+        "path": "/usr/local/lib/python3.11/site-packages/setuptools-65.5.1.dist-info/LICENSE"
+       }
+      ],
+      "spdxExpression": "MIT",
+      "type": "concluded",
+      "urls": [],
+      "value": "MIT"
+     }
+    ],
+    "locations": [],
+    "metadata": {
+     "author": "Python Packaging Authority",
+     "authorEmail": "distutils-sig@python.org",
+     "files": [],
+     "name": "setuptools",
+     "platform": "",
+     "providesExtra": [
+      "certs",
+      "docs",
+      "ssl",
+      "testing",
+      "testing-integration"
+     ],
+     "requiresDist": [
+      "sphinx (>=3.5) ; extra == 'docs'",
+      "jaraco.packaging (>=9) ; extra == 'docs'",
+      "rst.linker (>=1.9) ; extra == 'docs'",
+      "furo ; extra == 'docs'",
+      "jaraco.tidelift (>=1.4) ; extra == 'docs'",
+      "pygments-github-lexers (==0.0.5) ; extra == 'docs'",
+      "sphinx-favicon ; extra == 'docs'",
+      "sphinx-inline-tabs ; extra == 'docs'",
+      "sphinx-reredirects ; extra == 'docs'",
+      "sphinxcontrib-towncrier ; extra == 'docs'",
+      "sphinx-notfound-page (==0.8.3) ; extra == 'docs'",
+      "sphinx-hoverxref (<2) ; extra == 'docs'",
+      "pytest (>=6) ; extra == 'testing'",
+      "pytest-checkdocs (>=2.4) ; extra == 'testing'",
+      "pytest-flake8 ; extra == 'testing'",
+      "flake8 (<5) ; extra == 'testing'",
+      "pytest-enabler (>=1.3) ; extra == 'testing'",
+      "pytest-perf ; extra == 'testing'",
+      "flake8-2020 ; extra == 'testing'",
+      "virtualenv (>=13.0.0) ; extra == 'testing'",
+      "wheel ; extra == 'testing'",
+      "pip (>=19.1) ; extra == 'testing'",
+      "jaraco.envs (>=2.2) ; extra == 'testing'",
+      "pytest-xdist ; extra == 'testing'",
+      "jaraco.path (>=3.2.0) ; extra == 'testing'",
+      "build[virtualenv] ; extra == 'testing'",
+      "filelock (>=3.4.0) ; extra == 'testing'",
+      "pip-run (>=8.8) ; extra == 'testing'",
+      "ini2toml[lite] (>=0.9) ; extra == 'testing'",
+      "tomli-w (>=1.0.0) ; extra == 'testing'",
+      "pytest-timeout ; extra == 'testing'",
+      "pytest ; extra == 'testing-integration'",
+      "pytest-xdist ; extra == 'testing-integration'",
+      "pytest-enabler ; extra == 'testing-integration'",
+      "virtualenv (>=13.0.0) ; extra == 'testing-integration'",
+      "tomli ; extra == 'testing-integration'",
+      "wheel ; extra == 'testing-integration'",
+      "jaraco.path (>=3.2.0) ; extra == 'testing-integration'",
+      "jaraco.envs (>=2.2) ; extra == 'testing-integration'",
+      "build[virtualenv] ; extra == 'testing-integration'",
+      "filelock (>=3.4.0) ; extra == 'testing-integration'",
+      "pytest-black (>=0.3.7) ; (platform_python_implementation != \"PyPy\") and extra == 'testing'",
+      "pytest-cov ; (platform_python_implementation != \"PyPy\") and extra == 'testing'",
+      "pytest-mypy (>=0.9.1) ; (platform_python_implementation != \"PyPy\") and extra == 'testing'"
+     ],
+     "requiresPython": ">=3.7",
+     "sitePackagesRootPath": "/usr/local/lib/python3.11/site-packages",
+     "topLevelPackages": [
+      "_distutils_hack",
+      "pkg_resources",
+      "setuptools"
+     ],
+     "version": "65.5.1"
+    },
+    "metadataType": "python-package",
+    "name": "setuptools",
+    "purl": "pkg:pypi/setuptools@65.5.1",
+    "type": "python",
+    "version": "65.5.1"
+   }
+  ],
+  "descriptor": {
+   "name": "syft",
+   "version": "1.57.2"
+  },
+  "distro": {
+   "bugReportURL": "https://bugs.debian.org/",
+   "homeURL": "https://www.debian.org/",
+   "id": "debian",
+   "name": "Debian GNU/Linux",
+   "prettyName": "Debian GNU/Linux 12 (bookworm)",
+   "supportURL": "https://www.debian.org/support",
+   "version": "12 (bookworm)",
+   "versionCodename": "bookworm",
+   "versionID": "12.4"
+  },
+  "schema": {
+   "url": "https://raw.githubusercontent.com/anchore/syft/main/schema/json/schema-16.1.13.json",
+   "version": "16.1.13"
+  },
+  "source": {
+   "id": "same-python",
+   "metadata": {},
+   "name": "same-python",
+   "type": "image",
+   "version": "1"
+  }
+ }
+}

@@ -20,10 +20,18 @@ use super::{TestResult, feed_archives::sha256_hex, feed_stub::serve};
 /// The listing path, as the Grype DB service serves it.
 const LISTING: &str = "/databases/v6/latest.json";
 
+/// The listed DB: its archive file name and bytes, schema version and build time.
+struct Listed {
+    name: String,
+    bytes: Vec<u8>,
+    schema: String,
+    built: String,
+}
+
 #[derive(Default)]
 struct Listing {
-    /// The listed DB: its archive file name and bytes; None answers 404.
-    listed: Option<(String, Vec<u8>)>,
+    /// None answers 404.
+    listed: Option<Listed>,
     /// Every published archive by file name, so an old one is still served.
     archives: Vec<(String, Vec<u8>)>,
     /// The archive is served one byte longer than its listed checksum says.
@@ -81,12 +89,22 @@ impl GrypeListing {
     pub fn publish(&self, schema: &str, built: &str) -> String {
         let status = json!({ "schemaVersion": schema, "from": "manual import", "built": built,
             "path": "vulnerability.db", "valid": true });
-        let bytes = status.to_string().into_bytes();
+        self.publish_archive(schema, built, status.to_string().into_bytes())
+    }
+
+    /// Lists the DB `<schema>_<built>` with the archive `bytes` (a real one for the real Grype); gives
+    /// its checksum.
+    pub fn publish_archive(&self, schema: &str, built: &str, bytes: Vec<u8>) -> String {
         let checksum = format!("sha256:{}", sha256_hex(&bytes));
         let name = file_name(schema, built);
         let mut listing = lock(&self.state);
         listing.archives.push((name.clone(), bytes.clone()));
-        listing.listed = Some((name, bytes));
+        listing.listed = Some(Listed {
+            name,
+            bytes,
+            schema: schema.to_owned(),
+            built: built.to_owned(),
+        });
         checksum
     }
 
@@ -122,13 +140,12 @@ async fn answer(State(state): State<Shared>, request: Request) -> Response {
         if listing.failing {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
-        let Some((name, bytes)) = &listing.listed else {
+        let Some(listed) = &listing.listed else {
             return StatusCode::NOT_FOUND.into_response();
         };
-        let status: serde_json::Value = serde_json::from_slice(bytes).unwrap_or_default();
-        let body = json!({ "status": "active", "schemaVersion": status["schemaVersion"],
-            "built": status["built"], "path": name,
-            "checksum": format!("sha256:{}", sha256_hex(bytes)) });
+        let body = json!({ "status": "active", "schemaVersion": listed.schema,
+            "built": listed.built, "path": listed.name,
+            "checksum": format!("sha256:{}", sha256_hex(&listed.bytes)) });
         return body.to_string().into_response();
     }
     let found = path.strip_prefix("/databases/v6/").and_then(|file| {

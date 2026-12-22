@@ -54,7 +54,7 @@ use std::{
     error::Error,
     fs::File,
     hash::{BuildHasher, Hasher, RandomState},
-    net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
+    net::{Ipv4Addr, SocketAddr, TcpListener},
     path::PathBuf,
     process::{Child, Command, Stdio},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -72,6 +72,8 @@ pub const S3_ACCESS_KEY_ID: &str = "armourytestkey";
 pub const BUCKET: &str = "armoury";
 /// The bootstrap admin username (Helm default `global.auth.bootstrapAdmin.username`).
 pub const ADMIN: &str = "admin";
+/// What `serve` logs once it is bound to `ARMOURY_LISTEN_ADDR`.
+const LISTENING: &str = "\"control plane listening\"";
 /// A credential made at run time, so no password is a literal in the source (CodeQL).
 pub fn secret() -> String {
     let part = || RandomState::new().build_hasher().finish();
@@ -189,7 +191,7 @@ impl Settings {
     }
 
     /// Starts the control plane on a free loopback port (`ARMOURY_LISTEN_ADDR`) and waits until
-    /// it accepts connections.
+    /// it listens there.
     pub fn serve(&self) -> TestResult<Server> {
         let mut attempts = 1;
         loop {
@@ -230,7 +232,9 @@ impl Settings {
             feeds,
         };
         let started = Instant::now();
-        while TcpStream::connect_timeout(&addr, Duration::from_secs(1)).is_err() {
+        // The server's own line, not a connect: its agent port (port 0) can get the released port, and
+        // the failed bind came 350 ms after a connect to it (CI run 51109662965).
+        while !server.log().contains(LISTENING) {
             let exited = server.child.try_wait()?;
             if exited.is_some() || started.elapsed() > Duration::from_secs(30) {
                 return Err(format!(
@@ -240,11 +244,6 @@ impl Settings {
                 .into());
             }
             std::thread::sleep(Duration::from_millis(100));
-        }
-        // Another process may hold the released port: then the child exits and the connect saw that one.
-        std::thread::sleep(Duration::from_millis(100));
-        if let Some(exited) = server.child.try_wait()? {
-            return Err(format!("the control plane exited ({exited}):\n{}", server.log()).into());
         }
         Ok(server)
     }

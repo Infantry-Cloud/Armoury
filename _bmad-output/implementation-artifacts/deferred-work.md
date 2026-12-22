@@ -1262,7 +1262,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-129: The p95 reconnect test measures through the test database's port-forward
 
-- Status: open
+- Status: resolved
 - Owner: `perf/scale-anchor/` (the in-cluster driver of Story 2.13; Daniel decides at the Epic 3 end)
 - Source: Story 3.3 Build (2026-12-09)
 - Severity: medium (raised at the Build review)
@@ -1285,6 +1285,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (2026-12-22, attempt 3 of CI run 50873461477, one more rerun that Daniel asked for, on a quiet lab): this test failed for the third time (API p95 2.25 s, 1.08 s of it the idle test network). It failed in each attempt on `cf8f584ed59f`, also with no `perf:reeval` on the lab. A rerun no longer gives a green `ci-gate` for it: the settle (the in-cluster driver, or a load test outside `ci-db`) is now needed before `main` can move.
 - Progress (2026-12-22, in-cluster measurement): the same test program (built in the dev container from `krnnkzzz`) ran in a Pod of the dev namespace (4 CPUs) against a test database Pod at its Pod IP, with no port-forward; four runs. The ten 500-container snapshots were stored in 0.67 to 0.85 s; the idle floor was 11 to 14 ms (1.1 to 2.5 s through the CI tunnel); the reads during the storm took 17 to 198 ms. So the API meets the 1 s bound by a wide margin, and the CI failures measure the tunnel. The test as written cannot pass in-cluster either: the storm ends after 4 to 6 reads, below its own minimum of 8 (`agent_reconnects.rs:207`), so a p95 of it needs a new design (repeated storms until at least 100 reads, no floor subtraction) and a gated place that runs it in-cluster. Daniel decides the place.
 - Progress (2026-12-22, Daniel chose option 1: no tunnel in CI): `ci:cluster` sets `ARMOURY_TEST_DB_ACCESS=pod-ip`, so `check/test-db` connects to the test database Pod by its Pod IP after a 10 s TCP check (an unreachable IP fails the step before `cargo`); the workstation keeps `port-forward`. D6 of `docs/agent-readiness.md` records it. The storm test now repeats storms (new pod UIDs each time, so each storm ends and adds 5,000 rows) until 4 readers made at least 100 requests, takes the raw p95 with no idle floor, and checks the 1 s bound only with `pod-ip`; in CI any other access fails the test. Task tests: `check.test.mjs` (only `ci:cluster` sets `pod-ip`; fails without the line) and `cluster-context.test.mjs` (no Pod IP and a bad value fail before `cargo` and delete the Pod). Runs: workstation through the tunnel, 109 requests in 5 storms, p95 3.67 s, bound not checked (as designed); in the cluster by Pod IP, three runs: p95 599, 663 and 660 ms over 160, 113 and 112 requests, slowest 849 ms. So the bound holds with about 35 % margin, less than the single-storm reads (17 to 198 ms) suggested. Open: whether the ARC runner reaches Pod IPs; the next CI run answers it. If it does not, the step fails with "is not reachable", and option 2 (an in-cluster test container) is the way.
+- Resolution (2026-12-22, CI run 51103246660 on `2f5bf34866e6`): the ARC runner reaches the test database at its Pod IP (`10.245.0.208:5432 (pod-ip)`), so the open question above is answered. `ten_clusters_reconnecting_at_once_keep_the_api_p95_below_1_s` passed in 9.3 s with the raw 1 s bound; in CI the test fails in any other access mode, so the bound was checked. `cluster`: 295 of 295. The workstation run keeps the tunnel and does not check the bound.
 
 ## DW-130: The agent port's connection cap is one budget for all peers and has no served test
 
@@ -1415,7 +1416,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-144: The delta-against-full equivalence has no real-data check yet
 
-- Status: open
+- Status: resolved
 - Owner: `control-plane/src/inventory/sbom/keys.rs` (the next change to the match keys, for example the DW-181 selection fix, runs this check first)
 - Source: Story 4.2, Build (2026-12-11)
 - Severity: medium
@@ -1423,6 +1424,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Moved (Story 4.2 close, 2026-12-11 19:00 UTC): the dev Pod still holds one DB folder (`v6.1.10_2026-12-11T06:24:32Z`), so no delta run exists yet. Story 4.8 measures delta runs on real DBs and owns this check.
 - Moved (Story 4.8 close, 2026-12-19): not settled. The Story 4.8 full re-check ran on DB C, not on B, so its findings cannot be compared with the delta run on B. A narrower selection (DW-181, DW-146) changes the match keys, and that change needs this real-data check most, so the entry moves to `keys.rs`.
 - Progress (Epic 4 trace, 2026-12-21): Story 4.2 AC 2 is UNIT-ONLY in the trace (gap G1, rated P0: an SBOM that the selection misses reads as evaluated on the new DB). The equivalence test uses a hand-written matcher and its own copy of the selection rule (`reeval/tests/mod.rs::selected`); only `package_keys` and `delta::parse` are product code. A served test that compares `scan.findings` after a delta run and after a full run closes the gap.
+- Resolution (2026-12-22): settled in two ways. (1) Real data, on the workstation: the full pinned DBs A and B of `perf/reeval/databases.json` (a 7-day delta) and Syft 1.57.2 SBOMs of 14 real images (debian, alpine, ubi, ubuntu, node, python, zookeeper, tomcat, podinfo, traefik, ruby, php, chainguard nginx, amazonlinux). Grype 0.122.1 found 677 findings that differ between A and B (242 added, 26 removed, 409 changed). The real `grype db diff` (11 min; 15,992 keys and 38,405 IDs, the product's own counts) names each one by a key of its own package: 0 missed. The check used a Python copy of `package_keys`. No Java or Python-package finding changed in that week, so those two rest on the unit tests. (2) In the gate: `control-plane/tests/reeval_equivalence.rs::a_delta_and_a_full_rescan_store_the_same_findings` serves the binary with the real Grype, the same two DBs pruned to the records of 16 one-package SBOMs, the product's selection SQL and keys. After the delta run it scans every artifact again and compares every stored column. The delta selects exactly the 13 cases that change. Without the purl `upstream` key the test fails and names `deb-added` and `rpm-added`.
 
 ## DW-145: A re-evaluation whose diff keeps failing never falls back, and the diff phase is not shown
 
@@ -1689,6 +1691,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.10 close, CI run 50655238068 attempt 1 on `aa7be30e`, 2026-12-20): with the 7200 s deadline the full `check:test-db` ran to its end alone: 287 of 288 passed in 3,799 s (236 slow); the one failure is the p95 test of DW-129. So a full run now takes about 63 min, above the old 3600 s and with about 3,400 s of margin to the new deadline. Still open: the whole `cluster` job takes about 70 min, and each served test adds run time; two Pods or cheaper test starts stay the longer-term settle.
 - Progress (Story 4.10 close, CI run 50655238068 attempt 2, 2026-12-20): `check:test-db` 288/288 in 3,968 s (248 slow), again above the old 3600 s; the `cluster` job took 74 min. Margin to the 7200 s deadline: about 3,200 s.
 - Progress (Story 4.13 close, CI run 50696758793 on `abe58016`, 2026-12-21): `check:test-db` 295/295 in 4,137 s (261 slow) (288 at the Story 4.10 close); the `cluster` job took 79 min. Margin to the 7200 s deadline: about 3,060 s.
+- Progress (2026-12-22, CI run 51103246660 on `2f5bf34866e6`): without the port-forward, `check:test-db` ran 295 of 295 in 793 s (17 slow) in CI, against 4,064 to 4,137 s (about 260 slow) through the tunnel. So the tunnel was most of the cost, and the 7200 s deadline has a large margin in CI. The workstation still uses the tunnel (5,952 s on 2026-12-21), so the entry stays open for the local run.
 
 ## DW-170: Planning artifacts still say that the control plane generates the signing key
 
@@ -1922,6 +1925,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Epic 4 trace, 2026-12-21
 - Severity: medium
 - Detail: (1) Story 4.13 AC 2 says "(connected, or by bundle)". No test makes an OSV finding or an OSV pass from an imported bundle; the path holds by construction, because the import writes the snapshot table that the follower reads (gap G8; Build review finding VO1 was rejected). (2) Story 4.13 AC 4 says "within the same one-hour bound as a feed delta". The only evidence is the assertion in `osv_passes.rs::a_new_osv_snapshot_is_evaluated_and_recorded` on one artifact under a 120 s poll. `perf:reeval` never sets the `fleet` or `full` mode and never reads `scan.osv_fleet_evaluated`, and the pass reads each in-scope artifact one by one (`scan/osv/follow.rs`, `ponytail`) (gap G9). (3) Story 4.5 AC 2 says that a routine fleet-scoped bundle stays in the low hundreds of MB. The only evidence is a manual run (225.6 MB, Story 4.5 Change Log); `perf/reeval/record.md` records no bundle size (gap G7). Settle: a served test that imports a bundle in `fleet` mode and reads the OSV finding and its pass entry; `perf:reeval` runs one path in `fleet` mode, times the OSV pass from the snapshot activation to `scan.osv_fleet_evaluated`, and records the size of bundle B.
+- Progress (2026-12-22): item (1) is settled. `control-plane/tests/bundle_import_osv.rs::an_imported_osv_snapshot_makes_findings_only_in_the_instances_own_mode` imports a real signed bundle air-gapped in `fleet` mode and reads the OSV finding, its source in the findings API and the pass of the imported snapshot; then `ids` mode on the same data removes them, so the instance's own mode decides, never the bundle's. It fails when the follower ignores the mode and when it ignores the imported snapshot. Items (2) and (3), the scale-anchor time of the OSV pass and the bundle size in the record, stay open for the next `perf:reeval` run (Story 4.15).
 
 ## DW-195: The air-gap egress probe can pass its 5-second bound on a host with two addresses
 
@@ -1940,3 +1944,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Detail: `feed_updates::the_schedule_activates_a_newer_db_and_keeps_the_previous` failed once: after the second DB folder appeared, the folder list also held `.staging-01a29c96-…`. `Feeds::update` renames the imported DB into place and removes its `staging` run folder only when it returns, so for a short time both folders exist. The test listed the folders as soon as the DB folder existed; its third step already waited for the exact list. No product defect: the staging folder goes at the end of the same update.
 - Resolution (2026-12-22): the second step now waits (`becomes_true`) until the folder list is exactly the first and the second DB, as the third step does. The assertion is unchanged: a staging folder that stays, or a missing DB folder, still fails it.
 
+## DW-197: A served test can take its own agent port for its HTTP port
+
+- Status: resolved
+- Owner: `control-plane/tests/blackbox/mod.rs`
+- Source: CI run 51109662965 (2026-12-22)
+- Severity: low
+- Detail: `evidence_verification::sessions_in_another_time_zone_keep_utc_hashes_and_months` failed once ("0 checkpoint entries ... after 90s"). The harness releases a free port for `ARMOURY_LISTEN_ADDR`; the server's agent port (port 0) then got the same number (43861), so its HTTP bind failed with "Address already in use" and the process ended. The harness has a retry for this, but it saw a successful connect (to the agent port) and waited only 100 ms; the bind failed 350 ms after it. No product defect. The faster runs without the tunnel (DW-129) use ports faster, so it can happen more often.
+- Resolution (2026-12-22): `Settings::start` waits for the server's own line `control plane listening`, which it logs after the bind, so a process that lost its port is always seen as exited and the retry starts another.
