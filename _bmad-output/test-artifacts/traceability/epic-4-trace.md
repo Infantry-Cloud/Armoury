@@ -310,7 +310,8 @@ Risk: G4 and G5 are high. G9 is medium. G7 is low. Closed since the first run: G
   of the first evaluation, on the same fleet.
 - **Stray jj commits:** `zzptqnxw` is divergent, and `6eaddea22e23` and `e8df17aae95f` are local copies of
   pushed changes that edits after the push made. Their content is in `develop`. Only you can abandon them.
-- **Global mise config:** the `pi` shim has no version, so the subagent tool fails. `mise use -g pi@1.11.0` corrects it.
+- **Subagent tool:** `pi-aio` starts `pi` by default, and Daniel now uses `pi-bolt`, so each subagent fails. Set
+  `AIO_SUBAGENT_PI_BINARY=pi-bolt` in the shell that starts `pi-bolt` (`subagents/runner.ts`, `childAgentBinary`).
 - **Linear:** Stories 4.12 to 4.15 and the changed stories are not published (the free issue limit).
 
 The confirmations of the unattended decisions are in the first version of this report (`601a67fad4e3`) and in
