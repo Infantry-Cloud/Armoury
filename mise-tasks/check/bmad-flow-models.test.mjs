@@ -12,18 +12,18 @@ test('the review and TestArch stages use the review model; the other stages use 
 	assert.deepEqual(
 		Object.fromEntries(Object.entries(DEFAULT_PRESETS).map(([stage, preset]) => [stage, preset.model])),
 		{
-			plan: 'anthropic/claude-opus-5-5',
+			plan: 'anthropic/claude-opus-5-6',
 			atdd: 'anthropic/claude-fable-5-2',
-			build: 'anthropic/claude-opus-5-5',
+			build: 'anthropic/claude-opus-5-6',
 			review: 'anthropic/claude-fable-5-2',
 			'test-review': 'anthropic/claude-fable-5-2',
-			close: 'anthropic/claude-opus-5-5',
+			close: 'anthropic/claude-opus-5-6',
 			trace: 'anthropic/claude-fable-5-2',
 		},
 	);
 	// Only the review model has a fallback: the work model.
 	const fallbacks = Object.values(DEFAULT_PRESETS).map((preset) => [preset.model, preset.fallback]);
-	for (const [model, fallback] of fallbacks) assert.equal(fallback, model.endsWith('fable-5-2') ? 'anthropic/claude-opus-5-5' : undefined);
+	for (const [model, fallback] of fallbacks) assert.equal(fallback, model.endsWith('fable-5-2') ? 'anthropic/claude-opus-5-6' : undefined);
 });
 
 test('a review or TestArch skill that the user starts by hand gets the review model; other skills do not', async (t) => {
@@ -81,8 +81,8 @@ test('a failed request in a review stage switches the stage to the fallback mode
 	// Pi's retries failed on the review model: the stage continues on the work model; no continue message is counted.
 	await pi.handlers.agent_end(failed, stubCtx('stage-1', { model: FABLE }));
 	await pi.handlers.agent_settled({}, stubCtx('stage-1', { model: FABLE }));
-	assert.deepEqual([pi.models, state().fallbackModel, state().nudges], [['anthropic/claude-fable-5-2', 'anthropic/claude-opus-5-5'], 'anthropic/claude-opus-5-5', 0]);
-	assert.match(pi.sent[0][0], /claude-fable-5-2 failed \(429 rate_limit_error\)\. .*switched this stage to anthropic\/claude-opus-5-5/);
+	assert.deepEqual([pi.models, state().fallbackModel, state().nudges], [['anthropic/claude-fable-5-2', 'anthropic/claude-opus-5-6'], 'anthropic/claude-opus-5-6', 0]);
+	assert.match(pi.sent[0][0], /claude-fable-5-2 failed \(429 rate_limit_error\)\. .*switched this stage to anthropic\/claude-opus-5-6/);
 
 	// The fallback model fails too: no second switch; the usual continue message follows.
 	await pi.handlers.agent_end(failed, stubCtx('stage-1', { model: OPUS }));

@@ -79,7 +79,7 @@ The loop stops after `maxLaunchesPerStory` stage sessions for one story.
 | Stage | Model |
 | --- | --- |
 | `review`, `test-review`, `atdd`, `trace` | `anthropic/claude-fable-5-2` |
-| `plan`, `build`, `close` | `anthropic/claude-opus-5-5` |
+| `plan`, `build`, `close` | `anthropic/claude-opus-5-6` |
 
 The defaults are in `extensions/bmad-orchestrator/policy.ts`. Both models must be in the `models`
 list of the `bmad` recipe. A `/skill:bmad-code-review`, `/skill:bmad-review` or
@@ -88,13 +88,13 @@ session, `_bmad/custom/bmad-review.toml` and the `bmad-testarch-*` overrides lau
 with the review model. The close stage ends with `mise run clean`, so only the latest build stays. For a personal override, write `.pi/bmad/model-policy.json` (not tracked):
 
 ```json
-{ "presets": { "review": { "model": "anthropic/claude-fable-5-2", "thinking": "high", "fallback": "anthropic/claude-opus-5-5" } } }
+{ "presets": { "review": { "model": "anthropic/claude-fable-5-2", "thinking": "high", "fallback": "anthropic/claude-opus-5-6" } } }
 ```
 
 ### Fallback model
 
 A preset can name a `fallback` model. The review model (`review`, `test-review`, `atdd`, `trace`)
-falls back to `anthropic/claude-opus-5-5` by default. The work stages have no fallback.
+falls back to `anthropic/claude-opus-5-6` by default. The work stages have no fallback.
 
 When a request of a stage session fails after Pi's own retries (for example `429 rate_limit_error`
 at a usage limit), and the stage is not complete, the loop switches that session to the fallback

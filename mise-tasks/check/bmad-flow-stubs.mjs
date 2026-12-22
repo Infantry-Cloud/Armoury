@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 export const EXT = '../../.pi/extensions/bmad-flow/extensions/bmad-orchestrator';
 export const NORMAL = '1-5-design-tokens';
 export const RISKY = '1-3-sign-in';
-export const OPUS = { provider: 'anthropic', id: 'claude-opus-5-5' };
+export const OPUS = { provider: 'anthropic', id: 'claude-opus-5-6' };
 export const FABLE = { provider: 'anthropic', id: 'claude-fable-5-2' };
 export const SPEC_DIR = '_bmad-output/implementation-artifacts';
 

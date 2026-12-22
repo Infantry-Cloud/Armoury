@@ -103,7 +103,7 @@ test('the loop starts Code Review with the review model, waits while the stage i
 	assert.ok(kickoffs[2][0].startsWith('BMAD loop, story 1.3'), kickoffs[2][0]);
 	assert.match(kickoffs[2][0], /jj-vcs\.md \("Pushing"\)/);
 	await pi.handlers.input({ source: 'extension', text: kickoffs[2][0] }, stubCtx('stage-3', { model: FABLE }));
-	assert.deepEqual([pi.models.at(-1), state().stage, state().launches], ['anthropic/claude-opus-5-5', 'close', 3]);
+	assert.deepEqual([pi.models.at(-1), state().stage, state().launches], ['anthropic/claude-opus-5-6', 'close', 3]);
 
 	// An aborted run stops the loop and starts nothing.
 	await pi.handlers.agent_settled({ aborted: true }, stubCtx('stage-3'));

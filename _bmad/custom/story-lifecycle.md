@@ -106,7 +106,7 @@ the spec frontmatter (`risk: 'high'`).
 | `test_review` | TEA test review | `passed`, `changes-requested` |
 
 Code Review, `bmad-review`, every `bmad-testarch-*` workflow (ATDD included) and the Build review
-layers run on `anthropic/claude-fable-5-2`. All other work runs on `anthropic/claude-opus-5-5`. The loop waits when the agent asks a question, for example the plan
+layers run on `anthropic/claude-fable-5-2`. All other work runs on `anthropic/claude-opus-5-6`. The loop waits when the agent asks a question, for example the plan
 approval. `/bmad-stop` stops it. Each step also works without the loop.
 
 ## Tests

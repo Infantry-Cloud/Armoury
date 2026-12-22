@@ -16,7 +16,7 @@ interface ModelPolicyConfig {
 }
 
 // NOTE: both models must be in the `models` scope of the `bmad` recipe (.pi-recipe).
-const WORK: PresetConfig = { model: "anthropic/claude-opus-5-5", thinking: "high" };
+const WORK: PresetConfig = { model: "anthropic/claude-opus-5-6", thinking: "high" };
 const REVIEW: PresetConfig = { model: "anthropic/claude-fable-5-2", thinking: "high", fallback: WORK.model };
 
 export const DEFAULT_PRESETS: Record<Stage, PresetConfig> = {

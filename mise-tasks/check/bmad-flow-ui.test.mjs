@@ -42,7 +42,7 @@ const view = (loop, fields = {}) => ({
 	step: NEXT,
 	stories: STORIES,
 	config: CONFIG,
-	model: 'anthropic/claude-opus-5-5',
+	model: 'anthropic/claude-opus-5-6',
 	thisSession: true,
 	project: 'armoury',
 	...fields,
@@ -57,7 +57,7 @@ test('a running loop shows its story, epic progress, stages, counts and session 
 	assert.match(header, /^● BMAD loop running unattended {2}│ {2}epic 1 █{5}░{5} 1\/2 done$/);
 	assert.equal(title, 'Story 1.9  Banned-pattern guards  normal risk');
 	assert.equal(stages, 'Stages  ✓ build › ● close');
-	assert.match(facts, /^model claude-opus-5-5 · launch 2\/12 · continue messages 1\/3 · since \d\d:\d\d$/);
+	assert.match(facts, /^model claude-opus-5-6 · launch 2\/12 · continue messages 1\/3 · since \d\d:\d\d$/);
 	assert.match(hint, /^This session runs the stage\./);
 
 	const elsewhere = renderLoop(view({ ...RUNNING, kickoffPending: true }, { thisSession: false }), { pinned: false, titleSet: false });
@@ -75,7 +75,7 @@ test('a stopped loop shows a short status, and its panel only when /bmad-status 
 	assert.equal(pinned.title, 'π - armoury', 'the title that the loop set is restored');
 	assert.match(pinned.panel[0], /^○ BMAD loop off unattended/);
 	assert.equal(pinned.panel[2], 'Stages  ✓ build › ▷ close');
-	assert.equal(pinned.panel[3], 'model claude-opus-5-5', 'no run counts while the loop is off');
+	assert.equal(pinned.panel[3], 'model claude-opus-5-6', 'no run counts while the loop is off');
 	assert.match(pinned.panel.at(-1), /^Next: Build and review are complete\. \/bmad-loop starts it\./);
 
 	const done = renderLoop(view(idle, { step: { kind: 'stop', reason: 'No open story.' } }), { pinned: true, titleSet: false });
