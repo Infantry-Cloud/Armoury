@@ -1,26 +1,26 @@
 {
  "epic": 4,
- "date": "2026-12-21",
- "codeUnderTrace": "abe580167f31",
- "ciRun": 50696758793,
- "gateDecision": "FAIL",
- "rationale": "P1 coverage is 67% (minimum: 80%) and P0 coverage is 90% (required: 100%). Overall coverage is 82% (minimum: 80%).",
- "note": "Each AC has its main tests, its gaps, its weak spots and the errors of its spec table. DOCUMENT counts as FULL.",
+ "date": "2026-12-22",
+ "codeUnderTrace": "958e0a9e147e",
+ "ciRun": 51130153494,
+ "gateDecision": "CONCERNS",
+ "rationale": "P0 coverage is 100% (required: 100%), P1 is 83% (minimum 80%, 90% for PASS), overall 94% (minimum 80%).",
+ "note": "Each AC has its main tests, its gaps, its weak spots and the errors of its spec table. DOCUMENT counts as FULL. `reviewed` is the date of the last independent review of the AC; the second run reviewed only the 12 ACs that were below FULL.",
  "summary": {
   "P0": {
    "criteria": 31,
-   "full": 28,
-   "pct": 90
+   "full": 31,
+   "pct": 100
   },
   "P1": {
    "criteria": 24,
-   "full": 16,
-   "pct": 67
+   "full": 20,
+   "pct": 83
   },
   "P2": {
    "criteria": 11,
-   "full": 10,
-   "pct": 91
+   "full": 11,
+   "pct": 100
   },
   "P3": {
    "criteria": 0,
@@ -29,8 +29,8 @@
   },
   "total": {
    "criteria": 66,
-   "full": 54,
-   "pct": 82
+   "full": 62,
+   "pct": 94
   }
  },
  "stories": [
@@ -61,7 +61,7 @@
        "ciJob": "fast"
       },
       {
-       "ref": "mise-tasks/check/chart-sbom.test.mjs:62 the Grype DB listing is checked at the update interval",
+       "ref": "mise-tasks/check/chart-sbom.test.mjs:74 the Grype DB listing is checked at the update interval",
        "ciJob": "fast"
       }
      ],
@@ -71,7 +71,8 @@
      "weakSpots": [
       "Every database test uses a fake Grype and a listing stub. The real `grype db import` runs only in `perf:reeval` and in manual dev checks.",
       "Atomic activation holds by construction (`std::fs::rename`); no test covers a failed rename after the ledger commit."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 2,
@@ -80,7 +81,7 @@
      "coverage": "FULL",
      "tests": [
       {
-       "ref": "control-plane/tests/feed_updates.rs:175 a_db_that_fails_validation_is_never_activated",
+       "ref": "control-plane/tests/feed_updates.rs:177 a_db_that_fails_validation_is_never_activated",
        "ciJob": "cluster"
       },
       {
@@ -102,7 +103,8 @@
      "weakSpots": [
       "An archive HTTP error and the 2 GiB cap of `update.rs::download` have no test (DW-141).",
       "No test covers a crash between the ledger commit and the rename."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 3,
@@ -129,7 +131,8 @@
      "weakSpots": [
       "The database test sees only the start, not a later tick. That no schedule exists rests on the `main.rs` wiring.",
       "The e2e test proves the egress policy, not that the binary attempts no call."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 4,
@@ -146,7 +149,7 @@
        "ciJob": "cluster"
       },
       {
-       "ref": "mise-tasks/check/chart-sbom.test.mjs:46 the Grype DB lives in the feeds emptyDir",
+       "ref": "mise-tasks/check/chart-sbom.test.mjs:58 the Grype DB lives in the feeds emptyDir",
        "ciJob": "fast"
       }
      ],
@@ -155,7 +158,8 @@
      "gaps": [],
      "weakSpots": [
       "The feeds folder is an emptyDir: after a Pod restart the next run is `full`, not a delta."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     }
    ],
    "tableErrors": [
@@ -201,28 +205,36 @@
      "weakSpots": [
       "\"Never reads the Grype SQLite schema\" and \"no image is pulled\" hold by construction and by ledger counts; no guard test.",
       "\"Selects only\" holds on a 3-artifact fixture. A real 7-day delta selects 2,828 of 3,030 (DW-181)."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 2,
      "summary": "Delta re-evaluation and a full rescan give identical findings (equivalence test)",
      "priority": "P0",
-     "coverage": "UNIT-ONLY",
+     "coverage": "FULL",
      "tests": [
+      {
+       "ref": "control-plane/tests/reeval_equivalence.rs:60 a_delta_and_a_full_rescan_store_the_same_findings",
+       "ciJob": "cluster"
+      },
       {
        "ref": "control-plane/src/reeval/tests/mod.rs:135 delta_and_full_rescan_give_the_same_findings",
        "ciJob": "fast"
       }
      ],
-     "gapId": "G1",
-     "ledger": "DW-144",
-     "gaps": [
-      "\"When delta re-evaluation and a full rescan are both run, they produce identical findings\": the test is a model. A hand-written matcher and the test's own copy of the selection rule (`selected`, `reeval/tests/mod.rs:104`) stand in for Grype and for the SQL selection. Only `package_keys` and `delta::parse` are product code. No test compares stored findings after a real delta run and a real full run (DW-144)."
-     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
      "weakSpots": [
-      "The fixture fleet has 10 packages, one for each matcher kind.",
-      "The DW-181 fix will narrow the match keys. That change needs this check most."
-     ]
+      "The Java and Python cases are only in SAME (no change from A to B), so the test does not show that a changed Java or Python finding is selected.",
+      "The fleet is 16 SBOMs of one package each, and prune.sql cuts both DBs to the records of those packages. An SBOM with many packages, or a key kind outside this set, is not exercised.",
+      "The real-data check in DW-144 (14 images, 677 changed findings, 0 missed) was a manual workstation run with a Python copy of package_keys. It is not a test.",
+      "The full rescan runs on the state after the delta, in the same database, not from state A in a second fleet. Only scan.findings is compared; scan.resolved_findings, the scan rows and the ledger are not.",
+      "I did not run the test and saw no CI run that includes it (the DW-144 resolution is dated 2026-12-22)."
+     ],
+     "reviewed": "2026-12-22",
+     "closedGapId": "G1"
     },
     {
      "ac": 3,
@@ -253,7 +265,8 @@
      "weakSpots": [
       "\"One run entry\" is read with `fetch_one`, which does not fail on a second entry; one per version holds by the primary key.",
       "The time and the version are on the scan row, not on each finding."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 4,
@@ -280,16 +293,21 @@
      "weakSpots": [
       "DW-145: `checking.active` stays false while `grype db diff` runs (17 to 28 min on real DBs) when no older run waits, and a diff that always fails is not shown.",
       "The fake diff is instant, so no test has a new version during a long diff."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 5,
      "summary": "Software detail, Exposure answers and posture provenance show the evaluation inline, with no rescan",
      "priority": "P2",
-     "coverage": "PARTIAL",
+     "coverage": "FULL",
      "tests": [
       {
        "ref": "web/src/routes/(app)/software/software-detail.test.ts:158 Story 4.2: after a re-evaluation, how we know names the new DB and when it was checked",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/src/routes/(app)/software/software-detail.test.ts:149 Last checked reads its age with how we know under it, and \"Not yet\" before a check",
        "ciJob": "fast"
       },
       {
@@ -301,14 +319,16 @@
        "ciJob": "cluster"
       }
      ],
-     "gapId": "G12",
-     "ledger": "DW-143",
-     "gaps": [
-      "\"and, on Exposure, 'Answered N min ago'\": Exposure is an empty surface until Story 6.3 (DW-143)."
-     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
      "weakSpots": [
-      "No e2e test covers the UI after a served re-evaluation."
-     ]
+      "The AC now reads two ways. The Given still says \"Exposure answers\" and the Then still says \"and, on Exposure, 'Answered N min ago'\", while the new And clause says that Exposure answers arrive in Story 6.3. No test in Epic 4 establishes the Exposure words; web/src has no \"Answered\" string. If the Then is read without the And clause, this AC is PARTIAL as before (G12).",
+      "Story 6.3's AC (epics.md:2048) has \"Answered 38 min ago\" but does not say that the time is the effective evaluation (scan.evaluations). Only DW-143 (open, owner Story 6.3) holds that rule.",
+      "The Software detail words are a component test on a fixture. The served test asserts the API fields (last_checked_at, the grype_db version, the grype `at`, the posture sources). No browser test joins the two after a served re-evaluation."
+     ],
+     "reviewed": "2026-12-22",
+     "closedGapId": "G12"
     }
    ],
    "tableErrors": [
@@ -343,7 +363,7 @@
        "ciJob": "fast"
       },
       {
-       "ref": "mise-tasks/check/chart-sbom.test.mjs:74 KEV and EPSS are fetched at the enrichment interval",
+       "ref": "mise-tasks/check/chart-sbom.test.mjs:86 KEV and EPSS are fetched at the enrichment interval",
        "ciJob": "fast"
       }
      ],
@@ -352,7 +372,8 @@
      "gaps": [],
      "weakSpots": [
       "A stub stands in for CISA and EPSS. The real sources ran in `perf:reeval` and in manual dev checks."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 2,
@@ -374,16 +395,17 @@
      "gaps": [],
      "weakSpots": [
       "The EPSS `retrieved_at` is only asserted to be a string."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 3,
      "summary": "A KEV-listed issue on Home, Issues and Software detail: the clay marker, the pill with the KEV tag, the technical-details block; EPSS never a rating",
      "priority": "P1",
-     "coverage": "PARTIAL",
+     "coverage": "FULL",
      "tests": [
       {
-       "ref": "web/src/routes/(app)/needs-attention.test.ts:99 an exploited issue says \"Actively exploited\" in its row",
+       "ref": "web/src/routes/(app)/needs-attention.test.ts:99 an exploited issue says \"Actively exploited\" in its row; a licence issue reads \"Licences\" with no severity marker",
        "ciJob": "fast"
       },
       {
@@ -397,18 +419,23 @@
       {
        "ref": "web/src/lib/design/TechnicalDetails.test.ts:34 every datum carries its source and retrieval day; the raw EPSS value names its CVE alias",
        "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/enrichment_issues.rs:119 a_new_snapshot_rejoins_issues_by_any_alias_without_a_scan",
+       "ciJob": "cluster"
       }
      ],
-     "gapId": "G10",
-     "ledger": "DW-193",
-     "gaps": [
-      "\"an issue in the UI (Home, Issues, Software detail)\": the Issues surface is empty until Epic 5, so it has no test.",
-      "\"detail views show the Actively exploited pill with a grey KEV tag, and the technical-details block\": only Home's issue overview has them (`TechnicalDetails.svelte` is used only in `IssueOverview.svelte`). Software detail has the row marker only."
-     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
      "weakSpots": [
-      "No Playwright spec asserts the marker, the pill, the tag or the block.",
-      "\"Never dropped when a row truncates\" is the `shrink-0` class in rendered HTML, not a layout test."
-     ]
+      "Every UI clause rests on server-rendered component tests with fixtures. No Playwright spec shows the marker, the pill, the KEV tag or the block from served data (the e2e fixtures have kev: false and exploited: 0).",
+      "\"never dropped when a row truncates\" is asserted through the class shrink-0 (and whitespace-nowrap in ExploitedText.svelte), not through a layout check in a narrow viewport.",
+      "On a selected Home row the marker is sage-hi, not clay (needs-attention.test.ts asserts this). The AC says \"clay text\" without that exception.",
+      "\"EPSS is never shown as a rating, tag, column or hover score\" is asserted on the Home page body and on the Software issue rows only (one raw value, no title attribute)."
+     ],
+     "reviewed": "2026-12-22",
+     "closedGapId": "G10"
     },
     {
      "ac": 4,
@@ -434,7 +461,8 @@
      "gaps": [],
      "weakSpots": [
       "\"Stays active\" is shown by row and ledger counts; no findings read after a failure checks that `kev` still joins."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 5,
@@ -460,7 +488,8 @@
      "gaps": [],
      "weakSpots": [
       "\"No request\" is 3 s of silence at a 1 s interval against the stub."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     }
    ],
    "tableErrors": [
@@ -493,17 +522,22 @@
      "gaps": [],
      "weakSpots": [
       "The approval is the standing approval of the unattended loop."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 2,
      "summary": "CVE List v5 baseline and daily deltas as versioned snapshots; OSV in a configured mode; both join on any alias",
      "priority": "P1",
-     "coverage": "PARTIAL",
+     "coverage": "FULL",
      "tests": [
       {
        "ref": "control-plane/tests/enrichment_records.rs:111 a_cve_baseline_then_daily_deltas_are_stored_attributed_and_ledgered",
        "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/src/enrichment/cve/tests.rs:73 the_release_urls_follow_the_cve_list_tags",
+       "ciJob": "fast"
       },
       {
        "ref": "control-plane/tests/enrichment_catch_up.rs:23 two_deltas_catch_up_in_order_and_a_bad_delta_writes_nothing",
@@ -522,15 +556,19 @@
        "ciJob": "cluster"
       }
      ],
-     "gapId": "G6",
-     "ledger": "DW-178",
-     "gaps": [
-      "\"an initial full snapshot\": `cve.rs::baseline_url` asks for `cve_<day>_0000Z/<day>_all_CVEs_at_midnight.zip.zip`. On some days the release holds the file of the day before, both tries answer 404 and the first load fails (DW-178, high). The stub and `cve/tests.rs:73` hold the same URL rule, so CI cannot see the defect."
-     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
      "weakSpots": [
-      "The default mode is now `ids` (Story 4.12). `fleet` is tested only when set.",
-      "The full mirror is a two-record stub archive."
-     ]
+      "No CI test reads the real CVE List. The stub's path rule (blackbox/records_stub.rs:263) and the unit test hold the same naming as the code. The real release layout rests on one manual check (DW-178 resolution: `cve_2026-12-18_0000Z` 404, `_0100Z` 200) and on the URL strings in the unit test.",
+      "A first load can make up to 48 requests (each hourly release of today, then of yesterday). If no release of those two days holds its own baseline, the load fails and the source is stale.",
+      "\"across every ecosystem those SBOMs contain, including OS distro packages\": the served test asks for npm, Alpine and a generic purl. The deb and rpm mapping is unit level only (enrichment/osv/tests.rs).",
+      "The 6 h default for the CVE List and OSV is the shared ARMOURY_ENRICHMENT_UPDATE_INTERVAL, asserted in a chart test named for KEV and EPSS (mise-tasks/check/chart-sbom.test.mjs:86). The OSV mode value is at chart-sbom.test.mjs:94.",
+      "The full mirror is tested with a zip of 2 records, not at about 2.7 GB.",
+      "I did not run the tests. The DW-178 resolution reports check:test-db 291 of 295 with four known load failures, and says that the CI run of the next push confirms the fix."
+     ],
+     "reviewed": "2026-12-22",
+     "closedGapId": "G6"
     },
     {
      "ac": 3,
@@ -556,20 +594,29 @@
      "gaps": [],
      "weakSpots": [
       "The labels show only where the block exists (Home's issue overview)."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 4,
      "summary": "Software detail and the Issues detail: the block lists each source with its time; the strip has an entry for each enrichment source",
      "priority": "P1",
-     "coverage": "PARTIAL",
+     "coverage": "FULL",
      "tests": [
+      {
+       "ref": "web/src/routes/(app)/needs-attention.test.ts:213 a KEV-listed issue: the pill with a grey KEV tag, and the technical details with every source (Story 4.3)",
+       "ciJob": "fast"
+      },
       {
        "ref": "web/src/lib/design/TechnicalDetails.test.ts:34 every datum carries its source and retrieval day; the raw EPSS value names its CVE alias",
        "ciJob": "fast"
       },
       {
        "ref": "web/src/lib/posture/posture.test.ts:203 the strip draws each enrichment source in plain words with its term small (Stories 4.3, 4.4)",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "web/src/routes/(app)/stale-feeds.test.ts:51 the strip turns amber with the age in words",
        "ciJob": "fast"
       },
       {
@@ -581,15 +628,17 @@
        "ciJob": "cluster"
       }
      ],
-     "gapId": "G11",
-     "ledger": "DW-193, DW-192",
-     "gaps": [
-      "\"Given Software detail and the Issues detail ... its technical-details block\": the block is on neither surface (Home's issue overview only).",
-      "\"check time\": the block has no check-time line."
-     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
      "weakSpots": [
-      "The three strip labels were decided unattended; no UX confirmation is recorded."
-     ]
+      "\"lists every source used with retrieval time\": the rows \"Found by: Vulnerability data · Grype DB\" and \"KEV: not listed\" have no retrieval time. The Grype DB time shows only on a CVSS row, so an issue whose Grype record has no CVSS shows the Grype DB in the block without a time.",
+      "The strip shows a relative age (\"1 h ago\", \"3 days ago\"); the AC example is a date (\"Exploited list KEV 6 Nov\"). No test asserts the date form.",
+      "The labels for EPSS, CNA and OSV (\"Exploit prediction\", \"CVE records\", \"Open source advisories\") are in the tests, but the AC says \"copy to confirm with UX\" and I found no record of that confirmation.",
+      "Component tests on fixtures only; no Playwright spec shows the block or the enrichment strip entries from served data."
+     ],
+     "reviewed": "2026-12-22",
+     "closedGapId": "G11"
     },
     {
      "ac": 5,
@@ -598,7 +647,7 @@
      "coverage": "FULL",
      "tests": [
       {
-       "ref": "control-plane/tests/enrichment_records.rs:219 a_corrected_record_supersedes_and_keeps_its_history",
+       "ref": "control-plane/tests/enrichment_records.rs:226 a_corrected_record_supersedes_and_keeps_its_history",
        "ciJob": "cluster"
       },
       {
@@ -609,7 +658,8 @@
      "gapId": null,
      "ledger": null,
      "gaps": [],
-     "weakSpots": []
+     "weakSpots": [],
+     "reviewed": "2026-12-21"
     }
    ],
    "tableErrors": [
@@ -642,7 +692,8 @@
      "gaps": [],
      "weakSpots": [
       "Items 2, 4, 6 and 7 changed after the approval (Build review, Code Review)."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 2,
@@ -652,35 +703,41 @@
      "tests": [
       {
        "ref": "control-plane/tests/bundle_create.rs:57 a_fleet_bundle_holds_every_feed_with_its_manifest",
-       "ciJob": "fast"
+       "ciJob": "cluster"
       },
       {
        "ref": "control-plane/tests/bundle_create.rs:338 a_current_base_carries_no_cve_list_file",
-       "ciJob": "fast"
+       "ciJob": "cluster"
       },
       {
        "ref": "control-plane/tests/bundle_create_plans.rs:74 a_scope_without_a_base_gets_a_baseline",
-       "ciJob": "fast"
+       "ciJob": "cluster"
       },
       {
-       "ref": "control-plane/tests/bundle_create_plans.rs:137 a_full_mode_scope_carries_the_mirror_and_the_deltas",
-       "ciJob": "fast"
+       "ref": "control-plane/tests/bundle_create_plans.rs:137 a_baseline_in_a_later_release_of_its_day_is_found",
+       "ciJob": "cluster"
       },
       {
-       "ref": "control-plane/tests/bundle_create_refusals.rs:38 a_failed_source_leaves_no_bundle",
-       "ciJob": "fast"
+       "ref": "control-plane/tests/bundle_create_plans.rs:164 a_full_mode_scope_carries_the_mirror_and_the_deltas",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/bundle_create.rs:261 without_a_scope_the_bundle_is_complete",
+       "ciJob": "cluster"
       }
      ],
      "gapId": "G7",
      "ledger": "DW-178, DW-194",
      "gaps": [
-      "\"a full snapshot only when the target instance has no base\" with the real source: on 2026-12-18 `bundle create` failed whole on HTTP 404 for the CVE List baseline (DW-178, high). The tests use a stub.",
-      "\"a routine fleet-scoped bundle stays in the low hundreds of MB\": no test and no record asserts a size. The evidence is a manual run (225.6 MB, spec Change Log)."
+      "\"so a routine fleet-scoped bundle stays in the low hundreds of MB rather than ~3.5 GB\": no test asserts a size and no row of perf/reeval/record.md records one. The only evidence is a manual run (225.6 MB, architecture.md:348, \"measured 2026-12-12\"). DW-194 item 3 is still open (owner perf/reeval, Story 4.15). A manual run is not a test."
      ],
      "weakSpots": [
-      "`create` ignores proxy settings (DW-156).",
-      "CI runs the cargo-built binary; the image ran `bundle create` only in `perf:reeval` (DW-158)."
-     ]
+      "\"a full snapshot only when the target instance has no base\": the product also carries a baseline when the base is more than 30 days old (bundle_create_plans.rs:57 asserts it; architecture.md:345 records the rule). The AC words were not corrected.",
+      "Every source is a stub with small documents. `bundle create` against the real sources ran only in the perf:reeval smoke runs, and the DW-178 fix was checked against the real releases by hand.",
+      "No CI test runs `bundle create` in the built image (DW-158).",
+      "The manifest's retrieved_at is asserted only as a time within the run (blackbox/bundle/archive.rs:139 assert_layout)."
+     ],
+     "reviewed": "2026-12-22"
     },
     {
      "ac": 3,
@@ -710,7 +767,8 @@
      "gaps": [],
      "weakSpots": [
       "\"No internal hostnames\" holds for registry hosts and connection names. In `fleet` mode a private Go module path is a coordinate and is listed unless `osv.exclude` names it (review decision; Story 4.12 changes the default to `ids`)."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 4,
@@ -745,7 +803,8 @@
      "weakSpots": [
       "No CI test runs a bundle command with the cosign of the built image (DW-158).",
       "A KMS key cannot sign (DW-155)."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 5,
@@ -780,7 +839,8 @@
      "weakSpots": [
       "Entry data bytes are sampled (first, middle, last); the other bytes hold by SHA-256 and the signature.",
       "No test refuses `verify` with two bundles (DW-166)."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     }
    ],
    "tableErrors": [
@@ -812,7 +872,8 @@
      "gaps": [],
      "weakSpots": [
       "The Restore decision has an open defect when the database clock goes back (DW-167)."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 2,
@@ -838,20 +899,29 @@
      "gaps": [],
      "weakSpots": [
       "The loop is observed at 3 s only; the 24 h period holds by the parsed value."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 3,
-     "summary": "The operator key from the Secret, or a generated key in a named Secret; each public key in the ledger; the private key never leaks",
+     "summary": "The operator key, or a chart-generated P-256 key kept in a named Secret; each public key in the ledger; the private key never in the database, API or logs",
      "priority": "P0",
-     "coverage": "PARTIAL",
+     "coverage": "FULL",
      "tests": [
+      {
+       "ref": "mise-tasks/check/chart-signing.test.mjs:34 the chart generates and keeps a P-256 key unless an existing Secret is set",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/ledger_checkpoint_key.rs:52 each_public_key_in_use_is_appended_once",
+       "ciJob": "cluster"
+      },
       {
        "ref": "control-plane/tests/ledger_checkpoint_key.rs:101 an_operator_cosign_key_signs_the_checkpoints",
        "ciJob": "cluster"
       },
       {
-       "ref": "control-plane/tests/ledger_checkpoint_key.rs:52 each_public_key_in_use_is_appended_once",
+       "ref": "control-plane/tests/ledger_checkpoint_key.rs:138 a_missing_or_unreadable_key_refuses_the_start",
        "ciJob": "cluster"
       },
       {
@@ -859,23 +929,21 @@
        "ciJob": "cluster"
       },
       {
-       "ref": "mise-tasks/check/chart-signing.test.mjs:34 the chart generates and keeps a P-256 key unless an existing Secret is set",
-       "ciJob": "fast"
-      },
-      {
        "ref": "web/e2e/airgap.spec.ts:159 the redeploy keeps the signing key, so the ledger and its checkpoints verify",
        "ciJob": "e2e"
       }
      ],
-     "gapId": "G2",
-     "ledger": "DW-170",
-     "gaps": [
-      "\"or generates a key on first start and stores it in a named Secret\": the control plane generates no key. The chart does, at the first install (`genPrivateKey`, `lookup`). Without a key the binary refuses the start, and the chart test asserts that the control plane has no right on Secrets. The Secret exists, so the outcome holds; the actor differs, and a GitOps render without `lookup` makes a new key (DW-170)."
-     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
      "weakSpots": [
-      "The other three clauses are met as worded (operator key, public keys in the ledger, no private key in the database, the API or the logs).",
-      "Old checkpoints stay verifiable only when the old key is in `previousPublicKeys`."
-     ]
+      "\"keeps it\": the fast test only matches the `lookup` text in the template and the `keep` annotation. A real upgrade is proven only by airgap.spec.ts:159, which runs in ci:e2e only.",
+      "\"in its own namespace\": no assertion. The Secret template sets no namespace, so it lands in the release namespace.",
+      "A GitOps render without `lookup` makes a new key on each render. The README warns, and chart-signing.test.mjs:105 asserts the warning, but nothing prevents it.",
+      "\"API responses\": the secrecy test searches four GET answers (verification, health, instance, posture), not every endpoint. Its search of the database, the object store, cosign argv and the log is strong."
+     ],
+     "reviewed": "2026-12-22",
+     "closedGapId": "G2"
     },
     {
      "ac": 4,
@@ -910,7 +978,8 @@
      "weakSpots": [
       "\"Never overwritten\" rests on the store's 412. The S3 stub gives that answer; the bundled SeaweedFS was checked by hand only (DW-171).",
       "The retry is seen at a 2 s interval, where the backoff equals the interval (DW-171)."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 5,
@@ -945,7 +1014,8 @@
      "weakSpots": [
       "A person with the database superuser and the right to delete objects removes the tail and its outside objects, and the report is `intact` (DW-168). The AC does not state this case; the README does.",
       "No test sets the database clock back (DW-167)."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 6,
@@ -971,7 +1041,8 @@
      "gaps": [],
      "weakSpots": [
       "The README test matches words in a paragraph; a weaker sentence can pass."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     }
    ],
    "tableErrors": [
@@ -1009,7 +1080,8 @@
      "gaps": [],
      "weakSpots": [
       "\"To any endpoint\": only the requests on the OSV paths of the stub are read, not the requests to the other feed sources. Headers are not recorded."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 2,
@@ -1039,7 +1111,8 @@
      "gaps": [],
      "weakSpots": [
       "A mistyped type (`pkg:go/`) matches no package, and the package is sent; only the `unused_prefixes` count shows it."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 3,
@@ -1052,7 +1125,7 @@
        "ciJob": "cluster"
       },
       {
-       "ref": "control-plane/tests/bundle_create_plans.rs:199 an_ids_scope_carries_the_records_of_its_ids",
+       "ref": "control-plane/tests/bundle_create_plans.rs:226 an_ids_scope_carries_the_records_of_its_ids",
        "ciJob": "fast"
       },
       {
@@ -1065,7 +1138,8 @@
      "gaps": [],
      "weakSpots": [
       "`bundle create` applies no exclusion of its own: a `fleet` scope from an older instance is sent as it is."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 4,
@@ -1078,7 +1152,7 @@
        "ciJob": "fast"
       },
       {
-       "ref": "mise-tasks/check/chart-sbom.test.mjs:82 the OSV mode is a Helm value",
+       "ref": "mise-tasks/check/chart-sbom.test.mjs:94 the OSV mode is a Helm value",
        "ciJob": "fast"
       },
       {
@@ -1095,7 +1169,8 @@
      "gaps": [],
      "weakSpots": [
       "No test starts from an instance with `fleet` state, and no test holds the README upgrade note. The dev deployment answers `osv_mode: ids` (this trace)."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 5,
@@ -1119,7 +1194,8 @@
      "gapId": null,
      "ledger": null,
      "gaps": [],
-     "weakSpots": []
+     "weakSpots": [],
+     "reviewed": "2026-12-21"
     }
    ],
    "tableErrors": [
@@ -1168,7 +1244,8 @@
       "The checksum case changes the KEV file only; a signed document that fails its schema is tested for `end_of_life` only.",
       "No trusted-key import runs in an e2e tier (DW-158). An upload cut during the stream has a unit test only (DW-176).",
       "The Grype folder rename follows the commit; no test covers a crash between them."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 2,
@@ -1194,7 +1271,8 @@
      "gaps": [],
      "weakSpots": [
       "Only the KEV flag of one issue is read after the import. \"Exactly as for online updates\" holds by shared code."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 3,
@@ -1220,7 +1298,8 @@
      "gaps": [],
      "weakSpots": [
       "Each served 409 is decided by the Grype DB. A newer DB with an older KEV, EPSS or CVE List is refused in unit tests only."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 4,
@@ -1250,7 +1329,8 @@
      "gaps": [],
      "weakSpots": [
       "The strip is a rendered fixture. No browser test opens Home air-gapped."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     }
    ],
    "tableErrors": [
@@ -1300,7 +1380,8 @@
       "The connected 48 h rule and each `ARMOURY_STALE_AFTER_*` value are unit-level. The served binary is aged only air-gapped.",
       "The amber strip and the Home caveat are rendered fixtures; no browser test shows a stale feed.",
       "The copy was decided unattended; no UX confirmation is recorded."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 2,
@@ -1330,7 +1411,8 @@
      "gaps": [],
      "weakSpots": [
       "The served connected test asserts the gap kinds, not the feed that each gap names."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 3,
@@ -1360,7 +1442,8 @@
      "gaps": [],
      "weakSpots": [
       "No test clicks the Sources link; the `href` is asserted. The last success and the last failure are in process memory."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     }
    ],
    "tableErrors": [
@@ -1378,32 +1461,44 @@
      "coverage": "PARTIAL",
      "tests": [
       {
-       "ref": "perf/reeval/record.md:64 row 2026-12-19T06:22Z online (3,030): miss; diff 27m 48s; subset 2,828 of 3,030; projected 4.3 h; full re-check projected 4.8 h; choice delta",
+       "ref": "perf/reeval/record.md:65 row 2026-12-19T06:22Z online, 3,030 images: miss (delta, delta re-match, delta posture); diff 27m 48s; subset 2,828 of 3,030; re-match not done, projected 3.8 h; total projected 4.3 h; full re-check not done (638 of 3,030, projected 4.8 h); choice delta",
        "ciJob": "perf-record"
       },
       {
-       "ref": "perf/reeval/record.md:66 row 2026-12-20T00:23Z online (3,030): miss; diff 24m 39s; projected 18.6 h",
+       "ref": "perf/reeval/record.md:67 row 2026-12-20T00:23Z online, 3,030 images: miss; diff 24m 39s; total projected 18.6 h; full re-check projected 3.8 h; choice delta",
        "ciJob": "perf-record"
       },
       {
-       "ref": "_bmad-output/planning-artifacts/architecture.md:361 \"Delta or full (Story 4.8, ARCH6, measured 2026-12-19)\"",
-       "ciJob": "document"
+       "ref": "perf/reeval/record.md:68 row 2026-12-21T23:05Z online, 3,030 images: fail at driver (no measurement)",
+       "ciJob": "perf-record"
       },
       {
        "ref": "mise-tasks/perf/reeval.test.mjs:64 reeval measure times the stages, the full re-check, each re-join, the gates and the row",
        "ciJob": "fast"
+      },
+      {
+       "ref": "mise-tasks/perf/reeval.test.mjs:267 perf:reeval records pass, miss, smoke and fail rows, adds none on interrupt and always deletes its namespace",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "_bmad-output/planning-artifacts/architecture.md:361 Delta or full (Story 4.8, ARCH6, measured 2026-12-19): the delta stays",
+       "ciJob": "document"
       }
      ],
      "gapId": "G4",
      "ledger": "DW-181",
      "gaps": [
-      "\"fleet-wide re-evaluation completes within one hour\": NOT MET. Both full online runs miss (projected 4.3 h and 18.6 h). DW-181 is open (high, blocking).",
-      "\"re-match time measured separately\" and \"a full re-check is measured\": the runs did not end, so both are projections from a sample."
+      "\"fleet-wide re-evaluation completes within one hour\": NOT MET. Both full online rows are a miss (projected 4.3 h and 18.6 h). The only row since the first trace (record.md:68) is `fail at driver`. DW-181 is open, severity high.",
+      "\"subset size and re-match time each measured separately\": the diff and the subset are measured. The re-match never ended at 3,030 images, so the record holds `-` and a projection from a sample.",
+      "\"a full re-check of every stored SBOM is measured on the same fixtures\": it did not end in its 60-minute window (638 of 3,030, then 795 of 3,026). The result is a projection (4.8 h, 3.8 h), and it ran on DB C, not on B."
      ],
      "weakSpots": [
-      "Met: the diff time, the subset size, both results recorded, the choice `delta` in `architecture.md`.",
-      "The two `fast` tests prove the arithmetic of the task, not NFR5."
-     ]
+      "reeval.test.mjs tests the arithmetic of the measure and the row, not the product. The one-hour evidence is only the committed record of `mise run perf:reeval`, which never runs in check or CI.",
+      "Both full rows used a 7-day delta that selects 93 % of the fleet. No 1-day delta is measured at the scale anchor: the 28 % figure is from the dev instance (404 artifacts) and is a manual run.",
+      "The DW-181 lines of 2026-12-22 (Grype timing on isolated Pods, real SBOMs) are manual runs and arithmetic, not tests and not rows of the record.",
+      "The delta and the full re-check use different target DBs, so their findings cannot be compared (DW-144)."
+     ],
+     "reviewed": "2026-12-22"
     },
     {
      "ac": 2,
@@ -1430,7 +1525,8 @@
      "weakSpots": [
       "Each time is a first load. The join is at read time, so its cost is in each read: findings p95 7.2 s in the same row (DW-109).",
       "The feeds opened while the delta re-evaluation was not finished."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 3,
@@ -1439,11 +1535,11 @@
      "coverage": "PARTIAL",
      "tests": [
       {
-       "ref": "perf/reeval/record.md:65 row 2026-12-19T06:54Z bundle (3,030): miss; import 4m 43s; diff 23m 31s; projected 20.5 h",
+       "ref": "perf/reeval/record.md:66 row 2026-12-19T06:54Z bundle, 3,030 images: miss (bundle, bundle re-match, bundle posture); import 4m 43s; diff 23m 31s; subset 2,828 of 3,030; 368 rescanned in 2.6 h; projected 20.5 h",
        "ciJob": "perf-record"
       },
       {
-       "ref": "perf/reeval/record.md:61 row 2026-12-18T19:46Z bundle (50 images): smoke, 30m 42s",
+       "ref": "perf/reeval/record.md:62 row 2026-12-18T19:46Z bundle, 50 images: smoke, 30m 42s from upload start to done",
        "ciJob": "perf-record"
       },
       {
@@ -1454,11 +1550,13 @@
      "gapId": "G5",
      "ledger": "DW-181",
      "gaps": [
-      "\"it meets the same bound\": NOT MET. 368 of 2,828 rescans in 2.6 h, projected 20.5 h (DW-181). Only the 50-image smoke row is below one hour."
+      "\"it meets the same bound\": NOT MET. The only bundle row at 3,030 images is a miss, projected 20.5 h. Only the 50-image smoke row is under one hour. No bundle run exists after 2026-12-19."
      ],
      "weakSpots": [
-      "One full bundle run only."
-     ]
+      "One full bundle run only. Its Grype runs took about 48 s each on that node, and DW-181 has no confirmed cause for that, so the 20.5 h figure may hold node noise.",
+      "The record has no size for bundle B (DW-194 item 3)."
+     ],
+     "reviewed": "2026-12-22"
     },
     {
      "ac": 4,
@@ -1485,7 +1583,8 @@
      "weakSpots": [
       "\"Blocking\" is a record only: Stories 4.9, 4.10 and 4.13 closed after it with no fix chosen. This trace gate is the first place that enforces it.",
       "The R11 line is arithmetic on the mean Grype run, not a prototype."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 5,
@@ -1498,7 +1597,7 @@
        "ciJob": "fast"
       },
       {
-       "ref": "mise-tasks/check/check.test.mjs:43 check, check:fast and ci:cluster run their steps in order and stop at the first failure",
+       "ref": "mise-tasks/check/check.test.mjs:47 check, check:fast and ci:cluster run their steps in order and stop at the first failure",
        "ciJob": "fast"
       }
      ],
@@ -1507,7 +1606,8 @@
      "gaps": [],
      "weakSpots": [
       "That `ci:e2e` and `mise run e2e` do not call the task rests on a search."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     }
    ],
    "tableErrors": [
@@ -1537,7 +1637,8 @@
      "gapId": null,
      "ledger": null,
      "gaps": [],
-     "weakSpots": []
+     "weakSpots": [],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 2,
@@ -1563,7 +1664,8 @@
      "gaps": [],
      "weakSpots": [
       "The source is a stub; the real endoflife.date fetch is a manual dev check and the `perf:reeval` run."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 3,
@@ -1589,7 +1691,8 @@
      "gaps": [],
      "weakSpots": [
       "The join is at read time; nothing is stored for each package."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 4,
@@ -1619,7 +1722,8 @@
      "gaps": [],
      "weakSpots": [
       "No CI run imports a bundle with the `end_of_life` component into the built image (DW-158)."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 5,
@@ -1641,7 +1745,8 @@
      "gaps": [],
      "weakSpots": [
       "No Playwright test renders the line or the rows. The O14 copy was decided unattended."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 6,
@@ -1659,7 +1764,8 @@
      "gaps": [],
      "weakSpots": [
       "The AC names `GET /api/v1/artifacts/{id}`; the package rows are on `/api/v1/artifacts/{id}/packages` (spec decision D7; DW-192). The dev deployment answers this way (this trace)."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 7,
@@ -1689,7 +1795,8 @@
      "gaps": [],
      "weakSpots": [
       "The connected 48 h caveat on the detail has no served test. O15 (not on the Home strip) was decided unattended."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 8,
@@ -1711,7 +1818,8 @@
      "gaps": [],
      "weakSpots": [
       "The 4 s is a first load seen on one artifact detail, and its row is a `miss` row for the Story 4.8 gates."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     }
    ],
    "tableErrors": [
@@ -1742,7 +1850,8 @@
      "gaps": [],
      "weakSpots": [
       "The O8 text (\"a closed local port\") no longer describes the product, which has a proxy guard (DW-185)."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 2,
@@ -1776,14 +1885,19 @@
      "gaps": [],
      "weakSpots": [
       "`policy.spec.ts` answers the policy API with a stub; the database tests hold the real API."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 3,
-     "summary": "cosign through `tools` at discovery or a policy change, credentials in per-invocation env (never argv), the result recorded and in the ledger; no SBOM rescan",
+     "summary": "cosign through `tools`, credentials in a Docker config of the 0700 run folder of the call, result in the ledger, re-check on a policy change",
      "priority": "P0",
-     "coverage": "PARTIAL",
+     "coverage": "FULL",
      "tests": [
+      {
+       "ref": "control-plane/tests/signature_cosign_calls.rs:76 the_registry_password_reaches_cosign_only_in_its_docker_config",
+       "ciJob": "cluster"
+      },
       {
        "ref": "control-plane/tests/signature_checks.rs:38 discovery_checks_with_cosign_and_ledgers_the_result",
        "ciJob": "cluster"
@@ -1793,23 +1907,27 @@
        "ciJob": "cluster"
       },
       {
-       "ref": "control-plane/tests/signature_cosign_calls.rs:76 the_registry_password_reaches_cosign_only_in_its_docker_config",
-       "ciJob": "cluster"
-      },
-      {
        "ref": "control-plane/src/inventory/signatures/cosign.rs:121 tests::a_call_has_credentials_only_in_its_docker_config",
        "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/signature_helm.rs:26 a_withdrawn_helm_list_trusts_nobody",
+       "ciJob": "cluster"
       }
      ],
-     "gapId": "G3",
-     "ledger": "DW-192",
-     "gaps": [
-      "\"credentials in per-invocation env\": not met as worded. The credential is in a 0600 `config.json` in a per-call 0700 folder, and the environment only names the folder (`DOCKER_CONFIG`). The tests assert that the environment holds no credential. `architecture.md:211` decides this, because cosign 3.1.6 reads no credential variable; `epics.md:1590` still has the old words (DW-192)."
-     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
      "weakSpots": [
-      "\"Never argv\", the per-call folder and its removal are tested.",
-      "A failure reason can carry a pre-signed URL (DW-189, unverified). No signed OCI artifact other than an image is verified."
-     ]
+      "The served tests run the cosign that mise pins (directly or through the watched wrapper), not the cosign of the built image; DW-158 is still open for that.",
+      "\"or other OCI artifact\": the only non-image artifact is an unsigned Helm chart that reads not_signed (signature_checks.rs:103-112). No test verifies a signed non-image artifact.",
+      "A provider token (`registrytoken` in the Docker config) has only the unit test in cosign.rs. Every served test uses Basic credentials, also against the Bearer stub.",
+      "\"the call's own\" folder: the test asserts a folder below the server's temp folder with mode drwx------, but never that two calls get different folders.",
+      "\"removed after the call\" is asserted only after a successful verify (a 30 s poll). In the tests I read, removal after a failed or timed-out call rests on RunFolder's Drop. The sweep at start is tested only with a planted folder (signature_helm.rs:51).",
+      "epics.md:111 (ARCH7) still says \"credentials go via per-invocation env, never argv\", and the AC cites ARCH7. The Correct Course kept ARCH7 on purpose, but the credential is now in a file that the environment only names."
+     ],
+     "reviewed": "2026-12-22",
+     "closedGapId": "G3"
     },
     {
      "ac": 4,
@@ -1818,7 +1936,7 @@
      "coverage": "FULL",
      "tests": [
       {
-       "ref": "control-plane/tests/signature_cosign_calls.rs:164 cosign_reaches_only_the_registry",
+       "ref": "control-plane/tests/signature_cosign_calls.rs:167 cosign_reaches_only_the_registry",
        "ciJob": "cluster"
       },
       {
@@ -1840,7 +1958,8 @@
      "weakSpots": [
       "The air-gap e2e test is an egress probe of three Sigstore hosts; no signature check runs in that deployment. The database test with the recording proxy is the proof that a check makes no call.",
       "The guard tunnels each host that is not a Sigstore host, which differs from the approved O8 text (DW-185)."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 5,
@@ -1849,7 +1968,7 @@
      "coverage": "FULL",
      "tests": [
       {
-       "ref": "web/src/routes/(app)/software/software-signature.test.ts:54 %s reads its plain words",
+       "ref": "web/src/routes/(app)/software/software-signature.test.ts:62 %s reads its plain words",
        "ciJob": "fast"
       },
       {
@@ -1871,7 +1990,8 @@
      "weakSpots": [
       "The words are a rendered fixture; no e2e test renders the Signed row from a real result.",
       "A failed read of one bundle among several reads `untrusted`, not `failed` (DW-190). No open case reads `verified` wrongly."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 6,
@@ -1901,7 +2021,8 @@
      "gaps": [],
      "weakSpots": [
       "\"Tampered\" is the real signature of another digest; no test changes signature bytes (cosign's own check holds that case)."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 7,
@@ -1923,7 +2044,8 @@
      "gaps": [],
      "weakSpots": [
       "The dev deployment answers `signature: {state: no_policy}` for an image (this trace)."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     }
    ],
    "tableErrors": [
@@ -1955,16 +2077,21 @@
      "gaps": [],
      "weakSpots": [
       "The amendment limits v1 to four ecosystems, which narrows AC 2 (DW-191)."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 2,
-     "summary": "`fleet` or `full` mode (connected, or by bundle): an OSV record that holds a package version and that Grype did not match becomes a finding with the source OSV; `ids` mode makes none",
+     "summary": "An OSV finding for npm, PyPI, Go and crates.io that Grype misses, with its source; none in `ids` mode; what is and is not counted as `not_evaluated`",
      "priority": "P1",
-     "coverage": "PARTIAL",
+     "coverage": "FULL",
      "tests": [
       {
        "ref": "control-plane/tests/osv_findings.rs:43 fleet_mode_makes_a_finding_for_a_record_grype_misses",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/tests/bundle_import_osv.rs:25 an_imported_osv_snapshot_makes_findings_only_in_the_instances_own_mode",
        "ciJob": "cluster"
       },
       {
@@ -1972,32 +2099,33 @@
        "ciJob": "cluster"
       },
       {
-       "ref": "control-plane/tests/osv_findings.rs:91 ids_mode_makes_no_osv_finding_and_the_feeds_say_so",
+       "ref": "control-plane/tests/osv_passes.rs:57 a_new_osv_snapshot_is_evaluated_and_recorded",
        "ciJob": "cluster"
       },
       {
-       "ref": "control-plane/src/scan/osv/tests.rs:82 records_that_alias_each_other_give_one_finding_with_the_cve_key",
+       "ref": "control-plane/src/scan/osv/tests.rs:187 each_other_language_package_is_counted_and_no_distribution_package_is",
        "ciJob": "fast"
       },
       {
-       "ref": "web/src/routes/(app)/software/IssueRows.test.ts:12 an OSV-found issue has its Found by line in text-3; a Grype-only one has none",
-       "ciJob": "fast"
-      },
-      {
-       "ref": "web/src/routes/(app)/settings/sources/sources.test.ts:231 Story 4.13: the OSV feed says in plain words what its mode adds",
-       "ciJob": "fast"
+       "ref": "control-plane/tests/osv_findings.rs:91 ids_mode_makes_no_osv_finding_and_the_feeds_say_so",
+       "ciJob": "cluster"
       }
      ],
-     "gapId": "G8",
-     "ledger": "DW-191, DW-194",
-     "gaps": [
-      "\"an OSV record whose affected ranges hold the version of a package in a stored SBOM\": met only for npm, PyPI, Go and crates.io with `SEMVER` or `ECOSYSTEM` ranges. Maven, NuGet, RubyGems, Packagist, distributions, `GIT` ranges and `versions` lists make no finding, and tests assert that (DW-191).",
-      "\"(connected, or by bundle)\": no test makes an OSV finding or a pass from an imported bundle. The path holds by construction only (DW-194)."
-     ],
+     "gapId": null,
+     "ledger": null,
+     "gaps": [],
      "weakSpots": [
-      "No Playwright spec has an OSV-found issue. On Home the source shows only in the technical-details block.",
-      "A record without a CVSS vector (for example `MAL-`) is `unrated` and never counts toward Needs attention."
-     ]
+      "\"`fleet` or `full` mode (connected, or by bundle)\": three of the four combinations have a served test (fleet connected, full connected, fleet by bundle). No test imports a `full`-mirror bundle and reads an OSV finding; it holds only because `scan/osv/mod.rs` treats `Fleet | Full` alike and the follower reads the snapshot table.",
+      "\"the Home issue overview ... show it with that source\": the only OSV-source assertion is the component test `web/src/lib/design/TechnicalDetails.test.ts:159`. The Home render test (`web/src/routes/(app)/needs-attention.test.ts`, about line 176) proves the block is in the overview, but only with a Grype-only fixture. No Playwright spec in `web/e2e` mentions OSV or \"Found by\".",
+      "\"a pass counts as `not_evaluated` the pairs of a Maven, NuGet, RubyGems or Packagist package, a `GIT` range or a version that does not parse\": at pass level (served binary, SQL prefilter `enrichment.osv_package_keys`, ledger payload and `scan.osv_runs`) only Maven is counted and only deb is shown as not counted (`osv_passes.rs`, about lines 114-125). NuGet, RubyGems, Packagist, the `GIT` range, the unparsed version, rpm and apk are asserted only on `merge::findings` in `scan/osv/tests.rs` (about 153 and 187), which skips the prefilter.",
+      "`Ecosystem::same_name` (`enrichment/osv/ecosystem.rs:30`) compares exactly for every ecosystem but PyPI. A NuGet pair whose purl and record differ in case passes the lower-cased prefilter and is then neither evaluated nor counted. The unit case uses the same case on both sides, so no test sees this.",
+      "`ecosystem::package` returns None for every purl type outside the eight it knows (hex, pub, swift and so on), so those pairs are not evaluated and not counted. The AC, the chart README and `architecture.md` name only deb, rpm and apk as uncounted, so `not_evaluated` is not a full tally of what a pass skipped. No test or document says so.",
+      "Range type by ecosystem in served tests: npm, Go and crates.io with `SEMVER`, PyPI with `ECOSYSTEM`. `ECOSYSTEM` for Go is a unit test (`enrichment/osv/ranges/tests.rs:67`); `ECOSYSTEM` for npm and crates.io has no direct test.",
+      "\"the chart README says so and names the four ecosystems\": `charts/armoury/README.md:395-405` says it and matches the code. It is a document clause; no test guards the text.",
+      "Stale comment at `osv_findings.rs:73`: \"Issues and Software (the artifact's issues) show it\". The assertion beside it reads `GET /api/v1/findings?artifact_id=`, which is the findings API, not the Issues surface."
+     ],
+     "reviewed": "2026-12-22",
+     "closedGapId": "G8"
     },
     {
      "ac": 3,
@@ -2023,7 +2151,8 @@
      "gaps": [],
      "weakSpots": [
       "The withdrawal is tested in `full` mode only. Grype is a fake and OSV is a stub."
-     ]
+     ],
+     "reviewed": "2026-12-21"
     },
     {
      "ac": 4,
@@ -2040,6 +2169,10 @@
        "ciJob": "cluster"
       },
       {
+       "ref": "control-plane/tests/bundle_import_osv.rs:25 an_imported_osv_snapshot_makes_findings_only_in_the_instances_own_mode",
+       "ciJob": "cluster"
+      },
+      {
        "ref": "control-plane/tests/osv_modes.rs:56 a_mode_that_returns_on_the_same_snapshot_gets_a_pass",
        "ciJob": "cluster"
       }
@@ -2047,12 +2180,13 @@
      "gapId": "G9",
      "ledger": "DW-181, DW-194",
      "gaps": [
-      "\"within the same one-hour bound as a feed delta\": the only evidence is the assertion at `osv_passes.rs:114` on one artifact under a 120 s poll, so the bound cannot fail. `perf:reeval` never sets `fleet` or `full` mode and never reads `scan.osv_fleet_evaluated`; no scale-anchor measure exists (DW-194). The feed-delta bound itself is a measured miss (DW-181)."
+      "\"within the same one-hour bound as a feed delta\": the only assertion is `finished - activated < 1 h` in osv_passes.rs:57, on one artifact under a 120 s poll, so it cannot fail. `perf:reeval` sets no OSV mode (no `OSV_MODE` in `perf/reeval` or `mise-tasks/perf`) and does not read `scan.osv_fleet_evaluated`. The OSV times in the record (0m 31s, 0m 32s) are the read-time re-join in `ids` mode, not this pass. DW-194 item 2 is open. The feed-delta bound itself is a measured miss (DW-181)."
      ],
      "weakSpots": [
-      "The ledger clause is established (`scan.osv_fleet_evaluated`, `scan.osv_evaluated`).",
-      "The AC cites NFR4; the one-hour bound is NFR5 (DW-192)."
-     ]
+      "Each pass reads every in-scope artifact one by one (`ponytail` in architecture.md:229), so the time grows with the fleet and is not measured at 3,030 images.",
+      "The assertion message at osv_passes.rs:57 still says \"(NFR4)\"; the AC now says NFR5."
+     ],
+     "reviewed": "2026-12-22"
     }
    ],
    "tableErrors": [
@@ -2060,5 +2194,13 @@
     "AC 4 row claims the one-hour bound from a one-artifact test; its dev check (`ids`, 0 artifacts) establishes no clause."
    ]
   }
- ]
+ ],
+ "previousRun": {
+  "date": "2026-12-21",
+  "codeUnderTrace": "abe580167f31",
+  "gateDecision": "FAIL",
+  "P0": "28/31",
+  "P1": "16/24",
+  "total": "54/66"
+ }
 }
