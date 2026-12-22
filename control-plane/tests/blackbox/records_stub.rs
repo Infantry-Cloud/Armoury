@@ -190,6 +190,16 @@ impl RecordsStub {
         stub.osv.insert(id, record);
     }
 
+    /// Publishes OSV records that no query lists, in one step: a server that polls the mirror gets all
+    /// of them in one snapshot.
+    pub fn publish_osv_together(&self, records: impl IntoIterator<Item = Value>) {
+        let mut stub = lock(&self.state);
+        for record in records {
+            let id = record["id"].as_str().unwrap_or_default().to_owned();
+            stub.osv.insert(id, record);
+        }
+    }
+
     /// Publishes an OSV record on the second page of the querybatch `query`.
     pub fn publish_osv_on_second_page(&self, record: Value, query: &Value) {
         let id = record["id"].as_str().unwrap_or_default().to_owned();

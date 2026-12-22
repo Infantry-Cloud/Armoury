@@ -96,30 +96,6 @@ fn record(id: &str, ecosystem: &str, name: &str, kind: &str, fixed: &str) -> Val
 #[sqlx::test(migrations = false)]
 async fn pypi_go_and_crates_packages_meet_their_records(superuser: PgPool) -> TestResult {
     let stub = RecordsStub::start()?;
-    stub.publish_osv(
-        record("PYSEC-2026-1", "PyPI", "zope_interface", "ECOSYSTEM", "5.1"),
-        &[],
-    );
-    stub.publish_osv(
-        record(
-            "GO-2026-0001",
-            "Go",
-            "github.com/Foo/Bar",
-            "SEMVER",
-            "1.2.4",
-        ),
-        &[],
-    );
-    stub.publish_osv(
-        record(
-            "RUSTSEC-2026-0001",
-            "crates.io",
-            "serde_json",
-            "SEMVER",
-            "1.0.1",
-        ),
-        &[],
-    );
     let (store, server, auditor) =
         served(&superuser, "osvecosystems", &stub, "full", false).await?;
     let mut sql = store.sql().await?;
@@ -158,6 +134,24 @@ async fn pypi_go_and_crates_packages_meet_their_records(superuser: PgPool) -> Te
         ],
     )
     .await?;
+    // Published after the software: a pass that finds no artifact ends the snapshot's evaluation.
+    stub.publish_osv_together([
+        record("PYSEC-2026-1", "PyPI", "zope_interface", "ECOSYSTEM", "5.1"),
+        record(
+            "GO-2026-0001",
+            "Go",
+            "github.com/Foo/Bar",
+            "SEMVER",
+            "1.2.4",
+        ),
+        record(
+            "RUSTSEC-2026-0001",
+            "crates.io",
+            "serde_json",
+            "SEMVER",
+            "1.0.1",
+        ),
+    ]);
     assert!(
         count_becomes(&mut sql, OSV_COUNT, 3).await?,
         "{}",

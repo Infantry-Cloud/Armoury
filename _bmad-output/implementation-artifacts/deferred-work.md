@@ -1952,3 +1952,21 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: low
 - Detail: `evidence_verification::sessions_in_another_time_zone_keep_utc_hashes_and_months` failed once ("0 checkpoint entries ... after 90s"). The harness releases a free port for `ARMOURY_LISTEN_ADDR`; the server's agent port (port 0) then got the same number (43861), so its HTTP bind failed with "Address already in use" and the process ended. The harness has a retry for this, but it saw a successful connect (to the agent port) and waited only 100 ms; the bind failed 350 ms after it. No product defect. The faster runs without the tunnel (DW-129) use ports faster, so it can happen more often.
 - Resolution (2026-12-22): `Settings::start` waits for the server's own line `control plane listening`, which it logs after the bind, so a process that lost its port is always seen as exited and the retry starts another.
+
+## DW-198: An OSV test published its records before its software
+
+- Status: resolved
+- Owner: `control-plane/tests/osv_modes.rs`, `control-plane/tests/osv_passes.rs`
+- Source: CI run 51136833126 (2026-12-22, a documents-only commit)
+- Severity: low
+- Detail: `osv_modes::pypi_go_and_crates_packages_meet_their_records` published its OSV records before the server started and inserted its artifact after it. In this run the snapshot was active before the follower's first tick, so the pass ran with 0 artifacts and ended the evaluation of that snapshot; the fixture artifact has no scan job, so nothing evaluated it. Reproduced: a 40 s delay before the insert makes the old order fail each time. `osv_passes::a_new_osv_snapshot_is_evaluated_and_recorded` published three records one by one while the server polls each second, so they could land in two snapshots.
+- Resolution (2026-12-22): both tests insert the software first and publish all records in one step (`RecordsStub::publish_osv_together`). The new order passes with the same 40 s delay.
+
+## DW-199: A scan that commits during an OSV activation can miss the new OSV snapshot until the next one
+
+- Status: open
+- Owner: Story 4.15 (`control-plane/src/scan/osv/follow.rs`, `control-plane/src/scan/store.rs`)
+- Source: reading, during DW-198 (2026-12-22); not reproduced
+- Severity: low
+- Detail: `store::done` evaluates OSV in its own transaction. If its read of `enrichment.osv_records` comes before the commit of a new OSV snapshot, and its own commit comes after the follower listed the `done` scans, then neither evaluates that artifact on the new snapshot. It needs an artifact whose scan was not `done` before, and a follower tick inside the transaction (it can wait there for the ledger chain lock). The next scan of the artifact or the next OSV snapshot corrects it, so a finding is late and not lost. Nothing shows it in the meantime.
+- Fix idea: store the OSV snapshot ID that each scan evaluated, and let the follower take the artifacts whose ID is older.

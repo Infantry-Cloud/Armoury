@@ -83,13 +83,11 @@ async fn a_new_osv_snapshot_is_evaluated_and_recorded(superuser: PgPool) -> Test
     .await?;
     let mut maven = osv_record("GHSA-mmmm-aaaa-vvvv", "2026-12-10T08:00:00Z", &[], "Maven.");
     maven["affected"][0]["package"] = json!({ "ecosystem": "Maven", "name": "org.acme:core" });
-    stub.publish_osv(maven, &[]);
     let mut debian = osv_record("DEBIAN-CVE-2026-0009", "2026-12-10T08:00:00Z", &[], "Deb.");
     debian["affected"][0]["package"] = json!({ "ecosystem": "Debian:12", "name": "openssl" });
     debian["affected"][0]["ranges"] = json!([{ "type": "ECOSYSTEM",
         "events": [{ "introduced": "0" }, { "fixed": "3.0.14-1" }] }]);
-    stub.publish_osv(debian, &[]);
-    stub.publish_osv(ghsa("2026-12-10T08:00:00Z", None), &[]);
+    stub.publish_osv_together([maven, debian, ghsa("2026-12-10T08:00:00Z", None)]);
     assert!(
         count_becomes(&mut sql, PASSES, 1).await?,
         "{}",

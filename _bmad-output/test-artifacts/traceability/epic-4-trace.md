@@ -25,7 +25,7 @@ inputDocuments:
 - **Target:** Epic 4, Stories 4.1 to 4.13, 66 acceptance criteria (ACs) from `epics.md`
 - **Date:** 2026-12-22 (second run; the first run, 2026-12-21, was FAIL)
 - **Evaluator:** TEA trace workflow (`bmad-testarch-trace`), run on request of Daniel
-- **Code under trace:** `958e0a9e147e` (`develop`)
+- **Code under trace:** `958e0a9e147e` (`develop`); the change that holds this version corrects two tests (DW-198)
 - **Machine-readable matrix:** `epic-4-trace.json` (each AC with its priority, coverage, main tests, gaps, weak spots,
   and the errors of each spec table)
 
@@ -37,7 +37,7 @@ inputDocuments:
 | 2. All criteria with FULL coverage | 80 % or more | 82 % (54 of 66) | 94 % (62 of 66) | MET |
 | 3. P1 criteria with FULL coverage | 80 % or more (90 % for PASS) | 67 % (16 of 24) | 83 % (20 of 24) | CONCERNS |
 | No criterion without a test | 0 with NONE | 0 | 0 | MET |
-| Latest CI `ci-gate` | green | green | green (run 51130153494) | MET |
+| Latest CI `ci-gate` | green | green | green on the code under trace (run 51130153494); `main` also needs a green run on the commit of this report | MET |
 
 CONCERNS permits `main` to move with the open gaps in view. Only Daniel moves `main`.
 
@@ -92,8 +92,8 @@ a margin of one criterion:** with one P1 criterion less, P1 is 79 % and the gate
    were PARTIAL in their first review of the day. After new tests (and, for Story 4.13, the approved correction of the
    words), a new reviewer judged them again. No reviewer rating was changed by hand.
 3. The other 54 ACs keep the rating of the first run (the JSON field `reviewed` gives the date). They were not reviewed
-   again. A script confirmed that each mapped test still exists in its source
-   file, and that each of the 164 Rust test references passed in run 51130153494.
+   again. A script confirmed that each mapped test still exists in its source file,
+   and that each of the 164 Rust test references passed in run 51130153494.
 4. FULL means that tests (or the document that the AC asks for) establish each clause. PARTIAL means that a clause has
    no test, or that the AC as worded is not met.
 5. The subagent tool could not start (the `pi` shim has no version in the global mise config), so the reviewers ran
@@ -107,6 +107,7 @@ a margin of one criterion:** with one P1 criterion less, P1 is 79 % and the gate
 | CI `cluster` | 51130153494 | `958e0a9e147e` | success: nextest `ci-db` 297 of 297 in 835 s, 0 skipped |
 | CI `e2e` | 51130153494 | `958e0a9e147e` | success: 61 of 61, durability 1 of 1, air gap 3 of 3 |
 | CI `codeql`, `ci-gate` | 51130153494 | `958e0a9e147e` | success |
+| CI, all jobs | 51136833126, attempt 1 | `4d78cbb9d5ad` (this report, first version) | **failure** of one test in `cluster`: an order race in the test, not in the product (DW-198, fixed in the change that holds this version) |
 | CI, all jobs | 51121564182, attempt 1 | `7753e4feed59` | success, `ci-gate` included |
 | CI, all jobs | 51109662965, attempt 1 | `9b1b23135a35` | **failure** of one test in `cluster`: a port race in the test harness, not in the product (DW-197, fixed) |
 | CI, all jobs | 51103246660, attempt 1 | `2f5bf34866e6` | success; the first run without the test database tunnel (DW-129) |
@@ -290,6 +291,8 @@ Risk: G4 and G5 are high. G9 is medium. G7 is low. Closed since the first run: G
 - **4.11 AC 3:** a GitOps render without `lookup` makes a new signing key each time; the README warns.
 - **4.11 AC 5 (DW-167, DW-168):** a database clock that goes back, or a person who can also delete the outside objects,
   gives `intact` for a removed tail.
+- **4.13 AC 3 and AC 4 (DW-199, by reading):** a scan that commits during an OSV activation can miss the new snapshot until
+  the next snapshot or scan.
 - **4.10 AC 5 (DW-190):** a failed read of one bundle among several reads `untrusted`, not `failed`.
 
 ## Recommendations
