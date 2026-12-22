@@ -125,7 +125,7 @@
 		<dd data-osv>{osv}</dd>
 		{#if details?.osv}
 			{#each details.osv.severity as severity, index (index)}
-				<dt>{technical.osv} {severity.type}</dt>
+				<dt>{technical.osvSeverity(severity.type)}</dt>
 				<dd data-osv-severity>{severityLine(details.osv, severity)}</dd>
 			{/each}
 		{/if}

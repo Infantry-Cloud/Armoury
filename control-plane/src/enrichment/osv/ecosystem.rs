@@ -1,36 +1,32 @@
-//! A purl as an OSV package (Story 4.13): its ecosystem, its name as OSV writes it and its version;
-//! the prefilter key that `enrichment.osv_package_keys` gives; and the version order of each ecosystem.
+//! A purl as an OSV package (Stories 4.13 and 4.14): its ecosystem, its name as OSV writes it and its
+//! version, and the prefilter keys that `enrichment.osv_package_keys` gives.
+//! NOTE: a change of these rules needs a new `RULES` in `scan/osv/follow.rs`.
 
 use percent_encoding::percent_decode_str;
 
-/// The OSV ecosystems v1 evaluates, and those whose candidates it only counts as not evaluated.
+/// Drupal's own repository, where a Composer package of the vendor `drupal` has its other records.
+const DRUPAL: &str = "Packagist:https://packages.drupal.org/8";
+
+/// The OSV ecosystems that Armoury evaluates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ecosystem {
     Npm,
     PyPi,
     Go,
     CratesIo,
-    /// Maven, NuGet, RubyGems or Packagist, by its OSV name: counted, never evaluated in v1.
-    Counted(&'static str),
+    Maven,
+    NuGet,
+    RubyGems,
+    Packagist,
 }
 
 impl Ecosystem {
-    /// The `affected[].package.ecosystem` that names this ecosystem.
-    pub fn osv_name(self) -> &'static str {
+    /// `name` as this ecosystem compares names: PEP 503 for PyPI, without case for NuGet and Packagist.
+    fn normalised(self, name: &str) -> String {
         match self {
-            Self::Npm => "npm",
-            Self::PyPi => "PyPI",
-            Self::Go => "Go",
-            Self::CratesIo => "crates.io",
-            Self::Counted(name) => name,
-        }
-    }
-
-    /// True when `osv_name` is the package's name by this ecosystem's rule (PEP 503 for PyPI).
-    pub fn same_name(self, osv_name: &str, name: &str) -> bool {
-        match self {
-            Self::PyPi => pep503(osv_name) == name,
-            _ => osv_name == name,
+            Self::PyPi => collapse(&name.to_lowercase()),
+            Self::NuGet | Self::Packagist => name.to_lowercase(),
+            _ => name.to_owned(),
         }
     }
 }
@@ -39,19 +35,39 @@ impl Ecosystem {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Package {
     pub ecosystem: Ecosystem,
-    /// Decoded; an npm scope and a Go module path included, a PyPI name PEP 503-normalised.
+    /// Decoded; an npm scope and a Go module path included, normalised as its ecosystem compares names.
     pub name: String,
     pub version: String,
 }
 
 impl Package {
-    /// The prefilter key, as `enrichment.osv_package_keys` writes it.
-    pub fn key(&self) -> String {
-        format!(
-            "{}:{}",
-            self.ecosystem.osv_name().to_lowercase(),
-            collapse(&self.name.to_lowercase())
-        )
+    /// Each `affected[].package.ecosystem` that names this package's ecosystem.
+    fn osv_ecosystems(&self) -> &'static [&'static str] {
+        match self.ecosystem {
+            Ecosystem::Npm => &["npm"],
+            Ecosystem::PyPi => &["PyPI"],
+            Ecosystem::Go => &["Go"],
+            Ecosystem::CratesIo => &["crates.io"],
+            Ecosystem::Maven => &["Maven"],
+            Ecosystem::NuGet => &["NuGet"],
+            Ecosystem::RubyGems => &["RubyGems"],
+            Ecosystem::Packagist if self.name.starts_with("drupal/") => &["Packagist", DRUPAL],
+            Ecosystem::Packagist => &["Packagist"],
+        }
+    }
+
+    /// True when an `affected[].package` of `ecosystem` and `name` is this package.
+    pub fn is(&self, ecosystem: &str, name: &str) -> bool {
+        self.osv_ecosystems().contains(&ecosystem) && self.ecosystem.normalised(name) == self.name
+    }
+
+    /// The prefilter keys, as `enrichment.osv_package_keys` writes them.
+    pub fn keys(&self) -> Vec<String> {
+        let name = collapse(&self.name.to_lowercase());
+        self.osv_ecosystems()
+            .iter()
+            .map(|ecosystem| format!("{}:{name}", ecosystem.to_lowercase()))
+            .collect()
     }
 }
 
@@ -81,19 +97,19 @@ pub fn package(purl: &str) -> Option<Package> {
     };
     let (ecosystem, name) = match kind.to_ascii_lowercase().as_str() {
         "npm" => (Ecosystem::Npm, joined("/")),
-        "pypi" => (Ecosystem::PyPi, pep503(name)),
+        "pypi" => (Ecosystem::PyPi, name.clone()),
         "golang" => (Ecosystem::Go, joined("/")),
         "cargo" => (Ecosystem::CratesIo, name.clone()),
-        "maven" => (Ecosystem::Counted("Maven"), joined(":")),
-        "nuget" => (Ecosystem::Counted("NuGet"), name.clone()),
-        "gem" => (Ecosystem::Counted("RubyGems"), name.clone()),
-        "composer" => (Ecosystem::Counted("Packagist"), joined("/")),
+        "maven" => (Ecosystem::Maven, joined(":")),
+        "nuget" => (Ecosystem::NuGet, name.clone()),
+        "gem" => (Ecosystem::RubyGems, name.clone()),
+        "composer" => (Ecosystem::Packagist, joined("/")),
         _ => return None,
     };
     let version = decode(version)?;
     (!version.is_empty()).then_some(Package {
         ecosystem,
-        name,
+        name: ecosystem.normalised(&name),
         version,
     })
 }
@@ -103,11 +119,6 @@ fn decode(text: &str) -> Option<String> {
         .decode_utf8()
         .ok()
         .map(|text| text.into_owned())
-}
-
-/// PEP 503: lower case, each run of `-`, `_` and `.` as one `-`.
-fn pep503(name: &str) -> String {
-    collapse(&name.to_lowercase())
 }
 
 /// Each run of `-`, `_` and `.` as one `-` (the prefilter's `[-_.]+`).
@@ -124,53 +135,4 @@ fn collapse(text: &str) -> String {
         in_run = separator;
     }
     collapsed
-}
-
-/// A version in one order; two versions compare only within the same order.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Version {
-    Semver(semver::Version),
-    Pep440(pep440_rs::Version),
-}
-
-/// The order of a range: SemVer 2.0 for a `SEMVER` range and for the npm, Go and crates.io
-/// `ECOSYSTEM` ranges, PEP 440 for PyPI's.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Order {
-    Semver { strip_v: bool },
-    Pep440,
-}
-
-impl Order {
-    /// The order of a range of `kind` (`SEMVER` or `ECOSYSTEM`) in `ecosystem`; None for any other
-    /// kind (`GIT`) or a counted ecosystem.
-    pub fn of(kind: &str, ecosystem: Ecosystem) -> Option<Self> {
-        let strip_v = ecosystem == Ecosystem::Go;
-        match (kind, ecosystem) {
-            (_, Ecosystem::Counted(_)) => None,
-            ("SEMVER", _) | ("ECOSYSTEM", Ecosystem::Npm | Ecosystem::Go | Ecosystem::CratesIo) => {
-                Some(Self::Semver { strip_v })
-            }
-            ("ECOSYSTEM", Ecosystem::PyPi) => Some(Self::Pep440),
-            _ => None,
-        }
-    }
-
-    /// `text` in this order; None when it does not parse, so it is never guessed.
-    pub fn parse(self, text: &str) -> Option<Version> {
-        match self {
-            Self::Semver { strip_v } => {
-                let text = if strip_v {
-                    text.strip_prefix('v').unwrap_or(text)
-                } else {
-                    text
-                };
-                let mut version = semver::Version::parse(text).ok()?;
-                // SemVer precedence ignores build metadata; the crate's own order does not.
-                version.build = semver::BuildMetadata::EMPTY;
-                Some(Version::Semver(version))
-            }
-            Self::Pep440 => text.parse().ok().map(Version::Pep440),
-        }
-    }
 }

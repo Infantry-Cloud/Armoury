@@ -1,6 +1,8 @@
-//! Story 4.13 tests (`test-db` step, served binary): a mode that returns on the same OSV snapshot
-//! gets its own pass, the feeds name the instance's mode, and PyPI, Go and crates.io packages meet
+//! Stories 4.13 and 4.14 tests (`test-db` step, served binary): a mode that returns on the same OSV
+//! snapshot and a pass with older rules each get one new pass, the feeds name the instance's mode, and PyPI, Go and crates.io packages meet
 //! their records through the database prefilter, with the OSV CVSS dated by its OSV snapshot.
+
+use std::time::Duration;
 
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool, query, query_as, query_scalar};
@@ -21,8 +23,8 @@ use crate::{
     enrichment_records::served,
 };
 
-/// An OSV snapshot with `GHSA` (npm `lib` below 1.0.1), and finished passes of `fleet`, then `ids`.
-async fn passed_fleet_then_ids(sql: &mut PgConnection) -> TestResult {
+/// An OSV snapshot with `GHSA` (npm `lib` below 1.0.1), and finished passes of `(mode, rules)` in order.
+async fn passed(sql: &mut PgConnection, runs: &[(&str, i32)]) -> TestResult {
     let snapshot: i64 = query_scalar(
         "INSERT INTO enrichment.snapshots (source, version, published, retrieved_at, checksum, \
          entries) VALUES ('osv', '2026-12-10T08:00:00Z', now(), now(), 'sha256:' || repeat('a', 64), \
@@ -41,14 +43,59 @@ async fn passed_fleet_then_ids(sql: &mut PgConnection) -> TestResult {
     .bind(affected)
     .execute(&mut *sql)
     .await?;
+    for (mode, rules) in runs {
+        query(
+            "INSERT INTO scan.osv_runs (snapshot_id, mode, rules, started_at, finished_at, artifacts, \
+             added, removed, not_evaluated) VALUES ($1, $2, $3, now(), now(), 1, 0, 0, 0)",
+        )
+        .bind(snapshot)
+        .bind(mode)
+        .bind(rules)
+        .execute(&mut *sql)
+        .await?;
+    }
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_pass_with_older_rules_runs_again_once(superuser: PgPool) -> TestResult {
+    let mut store = Store::create(&superuser, "osvolderrules").await?;
+    let mut sql = store.sql().await?;
+    lib_on_artifact(&mut sql).await?;
+    passed(&mut sql, &[("fleet", 1)]).await?;
+    // The older release stopped inside a pass: its row is not resumed with the newer rules.
     query(
-        "INSERT INTO scan.osv_runs (snapshot_id, mode, started_at, finished_at, artifacts, added, \
-         removed, not_evaluated) VALUES ($1, 'fleet', now(), now(), 1, 1, 0, 0), \
-         ($1, 'ids', now(), now(), 1, 0, 1, 0)",
+        "INSERT INTO scan.osv_runs (snapshot_id, mode, started_at) \
+         SELECT snapshot_id, mode, now() FROM scan.osv_runs",
     )
-    .bind(snapshot)
-    .execute(&mut *sql)
+    .execute(&mut sql)
     .await?;
+    store.settings.air_gapped = true;
+    let env = &mut store.settings.serve_env;
+    env.push(("ARMOURY_OSV_MODE", Some("fleet".to_owned())));
+    env.push(("ARMOURY_REENUMERATE_INTERVAL", Some("20m".to_owned())));
+    let server = store.settings.serve()?;
+    assert!(
+        count_becomes(&mut sql, PASSES, 1).await?,
+        "{}",
+        server.log()
+    );
+    let count: i64 = query_scalar(OSV_COUNT).fetch_one(&mut sql).await?;
+    assert_eq!(count, 1, "the new pass makes the finding");
+    let pass = passes(&mut sql).await?.pop().unwrap_or_default();
+    assert_eq!(
+        (&pass["mode"], &pass["rules"]),
+        (&json!("fleet"), &json!(2))
+    );
+    // The next start looks at once, and the pass above is for the same snapshot, mode and rules.
+    drop(server);
+    let server = store.settings.serve()?;
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let runs: Vec<(i32, bool)> =
+        query_as("SELECT rules, finished_at IS NOT NULL FROM scan.osv_runs ORDER BY id")
+            .fetch_all(&mut sql)
+            .await?;
+    assert_eq!(runs, [(1, true), (1, false), (2, true)], "{}", server.log());
     Ok(())
 }
 
@@ -57,7 +104,7 @@ async fn a_mode_that_returns_on_the_same_snapshot_gets_a_pass(superuser: PgPool)
     let mut store = Store::create(&superuser, "osvmodereturns").await?;
     let mut sql = store.sql().await?;
     lib_on_artifact(&mut sql).await?;
-    passed_fleet_then_ids(&mut sql).await?;
+    passed(&mut sql, &[("fleet", 2), ("ids", 2)]).await?;
     // Air-gapped, so only the follower runs: no fetch adds a snapshot.
     store.settings.air_gapped = true;
     let env = &mut store.settings.serve_env;

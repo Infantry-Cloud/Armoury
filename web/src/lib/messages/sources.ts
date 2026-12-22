@@ -52,11 +52,14 @@ export const sources = {
 	unchanged: 'unchanged'
 } as const;
 
-/** What OSV adds in each OSV mode (Story 4.13), shown under the OSV feed. */
+const OSV_FINDS =
+	'Also finds vulnerabilities that Grype misses in npm, PyPI, Go, crates.io, Maven, NuGet, RubyGems and Packagist packages.';
+
+/** What OSV adds in each OSV mode (Stories 4.13 and 4.14), shown under the OSV feed. */
 export const OSV_MODE_NOTES: Record<components['schemas']['OsvMode'], string> = {
 	ids: 'Asks OSV only about vulnerabilities that Grype found, so OSV adds no issues of its own.',
-	fleet: 'Also finds vulnerabilities that Grype misses in npm, PyPI, Go and crates.io packages.',
-	full: 'Also finds vulnerabilities that Grype misses in npm, PyPI, Go and crates.io packages.'
+	fleet: OSV_FINDS,
+	full: OSV_FINDS
 };
 
 /** One component line of an import answer: its words, version and outcome. */

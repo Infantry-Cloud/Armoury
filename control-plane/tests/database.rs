@@ -73,6 +73,7 @@ mod oci_artifacts;
 mod oidc_sessions;
 mod onboarding;
 mod onboarding_runs;
+mod osv_ecosystems;
 mod osv_findings;
 mod osv_modes;
 mod osv_passes;

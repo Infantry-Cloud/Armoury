@@ -1,4 +1,4 @@
-//! Story 4.13 pass tests (`test-db` step, served binary, an OSV stub, `full` mode): a new OSV snapshot
+//! Stories 4.13 and 4.14 pass tests (`test-db` step, served binary, an OSV stub, `full` mode): a new OSV snapshot
 //! is one recorded pass within a tick of its activation, and a withdrawn record removes its finding.
 
 use serde_json::json;
@@ -68,9 +68,9 @@ async fn a_new_osv_snapshot_is_evaluated_and_recorded(superuser: PgPool) -> Test
         &[
             (
                 "core",
-                "1.0",
+                "latest",
                 "java-archive",
-                Some("pkg:maven/org.acme/core@1.0"),
+                Some("pkg:maven/org.acme/core@latest"),
             ),
             (
                 "openssl",
@@ -110,15 +110,16 @@ async fn a_new_osv_snapshot_is_evaluated_and_recorded(superuser: PgPool) -> Test
         .fetch_one(&mut sql)
         .await?;
     assert_eq!(stored, 3, "npm, Maven and Debian");
-    // Maven is counted, never guessed; a distribution package is not evaluated and not counted.
+    // A version that does not parse is counted, never guessed; a distribution package is not evaluated and not counted.
     assert_eq!(
         (
             &pass["artifacts"],
             &pass["added"],
             &pass["removed"],
-            &pass["not_evaluated"]
+            &pass["not_evaluated"],
+            &pass["rules"]
         ),
-        (&json!(1), &json!(1), &json!(0), &json!(1))
+        (&json!(1), &json!(1), &json!(0), &json!(1), &json!(2))
     );
     let at = |field: &str| -> TestResult<i64> {
         let text = pass[field].as_str().unwrap_or_default();

@@ -392,17 +392,27 @@ elsewhere is accepted.
   --set-json 'control-plane.enrichment.osv.exclude=["pkg:npm/@acme/","pkg:golang/git.corp.internal/"]'
   ```
 
-  **OSV findings (Story 4.13):** in `fleet` and `full` mode (connected, or by bundle) the control
-  plane also evaluates the stored OSV records itself, with no network call, against the npm, PyPI,
-  Go and crates.io packages of each stored SBOM: a record whose `SEMVER` or `ECOSYSTEM` range holds
-  a package version, and that no Grype finding of the same package aliases, becomes a finding with
-  the source `osv` (`GET /api/v1/findings` gives each issue its `sources`). It runs in each Grype
-  scan and, within 30 s of each new OSV snapshot or a mode change, over every artifact in scope,
-  with `scan.osv_evaluated` and `scan.osv_fleet_evaluated` ledger entries. A later Grype match or a
-  withdrawn record removes the finding. Maven, NuGet, RubyGems and Packagist packages, `GIT` ranges
-  and versions that do not parse are not evaluated in v1, and the pass counts them as
-  `not_evaluated`. Distribution packages (deb, rpm, apk) are not evaluated and not counted. In `ids`
-  mode OSV adds no finding, and Settings → Sources says so.
+  **OSV findings (Stories 4.13 and 4.14):** in `fleet` and `full` mode (connected, or by bundle) the
+  control plane also evaluates the stored OSV records itself, with no network call, against the npm,
+  PyPI, Go, crates.io, Maven, NuGet, RubyGems and Packagist packages of each stored SBOM: a record
+  whose `SEMVER` or `ECOSYSTEM` range holds a package version, and that no Grype finding of the same
+  package aliases, becomes a finding with the source `osv` (`GET /api/v1/findings` gives each issue
+  its `sources`). It runs in each Grype scan and, within 30 s of each new OSV snapshot, a mode
+  change or an upgrade that changes the evaluation rules, over every artifact in scope, with
+  `scan.osv_evaluated` and `scan.osv_fleet_evaluated` ledger entries. A later Grype match or a
+  withdrawn record removes the finding. Its severity comes from the record's CVSS vector, else its
+  `Ubuntu` word, else the word in `database_specific.severity`, else it is critical for a
+  malicious-package record (`MAL-`), else Not rated yet. `GIT` ranges, records with only a list of
+  versions, and versions that do not parse in their ecosystem's order (`latest`, `dev-main`, a gem
+  with a platform) are not evaluated, and the pass counts them as `not_evaluated`. Distribution
+  packages (deb, rpm, apk) are out of scope, not evaluated and not counted: Grype matches them
+  against each distribution's own security data. In `ids` mode OSV adds no finding, and Settings →
+  Sources says so.
+
+  **Upgrade note (Story 4.14):** the first start runs one new OSV pass, so malicious-package findings
+  change from Not rated yet to critical. GitHub advisories that were stored without their severity
+  word get it at the next OSV check. Air-gapped, they get it from the next bundle, or from the last
+  one: its import is accepted one more time when it gives a word.
 
 - **End-of-life data:** on the same schedule, the control plane fetches the endoflife.date dataset
   (`https://endoflife.date/api/v1/products/full`, about 3 MB; data and API under the MIT licence,

@@ -2,9 +2,10 @@
 title: 'Story 4.14: OSV findings for Maven, NuGet, RubyGems and Packagist'
 type: 'feature'
 created: '2026-12-22'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 risk: 'normal'
+baseline_commit: 'c2a502511aac057409b41656c4e023fdb5aac4a0'
 review_loop_iteration: 0
 context:
   - '{project-root}/project-context.md'
@@ -64,13 +65,13 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `enrichment/osv/order.rs`, `order/{maven,nuget,rubygems,packagist}.rs`, `order/tests.rs` -- the four version orders behind `Order` -- AC 1.
-- [ ] T2 `enrichment/osv/{ecosystem,ranges}.rs` and their tests -- the purl mapping, names, prefilter keys, the event rule without a sort -- AC 1.
-- [ ] T3 `enrichment/osv.rs`, `enrichment/records.rs`, `scan/osv/severity.rs` and their tests -- the severity word, the `MAL-` rule, the one-time read of stored records -- AC 2.
-- [ ] T4 `migrations/0032_osv_rules.sql`, `scan/osv/{follow,mod}.rs` -- the rules version of a pass -- AC 1.
-- [ ] T5 `api/openapi.yaml`, `mise run gen:api`, web messages, `TechnicalDetails.svelte` and tests -- the words -- AC 1, 2.
-- [ ] T6 `tests/osv_ecosystems.rs` (new, `tests/database.rs`), `tests/{osv_modes,osv_passes,enrichment_osv_refetch}.rs` -- served-binary tests -- AC 1, 2.
-- [ ] T7 `charts/armoury/README.md` -- the ecosystems, the severity rule, the distribution decision -- AC 1, 2, 3.
+- [x] T1 `enrichment/osv/order.rs`, `order/{maven,nuget,rubygems,packagist}.rs`, `order/tests.rs` -- the four version orders behind `Order` -- AC 1.
+- [x] T2 `enrichment/osv/{ecosystem,ranges}.rs` and their tests -- the purl mapping, names, prefilter keys, the event rule without a sort -- AC 1.
+- [x] T3 `enrichment/osv.rs`, `enrichment/records.rs`, `scan/osv/severity.rs` and their tests -- the severity word, the `MAL-` rule, the one-time read of stored records -- AC 2.
+- [x] T4 `migrations/0032_osv_rules.sql`, `scan/osv/{follow,mod}.rs` -- the rules version of a pass -- AC 1.
+- [x] T5 `api/openapi.yaml`, `mise run gen:api`, web messages, `TechnicalDetails.svelte` and tests -- the words -- AC 1, 2.
+- [x] T6 `tests/osv_ecosystems.rs` (new, `tests/database.rs`), `tests/{osv_modes,osv_passes,enrichment_osv_refetch}.rs` -- served-binary tests -- AC 1, 2.
+- [x] T7 `charts/armoury/README.md` -- the ecosystems, the severity rule, the distribution decision -- AC 1, 2, 3.
 
 **Deferred work this story owns or touches:**
 - DW-191 (owner: this story): the four ecosystems, the `MAL-` and `database_specific` rule and the distribution decision close here. `GIT` ranges, `versions` lists (most `MAL-` records have only one) and Go `stdlib` stay not evaluated: a new entry with an owner at the close.
@@ -82,11 +83,18 @@ context:
 
 | AC | Planned test (`path::name`) | Level | Result |
 |----|-----------------------------|-------|--------|
-| 1 | `enrichment/osv/order/tests.rs` (one ordered list for each ecosystem, and what does not parse); `enrichment/osv/ranges/tests.rs` (purl mapping, a range of each ecosystem); `tests/osv_ecosystems.rs::maven_nuget_rubygems_and_packagist_packages_meet_their_records`; `tests/osv_modes.rs` (a pass with older rules runs again) | unit, served binary + test DB | |
-| 2 | `architecture.md` "Severity and rank" (read); `scan/osv/tests.rs` (the severity order); `enrichment/osv/tests.rs` (the stored word); `tests/osv_ecosystems.rs` (severity of the findings); `tests/enrichment_osv_refetch.rs` (a stored GHSA record is read again once) | manual read, unit, served binary + test DB | |
-| 3 | `architecture.md` "Distribution packages (decided 2026-12-22, Story 4.14)" (read); `scan/osv/tests.rs` (no distribution package is evaluated or counted) | manual read, unit | |
+| 1 | `enrichment/osv/order/tests.rs` (one ordered list for each ecosystem, and what does not parse); `enrichment/osv/ranges/tests.rs` (purl mapping, a range of each ecosystem); `tests/osv_ecosystems.rs::maven_nuget_rubygems_and_packagist_packages_meet_their_records`; `tests/osv_modes.rs` (a pass with older rules runs again) | unit, served binary + test DB | pass |
+| 2 | `architecture.md` "Severity and rank" (read); `scan/osv/tests.rs` (the severity order); `enrichment/osv/tests.rs` (the stored word); `tests/osv_ecosystems.rs` (severity of the findings); `tests/enrichment_osv_refetch.rs` (a stored GHSA record is read again once); `tests/bundle_import_osv.rs` (the same by bundle, an older record refused) | manual read, unit, served binary + test DB | pass |
+| 3 | `architecture.md` "Distribution packages (decided 2026-12-22, Story 4.14)" (read); `scan/osv/tests.rs` (no distribution package is evaluated or counted) | manual read, unit | pass |
 
 ## Implementation Notes
+
+- Maven is kept as one flat list with a marker where a sublist opens (a sublist always runs to the end of the text), so parse, compare and drop have no recursion.
+- `osv_modified` leaves out withdrawn records: one withdrawn Maven GHSA has neither a vector nor a word, so every check would take it again.
+- `Verdict::Holds` gives the fixed bounds in the range's order, because nothing is sorted; the stored `fix_versions` are still sorted (a set in `merge`).
+- Oracle comparison (2026-12-22, random and neighbour pairs over every version and bound of the four exports): Maven 689,910 pairs against `ComparableVersion` 3.9.11, RubyGems 113,438 against `Gem::Version` (rubygems master), Packagist 388,942 against Composer's `VersionParser` and PHP 8.3 `version_compare`: no difference in real versions. The rest are the texts that the amendment counts. One difference in a synthetic case: Composer orders `1.0-Stable` (capital S) before `1.0-dev`, so such a version is now counted.
+- NuGet against NuGet.Versioning 6.14.3 (`NuGetVersion.Parse`, `VersionRelease`; review pass 1): 102,304 pairs, no difference. All 525,336 (version, range) pairs of the export's `versions` lists hold, and the unit list covers the order.
+- `versions` lists against the ranges: Maven 692,571 hold, 44 are clear, 1,835 are counted; RubyGems 90,621, 0, 111; Packagist 760,264, 2,155, 317. The clear ones that were read are differences between OSV's own order and the reference: almost all are prereleases of an `introduced` bound (`4.0.0-beta` with `introduced: 4.0`), the others equal versions with another padding (`0.31.9` with `fixed: 0.31.9.0`).
 
 ## Spec Change Log
 
@@ -95,8 +103,38 @@ context:
 - 2026-12-22 -- Planning: `epic-4-context.md` was compiled again, because a planning file was newer. The parent change (Story 4.15 planning, with a proposed Correct Course) is Daniel's open work; this story does not use or change it.
 - 2026-12-22 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"). The spec is about 2,700 tokens, inside the 4,000-token target; no split.
 - 2026-12-22 -- Linear: the drift gate shows only known pending work (4.12 to 4.15 not published, changed bodies). Creating the Story 4.14 issue failed with the free issue limit of the workspace. The story and tasks T1-T7 (`task:story:4:4.14:t1`..`t7`) are `pending` in the manifest for Reconcile.
+- 2026-12-22 -- Build: the withdrawn-record exception of `osv_modified` and `tests/bundle_import_osv.rs` were added to the plan (Implementation Notes).
+- 2026-12-22 -- Build, checks: `mise run check` green (with `MISE_SHELLCHECK_VERSION=0.12.0`: the workstation's global `shellcheck` shim has no version). The full local `check:test-db` was stopped (DW-169); 74 affected database tests ran on Pods of their own: 73 passed, and `reeval_equivalence::a_delta_and_a_full_rescan_store_the_same_findings` failed beside an e2e run (a connection not ready) and passed alone. `mise run e2e`: 4 timeouts beside those tests, then 58/58 alone.
+- 2026-12-22 -- Build, dev deployment after `mise run dev:migrate`: `scan.osv_runs` has a finished pass with rules 2 (mode `ids`), its ledger entry has `rules`, the one stored GHSA record without a severity got its word, `GET /api/v1/feeds` answers. The instance runs `ids`, so no finding of the new ecosystems was seen there.
+- 2026-12-22 -- Build review pass 1 (Review Triage Log): patched B1/E1/E2/E6/VO1/A1 (a stored GHSA record is taken again only when the record read has a severity), B2/V1 (tests of a record without a word), B4, B5/A2 (NuGet reference run: no difference), B6, B9, B10 (refetch test), B11/A4 and A3 (`architecture.md`). Deferred: B8 and S1 to DW-200, with the rest of DW-191. Rejected: the others, with evidence in the log.
+- 2026-12-22 -- Build verification after the patches: 21 OSV, OSV enrichment and bundle import database tests on a test Pod: 21 passed. `MISE_SHELLCHECK_VERSION=0.12.0 mise run check`: `check: all steps passed` (a first run failed at `api`, because `cargo fmt --all` had formatted the generated crate; `mise run gen:api` restored it). The full `check:test-db` did not run on the workstation (DW-169); CI runs it at the close.
+- 2026-12-23 -- Dev deployment (`mise run dev`, final patch: the five changed Rust files have the same SHA-256 in the Pod, and the running binary was built after them): `readyz` 200; pass 8 has `rules` 2; the first OSV check after the upgrade wrote snapshot 94 with the one GHSA record that had no severity (`GHSA-xr7q-jx4m-x55m`, now `database_specific` `LOW`), and no GHSA record without a severity is left. `mise run e2e`: exit 0 on the final patch. The instance stays in `ids` mode, because `fleet` sends its package names to OSV; the findings of the four ecosystems were seen in the served tests only.
+- 2026-12-23 -- Linear (Build end): creating the story issue in In Review failed with the free issue limit. The story, tasks T1-T7 and the In Review note stay `pending` for Reconcile. Build ends: spec `done`, sprint status `review`; the loop runs the close stage next (no push).
 
 ## Review Triage Log
+
+Review pass 1 (2026-12-22), four layers on `anthropic/claude-fable-5-2` over `/tmp/story-4-14-review-1.patch` (baseline `c2a50251` to `@`): Blind Hunter (B1-B12), Edge Case Hunter (E1-E6), Verification Gap (V1, VO1), Acceptance Auditor (A1-A6). The step-03 subagent cannot be continued by the subagent tool, so the patches were applied in this session.
+
+| ID | Finding | Verdict | Evidence | Route |
+|----|---------|---------|----------|-------|
+| B1, E1, E2, E6, VO1, A1 | A `GHSA-` record without a vector and without a word is taken at every check, and makes the same bundle newer again | low | true of the code (`osv_modified` gave 1 µs less while `severity = '[]'`); the exports of 2026-12-22 hold no live record of this kind (npm included), and two withdrawn ones | patch: `StoredOsv::gains_severity`: the same `modified` is taken only when the record read has a severity; the SQL offset and the withdrawn exception are gone |
+| B2, V1 | No test for the withdrawn exception or for a record that never gets a word | medium (gap) | every fixture gained its word | patch: a record without a word in `enrichment_osv_refetch.rs` (asked for at each check, never written) and in `bundle_import_osv.rs` (the last import is 409) |
+| B3 | A record stored with a vector gets its word only when OSV changes it | low | the vector decides the severity, so only one line of the technical details is missing until then | reject |
+| B4 | Nothing asks for a new `RULES` when a rule changes | low | the rules are in four other files | patch: a `NOTE:` in `ecosystem.rs`, `ranges.rs`, `order.rs` and `severity.rs` |
+| B5, A2 | The NuGet order has no reference run, and the test header says that it has | medium | true at the review | patch: run against NuGet.Versioning 6.14.3 (.NET SDK 9 in a Pod): 102,304 pairs, no difference; the module comment names the release |
+| B6 | The RubyGems reference release is not named | low | RubyGems 3.0 compares with the zeros kept, 3.1 and later do not (checked in the tags) | patch: the module comments name RubyGems 3.1, composer/semver 3.6 and NuGet.Versioning 6.14; the unit list already has `1.0.a` = `1.a` |
+| B7 | `Package::is` allocates a name for each comparison | low | no cost was shown; each candidate record is parsed from JSON first | reject |
+| B8 | A version in the record's `versions` list but outside its range is clear | low | as OSV's own range says; AC 1 is about ranges | defer: in the entry that follows DW-191 |
+| B9 | No upgrade note | low | the README did not name the new pass or the second import of a bundle | patch: README "Upgrade note (Story 4.14)" |
+| B10, A5 | "Nothing more happens" is asserted after a fixed sleep | low | the refetch test could not see a second read at all (the snapshot key hides it) | patch: `enrichment_osv_refetch.rs` waits for three later checks in the stub's request log. `osv_modes.rs`: rejected; the follower's first pass runs at the start, and no signal shows a pass that did not run |
+| B11, A4 | `rules`, the upgrade trigger, `1.0-Stable` and the withdrawn exception are not in the amendment | low | true | patch: `architecture.md` |
+| B12 | A `MAL-` finding rated critical has no line that says why | low | the block names the `MAL-` record and the issue sentence says "Malicious code in ..." (OSV `summary`) | reject |
+| E3 | Packagist numbers above `i64::MAX` compare equal | low | no version in the export has one | reject |
+| E4 | `Maven:<url>` records are not candidates | false | the amendment excludes them with its reason, and the Maven export holds none | reject |
+| E5 | In a rolling update the older binary can evaluate an artifact after the new pass | low | a window of one Pod start; the next scan or snapshot corrects it | reject |
+| A3 | A `database_specific` word `negligible` is accepted, but the amendment does not list it | low | `word` is shared with `Ubuntu` | patch: `architecture.md` lists it; one unit case |
+| A6 | The dev instance runs `ids`; the Settings note and the DW-191 follow-up are not recorded | low | true; both belong to the end of Build and to the close | reject (the Change Log records the dev check; the close owns DW-191) |
+| S1 (this session) | A RubyGems bound with a `-` (`7.0.0-rc3`) is not evaluated: 7 records of the export | low | the platform rule is about installed versions, but it applies to bounds too | defer: in the entry that follows DW-191 |
 
 ## Design Notes
 

@@ -40,6 +40,37 @@ fn a_severity_without_a_type_is_dropped_and_the_record_kept() {
 }
 
 #[test]
+fn the_word_of_database_specific_is_stored_as_a_severity_and_no_other_shape_refuses_the_record() {
+    let stored = |specific: Value| {
+        let mut doc = record();
+        doc["database_specific"] = specific;
+        let parsed = parse("x.json", doc.to_string().as_bytes()).unwrap();
+        parsed
+            .severity
+            .into_iter()
+            .map(|entry| (entry.kind, entry.score))
+            .collect::<Vec<_>>()
+    };
+    let with_word = stored(json!({ "severity": "MODERATE", "cwe_ids": ["CWE-1"] }));
+    assert_eq!(with_word.len(), 2, "beside the vector: {with_word:?}");
+    assert_eq!(
+        with_word[1],
+        (DATABASE_SPECIFIC.to_owned(), "MODERATE".to_owned())
+    );
+    for other in [
+        json!(null),
+        json!("HIGH"),
+        json!([{ "severity": "HIGH" }]),
+        json!({ "severity": 7 }),
+        json!({ "severity": { "score": "HIGH" } }),
+        json!({ "severity": " " }),
+        json!({}),
+    ] {
+        assert_eq!(stored(other.clone()).len(), 1, "{other}");
+    }
+}
+
+#[test]
 fn a_record_keeps_its_keys_severity_and_affected_ranges_without_versions() {
     let parsed = parse("GHSA-hrxh-6v49-42gf.json", record().to_string().as_bytes()).unwrap();
     assert_eq!(

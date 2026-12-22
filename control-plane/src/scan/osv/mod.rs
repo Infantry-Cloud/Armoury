@@ -1,6 +1,7 @@
-//! OSV findings (Story 4.13): the local OSV range evaluation of one artifact's npm, PyPI, Go and
-//! crates.io packages against the stored records, read from the database only, its diff written as
-//! `osv` findings with `scan.osv_evaluated`; the Grype scan and the follower each call it.
+//! OSV findings (Stories 4.13 and 4.14): the local OSV range evaluation of one artifact's packages, in
+//! the ecosystems that `enrichment::osv::ecosystem` maps, against the stored records, read from the
+//! database only, its diff written as `osv` findings with `scan.osv_evaluated`; the Grype scan and the
+//! follower each call it.
 
 mod follow;
 mod merge;
@@ -128,7 +129,7 @@ async fn desired(
     let mut keys: Vec<String> = installed
         .iter()
         .filter_map(|row| ecosystem::package(&row.purl))
-        .map(|package| package.key())
+        .flat_map(|package| package.keys())
         .collect();
     keys.sort();
     keys.dedup();

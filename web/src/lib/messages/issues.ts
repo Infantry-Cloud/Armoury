@@ -115,6 +115,8 @@ export const technical = {
 	noScore: 'no score',
 	noCveRecord: 'no CVE record',
 	noCveListYet: 'no CVE List data yet',
+	/** The term of an OSV severity entry; a `database_specific` one is the record's own word (Story 4.14). */
+	osvSeverity: (type: string): string => `OSV ${type === 'database_specific' ? 'severity' : type}`,
 	noOsvRecord: 'no OSV advisory',
 	noOsvYet: 'no OSV data yet',
 	noCnaScore: 'no CVSS from the CNA',

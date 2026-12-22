@@ -10694,7 +10694,7 @@ pub struct OsvDetail {
           #[validate(custom(function = "check_xss_string"))]
     pub id: String,
 
-    /// Each `severity[]` entry as OSV gives it; empty when it has none.
+    /// Each `severity[]` entry as OSV gives it, then the word of its `database_specific.severity`; empty when it has neither.
     #[serde(rename = "severity")]
           #[validate(nested)]
     pub severity: Vec<models::OsvSeverity>,
@@ -10838,7 +10838,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<OsvDetail> {
 
 
 
-/// The instance's own OSV mode (`ARMOURY_OSV_MODE`, never an imported bundle's). `ids` asks OSV only about the vulnerabilities that Grype found, so OSV adds no findings of its own; `fleet` and `full` also make findings for OSV records that Grype misses in npm, PyPI, Go and crates.io packages.
+/// The instance's own OSV mode (`ARMOURY_OSV_MODE`, never an imported bundle's). `ids` asks OSV only about the vulnerabilities that Grype found, so OSV adds no findings of its own; `fleet` and `full` also make findings for OSV records that Grype misses in npm, PyPI, Go, crates.io, Maven, NuGet, RubyGems and Packagist packages.
 /// Enumeration of values.
 /// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
 /// which helps with FFI.
@@ -10886,11 +10886,11 @@ impl std::str::FromStr for OsvMode {
 }
 
 
-/// One `severity[]` entry of an OSV record.
+/// One `severity[]` entry of an OSV record, or its `database_specific` severity word.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct OsvSeverity {
-    /// The score's type (`CVSS_V3`, `CVSS_V4`, `Ubuntu`, ...).
+    /// The score's type (`CVSS_V3`, `CVSS_V4`, `Ubuntu`, ...); `database_specific` for the severity word of the record's `database_specific`.
     #[serde(rename = "type")]
           #[validate(custom(function = "check_xss_string"))]
     pub r_type: String,

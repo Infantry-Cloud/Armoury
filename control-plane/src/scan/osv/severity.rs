@@ -1,8 +1,16 @@
-//! An OSV record's severity: the base score of its CVSS v4, else v3.x, else v2 vector, else an
-//! `Ubuntu` word, else unrated; each vector that parses kept with the source `osv`.
+//! An OSV record's severity: the base score of its CVSS v4, else v3.x, else v2 vector, else an `Ubuntu`
+//! word, else its `database_specific` word, else critical for a malicious package, else unrated; each
+//! vector that parses kept with the source `osv`.
+//! NOTE: a change of these rules needs a new `RULES` in `scan/osv/follow.rs`.
 
 use super::merge::Candidate;
-use crate::scan::grype::{Cvss, Score, Severity};
+use crate::{
+    enrichment::osv::DATABASE_SPECIFIC,
+    scan::grype::{Cvss, Score, Severity},
+};
+
+/// The ID prefix of a malicious-package record: the installed package itself is the attack.
+const MALICIOUS: &str = "MAL-";
 
 /// A base score's group: critical from 9.0, high from 7.0, medium from 4.0, low from 0.1.
 fn group(score: f64) -> Severity {
@@ -43,17 +51,24 @@ pub fn severity(record: &Candidate) -> (Severity, Vec<Cvss>) {
             .cmp(&right.0)
             .then(right.1.base_score.cmp(&left.1.base_score))
     });
-    let ubuntu = || {
+    let worded = |kind: &str| {
         record
             .severity
             .iter()
-            .filter(|entry| entry.kind == "Ubuntu")
+            .filter(|entry| entry.kind == kind)
             .filter_map(|entry| word(&entry.score))
             .min()
     };
     let severity = best
         .map(|(_, cvss)| group(cvss.base_score.0))
-        .or_else(ubuntu)
+        .or_else(|| worded("Ubuntu"))
+        .or_else(|| worded(DATABASE_SPECIFIC))
+        .or_else(|| {
+            record
+                .id
+                .starts_with(MALICIOUS)
+                .then_some(Severity::Critical)
+        })
         .unwrap_or(Severity::Unrated);
     (severity, scored.into_iter().map(|(_, cvss)| cvss).collect())
 }
@@ -62,7 +77,7 @@ fn word(text: &str) -> Option<Severity> {
     match text.trim().to_ascii_lowercase().as_str() {
         "critical" => Some(Severity::Critical),
         "high" => Some(Severity::High),
-        "medium" => Some(Severity::Medium),
+        "medium" | "moderate" => Some(Severity::Medium),
         "low" => Some(Severity::Low),
         "negligible" => Some(Severity::Negligible),
         _ => None,

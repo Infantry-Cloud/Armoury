@@ -54,7 +54,7 @@ fn below_101() -> Value {
 }
 
 #[test]
-fn severity_comes_from_cvss_v4_then_v3_then_v2_then_ubuntu() {
+fn severity_comes_from_cvss_then_ubuntu_then_the_database_word_then_the_mal_id() {
     let v4 = "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N";
     let v2 = "AV:N/AC:L/Au:N/C:P/I:P/A:P";
     let rated = |entries: &[(&str, &str)]| severity(&record("R", &["R"], entries, json!([])));
@@ -76,6 +76,32 @@ fn severity_comes_from_cvss_v4_then_v3_then_v2_then_ubuntu() {
     );
     assert_eq!(rated(&[("Ubuntu", "untriaged")]).0, Severity::Unrated);
     assert_eq!(rated(&[]), (Severity::Unrated, vec![]));
+    let word = |text| ("database_specific", text);
+    for (text, expected) in [
+        ("CRITICAL", Severity::Critical),
+        ("HIGH", Severity::High),
+        ("MODERATE", Severity::Medium),
+        ("medium", Severity::Medium),
+        ("Low", Severity::Low),
+        ("negligible", Severity::Negligible),
+        ("SEVERE", Severity::Unrated),
+    ] {
+        assert_eq!(rated(&[word(text)]), (expected, vec![]), "{text}");
+    }
+    assert_eq!(
+        rated(&[word("LOW"), ("CVSS_V3", SEVERE)]).0,
+        Severity::Critical
+    );
+    assert_eq!(
+        rated(&[word("CRITICAL"), ("Ubuntu", "low")]).0,
+        Severity::Low
+    );
+    let malicious = |entries: &[(&str, &str)]| {
+        severity(&record("MAL-2026-1", &["MAL-2026-1"], entries, json!([]))).0
+    };
+    assert_eq!(malicious(&[]), Severity::Critical);
+    assert_eq!(malicious(&[word("SEVERE")]), Severity::Critical);
+    assert_eq!(malicious(&[word("LOW")]), Severity::Low);
 }
 
 #[test]
@@ -155,7 +181,12 @@ fn out_of_v1_ranges_and_unparsed_versions_are_not_evaluated() {
     let maven = json!([{ "package": { "ecosystem": "Maven", "name": "org.acme:lib" },
         "ranges": [range("ECOSYSTEM", json!([{ "introduced": "0" }, { "fixed": "2.0" }]))] }]);
     let packages = [
-        installed("pkg:maven/org.acme/lib@1.0", "lib", "1.0", "java-archive"),
+        installed(
+            "pkg:maven/org.acme/lib@latest",
+            "lib",
+            "latest",
+            "java-archive",
+        ),
         installed("pkg:npm/lib@latest", "lib", "latest", "npm"),
         installed("pkg:npm/gitlib@1.0.0", "gitlib", "1.0.0", "npm"),
     ];
@@ -184,13 +215,19 @@ fn out_of_v1_ranges_and_unparsed_versions_are_not_evaluated() {
 }
 
 #[test]
-fn each_other_language_package_is_counted_and_no_distribution_package_is() {
-    // (purl, the ecosystem and name of a record that holds its version, pairs counted)
+fn each_other_language_package_is_evaluated_and_no_distribution_package_is() {
+    // (purl, the ecosystem and name of a record that holds its version, findings)
     let cases = [
         ("pkg:maven/org.acme/lib@1.0", "Maven", "org.acme:lib", 1),
-        ("pkg:nuget/Acme.Lib@1.0.0", "NuGet", "Acme.Lib", 1),
+        ("pkg:nuget/Acme.Lib@1.0.0", "NuGet", "acme.lib", 1),
         ("pkg:gem/lib@1.0.0", "RubyGems", "lib", 1),
         ("pkg:composer/acme/lib@1.0.0", "Packagist", "acme/lib", 1),
+        (
+            "pkg:composer/drupal/lib@1.0.0",
+            "Packagist:https://packages.drupal.org/8",
+            "drupal/lib",
+            1,
+        ),
         (
             "pkg:deb/debian/lib@1.0-1?distro=debian-12",
             "Debian:12",
@@ -210,15 +247,20 @@ fn each_other_language_package_is_counted_and_no_distribution_package_is() {
             0,
         ),
     ];
-    for (purl, ecosystem, name, counted) in cases {
+    for (purl, ecosystem, name, expected) in cases {
         let affected = json!([{ "package": { "ecosystem": ecosystem, "name": name },
             "ranges": [range("ECOSYSTEM", json!([{ "introduced": "0" }, { "fixed": "2.0" }]))] }]);
         let packages = [installed(purl, "lib", "1.0", "any")];
-        let records = [record("OSV-1", &["OSV-1"], &[], affected)];
-        assert_eq!(
-            findings(&packages, &records, &[]),
-            (vec![], counted),
-            "{purl}"
-        );
+        let records = [record("MAL-1", &["MAL-1"], &[], affected)];
+        let (found, not_evaluated) = findings(&packages, &records, &[]);
+        assert_eq!((found.len(), not_evaluated), (expected, 0), "{purl}");
+        for finding in found {
+            assert_eq!(
+                (finding.severity, finding.severity_source.as_deref()),
+                (Severity::Critical, Some("MAL-1")),
+                "{purl}"
+            );
+            assert_eq!(finding.fix_versions, ["2.0"], "{purl}");
+        }
     }
 }

@@ -1,5 +1,6 @@
 //! The OSV event rules (Story 4.13): whether a `SEMVER` or `ECOSYSTEM` range holds a version, in its
 //! ecosystem's order, and a record's verdict on one package; nothing that does not parse is guessed.
+//! NOTE: a change of these rules needs a new `RULES` in `scan/osv/follow.rs`.
 
 use std::collections::BTreeMap;
 
@@ -8,13 +9,14 @@ use serde_json::Value;
 
 use super::{
     Affected,
-    ecosystem::{Ecosystem, Order, Package, Version},
+    ecosystem::{Ecosystem, Package},
+    order::{Order, Version},
 };
 
 /// One range's verdict for a version.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Verdict {
-    /// The range holds the version; the `fixed` bounds above it.
+    /// The range holds the version; the `fixed` bounds above it, in the range's order.
     Holds(Vec<String>),
     Clear,
     /// A `GIT` or unknown range type, or a version or bound that does not parse.
@@ -29,8 +31,29 @@ struct Range {
     events: Vec<BTreeMap<String, String>>,
 }
 
-/// The OSV event rules: sorted by version (`introduced: "0"` lowest), `introduced` <= v affects,
-/// `fixed` <= v and `last_affected` < v clear; with limits, v must be below one of them (`*`: none).
+/// An event's bound (None: `introduced: "0"` or `limit: "*"`), its kind and its bound as written.
+type Event<'a> = (Option<Version>, &'a str, &'a str);
+
+/// The kind of the event in effect with the highest bound (`introduced: "0"` lowest; a tie: the later).
+/// NOTE: no sort, because Maven's order is not total.
+fn in_effect<'a>(events: &[Event<'a>], version: &Version) -> Option<&'a str> {
+    let mut highest: Option<&Event<'a>> = None;
+    for event in events {
+        let applies = match (event.1, &event.0) {
+            ("introduced", None) => true,
+            ("introduced" | "fixed", Some(bound)) => version >= bound,
+            ("last_affected", Some(bound)) => version > bound,
+            _ => false,
+        };
+        if applies && highest.is_none_or(|(bound, _, _)| event.0 >= *bound) {
+            highest = Some(event);
+        }
+    }
+    highest.map(|(_, kind, _)| *kind)
+}
+
+/// The OSV event rules: of the events in effect (`introduced` <= v, `fixed` <= v, `last_affected` < v)
+/// the one with the highest bound decides; with limits, v must be below one of them (`*`: none).
 pub fn verdict(ecosystem: Ecosystem, version: &str, range: &Value) -> Verdict {
     let Ok(range) = Range::deserialize(range) else {
         return Verdict::NotEvaluated;
@@ -41,7 +64,7 @@ pub fn verdict(ecosystem: Ecosystem, version: &str, range: &Value) -> Verdict {
     let Some(version) = order.parse(version) else {
         return Verdict::NotEvaluated;
     };
-    let mut events: Vec<(Option<Version>, &str, &str)> = Vec::new();
+    let mut events: Vec<Event> = Vec::new();
     for event in &range.events {
         let Some((kind, bound)) = event.iter().next().filter(|_| event.len() == 1) else {
             return Verdict::NotEvaluated;
@@ -56,17 +79,7 @@ pub fn verdict(ecosystem: Ecosystem, version: &str, range: &Value) -> Verdict {
         };
         events.push((parsed, kind, bound));
     }
-    events.sort_by(|left, right| left.0.cmp(&right.0));
-    let mut affected = false;
-    for (bound, kind, _) in &events {
-        match (*kind, bound) {
-            ("introduced", None) => affected = true,
-            ("introduced", Some(bound)) if version >= *bound => affected = true,
-            ("fixed", Some(bound)) if version >= *bound => affected = false,
-            ("last_affected", Some(bound)) if version > *bound => affected = false,
-            _ => {}
-        }
-    }
+    let affected = in_effect(&events, &version).is_some_and(|kind| kind == "introduced");
     let mut limits = events
         .iter()
         .filter(|(_, kind, _)| *kind == "limit")
@@ -90,10 +103,10 @@ pub fn verdict(ecosystem: Ecosystem, version: &str, range: &Value) -> Verdict {
 pub fn holds(affected: &[Affected], package: &Package) -> Verdict {
     let (mut fixed, mut holds, mut unevaluated) = (Vec::new(), false, false);
     for affected in affected {
-        let named = affected.package.as_ref().is_some_and(|named| {
-            named.ecosystem == package.ecosystem.osv_name()
-                && package.ecosystem.same_name(&named.name, &package.name)
-        });
+        let named = affected
+            .package
+            .as_ref()
+            .is_some_and(|named| package.is(&named.ecosystem, &named.name));
         if !named {
             continue;
         }

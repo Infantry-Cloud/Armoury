@@ -4,6 +4,7 @@
 pub(crate) mod ecosystem;
 mod exclude;
 pub(crate) mod fleet;
+mod order;
 pub(crate) mod ranges;
 mod run;
 
@@ -26,6 +27,8 @@ pub const ALL_LIMIT: u64 = 8 << 30;
 pub const RECORD_LIMIT: u64 = 32 << 20;
 /// One querybatch answer lists IDs and times only.
 pub const ANSWER_LIMIT: u64 = 64 << 20;
+/// The `type` of the stored severity entry that holds the word of `database_specific.severity`.
+pub const DATABASE_SPECIFIC: &str = "database_specific";
 /// One OSV record as stored.
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Record {
@@ -77,6 +80,8 @@ struct Raw {
     details: Option<String>,
     severity: Option<Vec<RawSeverity>>,
     affected: Option<Vec<Affected>>,
+    /// Free by the schema, so no shape of it refuses the record.
+    database_specific: Option<Value>,
 }
 
 /// NOTE: the schema requires `type`, but `all.zip` has entries without it (UBUNTU-CVE-2010-10005,
@@ -121,6 +126,15 @@ pub fn parse(name: &str, bytes: &[u8]) -> Result<Record, Error> {
         .collect();
     keys.sort();
     keys.dedup();
+    let word = raw
+        .database_specific
+        .as_ref()
+        .and_then(|specific| specific["severity"].as_str())
+        .filter(|word| !word.trim().is_empty())
+        .map(|word| Severity {
+            kind: DATABASE_SPECIFIC.to_owned(),
+            score: word.to_owned(),
+        });
     Ok(Record {
         id: raw.id,
         keys,
@@ -138,6 +152,7 @@ pub fn parse(name: &str, bytes: &[u8]) -> Result<Record, Error> {
                     score: entry.score,
                 })
             })
+            .chain(word)
             .collect(),
         affected: raw.affected.unwrap_or_default(),
     })

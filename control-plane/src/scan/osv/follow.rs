@@ -1,6 +1,7 @@
-//! The OSV follower: a tokio task that, after each OSV snapshot activation (online or by bundle) and
-//! after a mode change, evaluates every artifact in scope and records the pass in `scan.osv_runs` and
-//! `scan.osv_fleet_evaluated` (NFR5: activation to `finished_at` within the hour).
+//! The OSV follower: a tokio task that, after each OSV snapshot activation (online or by bundle), after
+//! a mode change and after an upgrade with other rules, evaluates every artifact in scope and records
+//! the pass in `scan.osv_runs` and `scan.osv_fleet_evaluated` (NFR5: activation to `finished_at` within
+//! the hour).
 
 use std::time::Duration;
 
@@ -17,8 +18,12 @@ use crate::{
     scan::{ACTOR, Error},
 };
 
-/// How often the loop looks for a snapshot or mode without a finished pass, as `reeval` does.
+/// How often the loop looks for a snapshot, mode or rules without a finished pass, as `reeval` does.
 const TICK: Duration = Duration::from_secs(30);
+
+/// The version of the evaluation rules (`scan.osv_runs.rules`): add one when a release changes which
+/// findings the stored records give, so an upgrade evaluates the fleet again on the same snapshot.
+const RULES: i32 = 2;
 
 /// A finished pass, as its ledger entry records it.
 #[derive(sqlx::FromRow)]
@@ -47,7 +52,7 @@ pub async fn follow(pool: PgPool, mode: OsvMode) {
     }
 }
 
-/// One pass for the newest OSV snapshot and `mode`, unless the newest finished pass is for both;
+/// One pass for the newest OSV snapshot, `mode` and `RULES`, unless the newest finished pass is for all;
 /// so `fleet`, then `ids`, then `fleet` again on one snapshot runs three passes.
 /// ponytail: each pass reads every artifact in scope; the upgrade path selects them by the
 /// snapshot's changed records.
@@ -61,11 +66,12 @@ async fn pass(pool: &PgPool, mode: OsvMode) -> Result<(), Error> {
         return Ok(());
     };
     let finished: bool = sqlx::query_scalar(
-        "SELECT coalesce((SELECT snapshot_id = $1 AND mode = $2 FROM scan.osv_runs \
+        "SELECT coalesce((SELECT snapshot_id = $1 AND mode = $2 AND rules = $3 FROM scan.osv_runs \
          WHERE finished_at IS NOT NULL ORDER BY id DESC LIMIT 1), false)",
     )
     .bind(snapshot_id)
     .bind(mode.name())
+    .bind(RULES)
     .fetch_one(pool)
     .await?;
     if finished {
@@ -74,14 +80,15 @@ async fn pass(pool: &PgPool, mode: OsvMode) -> Result<(), Error> {
     // A pass that failed or stopped resumes in its own row, so `started_at` stays its first start.
     let run: i64 = sqlx::query_scalar(
         "WITH open AS (SELECT id FROM scan.osv_runs WHERE snapshot_id = $1 AND mode = $2 \
-         AND finished_at IS NULL AND id > coalesce((SELECT max(id) FROM scan.osv_runs \
+         AND rules = $3 AND finished_at IS NULL AND id > coalesce((SELECT max(id) FROM scan.osv_runs \
          WHERE finished_at IS NOT NULL), 0) ORDER BY id DESC LIMIT 1), \
-         started AS (INSERT INTO scan.osv_runs (snapshot_id, mode, started_at) \
-         SELECT $1, $2, now() WHERE NOT EXISTS (SELECT 1 FROM open) RETURNING id) \
+         started AS (INSERT INTO scan.osv_runs (snapshot_id, mode, rules, started_at) \
+         SELECT $1, $2, $3, now() WHERE NOT EXISTS (SELECT 1 FROM open) RETURNING id) \
          SELECT id FROM open UNION ALL SELECT id FROM started",
     )
     .bind(snapshot_id)
     .bind(mode.name())
+    .bind(RULES)
     .fetch_one(pool)
     .await?;
     // In `ids` mode only the artifacts that still hold OSV findings change.
@@ -130,6 +137,7 @@ async fn pass(pool: &PgPool, mode: OsvMode) -> Result<(), Error> {
             "snapshot_id": snapshot_id,
             "version": version,
             "mode": mode.name(),
+            "rules": RULES,
             "artifacts": artifacts.len(),
             "added": total.added,
             "removed": total.removed,
@@ -147,6 +155,7 @@ async fn pass(pool: &PgPool, mode: OsvMode) -> Result<(), Error> {
         snapshot_id,
         version,
         mode = mode.name(),
+        rules = RULES,
         artifacts = artifacts.len(),
         added = total.added,
         removed = total.removed,

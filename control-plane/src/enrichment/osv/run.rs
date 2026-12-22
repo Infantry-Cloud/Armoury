@@ -17,7 +17,7 @@ use super::{ALL_LIMIT, Listed, Record, fleet, query, records};
 use crate::{
     enrichment::{
         Enrichment, Error, Feed, OsvMode, SCRATCH_PREFIX, Source,
-        records::{self as store, BATCH, Batch, QUEUED, Written},
+        records::{self as store, BATCH, Batch, QUEUED, StoredOsv, Written},
         update::{self, Outcome, blocking, retrieved_now},
     },
     tools::RunFolder,
@@ -28,11 +28,12 @@ const ALL_TIMEOUT: Duration = Duration::from_secs(2 * 60 * 60);
 /// A stored record that joins the fleet is fetched again after this, in case it changed.
 const REFETCH_AFTER: SignedDuration = SignedDuration::from_hours(7 * 24);
 
-/// The stored `modified` of each record, in microseconds.
-type Stored = HashMap<String, i64>;
+type Stored = HashMap<String, StoredOsv>;
 
 fn changed(stored: &Stored, record: &Record) -> bool {
-    stored.get(&record.id) != Some(&record.modified.as_microsecond())
+    stored.get(&record.id).is_none_or(|held| {
+        held.modified != record.modified.as_microsecond() || held.gains_severity(record)
+    })
 }
 
 /// The record's SHA-256 as stored; a snapshot's checksum is over these in ID order.
@@ -55,7 +56,7 @@ impl Enrichment {
         &self,
         source: &Source,
     ) -> Result<Outcome, Error> {
-        let stored = store::osv_modified(&self.pool).await?;
+        let stored = store::stored_osv(&self.pool).await?;
         match source.osv.mode {
             OsvMode::Ids | OsvMode::Fleet => self.by_api(source, stored).await,
             OsvMode::Full => self.full(source, stored).await,
@@ -94,7 +95,11 @@ impl Enrichment {
         let mut misses = Vec::new();
         let changed_ids: BTreeSet<String> = listed
             .into_iter()
-            .filter(|listed| stored.get(&listed.id) != Some(&listed.modified.as_microsecond()))
+            .filter(|listed| {
+                stored.get(&listed.id).is_none_or(|held| {
+                    held.modified != listed.modified.as_microsecond() || held.unrated
+                })
+            })
             .map(|listed| listed.id)
             .collect();
         let (records, missed) = fleet::fetch(http, api, changed_ids.into_iter().collect()).await?;

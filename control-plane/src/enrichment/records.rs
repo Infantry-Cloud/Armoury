@@ -85,14 +85,35 @@ pub async fn cve_version(pool: &PgPool) -> Result<Option<Date>, Error> {
         .transpose()
 }
 
-/// Each stored OSV record's `modified`, in microseconds.
-pub async fn osv_modified(pool: &PgPool) -> Result<HashMap<String, i64>, Error> {
-    let rows: Vec<(String, i64)> = sqlx::query_as(
-        "SELECT id, floor(extract(epoch FROM modified) * 1000000)::bigint FROM enrichment.osv_records",
+/// A stored OSV record, as a check or a bundle compares it with the record it read.
+pub struct StoredOsv {
+    /// `modified`, in microseconds.
+    pub modified: i64,
+    /// A `GHSA-` record without a severity: a release before Story 4.14 did not keep its word.
+    pub unrated: bool,
+}
+
+impl StoredOsv {
+    /// True when `record` is the same version and gives the severity that the stored one lacks.
+    pub fn gains_severity(&self, record: &osv::Record) -> bool {
+        self.unrated
+            && self.modified == record.modified.as_microsecond()
+            && !record.severity.is_empty()
+    }
+}
+
+/// Each stored OSV record by its ID.
+pub async fn stored_osv(pool: &PgPool) -> Result<HashMap<String, StoredOsv>, Error> {
+    let rows: Vec<(String, i64, bool)> = sqlx::query_as(
+        "SELECT id, floor(extract(epoch FROM modified) * 1000000)::bigint, \
+         id LIKE 'GHSA-%' AND severity = '[]' FROM enrichment.osv_records",
     )
     .fetch_all(pool)
     .await?;
-    Ok(rows.into_iter().collect())
+    Ok(rows
+        .into_iter()
+        .map(|(id, modified, unrated)| (id, StoredOsv { modified, unrated }))
+        .collect())
 }
 
 /// The distinct purls of the packages in the stored SBOMs of software in scope.

@@ -82,9 +82,9 @@ fn a_kev_or_epss_document_is_older_only_when_published_before_the_active_one() {
 #[test]
 fn an_osv_record_never_goes_back() {
     assert!(goes_forward(2, None));
-    assert!(goes_forward(2, Some(&1)));
-    assert!(!goes_forward(2, Some(&2)));
-    assert!(!goes_forward(1, Some(&2)));
+    assert!(goes_forward(2, Some(1)));
+    assert!(!goes_forward(2, Some(2)));
+    assert!(!goes_forward(1, Some(2)));
 }
 
 #[test]

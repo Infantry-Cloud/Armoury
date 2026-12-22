@@ -982,7 +982,7 @@ export interface components {
             feeds: components["schemas"]["FeedStatus"][];
         };
         /**
-         * @description The instance's own OSV mode (`ARMOURY_OSV_MODE`, never an imported bundle's). `ids` asks OSV only about the vulnerabilities that Grype found, so OSV adds no findings of its own; `fleet` and `full` also make findings for OSV records that Grype misses in npm, PyPI, Go and crates.io packages.
+         * @description The instance's own OSV mode (`ARMOURY_OSV_MODE`, never an imported bundle's). `ids` asks OSV only about the vulnerabilities that Grype found, so OSV adds no findings of its own; `fleet` and `full` also make findings for OSV records that Grype misses in npm, PyPI, Go, crates.io, Maven, NuGet, RubyGems and Packagist packages.
          * @enum {string}
          */
         OsvMode: "ids" | "fleet" | "full";
@@ -1104,16 +1104,16 @@ export interface components {
         /** @description The OSV record that joins the issue on its ID, `aliases` or `upstream`: one whose ID is an alias of the issue first, an NVD-derived `CVE-` record last. */
         OsvDetail: {
             id: string;
-            /** @description Each `severity[]` entry as OSV gives it; empty when it has none. */
+            /** @description Each `severity[]` entry as OSV gives it, then the word of its `database_specific.severity`; empty when it has neither. */
             severity: components["schemas"]["OsvSeverity"][];
             /** @description The newest `modified` of the OSV snapshot that wrote the record. */
             version: string;
             /** Format: date-time */
             retrieved_at: string;
         };
-        /** @description One `severity[]` entry of an OSV record. */
+        /** @description One `severity[]` entry of an OSV record, or its `database_specific` severity word. */
         OsvSeverity: {
-            /** @description The score's type (`CVSS_V3`, `CVSS_V4`, `Ubuntu`, ...). */
+            /** @description The score's type (`CVSS_V3`, `CVSS_V4`, `Ubuntu`, ...); `database_specific` for the severity word of the record's `database_specific`. */
             type: string;
             /** @description The vector or value as OSV gives it. */
             score: string;

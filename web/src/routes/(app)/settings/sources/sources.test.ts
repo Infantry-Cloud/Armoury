@@ -228,7 +228,7 @@ test('every role reads the feed status; it loads with the page', () => {
 	}
 });
 
-test('Story 4.13: the OSV feed says in plain words what its mode adds', () => {
+test('Stories 4.13 and 4.14: the OSV feed says in plain words what its mode adds', () => {
 	const osv = { feed: 'osv' as const, versions: [] };
 	const note = (osv_mode: FeedList['osv_mode']) => {
 		const { body } = render(FeedStatus, { props: { list: { ...FEEDS, osv_mode, feeds: [osv] } } });
@@ -240,7 +240,7 @@ test('Story 4.13: the OSV feed says in plain words what its mode adds', () => {
 	);
 	for (const mode of ['fleet', 'full'] as const) {
 		expect(note(mode)).toBe(
-			'Also finds vulnerabilities that Grype misses in npm, PyPI, Go and crates.io packages.'
+			'Also finds vulnerabilities that Grype misses in npm, PyPI, Go, crates.io, Maven, NuGet, RubyGems and Packagist packages.'
 		);
 	}
 	// No other feed carries the note.

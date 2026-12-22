@@ -2175,7 +2175,8 @@ components:
       description: >-
         The instance's own OSV mode (`ARMOURY_OSV_MODE`, never an imported bundle's). `ids` asks OSV
         only about the vulnerabilities that Grype found, so OSV adds no findings of its own; `fleet` and
-        `full` also make findings for OSV records that Grype misses in npm, PyPI, Go and crates.io packages.
+        `full` also make findings for OSV records that Grype misses in npm, PyPI, Go, crates.io, Maven,
+        NuGet, RubyGems and Packagist packages.
       type: string
       enum:
         - ids
@@ -2451,7 +2452,9 @@ components:
         id:
           type: string
         severity:
-          description: Each `severity[]` entry as OSV gives it; empty when it has none.
+          description: >-
+            Each `severity[]` entry as OSV gives it, then the word of its `database_specific.severity`;
+            empty when it has neither.
           type: array
           items:
             $ref: '#/components/schemas/OsvSeverity'
@@ -2462,14 +2465,16 @@ components:
           type: string
           format: date-time
     OsvSeverity:
-      description: One `severity[]` entry of an OSV record.
+      description: One `severity[]` entry of an OSV record, or its `database_specific` severity word.
       type: object
       required:
         - type
         - score
       properties:
         type:
-          description: The score's type (`CVSS_V3`, `CVSS_V4`, `Ubuntu`, ...).
+          description: >-
+            The score's type (`CVSS_V3`, `CVSS_V4`, `Ubuntu`, ...); `database_specific` for the severity word
+            of the record's `database_specific`.
           type: string
         score:
           description: The vector or value as OSV gives it.

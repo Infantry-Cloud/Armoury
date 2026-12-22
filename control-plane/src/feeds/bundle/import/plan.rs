@@ -62,12 +62,16 @@ pub(super) async fn changes(
     if any_older(&each) {
         return Err(not_newer(manifest, &each));
     }
-    let stored = records::osv_modified(pool).await.map_err(failed)?;
+    let stored = records::stored_osv(pool).await.map_err(failed)?;
     let file = osv.files.first().map(|file| extracted.join(&file.path));
     let file = file.ok_or_else(|| Refusal::Rejected("osv: it has no file".to_owned()))?;
     let zip = blocking(move || {
         osv::read_zip(&file, |record| {
-            goes_forward(record.modified.as_microsecond(), stored.get(&record.id))
+            let held = stored.get(&record.id);
+            goes_forward(
+                record.modified.as_microsecond(),
+                held.map(|held| held.modified),
+            ) || held.is_some_and(|held| held.gains_severity(record))
         })
     })
     .await
@@ -137,8 +141,8 @@ pub(super) fn document_change(bundle: (Option<&str>, i64), active: (&str, i64)) 
 }
 
 /// A record never goes back: only one newer than the stored record (`modified` in µs) is written.
-pub(super) fn goes_forward(modified: i64, stored: Option<&i64>) -> bool {
-    stored.is_none_or(|stored| modified > *stored)
+pub(super) fn goes_forward(modified: i64, stored: Option<i64>) -> bool {
+    stored.is_none_or(|stored| modified > stored)
 }
 
 /// With no DB folder (a Pod restart empties it, DW-86), the newest recorded DB may come back, an

@@ -77,7 +77,8 @@ test('every datum carries its source and retrieval day; the raw EPSS value names
 				{
 					type: 'CVSS_V4',
 					score: 'CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:H/VA:H/SC:N/SI:N/SA:N'
-				}
+				},
+				{ type: 'database_specific', score: 'HIGH' }
 			],
 			version: '2026-12-10T08:15:30Z',
 			retrieved_at: '2026-12-12T02:00:00Z'
@@ -96,6 +97,7 @@ test('every datum carries its source and retrieval day; the raw EPSS value names
 		'CVSS 3.1: 9.8 · CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H · CVE-2026-0042 · scored by GitHub_M · CVE List · retrieved 12 Dec',
 		'OSV: GHSA-hrxh-6v49-42gf · OSV · retrieved 12 Dec',
 		'OSV CVSS_V4: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:H/VA:H/SC:N/SI:N/SA:N · GHSA-hrxh-6v49-42gf · OSV · retrieved 12 Dec',
+		'OSV severity: HIGH · GHSA-hrxh-6v49-42gf · OSV · retrieved 12 Dec',
 		'EPSS: 0.00043 · CVE-2026-0042 · EPSS 2026-12-11 · retrieved 11 Dec'
 	]);
 	// Mono 12px on text-2 under a rule (DESIGN.md technical-details); no hover text anywhere.
