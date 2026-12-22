@@ -196,3 +196,19 @@ follows a decision that `architecture.md` or a review already records, with pass
   DW-181, DW-185, DW-191, DW-192 and DW-193, and runs Linear Reconcile (Stories 4.12 and 4.13 are
   still not published: the free issue limit).
 - Agent: the DW-144 and DW-194 tests, then the Epic 4 trace again.
+
+## 6. Correction of item 4 (2026-12-22, approved by Daniel)
+
+The second trace found that the sentence item 4 added was not exact, and that the same AC had the
+gap of item 6. Story 4.13 AC 2 now says:
+
+- a pass counts Maven, NuGet, RubyGems and Packagist packages, `GIT` ranges and versions that do not
+  parse as `not_evaluated`; distribution packages (deb, rpm, apk) are not evaluated and not counted.
+  The Build review of Story 4.13 (finding E11) corrected the chart README for this; `architecture.md`
+  still said that they are counted, and is corrected too;
+- the findings API, the Home issue overview and Software show the source; the Issues list follows in
+  Story 5.2, which has a criterion for it.
+
+No product change. `osv_passes.rs::a_new_osv_snapshot_is_evaluated_and_recorded` now holds a
+distribution package with a record that names it. This correction alone moves the P1 coverage of the
+trace from 19 to 20 of 24 (79.2 % to 83.3 %), so it decides between FAIL and CONCERNS.

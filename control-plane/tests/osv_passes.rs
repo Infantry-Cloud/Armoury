@@ -65,17 +65,30 @@ async fn a_new_osv_snapshot_is_evaluated_and_recorded(superuser: PgPool) -> Test
     packages(
         &mut sql,
         1,
-        &[(
-            "core",
-            "1.0",
-            "java-archive",
-            Some("pkg:maven/org.acme/core@1.0"),
-        )],
+        &[
+            (
+                "core",
+                "1.0",
+                "java-archive",
+                Some("pkg:maven/org.acme/core@1.0"),
+            ),
+            (
+                "openssl",
+                "3.0.11-1",
+                "deb",
+                Some("pkg:deb/debian/openssl@3.0.11-1?distro=debian-12"),
+            ),
+        ],
     )
     .await?;
     let mut maven = osv_record("GHSA-mmmm-aaaa-vvvv", "2026-12-10T08:00:00Z", &[], "Maven.");
     maven["affected"][0]["package"] = json!({ "ecosystem": "Maven", "name": "org.acme:core" });
     stub.publish_osv(maven, &[]);
+    let mut debian = osv_record("DEBIAN-CVE-2026-0009", "2026-12-10T08:00:00Z", &[], "Deb.");
+    debian["affected"][0]["package"] = json!({ "ecosystem": "Debian:12", "name": "openssl" });
+    debian["affected"][0]["ranges"] = json!([{ "type": "ECOSYSTEM",
+        "events": [{ "introduced": "0" }, { "fixed": "3.0.14-1" }] }]);
+    stub.publish_osv(debian, &[]);
     stub.publish_osv(ghsa("2026-12-10T08:00:00Z", None), &[]);
     assert!(
         count_becomes(&mut sql, PASSES, 1).await?,
@@ -95,7 +108,11 @@ async fn a_new_osv_snapshot_is_evaluated_and_recorded(superuser: PgPool) -> Test
         (&pass["snapshot_id"], &pass["version"], &pass["mode"]),
         (&json!(snapshot), &json!(version), &json!("full"))
     );
-    // The Maven record names a package v1 does not evaluate: counted, never guessed.
+    let stored: i64 = sqlx::query_scalar("SELECT count(*) FROM enrichment.osv_records")
+        .fetch_one(&mut sql)
+        .await?;
+    assert_eq!(stored, 3, "npm, Maven and Debian");
+    // Maven is counted, never guessed; a distribution package is not evaluated and not counted.
     assert_eq!(
         (
             &pass["artifacts"],
@@ -113,7 +130,7 @@ async fn a_new_osv_snapshot_is_evaluated_and_recorded(superuser: PgPool) -> Test
     assert!(activated_us <= started && started <= finished, "{pass}");
     assert!(
         finished - activated_us < 3_600_000_000,
-        "within the one-hour bound (NFR4): {pass}"
+        "within the one-hour bound (NFR5): {pass}"
     );
     let run: (i64, String, i32, i32) = query_as(
         "SELECT snapshot_id, mode, artifacts, not_evaluated FROM scan.osv_runs WHERE finished_at IS NOT NULL",

@@ -1,6 +1,6 @@
 //! The OSV follower: a tokio task that, after each OSV snapshot activation (online or by bundle) and
 //! after a mode change, evaluates every artifact in scope and records the pass in `scan.osv_runs` and
-//! `scan.osv_fleet_evaluated` (NFR4: activation to `finished_at` within the hour).
+//! `scan.osv_fleet_evaluated` (NFR5: activation to `finished_at` within the hour).
 
 use std::time::Duration;
 

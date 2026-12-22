@@ -26,6 +26,8 @@ pub struct Call {
     pub environment: BTreeMap<String, String>,
     /// The text of `$DOCKER_CONFIG/config.json` at the call.
     pub docker_config: Option<String>,
+    /// `ls -ld` of the Docker config folder and `ls -l` of the file in it, at the call.
+    pub modes: Vec<String>,
 }
 
 impl Call {
@@ -54,7 +56,7 @@ impl WatchedCosign {
     pub fn create(work: &Workspace) -> TestResult<Self> {
         let seen = work.folder("cosign-watched")?;
         let path = seen.join("cosign");
-        // NOTE: built-ins, `/bin/sleep` and `/bin/mv` only: cosign runs with a cleared environment and
+        // NOTE: built-ins, `/bin/ls`, `/bin/sleep` and `/bin/mv` only: cosign runs with a cleared environment and
         // no `PATH`. The arguments file comes last and whole: `calls` lists a call by it.
         let script = format!(
             r#"#!/bin/sh
@@ -63,6 +65,7 @@ call="$seen/call-$$"
 export -p > "$call.environment"
 if [ -n "$DOCKER_CONFIG" ] && [ -r "$DOCKER_CONFIG/config.json" ]; then
   while IFS= read -r line || [ -n "$line" ]; do echo "$line"; done < "$DOCKER_CONFIG/config.json" > "$call.config"
+  /bin/ls -ld "$DOCKER_CONFIG" "$DOCKER_CONFIG/config.json" > "$call.modes"
 fi
 for argument in "$@"; do echo "$argument"; done > "$call.draft"
 /bin/mv "$call.draft" "$call.arguments"
@@ -160,6 +163,11 @@ exec '{real}' "$@"
                     arguments,
                     environment: exported(&environment),
                     docker_config: std::fs::read_to_string(path.with_extension("config")).ok(),
+                    modes: std::fs::read_to_string(path.with_extension("modes"))
+                        .unwrap_or_default()
+                        .lines()
+                        .filter_map(|line| Some(line.split_whitespace().next()?.to_owned()))
+                        .collect(),
                 },
             ));
         }

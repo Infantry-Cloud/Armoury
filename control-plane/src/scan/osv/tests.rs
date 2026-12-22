@@ -182,3 +182,43 @@ fn out_of_v1_ranges_and_unparsed_versions_are_not_evaluated() {
     let lib = [installed("pkg:npm/lib@1.0.0", "lib", "1.0.0", "npm")];
     assert_eq!(findings(&lib, &[only_listed], &[]), (vec![], 1));
 }
+
+#[test]
+fn each_other_language_package_is_counted_and_no_distribution_package_is() {
+    // (purl, the ecosystem and name of a record that holds its version, pairs counted)
+    let cases = [
+        ("pkg:maven/org.acme/lib@1.0", "Maven", "org.acme:lib", 1),
+        ("pkg:nuget/Acme.Lib@1.0.0", "NuGet", "Acme.Lib", 1),
+        ("pkg:gem/lib@1.0.0", "RubyGems", "lib", 1),
+        ("pkg:composer/acme/lib@1.0.0", "Packagist", "acme/lib", 1),
+        (
+            "pkg:deb/debian/lib@1.0-1?distro=debian-12",
+            "Debian:12",
+            "lib",
+            0,
+        ),
+        (
+            "pkg:rpm/redhat/lib@1.0-1.el9?distro=rhel-9.3",
+            "Red Hat",
+            "lib",
+            0,
+        ),
+        (
+            "pkg:apk/alpine/lib@1.0-r0?distro=alpine-3.19.1",
+            "Alpine:v3.19",
+            "lib",
+            0,
+        ),
+    ];
+    for (purl, ecosystem, name, counted) in cases {
+        let affected = json!([{ "package": { "ecosystem": ecosystem, "name": name },
+            "ranges": [range("ECOSYSTEM", json!([{ "introduced": "0" }, { "fixed": "2.0" }]))] }]);
+        let packages = [installed(purl, "lib", "1.0", "any")];
+        let records = [record("OSV-1", &["OSV-1"], &[], affected)];
+        assert_eq!(
+            findings(&packages, &records, &[]),
+            (vec![], counted),
+            "{purl}"
+        );
+    }
+}

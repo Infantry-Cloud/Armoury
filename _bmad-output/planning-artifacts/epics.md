@@ -1630,10 +1630,13 @@ implementation.
 (v1 ecosystems; amended 2026-12-21, Story 4.14 adds others)
 **When** no Grype finding of that artifact and package has an alias of the record
 **Then** Armoury records a finding with the source OSV (the vulnerability ID and its aliases, the
-package, the record's severity), and Issues and Software show it with that source (FR11, FR12)
+package, the record's severity), and the findings API, the Home issue overview and Software show
+it with that source; the Issues list follows in Story 5.2 (amended 2026-12-22) (FR11, FR12)
 **And** in `ids` mode no OSV finding is made, and Settings → Sources says so in plain words
-**And** a pass counts the other (package, record) pairs as `not_evaluated`, and the chart README
-names the four ecosystems.
+**And** a pass counts as `not_evaluated` the pairs of a Maven, NuGet, RubyGems or Packagist
+package, a `GIT` range or a version that does not parse; distribution packages (deb, rpm, apk) are
+not evaluated and not counted, and the chart README says so and names the four ecosystems (amended
+2026-12-22).
 
 **Given** a later Grype match for the same vulnerability and package, or a withdrawn OSV record
 **When** the artifact is evaluated again
@@ -1753,6 +1756,7 @@ So that I have one place to review the fleet's issues.
 **When** it loads
 **Then** the list column shows "Issues" and a summary line ("3 need attention today. 312 not reviewed yet."); issues (one vulnerability or licence in one package version, across its places — UX-DR39) grouped Licences (hidden at 0), Critical, High, Medium, Low, Negligible (hidden at 0) and Not rated yet (hidden at 0), each with its count; standard rows (name + version · severity · Actively exploited · where; right column the review-status chip, and "Mixed · N of M" once Story 5.8 adds per-software decisions); "N more High" rows for long groups; the pager "1–25 of 312 · page 1 of 13" (25 per page, never infinite scroll); and coverage-gap rows in place (UX-DR9, UX-DR11, UX-DR26, ARCH38)
 **And** the order is stated above the list in words: "Actively exploited sorts first in each group"; EPSS is never shown.
+**And** an issue that only OSV reports shows that source, as its Software row does (added 2026-12-22; Story 4.13).
 
 **Given** the filters — the type segmented control All · Vulnerabilities · Licences with counts ("Licences 0" stays visible), the Review status filter listing **Needs attention** — the issues counted as Needs attention (`needs_attention=true`, ARCH38), with that count — above the five statuses with counts (default Not reviewed yet) and the search field ("Find a package or vulnerability", `/`)
 **When** applied

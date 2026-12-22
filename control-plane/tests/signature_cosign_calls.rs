@@ -142,6 +142,9 @@ async fn the_registry_password_reaches_cosign_only_in_its_docker_config(
         let folder = Path::new(folder);
         let own = folder.starts_with(&fleet.server.temp) && folder != fleet.server.temp;
         assert!(own, "{} is the call's own folder", folder.display());
+        // 0700 and 0600; `get(..10)` drops the attribute mark that some systems add (`@`, `.`).
+        let modes: Vec<_> = call.modes.iter().map(|mode| mode.get(..10)).collect();
+        assert_eq!(modes, [Some("drwx------"), Some("-rw-------")]);
         // The password is in the Docker config of that call, for this registry only.
         let config: Value =
             serde_json::from_str(call.docker_config.as_deref().ok_or("no Docker config")?)?;
