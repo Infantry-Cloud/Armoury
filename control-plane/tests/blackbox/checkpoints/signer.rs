@@ -18,6 +18,8 @@ use crate::blackbox::{
 
 /// A migrated store and a control plane that signs with its own key.
 pub struct Signer {
+    /// Before `store`: fields drop in this order, and a live server holds the database.
+    pub server: Server,
     pub store: Store,
     pub work: Workspace,
     pub key: SigningKey,
@@ -25,7 +27,6 @@ pub struct Signer {
     pub env: Env,
     /// The settings of the starts so far on top of the key's; each restart applies them again.
     settings: Env,
-    pub server: Server,
     /// A session of the lowest role.
     pub auditor: String,
 }

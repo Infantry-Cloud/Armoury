@@ -124,8 +124,9 @@ impl Server {
 
 /// A served control plane with its agent listener, and an admin session.
 pub struct Plane {
-    pub store: Store,
+    /// Before `store`: fields drop in this order, and a live server holds the database.
     pub server: Server,
+    pub store: Store,
     pub port: AgentPort,
     pub admin: String,
 }

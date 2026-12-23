@@ -2007,3 +2007,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.14 close, 2026-12-23): `ci:e2e` now prints the Pods, the events and the current and previous control-plane log directly after a failed test, before the redeploy replaces the Pod (`pod_state`). The cause is still unknown; the next failure of this kind shows it.
 - Progress (Story 4.14 close, 2026-12-23): the cause is known. CI run 51233095451 on `ff5a5e6e` failed in the same way, and `pod_state` printed it: the Pod was `Evicted` from `worker-2` ("The node was low on resource: ephemeral-storage", request 0), not crashed; the new Pod started 6 s later on `worker-4`. The dev control plane, with a 3.9 GB Grype DB, ran on `worker-2` too, and the root disk has 26 GB. Fix: the chart and the dev container request `ephemeral-storage: 12Gi` (two Grype DBs and a staging import, about 11 GB), so the scheduler counts them. Open until a CI run on the fix passes.
 - Resolution (Story 4.14 close, 2026-12-23): the `ephemeral-storage` request. CI run 51244267248 on `b6ede13e` passed the whole `e2e` job (61, durability 1, air-gap 3) with no eviction. One run is not a proof for each node state; `pod_state` prints the reason if it comes back.
+
+## DW-203: The test databases of a full `check:test-db` run fill the node disk, and the kubelet evicts the Pod
+
+- Status: open
+- Owner: Story 4.14 (close stage; `control-plane/tests/blackbox/database.rs`, `mise-tasks/check/test-db.yaml`)
+- Source: CI run 51254700623 on `cd772e6d` (Story 4.14 close, 2026-12-23)
+- Severity: medium
+- Detail: 213 of 301 database tests failed after 05:26:40Z ("terminating connection due to administrator command", then `PoolTimedOut`). The events of the namespace `armoury-gate` name the cause: `Evicted ... The node was low on resource: ephemeral-storage ... request is 0` on `worker-4`. `Database::create` made a database for each test and nothing dropped it: a partial run on the workstation grew from 228 MB to 1,047 MB in 63 tests, so a full run needs about 4 GB (estimate). Same class as DW-202.
+- Fix: each `Database` is dropped at the end of its test (`impl Drop`), and the test Pod requests `ephemeral-storage: 2Gi`. In a run of 21 tests only the databases of the running tests existed. The drop does not use `WITH (FORCE)`: a connection that the server cuts ends the workstation's `kubectl port-forward`, and all later tests fail (tried). A struct that holds a server and its store must declare the server first (`Plane`, `Fleet`, `Signer`).

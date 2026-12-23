@@ -35,6 +35,8 @@ spec:
         requests:
           cpu: "1"
           memory: 256Mi
+          # Above the real use, so a node that is low on disk does not evict this Pod first (DW-203).
+          ephemeral-storage: 2Gi
         limits:
           cpu: "4"
           memory: 2Gi

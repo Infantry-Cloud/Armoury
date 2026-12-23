@@ -120,6 +120,8 @@ context:
 - 2026-12-23 -- Close, gate on that patch: `mise run check` failed once at DW-139 beside the image build, then `check: all steps passed` alone (`test-rust` 487/487). Dev deployment redeployed: `readyz` 200, the control-plane container requests 12Gi, the source files have the local SHA-256. `mise run e2e`: two runs with one failed spec each (DW-102: `a11y.spec.ts:101`, then `theme.spec.ts:62`), then 58 passed (11.7 min).
 - 2026-12-23 -- Close, fourth push: `develop` at `b6ede13e`. CI run 51244267248: `fast`, `codeql`, `e2e` (61, 1 and 3 specs, no eviction) success; `cluster` failure: `check:test-db` 301/301, then VAL-7 timed out (DW-124); `ci-gate` failure. DW-202 is resolved.
 - 2026-12-23 -- Unattended: the settle of DW-124: VAL-7 prints the output of a failed run; the 300 s limit does not change. Then a fifth push.
+- 2026-12-23 -- Close, fifth push: `develop` at `cd772e6d`. CI run 51254700623: `fast`, `codeql`, `e2e` (61, 1, 3) success; `cluster` failure: the kubelet evicted the test database Pod (DW-203); `ci-gate` failure.
+- 2026-12-23 -- Unattended: DW-203 is fixed at its cause: each test drops its database, and the test Pod requests its storage. 21 of 21 selected database tests passed on the workstation; the full `check:test-db` did not run there (DW-169), CI runs it. No product code changed since the green `mise run e2e`.
 
 ## Review Triage Log
 

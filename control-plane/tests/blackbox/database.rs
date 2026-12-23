@@ -11,6 +11,12 @@ use super::{Settings, TestResult, nanos, s3_stub::S3Stub, secret};
 /// NOTE: a CI test database under load runs one statement per 1 to 2.5 s, so a migration took over 120 s.
 pub const MIGRATE_LIMIT: std::time::Duration = std::time::Duration::from_secs(300);
 
+/// A drop waits up to 10 s for the last connection to end.
+const DROP_ATTEMPTS: u32 = 40;
+const DROP_PAUSE: std::time::Duration = std::time::Duration::from_millis(250);
+/// The SQLSTATE of `DROP DATABASE` while another session uses the database.
+const OBJECT_IN_USE: &str = "55006";
+
 /// A migrated database and the settings of a control plane that uses it (Stories 1.3 and 1.4).
 pub struct Store {
     pub database: Database,
@@ -185,6 +191,41 @@ impl Database {
             admin_password: secret(),
             master_key: format!("{}{}", secret(), secret()),
             serve_env: Vec::new(),
+        }
+    }
+}
+
+/// NOTE: 300 kept databases filled the disk of the CI node, which then evicted the test Pod (DW-203).
+impl Drop for Database {
+    fn drop(&mut self) {
+        let server = self.admin.clone().database("postgres");
+        // No `WITH (FORCE)`: a connection that the server cuts ends the workstation's port-forward.
+        let statement = format!(r#"DROP DATABASE IF EXISTS "{}""#, self.name);
+        // A thread of its own: a test's runtime cannot block on a future inside `drop`.
+        let dropped = std::thread::spawn(move || -> TestResult<()> {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()?;
+            runtime.block_on(async {
+                let mut connection = server.connect().await?;
+                // The server needs a moment to see that the killed control plane is gone.
+                for _ in 0..DROP_ATTEMPTS {
+                    match sqlstate(&mut connection, &statement).await?.as_deref() {
+                        None => return Ok(()),
+                        Some(OBJECT_IN_USE) => tokio::time::sleep(DROP_PAUSE).await,
+                        Some(state) => return Err(format!("SQLSTATE {state}").into()),
+                    }
+                }
+                Err("the database is still in use".into())
+            })
+        })
+        .join();
+        // Best effort: a database that stays must not fail a test that passed.
+        if !matches!(dropped, Ok(Ok(()))) {
+            eprintln!(
+                "could not drop the test database {}: {dropped:?}",
+                self.name
+            );
         }
     }
 }

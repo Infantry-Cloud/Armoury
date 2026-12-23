@@ -18,8 +18,9 @@ use super::super::{
 pub const READER: &str = "reader";
 
 pub struct Fleet {
-    pub store: Store,
+    /// Before `store`: fields drop in this order, and a live server holds the database.
     pub server: Server,
+    pub store: Store,
     pub registry: RegistryStub,
     /// The registry password; made at run time, also for a registry that asks for none.
     pub password: String,
