@@ -80,6 +80,12 @@ function outcome(result) {
 	return { status: result.status, error: result.error?.code };
 }
 
+// `okteto test` reports its progress on stdout, so a timeout names the step that it waited for (DW-124).
+function report(result) {
+	const { status, error } = outcome(result);
+	return `status ${status}, error ${error}; the last output:\n${`${result.stdout}\n${result.stderr}`.trim().slice(-4000)}`;
+}
+
 // Relative path -> SHA-256 of every generated file under root (the spec itself excluded).
 function generatedTree(root) {
 	const entries = readdirSync(root, { recursive: true, withFileTypes: true })
@@ -104,15 +110,15 @@ test('VAL-7 gen:api is repeatable and the api step names an edited generated fil
 	const second = rootWithSpec(dir, 'second');
 
 	const firstRun = run(GEN_API, first, bin);
-	assert.deepEqual(outcome(firstRun), { status: 0, error: undefined }, firstRun.stderr);
+	assert.deepEqual(outcome(firstRun), { status: 0, error: undefined }, report(firstRun));
 	const firstTree = generatedTree(first);
 
 	const rerun = run(GEN_API, first, bin);
-	assert.deepEqual(outcome(rerun), { status: 0, error: undefined }, rerun.stderr);
+	assert.deepEqual(outcome(rerun), { status: 0, error: undefined }, report(rerun));
 	assert.deepEqual(generatedTree(first), firstTree, 'a second run in place gives identical output');
 
 	const secondRun = run(GEN_API, second, bin);
-	assert.deepEqual(outcome(secondRun), { status: 0, error: undefined }, secondRun.stderr);
+	assert.deepEqual(outcome(secondRun), { status: 0, error: undefined }, report(secondRun));
 	assert.deepEqual(generatedTree(second), firstTree, 'a run in another copy gives identical output');
 
 	const paths = Object.keys(firstTree);
