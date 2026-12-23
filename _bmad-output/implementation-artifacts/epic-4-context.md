@@ -22,12 +22,12 @@ Keep findings current and explainable without rescans. When a vulnerability or e
 - Story 4.10: Verify artifact signatures against trusted signers
 - Story 4.13: OSV findings for vulnerabilities that Grype misses
 - Story 4.14: OSV findings for Maven, NuGet, RubyGems and Packagist (backlog)
-- Story 4.15: Meet the one-hour re-evaluation bound at the scale anchor (backlog)
+- Story 4.15: Meet the one-hour re-evaluation bound at the scale anchor
 
 ## Requirements & Constraints
 
-- **One hour at the scale anchor**, from activation to the end of re-evaluation, online and by bundle: feed deltas, enrichment re-joins and OSV-finding passes. A miss is a blocking finding. A separate bound for the weekly air-gapped bundle needs its own Correct Course, after a 1-day delta is recorded.
-- **Delta equals full:** the delta selects work and never changes results; a narrower selection must pass the equivalence test. No image is pulled and no SBOM regenerated.
+- **One hour at the scale anchor**, from activation to the end of re-evaluation, online and by bundle: feed deltas, enrichment re-joins and OSV-finding passes. A miss is a blocking finding. The documented control-plane size there is 8 CPU cores.
+- **One run for each SBOM:** each SBOM's findings are those of one Grype run on that SBOM alone. No image is pulled and no SBOM regenerated.
 - **Fail closed:** validate, then activate atomically. On failure the previous version stays active and the source is stale with its reason.
 - **Air-gapped:** no outbound request on any schedule; feeds arrive only by signed bundle.
 - **Privacy:** OSV mode `ids` (default) sends vulnerability IDs only; `fleet` is opt-in and leaves out excluded purl prefixes; `full` mirrors all of OSV.
@@ -40,14 +40,8 @@ Keep findings current and explainable without rescans. When a vulnerability or e
 
 ## Technical Decisions
 
-- **Re-evaluation:** `grype db diff` between the previous and current DB selects SBOMs through the package index; `scan` re-matches them. Armoury never reads the Grype SQLite schema. The diff runs on a copy of the DB, because it writes to the DBs it opens. Work coalesces to the newest DB; unaffected findings get one run entry, not new history.
-- **The delta is the approved design** (a full re-check qualifies only at 45 minutes or less). On 3,030 images the 7-day delta selected 93 % and projected 4.3 h; the full re-check projected 4.8 h.
-- **Story 4.15 inputs:**
-  - Approved options: more memory, a matcher that keeps the DB open, more scan workers, a narrower selection, a shorter diff. The previous Grype DB must survive a Pod restart (its emptyDir loses it today). Both `mise run perf:reeval` rows must pass, with a 1-day delta recorded.
-  - Corrected cause (2026-12-22): the default 5 GiB limit holds the DB; the story's 57 s load came from a dev Pod with a full page cache. The fixed cost, about 3.8 s per scan, is Grype hashing the whole DB twice (anchore/grype issue 3946). More memory is therefore not the leading option.
-  - With that defect fixed, 4 cores do 3,030 scans in 53 to 60 min (Grype only; the full system is slower). The diff takes 24 to 28 min whatever the size of the change.
-  - Never match several SBOMs in one Grype run: it loses matches.
-  - **Proposal, not approved** (`sprint-change-proposal-2026-12-22-full-recheck.md`): a Grype build with the hash fix, 8 cores for about 3,000 images, and a full re-check on every update in place of the delta, so no previous DB is needed. Its 26 to 55 min is an estimate; it keeps the delta code until an 8-core measurement projects 45 min or less. Until approval, the approved criteria above apply.
+- **Re-evaluation (amended 2026-12-22):** each new Grype DB re-matches every stored SBOM with `scan`'s job. No previous DB is needed. Armoury never reads the Grype SQLite schema. Work coalesces to the newest DB. The delta code stays without a caller until an 8-core measurement projects 45 min or less (Story 4.15, T7 and T8).
+- **Grype:** built from the pinned source with pull request 3947, so a scan does not hash the DB; import and status still do. Never match several SBOMs in one Grype run: it loses matches.
 - **OSV findings:**
   - Same table as Grype findings, with `source` `osv`. They exist only when the instance's own mode is `fleet` or `full`, whatever an imported bundle's mode is.
   - None exists where a Grype finding of the same artifact and package has an alias of the record. A withdrawn record removes its finding.

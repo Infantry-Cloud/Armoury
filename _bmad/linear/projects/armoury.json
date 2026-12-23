@@ -17528,6 +17528,198 @@
       "evidence": null,
       "milestone_key": "epic:4",
       "publication_note": "2026-12-22: not created; the story issue was refused by the free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "story:4:4.15",
+      "kind": "story",
+      "title": "Story 4.15: Meet the one-hour re-evaluation bound at the scale anchor",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/planning-artifacts/epics.md",
+        "id": "story-4.15"
+      },
+      "parent_key": "epic:4",
+      "after": [
+        "story:4:4.14"
+      ],
+      "done_when": "Done under story-lifecycle.md: review complete, mise run check passed, green CI ci-gate",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-23 (Build CHECKPOINT 1): CreateIssue refused with the workspace free issue limit; Reconcile retries."
+    },
+    {
+      "key": "task:story:4:4.15:t1",
+      "kind": "task",
+      "title": "Task T1: Grype built with pull request 3947",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-15-meet-the-one-hour-re-evaluation-bound-at-the-scale-anchor.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:4:4.15",
+      "after": [],
+      "done_when": "Story 4.15 task delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-23: not created; the story issue was refused by the free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.15:t2",
+      "kind": "task",
+      "title": "Task T2: Scan workers from the CPU limit",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-15-meet-the-one-hour-re-evaluation-bound-at-the-scale-anchor.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:4:4.15",
+      "after": [],
+      "done_when": "Story 4.15 task delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-23: not created; the story issue was refused by the free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.15:t3",
+      "kind": "task",
+      "title": "Task T3: Full re-check at each new DB",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-15-meet-the-one-hour-re-evaluation-bound-at-the-scale-anchor.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:4:4.15",
+      "after": [],
+      "done_when": "Story 4.15 task delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-23: not created; the story issue was refused by the free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.15:t4",
+      "kind": "task",
+      "title": "Task T4: A run waits for retrying rescans (DW-180)",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-15-meet-the-one-hour-re-evaluation-bound-at-the-scale-anchor.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:4:4.15",
+      "after": [],
+      "done_when": "Story 4.15 task delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-23: not created; the story issue was refused by the free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.15:t5",
+      "kind": "task",
+      "title": "Task T5: The OSV pass waits for earlier scans (DW-199)",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-15-meet-the-one-hour-re-evaluation-bound-at-the-scale-anchor.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:4:4.15",
+      "after": [],
+      "done_when": "Story 4.15 task delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-23: not created; the story issue was refused by the free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.15:t6",
+      "kind": "task",
+      "title": "Task T6: perf:reeval for the full re-check",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-15-meet-the-one-hour-re-evaluation-bound-at-the-scale-anchor.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:4:4.15",
+      "after": [],
+      "done_when": "Story 4.15 task delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-23: not created; the story issue was refused by the free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.15:t7",
+      "kind": "task",
+      "title": "Task T7: Measurement on 8 cores",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-15-meet-the-one-hour-re-evaluation-bound-at-the-scale-anchor.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:4:4.15",
+      "after": [],
+      "done_when": "Story 4.15 task delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-23: not created; the story issue was refused by the free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.15:t8",
+      "kind": "task",
+      "title": "Task T8: Remove the delta code",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-15-meet-the-one-hour-re-evaluation-bound-at-the-scale-anchor.md",
+        "id": "task-t8"
+      },
+      "parent_key": "story:4:4.15",
+      "after": [],
+      "done_when": "Story 4.15 task delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-23: not created; the story issue was refused by the free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:4:4.15:t9",
+      "kind": "task",
+      "title": "Task T9: Final perf:reeval runs online and by bundle",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-4-15-meet-the-one-hour-re-evaluation-bound-at-the-scale-anchor.md",
+        "id": "task-t9"
+      },
+      "parent_key": "story:4:4.15",
+      "after": [],
+      "done_when": "Story 4.15 task delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:4",
+      "publication_note": "2026-12-23: not created; the story issue was refused by the free issue limit. Reconcile publishes it."
     }
   ],
   "workspace": {

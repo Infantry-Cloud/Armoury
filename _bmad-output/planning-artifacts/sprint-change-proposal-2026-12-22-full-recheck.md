@@ -1,6 +1,8 @@
 # Sprint Change Proposal 2026-12-22: a full re-check in place of the database delta
 
-- Status: proposed. Mode: batch.
+- Status: applied 2026-12-23 in the unattended run of Story 4.15, each item as recommended (Daniel decided the
+  substance on 2026-12-22; `story-lifecycle.md` "Unattended loop"). Daniel can still edit an item. Mode: batch.
+- Item 6 is open at step 2: the lab has no node with 8 cores (its usable workers have 4), so the delta code stays.
 - Trigger: Story 4.15 planning. Daniel chose on 2026-12-22: build Grype with the upstream hash fix, size the control
   plane at 8 CPU cores for about 3,000 images, and always check all images again.
 - Scope: moderate. The words of Stories 4.1, 4.2, 4.6, 4.8 and 4.15, ARCH6, ARCH7 and ARCH28 in `epics.md`, and seven

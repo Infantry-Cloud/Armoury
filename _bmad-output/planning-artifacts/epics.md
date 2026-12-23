@@ -107,8 +107,8 @@ From `architecture.md` (revised 2026-11-01, Rust backend; amended 2026-11-05 by 
 - ARCH3: SeaweedFS (bundled, S3-compatible; external S3 opt-in) holds SBOM blobs and compacted historical snapshots, accessed only via the `blob` module.
 - ARCH4: Jobs via River's Rust client `riverqueue` (pinned `=0.5.0`, requires `sqlx` 0.9 and `jiff`; River migrations via `riverqueue-migrate` run before `sqlx` migrations; fallback `graphile_worker`) with transactional enqueue (job inserted in the same transaction as its data).
 - ARCH5: Evidence ledger — append-only, hash-chained rows in Postgres; no UPDATE/DELETE grants on ledger tables for the application role, which owns no table (`armoury_owner` owns them and is used only by the migration Job and the maintenance CronJob; `armoury_app` is the control-plane login); corrections are superseding entries; ledger and history size and database volume headroom exposed on the health endpoint and in metrics with a warning threshold (default 80 % used); for external Postgres with no budget set, size only and "headroom unknown", no warning (risks R5, R9). Past state lives in history tables (ARCH32).
-- ARCH6: Re-evaluation is a feed-delta join — `grype db diff -o json <previous-db> <current-db>` (Grype pinned, ≥ v0.121.1) gives the changed packages, which select the bounded subset of stored SBOMs through the package index; that subset is re-matched with `scan`'s Grype matcher. Armoury never reads the Grype SQLite schema. Each activated DB lives in its own directory (current and previous kept). Fallback chosen by measurement (Story 4.8): full re-check of every stored SBOM. The delta stage is measurable and backpressure is surfaced honestly (R2).
-- ARCH7: Substrate tools module — Syft/Grype/Grant/cosign (and Typst for PDFs, ARCH35) run as pinned CLI subprocesses bundled in the control-plane image (each added, checksum-verified, by the story that first uses it: Syft 2.3, Grype 2.4, cosign 4.5, Grant 7.1, Typst 6.5) through one `tools` module (timeouts, JSON decoding, stderr capture, version capture). Tool versions are recorded on every finding and evidence entry; credentials go via per-invocation env, never argv; `GRYPE_DB_AUTO_UPDATE=false`; Grype runs with `--by-cve` (ARCH38); bounded parallel worker pool. A long-lived Go matcher sidecar is allowed only if the CLI fails the NFR5 bar (R11).
+- ARCH6: Re-evaluation re-matches every stored SBOM with `scan`'s Grype matcher at each new Grype DB (amended 2026-12-22, sprint-change-proposal-2026-12-22-full-recheck.md: the feed delta by `grype db diff` is removed, because at the scale anchor it took 24 to 28 min whatever the size of the change and selected 93 to 97 % of the fleet). Armoury never reads the Grype SQLite schema. Each activated DB lives in its own directory (current and previous kept, so a scan that runs during an update keeps its database). The documented control-plane size at the scale anchor is 8 CPU cores. Backpressure is surfaced honestly (R2).
+- ARCH7: Substrate tools module — Syft/Grype/Grant/cosign (and Typst for PDFs, ARCH35) run as pinned CLI subprocesses bundled in the control-plane image (each added, checksum-verified, by the story that first uses it: Syft 2.3, Grype 2.4, cosign 4.5, Grant 7.1, Typst 6.5) through one `tools` module (timeouts, JSON decoding, stderr capture, version capture). Tool versions are recorded on every finding and evidence entry; credentials never go in argv (Syft: the environment; cosign: a Docker config of the call); `GRYPE_DB_AUTO_UPDATE=false`; until a release has the fix, Grype is built from its pinned source with pull request 3947, and its version says so (Story 4.15); Grype runs with `--by-cve` (ARCH38); bounded parallel worker pool. A long-lived Go matcher sidecar is allowed only if the CLI fails the NFR5 bar (R11).
 
 **Agent**
 
@@ -147,7 +147,7 @@ From `architecture.md` (revised 2026-11-01, Rust backend; amended 2026-11-05 by 
 
 **Validation & open decisions**
 
-- ARCH28: Performance validation — a load test at the NFR3 scale anchor for R1 (AGE blast-radius latency, NFR2), R2 (re-eval delta throughput, NFR5) and R11 (per-SBOM Grype subprocess cost), with the query-latency SLO surfaced through the NFR8 path from day one.
+- ARCH28: Performance validation — a load test at the NFR3 scale anchor for R1 (AGE blast-radius latency, NFR2), R2 (re-evaluation throughput, NFR5) and R11 (per-SBOM Grype subprocess cost), with the query-latency SLO surfaced through the NFR8 path from day one.
 - ARCH29: Decisions to close before their dependent slice — FR30 scoring model and grade banding (the UX bands are a placeholder — EXPERIENCE Open item 11); FR13 within-group order (actively exploited first, then raw EPSS, then a stable tie-breaker — EXPERIENCE Open item 1); FR15 VEX formats (decided 2026-11-04: OpenVEX + CycloneDX VEX, CSAF deferred; now recorded in `architecture.md`) and the VEX status mapping (open — Story 5.6 amendment, user-approved before implementation); FR23 retention mechanism (decided 2026-11-04, see ARCH30; now recorded in `architecture.md`).
 - ARCH30: **Evidence retention mechanism — signed checkpoints, then archive** (decided by Daniel, 2026-11-04). (1) The ledger table (by entry time) and the history tables (ARCH32, by `valid_to`) are partitioned by month from their first migration. (2) At a configurable interval (default: daily), a checkpoint entry records the chain head hash, entry count and covered time range, and is signed by the `signing` capability in the configured signing mode (ARCH18; Story 4.11, amended 2026-12-08). Signed checkpoints detect a full-chain recompute by a database superuser, which the hash chain alone cannot. Each signed checkpoint is also written outside the database and never overwritten there, so verification also detects a removed tail: the ledger must hold the entry that the newest outside checkpoint names. Verification trusts only public keys that it reads from outside the database. Limits: a change to entries newer than the latest checkpoint is not detected until the next checkpoint, and a person who controls the database, the object store and the signing key is covered only by Rekor anchoring (ARCH37). (3) When a whole monthly partition is older than the retention period (default and minimum 24 months) and is covered by a signed checkpoint, the maintenance CronJob with the `armoury_owner` login exports it to the object store as an archive segment (compressed, with its digest referenced by a ledger entry), verifies the segment against the checkpoint, and only then drops the partition. The application role keeps no DELETE grant. (4) Chain verification starts from the oldest hot checkpoint; archived segments verify independently against their checkpoint. (5) Point-in-time queries and packs for archived windows read verified archive segments, so the window stays reportable. (6) Archive segments are kept forever by default; an admin can enable a purge after a further configurable period, recorded as a ledger entry and never silent (PROC2, NFR11 "never silently deleted"). History-table partitions follow the same archive path.
 
@@ -252,7 +252,7 @@ FR3: Epic 3 - Live cluster inventory via read-only agent
 FR4: Epic 3 - Shipped-vs-running reconciliation
 FR5: Epic 2 (registry/scan gaps) + Epic 3 (agent and unmatched-digest gaps) - Coverage visibility
 FR6: Epic 2 - Uniform fleet-wide Grype scanning
-FR7: Epic 4 - Feed-driven re-evaluation (feed-delta join)
+FR7: Epic 4 - Feed-driven re-evaluation
 FR8: Epic 2 (scan time, tool versions) + Epic 4 (feed versions) - Evaluation provenance
 FR9: Epic 2 - Continuous onboarding within 1 hour
 FR10: Epic 4 - Signed offline feed bundles (air gap)
@@ -1242,7 +1242,7 @@ So that findings can prove which intel they were evaluated against.
 
 **Given** previous database versions
 **When** retention runs
-**Then** at least the current and previous versions are kept so the next re-evaluation can compute a delta.
+**Then** at least the current and previous versions are kept, so a scan that runs during an update keeps its database (amended 2026-12-22).
 
 ### Story 4.2: Feed-delta re-evaluation of stored SBOMs
 
@@ -1254,13 +1254,13 @@ So that findings are already current on CVE day — no rebuilds, no rescans.
 
 **Given** a newly activated database version
 **When** re-evaluation runs
-**Then** `reeval` computes the delta from the previous version with `grype db diff -o json <previous-db> <current-db>` through `tools` (packages with changed matches; added, changed and withdrawn vulnerability records), selects only the stored SBOMs containing those packages through the package index, and re-matches that subset with `scan`'s Grype matcher (FR7, ARCH6)
+**Then** `reeval` re-matches every stored SBOM in scope with `scan`'s Grype matcher (FR7, ARCH6; amended 2026-12-22: Story 4.15 removed the database delta)
 **And** Armoury never reads the Grype SQLite schema itself.
 **And** no image is pulled and no SBOM is regenerated.
 
-**Given** a fixture fleet and two database versions
-**When** delta re-evaluation and a full rescan are both run
-**Then** they produce identical findings (equivalence test — the delta selects work, it never changes results, FR6).
+**Given** a fixture fleet and two real database versions
+**When** re-evaluation runs
+**Then** each SBOM's findings are those of one Grype run on that SBOM alone with the new version (FR6; amended 2026-12-22).
 
 **Given** re-evaluated findings
 **When** they are stored
@@ -1468,7 +1468,7 @@ So that air-gapped posture is as current as connected posture.
 
 **Given** a successfully activated bundle
 **When** activation completes
-**Then** feed-delta re-evaluation (Story 4.2) and enrichment re-join (Story 4.3) run exactly as for online updates, and the import is appended to the evidence ledger with the bundle's manifest digest (FR7, FR8).
+**Then** re-evaluation (Story 4.2) and enrichment re-join (Story 4.3) run exactly as for online updates, and the import is appended to the evidence ledger with the bundle's manifest digest (FR7, FR8).
 
 **Given** a bundle older than or equal to the active feed versions
 **When** it is imported
@@ -1509,7 +1509,7 @@ So that NFR5 and the CVE-day "already re-evaluated" promise are known to hold.
 **Given** the Story 2.13 scale-anchor fixtures and two realistic database versions (including a large feed delta)
 **When** the new version activates
 **Then** fleet-wide re-evaluation completes within one hour, with the delta-computation stage (`grype db diff`), subset size and re-match time each measured separately (NFR5, ARCH28 R2)
-**And** a full re-check of every stored SBOM is measured on the same fixtures, and both results are recorded; choose the full re-check only if it completes in 45 minutes or less (a 25 % margin to the one-hour bound), otherwise keep `grype db diff`; record the choice in `architecture.md` (ARCH6).
+**And** a full re-check of every stored SBOM is measured on the same fixtures, and both results are recorded; choose the full re-check only if it completes in 45 minutes or less (a 25 % margin to the one-hour bound), otherwise keep `grype db diff`; record the choice in `architecture.md` (ARCH6) (amended 2026-12-22: Story 4.15 chose the full re-check; there is no delta stage or subset to measure, and the 45 minutes stay as the check of that choice).
 
 **Given** an enrichment-only update (KEV, EPSS, OSV or CNA re-join)
 **When** it activates
@@ -1684,7 +1684,8 @@ So that NFR5 holds and the Story 4.8 miss is closed.
 **Acceptance Criteria:**
 
 **Given** the dev measurement of 2026-12-21 (one Grype run: 57 s DB load, 38 ms matching, the 4.3 GB DB
-not held in the Pod's page cache)
+not held in the Pod's page cache; corrected 2026-12-22: that Pod had a full page cache, and the fixed cost
+of a scan is that Grype hashes the whole DB two times, anchore/grype issue 3946)
 **When** this story is planned
 **Then** the fix is chosen from the measured options (a memory limit that holds the DB, the R11 matcher
 that keeps the DB open, more scan workers, a narrower selection after the DW-144 test, a shorter diff)
@@ -1692,12 +1693,13 @@ and recorded in `architecture.md`.
 
 **Given** a control-plane Pod restart
 **When** the next feed update activates
-**Then** the previous Grype DB is still present, so the update is a delta, not a full re-check.
+**Then** the update needs no previous Grype DB: the re-evaluation is the same as without the restart
+(amended 2026-12-22).
 
 **Given** the Story 4.8 fixtures and `mise run perf:reeval`
 **When** it runs online and by bundle
-**Then** both rows are `pass`, and a 1-day delta is also recorded; only then is a separate bound for the
-weekly air-gapped bundle considered, through its own Correct Course (NFR5).
+**Then** both rows are `pass` on the documented size for the scale anchor (8 CPU cores), with the re-match
+time, the OSV pass in `fleet` mode and the size of the bundle recorded (NFR5; amended 2026-12-22).
 
 ## Epic 5: Prioritise and triage findings
 
