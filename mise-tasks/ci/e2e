@@ -2,6 +2,7 @@
 #MISE description="CI tier e2e: deploy to a fresh armoury-ci-* namespace (or the pr-<n> preview for a pull request), run the e2e specs with okteto test, redeploy air-gapped and run the air-gap spec, clean up"
 set -euo pipefail
 : "${ARMOURY_OKTETO_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
+: "${ARMOURY_KUBE_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 reports="${ARMOURY_REPORT_DIR:-${RUNNER_TEMP:-${TMPDIR:-/tmp}}/armoury-check}"
@@ -12,6 +13,19 @@ default_egress='[{"to":[{"namespaceSelector":{}}],"ports":[{"protocol":"UDP","po
 extra_egress="${ARMOURY_E2E_EXTRA_EGRESS:-$default_egress}"
 namespace=""
 created=""
+
+# Prints why a Pod restarted or lost readiness, before a redeploy or the cleanup removes it (DW-202).
+pod_state() {
+  local kube=(--context "$ARMOURY_KUBE_CONTEXT" --namespace "$namespace" --request-timeout=30s)
+  echo "ci:e2e: Pod state of $namespace after the failure"
+  kubectl get pods "${kube[@]}" || true
+  kubectl describe pods "${kube[@]}" --selector app.kubernetes.io/name=armoury-control-plane || true
+  kubectl get events "${kube[@]}" --sort-by=.lastTimestamp || true
+  echo "ci:e2e: log of the previous control-plane container, if it restarted"
+  kubectl logs deployment/armoury-control-plane "${kube[@]}" --previous --tail=200 || true
+  echo "ci:e2e: log of the control plane"
+  kubectl logs deployment/armoury-control-plane "${kube[@]}" --timestamps --tail=400 || true
+}
 
 # Deletes only the namespace this run created (AC-14), also on failure and interrupt.
 cleanup() {
@@ -51,16 +65,17 @@ fi
 echo "ci:e2e: namespace $namespace"
 echo "ci:e2e: base URL http://armoury-control-plane.$namespace.svc.cluster.local:8080"
 status=0
-okteto test e2e "${okteto_flags[@]}" --namespace "$namespace" --timeout 30m || status=$?
+okteto test e2e "${okteto_flags[@]}" --namespace "$namespace" --timeout 30m || { status=$?; pod_state; }
 
 # The same namespace again with airGapped: true, then the air-gap spec under the egress policy.
 echo "ci:e2e: redeploying $namespace with airGapped=true"
 if okteto deploy "${okteto_flags[@]}" --namespace "$namespace" --var ARMOURY_AIR_GAPPED=true \
   --var "ARMOURY_EXTRA_EGRESS=$extra_egress" --wait --timeout 20m; then
-  okteto test e2e-airgap "${okteto_flags[@]}" --namespace "$namespace" --timeout 20m || status=$?
+  okteto test e2e-airgap "${okteto_flags[@]}" --namespace "$namespace" --timeout 20m || { status=$?; pod_state; }
 else
   status=1
   echo "ci:e2e: the air-gapped redeploy failed; the air-gap spec did not run" >&2
+  pod_state
 fi
 
 # okteto test returns each report into the workspace; one e2e.xml outside it holds both runs.

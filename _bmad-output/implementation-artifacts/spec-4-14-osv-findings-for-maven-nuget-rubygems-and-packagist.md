@@ -114,6 +114,7 @@ context:
 - 2026-12-23 -- Close, first push: `develop` moved forward from `8ccd04ca` to `10b1dc7f`. CI run 51210762739: `fast`, `cluster`, `codeql` success; `e2e` failure (61 of 61 and durability passed; `airgap.spec.ts:111` lost one connect in its control); `ci-gate` failure. Fixed in `rqpxymzk` `d9d1ab4e` (DW-201): only the control tries again.
 - 2026-12-23 -- Close, second push: `mise run check` green, `develop` at `d9d1ab4e`. CI run 51218814174: `fast`, `cluster`, `codeql` success; `e2e` failure (the control plane refused connections for some seconds, DW-202; the air-gap specs passed); `ci-gate` failure. Two local `mise run ci:e2e` runs passed and did not show the fault.
 - 2026-12-23 -- Close stopped: `ci-gate` is red, so the story stays in `review`. No cause was found for DW-202, and a rerun of the failed job is Daniel's decision (DW-195). DW-191 stays open until the close.
+- 2026-12-23 -- Unattended: the recommended option for DW-202: no rerun of the failed job; `ci:e2e` records the Pod state on a failure (`mise-tasks/ci/e2e`, `cluster-context.test.mjs`), then a third push. The close continues.
 
 ## Review Triage Log
 

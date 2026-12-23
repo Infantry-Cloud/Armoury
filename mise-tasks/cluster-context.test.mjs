@@ -45,7 +45,8 @@
 //   line as ready (no TCP probe), runs `cargo`, and deletes the Pod on exit, failure and SIGINT.
 //   With ARMOURY_TEST_DB_ACCESS=pod-ip it reads the Pod IP instead; an unreachable IP or another
 //   value fails before `cargo`, and the Pod is still deleted (DW-129).
-//   `ci/e2e` deletes its `armoury-ci-*` namespace also when `okteto test` fails.
+//   `ci/e2e` deletes its `armoury-ci-*` namespace also when `okteto test` fails, and reads the Pod
+//   state before the redeploy (DW-202).
 // One flat test, no subtests, so the JUnit testcase keeps the planned check name.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -420,6 +421,11 @@ test('VAL-15 cluster tasks require and pass an explicit Okteto and kube context'
 			testDbBadAccessDeletesItsPod: testDbBadAccess.deletedPods.length > 0,
 			e2eFailRanOktetoTest: e2eFail.called('okteto', 'test'),
 			e2eFailExitsNonZero: e2eFail.failed,
+			// DW-202: the Pod state is read before the redeploy replaces the Pod.
+			e2eFailReadsPodStateFirst: ['get pods', 'get events', 'logs deployment/armoury-control-plane'].every((call) => {
+				const read = e2eFail.clusterArgs.findIndex((args) => args.startsWith(`kubectl ${call} `));
+				return read >= 0 && read < e2eFail.clusterArgs.findLastIndex((args) => args.startsWith('okteto deploy '));
+			}),
 			e2eDeletesItsNamespaceOnFailure: e2eFail.clusterCalls.some(
 				({ words }) => deletesNamespace(words) && words.some((word) => word.startsWith('armoury-ci-')),
 			),
@@ -443,6 +449,7 @@ test('VAL-15 cluster tasks require and pass an explicit Okteto and kube context'
 			testDbBadAccessDeletesItsPod: true,
 			e2eFailRanOktetoTest: true,
 			e2eFailExitsNonZero: true,
+			e2eFailReadsPodStateFirst: true,
 			e2eDeletesItsNamespaceOnFailure: true,
 			publishOffMainExitsNonZero: true,
 			publishOffMainCraneCalls: 0,
