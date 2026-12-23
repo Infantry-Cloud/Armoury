@@ -26,7 +26,7 @@ Keep findings current and explainable without rescans. When a vulnerability or e
 
 ## Requirements & Constraints
 
-- **One hour at the scale anchor**, from activation to the end of re-evaluation, online and by bundle: feed deltas, enrichment re-joins and OSV-finding passes. A miss is a blocking finding. The documented control-plane size there is 8 CPU cores.
+- **One hour at the scale anchor**, from activation to the end of re-evaluation, online and by bundle: feed deltas, enrichment re-joins and OSV-finding passes. A miss is a blocking finding. The documented control-plane size there is 8 CPU cores. It is a projection: the lab has no such node, so the proof is open (DW-181).
 - **One run for each SBOM:** each SBOM's findings are those of one Grype run on that SBOM alone. No image is pulled and no SBOM regenerated.
 - **Fail closed:** validate, then activate atomically. On failure the previous version stays active and the source is stale with its reason.
 - **Air-gapped:** no outbound request on any schedule; feeds arrive only by signed bundle.

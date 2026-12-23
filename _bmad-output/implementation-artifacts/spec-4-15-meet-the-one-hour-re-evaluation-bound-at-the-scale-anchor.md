@@ -2,7 +2,8 @@
 title: 'Story 4.15: Meet the one-hour re-evaluation bound at the scale anchor'
 type: 'feature'
 created: '2026-12-22'
-status: 'ready-for-dev'
+status: 'done'
+baseline_commit: 'f38d1ee6e86ac82e8e894165cbf7de458303c789'
 route: 'dispatch'
 risk: 'normal'
 review_loop_iteration: 0
@@ -25,6 +26,7 @@ context:
 - Each feed update checks every stored SBOM again; the database comparison is removed (Correct Course).
 - At about 3,000 images the documented control-plane size is 8 CPU cores. The lab needs a node with 8 or more cores for the final run.
 - Unattended, 2026-12-23: the text of `sprint-change-proposal-2026-12-22-full-recheck.md` is applied as recommended, items 1 to 6.
+- Daniel, 2026-12-23: the lab cannot get more compute, and the loop must continue. AC 3 changes through `sprint-change-proposal-2026-12-23-no-8-core-node.md` (the text is the agent's recommendation).
 
 ## Boundaries & Constraints
 
@@ -50,15 +52,15 @@ context:
 ## Tasks & Acceptance
 
 **Execution** (order of proposal item 6):
-- [ ] T1 `control-plane/Dockerfile`, `control-plane/grype/skip-unused-db-hash.patch`, `scan/grype.rs`, `scan/tests.rs` -- build Grype `0.122.1+pr3947` from the pinned source and Go image; the scan call sets `GRYPE_DB_VALIDATE_BY_HASH_ON_START=false`, `GOMAXPROCS=1`, `GOGC=400` -- the two hashes are the fixed cost of a scan.
-- [ ] T2 `scan/mod.rs`, `main.rs`, `charts/armoury/` -- scan workers default to the CPU limit, at least 2; document 8 CPU for about 3,000 images.
-- [ ] T3 `reeval/`, the served tests -- each new DB re-checks every stored SBOM; the delta code stays without a caller until T8.
-- [ ] T4 `reeval/store.rs` -- a run waits while a failed rescan of its selection retries, up to its third failure (DW-180).
-- [ ] T5 `scan/store.rs`, `scan/osv/follow.rs`, `tests/osv_passes.rs` -- the OSV pass waits for the scans that started before it (DW-199).
-- [ ] T6 `perf/reeval/`, `mise-tasks/perf/reeval*` -- the full re-check in place of the diff stages, the CPU and memory of the documented size, the OSV pass in `fleet` mode, the bundle size (DW-194).
-- [ ] T7 lab -- a smoke `perf:reeval` run on a small fleet; the projection to 3,030 images on a node with 8 cores.
-- [ ] T8 only when T7 projects 45 min or less: remove `reeval/delta.rs`, the selection by match keys, `latest_two`, the index writes and their tests.
-- [ ] T9 lab -- `mise run perf:reeval` one time online and one time by bundle, on 8 cores; both rows `pass`.
+- [x] T1 `control-plane/Dockerfile`, `control-plane/grype/skip-unused-db-hash.patch`, `scan/grype.rs`, `scan/tests.rs` -- build Grype `0.122.1+pr3947` from the pinned source and Go image; the scan call sets `GRYPE_DB_VALIDATE_BY_HASH_ON_START=false`, `GOMAXPROCS=1`, `GOGC=400` -- the two hashes are the fixed cost of a scan.
+- [x] T2 `scan/mod.rs`, `main.rs`, `charts/armoury/` -- scan workers default to the CPU limit, at least 2; document 8 CPU for about 3,000 images.
+- [x] T3 `reeval/`, the served tests -- each new DB re-checks every stored SBOM; the delta code stays without a caller until T8.
+- [x] T4 `reeval/store.rs` -- a run waits while a failed rescan of its selection retries, up to its third failure (DW-180).
+- [x] T5 `scan/store.rs`, `scan/osv/follow.rs`, `tests/osv_passes.rs` -- the OSV pass waits for the scans that started before it (DW-199).
+- [x] T6 `perf/reeval/`, `mise-tasks/perf/reeval*` -- the full re-check in place of the diff stages, the CPU and memory of the documented size, the OSV pass in `fleet` mode, the bundle size (DW-194).
+- [x] T7 lab -- a smoke `perf:reeval` run on a small fleet, online and by bundle, on 4 cores; the projection to 3,030 images (Change Log).
+- Moved to DW-205, not done: T8 only when T7 projects 45 min or less: remove `reeval/delta.rs`, the selection by match keys, `latest_two`, the index writes and their tests.
+- Moved to DW-181, not done: T9 lab -- `mise run perf:reeval` one time online and one time by bundle, on 8 cores; both rows `pass`.
 
 **Acceptance Criteria** (from `epics.md`, amended 2026-12-22):
 
@@ -77,8 +79,10 @@ and recorded in `architecture.md`.
 
 **Given** the Story 4.8 fixtures and `mise run perf:reeval`
 **When** it runs online and by bundle
-**Then** both rows are `pass` on the documented size for the scale anchor (8 CPU cores), with the re-match
-time, the OSV pass in `fleet` mode and the size of the bundle recorded (NFR5; amended 2026-12-22).
+**Then** both paths pass as a smoke run (50 images) on the lab (4 CPU cores), with the re-match time, the OSV pass
+in `fleet` mode and the size of the bundle recorded, and the time for 3,030 images is recorded as a projection
+(amended 2026-12-23, sprint-change-proposal-2026-12-23-no-8-core-node.md: the lab has no node with 8 cores, so the proof of
+NFR5 at the scale anchor stays open in DW-181).
 
 **Open deferred work:** DW-181 (high), DW-194 items 2 and 3, DW-199, DW-145, DW-180.
 
@@ -86,10 +90,10 @@ time, the OSV pass in `fleet` mode and the size of the bundle recorded (NFR5; am
 
 | AC | Planned test | Level | Result |
 | --- | --- | --- | --- |
-| 1 The fix is chosen and recorded | Manual: `architecture.md` "Substrate Integration", Grype line | manual | |
-| 2 A restart needs no previous DB | `control-plane/tests/reeval_fallbacks.rs::after_a_restart_the_next_db_rechecks_every_scan` and `reeval_runs.rs::a_new_db_rescans_every_stored_sbom` (the same run without the restart) | served, DB | |
-| 3 Both `perf:reeval` rows pass on 8 cores | `mise run perf:reeval` online and by bundle; `mise-tasks/perf/reeval.test.mjs` (stages, gates, row) | load, task | |
-| 4.2 AC 2 (amended) | `control-plane/tests/reeval_equivalence.rs::a_re_evaluation_stores_what_one_grype_run_on_each_sbom_gives` | served, real Grype | |
+| 1 The fix is chosen and recorded | Manual: `architecture.md` "Substrate Integration", Grype line | manual | Recorded |
+| 2 A restart needs no previous DB | `control-plane/tests/reeval_fallbacks.rs::after_a_restart_the_next_db_rechecks_every_scan` and `reeval_runs.rs::a_new_db_rescans_every_stored_sbom` (the same run without the restart) | served, DB | Pass (2026-12-23) |
+| 3 Both `perf:reeval` smoke rows pass on the lab (amended 2026-12-23) | `mise run perf:reeval` online and by bundle; `mise-tasks/perf/reeval.test.mjs` (stages, gates, row) | load, task | Pass (rows 2026-12-23T17:07Z and 17:42Z). NFR5 at 3,030 images: **not proven** (DW-181) |
+| 4.2 AC 2 (amended) | `control-plane/tests/reeval_equivalence.rs::a_re_evaluation_stores_what_one_grype_run_on_each_sbom_gives` | served, real Grype | Pass (2026-12-23) |
 
 ## Implementation Notes
 
@@ -107,8 +111,43 @@ time, the OSV pass in `fleet` mode and the size of the bundle recorded (NFR5; am
 - 2026-12-23 -- Unattended: the open question (approval of the proposal text) took the recommended option; `epics.md` and `architecture.md` have the amended text. Reason: Daniel decided the substance on 2026-12-22, and only the words were open.
 - 2026-12-23 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"). Risk `normal`: no authentication, authorisation, signing or tamper-evidence change.
 - 2026-12-23 -- The three lab workers that take a Pod have 4 cores each (`nproc`, AMD EPYC 7351P); a Pod that asks for 4.5 CPU stays `Pending`. So T7 (as the gate of T8), T8 and T9 wait for a node with 8 cores.
+- 2026-12-23 -- T1 to T6 are written. 28 served tests pass (`reeval_*`, `osv_*`, `bundle_import`, `scan*`). Negative proof in a copy: without the wait, `osv_passes::a_pass_waits_for_a_scan_that_read_the_older_records` fails (the pass has 0 artifacts, so DW-199 is real); with the old rule, `reeval_fallbacks::a_run_waits_for_the_retry_of_a_failed_rescan` fails.
+- 2026-12-23 -- Unattended: `ammonia` 4.2.5 to 4.2.7 (RUSTSEC-2026-0716, published 2026-12-22), because `check:rust` was red. Armoury uses only `is_html`, so it was not exposed.
+- 2026-12-23 -- `check:workflows` needs `MISE_SHELLCHECK_VERSION=0.12.0` on this workstation: another project installed the mise shim of `shellcheck`, which this repository does not pin, and `actionlint` then fails on it.
+- 2026-12-23 -- The change also holds edits of `.pi/extensions/bmad-flow/`, `_bmad/custom/` and `mise-tasks/check/bmad-flow*` that a different session made in this checkout (09:49 to 09:59). They are not part of this story and not in its review diff.
+- 2026-12-23 -- After the review patches: `mise run check` passes (all steps, `api` included) and `check:test-tasks` passes (134). `check:test-db`: 279 of 304 passed. 22 failures came after the port-forward ended (the `okteto` credential command failed) and passed in a second run. `enumeration::a_prefix_of_many_pages_stops_at_its_end` and `onboarding::a_deleted_repository_is_marked_at_the_end_of_the_run` failed two times and passed in a third run. **`enumeration::a_stopped_enumeration_resumes_at_its_cursor` never passed on this workstation today:** it waits at most 180 s, and a round trip to the test Pod took 348 ms (median). A copy without this story's enumeration change gave the same result two times (that test fails, the other two pass). CI (`pod-ip`) must decide.
+- 2026-12-23 -- Dev deployment: the Pod serves the patch (`grype version` says `0.122.1+pr3947`). Check again on 14 images: the same finding counts as with the release (for example 733, 732, 687 and 675), no new finding version and no `scan.reevaluated` entry. No re-evaluation ran there, because an earlier Pod had already checked the fleet on the DB of today; the smoke runs show it.
+- 2026-12-23 -- Smoke `perf:reeval` (50 images, 4 cores): online and bundle rows are `smoke`, no gate missed. OSV pass 16 s, bundle 231 MB, import 8m 46s, re-check after a restart 1m 40s. Two earlier rows are `fail at env`: two parallel runs and the dev Pod had no node for a rollout (DW-86).
+- 2026-12-23 -- **Projection for T7, arithmetic and not a measurement:** the mean Grype run in the full system was 7.7 s (online) and 6.1 s (bundle) with 4 workers. For 3,030 images that is 97 and 77 min on 4 cores, and 49 and 39 min on 8 cores if it scales linearly. So 8 cores can meet the one-hour bound with a small margin (the bundle path adds about 9 min of import), but the 45 min limit of T8 is not certain.
+- 2026-12-23 -- **Stopped (blocker for Daniel):** T7, T8, T9 and AC 3 need a lab node with 8 or more cores. The stage does not hand over to the close stage, because the story cannot be `done`. To continue: add the node, then run Build again with this spec; it starts at T7.
+- 2026-12-23 -- Daniel: no more compute is possible, and the loop must continue. This replaces the line "Stopped" above. AC 3 changed through Correct Course (`sprint-change-proposal-2026-12-23-no-8-core-node.md`); T8 moved to DW-205 and T9 to DW-181. The review patches of pass 1 had no second review pass.
+- 2026-12-23 -- For the close stage: `ci-gate` must be green, `enumeration::a_stopped_enumeration_resumes_at_its_cursor` (DW-119) included. DW-181 and DW-205 do not belong to this story any more; do not resolve them.
 
 ## Review Triage Log
+
+Review pass 1 (2026-12-23), four layers on `anthropic/claude-fable-5-2` over the story diff (baseline `f38d1ee6` to `@`, without `_bmad*`, `.pi` and `bmad-flow*`): Blind Hunter (B1-B12), Edge Case Hunter (E1-E5), Verification Gap (V1-V4, VO1-VO2), Acceptance Auditor (A1-A8). The step-03 subagent was stopped and cannot be continued, so the patches were applied in this session.
+
+| ID | Finding | Verdict | Evidence | Route |
+|----|---------|---------|----------|-------|
+| B1 | A run also rescans removed software | medium | true: `SELECT` had no scope, and the amended 4.2 AC 1 says "in scope"; the cost grows with each removed digest | patch: `IN_SCOPE` in the selection; migration 0033 (a `full` run does not speak for what it left out); a returned digest gets a scan; `reeval_runs.rs::removed_software_is_rescanned_only_when_it_returns`, `reeval_view.rs` |
+| B2 | No integrity check of the DB after the import | low | true and intended: the per-scan hash is the cost that this story removes; import and status keep it, nothing writes to the DB folder after activation, and SQLite reports a broken page | reject |
+| B3, A1 (docs), VO2 | The chart text states the one-hour bound as a fact | medium | no row on 8 cores exists | patch: README and `values.yaml` say "target" and "projection" |
+| A1 | AC 3, T7, T8 and T9 are open | high | true; no lab node has 8 cores | stays open: DW-181 and the story status, not a code change |
+| B4, E3, A7, VO1 | The memory text is old: 4 scan workers and `GOGC=400` | low | the largest run had 189 MB resident (27 bases, workstation), so 4 runs need about 0.8 GB of 5 GiB | patch: the comment says 200 MB |
+| B5, E2 | No upper limit of the default workers without a CPU limit | low | the chart sets a CPU limit, the SBOM workers have the same rule, and the README names the connections | patch: one README sentence; no new limit |
+| B6, A4 | The storage of a full re-check is not documented and has no ledger entry | medium | about 0.9 GB for each update at 3,030 images | patch: README "Size"; new DW-204 |
+| B7, V2 | No test tells the third failure from the second | medium (gap) | `< 2` passed | patch: `a_rescan_that_fails_three_times_is_counted` also checks the wait after failure 2 |
+| E1 | The job's failures from before the run count too | low | true for software that already failed three times; the count in the entry is right at that time and a later retry corrects the scan | patch: the `ponytail:` comment names it |
+| B8, E5, A2 | A `pass` row does not prove the documented size | medium | true | patch: at the scale anchor another scan worker count than 8 is a miss (`size`) |
+| B9, V3 | A failed start of a run has no test any more; the posture time assertion is gone | medium (gap) | the deleted test covered both | patch: `reeval_fallbacks.rs::a_failed_start_records_no_run_until_it_succeeds`; the posture assertion is back |
+| B10, V1, A3 | No test runs the patched Grype | medium (gap) | true | patch: the image build runs the pull request's own test; without the fix it fails (tried). The dev deployment and `perf:reeval` run the binary |
+| B10 (comment) | `mise.toml` says that the image's checksum test reads the pin | low | true | patch |
+| B11 | Two Grype version labels until the next DB | low | true after each Grype change, also before this story; the next DB ends it | reject |
+| B12 | The change holds files of another session | - | true, see the Change Log | for Daniel: only he may split a change |
+| E4, A6 | A short phase cap can end the driver's wait before the restart | low | true for a smoke run | patch: the driver waits the OSV hour too |
+| V4 | The driver's result keys are tested only against fixtures | low | true | covered by the two smoke runs of 2026-12-23 |
+| A5 | The equivalence test compares the product with itself | low | the design allows it: a second instance that never had A | reject |
+| A8 | A comment of four lines in the Dockerfile | low | true | patch |
 
 ## Design Notes
 

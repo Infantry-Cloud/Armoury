@@ -161,7 +161,65 @@ test('/bmad-loop after waits for the working session: the loop starts only after
 	assert.equal(state().handoffSessionFile, undefined);
 });
 
-test('an unattended loop blocks questions, sends continue messages, and stops at the end of the epic', async (t) => {
+test('an armed hand-off never ends silently: it reminds, survives a plain /bmad-loop and reports a blocked story', async (t) => {
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const root = project(t, { stories: { [NORMAL]: 'in-progress' }, specs: { [NORMAL]: { status: 'blocked' } } });
+	const state = () => JSON.parse(readFileSync(join(root, '.pi/bmad/loop-state.json'), 'utf8'));
+	const origin = process.cwd();
+	process.chdir(root);
+	t.after(() => process.chdir(origin));
+	const pi = stubPi();
+	extension(pi);
+	const status = (value) => spec(root, NORMAL, { status: value });
+	const notes = [];
+	const work = stubCtx('work', { notes });
+	const ready = async () => (await pi.tools.bmad_loop_ready.execute('id', {}, undefined, undefined, work)).content[0].text;
+
+	// Armed on a blocked story: Daniel and the agent both learn why the loop could not start.
+	await pi.commands['bmad-loop']('after', work);
+	assert.equal(notes.at(-1)[0], 'warning');
+	assert.match(notes.at(-1)[1], /must resolve this first.*blocked/);
+	assert.match(pi.sent.at(-1)[0], /nothing to run now: .*blocked/);
+
+	// A plain /bmad-loop has nothing to run, but it keeps the hand-off.
+	await pi.commands['bmad-loop']('', work);
+	assert.match(notes.at(-1)[1], /hand-off stays armed/);
+	assert.equal(state().handoffSessionFile, 'work');
+
+	// An idle armed session gets a reminder each time; a new run or a shutdown cancels the pending one.
+	for (const count of [2, 3]) {
+		await pi.handlers.agent_settled({}, work);
+		t.mock.timers.tick(10 * 60_000);
+		assert.equal(pi.sent.length, count);
+		assert.match(pi.sent.at(-1)[0], /still armed/);
+	}
+	for (const event of ['agent_start', 'session_shutdown']) {
+		await pi.handlers.agent_settled({}, work);
+		await pi.handlers[event]({}, work);
+		t.mock.timers.tick(60 * 60_000);
+		assert.equal(pi.sent.length, 3, event);
+	}
+	await pi.handlers.session_start({}, work);
+	t.mock.timers.tick(10 * 60_000);
+	assert.equal(pi.sent.length, 4, 'a resumed session is still armed');
+
+	// Still blocked: the first call is refused, and the corrected record then starts the loop.
+	assert.match(await ready(), /Not started.*stays armed/);
+	status('in-progress');
+	assert.match(await ready(), /End your turn now/);
+	await pi.handlers.agent_settled({}, work);
+	assert.deepEqual(pi.sent.at(-1), ['/bmad-loop', { expandPromptTemplates: true }]);
+
+	// Blocked for Daniel: the second call removes the hand-off with an error.
+	status('blocked');
+	await pi.commands['bmad-loop']('after', work);
+	await ready();
+	assert.match(await ready(), /hand-off is off/);
+	assert.equal(notes.at(-1)[0], 'error');
+	assert.equal(state().handoffSessionFile, undefined);
+});
+
+test('an unattended loop blocks questions, sends continue messages, and stops at the end of the epic when stopAtEpicEnd is true', async (t) => {
 	const other = '2-1-ledger';
 	const root = project(t, {
 		stories: { [NORMAL]: 'review', [other]: 'backlog' },
@@ -205,7 +263,7 @@ test('an unattended loop blocks questions, sends continue messages, and stops at
 	assert.match(notes.at(-1)[1], /epic 1 is complete/);
 });
 
-test('the epic trace runs after the last story of an epic, writes the decision report, and the loop stops after it', async (t) => {
+test('the epic trace runs after the last story of an epic, writes the decision report, and the loop continues with the next epic after it', async (t) => {
 	const last = '1-9-guards';
 	const later = '2-1-ledger';
 	const root = project(t, {
@@ -214,7 +272,7 @@ test('the epic trace runs after the last story of an epic, writes the decision r
 			[NORMAL]: { title: 'Story 1.5: Design tokens', status: 'done' },
 			[last]: { title: 'Story 1.9: Guards', status: 'done' },
 		},
-		flow: { unattended: true },
+		flow: { unattended: true, stopAtEpicEnd: false },
 	});
 	write(root, `${SPEC_DIR}/spec-${last}.md`, "---\ntitle: 'Story 1.9: Guards'\nstatus: 'done'\n---\n\n## Spec Change Log\n\n- 2026-12-04 -- Unattended: plan approved.\n- 2026-12-04 -- Build done.\n");
 
@@ -224,7 +282,7 @@ test('the epic trace runs after the last story of an epic, writes the decision r
 	assert.match(step.prompt, /_bmad-output\/test-artifacts\/traceability\/epic-1-trace\.md/);
 	assert.match(step.prompt, /epic-1-unattended-decisions\.md/);
 
-	// The loop writes the report before the trace kickoff, then stops when the next story is in epic 2.
+	// The loop writes the report before the trace kickoff, then starts epic 2 when the trace stage is complete.
 	const origin = process.cwd();
 	process.chdir(root);
 	t.after(() => process.chdir(origin));
@@ -238,11 +296,14 @@ test('the epic trace runs after the last story of an epic, writes the decision r
 	assert.doesNotMatch(report, /Build done/);
 	assert.ok(kickoffs[0][0].startsWith('/skill:bmad-testarch-trace'), kickoffs[0][0]);
 
-	write(root, '_bmad-output/test-artifacts/traceability/epic-1-trace.md', '# Trace\n\nPASS\n');
+	const trace = '_bmad-output/test-artifacts/traceability/epic-1-trace.md';
+	write(root, trace, "---\nepic_end: 'pending'\n---\n\n# Trace\n");
+	assert.equal(next(root).stage, 'trace', 'the stage is open until ci-gate is green');
+	write(root, trace, "---\nepic_end: 'complete'\n---\n\n# Trace\n");
 	assert.deepEqual([next(root).stage, next(root).story.key], ['build', later]);
 	await pi.commands['bmad-loop']('', stubCtx('trace', { nextFile: 'later', kickoffs, notes }));
-	assert.equal(kickoffs.length, 1, 'no stage of epic 2 starts');
-	assert.match(notes.at(-1)[1], /epic 1 is complete\. Read .*epic-1-trace\.md and .*epic-1-unattended-decisions\.md/);
+	assert.equal(kickoffs.length, 2, 'epic 2 starts without a stop');
+	assert.ok(kickoffs[1][0].startsWith('/skill:bmad-build Story 2.1'), kickoffs[1][0]);
 
 	// An epic that the retrospective marked done needs no trace.
 	const closed = project(t, { stories: { [last]: 'done', [later]: 'backlog' } });

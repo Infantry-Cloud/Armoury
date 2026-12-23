@@ -54,14 +54,13 @@ sbom:
   # How long one Syft run may take (`30s`, `20m`). Empty: 20 minutes. Zero refuses the start.
   timeout: ""
   # The `/tmp` emptyDir where Syft downloads image layers; the root file system stays read-only. A
-  # feed bundle import also uses it: about twice the bundle's size while it runs (Story 4.6). A
-  # feed-delta diff copies the current Grype DB there: about 3.8 GB while it runs (Story 4.8, DW-179).
+  # feed bundle import also uses it: about twice the bundle's size while it runs (Story 4.6).
   scratchSizeLimit: 20Gi
 
 # Vulnerability scanning with Grype (Story 2.4).
 scan:
-  # Concurrent Grype runs (scan jobs, re-evaluation rescans included). Empty: 2. Each run opens the
-  # Grype DB (about 3.8 GB), so raise resources.limits.cpu and memory with it (DW-181).
+  # Concurrent Grype runs (scan jobs, re-evaluation rescans included). Empty: the CPU limit of the
+  # Pod (resources.limits.cpu), at least 2. One run uses one CPU, so more workers than CPUs do not help.
   workers: ""
 
 # The Grype vulnerability DB (Stories 2.4, 4.1), at /var/lib/armoury/feeds.
@@ -142,7 +141,9 @@ signatures:
   trustedRoot: ""
 
 # Syft and Grype run in this container and share its memory: a large image needs about 1 GiB per
-# Syft run and a Grype run about 100 MB, so 5Gi fits the default workers and the server.
+# Syft run and a Grype run about 200 MB, so 5Gi fits the default workers and the server.
+# Each new Grype DB checks every stored SBOM again: 8 CPU and 10Gi are the size for about 3,000 images
+# (README "Vulnerability scanning", "Size").
 # NOTE: `ephemeral-storage` holds two Grype DBs and a staging import (about 11 GB). Without it the
 # scheduler ignores the emptyDirs, and the kubelet evicts this Pod first on a full node (DW-202).
 resources:

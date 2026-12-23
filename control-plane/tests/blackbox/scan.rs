@@ -1,4 +1,4 @@
-//! Story 2.4 helpers: a fake Grype script (DB import, status, diff and scan) with its DB listing
+//! Story 2.4 helpers: a fake Grype script (DB import, status and scan) with its DB listing
 //! stub, a served control plane with one enumerated image and a stored SBOM, and waiting for scan
 //! rows and jobs.
 
@@ -30,13 +30,10 @@ pub const DB_SOURCE: &str = "https://grype.anchore.io/databases/v6/vulnerability
 const SBOM: &str = r#"{"descriptor": {"name": "syft", "version": "1.57.2"}, "artifacts": []}"#;
 /// What an SBOM holds for the fake Grype to print no match (`clean.json`).
 pub const CLEAN_MARKER: &str = "armoury-test-clean";
-/// The diff the fake prints without a `diff.json`: no change.
-pub const EMPTY_DIFF: &str =
-    r#"{"schema": "anchore.io/schema/grype/db-diff/json/0.6.0/results", "databases": {}}"#;
 /// How long a scan may take, the SBOM before it included.
 pub const SCANS_WITHIN: Duration = Duration::from_secs(120);
 
-/// A fake Grype and its DB listing (`DB_VERSION`): `db import`, `db status`, `db diff` and scans, each
+/// A fake Grype and its DB listing (`DB_VERSION`): `db import`, `db status` and scans, each
 /// logged to `calls` and switched by files in `folder` (the methods below).
 pub struct FakeGrype {
     pub folder: PathBuf,
@@ -63,13 +60,6 @@ db)
       && /bin/cp "$3" "$GRYPE_DB_CACHE_DIR/6/status.json" ;;
   status)
     if [ -f "$here/status.json" ]; then /bin/cat "$here/status.json"; else /bin/cat "$GRYPE_DB_CACHE_DIR/6/status.json"; fi ;;
-  diff)
-    if [ -f "$here/fail-diff" ]; then echo "[0001] ERROR unable to diff the databases" >&2; exit 1; fi
-    if [ ! -f "$5/vulnerability.db" ] || [ ! -f "$6/vulnerability.db" ]; then echo "ERROR no DB to diff" >&2; exit 1; fi
-    echo "diff-built $(/usr/bin/sed -n 's/.*"built":"\([^"]*\)".*/\1/p' "$5/status.json") $(/usr/bin/sed -n 's/.*"built":"\([^"]*\)".*/\1/p' "$6/status.json")" >> "$here/calls"
-    # As Grype 0.122.1: the diff writes to both DBs it opens, so their checksums no longer hold (DW-179).
-    echo analyzed >> "$5/vulnerability.db" && echo analyzed >> "$6/vulnerability.db" || exit 1
-    if [ -f "$here/diff.json" ]; then /bin/cat "$here/diff.json"; else echo '{empty}'; fi ;;
   *) echo "ERROR unexpected grype db $2" >&2; exit 9 ;;
   esac ;;
 *)
@@ -78,7 +68,6 @@ db)
   if [ ! -f "$GRYPE_DB_CACHE_DIR/6/vulnerability.db" ] || [ "$GRYPE_DB_AUTO_UPDATE" != false ]; then
     echo "ERROR no DB at $GRYPE_DB_CACHE_DIR, or auto-update on" >&2; exit 8
   fi
-  if [ -s "$GRYPE_DB_CACHE_DIR/6/vulnerability.db" ]; then echo "failed to load vulnerability db: bad db checksum" >&2; exit 1; fi
   if [ -f "$here/fail" ]; then /bin/cat "$here/fail" >&2; exit 1; fi
   while [ -f "$here/slow" ]; do /bin/sleep 0.2; done
   out="$here/scan.json"
@@ -88,7 +77,6 @@ db)
 esac
 "#,
             here = fake.folder.display(),
-            empty = EMPTY_DIFF,
             clean = CLEAN_MARKER,
             built = DB_BUILT,
         );
@@ -131,27 +119,6 @@ esac
         match stderr {
             Some(text) => std::fs::write(path, text)?,
             None => std::fs::remove_file(path)?,
-        }
-        Ok(())
-    }
-
-    /// What `db diff` prints from now on; None: `EMPTY_DIFF`.
-    pub fn diff(&self, diff: Option<&str>) -> TestResult {
-        let path = self.folder.join("diff.json");
-        match diff {
-            Some(text) => std::fs::write(path, text)?,
-            None => std::fs::remove_file(path)?,
-        }
-        Ok(())
-    }
-
-    /// Makes `grype db diff` exit 1, or succeed again.
-    pub fn fail_diff(&self, failing: bool) -> TestResult {
-        let path = self.folder.join("fail-diff");
-        if failing {
-            std::fs::write(path, "")?;
-        } else {
-            std::fs::remove_file(path)?;
         }
         Ok(())
     }

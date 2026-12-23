@@ -19,7 +19,7 @@ use crate::blackbox::{
     },
     database::Store,
     records_stub::BASELINE_MINIMUM,
-    reeval::{DIFF, enumerated, fleet_syft, run_becomes, selected, sorted},
+    reeval::{enumerated, fleet_syft, full_run, run_becomes, run_row, selected, sorted},
     scan::FakeGrype,
 };
 
@@ -151,7 +151,6 @@ async fn a_newer_bundle_re_evaluates_and_is_in_the_ledger(superuser: PgPool) -> 
     let admin = store.session_for("admin").await?;
     assert_imported(&import(&server, &admin, &first)?, &first, ["activated"; 6])?;
     let fleet = enumerated(&store, server, syft).await?;
-    let [a, b, _] = &fleet.ids;
     let mut sql = store.sql().await?;
     let auditor = store.session_for("auditor").await?;
     assert!(
@@ -159,26 +158,20 @@ async fn a_newer_bundle_re_evaluates_and_is_in_the_ledger(superuser: PgPool) -> 
         "the first KEV does not list it"
     );
 
-    grype.diff(Some(DIFF))?;
     let newer = imports.newer()?;
     let response = import(&fleet.server, &admin, &newer)?;
     assert_imported(&response, &newer, ["activated"; 6])?;
 
-    // Story 4.2 as online: a run of the newer DB against the first one rescans what its delta names.
+    // Story 4.2 as online: a run of the newer DB rescans every stored SBOM.
     assert!(
         run_becomes(&mut sql, &imports.newer_db, "evaluated").await?,
         "{}",
         fleet.server.log()
     );
-    let previous: Option<String> =
-        query_scalar("SELECT previous_version FROM reeval.runs WHERE version = $1")
-            .bind(&imports.newer_db)
-            .fetch_one(&mut sql)
-            .await?;
-    assert_eq!(previous.as_deref(), Some(imports.first_db.as_str()));
+    assert_eq!(run_row(&mut sql, &imports.newer_db).await?, full_run());
     assert_eq!(
         selected(&mut sql, &imports.newer_db).await?,
-        sorted(vec![a.clone(), b.clone()])
+        sorted(fleet.ids.to_vec())
     );
 
     // Story 4.3 as online: the open issue joins the newer KEV at read time.

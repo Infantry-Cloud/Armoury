@@ -89,6 +89,7 @@ function focusStory(view: LoopView): StoryState | undefined {
 /** The footer status: always shown, so the loop state is visible at a glance. */
 function statusText(view: LoopView, target: string | undefined, theme: Theme): string {
   const { loop, config } = view;
+  if (!loop.active && loop.handoffSessionFile) return `${theme.fg("warning", "◆ BMAD armed")} ${theme.fg("dim", `· next ${target ?? "none"}`)}`;
   if (!loop.active) return theme.fg("dim", `◇ BMAD off · next ${target ?? "none"}`);
   return `${theme.fg("accent", "◆ BMAD")} ${target ?? "?"} ${theme.fg("dim", `· ${loop.launches}/${config.maxLaunchesPerStory}`)}`;
 }

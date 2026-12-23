@@ -1,6 +1,6 @@
-//! Re-evaluation capability: follows the current Grype DB; for each new version a run selects the
-//! stored SBOMs that the DB delta touches, rescans them with `scan`'s job and, once they are done,
-//! records "fleet evaluated against Grype DB vX", which the rest of the fleet reads (Story 4.2).
+//! Re-evaluation capability: follows the current Grype DB; for each new version a run rescans every
+//! stored SBOM with `scan`'s job and, once they are done, records "fleet evaluated against Grype DB
+//! vX" (Stories 4.2, 4.15). The DB delta of Story 4.2 has no caller until Story 4.15 T8 removes it.
 
 mod delta;
 mod store;
@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use sqlx::PgPool;
 
-use crate::{blob, feeds, inventory::backoff, tools};
+use crate::{feeds, inventory::backoff, tools};
 use store::Run;
 
 /// How often the loop looks for a new DB and for a run whose selection is done.
@@ -31,8 +31,6 @@ pub enum Error {
     Copy(std::io::Error),
     #[error("Grype's DB diff is not a diff document: {0}")]
     Json(#[from] serde_json::Error),
-    #[error("object store: {0}")]
-    Blob(#[from] blob::Error),
     #[error("feeds: {0}")]
     Feeds(#[from] feeds::Error),
 }
@@ -40,28 +38,16 @@ pub enum Error {
 #[derive(Clone, Debug)]
 pub struct Reeval {
     pool: PgPool,
-    blob: blob::Store,
     feeds: feeds::Feeds,
     queue: riverqueue::Client,
 }
 
 impl Reeval {
-    pub fn new(
-        pool: PgPool,
-        blob: blob::Store,
-        feeds: feeds::Feeds,
-        queue: riverqueue::Client,
-    ) -> Self {
-        Self {
-            pool,
-            blob,
-            feeds,
-            queue,
-        }
+    pub fn new(pool: PgPool, feeds: feeds::Feeds, queue: riverqueue::Client) -> Self {
+        Self { pool, feeds, queue }
     }
 
-    /// The loop: a tokio task, not a River job, since one diff took 17.6 min and River rescues a
-    /// job after 26 min. A failed start waits a growing backoff; finishing runs every tick.
+    /// The loop; a failed start waits a growing backoff, finishing runs every tick.
     pub async fn follow(self) {
         let mut failures = 0;
         let mut start_after = Instant::now();
@@ -101,44 +87,22 @@ impl Reeval {
         }
     }
 
-    /// A run for a current DB without one: a delta from the previous DB folder, else a full run;
-    /// nothing is recorded on a failure.
+    /// A full run for a current DB without one; nothing is recorded on a failure.
     async fn start_new(&self) -> Result<(), Error> {
-        let (Some(current), previous) = self.feeds.latest_two()? else {
+        let Some(current) = self.feeds.current()? else {
             return Ok(());
         };
         if store::has_run(&self.pool, &current.version).await? {
             return Ok(());
         }
-        let (delta, diff_key) = match &previous {
-            Some(previous) => {
-                tracing::info!(
-                    previous = previous.version,
-                    current = current.version,
-                    "computing the Grype DB delta"
-                );
-                let output = delta::diff(self.feeds.grype(), previous, &current).await?;
-                let delta = delta::parse(&output)?;
-                (Some(delta), Some(self.blob.put_content(output).await?))
-            }
-            None => (None, None),
-        };
-        // A run that became ready during the diff gets its entry before the new run supersedes it.
-        self.finish_ready().await;
         let run = Run {
             version: &current.version,
-            previous: previous
-                .as_ref()
-                .map(|db| db.version.as_str())
-                .zip(delta.as_ref()),
-            diff_key: diff_key.as_deref(),
+            previous: None,
+            diff_key: None,
         };
         if let Some(started) = store::start(&self.pool, &self.queue, &run).await? {
             tracing::info!(
                 version = current.version,
-                previous = run.previous.map(|(version, _)| version),
-                keys = delta.as_ref().map(|delta| delta.keys.len()),
-                ids = delta.as_ref().map(|delta| delta.ids.len()),
                 selected = started.selected,
                 superseded = ?started.superseded,
                 "re-evaluation started"

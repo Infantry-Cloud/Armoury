@@ -10,7 +10,7 @@ mod severity;
 pub use follow::follow;
 
 use serde_json::json;
-use sqlx::{AssertSqlSafe, PgConnection};
+use sqlx::{AssertSqlSafe, PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::{ACTOR, Error, store};
@@ -25,6 +25,8 @@ use crate::{
 use merge::{Candidate, Installed, Matched};
 
 const SOURCE: &str = "osv";
+/// The advisory lock key between scans (shared) and a fleet pass (exclusive): 'osv_pass' as ASCII bytes.
+const PASS_LOCK: i64 = 8_030_892_712_811_131_763;
 
 /// What one artifact's evaluation changed, and the candidate pairs it could not evaluate.
 #[derive(Debug, Default, Clone, Copy)]
@@ -41,6 +43,27 @@ struct Stored {
     keys: Vec<String>,
     severity: String,
     affected: String,
+}
+
+/// Before a scan reads the OSV records: until its commit, a pass that starts waits for it (DW-199).
+pub async fn announce_scan(transaction: &mut PgConnection) -> Result<(), Error> {
+    sqlx::query("SELECT pg_advisory_xact_lock_shared($1)")
+        .bind(PASS_LOCK)
+        .execute(transaction)
+        .await?;
+    Ok(())
+}
+
+/// Waits for the scans announced so far: each is then committed, and a later one reads the snapshot
+/// that the caller already saw.
+async fn wait_for_scans(pool: &PgPool) -> Result<(), Error> {
+    let mut transaction = pool.begin().await?;
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(PASS_LOCK)
+        .execute(&mut *transaction)
+        .await?;
+    transaction.commit().await?;
+    Ok(())
 }
 
 /// Evaluates the artifact's OSV findings in the caller's transaction, after locking its `done` scan

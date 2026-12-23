@@ -1,5 +1,5 @@
 // The in-cluster `perf:reeval` driver (Story 4.8, D3-D7): evaluates the fleet on DB A, moves the feed gate to B
-// (online) or imports bundle B, then times enrichment and the full re-check; prints one `RESULT {json}` line.
+// (online) or imports bundle B, then times enrichment and the re-check after a restart; prints one `RESULT {json}` line.
 import { readFileSync } from 'node:fs';
 import { get, request } from 'node:http';
 
@@ -26,10 +26,13 @@ const timing = {
 	round_s: number('REEVAL_ROUND_S', '10'),
 	initial_s: number('REEVAL_INITIAL_S', '86400'),
 	phase_s: number('REEVAL_PHASE_S', '10800'),
-	full_s: number('REEVAL_FULL_S', '3600'),
+	restart_s: number('REEVAL_RESTART_S', '3600'),
 };
 const { databases } = JSON.parse(readFileSync(new URL('./databases.json', import.meta.url), 'utf8'));
 const versions = Object.fromEntries(Object.entries(databases).map(([name, db]) => [name, versionOf(db)]));
+
+// The task's longest wait for the OSV pass before the restart.
+const OSV_WAIT_S = 3600;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const log = (line) => console.log(`${new Date().toISOString()} ${line}`);
@@ -144,7 +147,10 @@ async function connect() {
 async function importBundle(name) {
 	const url = `http://${name}:8080/bundle.tar`;
 	const deadline = Date.now() + timing.phase_s * 1000;
-	while ((await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(READ_TIMEOUT_MS) }).catch(() => null))?.status !== 200) {
+	let head = null;
+	while (head?.status !== 200) {
+		head = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(READ_TIMEOUT_MS) }).catch(() => null);
+		if (head?.status === 200) break;
 		if (Date.now() >= deadline) throw new Error(`${name} served no bundle within ${timing.phase_s} s`);
 		await sleep(10_000);
 	}
@@ -157,7 +163,7 @@ async function importBundle(name) {
 	}
 	if (status !== 201) throw new Error(`importing ${name} answered ${status}: ${body.slice(0, 300)}`);
 	log(`${name} imported in ${Math.round((Date.now() - started) / 1000)} s`);
-	return { upload_start: started, answered_at: Date.now() };
+	return { upload_start: started, answered_at: Date.now(), bytes: Number(head.headers.get('content-length')) };
 }
 
 /** Streams the tar at `url` into the import; `node:http`, since fetch gives up on an answer after 300 s. */
@@ -248,21 +254,21 @@ async function main() {
 			console.log('NEED bundle-b');
 			result.bundle = await importBundle('bundle-b');
 		} else {
-			result.delta = { listed_at: Date.now() };
+			result.online = { listed_at: Date.now() };
 		}
 		const doneB = await until('fleet on B', timing.phase_s, (posture) => evaluatedOn(posture, versions.b, fleet.expected));
-		(result.bundle ?? result.delta).done_at = doneB;
+		(result.bundle ?? result.online).done_at = doneB;
 		result.storage.reevaluated = await databaseBytes();
-		// Enrichment and the full re-check run even when B was not reached: each has its own bound.
+		// Enrichment and the re-check after a restart run even when B was not reached: each has its own bound.
 		if (SOURCE !== 'bundle') result.enrichment = await enrichment();
 		result.verification = await verify();
 		sampling = false;
 		if (SOURCE !== 'bundle') {
-			// The task lists C and deletes the Pod at once, so the old Pod never activates C (D5).
+			// The task waits for the OSV pass, then lists C and deletes the Pod at once, so the old Pod never activates C (D5).
 			console.log('NEED restart');
-			const active = await until('DB C active', timing.phase_s, (posture) => dbActive(posture, versions.c));
-			const doneC = active === null ? null : await until('full re-check on C', timing.full_s, (posture) => evaluatedOn(posture, versions.c, fleet.expected));
-			result.full = { active_at: active, done_at: doneC, stopped_at: Date.now() };
+			const active = await until('DB C active', timing.phase_s + OSV_WAIT_S, (posture) => dbActive(posture, versions.c));
+			const doneC = active === null ? null : await until('fleet on C after the restart', timing.restart_s, (posture) => evaluatedOn(posture, versions.c, fleet.expected));
+			result.restart = { active_at: active, done_at: doneC, stopped_at: Date.now() };
 		}
 	}
 	result.reads = Object.fromEntries(ENDPOINTS.map((endpoint) => [endpoint, summarise(samples[endpoint].ms, samples[endpoint].errors)]));

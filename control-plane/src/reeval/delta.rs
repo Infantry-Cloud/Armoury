@@ -86,6 +86,7 @@ struct Id {
 
 /// Reads a diff document: every package key (a CPE entry also by its CPE's product) and every
 /// vulnerability ID of the package and record sections.
+#[cfg_attr(not(test), expect(dead_code, reason = "Story 4.15 T8"))]
 pub fn parse(bytes: &[u8]) -> Result<Delta, serde_json::Error> {
     let document: Document = serde_json::from_slice(bytes)?;
     if !document.schema.starts_with(SCHEMA_PREFIX) {
@@ -123,6 +124,7 @@ pub fn parse(bytes: &[u8]) -> Result<Delta, serde_json::Error> {
 
 /// Runs the diff from `previous` to `current` in its own run folder (its SQLite temp files land in
 /// TMPDIR) and gives its JSON output.
+#[cfg_attr(not(test), expect(dead_code, reason = "Story 4.15 T8"))]
 pub async fn diff(grype: &Path, previous: &Database, current: &Database) -> Result<Vec<u8>, Error> {
     let folder = tools::RunFolder::create(&std::env::temp_dir(), RUN_FOLDER)?;
     let mut env = feeds::db_env(folder.path(), folder.path());

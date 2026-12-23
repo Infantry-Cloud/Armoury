@@ -10,7 +10,7 @@ use serde_json::json;
 use sqlx::{AssertSqlSafe, PgPool};
 use uuid::Uuid;
 
-use super::{Evaluated, evaluate};
+use super::{Evaluated, evaluate, wait_for_scans};
 use crate::{
     enrichment::{OsvMode, records::IN_SCOPE},
     evidence,
@@ -91,6 +91,8 @@ async fn pass(pool: &PgPool, mode: OsvMode) -> Result<(), Error> {
     .bind(RULES)
     .fetch_one(pool)
     .await?;
+    // A scan that read the records before this snapshot is in the list below once it has committed.
+    wait_for_scans(pool).await?;
     // In `ids` mode only the artifacts that still hold OSV findings change.
     let artifacts: Vec<Uuid> = sqlx::query_scalar(AssertSqlSafe(format!(
         "SELECT sc.artifact_id FROM scan.scans sc JOIN inventory.artifacts a ON a.id = sc.artifact_id \

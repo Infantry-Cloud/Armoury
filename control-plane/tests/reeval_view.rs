@@ -89,5 +89,18 @@ async fn each_scan_reads_its_own_or_the_runs_evaluation(superuser: PgPool) -> Te
         unaffected,
         "the unaffected scan reads the run's finish time"
     );
+
+    // Story 4.15: a full run speaks only for what it selected; the rest was out of scope.
+    query("UPDATE reeval.runs SET mode = 'full', previous_version = NULL")
+        .execute(&mut owner)
+        .await?;
+    let own: (String, bool) = query_as(
+        "SELECT e.db_version, e.evaluated_at = sc.evaluated_at FROM scan.evaluations e \
+         JOIN scan.scans sc ON sc.artifact_id = e.artifact_id WHERE e.artifact_id = $1::uuid",
+    )
+    .bind(id(1))
+    .fetch_one(&mut owner)
+    .await?;
+    assert_eq!(own, (OLD.to_owned(), true), "1 keeps its own scan");
     Ok(())
 }

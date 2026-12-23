@@ -1,12 +1,14 @@
-// The `perf:reeval` arithmetic (Story 4.8), pure: posture predicates of the driver, stage times from the
-// control-plane log (D4), the full re-check and its projection (D5), re-join times (D6), gates, verdict and row.
+// The `perf:reeval` arithmetic (Stories 4.8, 4.15), pure: posture predicates of the driver, stage times from the
+// control-plane log (D4), the re-check after a restart (D5), re-join times (D6), the OSV pass, gates, verdict and row.
 
 // NOTE: in the driver Pod the ConfigMap holds the scale-anchor module beside this one (SCALE_MEASURE).
 const scale = await import(globalThis.process?.env?.SCALE_MEASURE || '../scale-anchor/measure.mjs');
 export const { ENDPOINTS, READ_TIMEOUT_MS, noteRead, summarise, seconds, row, fleetText, trackHealth, toolCosts } = scale;
 
-/** Each bound in seconds (NFR5); the full re-check replaces the delta only within the 25 % margin (ARCH6). */
-export const GATES = { boundS: 3600, fullChoiceS: 2700 };
+/** The bound in seconds (NFR5) and the 25 % margin that the choice of the full re-check rests on (ARCH6). */
+export const GATES = { boundS: 3600, marginS: 2700 };
+/** The scan workers of the documented size for the scale anchor (8 CPU cores, Story 4.15 AC 3). */
+const ANCHOR_WORKERS = 8;
 export const FULL = { repositories: 300, tags: 10 };
 export const FEEDS = ['kev', 'epss', 'cve_list', 'osv', 'end_of_life'];
 const FEED_NAMES = { kev: 'KEV', epss: 'EPSS', cve_list: 'CVE List', osv: 'OSV', end_of_life: 'End of life' };
@@ -83,7 +85,6 @@ function projection(all, version, start, started, done) {
 export function reevaluation(all, version, startAt = null) {
 	const activated = first(all, 'Grype DB activated', (fields) => fields.version === version)?.at;
 	const start = startAt ?? activated;
-	const computing = first(all, 'computing the Grype DB delta', (fields) => fields.current === version);
 	const started = first(all, 're-evaluation started', (fields) => fields.version === version);
 	const done = first(all, 'fleet evaluated against the Grype DB', (fields) => fields.version === version);
 	const imported = startAt === null ? undefined : all.find((event) => event.message === 'feed bundle imported' && event.at >= startAt)?.at;
@@ -91,19 +92,15 @@ export function reevaluation(all, version, startAt = null) {
 		...projection(all, version, start, started, done),
 		total_s: span(start, done?.at),
 		import_s: span(start ?? undefined, imported),
-		// Only a delta run has a diff: after a restart the run is `full`, and an earlier diff did not finish.
-		diff_s: started?.fields.previous === undefined ? null : span(computing?.at, started?.at),
 		rematch_s: span(started?.at, done?.at),
 		selected: number(done?.fields.selected ?? started?.fields.selected),
-		keys: number(started?.fields.keys),
-		ids: number(started?.fields.ids),
 		mode: done?.fields.mode ?? null,
 		not_reevaluated: number(done?.fields.not_reevaluated),
 	};
 }
 
-/** The full re-check of `version` (D5): done within the cap, else `SBOM scanned` lines give a projection. */
-export function fullRecheck(all, version, stoppedAt) {
+/** The re-check of `version` after a Pod restart (D5): done within the cap, else `SBOM scanned` lines give a projection. */
+export function afterRestart(all, version, stoppedAt) {
 	// The last activation: the restarted Pod's, should the old Pod have begun C before it went.
 	const activated = all.findLast((event) => event.message === 'Grype DB activated' && event.fields.version === version)?.at;
 	if (activated === undefined) return null;
@@ -112,7 +109,7 @@ export function fullRecheck(all, version, stoppedAt) {
 	const done = started && first(all, 'fleet evaluated against the Grype DB', (fields) => fields.version === version, started.at);
 	const of = number(started?.fields.selected);
 	if (done) {
-		// A run whose rescans failed finished without re-checking them, so it is not a full re-check.
+		// A run whose rescans failed finished without re-checking them, so it is not done.
 		const missed = number(done.fields.not_reevaluated) ?? 0;
 		const checked = number(done.fields.selected) - missed;
 		return {
@@ -131,8 +128,13 @@ export function fullRecheck(all, version, stoppedAt) {
 	return { done_s: null, checked, of, projected_s: projected, mode: started?.fields.mode ?? null };
 }
 
-/** ARCH6: the full re-check only when a `full` run was done in 45 minutes or less. */
-export const choice = (full) => (full?.mode === 'full' && full.done_s !== null && full.done_s !== undefined && full.done_s <= GATES.fullChoiceS ? 'full' : 'delta');
+/** The first OSV pass in `fleet` mode (DW-194): from its snapshot's activation to `fleet evaluated against OSV`. */
+export function osvPass(all) {
+	const done = first(all, 'fleet evaluated against OSV', (fields) => fields.mode === 'fleet');
+	if (!done) return null;
+	const activated = first(all, 'enrichment snapshot activated', (fields) => fields.feed === 'osv' && String(fields.id) === String(done.fields.snapshot_id));
+	return { pass_s: span(activated?.at, done.at), artifacts: number(done.fields.artifacts), added: number(done.fields.added) };
+}
 
 /** Each feed's re-join (D6): its first proxied request after the open to the first posture read with its `as_of`. */
 export function rejoins(enrichment) {
@@ -146,28 +148,33 @@ export function rejoins(enrichment) {
 
 const over = (value) => value === null || value === undefined || value > GATES.boundS;
 
-/** The missed gates; a stage not measured is a miss. A full re-check not done within its cap is a projection. */
-export function misses(result, stages, joined, full = null) {
-	const gate = result.source === 'bundle' ? 'bundle' : 'delta';
+/** The missed gates; a stage not measured is a miss. */
+export function misses(result, stages, joined, scanWorkers, restarted = null, osv = null) {
+	const gate = result.source;
 	const missed = [];
+	// Another worker count (a node with fewer cores, another limit) does not measure the documented size.
+	if (!isSmoke(result.fleet) && scanWorkers !== ANCHOR_WORKERS) missed.push('size');
 	if (!(result.checked_before >= result.fleet.expected)) missed.push('initial evaluation');
 	if (over(stages?.total_s)) missed.push(gate);
-	if (stages?.diff_s === null || stages?.diff_s === undefined) missed.push(`${gate} diff`);
-	if (stages?.selected === null || stages?.selected === undefined) missed.push(`${gate} subset`);
 	if (stages?.rematch_s === null || stages?.rematch_s === undefined) missed.push(`${gate} re-match`);
+	// A run that left out software did not re-check the fleet (ARCH6).
+	if (!(stages?.selected >= result.fleet.expected)) missed.push(`${gate} subset`);
 	// A run whose rescans failed finished without re-evaluating them.
 	if (stages?.not_reevaluated > 0) missed.push(`${gate} not re-evaluated`);
 	// The driver never read the fleet as evaluated on B.
-	if ((result.source === 'bundle' ? result.bundle : result.delta)?.done_at == null) missed.push(`${gate} posture`);
-	if (result.source === 'bundle') return missed;
+	if ((result.source === 'bundle' ? result.bundle : result.online)?.done_at == null) missed.push(`${gate} posture`);
+	if (result.source === 'bundle') {
+		if (!(result.bundle?.bytes > 0)) missed.push('bundle size');
+		return missed;
+	}
 	for (const feed of FEEDS) {
 		if (over(joined?.[feed])) missed.push(`${feed} re-join`);
 		// D6: a first load only when the gate refused the feed before its open.
 		const entry = result.enrichment?.[feed];
 		if (entry && !(entry.refused_before_open > 0)) missed.push(`${feed} not closed`);
 	}
-	if (!full) missed.push('full re-check not measured');
-	else if (full.not_reevaluated > 0) missed.push('full re-check not re-evaluated');
+	if (over(osv?.pass_s)) missed.push('osv pass');
+	if (over(restarted?.done_s)) missed.push('after a restart');
 	return missed;
 }
 
@@ -180,21 +187,19 @@ export function verdict(result, missed) {
 	return `${prefix ? `${prefix} ` : ''}miss: ${missed.join(', ')}`;
 }
 
-/** R11 for a re-evaluation: diff + selected × mean Grype run ÷ scan workers, with and without a matcher sidecar. */
+/** R11 for a re-evaluation: selected × mean Grype run ÷ scan workers, with and without a matcher sidecar. */
 export function r11Line(stages, costs) {
 	const workers = costs.scanWorkers;
 	const runMs = costs.grype.meanRunMs;
-	if (stages?.diff_s == null || stages?.selected == null || !workers || !runMs) {
-		return 'R11: not evaluated (no diff, subset, scan worker count or Grype runs were logged)';
-	}
-	const total = (perScanMs) => stages.diff_s + (stages.selected * perScanMs) / 1000 / workers;
+	if (stages?.selected == null || !workers || !runMs) return 'R11: not evaluated (no selection, scan worker count or Grype runs were logged)';
+	const total = (perScanMs) => (stages.selected * perScanMs) / 1000 / workers;
 	const saved = (costs.grype.spawnMs ?? 0) + (costs.dbOpenMs ?? 0);
 	const now = total(runMs);
 	const sidecar = total(Math.max(1, runMs - saved));
 	const under = now <= GATES.boundS ? 'but it is under 1 h without one' : `so it would ${sidecar <= GATES.boundS ? '' : 'not '}bring it under 1 h`;
 	return (
-		`R11: diff ${seconds(stages.diff_s)} + ${count(stages.selected)} selected × ${ms(runMs)} mean Grype run ÷ ${workers} scan workers = ${seconds(now)} against 1 h; ` +
-		`a long-lived matcher sidecar saves ${ms(saved)} per scan (spawn + DB open): ${seconds(sidecar)}, ${under}; it does not shorten the diff`
+		`R11: ${count(stages.selected)} selected × ${ms(runMs)} mean Grype run ÷ ${workers} scan workers = ${seconds(now)} against 1 h; ` +
+		`a long-lived matcher sidecar saves ${ms(saved)} per scan (spawn + DB open): ${seconds(sidecar)}, ${under}`
 	);
 }
 
@@ -206,29 +211,30 @@ function reevaluationCell(result, stages) {
 	const from = result.source === 'bundle' ? 'upload start' : 'activation';
 	const projected = stages.total_projected_s == null ? '' : `, projected ${seconds(stages.total_projected_s)}`;
 	const total = stages.total_s === null ? `not done (${from} → done${projected})` : `${seconds(stages.total_s)} (${from} → done)`;
-	const parts = [`${result.source} ${total}${stages.mode && stages.mode !== 'delta' ? ` (mode ${stages.mode})` : ''}`];
-	if (result.source === 'bundle') parts.push(`import ${seconds(stages.import_s)}`);
-	parts.push(`diff ${seconds(stages.diff_s)}`);
-	const keys = stages.keys === null ? '' : ` (keys ${count(stages.keys)}, IDs ${count(stages.ids)})`;
-	parts.push(`subset ${count(stages.selected)} of ${count(result.checked_before)}${keys}`);
+	const parts = [`${result.source} ${total}`];
+	if (result.source === 'bundle') parts.push(`bundle ${megabytes(result.bundle?.bytes)}`, `import ${seconds(stages.import_s)}`);
+	parts.push(`subset ${count(stages.selected)} of ${count(result.checked_before)}`);
 	const sofar = stages.rematch_checked === undefined ? '' : ` (${count(stages.rematch_checked)} rescanned in ${seconds(stages.rematch_window_s)}, projected ${seconds(stages.rematch_projected_s)})`;
 	parts.push(`re-match ${seconds(stages.rematch_s)}${sofar}`);
 	if (stages.not_reevaluated) parts.push(`not re-evaluated ${count(stages.not_reevaluated)}`);
 	return parts.join(' · ');
 }
 
-function fullCell(full) {
-	if (!full) return 'not measured · choice delta';
-	let state = `not done (${count(full.checked)} of ${count(full.of)}, projected ${seconds(full.projected_s)})`;
-	if (full.done_s !== null) state = `done ${seconds(full.done_s)} (${count(full.checked)} of ${count(full.of)}, ${full.mode ?? '-'})`;
-	else if (full.finished_s !== undefined) state = `finished ${seconds(full.finished_s)} with ${count(full.checked)} of ${count(full.of)} re-checked`;
-	return `${state} · choice ${choice(full)}`;
+function restartCell(restarted) {
+	if (!restarted) return 'not measured';
+	if (restarted.done_s !== null) return `done ${seconds(restarted.done_s)} (${count(restarted.checked)} of ${count(restarted.of)}) · ${restarted.done_s <= GATES.marginS ? 'within' : 'above'} the 45 min margin`;
+	if (restarted.finished_s !== undefined) return `finished ${seconds(restarted.finished_s)} with ${count(restarted.checked)} of ${count(restarted.of)} re-checked`;
+	return `not done (${count(restarted.checked)} of ${count(restarted.of)}, projected ${seconds(restarted.projected_s)})`;
 }
 
+/** The control plane's size in this run: its limits, and the scan workers that the node's CPUs gave it. */
+const sizeText = (health, workers) => `size ${health.cpu ?? '-'} CPU / ${health.memory ?? '-'} (${workers ?? '-'} scan workers)`;
+
 /** The record row's cells after Date and Revision (Path, Fleet, Result, Re-evaluation, Enrichment re-join, Full re-check, Other). */
-export function rowCells(result, { stages, joined, full, health, status, r11 }) {
+export function rowCells(result, { stages, joined, restarted, osv, health, scanWorkers, status, r11 }) {
 	const rerouted = (feed) => (result.enrichment?.[feed]?.baseline_rerouted > 0 ? ' (baseline rerouted, DW-178)' : '');
-	const enrichment = result.source === 'bundle' ? '-' : FEEDS.map((feed) => `${FEED_NAMES[feed]} ${seconds(joined[feed])}${rerouted(feed)}`).join(' · ');
+	const pass = osv ? `OSV pass (fleet mode) ${seconds(osv.pass_s)}, ${count(osv.artifacts)} artifacts, ${count(osv.added)} findings` : 'OSV pass (fleet mode) -';
+	const enrichment = result.source === 'bundle' ? '-' : [...FEEDS.map((feed) => `${FEED_NAMES[feed]} ${seconds(joined[feed])}${rerouted(feed)}`), pass].join(' · ');
 	const reads = ENDPOINTS.map((endpoint) => `${endpoint} ${ms(result.reads?.[endpoint]?.p95)}`).join(' · ');
 	const samples = ENDPOINTS.reduce((sum, endpoint) => sum + (result.reads?.[endpoint]?.count ?? 0), 0);
 	const errors = ENDPOINTS.reduce((sum, endpoint) => sum + (result.reads?.[endpoint]?.errors ?? 0), 0);
@@ -237,14 +243,15 @@ export function rowCells(result, { stages, joined, full, health, status, r11 }) 
 		? `verification ${ms(result.verification.ms)} (${result.verification.status}, ${count(result.verification.entries)} entries)`
 		: 'verification -';
 	const other = [
+		sizeText(health, scanWorkers),
 		`initial evaluation on A ${result.initial?.done_s === null || result.initial?.done_s === undefined ? `not done (${result.initial?.stop ?? '-'})` : seconds(result.initial.done_s)}`,
 		`read p95 ${reads} (${count(samples)} reads, errors ${errors})`,
 		verification,
-		`restarts ${health.restarts}, OOM ${health.ooms}${health.memory ? ` (memory limit ${health.memory})` : ''}`,
+		`restarts ${health.restarts}, OOM ${health.ooms}`,
 		`database ${megabytes(storage.before)} → ${megabytes(storage.evaluated)} → ${megabytes(storage.reevaluated)}`,
 	];
 	if (status !== 'pass' && status !== 'smoke') other.push(r11);
-	return [result.source, fleetText(result.fleet), status, reevaluationCell(result, stages), enrichment, result.source === 'bundle' ? '-' : fullCell(full), other.join(' · ')];
+	return [result.source, fleetText(result.fleet), status, reevaluationCell(result, stages), enrichment, result.source === 'bundle' ? '-' : restartCell(restarted), other.join(' · ')];
 }
 
 /** Everything the task needs from the driver result and the log: `{status, row, r11}`. */
@@ -254,9 +261,12 @@ export function report(result, lines, health, date, revision) {
 	const stages = reevaluation(all, b, result.source === 'bundle' ? (result.bundle?.upload_start ?? null) : null);
 	if (result.source === 'bundle' && result.bundle?.upload_start === undefined) stages.total_s = null;
 	const joined = rejoins(result.enrichment);
-	const full = result.source === 'bundle' ? null : fullRecheck(all, result.databases.c, result.full?.stopped_at ?? Date.now());
-	const status = verdict(result, misses(result, stages, joined, full));
-	const r11 = r11Line(stages, toolCosts(lines));
-	const cells = rowCells(result, { stages, joined, full, health, status, r11 });
+	const online = result.source !== 'bundle';
+	const restarted = online ? afterRestart(all, result.databases.c, result.restart?.stopped_at ?? Date.now()) : null;
+	const osv = online ? osvPass(all) : null;
+	const costs = toolCosts(lines);
+	const status = verdict(result, misses(result, stages, joined, costs.scanWorkers, restarted, osv));
+	const r11 = r11Line(stages, costs);
+	const cells = rowCells(result, { stages, joined, restarted, osv, health, scanWorkers: costs.scanWorkers, status, r11 });
 	return { status, row: row([date, revision, ...cells]), r11 };
 }

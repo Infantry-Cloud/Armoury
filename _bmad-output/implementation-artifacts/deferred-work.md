@@ -802,6 +802,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.8 Build, 2026-12-19): the two full `perf:reeval` runs had 0 control-plane restarts and 0 OOM kills (`perf/reeval/record.md` row 2026-12-19T06:22Z (online), row 2026-12-19T06:54Z (bundle)). The lab workers have 26 GB root disks; with two Grype DBs (7.6 GB), the DW-179 copy (3.8 GB) and the 1.1 GB fleet registry, worker 2 had 5.3 GB free during the online diff (the kubelet evicts at about 3.9 GB), and the two 50-image online smoke runs on that node were evicted for ephemeral storage. So `ephemeral-storage` requests (or a volume for the feeds) matter: the scheduler counts no emptyDir use today.
 - Moved (Story 4.8 close, 2026-12-19): the measurements are done (no restart or OOM kill at the scale anchor; the online smoke runs were evicted for node ephemeral storage). The fix is a chart change, which the Story 4.8 Never list forbids (measure, do not tune), so the entry moves to the control-plane chart. Severity stays low.
 - Progress (Story 4.14 close, 2026-12-23): `control-plane.resources.requests.ephemeral-storage` is `12Gi` (DW-202). It covers the `feeds` emptyDir (two DBs and a staging import), not the peak of `/tmp` (image layers, the copy of the feed-delta diff, a bundle import). A cluster whose nodes cannot allocate 12Gi leaves the Pod `Pending`; the chart README says so. Still open: the `/tmp` peak, and a volume for the feeds.
+- Progress (Story 4.15 Build, 2026-12-23): the `12Gi` request also counts during a rollout, when the old and the new Pod exist together. A lab node can allocate 24,788,231,741 bytes, so it holds one control-plane Pod, not two. With the dev Pod and two parallel `perf:reeval` runs, no node had a place, and both rollouts ended at the 10 min progress deadline (rows 2026-12-23T16:28Z). One run at a time rolls out. An operator with one node that fits only one such Pod cannot do a rolling upgrade: decide on the `Recreate` strategy or a smaller request.
 
 ## DW-87: Signatures and attestations are enumerated as images and fail their SBOM for ever
 
@@ -1150,7 +1151,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-119: `enumeration::a_stopped_enumeration_resumes_at_its_cursor` failed once under load
 
-- Status: resolved
+- Status: open (again since 2026-12-23)
 - Owner: `control-plane/tests/enumeration.rs`
 - Source: Story 3.1, Build verification (2026-12-08)
 - Severity: low
@@ -1158,6 +1159,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.4 close, 2026-12-12): it failed again, with three more tests that wait in `connections::wait_for_status` (`enumeration::a_prefix_of_many_pages_stops_at_its_end`, `onboarding::a_deleted_repository_is_marked_at_the_end_of_the_run`, `onboarding_runs::a_cursor_without_a_run_restarts_from_the_first_page`), in CI run 48950209286 attempts 5, 6 and 7 and in a local `check:test-db` on the same tree; attempt 1 of that run passed all four. In each, the connection was still `pending` when the 60 s `ENUMERATES_WITHIN` ended. Measured cause: the test database answers `CREATE DATABASE` in 135 ms and its sessions wait in `ClientRead`, but the port-forward path to it is slow (a new connection through the forward 380 to 860 ms; `kubectl get --raw /version` on the Okteto context 6 to 7 s), so database-only tests took 3 to 4 times longer (`evidence_history::unchanged_write_creates_no_version`: 18 s in attempt 1, 52 to 57 s in attempts 5 to 7, 86 s locally; 22 to 35 s in earlier local runs). The four tests do the most statements (up to 300 repositories). Fix taken (the recommended option above): `ENUMERATES_WITHIN` is 180 s (change `umnpmmry`); the tests still require the status, only a failure takes longer.
 - Progress (Story 4.4 close, 2026-12-12): CI run 48980174022 on `7097174a` passed three of the four (133 to 250 s) and failed `onboarding_runs::a_cursor_without_a_run_restarts_from_the_first_page` later, at `tests/onboarding_runs.rs:105`: its second job run was still `running` when the 60 s `NOTICED_WITHIN` ended (224 of 225, median passing test 69 s). Change `mpmnwpus`: `NOTICED_WITHIN` is 180 s too. Every use is a positive wait, and 180 s stays well below the 15 min default re-enumeration interval, so the tests still show the 10 s test interval.
 - Resolution (Story 4.4 close, 2026-12-12): `ENUMERATES_WITHIN` and `NOTICED_WITHIN` are 180 s (changes `umnpmmry`, `mpmnwpus`). On the slow lab, CI run 48986622901 attempt 2 (`c41e7602`) and run 48999384455 (`0c37fa17`) passed `check:test-db` 225/225, with the four tests at 175 to 250 s. The waits stay positive, and 180 s is well below the 15 min default re-enumeration interval.
+- Progress (Story 4.15 Build, 2026-12-23): `enumeration::a_stopped_enumeration_resumes_at_its_cursor` failed in each of 5 workstation runs at its 180 s wait, also in a copy without that story's enumeration change. A round trip through the port-forward took 348 ms (median, maximum 1.55 s), and the test writes 250 repositories one by one.
 
 ## DW-120: A leaked agent key of the current generation renews without end
 
@@ -1434,7 +1436,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-145: A re-evaluation whose diff keeps failing never falls back, and the diff phase is not shown
 
-- Status: open
+- Status: resolved
 - Owner: `control-plane/src/reeval/` (the next change to `start_new`, with DW-180 and DW-148)
 - Source: Story 4.2, Build review (2026-12-11)
 - Severity: medium
@@ -1442,6 +1444,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Moved (Story 4.7 close, 2026-12-18): outside the Story 4.7 ACs (plan, "Open deferred work"). Story 4.7 delivered the caveat rules it names (`posture/caveats.rs`, a feed's `last_failure`); Story 4.8 runs real delta re-evaluations on real DBs and owns the fallback and the diff phase.
 - Progress (Story 4.8 Build, 2026-12-18): a failed copy of a DB for the diff (`reeval::Error::Copy`, e.g. a full `/tmp`) also retries with the growing backoff and never falls back to a `full` run, like a failed diff.
 - Moved (Story 4.8 close, 2026-12-19): Story 4.8 measured the diff (27m 48s online, 23m 31s by bundle) but did not add the fallback or show the diff phase: that code is outside its ACs. The next change to `reeval` owns it with DW-180.
+- Resolution (Story 4.15 Build, 2026-12-23): no run computes a diff any more, so none can fail or hide. A start that fails is tried again with a growing backoff (`reeval_fallbacks.rs::a_failed_start_records_no_run_until_it_succeeds`).
 
 ## DW-146: How much a daily delta selects, and how much storage its rescans add, is not measured
 
@@ -1799,16 +1802,17 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-180: A re-evaluation run finishes while failed rescans of its selection still retry
 
-- Status: open
+- Status: resolved
 - Owner: `control-plane/src/reeval/` (the next change to `store.rs` `WAITING_JOB`, or the DW-145 fallback work)
 - Source: Story 4.8, Build smoke run (2026-12-18), split from DW-179
 - Severity: medium
 - Detail: `reeval/store.rs` `WAITING_JOB` counts a scan job as waiting only when it has no errors, so a run finishes as soon as each selected rescan has run once, also when they failed and River still retries them (`not_reevaluated` counts them). In the online smoke run the full run on C finished 51 s after its start with 46 of 50 not re-evaluated, while the retries succeeded over the next 21 minutes. `fleet evaluated` then claims a finished run for software that is still being checked. Settle: keep a run waiting while a failed rescan of its selection is retrying (up to its last attempt), and say so in `checking.reevaluating`.
+- Resolution (Story 4.15 Build, 2026-12-23): `WAITING_JOB` counts an open scan job until its third failure (about 3 min of backoff), so a run waits for the retries and `checking.reevaluating` shows them (`reeval_fallbacks.rs::a_run_waits_for_the_retry_of_a_failed_rescan`, `a_rescan_that_fails_three_times_is_counted`). A rescan that fails longer counts as `not_reevaluated`.
 
 ## DW-181: Re-evaluation misses the one-hour bound at the scale anchor (a 7-day delta selects 93 % of the fleet)
 
 - Status: open
-- Owner: Story 4.15 (backlog, before Epic 6; NFR5, ARCH28 R2, R11)
+- Owner: Daniel (NFR5; the first cluster with 8 or more cores for the control plane, or a decision on NFR5)
 - Source: Story 4.8, Build (2026-12-19)
 - Severity: high
 - Detail: `mise run perf:reeval` on the 3,030-image scale-anchor fleet, default values plus the D2 feed gate. Online (`perf/reeval/record.md` row 2026-12-19T06:22Z (online)): B activated 02:14Z; diff 27m 48s; 2,828 of 3,030 selected (15,992 match keys, 38,405 IDs from the 7-day delta 2026-12-09 → 2026-12-16); 1,945 rescanned in 2.6 h, so activation → done projects 4.3 h; the full re-check on C projected 4.8 h (638 of 3,030 in 1 h), so ARCH6 keeps the delta (`architecture.md`). Bundle (row 2026-12-19T06:54Z (bundle)): import 4m 43s, diff 23m 31s, the same subset, but only 368 rescans in 2.6 h (Grype runs about 48 s on that node, likely page-cache misses: Grype checks the 3.8 GB DB's hash on each start), projected 20.5 h. Enrichment-only re-joins pass: KEV 30 s, EPSS 46 s, CVE List 6m 01s, OSV 32 s. R11 (online): diff 27m 48s + 2,828 × 11.5 s mean Grype run ÷ 2 scan workers = 5.0 h; a long-lived matcher sidecar saves 5.5 s per scan (spawn + DB open) → 2.8 h, so the sidecar alone does not reach 1 h, and it does not shorten the diff. Options, combinable: narrow the selection (match keys by ecosystem or distro, DW-146), more scan workers with CPU, the R11 sidecar, a shorter diff (`--packages` only, or a cached analysed DB), and a 1-day delta as the normal case (this run used a 7-day delta, the air-gapped weekly bundle). Settle: choose the fix, then run `mise run perf:reeval` both ways again.
@@ -1821,6 +1825,9 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (2026-12-22, isolated test; corrects the cause in the 2026-12-21 line): two Pods on the lab (Grype 0.122.1 from its release, SHA-256 checked; 2 CPUs; the current Grype DB, 4.18 GB) ran Grype on 3 packages. With a 6 GiB and with a 5 GiB memory limit (the chart default), each run took 3.9 to 4.2 s (DB load 3.6 to 3.9 s), and the DB stayed in the page cache (`memory.events max` +0). After reading two more 4 GB files (as `grype db diff` and its copy do), the runs still took 4.0 to 4.2 s; two runs at the same time took 4.3 to 4.5 s. The hash check made no difference. So a memory limit of 5 GiB holds the DB when nothing else fills the cache, and the 50 s runs of 2026-12-21 came from the dev Pod, whose cache was full of other files (a second DB and the Rust build of `cargo watch`). The 12 GiB `perf:reeval` run is not needed. Not explained yet: the mean Grype run of 11.5 to 14.4 s and the 48 s runs in the `perf:reeval` rows. Candidates: real SBOMs (hundreds of packages, not 3), the work around each run in the scan job, and other load on the node. Next: time one Grype run on a real fleet SBOM, then a short re-evaluation on an evaluated fleet (not a new 8-hour setup).
 - Progress (2026-12-22, real SBOMs): one lab Pod with the chart's default limits (4 CPUs, 5 GiB), the pinned Syft 1.57.2 and Grype 0.122.1, the current DB (4.18 GB, held in the page cache throughout), SBOMs of six fleet bases. Grype per run, three runs each: alpine (16 packages) 6.4 to 6.5 s; node bookworm-slim (234) 7.3 to 7.4 s; python slim (96) 7.8 to 8.2 s; golang alpine (38) 8.5 to 8.9 s; podinfo 7.0.0 (122) 9.1 to 9.2 s; eclipse-temurin JRE (46) 10.1 to 10.8 s. Each run is about 3.8 s of DB load plus 2.5 to 6.7 s of matching; the matching time follows the ecosystems, not the package count. This agrees with the 11.5 to 14.4 s means of the `perf:reeval` rows (the scan job's own work and a shared node add the rest). Arithmetic, not a measurement: a 7-day delta (2,828 scans × about 8.5 s ÷ 2 workers) is about 3.3 h after the diff; a 1-day delta at the 28 % seen on dev (about 850 scans) is about 1 h with 2 workers and about 30 min with 4; the R11 matcher that keeps the DB open saves the 3.8 s load, not the matching. So the fix candidates are, in order: more scan workers (`control-plane.scan.workers`; the node CPUs are the limit), a narrower selection (after the DW-144 test), the R11 matcher, a shorter diff. Next measurement: a re-evaluation on an already evaluated fleet with 4 workers, not a new 8-hour setup (Story 4.15).
 - Progress (Story 4.15, planning, 2026-12-22): the DB load is not a load. Grype 0.122.1 hashes the whole DB two times in each scan, also with `GRYPE_DB_VALIDATE_BY_HASH_ON_START=false` (anchore/grype issue 3946; pull request 3947 is open; 0.123.0 and 0.124.0 have the same code). With that fix, 3,030 scans of the fleet's bases take 53 to 60 min on a lab Pod with 4 CPUs (171 min today with 2 workers), Grype only, with the same output documents. The CPU is then the limit. The diff costs 24 to 28 min whatever the size of the delta. One Grype run for several SBOMs loses matches and is rejected. Numbers: the Design Notes of the Story 4.15 spec.
+- Progress (Story 4.15 Build, 2026-12-23): the fix is in the product: Grype built with pull request 3947, scan workers from the CPU limit, `GOMAXPROCS=1` and `GOGC=400`, and a full re-check at each new DB. Grype only, 4 cores, 5 GiB: 52 min for 3,030 scans (61 min without the two settings). **Not closed:** the proof needs a lab node with 8 or more cores. The three usable workers have 4 (`nproc`), and a Pod that asks for 4.5 CPU stays `Pending`. Then: `mise run perf:reeval` online and by bundle (Story 4.15 T7 to T9).
+- Progress (Story 4.15 Build, 2026-12-23): smoke runs of 50 images on 4 cores pass on both paths (`perf/reeval/record.md`, rows 17:07Z and 17:42Z). Projection for 3,030 images: 77 to 97 min on 4 cores, 39 to 49 min on 8 cores if it scales linearly. The margin to one hour is small, so only the run on 8 cores closes this entry.
+- Moved (Correct Course, 2026-12-23, `sprint-change-proposal-2026-12-23-no-8-core-node.md`): the lab cannot get a node with 8 cores, so Story 4.15 closes with smoke runs and a projection. **NFR5 at 3,030 images is not proven; 4 cores are projected to miss it.** To settle: (a) `mise run perf:reeval` online and by bundle on 8 cores; or (b) Daniel changes the bound or the scale anchor in the PRD. A full run on 4 cores needs no new hardware and would replace the projection for 4 cores.
 
 ## DW-182: The CI `e2e` test container sometimes runs no command for 10 minutes
 
@@ -1935,6 +1942,8 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: medium
 - Detail: (1) Story 4.13 AC 2 says "(connected, or by bundle)". No test makes an OSV finding or an OSV pass from an imported bundle; the path holds by construction, because the import writes the snapshot table that the follower reads (gap G8; Build review finding VO1 was rejected). (2) Story 4.13 AC 4 says "within the same one-hour bound as a feed delta". The only evidence is the assertion in `osv_passes.rs::a_new_osv_snapshot_is_evaluated_and_recorded` on one artifact under a 120 s poll. `perf:reeval` never sets the `fleet` or `full` mode and never reads `scan.osv_fleet_evaluated`, and the pass reads each in-scope artifact one by one (`scan/osv/follow.rs`, `ponytail`) (gap G9). (3) Story 4.5 AC 2 says that a routine fleet-scoped bundle stays in the low hundreds of MB. The only evidence is a manual run (225.6 MB, Story 4.5 Change Log); `perf/reeval/record.md` records no bundle size (gap G7). Settle: a served test that imports a bundle in `fleet` mode and reads the OSV finding and its pass entry; `perf:reeval` runs one path in `fleet` mode, times the OSV pass from the snapshot activation to `scan.osv_fleet_evaluated`, and records the size of bundle B.
 - Progress (2026-12-22): item (1) is settled. `control-plane/tests/bundle_import_osv.rs::an_imported_osv_snapshot_makes_findings_only_in_the_instances_own_mode` imports a real signed bundle air-gapped in `fleet` mode and reads the OSV finding, its source in the findings API and the pass of the imported snapshot; then `ids` mode on the same data removes them, so the instance's own mode decides, never the bundle's. It fails when the follower ignores the mode and when it ignores the imported snapshot. Items (2) and (3), the scale-anchor time of the OSV pass and the bundle size in the record, stay open for the next `perf:reeval` run (Story 4.15).
+- Progress (Story 4.15 Build, 2026-12-23): `perf:reeval` now runs online in `fleet` mode and times the OSV pass from its snapshot's activation (a gate), and the bundle path records the size of bundle B. The numbers at the scale anchor come with the runs of DW-181.
+- Progress (Story 4.15 Build, 2026-12-23): first values from the smoke runs of 50 images: OSV pass 16 s in `fleet` mode, bundle B 231 MB.
 
 ## DW-195: The air-gap egress probe can pass its 5-second bound on a host with two addresses
 
@@ -1974,12 +1983,13 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-199: A scan that commits during an OSV activation can miss the new OSV snapshot until the next one
 
-- Status: open
+- Status: resolved
 - Owner: Story 4.15 (`control-plane/src/scan/osv/follow.rs`, `control-plane/src/scan/store.rs`)
 - Source: reading, during DW-198 (2026-12-22); not reproduced
 - Severity: low
 - Detail: `store::done` evaluates OSV in its own transaction. If its read of `enrichment.osv_records` comes before the commit of a new OSV snapshot, and its own commit comes after the follower listed the `done` scans, then neither evaluates that artifact on the new snapshot. It needs an artifact whose scan was not `done` before, and a follower tick inside the transaction (it can wait there for the ledger chain lock). The next scan of the artifact or the next OSV snapshot corrects it, so a finding is late and not lost. Nothing shows it in the meantime.
 - Fix idea: store the OSV snapshot ID that each scan evaluated, and let the follower take the artifacts whose ID is older.
+- Resolution (Story 4.15 Build, 2026-12-23): reproduced (`osv_passes.rs::a_pass_waits_for_a_scan_that_read_the_older_records` fails without the fix: the pass has 0 artifacts). A scan takes a shared advisory lock before it reads the OSV records, and a pass takes the same lock exclusively before it lists the artifacts, so it waits for the scans that started before it. No snapshot ID for each scan was needed.
 
 ## DW-200: OSV findings: records with only a `versions` list, `GIT` ranges and some versions stay not evaluated
 
@@ -2020,3 +2030,19 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Detail: 213 of 301 database tests failed after 05:26:40Z ("terminating connection due to administrator command", then `PoolTimedOut`). The events of the namespace `armoury-gate` name the cause: `Evicted ... The node was low on resource: ephemeral-storage ... request is 0` on `worker-4`. `Database::create` made a database for each test and nothing dropped it: a partial run on the workstation grew from 228 MB to 1,047 MB in 63 tests, so a full run needs about 4 GB (estimate). Same class as DW-202.
 - Fix: each `Database` is dropped at the end of its test (`impl Drop`), and the test Pod requests `ephemeral-storage: 2Gi`. In a run of 21 tests only the databases of the running tests existed. The drop does not use `WITH (FORCE)`: a connection that the server cuts ends the workstation's `kubectl port-forward`, and all later tests fail (tried). A struct that holds a server and its store must declare the server first (`Plane`, `Fleet`, `Signer`).
 - Resolution (Story 4.14 close, 2026-12-23): change `wxkmwnsl`. CI run 51270618768 on `c0ec9425`: `check:test-db` 301 of 301 in 795 s, no eviction.
+
+## DW-204: Each new Grype DB stores a new, uncompressed scan result for each image
+
+- Status: open
+- Owner: `control-plane/src/blob/` (the next change to stored scan results; decide with Daniel before Epic 9, because it changes how evidence objects are stored)
+- Source: Story 4.15, planning (2026-12-22) and Build review pass 1 (2026-12-23)
+- Severity: medium
+- Detail: `scan/mod.rs` puts Grype's whole JSON output into the object store for each scan. It holds the DB version, so each re-check gives a new object for each image: 308 KiB on average, about 0.9 GB for each update at 3,030 images (estimate from the lab SBOMs), or about 50 daily updates in the default 50 Gi volume, SBOMs not counted. The delta of Story 4.2 selected 93 to 97 % of that fleet, so its growth was almost the same. gzip gives about 90 MB for each update. `perf:reeval` does not record the growth of the object store (asked for in DW-181). Settle: compress the results (and read both forms), or a retention rule for results that a newer scan replaced; add the size of the object store to the `perf:reeval` row.
+
+## DW-205: The delta code of the re-evaluation has no caller
+
+- Status: open
+- Owner: Daniel (decide: remove it, or keep it until DW-181 is settled); `control-plane/src/reeval/delta.rs`
+- Source: Story 4.15 T8, moved by Correct Course (2026-12-23)
+- Severity: low
+- Detail: since Story 4.15 each new Grype DB re-checks every stored SBOM. `reeval/delta.rs`, the match-key part of `reeval/store.rs::select`, `feeds::latest_two`, the writes of `inventory.sbom_match_keys` and their unit tests stay without a product caller, marked `expect(dead_code, reason = "Story 4.15 T8")`. The plan removed them only after a measurement on 8 cores projected 45 min or less. That measurement cannot run in the lab. Recommendation: remove them, because the delta was slower than the full re-check in each measurement; the version control keeps the code.

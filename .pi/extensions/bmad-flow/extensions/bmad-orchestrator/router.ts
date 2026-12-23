@@ -55,10 +55,11 @@ function closePrompt(story: StoryState, label: string): string {
 function tracePrompt(epic: EpicState, label: string): string {
   return [
     `/skill:bmad-testarch-trace epic ${epic.epic} ${label} Epic ${epic.epic} end: every story of the epic is done.`,
-    `1. Trace each acceptance criterion of the epic's stories to its tests and their latest CI result. Write the gate decision (PASS, CONCERNS or FAIL) to ${epic.tracePath}.`,
+    `1. Trace each acceptance criterion of the epic's stories to its tests and their latest CI result. Write the gate decision (PASS, CONCERNS or FAIL) to ${epic.tracePath}, with \`epic_end: 'pending'\` in its frontmatter from the first write.`,
     `2. Read the decision report ${decisionReportPath(epic.epic)}: it lists every unattended decision and every open deferred entry of the epic. Add a summary line for each item that needs Daniel to the trace report, under "For Daniel".`,
-    `3. Then do the epic end steps of ${LIFECYCLE} ("Epic end") and _bmad/custom/jj-vcs.md ("Epic end"): push \`develop\` one time, wait for a green \`ci-gate\`, and show Daniel the commands for \`main\` and the tag. Never run them.`,
-    "If the decision is FAIL or `ci-gate` is red, show no commands: report the reason and stop.",
+    `3. Then do the epic end steps of ${LIFECYCLE} ("Epic end") and _bmad/custom/jj-vcs.md ("Epic end"): push \`develop\` one time, wait for a green \`ci-gate\`, and write the commands for \`main\` and the tag, with the ID of the pushed commit, under "For Daniel". Never run them.`,
+    "If the decision is FAIL, write the reason under \"For Daniel\" and no commands.",
+    "4. When `ci-gate` is green, set `epic_end: 'complete'` as the last step: the loop then ends this session and starts the next epic. If `ci-gate` is red, keep `pending`, write no commands, and report the reason.",
   ].join("\n");
 }
 

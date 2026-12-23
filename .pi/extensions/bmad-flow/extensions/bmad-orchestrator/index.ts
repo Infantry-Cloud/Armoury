@@ -4,11 +4,13 @@ import process from "node:process";
 import { readNextStep, registerBmadCommands, showLoop } from "./commands.ts";
 import { loadFlowConfig } from "./detector.ts";
 import { detectBmadInstall } from "./detector.ts";
+import { lowDisk } from "./disk.ts";
 import type { Ctx, Pi, RunMessage } from "./host.ts";
-import { READY_TOOL, markHandoffReady, settleHandoff } from "./handoff.ts";
+import { HANDOFF_REMINDER, READY_TOOL, REMIND_MS, claimHandoff, isArmed, settleHandoff } from "./handoff.ts";
 import { readLoopState, stopLoop, writeLoopState } from "./loop.ts";
 import { applyFallback, applyPreset } from "./policy.ts";
 import { UNATTENDED } from "./router.ts";
+import type { FlowConfig } from "./types.ts";
 import { type PanelState, clearBmadUi } from "./ui.ts";
 
 // A review or TestArch skill that the user starts by hand gets the review model, as in the loop.
@@ -27,14 +29,14 @@ function fallbackNote(from: string | undefined, to: string, error: string): stri
   return `${failed} (${error.slice(0, 300)}). The BMAD loop switched this stage to ${to}. Continue this stage from where it stopped.`;
 }
 
-/** True when this session runs an unattended loop stage. */
-function unattendedStage(cwd: string, ctx: Ctx): boolean {
+/** The loop settings when this session runs the loop stage; undefined in other sessions or when flow.json is not readable. */
+function stageConfig(cwd: string, ctx: Ctx): FlowConfig | undefined {
   const loop = readLoopState(cwd);
-  if (!loop.active || loop.sessionFile !== ctx.sessionManager.getSessionFile()) return false;
+  if (!loop.active || loop.sessionFile !== ctx.sessionManager.getSessionFile()) return undefined;
   try {
-    return loadFlowConfig(cwd).unattended;
+    return loadFlowConfig(cwd);
   } catch {
-    return false;
+    return undefined;
   }
 }
 
@@ -43,6 +45,21 @@ export default function bmadOrchestrator(pi: Pi): void {
   const panel: PanelState = { pinned: false, titleSet: false };
   // The error of the last run of this session; Pi's own retries are over when the run settles.
   let lastError: string | undefined;
+  const cleanTimer = { nextAt: 0 };
+  let reminder: ReturnType<typeof setTimeout> | undefined;
+
+  const cancelReminder = async () => clearTimeout(reminder);
+  const scheduleReminder = (sessionFile: string | undefined) => {
+    clearTimeout(reminder);
+    reminder = setTimeout(() => {
+      if (isArmed(cwd, sessionFile)) pi.sendUserMessage(HANDOFF_REMINDER);
+    }, REMIND_MS);
+    // The timer must not keep a finished Pi process alive.
+    reminder.unref();
+  };
+  pi.on("agent_start", cancelReminder);
+  pi.on("session_shutdown", cancelReminder);
+
   registerBmadCommands(pi, cwd, panel);
 
   pi.on("input", async (event, ctx) => {
@@ -62,9 +79,20 @@ export default function bmadOrchestrator(pi: Pi): void {
     return { action: "continue" };
   });
 
-  // Daniel is asleep: a question would stall the loop until morning.
   pi.on("tool_call", async (event, ctx) => {
-    if (!QUESTION_TOOL.test(event.toolName) || !unattendedStage(cwd, ctx)) return undefined;
+    const config = stageConfig(cwd, ctx);
+    if (!config) return undefined;
+    const low = await lowDisk(ctx, cwd, config, cleanTimer);
+    if (low) {
+      // The work of the interrupted stage stays in the working copy, and /bmad-loop continues it.
+      stopLoop(cwd);
+      showLoop(ctx, cwd, panel);
+      ctx.ui.notify(`BMAD loop stopped: ${low}`, "warning");
+      ctx.abort();
+      return { block: true, reason: `The BMAD loop stopped: ${low}` };
+    }
+    // Daniel is asleep: a question would stall the loop until morning.
+    if (!config.unattended || !QUESTION_TOOL.test(event.toolName)) return undefined;
     return { block: true, reason: `${UNATTENDED} Do not ask: take the recommended option, record it in the spec Change Log, and continue.` };
   });
 
@@ -75,6 +103,9 @@ export default function bmadOrchestrator(pi: Pi): void {
     }
     const next = readNextStep(cwd, ctx);
     if (next) showLoop(ctx, cwd, panel, next);
+    // A resumed session lost its timer and its background tasks, but it is still armed.
+    const session = ctx.sessionManager.getSessionFile();
+    if (isArmed(cwd, session)) scheduleReminder(session);
   });
 
   pi.registerTool({
@@ -84,10 +115,19 @@ export default function bmadOrchestrator(pi: Pi): void {
     // NOTE: a plain JSON Schema object, so the extension needs no typebox dependency.
     parameters: { type: "object", properties: {} },
     execute: async (_id, _params, _signal, _onUpdate, ctx) => {
-      const armed = markHandoffReady(cwd, ctx.sessionManager.getSessionFile());
-      const text = armed
-        ? "Recorded. End your turn now with one short final message; the BMAD loop then starts its next stage in a new session."
-        : "The BMAD loop hand-off is not armed for this session, so nothing changed. Daniel arms it with /bmad-loop after.";
+      const next = readNextStep(cwd, ctx);
+      const reason = !next ? "The BMAD project files cannot be read." : next.step.kind === "stop" ? next.step.reason : undefined;
+      const claim = claimHandoff(cwd, ctx.sessionManager.getSessionFile(), reason);
+      if (claim === "disarmed") {
+        if (next) showLoop(ctx, cwd, panel, next);
+        ctx.ui.notify(`BMAD loop did not start, and the hand-off is off: ${reason}`, "error");
+      }
+      const text = {
+        ready: "Recorded. End your turn now with one short final message; the BMAD loop then starts its next stage in a new session.",
+        unarmed: "The BMAD loop hand-off is not armed for this session, so nothing changed. Daniel arms it with /bmad-loop after.",
+        refused: `Not started: the loop has nothing to run. ${reason} The hand-off stays armed. If your task resolved this, correct the records on evidence and call the tool again. If only Daniel can resolve it, call the tool again to remove the hand-off, then tell Daniel what to do.`,
+        disarmed: `Not started, and the hand-off is off: ${reason} Tell Daniel exactly what to do.`,
+      }[claim];
       return { content: [{ type: "text", text }], details: {} };
     },
   });
@@ -99,8 +139,13 @@ export default function bmadOrchestrator(pi: Pi): void {
   pi.on("agent_settled", async (event, ctx) => {
     const error = lastError;
     lastError = undefined;
-    const handoff = settleHandoff(cwd, ctx.sessionManager.getSessionFile(), event.aborted === true);
-    if (handoff === "wait") return;
+    const session = ctx.sessionManager.getSessionFile();
+    const handoff = settleHandoff(cwd, session, event.aborted === true);
+    if (handoff === "wait") {
+      scheduleReminder(session);
+      ctx.ui.notify(`BMAD loop armed: it waits for the task of this session, and asks again after ${REMIND_MS / 60_000} minutes without work.`, "info");
+      return;
+    }
     if (handoff === "start") {
       pi.sendUserMessage("/bmad-loop", { expandPromptTemplates: true });
       return;

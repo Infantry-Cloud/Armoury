@@ -1681,6 +1681,8 @@ As the Armoury product owner,
 I want feed-update re-evaluation to finish within one hour at the scale anchor,
 So that NFR5 holds and the Story 4.8 miss is closed.
 
+NOTE (2026-12-23): the story delivers the fix. It does not prove NFR5 at the scale anchor (AC 3, DW-181).
+
 **Acceptance Criteria:**
 
 **Given** the dev measurement of 2026-12-21 (one Grype run: 57 s DB load, 38 ms matching, the 4.3 GB DB
@@ -1698,8 +1700,10 @@ and recorded in `architecture.md`.
 
 **Given** the Story 4.8 fixtures and `mise run perf:reeval`
 **When** it runs online and by bundle
-**Then** both rows are `pass` on the documented size for the scale anchor (8 CPU cores), with the re-match
-time, the OSV pass in `fleet` mode and the size of the bundle recorded (NFR5; amended 2026-12-22).
+**Then** both paths pass as a smoke run (50 images) on the lab (4 CPU cores), with the re-match time, the OSV pass
+in `fleet` mode and the size of the bundle recorded, and the time for 3,030 images is recorded as a projection
+(amended 2026-12-23, sprint-change-proposal-2026-12-23-no-8-core-node.md: the lab has no node with 8 cores, so the proof of
+NFR5 at the scale anchor stays open in DW-181).
 
 ## Epic 5: Prioritise and triage findings
 

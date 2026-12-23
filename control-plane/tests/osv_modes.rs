@@ -24,7 +24,7 @@ use crate::{
 };
 
 /// An OSV snapshot with `GHSA` (npm `lib` below 1.0.1), and finished passes of `(mode, rules)` in order.
-async fn passed(sql: &mut PgConnection, runs: &[(&str, i32)]) -> TestResult {
+pub async fn passed(sql: &mut PgConnection, runs: &[(&str, i32)]) -> TestResult {
     let snapshot: i64 = query_scalar(
         "INSERT INTO enrichment.snapshots (source, version, published, retrieved_at, checksum, \
          entries) VALUES ('osv', '2026-12-10T08:00:00Z', now(), now(), 'sha256:' || repeat('a', 64), \

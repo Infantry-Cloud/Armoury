@@ -119,7 +119,7 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `agent.watch.scope` | `cluster` | What the agent reads: `cluster` (a ClusterRole; every namespace) or `namespace` (a Role with the same rules; the release namespace only, for a namespace that cannot create cluster objects). Any other value does not render. |
 | `control-plane.enumeration.interval` | `15m` | How often every connection is enumerated again (`30s`, `15m`, `1h`); new digests are then SBOM'd and scanned without a trigger, and digests the registry no longer lists (no tag points at them) are marked no longer present. Zero refuses the start. |
 | `control-plane.sbom.workers` | `""` | Concurrent Syft runs (SBOM jobs); empty: the CPU limit of the Pod, at least 2. See "SBOM generation". |
-| `control-plane.scan.workers` | `""` | Concurrent Grype runs (scan jobs, re-evaluation rescans included); empty: 2. Zero or another value that is not a positive whole number refuses the start. See "Vulnerability scanning". |
+| `control-plane.scan.workers` | `""` | Concurrent Grype runs (scan jobs, re-evaluation rescans included); empty: the CPU limit of the Pod, at least 2. Zero or another value that is not a positive whole number refuses the start. See "Vulnerability scanning". |
 | `control-plane.sbom.timeout` | `""` | How long one Syft run may take (`30s`, `20m`) before it is killed and the SBOM job retries; empty: 20 minutes. Zero refuses the start. A value above 24 minutes has no effect: an SBOM job attempt ends then. |
 | `control-plane.sbom.scratchSizeLimit` | `20Gi` | Size limit of the `/tmp` emptyDir where Syft downloads image layers. |
 | `control-plane.feeds.sizeLimit` | `14Gi` | Size limit of the `feeds` emptyDir (`/var/lib/armoury/feeds`) that holds the current and previous Grype vulnerability DBs and a staging import. See "Vulnerability scanning". |
@@ -133,7 +133,7 @@ the control plane reports ready (`GET /api/v1/readyz`) only after it has finishe
 | `control-plane.feeds.bundle.trustedPublicKeys` | `[]` | PEM public keys (cosign ECDSA P-256) that an offline feed bundle import trusts; empty refuses every import. Remove a key to stop trusting it. An entry that is no such key refuses the start. Apart from `signing.previousPublicKeys`. See "Offline feed bundles". |
 | `control-plane.signatures.trustedSigners` | `[]` | The signers whose artifact signatures Armoury trusts: `{kind: key, publicKey: <PEM>}` (ECDSA P-256) or `{kind: keyless, issuer: <OIDC issuer>, subject: <certificate subject>}`, exact strings. Not empty: this list is the signature policy, Settings → Policy is read-only, and a changed list is a new policy version at start. Empty: admins set the signers in Settings → Policy, and until then no signature is checked; a list that was set and is then emptied becomes a new empty version at start, so its signers are no longer trusted. An entry that is not valid refuses the start. See "Artifact signatures". |
 | `control-plane.signatures.trustedRoot` | `""` | A Sigstore `trusted_root.json` (its text: `--set-file control-plane.signatures.trustedRoot=trusted_root.json`) that replaces the built-in public-good root, for a private Sigstore or a newer root. Empty: the built-in root. Text that is not JSON, or JSON without the trusted root `mediaType`, refuses the start. |
-| `control-plane.resources` | requests `100m`/`128Mi`/`12Gi` ephemeral storage, limits `4` CPU/`5Gi` | The control-plane container; Syft and Grype run inside it and share its CPU and memory. The Pod stays `Pending` until a node has `12Gi` of ephemeral storage to allocate (two Grype DBs and a staging import). |
+| `control-plane.resources` | requests `100m`/`128Mi`/`12Gi` ephemeral storage, limits `4` CPU/`5Gi` | The control-plane container; Syft and Grype run inside it and share its CPU and memory. For about 3,000 images set the limits to `8` CPU/`10Gi` (see "Vulnerability scanning", "Size"). The Pod stays `Pending` until a node has `12Gi` of ephemeral storage to allocate (two Grype DBs and a staging import). |
 | `postgres-age.persistence.size` | `20Gi` | Bundled Postgres volume. |
 | `postgres-age.persistence.storageClass` | `""` | Empty: the cluster default StorageClass. |
 | `seaweedfs.persistence.size` | `50Gi` | Bundled SeaweedFS volume. |
@@ -246,6 +246,7 @@ application login owns nothing and cannot create schemas or tables, temporary ta
 
 The control plane opens at most `control-plane.sbom.workers` + `control-plane.scan.workers` + 10
 connections as `armoury_app` (one for each job worker and 8 shared), so leave that room below the server's `max_connections`.
+Both worker counts follow the CPU limit when they are empty.
 
 ## Air-gapped mode and the egress NetworkPolicy
 
@@ -325,16 +326,18 @@ or a retry.
 
 ## Vulnerability scanning
 
-The control plane scans each stored SBOM with the pinned Grype of its image (checked against its
-published SHA-256), with one fleet-wide configuration: `grype sbom:<file> -o json --by-cve`, no
-configuration file, no automatic DB update and no per-artifact or API setting. No finding made
+The control plane scans each stored SBOM with the pinned Grype of its image, with one fleet-wide
+configuration: `grype sbom:<file> -o json --by-cve`, no configuration file, no automatic DB update and no per-artifact or API setting. No finding made
 elsewhere is accepted.
 
 - **Vulnerability DB:** the `feeds` emptyDir at `/var/lib/armoury/feeds`
   (`control-plane.feeds.sizeLimit`, default `14Gi`; each DB is about 3.5 GB unpacked) holds each DB
-  in its own version folder: the current one and the previous one, which the next re-evaluation
-  compares against. Older versions are removed. A Pod restart empties it, so the newest DB
-  downloads again and there is no previous one until the next update.
+  in its own version folder: the current one and the previous one, so a scan that runs during an
+  update keeps its DB. Older versions are removed. A Pod restart empties it, so the newest DB
+  downloads again; a re-evaluation needs no previous DB.
+- **Grype build:** the image builds Grype from its release source (checked against a pinned SHA-256)
+  with the fix of anchore/grype pull request 3947, so a scan does not hash the whole DB again; the
+  import still checks it. The recorded version says so, for example `0.122.1+pr3947`.
 - **Connected mode:** at start and then every `control-plane.feeds.updateInterval` (default `6h`),
   the control plane reads the listing `https://grype.anchore.io/databases/v6/latest.json`. When it
   names a newer DB, the control plane downloads the archive into a staging folder, checks its
@@ -427,9 +430,16 @@ elsewhere is accepted.
   Failures behave as for KEV and EPSS. With `networkPolicy.enabled: true` in connected mode, admit
   `endoflife.date` in `networkPolicy.extraEgress`. Air-gapped: no request is made; the data comes
   in the offline feed bundle.
-- **Workers:** at most `control-plane.scan.workers` Grype runs at once (default 2). Each run opens
-  the Grype DB (about 3.8 GB) from the `feeds` folder, so more workers need a higher CPU and memory
-  limit. A feed-delta re-evaluation rescans the software that the delta selects with these workers.
+- **Workers:** at most `control-plane.scan.workers` Grype runs at once. Empty, the count is the CPU
+  limit of the Pod (`resources.limits.cpu`, default 4), at least 2; without a CPU limit it is the
+  node's CPU count. One run uses one CPU, so more workers need a higher CPU limit.
+- **Re-evaluation:** each new Grype DB checks every stored SBOM of present software again with these
+  workers, behind the first scans of new software. An image that comes back to the registry is scanned then. No image is pulled and no SBOM is made again.
+- **Size:** for about 3,000 images set `control-plane.resources.limits` to `cpu: "8"` and
+  `memory: 10Gi` on a node with at least 8 cores. The target is a re-evaluation within one hour; this size
+  is a projection from a run with 4 cores until `perf/reeval/record.md` has a row with 8. The defaults
+  (4 CPU, `5Gi`) are for smaller fleets. Each re-evaluation also stores one new scan result for each image,
+  about 300 KiB, so about 0.9 GB for 3,000 images: size `seaweedfs.persistence.size` for the updates you keep.
 - A failed scan marks the image `scan_failed` with the reason and retries after 1 min, doubling to
   at most 1 h; an earlier finished scan and its findings stay.
 

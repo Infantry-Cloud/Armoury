@@ -8,21 +8,25 @@ use sqlx::{AssertSqlSafe, PgPool};
 use uuid::Uuid;
 
 use super::{ACTOR, Error, NOT_OLDER, delta::Delta};
-use crate::{evidence, scan::Scan};
+use crate::{enrichment::records::IN_SCOPE, evidence, scan::Scan};
 
 /// The jobs inserted per batch.
 const BATCH: usize = 1000;
 /// River runs lower numbers first; a first scan has the default, 1.
 const RECHECK_PRIORITY: i16 = 2;
 
-/// An open scan job that has not failed: its artifact still waits its turn.
+/// An open scan job before its third failure: its artifact waits its turn or a retry (DW-180).
+/// ponytail: the job's failures count, also those before this run; a rescan that fails longer counts
+/// as `not_reevaluated`, and its later retry still corrects it.
 const WAITING_JOB: &str = "j.kind = 'scan.artifact' \
      AND j.state IN ('available', 'pending', 'scheduled', 'running', 'retryable') \
-     AND coalesce(cardinality(j.errors), 0) = 0";
+     AND coalesce(cardinality(j.errors), 0) < 3";
 
-/// Selects for run `$1` (`$2` previous DB or NULL, `$3` keys, `$4` IDs) by the effective version
+/// Selects in scope for run `$1` (`$2` previous DB or NULL, `$3` keys, `$4` IDs) by the effective version
 /// after the latest started run (`scan.evaluations`' rule); an unindexed SBOM is always selected.
-const SELECT: &str = "WITH last AS (SELECT r.version, r.started_at, d.built FROM reeval.runs r \
+fn select() -> String {
+    format!(
+        "WITH last AS (SELECT r.version, r.started_at, d.built FROM reeval.runs r \
      JOIN feeds.grype_databases d ON d.version = r.version WHERE r.version <> $1 \
      ORDER BY r.started_at DESC, d.built DESC LIMIT 1), \
      done AS (SELECT sc.artifact_id, CASE WHEN last.version IS NULL OR own.built >= last.built \
@@ -30,13 +34,16 @@ const SELECT: &str = "WITH last AS (SELECT r.version, r.started_at, d.built FROM
      WHERE s.version = last.version AND s.artifact_id = sc.artifact_id) \
      THEN sc.db_version ELSE last.version END AS effective \
      FROM scan.scans sc JOIN feeds.grype_databases own ON own.version = sc.db_version \
-     LEFT JOIN last ON true WHERE sc.status = 'done' AND sc.db_version <> $1) \
+     JOIN inventory.artifacts a ON a.id = sc.artifact_id \
+     LEFT JOIN last ON true WHERE sc.status = 'done' AND sc.db_version <> $1 AND {IN_SCOPE}) \
      INSERT INTO reeval.selected (version, artifact_id) SELECT $1, d.artifact_id FROM done d \
      WHERE d.effective IS DISTINCT FROM $2 \
      OR d.artifact_id IN (SELECT k.artifact_id FROM inventory.sbom_match_keys k WHERE k.keys && $3) \
      OR d.artifact_id NOT IN (SELECT k.artifact_id FROM inventory.sbom_match_keys k) \
      OR d.artifact_id IN (SELECT f.artifact_id FROM scan.findings f WHERE f.aliases && $4) \
-     RETURNING artifact_id";
+     RETURNING artifact_id"
+    )
+}
 
 /// A run to start: the current DB, and the previous DB with its delta (None: a full run).
 pub struct Run<'a> {
@@ -100,7 +107,7 @@ pub async fn start(pool: &PgPool, queue: &Client, run: &Run<'_>) -> Result<Optio
     .await?;
     let empty = Delta::default();
     let delta = run.previous.map_or(&empty, |(_, delta)| delta);
-    let selected: Vec<Uuid> = sqlx::query_scalar(SELECT)
+    let selected: Vec<Uuid> = sqlx::query_scalar(AssertSqlSafe(select()))
         .bind(run.version)
         .bind(previous)
         .bind(&delta.keys)

@@ -30,6 +30,7 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
                            software/: `/api/v1/artifacts` list, detail, packages and audit trail, Check
                            again and the connection retry (Story 2.11); deployment.rs: the digest match of
                            running rows, Deployed first, copies and locations at query time (Story 3.5)
+  grype/                   the patch of the Grype that the image builds from source (Story 4.15)
   src/feeds/               the Grype DB in `<feeds-dir>/grype/<version>/`, recorded once per version; the
                            current DB (Story 2.4); listing.rs, update.rs, schedule.rs: the listing on a
                            schedule (connected mode), the archive SHA-256, `grype db import`, activation by
@@ -47,9 +48,9 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
                            schedule.rs: the interval (connected mode); issues join it on any alias at read time;
                            cve.rs, osv.rs: the CVE List v5 (baseline, then daily deltas) and OSV (fleet-scoped
                            or full mirror) as versioned records, records.rs: their snapshots and upserts (Story 4.4)
-  src/reeval/              feed-delta re-evaluation (Story 4.2): a tokio loop follows the current DB,
-                           `grype db diff` (delta.rs), the selection through inventory/sbom/keys.rs match
-                           keys, scan jobs, runs and `reeval.fleet_evaluated` (store.rs)
+  src/reeval/              re-evaluation (Stories 4.2, 4.15): a tokio loop follows the current DB; each new DB
+                           gives one scan job for each stored SBOM, a run and `reeval.fleet_evaluated`
+                           (store.rs); delta.rs (`grype db diff`) has no caller until Story 4.15 T8
   src/posture/             `GET /api/v1/posture`, read-only: fleet counts by state, coverage gaps,
                            provenance and the freshness rule (Story 2.9); trend.rs: the 30-day open-issue
                            trend from history; issues/: `GET /api/v1/findings`, the finding groups with

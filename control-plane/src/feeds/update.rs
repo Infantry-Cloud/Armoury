@@ -22,7 +22,7 @@ const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 /// The import unpacks about 3.5 GB.
 const IMPORT_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 const STATUS_TIMEOUT: Duration = Duration::from_secs(60);
-/// The current version and the previous one, so a re-evaluation can compute the delta (Story 4.2).
+/// The current version and the previous one, so a scan that runs during an update keeps its DB.
 const KEEP: usize = 2;
 const ARCHIVE_FILE: &str = "db.tar.zst";
 const ACTOR: &str = "system:feeds";

@@ -51,7 +51,7 @@ story.
 ## Unattended loop
 
 When `.pi/extensions/bmad-flow/flow.json` has `"unattended": true`, the loop runs without Daniel
-until the end of the epic. Each kickoff message then says "Unattended run". This is Daniel's
+from epic to epic. Each kickoff message then says "Unattended run". This is Daniel's
 standing approval (2026-12-04), so in that session:
 
 - At every checkpoint, menu, HALT or question, take the recommended option. If no option is marked,
@@ -64,7 +64,9 @@ standing approval (2026-12-04), so in that session:
   When a stage cannot finish without breaking a check, stop the stage and report the blocker.
 
 The extension blocks `ask_user_question` in the loop session, sends up to `maxNudgesPerStage`
-continue messages to a stage that waits, and stops at the end of the epic.
+continue messages to a stage that waits, and continues with the next epic after the epic end
+(`stopAtEpicEnd: false`, Daniel, 2026-12-23). When the disk has less than `cleanBelowGiB` free,
+it runs `mise run clean` and continues. It stops only when less than `stopBelowGiB` is free after the cleanup.
 
 ## Epic end
 
@@ -77,9 +79,11 @@ stage, on the review model):
 2. `bmad-testarch-trace` maps each AC of the epic to its tests and CI result and writes PASS,
    CONCERNS or FAIL to `_bmad-output/test-artifacts/traceability/epic-<n>-trace.md`, with a
    "For Daniel" section from the decision report.
-3. Push `develop` one more time, wait for a green `ci-gate` (CodeQL included), then show Daniel the
-   commands that move `main` and tag the commit (`jj-vcs.md` "Epic end"). On FAIL or a red
-   `ci-gate`, show no commands and report the reason.
+3. Push `develop` one more time, wait for a green `ci-gate` (CodeQL included), then write the commands
+   that move `main` and tag that commit under "For Daniel" (`jj-vcs.md` "Epic end"). On FAIL or a red
+   `ci-gate`, write no commands and report the reason.
+4. The report has `epic_end: 'pending'` in its frontmatter from the first write. Set `'complete'` last,
+   after the green `ci-gate`: the loop then starts the next epic, also after a FAIL.
 
 Only Daniel moves `main` and pushes the tag, and only at an epic end. In Linear the epic moves to
 In Review; the retrospective is optional and does not block `main`.

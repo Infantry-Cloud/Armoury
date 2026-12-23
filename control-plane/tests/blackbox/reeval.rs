@@ -1,5 +1,5 @@
 //! Story 4.2 helpers: a served fleet of three artifacts (A from source `openssl`, B, C) with their
-//! scans done on `DB_VERSION`, the DB versions and delta the tests publish, and run and scan reads.
+//! scans done on `DB_VERSION`, the DB versions the tests publish, and run and scan reads.
 
 use std::time::Duration;
 
@@ -19,12 +19,7 @@ use super::{
 pub const V2: (&str, &str) = ("v6.1.10", "2026-12-06T06:20:24Z");
 pub const V3: (&str, &str) = ("v6.1.10", "2026-12-07T06:20:24Z");
 /// Two 30 s ticks (start, finish), the update and the scans.
-pub const RUNS_WITHIN: Duration = Duration::from_secs(180);
-/// A delta that names A's source package (`openssl`) and an alias of B's findings.
-pub const DIFF: &str = r#"{"schema": "anchore.io/schema/grype/db-diff/json/0.6.0/results", "databases": {},
-  "packages": [{"ecosystem": "deb", "name": "openssl",
-    "vulnerabilities": {"added": [{"provider": "debian", "id": "CVE-2026-0001"}]}}],
-  "vulnerabilities": {"modified": [{"provider": "github", "id": "GHSA-hrxh-6v49-42gf"}]}}"#;
+const RUNS_WITHIN: Duration = Duration::from_secs(180);
 
 pub fn version((schema, built): (&str, &str)) -> String {
     format!("{schema}_{built}")
@@ -111,18 +106,8 @@ pub async fn enumerated(store: &Store, server: Server, syft: FakeSyft) -> TestRe
 
 /// Polls until the run of `version` has `outcome` (`waiting` for none yet).
 pub async fn run_becomes(sql: &mut PgConnection, version: &str, outcome: &str) -> TestResult<bool> {
-    run_becomes_within(sql, version, outcome, RUNS_WITHIN).await
-}
-
-/// `run_becomes`, polling for `within`.
-pub async fn run_becomes_within(
-    sql: &mut PgConnection,
-    version: &str,
-    outcome: &str,
-    within: Duration,
-) -> TestResult<bool> {
     let started = std::time::Instant::now();
-    while started.elapsed() < within {
+    while started.elapsed() < RUNS_WITHIN {
         let found: Option<Option<String>> =
             query_scalar("SELECT outcome FROM reeval.runs WHERE version = $1")
                 .bind(version)
@@ -152,6 +137,23 @@ pub async fn scan_db(sql: &mut PgConnection, id: &str) -> TestResult<String> {
             .fetch_one(sql)
             .await?,
     )
+}
+
+/// A run's mode, previous DB, selected count, not re-evaluated count and diff key.
+pub type RunRow = (String, Option<String>, i32, Option<i32>, Option<String>);
+
+/// The finished run that every new DB gives this fleet: full, all three selected and re-evaluated.
+pub fn full_run() -> RunRow {
+    ("full".to_owned(), None, 3, Some(0), None)
+}
+
+pub async fn run_row(sql: &mut PgConnection, version: &str) -> TestResult<RunRow> {
+    Ok(query_as(
+        "SELECT mode, previous_version, selected, not_reevaluated, diff_key FROM reeval.runs WHERE version = $1",
+    )
+    .bind(version)
+    .fetch_one(sql)
+    .await?)
 }
 
 /// One artifact's findings: (key ID, package ID), sorted.

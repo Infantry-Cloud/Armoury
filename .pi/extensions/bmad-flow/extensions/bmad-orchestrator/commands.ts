@@ -1,7 +1,8 @@
 // The slash commands: /bmad-status, /bmad-next, /bmad-loop, /bmad-stop and /bmad-decisions.
 import { detectBmadInstall, detectEpicStates, detectStoryStates, loadFlowConfig, tracePath } from "./detector.ts";
+import { lowDisk } from "./disk.ts";
 import type { CommandCtx, Ctx, Pi } from "./host.ts";
-import { HANDOFF_NOTE, armHandoff } from "./handoff.ts";
+import { HANDOFF_NOTE, armHandoff, blockedNote, disarmHandoff } from "./handoff.ts";
 import { launchStage, readLoopState, stopLoop } from "./loop.ts";
 import { resolvePreset } from "./policy.ts";
 import { decisionReportPath, writeDecisionReport } from "./report.ts";
@@ -98,17 +99,21 @@ export function registerBmadCommands(pi: Pi, cwd: string, panel: PanelState): vo
           return;
         }
         armHandoff(cwd, session);
+        showLoop(ctx, cwd, panel, next);
+        const blocked = next.step.kind === "stop" ? next.step.reason : undefined;
         ctx.ui.notify(`BMAD loop armed: it starts when this session's task is complete. Next: ${describeStep(next.step)}. /bmad-stop disarms it.`, "info");
+        if (blocked) ctx.ui.notify(`BMAD loop: the task of this session must resolve this first, or the loop cannot start: ${blocked}`, "warning");
         // A new session would end a turn in progress, so the note waits for the turn.
         await ctx.waitForIdle();
-        pi.sendUserMessage(HANDOFF_NOTE);
+        pi.sendUserMessage(blocked ? HANDOFF_NOTE + blockedNote(blocked) : HANDOFF_NOTE);
         return;
       }
       const { step, config } = next;
       if (step.kind === "stop") {
         stopLoop(cwd);
         showLoop(ctx, cwd, panel, next);
-        ctx.ui.notify(`BMAD loop stopped. ${step.reason}`, "info");
+        const armed = readLoopState(cwd).handoffSessionFile ? " The hand-off stays armed: the loop starts when the task of the armed session is complete." : "";
+        ctx.ui.notify(`BMAD loop has nothing to run now. ${step.reason}${armed}`, "warning");
         return;
       }
 
@@ -138,6 +143,13 @@ export function registerBmadCommands(pi: Pi, cwd: string, panel: PanelState): vo
         const report = writeDecisionReport(cwd, step.story.epic, detectStoryStates(cwd, config));
         ctx.ui.notify(`BMAD loop: wrote ${report} for the epic end.`, "info");
       }
+      const low = await lowDisk(ctx, cwd, config);
+      if (low) {
+        stopLoop(cwd);
+        showLoop(ctx, cwd, panel, next);
+        ctx.ui.notify(`BMAD loop stopped: ${low}`, "warning");
+        return;
+      }
       await launchStage(ctx, cwd, step, launches);
     },
   });
@@ -162,6 +174,7 @@ export function registerBmadCommands(pi: Pi, cwd: string, panel: PanelState): vo
     description: "Stop the BMAD loop after the current stage; the current session continues",
     handler: async (_args, ctx) => {
       stopLoop(cwd);
+      disarmHandoff(cwd);
       const next = readNextStep(cwd, ctx);
       if (next) showLoop(ctx, cwd, panel, next);
       ctx.ui.notify(`BMAD loop stopped. Next would be: ${next ? describeStep(next.step) : "unknown"}.`, "info");

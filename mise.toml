@@ -24,8 +24,8 @@ rust = { version = "1.100.0", components = "rustfmt,clippy", profile = "minimal"
 "aqua:EmbarkStudios/cargo-deny" = "0.22.2"
 # The SBOM tests run the Syft that control-plane/Dockerfile installs (same version, Story 2.3).
 "aqua:anchore/syft" = "1.57.2"
-# The image's Grype (Story 2.4; its Syft is 1.57.2 too): its checksum test reads this pin, and
-# local runs use it; the scan tests run a fake Grype.
+# The version that the image builds from source (Story 4.15; its Syft is 1.57.2 too), here as the official
+# release: local runs and the tests with a real Grype use it.
 "aqua:anchore/grype" = "0.122.1"
 # The image's cosign (Story 4.5): the bundle tests sign and verify with it. NOTE: github backend, as yq above.
 "github:sigstore/cosign" = "3.1.6"

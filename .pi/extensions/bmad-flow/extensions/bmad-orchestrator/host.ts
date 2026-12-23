@@ -17,6 +17,7 @@ export interface Theme {
 
 export interface Ctx {
   hasUI: boolean;
+  abort(): void;
   ui: {
     notify(message: string, level?: "info" | "warning" | "error"): void;
     setStatus(key: string, text: string | undefined): void;
@@ -57,7 +58,7 @@ export interface RunMessage {
 
 export interface Pi {
   on(event: "input", handler: (event: InputEvent, ctx: Ctx) => Promise<{ action: "continue" }>): void;
-  on(event: "session_start", handler: (event: unknown, ctx: Ctx) => Promise<void>): void;
+  on(event: "session_start" | "session_shutdown" | "agent_start", handler: (event: unknown, ctx: Ctx) => Promise<void>): void;
   on(event: "agent_end", handler: (event: { messages: RunMessage[] }, ctx: Ctx) => Promise<void>): void;
   on(event: "agent_settled", handler: (event: { aborted?: boolean }, ctx: Ctx) => Promise<void>): void;
   on(

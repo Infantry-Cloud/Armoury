@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="NFR5 one-hour re-evaluation at the scale anchor: the fleet on Grype DB A, then B online (delta, enrichment re-join, full re-check) or by bundle (ARMOURY_REEVAL_SOURCE=bundle), in a fresh armoury-perf-* namespace; appends the row to perf/reeval/record.md; a miss fails (not part of check, ci or e2e)"
+#MISE description="NFR5 one-hour re-evaluation at the scale anchor: the fleet on Grype DB A, then B online (every stored SBOM again, enrichment re-join, the OSV pass, a restart) or by bundle (ARMOURY_REEVAL_SOURCE=bundle), in a fresh armoury-perf-* namespace; appends the row to perf/reeval/record.md; a miss fails (not part of check, ci or e2e)"
 set -euo pipefail
 : "${ARMOURY_OKTETO_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
 : "${ARMOURY_KUBE_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
@@ -19,11 +19,13 @@ for value in "$repositories" "$tags" "$phase_s"; do
   [[ "$value" =~ ^[1-9][0-9]*$ ]] || { echo "perf:reeval: sizes and the phase cap must be positive integers, not '$value'" >&2; exit 2; }
 done
 [ "$via" = online ] || [ "$via" = bundle ] || { echo "perf:reeval: ARMOURY_REEVAL_SOURCE must be online or bundle, not '$via'" >&2; exit 2; }
-# The control-plane memory limit for this run (for example 12Gi, DW-181); empty: the chart's value.
-memory="${ARMOURY_REEVAL_MEMORY:-}"
-[ -z "$memory" ] || [[ "$memory" =~ ^[1-9][0-9]*(Mi|Gi)$ ]] || { echo "perf:reeval: ARMOURY_REEVAL_MEMORY must be like 12Gi or 12288Mi, not '$memory'" >&2; exit 2; }
+# The control-plane limits: the documented size for the scale anchor (Story 4.15). A node with fewer cores gives fewer scan workers.
+cpu="${ARMOURY_REEVAL_CPU:-8}"
+[[ "$cpu" =~ ^[1-9][0-9]*$ ]] || { echo "perf:reeval: ARMOURY_REEVAL_CPU must be a positive integer, not '$cpu'" >&2; exit 2; }
+memory="${ARMOURY_REEVAL_MEMORY:-10Gi}"
+[[ "$memory" =~ ^[1-9][0-9]*(Mi|Gi)$ ]] || { echo "perf:reeval: ARMOURY_REEVAL_MEMORY must be like 12Gi or 12288Mi, not '$memory'" >&2; exit 2; }
 bases=30
-# The driver's caps: 24 h for the initial evaluation, 3 h for each later phase, 1 h for the full re-check.
+# The driver's caps: 24 h for the initial evaluation, 3 h for each later phase, 1 h for the re-check after a restart.
 wait_s=$((40 * 3600))
 # NOTE: test-only override of the 30 s poll.
 poll_s="${ARMOURY_REEVAL_POLL_S:-30}"
@@ -82,6 +84,12 @@ served() {
   return 1
 }
 
+# The OSV pass is in the control-plane log, or its 1 h bound has passed since the driver asked for the restart.
+osv_pass_over() {
+  [ -n "$(sed -n '/fleet evaluated against OSV/p' "$work/control-plane.log" 2>/dev/null)" ] ||
+    [ "$(date +%s)" -ge "$((restart_asked + (phase_s < 3600 ? phase_s : 3600)))" ]
+}
+
 has_line() { [ -n "$(sed -n "/^$1\$/p" "$work/driver.log" 2>/dev/null)" ]; }
 
 cd "$root"
@@ -125,7 +133,7 @@ if [ "$via" = online ]; then
     ARMOURY_TEST_GRYPE_DB_LISTING="$gate/grype/latest.json" ARMOURY_TEST_KEV_URL="$gate/kev" \
     ARMOURY_TEST_EPSS_URL="$gate/epss" ARMOURY_TEST_CVE_LIST_URL="$gate/cve-list/" \
     ARMOURY_TEST_OSV_API_URL="$gate/osv-api/" ARMOURY_TEST_OSV_ALL_URL="$gate/osv-all" \
-    ARMOURY_TEST_END_OF_LIFE_URL="$gate/end-of-life" \
+    ARMOURY_TEST_END_OF_LIFE_URL="$gate/end-of-life" ARMOURY_OSV_MODE=fleet \
     ARMOURY_FEEDS_UPDATE_INTERVAL=1m ARMOURY_ENRICHMENT_UPDATE_INTERVAL=2m
 else
   # The password reaches the cluster as a file, never as an argument.
@@ -134,13 +142,11 @@ else
   kubectl create secret generic bundle-key "${kube[@]}" --from-file=cosign.key="$work/bundle.key" --from-file=password="$work/password"
   kubectl set env deployment/armoury-control-plane "${kube[@]}" ARMOURY_BUNDLE_TRUSTED_PUBLIC_KEYS="$(cat "$work/bundle.pub")"
 fi
-if [ -n "$memory" ]; then
-  kubectl set resources deployment/armoury-control-plane "${kube[@]}" -c control-plane --limits="memory=$memory"
-fi
+kubectl set resources deployment/armoury-control-plane "${kube[@]}" -c control-plane --limits="cpu=$cpu,memory=$memory"
 kubectl rollout status deployment/armoury-control-plane "${kube[@]}" --timeout=20m
 poll_health
 
-# logs: every control-plane line from here on, for the stage times (D4) and the full re-check (D5).
+# logs: every control-plane line from here on, for the stage times (D4) and the re-check after a restart (D5).
 current=logs
 stream "$work/control-plane.log" deployment/armoury-control-plane "${kube[@]}" &
 streams+=($!)
@@ -165,6 +171,7 @@ deadline=$(($(date +%s) + wait_s))
 lookups=0
 shown=0
 restarted=0
+restart_asked=""
 bundled=""
 while :; do
   lines="$(wc -l <"$work/driver.log" 2>/dev/null || echo 0)"
@@ -175,9 +182,10 @@ while :; do
     make_bundle bundle-b
     current=driver
   fi
-  if [ "$restarted" -eq 0 ] && has_line 'NEED restart'; then
+  if [ -z "$restart_asked" ] && has_line 'NEED restart'; then restart_asked="$(date +%s)"; fi
+  if [ "$restarted" -eq 0 ] && [ -n "$restart_asked" ] && osv_pass_over; then
     restarted=1
-    # Its emptyDir goes with it, so the new Pod holds only C and runs `full` (D5); keep its lines first.
+    # Its emptyDir goes with it, so the new Pod has no previous DB (D5, Story 4.15 AC 2); keep its lines first.
     kubectl logs deployment/armoury-control-plane "${kube[@]}" >>"$work/control-plane.log" || true
     # C is listed just before the delete: the old Pod's next check is up to a minute away.
     kubectl exec pod/feed-gate "${kube[@]}" -- node -e \
@@ -220,15 +228,15 @@ fi
 # The row: the verdict, every stage time and, on a miss, the R11 evaluation; the deliberate restart is not counted.
 node --input-type=module -e '
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-const [file, resultFile, logFile, healthFile, restarted, date, revision, out, memory] = process.argv.slice(1);
+const [file, resultFile, logFile, healthFile, restarted, date, revision, out, cpu, memory] = process.argv.slice(1);
 const measure = await import(file);
 const result = JSON.parse(readFileSync(resultFile, "utf8"));
 const read = existsSync(healthFile) ? JSON.parse(readFileSync(healthFile, "utf8")) : null;
-const health = { ...(read ? { restarts: Math.max(0, read.restarts - Number(restarted)), ooms: read.ooms } : { restarts: "-", ooms: "-" }), memory };
+const health = { ...(read ? { restarts: Math.max(0, read.restarts - Number(restarted)), ooms: read.ooms } : { restarts: "-", ooms: "-" }), cpu, memory };
 const { status, row, r11 } = measure.report(result, readFileSync(logFile, "utf8").split("\n"), health, date, revision);
 writeFileSync(out, `${status}\n${row}\n${r11}\n`);
 ' "$fixtures/measure.mjs" "$work/result.json" "$work/control-plane.log" "$work/health.json" "$restarted" \
-  "$(date -u +%Y-%m-%dT%H:%MZ)" "$(revision)" "$work/row.txt" "$memory"
+  "$(date -u +%Y-%m-%dT%H:%MZ)" "$(revision)" "$work/row.txt" "$cpu" "$memory"
 result="$(sed -n 1p "$work/row.txt")"
 sed -n 2p "$work/row.txt" >>"$record"
 echo "perf:reeval: $result (record: $record)"

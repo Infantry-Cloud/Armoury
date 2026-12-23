@@ -162,6 +162,7 @@ impl Feeds {
 
     /// The current DB and the one before it (the Story 4.2 delta) from one listing; no previous
     /// after a Pod restart (the feeds folder is an emptyDir) or before a second version.
+    #[cfg_attr(not(test), expect(dead_code, reason = "Story 4.15 T8"))]
     pub fn latest_two(&self) -> Result<(Option<Database>, Option<Database>), Error> {
         let mut activated = self.activated()?;
         let current = activated.pop();
@@ -190,6 +191,7 @@ impl Feeds {
     }
 
     /// The `grype` program, for the other `grype db` commands (the diff of Story 4.2).
+    #[expect(dead_code, reason = "Story 4.15 T8")]
     pub fn grype(&self) -> &Path {
         &self.grype
     }

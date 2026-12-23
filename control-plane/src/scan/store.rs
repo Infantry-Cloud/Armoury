@@ -98,6 +98,7 @@ pub async fn done(pool: &PgPool, scan: &Done<'_>) -> Result<(), Error> {
     .await?;
     let dropped = drop_absent(&mut transaction, scan.artifact_id, GRYPE, &findings).await?;
     let written = write(&mut transaction, scan.artifact_id, GRYPE, &findings).await?;
+    osv::announce_scan(&mut transaction).await?;
     // Before the scan's own entries: the first append holds the ledger chain until the commit.
     osv::evaluate(&mut transaction, scan.artifact_id, scan.osv_mode).await?;
     if let Some(previous_db) = previous_db {

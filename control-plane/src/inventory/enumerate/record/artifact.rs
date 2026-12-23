@@ -12,6 +12,7 @@ use crate::{
     inventory::{
         Error, connector::Item, enumerate::ACTOR, registry::media, sbom::Sbom, signatures,
     },
+    scan::Scan,
 };
 
 /// Upserts one registry artifact or package version; a new or returned artifact gets an
@@ -89,6 +90,13 @@ pub async fn record(
         // A returned digest is checked again: a policy change skipped it while it was removed.
         let media_type = media_type.as_deref();
         signatures::enqueue(transaction, queue, id, &artifact_type, media_type).await?;
+        if returned {
+            // A re-evaluation leaves removed software out (Story 4.15); without a stored SBOM the job ends.
+            queue
+                .insert(Scan { artifact_id: id })
+                .tx(&mut *transaction)
+                .await?;
+        }
     }
     // ponytail: `unsupported` is final; a Syft upgrade that catalogues a new type needs a re-check
     // of those rows (a migration that deletes their `unsupported` SBOMs).

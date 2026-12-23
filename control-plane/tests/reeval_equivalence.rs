@@ -1,22 +1,22 @@
-//! Story 4.2 AC 2 (`test-db` step, served binary, the pinned Grype; DW-144): on two real Grype DBs a week
-//! apart, the findings after a delta re-evaluation are those of a full rescan. Each artifact holds one
-//! real package, so no other key can select it; `fixtures/reeval-equivalence/prune.sql` made the DBs.
+//! Story 4.2 AC 2 as amended by Story 4.15 (`test-db` step, served binary, the pinned Grype; FR6): on two
+//! real Grype DBs a week apart, the findings after a re-evaluation are those of one Grype run on each SBOM
+//! with the new DB. Each artifact holds one real package; `fixtures/reeval-equivalence/prune.sql` made the DBs.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
-use sqlx::{PgConnection, PgPool, query_as, query_scalar};
+use sqlx::{PgConnection, PgPool, query_as};
 
 use crate::blackbox::{
-    TestResult,
+    Server, TestResult,
     connections::body,
     database::Store,
     grype_listing::GrypeListing,
-    reeval::{run_becomes, version},
+    reeval::{run_becomes, run_row, version},
     registry_image::Image,
     registry_stub::RegistryStub,
     sbom::{FakeSyft, real_binary},
-    scan::{completed_becomes, rescan},
+    scan::{completed, completed_becomes},
 };
 
 const A: (&str, &str) = ("v6.1.10", "2026-12-09T06:24:53Z");
@@ -56,18 +56,32 @@ fn differing<'a>(left: &'a Findings, right: &Findings) -> BTreeSet<&'a str> {
         .collect()
 }
 
-#[sqlx::test(migrations = false)]
-async fn a_delta_and_a_full_rescan_store_the_same_findings(superuser: PgPool) -> TestResult {
-    let sboms: BTreeMap<String, Value> = serde_json::from_str(SBOMS)?;
-    let cases = i64::try_from(sboms.len())?;
-    let mut store = Store::create(&superuser, "reevalequal").await?;
+/// A control plane with the pinned Grype whose every artifact, one for each case, is scanned once.
+struct Scanned {
+    /// First: it must end before the drop of the store's database (DW-203).
+    server: Server,
+    store: Store,
+    listing: GrypeListing,
+    _registry: RegistryStub,
+    _syft: FakeSyft,
+}
+
+/// Serves the cases on the DB `db` and waits for the first scan of each.
+async fn scanned_on(
+    superuser: &PgPool,
+    label: &str,
+    db: (&str, &str),
+    archive: &[u8],
+    sboms: &BTreeMap<String, Value>,
+) -> TestResult<Scanned> {
+    let mut store = Store::create(superuser, label).await?;
     let listing = GrypeListing::start()?;
-    listing.publish_archive(A.0, A.1, DB_A.to_vec());
+    listing.publish_archive(db.0, db.1, archive.to_vec());
     let syft = FakeSyft::new("exit 1")?;
     let folder = syft.path.parent().ok_or("no folder")?.to_owned();
     let registry = RegistryStub::anonymous()?;
     let mut script = String::from("case \"$*\" in\n");
-    for (case, sbom) in &sboms {
+    for (case, sbom) in sboms {
         let file = folder.join(format!("{case}.json"));
         std::fs::write(&file, sbom.to_string())?;
         script += &format!("*team/{case}@*) /bin/cat '{}' ;;\n", file.display());
@@ -87,60 +101,52 @@ async fn a_delta_and_a_full_rescan_store_the_same_findings(superuser: PgPool) ->
     let saved = body(&registry.url(), "anonymous", "catalog", &[], Value::Null);
     let connection = server.create_connection(&admin, &saved)?;
     server.wait_for_status(&admin, &connection, "ok")?;
-    let mut sql = store.sql().await?;
-    let scanned = completed_becomes(&mut sql, cases).await?;
+    let scans = i64::try_from(sboms.len())?;
+    let scanned = completed_becomes(&mut store.sql().await?, scans).await?;
     assert!(scanned, "{}", server.log());
-    let on_a = findings(&mut sql).await?;
+    Ok(Scanned {
+        server,
+        store,
+        listing,
+        _registry: registry,
+        _syft: syft,
+    })
+}
 
-    listing.publish_archive(B.0, B.1, DB_B.to_vec());
+#[sqlx::test(migrations = false)]
+async fn a_re_evaluation_stores_what_one_grype_run_on_each_sbom_gives(
+    superuser: PgPool,
+) -> TestResult {
+    let sboms: BTreeMap<String, Value> = serde_json::from_str(SBOMS)?;
+    let cases = i64::try_from(sboms.len())?;
+    let fleet = scanned_on(&superuser, "reevalequal", A, DB_A, &sboms).await?;
+    let mut sql = fleet.store.sql().await?;
+    let on_a = findings(&mut sql).await?;
+    fleet.listing.publish_archive(B.0, B.1, DB_B.to_vec());
     let b = version(B);
     let evaluated = run_becomes(&mut sql, &b, "evaluated").await?;
-    assert!(evaluated, "{}", server.log());
-    let mode: String = query_scalar("SELECT mode FROM reeval.runs WHERE version = $1")
-        .bind(&b)
-        .fetch_one(&mut sql)
-        .await?;
-    assert_eq!(mode, "delta");
-    let selected: Vec<String> = query_scalar(
-        "SELECT replace(a.repository, 'team/', '') FROM reeval.selected s \
-         JOIN inventory.artifacts a ON a.id = s.artifact_id WHERE s.version = $1",
-    )
-    .bind(&b)
-    .fetch_all(&mut sql)
-    .await?;
-    let selected: BTreeSet<&str> = selected.iter().map(String::as_str).collect();
-    let after_delta = findings(&mut sql).await?;
-
-    // The full rescan: every artifact again, on the same DB.
-    let ids: Vec<String> = query_scalar("SELECT id::text FROM inventory.artifacts")
-        .fetch_all(&mut sql)
-        .await?;
-    for id in &ids {
-        rescan(&mut sql, id).await?;
-    }
-    let done = cases * 2 + i64::try_from(selected.len())?;
-    let rescanned = completed_becomes(&mut sql, done).await?;
-    assert!(rescanned, "{}", server.log());
-    let on_b: i64 = query_scalar("SELECT count(*) FROM scan.scans WHERE db_version = $1")
-        .bind(&b)
-        .fetch_one(&mut sql)
-        .await?;
-    assert_eq!(on_b, cases, "every artifact is scanned on B");
-    let after_full = findings(&mut sql).await?;
-
+    assert!(evaluated, "{}", fleet.server.log());
+    let (mode, _, selected, not_reevaluated, _) = run_row(&mut sql, &b).await?;
     assert_eq!(
-        differing(&after_delta, &after_full),
-        BTreeSet::new(),
-        "the delta missed a change: selected {selected:?}"
+        (mode.as_str(), i64::from(selected), not_reevaluated),
+        ("full", cases, Some(0))
     );
-    // The fixture is not empty: each of the other cases changed, and the delta left out the unchanged.
-    let expected: BTreeSet<&str> = sboms
+    let after_run = findings(&mut sql).await?;
+
+    // Another instance that never had A: one Grype run on each SBOM alone, on B.
+    let alone = scanned_on(&superuser, "reevalalone", B, DB_B, &sboms).await?;
+    let mut sql = alone.store.sql().await?;
+    let once = findings(&mut sql).await?;
+    assert_eq!(completed(&mut sql).await?, cases, "one run for each SBOM");
+    assert_eq!(differing(&after_run, &once), BTreeSet::new());
+
+    // The fixture is not empty: B changes each of the other cases, and these three keep their findings.
+    let changed: BTreeSet<&str> = sboms
         .keys()
         .map(String::as_str)
         .filter(|case| !SAME.contains(case))
         .collect();
-    assert_eq!(differing(&on_a, &after_full), expected);
-    assert_eq!(selected, expected, "the delta selects work, not the fleet");
-    assert!(SAME.iter().all(|case| !after_full[*case].is_empty()));
+    assert_eq!(differing(&on_a, &once), changed);
+    assert!(SAME.iter().all(|case| !once[*case].is_empty()));
     Ok(())
 }

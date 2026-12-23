@@ -9,5 +9,7 @@
   "maxLaunchesPerStory": 16,
   "unattended": true,
   "maxNudgesPerStage": 3,
-  "stopAtEpicEnd": true
+  "stopAtEpicEnd": false,
+  "cleanBelowGiB": 15,
+  "stopBelowGiB": 5
 }

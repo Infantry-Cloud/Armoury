@@ -152,6 +152,11 @@ pub fn grype_call(folder: &Path, db: &Path) -> (Vec<String>, Vec<(String, String
         ("GRYPE_DB_AUTO_UPDATE", "false".to_owned()),
         ("GRYPE_CHECK_FOR_APP_UPDATE", "false".to_owned()),
         ("GRYPE_DB_VALIDATE_AGE", "false".to_owned()),
+        // The import checked the DB; hashing 3.8 GB again was the fixed cost of each scan (Story 4.15).
+        ("GRYPE_DB_VALIDATE_BY_HASH_ON_START", "false".to_owned()),
+        // The workers use the CPUs; one thread and fewer collections per run gave the best throughput.
+        ("GOMAXPROCS", "1".to_owned()),
+        ("GOGC", "400".to_owned()),
     ]
     .into_iter()
     .map(|(name, value)| (name.to_owned(), value))

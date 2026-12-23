@@ -162,7 +162,7 @@ fixes too. Later edits invalidate affected evidence; do not close from stale res
 | --- | --- | --- |
 | During a story | nobody | None. Every stage change stays local. |
 | Story close | the agent, without a question | `develop`, one time |
-| Epic end | Daniel | `main`, to the green `develop` commit |
+| Epic end | Daniel | `main`, to the green commit of the epic end push |
 
 A push shares work; it is not closure. Push any other bookmark, or `develop` at another
 time, only when Daniel asks.
@@ -196,12 +196,14 @@ after the trace report and the decision report exist (`story-lifecycle.md` "Epic
 1. Push `develop` one more time. This push carries the closure record of the last story, the
    trace report and the decision report.
 2. Wait for a green `ci-gate` job for that commit. `ci-gate` includes CodeQL.
-3. Show Daniel these commands in a fish code block, with `<n>` set to the epic number, then stop:
+3. Write these commands for Daniel in a fish code block, under "For Daniel" in the trace report. Set `<n>`
+   to the epic number and `<commit>` to the commit ID of that push, never to `develop`: the loop
+   continues with the next epic, and `develop` moves before Daniel runs them.
 
    ```fish
-   jj bookmark set main -r develop
+   jj bookmark set main -r <commit>
    jj git push --bookmark main
-   jj tag set epic-<n> -r develop
+   jj tag set epic-<n> -r <commit>
    git push origin epic-<n>
    ```
 

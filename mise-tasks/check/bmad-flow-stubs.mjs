@@ -20,7 +20,7 @@ export function project(t, { stories, specs = {}, atdd = [], flow = {} }) {
 	const root = mkdtempSync(join(tmpdir(), 'bmad-flow-'));
 	t.after(() => rmSync(root, { recursive: true, force: true }));
 	write(root, '_bmad/_config/manifest.yaml', 'modules: []\n');
-	write(root, '.pi/extensions/bmad-flow/flow.json', JSON.stringify({ highRiskStories: ['1.3'], ...flow }));
+	write(root, '.pi/extensions/bmad-flow/flow.json', JSON.stringify({ highRiskStories: ['1.3'], cleanBelowGiB: 0, stopBelowGiB: 0, ...flow }));
 	const lines = Object.entries(stories).map(([key, status]) => `  ${key}: ${status}`);
 	write(root, `${SPEC_DIR}/sprint-status.yaml`, `story_location: ${SPEC_DIR}\ndevelopment_status:\n  epic-1: in-progress\n${lines.join('\n')}\n`);
 	for (const [key, fields] of Object.entries(specs)) spec(root, key, fields);
@@ -48,9 +48,10 @@ export function stubPi() {
 }
 
 // A stub context for the session `file`. `newSession` hands a context for `nextFile` to `withSession`.
-export function stubCtx(file, { model = OPUS, available = [OPUS, FABLE], nextFile, kickoffs = [], notes = [] } = {}) {
+export function stubCtx(file, { model = OPUS, available = [OPUS, FABLE], nextFile, kickoffs = [], notes = [], aborts = [] } = {}) {
 	const ctx = {
 		hasUI: true,
+		abort: () => aborts.push(file),
 		model,
 		ui: {
 			notify: (message, level) => notes.push([level, message]),

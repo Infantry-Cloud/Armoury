@@ -246,7 +246,8 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     let sbom_workers = inventory::sbom_workers(sbom_setting.as_deref(), cpus)
         .map_err(anyhow::Error::msg)
         .context("ARMOURY_SBOM_WORKERS")?;
-    let scan_workers = scan::workers(std::env::var("ARMOURY_SCAN_WORKERS").ok().as_deref())
+    let scan_setting = std::env::var("ARMOURY_SCAN_WORKERS").ok();
+    let scan_workers = scan::workers(scan_setting.as_deref(), cpus)
         .map_err(anyhow::Error::msg)
         .context("ARMOURY_SCAN_WORKERS")?;
     let job_slots = INVENTORY_WORKERS + sbom_workers + scan_workers + inventory::SIGNATURE_WORKERS;
@@ -393,7 +394,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     if let Some(source) = enrichment_source {
         tokio::spawn(enrichment.clone().update_every(source, enrichment_update));
     }
-    let reeval = reeval::Reeval::new(pool.clone(), store.clone(), feeds.clone(), queue.clone());
+    let reeval = reeval::Reeval::new(pool.clone(), feeds.clone(), queue.clone());
     tokio::spawn(reeval.follow());
     tokio::spawn(scan::follow_osv(pool.clone(), osv_mode));
     let api = httpapi::Api {

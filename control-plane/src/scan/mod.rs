@@ -23,8 +23,8 @@ use grype::{SBOM_FILE, grype_call, parse, redact};
 
 /// The River queue of the scan jobs.
 pub const QUEUE: &str = "scan";
-/// Concurrent Grype runs unless set; one used about 100 MB and 3 s per image with Grype 0.122.1.
-const DEFAULT_WORKERS: usize = 2;
+/// The fewest concurrent Grype runs unless set, also with a CPU limit of 1.
+const MIN_WORKERS: usize = 2;
 const GRYPE_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 const JOB_TIMEOUT: Duration = Duration::from_secs(12 * 60);
 /// An attempt ends itself before River's timeout aborts it, so its failure is recorded.
@@ -86,16 +86,16 @@ pub struct Scanner {
     osv_mode: OsvMode,
 }
 
-/// The scan worker count (`ARMOURY_SCAN_WORKERS`): the setting, else 2; Err for a setting that is
-/// not a positive whole number.
-pub fn workers(setting: Option<&str>) -> Result<usize, String> {
+/// The scan worker count (`ARMOURY_SCAN_WORKERS`): the setting, else the CPUs this process may use
+/// (one Grype run uses one), at least 2; Err for a setting that is not a positive whole number.
+pub fn workers(setting: Option<&str>, cpus: Option<usize>) -> Result<usize, String> {
     match setting.map(str::trim).filter(|value| !value.is_empty()) {
         Some(value) => value
             .parse::<usize>()
             .ok()
             .filter(|count| *count > 0)
             .ok_or_else(|| format!("{value:?} is not a positive whole number")),
-        None => Ok(DEFAULT_WORKERS),
+        None => Ok(cpus.unwrap_or(0).max(MIN_WORKERS)),
     }
 }
 

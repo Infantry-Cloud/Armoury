@@ -25,8 +25,9 @@ export function writeLoopState(cwd: string, state: Omit<LoopState, "updatedAt">)
   return saved;
 }
 
+/** Stops the loop. An armed hand-off stays armed: only /bmad-stop, a refusal or a started stage removes it. */
 export function stopLoop(cwd: string): LoopState {
-  return writeLoopState(cwd, { ...readLoopState(cwd), active: false, kickoffPending: false, handoffSessionFile: undefined, handoffReady: false });
+  return writeLoopState(cwd, { ...readLoopState(cwd), active: false, kickoffPending: false });
 }
 
 /**

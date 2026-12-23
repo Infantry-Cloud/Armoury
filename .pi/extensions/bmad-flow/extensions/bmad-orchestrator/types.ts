@@ -36,6 +36,10 @@ export interface FlowConfig {
   maxNudgesPerStage: number;
   /** Stop when the next story belongs to another epic. */
   stopAtEpicEnd: boolean;
+  /** The loop runs `mise run clean` when the disk has less free space than this; 0 is off. */
+  cleanBelowGiB: number;
+  /** The loop stops when the disk still has less free space than this after the cleanup. */
+  stopBelowGiB: number;
 }
 
 export interface StoryState {
@@ -60,6 +64,7 @@ export interface EpicState {
   status?: string;
   /** Project-relative path of the epic trace report, whether or not the file exists. */
   tracePath: string;
+  /** The report exists and its frontmatter does not say `epic_end: 'pending'`. */
   traced: boolean;
 }
 
@@ -84,5 +89,7 @@ export interface LoopState {
   handoffSessionFile?: string;
   /** The armed session called the ready tool; the loop starts when its turn ends. */
   handoffReady?: boolean;
+  /** The ready tool refused one time because the loop had nothing to run. */
+  handoffRefused?: boolean;
   updatedAt: string;
 }

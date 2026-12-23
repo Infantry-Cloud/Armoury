@@ -54,24 +54,25 @@ RUN set -eu; \
   tar -xzf "/tmp/$archive" -C /usr/local/bin syft; \
   /usr/local/bin/syft version
 
-# Grype for uniform vulnerability scanning (ARCH7): the release archive of the target architecture,
-# checked against the SHA-256 of `grype_<version>_checksums.txt`. mise.toml pins the same version.
-FROM docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS grype
+# Grype for uniform vulnerability scanning (ARCH7): its source with anchore/grype pull request 3947, since
+# the release hashes the whole DB two times in each scan. The pull request's own test runs here.
+# TODO: back to the release archive when a Grype release has the fix.
+FROM docker.io/library/golang:1.26.12-bookworm@sha256:d82c8c8dab5c865232fec0667bc1d1e7796800739ec1cac0c9ba88dd744adeb0 AS grype
 ARG TARGETARCH
 ARG GRYPE_VERSION=0.122.1
-ARG GRYPE_SHA256_AMD64=f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538
-ARG GRYPE_SHA256_ARM64=819e5be3d9516432fedb7b6b56df7306c3a16607606dfc05826eefbb00e471da
+ARG GRYPE_SOURCE_SHA256=d801d084d24d19cd916a3cb4aaa1e12b26833f50698cd968c9ff815a0e7839b4
+WORKDIR /src/grype
+COPY control-plane/grype/skip-unused-db-hash.patch /tmp/skip-unused-db-hash.patch
 RUN set -eu; \
-  case "$TARGETARCH" in \
-    amd64) sum="$GRYPE_SHA256_AMD64" ;; \
-    arm64) sum="$GRYPE_SHA256_ARM64" ;; \
-    *) echo "no pinned Grype for $TARGETARCH" >&2; exit 1 ;; \
-  esac; \
-  archive="grype_${GRYPE_VERSION}_linux_${TARGETARCH}.tar.gz"; \
-  curl -fsSLo "/tmp/$archive" "https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/$archive"; \
-  echo "$sum  /tmp/$archive" >/tmp/grype.sha256; \
+  curl -fsSLo /tmp/grype.tar.gz "https://github.com/anchore/grype/archive/refs/tags/v${GRYPE_VERSION}.tar.gz"; \
+  echo "$GRYPE_SOURCE_SHA256  /tmp/grype.tar.gz" >/tmp/grype.sha256; \
   sha256sum -c /tmp/grype.sha256; \
-  tar -xzf "/tmp/$archive" -C /usr/local/bin grype; \
+  tar -xzf /tmp/grype.tar.gz --strip-components=1; \
+  git apply /tmp/skip-unused-db-hash.patch; \
+  export GOTOOLCHAIN=local CGO_ENABLED=0 GOARCH="$TARGETARCH"; \
+  go test ./grype/db/v6/installation/; \
+  go build -trimpath \
+    -ldflags "-s -w -X main.version=${GRYPE_VERSION}+pr3947" -o /usr/local/bin/grype ./cmd/grype; \
   /usr/local/bin/grype version
 
 # cosign for offline feed bundles (Story 4.5): the release binary of the target architecture, checked

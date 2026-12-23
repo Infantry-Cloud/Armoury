@@ -10,6 +10,8 @@ const DEFAULT_CONFIG: FlowConfig = {
   unattended: false,
   maxNudgesPerStage: 3,
   stopAtEpicEnd: true,
+  cleanBelowGiB: 15,
+  stopBelowGiB: 5,
 };
 
 export function getBmadPaths(cwd: string): BmadPaths {
@@ -101,7 +103,7 @@ export function tracePath(epic: string): string {
   return join("_bmad-output", "test-artifacts", "traceability", `epic-${epic}-trace.md`);
 }
 
-/** Every epic that has stories in sprint-status.yaml, with its status and whether its trace exists. */
+/** Every epic that has stories in sprint-status.yaml, with its status and whether its trace stage is complete. */
 export function detectEpicStates(cwd: string, stories: StoryState[]): EpicState[] {
   const paths = getBmadPaths(cwd);
   const sprint = loadSprintStatus(resolveSprintStatusPath(paths.sprintStatusPath));
@@ -110,6 +112,6 @@ export function detectEpicStates(cwd: string, stories: StoryState[]): EpicState[
     epic,
     status: sprint?.developmentStatus[`epic-${epic}`],
     tracePath: tracePath(epic),
-    traced: existsSync(join(cwd, tracePath(epic))),
+    traced: existsSync(join(cwd, tracePath(epic))) && frontmatter(join(cwd, tracePath(epic))).epic_end !== "pending",
   }));
 }

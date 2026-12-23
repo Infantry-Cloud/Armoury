@@ -29,6 +29,9 @@ fn grype_gets_one_fixed_call() {
         ("GRYPE_DB_AUTO_UPDATE", "false"),
         ("GRYPE_CHECK_FOR_APP_UPDATE", "false"),
         ("GRYPE_DB_VALIDATE_AGE", "false"),
+        ("GRYPE_DB_VALIDATE_BY_HASH_ON_START", "false"),
+        ("GOMAXPROCS", "1"),
+        ("GOGC", "400"),
     ]
     .iter()
     .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
@@ -37,13 +40,15 @@ fn grype_gets_one_fixed_call() {
 }
 
 #[test]
-fn scan_workers_are_two_unless_set_and_never_zero() {
-    assert_eq!(workers(None), Ok(2));
-    assert_eq!(workers(Some(" ")), Ok(2), "an empty Helm value");
-    assert_eq!(workers(Some("8")), Ok(8));
-    assert!(workers(Some("0")).is_err());
-    assert!(workers(Some("-1")).is_err());
-    assert!(workers(Some("many")).is_err());
+fn scan_workers_follow_the_cpus_unless_set_and_are_never_zero() {
+    assert_eq!(workers(None, Some(8)), Ok(8), "the CPU limit of the Pod");
+    assert_eq!(workers(Some(" "), Some(4)), Ok(4), "an empty Helm value");
+    assert_eq!(workers(None, Some(1)), Ok(2), "at least two");
+    assert_eq!(workers(None, None), Ok(2));
+    assert_eq!(workers(Some("3"), Some(8)), Ok(3), "the setting wins");
+    for refused in ["0", "-1", "many"] {
+        assert!(workers(Some(refused), Some(8)).is_err(), "{refused}");
+    }
 }
 
 #[test]
@@ -62,7 +67,7 @@ fn the_insert_options_pin_queue_uniqueness_and_attempts() {
 }
 
 #[test]
-fn the_image_and_the_gate_pin_the_same_grype() {
+fn the_image_builds_the_grype_of_the_gate_with_the_hash_fix() {
     let mise = include_str!("../../../mise.toml");
     let dockerfile = include_str!("../../Dockerfile");
     let pinned = mise
@@ -72,47 +77,29 @@ fn the_image_and_the_gate_pin_the_same_grype() {
         .expect("mise.toml pins aqua:anchore/grype");
     assert!(
         dockerfile.contains(&format!("ARG GRYPE_VERSION={pinned}\n")),
-        "the control-plane image installs Grype {pinned}"
+        "the control-plane image builds Grype {pinned}"
     );
-    // The image's archive sums are the ones `mise` checked for the same Grype on Linux.
-    let lock = include_str!("../../../mise.lock");
-    let section = |header: &str| -> Vec<&str> {
-        lock.lines()
-            .skip_while(|line| *line != header)
-            .skip(1)
-            .take_while(|line| !line.starts_with('['))
-            .collect()
-    };
-    let locked = section(r#"[[tools."aqua:anchore/grype"]]"#);
+    let sum = dockerfile
+        .lines()
+        .find_map(|line| line.strip_prefix("ARG GRYPE_SOURCE_SHA256="))
+        .unwrap_or_default();
     assert!(
-        locked.contains(&format!(r#"version = "{pinned}""#).as_str()),
-        "mise.lock locks Grype {pinned}: {locked:?}"
+        sum.len() == 64 && sum.bytes().all(|byte| byte.is_ascii_hexdigit()),
+        "the image pins the source archive: {sum:?}"
     );
-    for (arch, platform) in [("AMD64", "linux-x64"), ("ARM64", "linux-arm64")] {
-        let sum = dockerfile
-            .lines()
-            .find_map(|line| line.strip_prefix(&format!("ARG GRYPE_SHA256_{arch}=")))
-            .unwrap_or_default();
-        let header = format!(r#"[tools."aqua:anchore/grype"."platforms.{platform}"]"#);
-        let checksum = section(&header)
-            .into_iter()
-            .find_map(|line| line.strip_prefix(r#"checksum = "sha256:"#))
-            .and_then(|rest| rest.strip_suffix('"'))
-            .unwrap_or_default();
-        assert!(
-            sum.len() == 64,
-            "the image pins the {arch} archive: {sum:?}"
-        );
-        assert_eq!(
-            sum, checksum,
-            "{arch}: the image and mise.lock ({platform}) agree"
-        );
+    for step in [
+        "https://github.com/anchore/grype/archive/refs/tags/v${GRYPE_VERSION}.tar.gz",
+        "sha256sum -c /tmp/grype.sha256",
+        "COPY control-plane/grype/skip-unused-db-hash.patch /tmp/skip-unused-db-hash.patch",
+        "git apply /tmp/skip-unused-db-hash.patch",
+        "go test ./grype/db/v6/installation/",
+        "-X main.version=${GRYPE_VERSION}+pr3947",
+    ] {
+        assert!(dockerfile.contains(step), "the image build has {step:?}");
     }
-    assert!(
-        dockerfile.contains("grype_${GRYPE_VERSION}_linux_${TARGETARCH}.tar.gz")
-            && dockerfile.contains("sha256sum -c /tmp/grype.sha256"),
-        "the image checks the archive of its architecture"
-    );
+    // Without the fix, `GRYPE_DB_VALIDATE_BY_HASH_ON_START=false` still hashes the DB; the build runs this test.
+    let patch = include_str!("../../grype/skip-unused-db-hash.patch");
+    assert!(patch.contains("+func TestCurator_Status_ValidateChecksum("));
     let copies = dockerfile
         .matches("COPY --from=grype /usr/local/bin/grype /usr/local/bin/grype")
         .count();

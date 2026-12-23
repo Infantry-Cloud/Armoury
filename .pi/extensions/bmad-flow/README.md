@@ -38,7 +38,8 @@ repository root. Do not run `pi install` for this extension: the recipe launch r
 
 The loop reads `sprint-status.yaml` and the frontmatter of `spec-<story_key>.md`. It takes the first
 story that is not `done`. Before the first story of a later epic, it runs the epic `trace` stage for
-each epic whose stories are all `done`, unless the trace report exists or the epic is `done`.
+each epic whose stories are all `done`, unless the epic is `done` or its trace report exists without
+`epic_end: 'pending'` in the frontmatter.
 
 | Spec status | Normal story | High-risk story |
 | --- | --- | --- |
@@ -55,7 +56,9 @@ The `trace` stage (`bmad-testarch-trace`) writes
 `_bmad-output/test-artifacts/traceability/epic-<n>-trace.md`. Before its kickoff, the loop writes
 `_bmad-output/implementation-artifacts/epic-<n>-unattended-decisions.md` (retro DD-2). The trace
 stage then does the epic end steps: one push of `develop`, a green `ci-gate`, and the `main` and tag
-commands for Daniel. The loop stops after it, at the epic end.
+commands for Daniel in the trace report. It sets `epic_end: 'complete'` last, and the loop continues
+with the next epic, also when the gate decision is FAIL. On a red `ci-gate` the stage stays open, so the
+loop stops after the continue messages.
 
 A story is high risk when `flow.json` lists its ID or its spec frontmatter has `risk: 'high'`.
 
@@ -72,7 +75,26 @@ Only the session that runs the stage can continue the loop. Subagents and other 
 The one exception is a session that you armed with `/bmad-loop after`: it starts the loop one time,
 when its agent called `bmad_loop_ready` and the turn ended without an abort. A new session ends the
 old one and its background tasks, so the agent calls the tool only after those tasks ended.
+
+An armed hand-off does not end silently:
+
+- The footer shows `◆ BMAD armed`. Each time the armed session becomes idle, the loop says that it waits.
+- After 10 minutes without work, the loop asks the agent again. It repeats this until the loop starts.
+- When the loop has nothing to run (for example, a blocked story), you get a warning when you arm it.
+  The first `bmad_loop_ready` call is then refused, so that the agent can correct the records. A second
+  call removes the hand-off and shows an error.
+- A plain `/bmad-loop` that has nothing to run keeps the hand-off. Only `/bmad-stop` disarms it by hand.
+
 The loop stops after `maxLaunchesPerStory` stage sessions for one story.
+
+### Disk space
+
+Before each stage and before each tool call of a stage session, the loop reads the free disk space.
+Below `cleanBelowGiB` it runs `mise run clean`, which keeps only the latest build, and goes on. During a
+stage it cleans at most one time in 30 minutes. If less than `stopBelowGiB` is free after the clean, the
+loop also deletes `target/debug`, so the next build is a full one. Only when that is not sufficient, the
+loop stops, and it aborts a stage that runs. The work stays in the working copy: free some space, then
+run `/bmad-loop`.
 
 ## Models
 
@@ -111,7 +133,9 @@ own model again.
 | `maxLaunchesPerStory` | The maximum number of stage sessions for one story. |
 | `unattended` | `true`: each kickoff says "Unattended run" (story-lifecycle.md "Unattended loop"). The loop blocks `ask_user_question` and sends continue messages to a stage that waits. |
 | `maxNudgesPerStage` | The continue messages to one stage before the loop stops. |
-| `stopAtEpicEnd` | `true`: the loop stops when the next story is in another epic. |
+| `stopAtEpicEnd` | `true`: the loop stops when the next story is in another epic. `false`: it continues. |
+| `cleanBelowGiB` | The free disk space, in GiB, below which the loop cleans and goes on. `0` is off. |
+| `stopBelowGiB` | The free disk space, in GiB, below which the loop stops, when the cleanup was not sufficient. |
 
 The loop state is in `.pi/bmad/loop-state.json` (not tracked).
 
@@ -126,5 +150,5 @@ The loop state is in `.pi/bmad/loop-state.json` (not tracked).
 
 ## Test
 
-`mise run check:test-tasks` runs `mise-tasks/check/bmad-flow*.test.mjs` (the loop, the models and the UI).
+`mise run check:test-tasks` runs `mise-tasks/check/bmad-flow*.test.mjs` (the loop, the models, the disk and the UI).
 `mise-tasks/check/bmad-flow-stubs.mjs` holds their shared project folder, stub Pi and stub context.
