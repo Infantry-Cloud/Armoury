@@ -1981,3 +1981,12 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: medium
 - Detail: a pass counts these (package, record) pairs as `not_evaluated`: (1) a record with only a `versions` list, which Armoury does not store since Story 4.4. Most malicious-package records are of this kind: in the exports of 2026-12-22, 4,326 of 6,395 RubyGems and 842 of 9,353 NuGet `affected[]` entries have no range, so the `critical` rule for `MAL-` records seldom applies there. (2) `GIT` ranges. (3) Go `stdlib` versions (`go1.21.1`), which are not SemVer. (4) A RubyGems bound with a `-` (`7.0.0-rc3`, 7 records): the platform rule (`1.13.10-java`) also applies to bounds, where a `-` is a prerelease. Not counted: a version that the record lists but that its range does not hold (2,155 Packagist and 44 Maven pairs, mostly a prerelease of the `introduced` bound, `4.0.0-beta` with `introduced: 4.0`), because OSV's own order differs there from Composer's and Maven's.
 - Fix idea: store `versions` only for `affected[]` entries without a `SEMVER` or `ECOSYSTEM` range, and hold a package when its version equals a listed one; parse a RubyGems bound with the full `Gem::Version` rule.
+
+## DW-201: One lost connect to a public host fails the control of the air-gap test
+
+- Status: resolved
+- Owner: `web/e2e/airgap.spec.ts`
+- Source: CI run 51210762739 (Story 4.14 close, 2026-12-23)
+- Severity: low
+- Detail: `airgap.spec.ts:111` failed at its control (`the test container reaches fulcio.sigstore.dev:443`), before the probe of the control-plane Pod started. The control tried each host one time with a 5 s limit. About 15 minutes later the host answered 10 of 10 connects from the cluster in 24 to 50 ms, so a short network fault is the likely cause (not verified in the CI Pod).
+- Resolution (2026-12-23): the control tries each host again for up to 60 s. The assertions on the control-plane Pod did not change. DW-195 (the 5 s bound of the probe itself) stays open.

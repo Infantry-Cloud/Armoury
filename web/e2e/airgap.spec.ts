@@ -36,6 +36,8 @@ const BLOCKED = [
 	'tuf-repo-cdn.sigstore.dev:443'
 ];
 const CONNECT_SECONDS = 5;
+// One lost connect to a public host is not a finding, so the control tries each host for this long.
+const CONTROL_SECONDS = 60;
 
 interface NetworkPolicy {
 	spec: { podSelector: Selector; policyTypes?: string[] };
@@ -135,7 +137,12 @@ test('air-gapped control plane makes no outbound connections @VAL-13', async ({ 
 
 	// Control: the cluster itself can reach every blocked target, so a failure comes from the policy.
 	for (const target of BLOCKED) {
-		expect(await connects(target), `the test container reaches ${target}`).toBe(true);
+		await expect
+			.poll(() => connects(target), {
+				message: `the test container reaches ${target}`,
+				timeout: CONTROL_SECONDS * 1000
+			})
+			.toBe(true);
 	}
 
 	const env = environment(armouryContainer(plane));
