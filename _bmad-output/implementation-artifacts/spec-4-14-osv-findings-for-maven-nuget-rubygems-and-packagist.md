@@ -115,6 +115,9 @@ context:
 - 2026-12-23 -- Close, second push: `mise run check` green, `develop` at `d9d1ab4e`. CI run 51218814174: `fast`, `cluster`, `codeql` success; `e2e` failure (the control plane refused connections for some seconds, DW-202; the air-gap specs passed); `ci-gate` failure. Two local `mise run ci:e2e` runs passed and did not show the fault.
 - 2026-12-23 -- Close stopped: `ci-gate` is red, so the story stays in `review`. No cause was found for DW-202, and a rerun of the failed job is Daniel's decision (DW-195). DW-191 stays open until the close.
 - 2026-12-23 -- Unattended: the recommended option for DW-202: no rerun of the failed job; `ci:e2e` records the Pod state on a failure (`mise-tasks/ci/e2e`, `cluster-context.test.mjs`), then a third push. The close continues.
+- 2026-12-23 -- Close, third push: `develop` at `ff5a5e6e`. CI run 51233095451: `fast`, `cluster` (301/301), `codeql` success; `e2e` failure; `ci-gate` failure. The new record shows the cause of DW-202: the kubelet evicted the control-plane Pod, because the node was low on ephemeral storage and the Pod requested none.
+- 2026-12-23 -- Unattended: the settle that DW-86 names: the chart requests `ephemeral-storage: 12Gi` for the control plane, and the dev container in `okteto.yaml` the same. This is outside the ACs of the story; it is the defect that keeps `ci-gate` red.
+- 2026-12-23 -- Close, gate on that patch: `mise run check` failed once at DW-139 beside the image build, then `check: all steps passed` alone (`test-rust` 487/487). Dev deployment redeployed: `readyz` 200, the control-plane container requests 12Gi, the source files have the local SHA-256. `mise run e2e`: two runs with one failed spec each (DW-102: `a11y.spec.ts:101`, then `theme.spec.ts:62`), then 58 passed (11.7 min).
 
 ## Review Triage Log
 

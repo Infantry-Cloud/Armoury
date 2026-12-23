@@ -13,6 +13,8 @@ test('sbom workers, scratch volume and limits', () => {
 	assert.equal(environment(docs, container).has('ARMOURY_SBOM_WORKERS'), false);
 	assert.equal(container.resources.limits.cpu, '4');
 	assert.equal(container.resources.limits.memory, '5Gi');
+	// Two Grype DBs and a staging import; without a request a full node evicts this Pod first (DW-202).
+	assert.equal(container.resources.requests['ephemeral-storage'], '12Gi');
 
 	// Syft writes only to the /tmp emptyDir; the root file system stays read-only.
 	assert.equal(container.securityContext.readOnlyRootFilesystem, true);

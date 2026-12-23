@@ -67,6 +67,8 @@ dev:
       requests:
         cpu: "1"
         memory: 2Gi
+        # As in the chart: these resources replace the chart's (DW-202).
+        ephemeral-storage: 12Gi
       limits:
         memory: 6Gi
 

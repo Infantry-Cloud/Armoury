@@ -143,10 +143,13 @@ signatures:
 
 # Syft and Grype run in this container and share its memory: a large image needs about 1 GiB per
 # Syft run and a Grype run about 100 MB, so 5Gi fits the default workers and the server.
+# NOTE: `ephemeral-storage` holds two Grype DBs and a staging import (about 11 GB). Without it the
+# scheduler ignores the emptyDirs, and the kubelet evicts this Pod first on a full node (DW-202).
 resources:
   requests:
     cpu: 100m
     memory: 128Mi
+    ephemeral-storage: 12Gi
   limits:
     cpu: "4"
     memory: 5Gi
