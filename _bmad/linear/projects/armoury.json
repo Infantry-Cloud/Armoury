@@ -824,7 +824,7 @@
         "epic:4"
       ],
       "done_when": "All child stories accepted by Code Review; retrospective accepted by the user",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "5a14930e-491e-4cbb-b875-b581c2d45477",
@@ -3914,7 +3914,7 @@
       "parent_key": "epic:5",
       "after": [],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "dc5c4c6d-0d7e-4115-b4aa-d3ea8071e3d9",
@@ -17720,6 +17720,101 @@
       "evidence": null,
       "milestone_key": "epic:4",
       "publication_note": "2026-12-23: not created; the story issue was refused by the free issue limit. Reconcile publishes it. Moved to DW-181."
+    },
+    {
+      "key": "task:story:5:5.1:t1",
+      "kind": "task",
+      "title": "Task T1: Record the issue order in the architecture",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-1-deterministic-explainable-issue-order.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:5:5.1",
+      "after": [],
+      "done_when": "Story 5.1 AC 1, 5 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-23: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:5:5.1:t2",
+      "kind": "task",
+      "title": "Task T2: The issue order in SQL, with its cursor and property test",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-1-deterministic-explainable-issue-order.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:5:5.1",
+      "after": [],
+      "done_when": "Story 5.1 AC 2, 4, 5 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-23: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:5:5.1:t3",
+      "kind": "task",
+      "title": "Task T3: The finding detail in the API contract",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-1-deterministic-explainable-issue-order.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:5:5.1",
+      "after": [],
+      "done_when": "Story 5.1 AC 3 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-23: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:5:5.1:t4",
+      "kind": "task",
+      "title": "Task T4: The order explanation and its endpoint",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-1-deterministic-explainable-issue-order.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:5:5.1",
+      "after": [],
+      "done_when": "Story 5.1 AC 3, 5 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-23: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:5:5.1:t5",
+      "kind": "task",
+      "title": "Task T5: Severity and Order in the technical details",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-1-deterministic-explainable-issue-order.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:5:5.1",
+      "after": [],
+      "done_when": "Story 5.1 AC 3 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-23: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
     }
   ],
   "workspace": {

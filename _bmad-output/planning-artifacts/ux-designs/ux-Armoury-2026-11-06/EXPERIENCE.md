@@ -69,7 +69,7 @@ One layout and one density serve both. Plain words lead; the technical term stay
 ### Issues
 
 - **Filters:** a type segmented control **All · Vulnerabilities · Licences** with counts (licence problems are not vulnerabilities; "Licences 0" stays visible in the filter); a **Review status** filter listing **Needs attention** (its count is the fleet-wide Needs-attention number; the type filter and search never change it) above all five statuses with counts, **default Not reviewed yet**; a search field ("Find a package or vulnerability", `/`); the ordering stated in words: "Actively exploited sorts first in each group".
-- **Grouping:** **Licences** at the top (hidden when 0 — licence issues are rare and each needs a decision); the group holds licence violations and licence warnings, and a warning row says "Warning" on line 2 ("Licence · Warning · <where>") and never needs attention; then **Critical · High · Medium · Low**, then **Negligible** and **Not rated yet** (no severity in the vulnerability data), each hidden at 0. Within each group, Actively exploited items first; [ASSUMPTION] then ordered by the raw EPSS value, which is never shown as a rating. Long groups end with an "N more High" row.
+- **Grouping:** **Licences** at the top (hidden when 0 — licence issues are rare and each needs a decision); the group holds licence violations and licence warnings, and a warning row says "Warning" on line 2 ("Licence · Warning · <where>") and never needs attention; then **Critical · High · Medium · Low**, then **Negligible** and **Not rated yet** (no severity in the vulnerability data), each hidden at 0. Within each group, Actively exploited items first; then by the raw EPSS value (never shown as a rating), then the items without one, then the most places (decided 2026-12-23, Story 5.1; architecture.md → Issue order). Long groups end with an "N more High" row.
 - **Rows:** standard row shape, one row per issue (see The issue unit); right column is the review-status chip, or **Mixed · N of M** when places differ from the issue-wide status (see The issue unit).
 - The **Review status** filter matches an issue when any of its places has that status (decided 2026-11-07), so a Mixed issue can appear under more than one status; counts are issues.
 - **Pager:** "1–25 of 312 · page 1 of 13". Never infinite scroll.
@@ -481,7 +481,7 @@ For the downstream Correct Course.
 
 Remaining assumptions:
 
-1. [ASSUMPTION] The raw **EPSS** value lives only in the technical-details block and orders items within a severity group after the Actively exploited ones.
+1. **Resolved 2026-12-23 (Story 5.1, architecture.md → Issue order):** the raw **EPSS** value lives only in the technical-details block and orders items within a severity group after the Actively exploited ones. The block also names the record of the severity and the place of the item in the order ("Order").
 2. [ASSUMPTION] **"Vulnerability"** replaces "Weakness" in rows and detail (the decision log calls it easy to revert).
 3. [ASSUMPTION] **Theme** switch placement (Settings → Personal and ⌘K) and **OS preference** (new users get Light; `prefers-color-scheme` not followed). Not decided.
 4. **Resolved 2026-11-07** (readiness blocker 6): Review buttons outside Issues (Home, Exposure inspector, Software) open the issue in Issues on its Review tab; **Review all 3** opens Issues with the Review status filter on **Needs attention**, and Save and next walks that set.
