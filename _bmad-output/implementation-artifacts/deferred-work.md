@@ -1936,6 +1936,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Epic 4 trace, epic end push (2026-12-21)
 - Severity: medium
 - Detail: CI run 50709381868, attempt 1, on `601a67fad4e3` (a commit with documents only): the `e2e` job failed in the `e2e-airgap` container. `airgap.spec.ts:111` failed at line 153 with `tuf-repo-cdn.sigstore.dev:443 fails within 5 seconds` (expected 6 or less, received 10). The state assertion at line 152 passed for each target, so the control-plane Pod reached no blocked host and the egress policy held. The probe is `nc -z -w 5`: `-w` bounds one connect, not the name lookup and not a second address. On 2026-12-21 the host has one A and one AAAA record, and `fulcio.sigstore.dev` and `rekor.sigstore.dev` have one A record each, so two tries of 5 s are the likely cause (not verified in the CI Pod). The same test passed two hours before (run 50696758793, 38.0 s) and in attempt 2 of this run (35.8 s) after one rerun of the failed job. Story 4.10 added the three Sigstore hosts to `BLOCKED`; the control of the test also needs the public hosts from the CI container (DW-158 progress line). A red `ci-gate` with no product defect costs a rerun, and a rerun is Daniel's decision. Settle: bound the whole probe of one target (`timeout 6 nc ...`), or assert the state and one total time, or probe the Sigstore hosts by one fixed address.
+- Progress (Story 4.14 close, 2026-12-23): the lab loses about 0.5 to 1 % of the DNS lookups, and each one costs 5.0 s (measured, DW-201). One lost query and one 5 s connect make the 10 s of this entry, so this cause fits better than a second address (not verified in the CI Pod).
 
 ## DW-196: The Grype DB schedule test can see the staging folder of the update that just finished
 
@@ -1989,4 +1990,14 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: CI run 51210762739 (Story 4.14 close, 2026-12-23)
 - Severity: low
 - Detail: `airgap.spec.ts:111` failed at its control (`the test container reaches fulcio.sigstore.dev:443`), before the probe of the control-plane Pod started. The control tried each host one time with a 5 s limit. About 15 minutes later the host answered 10 of 10 connects from the cluster in 24 to 50 ms, so a short network fault is the likely cause (not verified in the CI Pod).
+- Progress (Story 4.14 close, 2026-12-23): a likely cause, measured from a Pod on the lab: 200 requests by IP had no slow answer (maximum 17 ms), but 1 of 200 lookups of a Service name and 1 of 100 lookups of `fulcio.sigstore.dev` took 5.0 s, the retry time of a lost DNS query. The control's connect limit is also 5 s, so one lost query ends it.
 - Resolution (2026-12-23): the control tries each host again for up to 60 s. The assertions on the control-plane Pod did not change. DW-195 (the 5 s bound of the probe itself) stays open.
+
+## DW-202: The control plane refused connections for some seconds in one `ci:e2e` run
+
+- Status: open
+- Owner: `mise-tasks/ci/e2e` (print the Pod state on a failure); then the control plane, when the cause is known
+- Source: CI run 51218814174, job `e2e` 158203476605, on `d9d1ab4e` (Story 4.14 close, 2026-12-23)
+- Severity: medium
+- Detail: 4 of 61 specs failed (`a11y.spec.ts:101`, `agent.spec.ts:212` and `:220`, `connections.spec.ts:22`) and 7 did not run, each failure with `connect ECONNREFUSED` on the Service address, from about 01:38:52Z for less than 30 s. That is 2 minutes after the first deployment was ready. The other 50 specs passed, and `e2e-airgap` passed 3 of 3. Unknown: whether the container restarted (a crash) or the Pod only lost readiness; the task prints no Pod state, events or log before it deletes the namespace. The product code is the same as in run 51210762739, where all 61 specs passed. Not reproduced: two full local `mise run ci:e2e` runs passed (2026-12-23), the second beside `check:test-db`; the control plane had 0 restarts and did not lose readiness during the specs.
+- Fix idea: before the cleanup of a failed run, print `kubectl get pods`, the events, and the control-plane log with `--previous`.
