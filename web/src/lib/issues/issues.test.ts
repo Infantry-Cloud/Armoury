@@ -5,8 +5,10 @@ import { issues } from '$lib/messages/issues';
 import type { Posture } from '$lib/posture/posture';
 import {
 	deltaWords,
+	findingKey,
 	fixWords,
 	issuesLine,
+	loadFinding,
 	loadFindings,
 	selected,
 	severityLine,
@@ -171,4 +173,37 @@ test('loadFindings asks for the first 10 that need attention; a non-200 answer t
 	expect(urls[0].searchParams.get('limit')).toBe('10');
 	const failure = { error: { code: 'internal', message: 'Armoury cannot reach its database.' } };
 	await expect(loadFindings(answering(500, failure))).rejects.toBeInstanceOf(ApiError);
+});
+
+test('loadFinding asks for one issue by its ID; a 404 throws ApiError (Story 5.1)', async () => {
+	vi.stubGlobal('Request', OriginRequest);
+	const asked: string[] = [];
+	const answering = (status: number, body: unknown) =>
+		(async (input: Request) => {
+			asked.push(`${input.method} ${new URL(input.url).pathname}`);
+			return new Response(JSON.stringify(body), {
+				status,
+				headers: { 'content-type': 'application/json' }
+			});
+		}) as unknown as typeof globalThis.fetch;
+	const detail = { issue: {}, order: { words: '1 of 2 in High.' } };
+	await expect(loadFinding(answering(200, detail), 'abc')).resolves.toEqual(detail);
+	expect(asked).toEqual(['GET /api/v1/findings/abc']);
+	const gone = { error: { code: 'not_found', message: 'No issue in scope has this ID.' } };
+	await expect(loadFinding(answering(404, gone), 'abc')).rejects.toBeInstanceOf(ApiError);
+});
+
+test('an issue asks for its order again when what the row sorts on changes, and not otherwise', () => {
+	const row = { id: 'a', group: 'high', kev: false, places: 2 } as FindingGroup;
+	const key = JSON.stringify(findingKey(row));
+	expect(JSON.stringify(findingKey({ ...row, needs_attention: true }))).toBe(key);
+	const epss = { value: 0.5, vulnerability_id: 'CVE-1', version: 'v', retrieved_at: '' };
+	for (const change of [
+		{ id: 'b' },
+		{ group: 'critical' as const },
+		{ kev: true },
+		{ places: 3 },
+		{ details: { aliases: [], epss } }
+	])
+		expect(JSON.stringify(findingKey({ ...row, ...change }))).not.toBe(key);
 });

@@ -6,6 +6,7 @@ type Schemas = components['schemas'];
 export type SeverityGroup = Schemas['SeverityGroup'];
 type SentenceSource = Schemas['IssueSentence']['source'];
 type FindingSource = Schemas['FindingSource'];
+type OrderSource = Schemas['OrderInputSource'];
 
 const plural = (count: number, one: string, many: string) =>
 	`${number(count)} ${count === 1 ? one : many}`;
@@ -38,6 +39,14 @@ export const SOURCE_TERMS: Record<SentenceSource, string> = {
 /** What found an issue (Story 4.13): "Open source advisory · OSV". */
 export const foundByWords = (source: FindingSource): string =>
 	`${SOURCE_WORDS[source]} · ${SOURCE_TERMS[source]}`;
+
+/** Where an input of the order came from, as its source term (Story 5.1). */
+const ORDER_TERMS: Record<OrderSource, string> = {
+	grype_db: SOURCE_TERMS.grype_db,
+	osv: SOURCE_TERMS.osv,
+	kev: 'KEV',
+	epss: 'EPSS'
+};
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -101,6 +110,9 @@ export const technical = {
 	vulnerability: 'Vulnerability',
 	aliases: 'Aliases',
 	foundBy: 'Found by',
+	severity: 'Severity',
+	order: 'Order',
+	orderNotRead: 'could not be read',
 	kev: 'KEV',
 	cvss: 'CVSS',
 	epss: 'EPSS',
@@ -130,5 +142,10 @@ export const technical = {
 	cveListSource: (retrievedAt: string): string => `CVE List · retrieved ${dayWords(retrievedAt)}`,
 	/** "OSV · retrieved 12 Dec" */
 	osvSource: (retrievedAt: string): string => `OSV · retrieved ${dayWords(retrievedAt)}`,
+	/** "Grype DB · retrieved 6 Dec"; the source alone when it has no data. */
+	orderSource: (source: OrderSource, retrievedAt: string | undefined): string =>
+		retrievedAt
+			? `${ORDER_TERMS[source]} · retrieved ${dayWords(retrievedAt)}`
+			: ORDER_TERMS[source],
 	scoredBy: (source: string): string => `scored by ${source}`
 } as const;

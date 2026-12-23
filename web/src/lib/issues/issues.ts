@@ -1,4 +1,4 @@
-// The findings call (`GET /api/v1/findings?needs_attention=true`) that Home and the sidebar badge share, and its words.
+// The findings call (`GET /api/v1/findings?needs_attention=true`) that Home and the sidebar badge share, the call for one issue and its order (Story 5.1), and their words.
 import createClient from 'openapi-fetch';
 import type { components, paths } from '$lib/api/schema';
 import { apiError } from '$lib/envelope';
@@ -9,10 +9,13 @@ import { staleCaveats, type Posture } from '$lib/posture/posture';
 type Schemas = components['schemas'];
 export type FindingGroup = Schemas['FindingGroup'];
 export type FindingList = Schemas['FindingGroupList'];
+export type FindingDetail = Schemas['FindingDetail'];
+export type FindingOrder = Schemas['FindingOrder'];
 export type FindingCounts = Schemas['FindingCounts'];
 export type TrendPoint = Schemas['TrendPoint'];
 
 const FINDINGS = '/api/v1/findings';
+const FINDING = '/api/v1/findings/{id}';
 /** Home lists the first 10 issues that need attention, then an "N more" row (EXPERIENCE Home). */
 export const HOME_ROWS = 10;
 
@@ -25,6 +28,28 @@ export async function loadFindings(fetch: typeof globalThis.fetch): Promise<Find
 		params: { query: { needs_attention: true, limit: HOME_ROWS } }
 	});
 	if (!data) throw apiError('GET', FINDINGS, error, response);
+	return data;
+}
+
+/** One issue's entry; it holds what the row sorts on, so a row that changed asks for its order again. */
+export const findingKey = (issue: FindingGroup) =>
+	[
+		'findings',
+		'detail',
+		issue.id,
+		issue.group,
+		issue.kev,
+		issue.places,
+		issue.details?.epss?.value
+	] as const;
+
+export async function loadFinding(
+	fetch: typeof globalThis.fetch,
+	id: string
+): Promise<FindingDetail> {
+	const api = createClient<paths>({ fetch: (request) => fetch(request) });
+	const { data, error, response } = await api.GET(FINDING, { params: { path: { id } } });
+	if (!data) throw apiError('GET', FINDING, error, response);
 	return data;
 }
 

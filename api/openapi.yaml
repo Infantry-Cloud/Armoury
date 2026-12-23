@@ -632,8 +632,10 @@ paths:
       responses:
         '200':
           description: >-
-            One page of issues: group rank, actively exploited first, most places first, then key ID,
-            package name, version and type.
+            One page of issues: by group (Licences, Critical to Negligible, Not rated yet), actively
+            exploited first (in Licences, violations first), the highest EPSS value, issues without
+            one after every issue with one, the most places, then key ID, package name, version and
+            type byte by byte.
           content:
             application/json:
               schema:
@@ -646,6 +648,39 @@ paths:
                 $ref: '#/components/schemas/Error'
         '401':
           description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/findings/{id}:
+    get:
+      operationId: getFinding
+      x-armoury-role: auditor
+      tags:
+        - findings
+      summary: One issue of the software in scope, and why it has its place in the order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The `id` that the issues list gave.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The issue and why it has its place in the order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FindingDetail'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No issue in scope has this ID (code `not_found`).
           content:
             application/json:
               schema:
@@ -2628,6 +2663,95 @@ components:
             $ref: '#/components/schemas/FindingSource'
         details:
           $ref: '#/components/schemas/IssueDetails'
+    FindingDetail:
+      description: One issue as the list gives it, with its order explanation (Story 5.1).
+      type: object
+      required:
+        - issue
+        - order
+      properties:
+        issue:
+          $ref: '#/components/schemas/FindingGroup'
+        order:
+          $ref: '#/components/schemas/FindingOrder'
+    FindingOrder:
+      description: >-
+        Why an issue has its place: its group, its position over all the issues in scope (no filter)
+        and each input of the order. An explanation, never a rating.
+      type: object
+      required:
+        - group
+        - position
+        - group_size
+        - inputs
+        - words
+      properties:
+        group:
+          $ref: '#/components/schemas/SeverityGroup'
+        position:
+          description: The place in the group; 1 is the first.
+          type: integer
+          format: int64
+        group_size:
+          description: The issues in the group.
+          type: integer
+          format: int64
+        inputs:
+          description: The severity, the KEV status and the EPSS value, in the order they apply.
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderInput'
+        words:
+          description: The position and the rule of the group, in words.
+          type: string
+    OrderInput:
+      description: >-
+        One input of the order, from the snapshot that was read. Without `value` the source has none
+        for the issue; without `version` too, no data of the source is loaded.
+      type: object
+      required:
+        - input
+        - source
+        - words
+      properties:
+        input:
+          $ref: '#/components/schemas/OrderInputName'
+        value:
+          description: >-
+            The severity, the KEV `dateAdded` (YYYY-MM-DD) or the raw EPSS value as an exact decimal.
+          type: string
+        source:
+          $ref: '#/components/schemas/OrderInputSource'
+        record:
+          description: The ID in the source that the value is for.
+          type: string
+        version:
+          description: The version of the Grype DB or of the source's snapshot.
+          type: string
+        retrieved_at:
+          description: When that version was retrieved.
+          type: string
+          format: date-time
+        words:
+          description: The input in words.
+          type: string
+    OrderInputName:
+      description: What the order reads.
+      type: string
+      enum:
+        - severity
+        - exploited
+        - epss
+    OrderInputSource:
+      description: >-
+        Where an input comes from; a severity is from the Grype DB, or from the OSV record of an issue
+        that OSV found.
+      type: string
+      enum:
+        - grype_db
+        - osv
+        - kev
+        - epss
     FindingSource:
       description: What made a finding; `grype_db` a Grype scan, `osv` the OSV range evaluation.
       type: string

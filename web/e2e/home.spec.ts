@@ -10,6 +10,7 @@ test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 const POSTURE = '**/api/v1/posture';
 const FINDINGS = '**/api/v1/findings?*';
+const FINDING = '**/api/v1/findings/*';
 const CLUSTERS = '/api/v1/clusters';
 const TRUST =
 	'Read-only on your workloads: list and watch only, never cluster-admin. It writes one Secret of its own.';
@@ -66,7 +67,14 @@ function noIssues() {
 	};
 }
 
-/** Serves `answer(active)` for every posture call and `findings` for every findings call; counts each. */
+/** Why the issue `id` has its place (Story 5.1). */
+function detail(id: string) {
+	const inputs = [{ input: 'severity', source: 'grype_db', words: `Critical, from ${id}` }];
+	const order = { group: 'critical', position: 1, group_size: 2, inputs, words: `Order of ${id}.` };
+	return { issue: {}, order };
+}
+
+/** Serves `answer(active)` for every posture call, `findings` for every findings call and an order for every issue; counts the first two. */
 async function stub(active: boolean, findings: object = noIssues()) {
 	let posture = 0;
 	let found = 0;
@@ -80,6 +88,10 @@ async function stub(active: boolean, findings: object = noIssues()) {
 		found += 1;
 		return route.fulfill({ json: findings });
 	});
+	await page.unroute(FINDING);
+	await page.route(FINDING, (route) =>
+		route.fulfill({ json: detail(route.request().url().split('/').at(-1) ?? '') })
+	);
 	return { posture: () => posture, findings: () => found };
 }
 
@@ -136,10 +148,13 @@ test('a Needs attention row selects its issue: the detail and the URL follow, an
 	await expect(rows).toHaveCount(2);
 	await expect(rows.first()).toHaveAttribute('aria-current', 'true');
 	await expect(page.locator('[data-issue-overview] h2')).toHaveText('pkg-a 1.0.0');
+	await expect(page.locator('[data-order]')).toHaveText('Order of a.');
 	await rows.nth(1).click();
 	await expect(page).toHaveURL(/\/\?issue=b$/);
 	await expect(rows.nth(1)).toHaveAttribute('aria-current', 'true');
 	await expect(page.locator('[data-issue-overview] h2')).toHaveText('pkg-b 1.0.0');
+	await expect(page.locator('[data-order]')).toHaveText('Order of b.');
+	await expect(page.locator('[data-severity-source]')).toHaveText('Critical, from b · Grype DB');
 	const issues = page.getByRole('link', { name: 'Issues, 2 need attention' });
 	await expect(issues).toBeVisible();
 	await expect(issues.locator('[data-badge]')).toHaveText('2');

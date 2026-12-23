@@ -316,6 +316,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/findings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One issue of the software in scope, and why it has its place in the order */
+        get: operations["getFinding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/artifacts": {
         parameters: {
             query?: never;
@@ -1187,6 +1204,57 @@ export interface components {
             sources: components["schemas"]["FindingSource"][];
             details?: components["schemas"]["IssueDetails"];
         };
+        /** @description One issue as the list gives it, with its order explanation (Story 5.1). */
+        FindingDetail: {
+            issue: components["schemas"]["FindingGroup"];
+            order: components["schemas"]["FindingOrder"];
+        };
+        /** @description Why an issue has its place: its group, its position over all the issues in scope (no filter) and each input of the order. An explanation, never a rating. */
+        FindingOrder: {
+            group: components["schemas"]["SeverityGroup"];
+            /**
+             * Format: int64
+             * @description The place in the group; 1 is the first.
+             */
+            position: number;
+            /**
+             * Format: int64
+             * @description The issues in the group.
+             */
+            group_size: number;
+            /** @description The severity, the KEV status and the EPSS value, in the order they apply. */
+            inputs: components["schemas"]["OrderInput"][];
+            /** @description The position and the rule of the group, in words. */
+            words: string;
+        };
+        /** @description One input of the order, from the snapshot that was read. Without `value` the source has none for the issue; without `version` too, no data of the source is loaded. */
+        OrderInput: {
+            input: components["schemas"]["OrderInputName"];
+            /** @description The severity, the KEV `dateAdded` (YYYY-MM-DD) or the raw EPSS value as an exact decimal. */
+            value?: string;
+            source: components["schemas"]["OrderInputSource"];
+            /** @description The ID in the source that the value is for. */
+            record?: string;
+            /** @description The version of the Grype DB or of the source's snapshot. */
+            version?: string;
+            /**
+             * Format: date-time
+             * @description When that version was retrieved.
+             */
+            retrieved_at?: string;
+            /** @description The input in words. */
+            words: string;
+        };
+        /**
+         * @description What the order reads.
+         * @enum {string}
+         */
+        OrderInputName: "severity" | "exploited" | "epss";
+        /**
+         * @description Where an input comes from; a severity is from the Grype DB, or from the OSV record of an issue that OSV found.
+         * @enum {string}
+         */
+        OrderInputSource: "grype_db" | "osv" | "kev" | "epss";
         /**
          * @description What made a finding; `grype_db` a Grype scan, `osv` the OSV range evaluation.
          * @enum {string}
@@ -2356,7 +2424,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of issues: group rank, actively exploited first, most places first, then key ID, package name, version and type. */
+            /** @description One page of issues: by group (Licences, Critical to Negligible, Not rated yet), actively exploited first (in Licences, violations first), the highest EPSS value, issues without one after every issue with one, the most places, then key ID, package name, version and type byte by byte. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2376,6 +2444,47 @@ export interface operations {
             };
             /** @description No valid session (code `unauthenticated`). */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getFinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The `id` that the issues list gave. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The issue and why it has its place in the order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingDetail"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No issue in scope has this ID (code `not_found`). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

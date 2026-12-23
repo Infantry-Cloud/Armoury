@@ -1,11 +1,12 @@
-<!-- The selected issue on Home (FR12, UX-DR9): a tab bar with Overview only, the title, the record's first sentence with its source, severity, the Actively exploited pill with its KEV tag, the facts and the technical details. -->
+<!-- The selected issue on Home (FR12, UX-DR9): a tab bar with Overview only, the title, the record's first sentence with its source, severity, the Actively exploited pill with its KEV tag, the facts and the technical details, which also ask why the issue has its place in the order (Story 5.1). -->
 <script lang="ts">
 	import Activity from '@lucide/svelte/icons/activity';
 	import Circle from '@lucide/svelte/icons/circle';
 	import Scale from '@lucide/svelte/icons/scale';
+	import { createQuery } from '@tanstack/svelte-query';
 	import SeverityMarker from '$lib/design/SeverityMarker.svelte';
 	import TechnicalDetails from '$lib/design/TechnicalDetails.svelte';
-	import { fixWords, type FindingGroup } from '$lib/issues/issues';
+	import { findingKey, fixWords, loadFinding, type FindingGroup } from '$lib/issues/issues';
 	import { REVIEW_STATUSES } from '$lib/messages/catalogue';
 	import { pieces } from '$lib/messages/home';
 	import { GROUP_WORDS, issues, SOURCE_TERMS, SOURCE_WORDS } from '$lib/messages/issues';
@@ -13,6 +14,12 @@
 
 	let { issue, loaded }: { issue: FindingGroup; loaded: EnrichmentLoaded } = $props();
 
+	// ponytail: no poll, as each read ranks the whole fleet (DW-109); a new selection, a changed row or
+	// window focus asks again, so between them the position can be behind the list.
+	const finding = createQuery(() => ({
+		queryKey: findingKey(issue),
+		queryFn: () => loadFinding(globalThis.fetch, issue.id)
+	}));
 	const title = $derived(`${issue.package.name} ${issue.package.version}`);
 </script>
 
@@ -90,6 +97,11 @@
 				</span>
 			</dd>
 		</dl>
-		<TechnicalDetails {issue} {loaded} />
+		<TechnicalDetails
+			{issue}
+			{loaded}
+			order={finding.data?.order}
+			orderFailed={finding.isError && !finding.data}
+		/>
 	</div>
 </section>

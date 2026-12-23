@@ -3914,7 +3914,7 @@
       "parent_key": "epic:5",
       "after": [],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "in-progress",
+      "local_status": "in-review",
       "publication": "published",
       "remote": {
         "id": "dc5c4c6d-0d7e-4115-b4aa-d3ea8071e3d9",
@@ -3945,6 +3945,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "4edb94be-acf9-4ac8-82e8-debcf865d1e7"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:5:5.1:in-review:vunmlwut",
+          "kind": "comment",
+          "publication": "published",
+          "id": "6a0bf123-df07-4959-b78c-183462592b96"
         }
       ]
     },
@@ -17733,7 +17739,7 @@
       "parent_key": "story:5:5.1",
       "after": [],
       "done_when": "Story 5.1 AC 1, 5 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
-      "local_status": "in-progress",
+      "local_status": "in-review",
       "publication": "pending",
       "remote": null,
       "evidence": null,
@@ -17752,7 +17758,7 @@
       "parent_key": "story:5:5.1",
       "after": [],
       "done_when": "Story 5.1 AC 2, 4, 5 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
-      "local_status": "in-progress",
+      "local_status": "in-review",
       "publication": "pending",
       "remote": null,
       "evidence": null,
@@ -17771,7 +17777,7 @@
       "parent_key": "story:5:5.1",
       "after": [],
       "done_when": "Story 5.1 AC 3 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
-      "local_status": "in-progress",
+      "local_status": "in-review",
       "publication": "pending",
       "remote": null,
       "evidence": null,
@@ -17790,7 +17796,7 @@
       "parent_key": "story:5:5.1",
       "after": [],
       "done_when": "Story 5.1 AC 3, 5 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
-      "local_status": "in-progress",
+      "local_status": "in-review",
       "publication": "pending",
       "remote": null,
       "evidence": null,
@@ -17809,7 +17815,7 @@
       "parent_key": "story:5:5.1",
       "after": [],
       "done_when": "Story 5.1 AC 3 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
-      "local_status": "in-progress",
+      "local_status": "in-review",
       "publication": "pending",
       "remote": null,
       "evidence": null,

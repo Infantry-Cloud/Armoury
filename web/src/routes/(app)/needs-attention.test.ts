@@ -6,7 +6,13 @@ import { render } from 'svelte/server';
 import { describe, expect, test, vi } from 'vitest';
 import { controls, text } from '$lib/design/rendered';
 import { ApiError } from '$lib/envelope';
-import { needsAttentionKey, type FindingGroup, type FindingList } from '$lib/issues/issues';
+import {
+	findingKey,
+	needsAttentionKey,
+	type FindingDetail,
+	type FindingGroup,
+	type FindingList
+} from '$lib/issues/issues';
 import { postureKey, type Posture } from '$lib/posture/posture';
 import { limeFills } from '$lib/theme/lime';
 import { admin, answer, asPage, counts, NO_ISSUES, section, summary, view } from './home-fixtures';
@@ -274,6 +280,59 @@ describe('with issues that need attention', () => {
 		expect(body.match(/0\.94358/g)).toHaveLength(1);
 		expect(body.match(/EPSS/g)).toHaveLength(2);
 		expect(body).not.toMatch(/title="[^"]*EPSS/);
+	});
+
+	test('the technical details say why the selected issue has its place, and nowhere else (Story 5.1)', () => {
+		const words = '1 of 12 in Critical. Actively exploited issues come first.';
+		const detail: FindingDetail = {
+			issue: log4j,
+			order: {
+				group: 'critical',
+				position: 1,
+				group_size: 12,
+				inputs: [
+					{
+						input: 'severity',
+						value: 'critical',
+						source: 'grype_db',
+						record: 'GHSA-jfh8-c2jp-5v3q',
+						retrieved_at: '2026-12-06T08:00:00Z',
+						words: 'Critical, from GHSA-jfh8-c2jp-5v3q'
+					}
+				],
+				words
+			}
+		};
+		const client = new QueryClient();
+		client.setQueryData(postureKey, enriched);
+		client.setQueryData(needsAttentionKey, LIST);
+		client.setQueryData(findingKey(log4j), detail);
+		const body = render(Harness, {
+			props: { client, page: asPage(Home), data: { user: admin, issue: null } }
+		}).body;
+		const block = text(section(part(body, 'data-issue-overview'), 'data-technical-details'));
+		expect(block).toContain(
+			'Severity Critical, from GHSA-jfh8-c2jp-5v3q · Grype DB · retrieved 6 Dec'
+		);
+		expect(block.endsWith(`Order ${words}`)).toBe(true);
+		expect(text(body).split(words)).toHaveLength(2);
+	});
+
+	test('a failed read of the order says so in the technical details (Story 5.1)', () => {
+		const client = new QueryClient();
+		client.setQueryData(postureKey, enriched);
+		client.setQueryData(needsAttentionKey, LIST);
+		client.setQueryDefaults(findingKey(log4j), { retryOnMount: false });
+		const error = new ApiError(404, 'No issue in scope has this ID.', 'GET /api/v1/findings/{id}');
+		client
+			.getQueryCache()
+			.build(client, { queryKey: findingKey(log4j) })
+			.setState({ status: 'error', error, fetchStatus: 'idle' });
+		const body = render(Harness, {
+			props: { client, page: asPage(Home), data: { user: admin, issue: null } }
+		}).body;
+		const block = text(section(part(body, 'data-issue-overview'), 'data-technical-details'));
+		expect(block.endsWith('Order could not be read')).toBe(true);
 	});
 
 	test('Across all software adds Open issues with the sparkline, its label and the delta chip', () => {

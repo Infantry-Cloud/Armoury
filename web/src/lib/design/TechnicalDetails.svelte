@@ -1,6 +1,6 @@
-<!-- The technical-details block (DESIGN.md technical-details, FR12): the vulnerability ID, its aliases and what found it (Story 4.13), KEV, each CVSS (Grype DB, CNA), the OSV severity and the raw EPSS value, each with its own source and retrieval time; no claim before a snapshot. -->
+<!-- The technical-details block (DESIGN.md technical-details, FR12): the vulnerability ID, its aliases and what found it (Story 4.13), the severity and its record (Story 5.1), KEV, each CVSS (Grype DB, CNA), the OSV severity and the raw EPSS value, each with its own source and retrieval time, and why the issue has its place in the order; no claim before a snapshot. -->
 <script lang="ts">
-	import type { FindingGroup } from '$lib/issues/issues';
+	import type { FindingGroup, FindingOrder } from '$lib/issues/issues';
 	import { foundByWords, technical } from '$lib/messages/issues';
 	import type { EnrichmentLoaded } from '$lib/posture/posture';
 
@@ -9,13 +9,25 @@
 	type Cna = NonNullable<Details['cna']>;
 	type Osv = NonNullable<Details['osv']>;
 
-	let { issue, loaded }: { issue: FindingGroup; loaded: EnrichmentLoaded } = $props();
+	type Props = {
+		issue: FindingGroup;
+		loaded: EnrichmentLoaded;
+		/** Absent while it loads. */
+		order?: FindingOrder;
+		/** The order could not be read. */
+		orderFailed?: boolean;
+	};
+	let { issue, loaded, order, orderFailed = false }: Props = $props();
 
 	const details = $derived(issue.details);
 	const aliases = $derived(
 		(details?.aliases ?? []).filter((alias) => alias !== issue.vulnerability_id)
 	);
 	const line = (parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ');
+	const severity = $derived.by(() => {
+		const input = order?.inputs.find((input) => input.input === 'severity');
+		return input && line([input.words, technical.orderSource(input.source, input.retrieved_at)]);
+	});
 	const kev = $derived(
 		details?.kev
 			? line([
@@ -102,6 +114,10 @@
 			<dt>{technical.foundBy}</dt>
 			<dd data-found-by>{foundByWords(source)}</dd>
 		{/each}
+		{#if severity}
+			<dt>{technical.severity}</dt>
+			<dd data-severity-source>{severity}</dd>
+		{/if}
 		<dt>{technical.kev}</dt>
 		<dd data-kev>{kev}</dd>
 		{#if details?.cvss && details.cvss.length > 0}
@@ -131,5 +147,9 @@
 		{/if}
 		<dt>{technical.epss}</dt>
 		<dd data-epss>{epss}</dd>
+		{#if order || orderFailed}
+			<dt>{technical.order}</dt>
+			<dd data-order>{order?.words ?? technical.orderNotRead}</dd>
+		{/if}
 	</dl>
 </section>

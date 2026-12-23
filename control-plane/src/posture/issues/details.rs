@@ -4,7 +4,7 @@
 use armoury_httpapi::models;
 use serde::Deserialize;
 
-use super::{sentence, store::Row};
+use super::{row::Row, sentence};
 use crate::{
     posture::{Error, optional_time},
     scan::Cvss,

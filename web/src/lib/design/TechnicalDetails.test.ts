@@ -1,7 +1,7 @@
 // Stories 4.3, 4.4 and 4.13 (FR12, UX-DR9): the technical details name every alias, what found it, KEV, each CVSS (Grype DB and CNA), the OSV severity and the raw EPSS value, each with its own source and retrieval day; a missing datum says so plainly.
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
-import type { FindingGroup } from '$lib/issues/issues';
+import type { FindingGroup, FindingOrder } from '$lib/issues/issues';
 import TechnicalDetails from './TechnicalDetails.svelte';
 import { text } from './rendered';
 
@@ -184,4 +184,43 @@ test('Story 4.13: an issue that OSV found names that source; one both found name
 		'Found by: Vulnerability data · Grype DB',
 		'Found by: Open source advisory · OSV'
 	]);
+});
+
+const RULE = 'Actively exploited issues come first, then the highest EPSS value.';
+const order = (severity: Partial<FindingOrder['inputs'][number]>): FindingOrder => ({
+	group: 'high',
+	position: 3,
+	group_size: 26,
+	inputs: [
+		{ input: 'epss', source: 'epss', words: 'No EPSS data is loaded' },
+		{ input: 'severity', source: 'grype_db', words: 'High, from GHSA-x', ...severity }
+	],
+	words: `3 of 26 in High. ${RULE}`
+});
+const ordered = (more: { order?: FindingOrder; orderFailed?: boolean }) =>
+	rows(
+		render(TechnicalDetails, {
+			props: { issue: issue({ aliases: ['GHSA-x'] }), loaded: LOADED, ...more }
+		}).body
+	).filter((row) => /^(Severity|Order):/.test(row));
+
+test('Story 5.1: the severity names its record, source and retrieval day; the order says why the issue is there', () => {
+	expect(ordered({ order: order({ retrieved_at: '2026-12-06T08:00:00Z' }) })).toEqual([
+		'Severity: High, from GHSA-x · Grype DB · retrieved 6 Dec',
+		`Order: 3 of 26 in High. ${RULE}`
+	]);
+	const osv = { source: 'osv', retrieved_at: '2026-12-12T02:00:00Z' } as const;
+	expect(ordered({ order: order(osv) })[0]).toBe(
+		'Severity: High, from GHSA-x · OSV · retrieved 12 Dec'
+	);
+	expect(ordered({ order: order({}) })[0]).toBe('Severity: High, from GHSA-x · Grype DB');
+});
+
+test('Story 5.1: no order is claimed while it loads; a failed read says so', () => {
+	expect(ordered({})).toEqual([]);
+	expect(ordered({ orderFailed: true })).toEqual(['Order: could not be read']);
+	// A failed refetch keeps the last answer.
+	expect(ordered({ order: order({}), orderFailed: true })[1]).toBe(
+		`Order: 3 of 26 in High. ${RULE}`
+	);
 });

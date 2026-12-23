@@ -305,6 +305,15 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
 
     #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
     #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct GetFindingPathParams {
+            /// The `id` that the issues list gave.
+                pub id: String,
+    }
+
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
     pub struct ListFindingsQueryParams {
             /// The `next_cursor` of the previous page.
                 #[serde(rename = "cursor")]
@@ -7811,6 +7820,132 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingCount
 
 
 
+/// One issue as the list gives it, with its order explanation (Story 5.1).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct FindingDetail {
+    #[serde(rename = "issue")]
+          #[validate(nested)]
+    pub issue: models::FindingGroup,
+
+    #[serde(rename = "order")]
+          #[validate(nested)]
+    pub order: models::FindingOrder,
+
+}
+
+
+
+impl FindingDetail {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(issue: models::FindingGroup, order: models::FindingOrder, ) -> FindingDetail {
+        FindingDetail {
+ issue,
+ order,
+        }
+    }
+}
+
+/// Converts the FindingDetail value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for FindingDetail {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping issue in query parameter serialization
+
+            // Skipping order in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a FindingDetail value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for FindingDetail {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub issue: Vec<models::FindingGroup>,
+            pub order: Vec<models::FindingOrder>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing FindingDetail".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "issue" => intermediate_rep.issue.push(<models::FindingGroup as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "order" => intermediate_rep.order.push(<models::FindingOrder as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing FindingDetail".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(FindingDetail {
+            issue: intermediate_rep.issue.into_iter().next().ok_or_else(|| "issue missing in FindingDetail".to_string())?,
+            order: intermediate_rep.order.into_iter().next().ok_or_else(|| "order missing in FindingDetail".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<FindingDetail> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<FindingDetail>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<FindingDetail>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for FindingDetail - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingDetail> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <FindingDetail as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into FindingDetail - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
 /// The fix from the vulnerability record: `state` as Grype reports it (`fixed`, `not-fixed`, `wont-fix` or `unknown`), or for an OSV-found issue `fixed` when a range that holds the version has a `fixed` event, else `unknown`; and the fixed versions.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
@@ -8465,6 +8600,172 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingGroup
                     match <FindingGroupPage as std::str::FromStr>::from_str(value) {
                         std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
                         std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into FindingGroupPage - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// Why an issue has its place: its group, its position over all the issues in scope (no filter) and each input of the order. An explanation, never a rating.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct FindingOrder {
+    #[serde(rename = "group")]
+          #[validate(nested)]
+    pub group: models::SeverityGroup,
+
+    /// The place in the group; 1 is the first.
+    #[serde(rename = "position")]
+    pub position: i64,
+
+    /// The issues in the group.
+    #[serde(rename = "group_size")]
+    pub group_size: i64,
+
+    /// The severity, the KEV status and the EPSS value, in the order they apply.
+    #[serde(rename = "inputs")]
+          #[validate(nested)]
+    pub inputs: Vec<models::OrderInput>,
+
+    /// The position and the rule of the group, in words.
+    #[serde(rename = "words")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub words: String,
+
+}
+
+
+
+impl FindingOrder {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(group: models::SeverityGroup, position: i64, group_size: i64, inputs: Vec<models::OrderInput>, words: String, ) -> FindingOrder {
+        FindingOrder {
+ group,
+ position,
+ group_size,
+ inputs,
+ words,
+        }
+    }
+}
+
+/// Converts the FindingOrder value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for FindingOrder {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping group in query parameter serialization
+
+
+            Some("position".to_string()),
+            Some(self.position.to_string()),
+
+
+            Some("group_size".to_string()),
+            Some(self.group_size.to_string()),
+
+            // Skipping inputs in query parameter serialization
+
+
+            Some("words".to_string()),
+            Some(self.words.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a FindingOrder value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for FindingOrder {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub group: Vec<models::SeverityGroup>,
+            pub position: Vec<i64>,
+            pub group_size: Vec<i64>,
+            pub inputs: Vec<Vec<models::OrderInput>>,
+            pub words: Vec<String>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing FindingOrder".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "group" => intermediate_rep.group.push(<models::SeverityGroup as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "position" => intermediate_rep.position.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "group_size" => intermediate_rep.group_size.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "inputs" => return std::result::Result::Err("Parsing a container in this style is not supported in FindingOrder".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "words" => intermediate_rep.words.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing FindingOrder".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(FindingOrder {
+            group: intermediate_rep.group.into_iter().next().ok_or_else(|| "group missing in FindingOrder".to_string())?,
+            position: intermediate_rep.position.into_iter().next().ok_or_else(|| "position missing in FindingOrder".to_string())?,
+            group_size: intermediate_rep.group_size.into_iter().next().ok_or_else(|| "group_size missing in FindingOrder".to_string())?,
+            inputs: intermediate_rep.inputs.into_iter().next().ok_or_else(|| "inputs missing in FindingOrder".to_string())?,
+            words: intermediate_rep.words.into_iter().next().ok_or_else(|| "words missing in FindingOrder".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<FindingOrder> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<FindingOrder>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<FindingOrder>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for FindingOrder - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingOrder> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <FindingOrder as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into FindingOrder - {err}"#))
                     }
              },
              std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
@@ -10684,6 +10985,315 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<OidcRoleMapp
     }
 }
 
+
+
+/// One input of the order, from the snapshot that was read. Without `value` the source has none for the issue; without `version` too, no data of the source is loaded.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct OrderInput {
+    #[serde(rename = "input")]
+          #[validate(nested)]
+    pub input: models::OrderInputName,
+
+    /// The severity, the KEV `dateAdded` (YYYY-MM-DD) or the raw EPSS value as an exact decimal.
+    #[serde(rename = "value")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub value: Option<String>,
+
+    #[serde(rename = "source")]
+          #[validate(nested)]
+    pub source: models::OrderInputSource,
+
+    /// The ID in the source that the value is for.
+    #[serde(rename = "record")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub record: Option<String>,
+
+    /// The version of the Grype DB or of the source's snapshot.
+    #[serde(rename = "version")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub version: Option<String>,
+
+    /// When that version was retrieved.
+    #[serde(rename = "retrieved_at")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub retrieved_at: Option<jiff::Timestamp>,
+
+    /// The input in words.
+    #[serde(rename = "words")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub words: String,
+
+}
+
+
+
+impl OrderInput {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(input: models::OrderInputName, source: models::OrderInputSource, words: String, ) -> OrderInput {
+        OrderInput {
+ input,
+ value: None,
+ source,
+ record: None,
+ version: None,
+ retrieved_at: None,
+ words,
+        }
+    }
+}
+
+/// Converts the OrderInput value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for OrderInput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping input in query parameter serialization
+
+
+            self.value.as_ref().map(|value| {
+                [
+                    "value".to_string(),
+                    value.to_string(),
+                ].join(",")
+            }),
+
+            // Skipping source in query parameter serialization
+
+
+            self.record.as_ref().map(|record| {
+                [
+                    "record".to_string(),
+                    record.to_string(),
+                ].join(",")
+            }),
+
+
+            self.version.as_ref().map(|version| {
+                [
+                    "version".to_string(),
+                    version.to_string(),
+                ].join(",")
+            }),
+
+            // Skipping retrieved_at in query parameter serialization
+
+
+            Some("words".to_string()),
+            Some(self.words.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a OrderInput value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for OrderInput {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub input: Vec<models::OrderInputName>,
+            pub value: Vec<String>,
+            pub source: Vec<models::OrderInputSource>,
+            pub record: Vec<String>,
+            pub version: Vec<String>,
+            pub retrieved_at: Vec<jiff::Timestamp>,
+            pub words: Vec<String>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing OrderInput".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "input" => intermediate_rep.input.push(<models::OrderInputName as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "value" => intermediate_rep.value.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "source" => intermediate_rep.source.push(<models::OrderInputSource as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "record" => intermediate_rep.record.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "version" => intermediate_rep.version.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "retrieved_at" => intermediate_rep.retrieved_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "words" => intermediate_rep.words.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing OrderInput".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(OrderInput {
+            input: intermediate_rep.input.into_iter().next().ok_or_else(|| "input missing in OrderInput".to_string())?,
+            value: intermediate_rep.value.into_iter().next(),
+            source: intermediate_rep.source.into_iter().next().ok_or_else(|| "source missing in OrderInput".to_string())?,
+            record: intermediate_rep.record.into_iter().next(),
+            version: intermediate_rep.version.into_iter().next(),
+            retrieved_at: intermediate_rep.retrieved_at.into_iter().next(),
+            words: intermediate_rep.words.into_iter().next().ok_or_else(|| "words missing in OrderInput".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<OrderInput> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<OrderInput>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<OrderInput>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for OrderInput - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<OrderInput> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <OrderInput as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into OrderInput - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// What the order reads.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum OrderInputName {
+    #[serde(rename = "severity")]
+    Severity,
+    #[serde(rename = "exploited")]
+    Exploited,
+    #[serde(rename = "epss")]
+    Epss,
+}
+
+impl validator::Validate for OrderInputName
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for OrderInputName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            OrderInputName::Severity => write!(f, "severity"),
+            OrderInputName::Exploited => write!(f, "exploited"),
+            OrderInputName::Epss => write!(f, "epss"),
+        }
+    }
+}
+
+impl std::str::FromStr for OrderInputName {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "severity" => std::result::Result::Ok(OrderInputName::Severity),
+            "exploited" => std::result::Result::Ok(OrderInputName::Exploited),
+            "epss" => std::result::Result::Ok(OrderInputName::Epss),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
+
+
+/// Where an input comes from; a severity is from the Grype DB, or from the OSV record of an issue that OSV found.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum OrderInputSource {
+    #[serde(rename = "grype_db")]
+    GrypeDb,
+    #[serde(rename = "osv")]
+    Osv,
+    #[serde(rename = "kev")]
+    Kev,
+    #[serde(rename = "epss")]
+    Epss,
+}
+
+impl validator::Validate for OrderInputSource
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for OrderInputSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            OrderInputSource::GrypeDb => write!(f, "grype_db"),
+            OrderInputSource::Osv => write!(f, "osv"),
+            OrderInputSource::Kev => write!(f, "kev"),
+            OrderInputSource::Epss => write!(f, "epss"),
+        }
+    }
+}
+
+impl std::str::FromStr for OrderInputSource {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "grype_db" => std::result::Result::Ok(OrderInputSource::GrypeDb),
+            "osv" => std::result::Result::Ok(OrderInputSource::Osv),
+            "kev" => std::result::Result::Ok(OrderInputSource::Kev),
+            "epss" => std::result::Result::Ok(OrderInputSource::Epss),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
 
 
 /// The OSV record that joins the issue on its ID, `aliases` or `upstream`: one whose ID is an alias of the issue first, an NVD-derived `CVE-` record last.

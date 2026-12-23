@@ -14,6 +14,7 @@ mod keyring;
 mod postgres;
 mod posture;
 mod preferences;
+mod ranking;
 mod reeval;
 mod scan;
 mod signing;
