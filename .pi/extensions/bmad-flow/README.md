@@ -7,6 +7,17 @@ the model for that stage.
 It is a fork of [`pi-bmad-flow`](https://www.npmjs.com/package/pi-bmad-flow) 0.1.6 (MIT,
 weblinkdrew). The change before the fork holds the unchanged copy, so `jj diff` shows the fork.
 
+## Portfolio
+
+Portfolio owns the story status and the deferred work (`_bmad/custom/portfolio-tracker.md`). The behaviour
+comes from the shared copy of this extension (`../veltide/platform/shared/`, 2026-12-24). In a stage session
+with `"unattended": true`:
+
+- The agent sends its plan with `ask_daniel` (kind `approval`). `approval.ts` approves the open plan requests
+  of the running story at once, as the actor `bmad-loop` and never as Daniel. It tries again when the turn ends.
+- The loop blocks a Portfolio question. A blocker passes and stays open for Daniel.
+- The server address comes from `.pi/mcp.json`, and the project is the name of the repository folder.
+
 ## Install
 
 The `bmad` recipe in `.pi-recipe` loads `extensions/bmad-orchestrator/index.ts`. Start `pi` in the
@@ -22,7 +33,7 @@ repository root. Do not run `pi install` for this extension: the recipe launch r
 | `/bmad-next` | Shows the next stage, its model and its kickoff message. It starts nothing. |
 | `/bmad-status` | Shows or hides the loop panel while the loop is off. One line names the loop state, the next stage and the modules. |
 | `/bmad-stop` | Stops the loop. The current session continues. |
-| `/bmad-decisions <epic>` | Writes `epic-<n>-unattended-decisions.md`: every `Unattended:` decision and every open deferred entry of the epic. |
+| `/bmad-decisions <epic>` | Writes `epic-<n>-unattended-decisions.md`: every `Unattended:` decision in the specs of the epic. |
 
 ## What the UI shows
 
@@ -48,8 +59,8 @@ each epic whose stories are all `done`, unless the epic is `done` or its trace r
 | `in-progress`, `in-review` | `build` | `build` |
 | `done` | `close` | `review` (`bmad-code-review`) until `code_review: 'passed'`, then `test-review` (`bmad-testarch-test-review`) until `test_review: 'passed'`, then `close` |
 
-The `close` stage pushes the story, reads the `ci-gate` result (CodeQL included), and sets the
-story to `done` in sprint status and in Linear. A high-risk story also runs `mise run check:codeql`
+The `close` stage runs the gate, pushes the story, reads the `ci-gate` result (CodeQL included), records both
+in Portfolio, calls `close_story` and runs the `export` that writes `sprint-status.yaml`. A high-risk story also runs `mise run check:codeql`
 before the push. The push rules are in `_bmad/custom/jj-vcs.md` ("Pushing"), not in this extension.
 
 The `trace` stage (`bmad-testarch-trace`) writes
@@ -131,7 +142,7 @@ own model again.
 | --- | --- |
 | `highRiskStories` | Story IDs that take the high-risk path. |
 | `maxLaunchesPerStory` | The maximum number of stage sessions for one story. |
-| `unattended` | `true`: each kickoff says "Unattended run" (story-lifecycle.md "Unattended loop"). The loop blocks `ask_user_question` and sends continue messages to a stage that waits. |
+| `unattended` | `true`: each kickoff says "Unattended run" (story-lifecycle.md "Unattended loop"). The loop approves plans in Portfolio, blocks `ask_user_question` and Portfolio questions, and sends continue messages to a stage that waits. |
 | `maxNudgesPerStage` | The continue messages to one stage before the loop stops. |
 | `stopAtEpicEnd` | `true`: the loop stops when the next story is in another epic. `false`: it continues. |
 | `cleanBelowGiB` | The free disk space, in GiB, below which the loop cleans and goes on. `0` is off. |
@@ -150,5 +161,5 @@ The loop state is in `.pi/bmad/loop-state.json` (not tracked).
 
 ## Test
 
-`mise run check:test-tasks` runs `mise-tasks/check/bmad-flow*.test.mjs` (the loop, the models, the disk and the UI).
+`mise run check:test-tasks` runs `mise-tasks/check/bmad-flow*.test.mjs` (the loop, the approvals, the models, the disk and the UI).
 `mise-tasks/check/bmad-flow-stubs.mjs` holds their shared project folder, stub Pi and stub context.
