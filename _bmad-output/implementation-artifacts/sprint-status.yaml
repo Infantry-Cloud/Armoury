@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-06-2026 00:18
-last_updated: 12-24-2026 21:25
+last_updated: 12-24-2026 21:45
 project: Armoury
 project_key: NOKEY
 tracking_system: file-system
@@ -96,6 +96,9 @@ development_status:
   5-2-issues-list-severity-groups-filters-and-the-home-summary: done
   5-3-record-triage-decisions-as-evidence: done
   5-4-review-panel-in-the-issues-detail-column: done
+  # Added 2026-12-24 (sprint-change-proposal-2026-12-24.md): built before 5.5.
+  5-9-the-interface-says-finding: backlog
+  5-10-visible-focus-active-segments-and-links-in-text: backlog
   5-5-audit-trail-in-reports-and-on-every-item: backlog
   5-6-emit-vex-from-review-decisions: backlog
   5-7-ingest-vendor-vex: backlog
@@ -116,7 +119,7 @@ development_status:
   7-1-license-evaluation-of-stored-sboms-with-grant: backlog
   7-2-license-evaluation-of-images-and-filesystems-directly: backlog
   7-3-fleet-license-policy: backlog
-  7-4-licence-issues-in-home-issues-and-review: backlog
+  7-4-licence-findings-in-home-findings-and-review: backlog
   epic-7-retrospective: optional
 
   epic-8: backlog

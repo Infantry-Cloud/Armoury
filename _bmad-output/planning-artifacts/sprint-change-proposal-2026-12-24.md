@@ -1,6 +1,6 @@
 # Sprint Change Proposal 2026-12-24: "Finding" in the interface, and three accessibility corrections
 
-- Status: **proposed. It waits for Daniel's approval.** Mode: batch.
+- Status: **approved by Daniel, 2026-12-24**, with every recommendation of section 7. The planning edits are applied; Stories 5.9 and 5.10 are in the backlog. Mode: batch.
 - Trigger: Daniel, 2026-12-24, after the Infra UX and its accessibility review.
 - Result: two new stories in Epic 5, **5.9** (the word) and **5.10** (accessibility), directly after Story 5.4.
 - Scope: moderate (backlog, PRD glossary, UX, epics, web app). No API, database or MVP change.
@@ -319,6 +319,10 @@ segmented-control, tabs
 **Done when:** both stories are `done` with a green `ci-gate`, no visible "Issue" is left for this thing, an old link
 works, and the measurements of section 1 give 3:1 or more in both themes.
 
+**Applied 2026-12-24:** sections 6.1 to 6.7. Linear: 25 issues have refreshed blocks, INF-75 (Story 7.4) has its new title, and
+15 changed issues have a note. Linear refused the issue for Story 5.9 (free issue limit), so Stories 5.9 and 5.10 are
+`pending` in the manifest. For Story 5.9 stay open: the draft's gaps in code, `web/README.md` and `AGENTS.md`.
+
 ## 9. Checklist
 
 | Section | Result |
@@ -328,4 +332,4 @@ works, and the measurements of section 1 give 3:1 or more in both themes.
 | 3 Artifacts | Done: PRD glossary, UX, epics, architecture labels; no CI, chart or monitoring change |
 | 4 Path | Direct adjustment is viable; rollback and MVP review are not necessary |
 | 5 Proposal | Done |
-| 6 Approval, sprint status, handoff | **Open: Daniel's approval** |
+| 6 Approval, sprint status, handoff | Done: approved 2026-12-24; handoff to Build, Story 5.9 first |

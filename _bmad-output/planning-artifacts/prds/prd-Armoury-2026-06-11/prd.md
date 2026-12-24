@@ -2,7 +2,7 @@
 title: Armoury PRD
 status: final
 created: 2026-06-11
-updated: 2026-11-07
+updated: 2026-12-24
 ---
 
 # Armoury PRD
@@ -55,11 +55,11 @@ Six months in, the annual audit lands `[ASSUMPTION: audit cadence]`. Marta, the 
 
 Tom Reid is Head of Engineering: the CTO buyer's side of the house, not a security specialist. On Monday morning he has a minute.
 
-1. He opens Armoury, signed in with the admin role. It lands on the fleet posture view (Home in the UI); the navigation shows that 3 issues need attention.
+1. He opens Armoury, signed in with the admin role. It lands on the fleet posture view (Home in the UI); the navigation shows that 3 findings need attention.
 2. One line answers the question he came with — "You are in good shape. 3 things need attention today." — scoped to what was checked and when it was last checked.
-3. The three issues that need a decision are listed in plain words: an actively exploited critical vulnerability, a license-policy violation and a critical vulnerability, each with where it is found.
+3. The three findings that need a decision are listed in plain words: an actively exploited critical vulnerability, a license-policy violation and a critical vulnerability, each with where it is found.
 4. For the first one he reads the first sentence of the advisory's own description, as published and with its source (FR12), the fix and its review status, and sees how many pieces of software have it and how many are deployed, with a link to the full blast-radius answer.
-5. Coverage, the 30-day trend of open issues, the latest signed evidence pack and feed freshness sit on the same screen. In under a minute he knows whether the fleet is safe, which three things need a decision and how fresh the numbers are. He can review them himself or leave them for Priya; nothing alarmed him, and the labels were plain.
+5. Coverage, the 30-day trend of open findings, the latest signed evidence pack and feed freshness sit on the same screen. In under a minute he knows whether the fleet is safe, which three things need a decision and how fresh the numbers are. He can review them himself or leave them for Priya; nothing alarmed him, and the labels were plain.
 
 ## Features
 
@@ -173,13 +173,13 @@ Counter-signals to watch (the bars must not be gamed):
 
 - **Artifact** — a unit Armoury inventories and evaluates. v1 types: `image` (container image, FR1), `package` (from a connected feed, FR29), `oci_artifact` (a non-image OCI artifact in a connected registry, FR1) and `filesystem` (an uploaded filesystem archive that Grant evaluates, FR26). A CI scan (FR31) is a source of an artifact, not a type: an uploaded image is an `image`, an uploaded package is a `package`.
 - **Fleet** — everything across all connected clusters, registries, and feeds.
-- **Finding** — an evaluated condition against an artifact: a vulnerability match or a license-policy violation, carrying enrichment, triage status, and provenance.
-- **Issue** (UI term) — one vulnerability or license-policy finding in one package version — a vulnerability is identified by its CVE ID when it has one, else by its original advisory ID (for example a GHSA ID), and a query for any of its IDs (aliases) finds the same issue — grouping the findings it produces across every affected artifact ("places"). UI counts are issues, not findings; a decision covers all of an issue's artifacts by default (FR14). Prometheus metrics count findings (one per place).
+- **Finding** — in this PRD, the API, the metrics and exports: an evaluated condition against one artifact: a vulnerability match or a license-policy violation, carrying enrichment, triage status, and provenance.
+- **Finding group** (the web UI says "finding"; "issue" until 2026-12-24) — one vulnerability or license-policy finding in one package version — a vulnerability is identified by its CVE ID when it has one, else by its original advisory ID (for example a GHSA ID), and a query for any of its IDs (aliases) finds the same group — grouping the findings it produces across every affected artifact ("places"). UI counts are finding groups; a decision covers all artifacts of the group by default (FR14). Prometheus metrics count findings (one per place). Infra also says "Finding", but for one vulnerability on one machine, so the two counts are not comparable.
 - **Posture** — the fleet-wide, freshness-labeled state of findings and coverage.
 - **Evidence** — the append-only record of what was scanned, with which feeds, what was found, and what was decided (NFR11).
 - **Evidence pack** — a signed, auditor-consumable report generated from evidence for a time window (FR21).
 - **Control plane / cluster agent** — the central install (web UI, graph, evidence store) / the per-cluster read-only inventory reporter.
-- **UI labels** — the web UI shows plain labels with the technical term small beside them; this PRD, the API, exports and machine-readable companions (SBOM, VEX) keep the technical terms. Mapping (UX spine ux-Armoury-2026-11-06, EXPERIENCE.md → Glossary): posture view → Home · artifact → Software / piece of software · finding → Issue · blast radius → Exposure · evidence trail → Audit trail / History · evidence packs and exports → Reports · evidence pack → Audit report · triage → Review · KEV-listed → Actively exploited · SBOM components → Packages · running / shipped, not running → Deployed / Not deployed · image digest → Fingerprint · scanned / unscanned → Checked / Not checked yet · data-quality score → Data quality · untriaged / not affected / fix planned / mitigated / accepted → Not reviewed yet / Not impacted / Fix planned / Mitigated / Risk accepted · justification → Why? · EPSS → not shown as a label (technical details only).
+- **UI labels** — the web UI shows plain labels with the technical term small beside them; this PRD, the API, exports and machine-readable companions (SBOM, VEX) keep the technical terms. Mapping (UX spine ux-Armoury-2026-11-06, EXPERIENCE.md → Glossary): posture view → Home · artifact → Software / piece of software · finding group → Finding · blast radius → Exposure · evidence trail → Audit trail / History · evidence packs and exports → Reports · evidence pack → Audit report · triage → Review · KEV-listed → Actively exploited · SBOM components → Packages · running / shipped, not running → Deployed / Not deployed · image digest → Fingerprint · scanned / unscanned → Checked / Not checked yet · data-quality score → Data quality · untriaged / not affected / fix planned / mitigated / accepted → Not reviewed yet / Not impacted / Fix planned / Mitigated / Risk accepted · justification → Why? · EPSS → not shown as a label (technical details only).
 
 ## Assumptions Index
 

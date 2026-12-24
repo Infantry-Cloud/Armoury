@@ -1,6 +1,6 @@
 # Sprint Change Proposal 2026-12-24: the label "Issues" becomes "Findings"
 
-- Status: applied 2026-12-24. Mode: batch.
+- Status: **superseded** by `sprint-change-proposal-2026-12-24.md` (2026-12-24). It was a draft: its code change is input to Story 5.9.
 - Trigger: Daniel, 2026-12-24, during the close of Story 5.4: "can we change issues in the ui to findings please".
 - Who decided what: Daniel asked for the change and approved it ("close this out then make the change and record the
   decision"). The agent proposed the scope in section 2, and Daniel did not change it.

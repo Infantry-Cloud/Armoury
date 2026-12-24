@@ -2,7 +2,7 @@
 name: Armoury
 description: Self-hosted software supply-chain evidence layer for SME security teams and the engineering leaders they report to. Greenhouse visual system — calm light canvas by default, one calm dark theme, black sidebar, lime for the one action that matters, forest green for selection and charts. shadcn-svelte on SvelteKit + Tailwind; this DESIGN.md specifies the brand layer over shadcn defaults.
 status: final
-updated: 2026-11-07
+updated: 2026-12-24
 supersedes: ux-Armoury-2026-06-12
 colors:
   # Semantic tokens, mapped onto shadcn CSS variables (see "Colors → shadcn
@@ -351,11 +351,13 @@ components:
     segment-radius: '{rounded.sm}'
     active-background: '{colors.forest}'
     active-foreground: '{colors.on-forest}'
+    active-edge-dark: '1px {colors.forest-2} inside'
   tabs:
     height: '{spacing.tab-height}'
     rule: '1px {colors.rule} bottom'
     active-background: '{colors.forest}'
     active-foreground: '{colors.on-forest}'
+    active-edge-dark: '1px {colors.forest-2} inside'
     count: '{colors.text-3}'
   detail-column:
     background: '{colors.canvas}'
@@ -536,7 +538,9 @@ components:
     icon: '{colors.forest-ink}'
   focus-ring:
     default: '2px {colors.focus}, 2px offset'
-    on-ink-or-forest: '2px {colors.lime}'
+    full-width-items: '2px, inside the item (offset -2px)'   # rows, tabs, segments, nav items
+    on-ink-or-forest: '2px {colors.lime}, inside'
+    on-lime-nav-item: '2px {colors.ink}, inside'
 ---
 
 # Armoury — Design Spine
@@ -568,8 +572,8 @@ Every component references a **role**; Light and Dark are value maps over the sa
 ### Accent and selection
 
 - **{colors.lime}** — two main jobs: the **active nav item** and the **single primary action per view**. Agreed exceptions: the **selected graph node** and its "Selected on the map" marker, including the **centre dot of a moved Exposure map**; the **Findings nav badge** count; the **sidebar logo mark** (retro P1, 2026-12-04); **text selection**; the **focus ring** on ink (sidebar), on forest (selection) and everywhere in dark (see Interaction); and the all-clear tints {colors.lime-wash} and {colors.lime-ring}, which appear only in the all-clear illustration. Nothing else is lime. Ink text on lime (14.9:1). Never a chip, never a list marker, never text on the light canvas (1.3:1). Hover {colors.lime-hover}.
-- **{colors.forest}** — selection: the selected list row, table row and palette result; the active tab; the active segment. Text on it is {colors.on-forest}, secondary {colors.sage}, chips and severity {colors.sage-hi}. In dark the forest fill is only 2.1:1 against canvas, so selection never relies on the fill alone: the text colour changes with it.
-- **{colors.forest-ink}** — green as text and line: charts, sparklines, progress and coverage fill, links ("See all 14 on the map"), checked radio dots, and the Low severity colour. {colors.forest-2} draws secondary chart strokes and graph edges; {colors.forest-wash} is the track under gauges and progress.
+- **{colors.forest}** — selection: the selected list row, table row and palette result; the active tab; the active segment. Text on it is {colors.on-forest}, secondary {colors.sage}, chips and severity {colors.sage-hi}. In dark the forest fill is only 2.1:1 against canvas, so selection never relies on the fill alone: the text colour changes with it, and the active segment and tab have a 1px {colors.forest-2} inner edge (5.5:1 on canvas).
+- **{colors.forest-ink}** — green as text and line: charts, sparklines, progress and coverage fill, links ("See all 14 on the map"; always underlined in a sentence or on a line with text, else only on hover), checked radio dots, and the Low severity colour. {colors.forest-2} draws secondary chart strokes and graph edges; {colors.forest-wash} is the track under gauges and progress.
 
 ### Risk
 
@@ -593,7 +597,7 @@ The data-quality score (PRD FR30) says how much to trust the numbers. It is an *
 
 ### Interaction
 
-- **{colors.focus}** — 2px focus ring, 2px offset: forest on light, lime on dark. On ink (sidebar) and on forest (selection) the ring is always lime.
+- **{colors.focus}** — 2px focus ring, 2px offset: forest on light, lime on dark. Rows, tabs, segments and nav items have it inside (offset -2px), because a lime ring outside a forest item is almost invisible in Light (1.2:1 on paper). On ink (sidebar) and on forest (selection) the ring is lime; on the active nav item it is {colors.ink}.
 - **Text selection** (`::selection`) is lime with ink text (an agreed lime exception).
 - **{colors.field-border}** — the resting edge of every field and the "Why?" textarea, at ≥3:1 against the field fill and the surface around it (WCAG 1.4.11), so an empty required field is visible at rest. Hover darkens the edge to {colors.text-3}; focus is the 1.5px {colors.focus} edge plus the ring.
 - {colors.scroll-thumb} for thin scrollbars and the pager button hover edge; {colors.scrim} behind the ⌘K dialog.
@@ -715,8 +719,8 @@ shadcn-svelte components used with Armoury tokens: `Button`, `Tabs`, `ToggleGrou
 | KEV tag | {components.kev-tag}: mono 12px grey "KEV" beside the pill, in detail views and the technical-details block only. |
 | Status chip | {components.status-chip} with a drawn icon: Not reviewed yet (open circle), Not impacted (tick), Fix planned (arrow), Mitigated (half-filled circle), Risk accepted (flag). **Mixed** (layers icon) when the places a finding affects have different statuses, with the count of places whose own decision differs from the finding-wide status — the latest All places decision, or Not reviewed yet when there is none ("Mixed · 3 of 14"; EXPERIENCE → The finding unit). When N equals M it reads **Mixed** with no count (accessible name "All M places have their own status"). Neutral grey in every status, Mixed included; text always present. On a selected row: {colors.sel-chip} fill, {colors.sage-hi} text. |
 | Licence marker and kind tag | {components.licence-marker}: scale icon + word in {colors.text-2}. {components.kind-tag}: "Licence" on {colors.chip}. On a selected row both switch to {colors.sage-hi} (the kind tag on {colors.sel-chip}). |
-| Segmented control | {components.segmented-control}: one style everywhere (Findings type filter, Exposure card All/Deployed/Not deployed, Graph/Table, theme). 3px inset frame, forest pill for the active segment, label colour changes too. Graph/Table labels are uppercase {typography.button-label}. |
-| Tabs | {components.tabs}: 64px, 26px side padding, counts in {colors.text-3}; active tab is a forest block. The right end of the bar carries position and keys ("1 of 3 · J K") or context ("Generated today, 08:31, by …"). |
+| Segmented control | {components.segmented-control}: one style everywhere (Findings type filter, Exposure card All/Deployed/Not deployed, Graph/Table, theme). 3px inset frame, forest pill for the active segment, label colour changes too; in Dark it also has a thin {colors.forest-2} edge. Graph/Table labels are uppercase {typography.button-label}. |
+| Tabs | {components.tabs}: 64px, 26px side padding, counts in {colors.text-3}; active tab is a forest block, in Dark with a thin {colors.forest-2} edge. The right end of the bar carries position and keys ("1 of 3 · J K") or context ("Generated today, 08:31, by …"). |
 | Detail cells | Grid of {spacing.detail-cell-y}/{spacing.detail-cell-x} cells divided by rules. {typography.detail-title} for the subject, {typography.body} lead in {colors.text-2} (max 58ch), tags row, then a definition list (128px term column, terms {colors.text-2}). Cell headings {typography.cell-heading} with meta or a segmented control on the same baseline. Home adds a {colors.paper} band "Across all software" for fleet readings, separate from the selected finding (Checked, Open findings, Audit report; no data-quality reading). **Software detail Overview**, top to bottom: Info (tall, left) beside Packages over Where it runs (right); Findings full width, its findings side by side on the same column line as the cells above, Review under them; the Findings trend chart; Data quality; Latest in the audit trail last. **Reports detail Overview**: title and actions; row 1 Coverage beside Signature; row 2 Data quality full width; then Files and What it says. |
 | Review panel | In the Findings detail column (Review tab). Two fieldsets with {typography.row-title}-weight legends; options are {components.review-option} rows: 18px radio ring, bold option, {typography.meta} hint, and the resulting status chip at the right. The second question indents under "Yes" with a 1px rule. "Why?" {components.review-note-field} (min 66px). Above the questions, a **scope** {components.segmented-control}: "All 14 places" (default) · "Only this software"; choosing the second reveals a shadcn `Select` of the places, in {components.field} style. Actions: lime "Save and next ⌘↵" (disabled at 0.45 until a question is answered), grey "Decide later", hint "Saved with your name in the audit trail." in {colors.text-3}. A failed save shows the {components.inline-error} line directly above the actions. Ends with the {components.technical-details} block. |
 | Inline error | {components.inline-error}: one line in the panel where the action was taken (review panel, Export or Generate row, Settings panel), full width of that panel: {colors.clay-wash} fill, {rounded.sm}, 10px × 14px padding, 16px {colors.clay} alert icon, {typography.secondary} message in {colors.text} naming the problem ("Your decision wasn't saved: Armoury can't reach its database."), optional detail in {colors.text-2}, and a grey small **Try again** button ({spacing.button-height-sm}) at the right. No border, no shadow, no red. |
