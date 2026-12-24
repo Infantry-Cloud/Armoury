@@ -10,7 +10,7 @@ Total runs to the failure. An interrupted run (Ctrl-C or SIGTERM) adds no row.
   shows "1 cluster reporting" and the "Running, not matched" gap row, and Software shows "Deployed 1"
   with line 2 "minute-29 · 1 copy", still within the 30 minutes.
 - **A miss is a blocking finding** against the install path: raise it in
-  `_bmad-output/implementation-artifacts/deferred-work.md` with severity high. It is never accepted.
+  Portfolio (`add_item`) with severity high. It is never accepted.
 - **Steps:** `prepare` (image build, seeded registry and workload, browser; not counted), `install`
   (`okteto deploy --no-build --wait`; the rows before 07:15Z on 2026-12-08 also include a cached
   image rebuild, because Okteto smart builds find no git metadata), `ready` (`/api/v1/readyz` 200), `sign-in`, `connect` (the seeded registry,

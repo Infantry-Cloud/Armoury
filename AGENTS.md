@@ -4,6 +4,10 @@ Rules for every coding agent working in this repository. `project-context.md` ho
 ethos; `_bmad/custom/story-lifecycle.md` holds the story lifecycle; `docs/agent-readiness.md` holds
 the decisions (D1-D14) and the CI design.
 
+Portfolio is the tracker (MCP server `portfolio`, project `armoury`): it owns story status, approvals,
+deferred work and decisions. Read `_bmad/custom/portfolio-tracker.md` before you change one of them.
+Never edit `sprint-status.yaml` or `deferred-work.md` by hand.
+
 ## Layout
 
 ```
@@ -198,4 +202,4 @@ moves or pushes it. Push with `jj push --bookmark <name>`: jj has no hooks, so t
 runs the fast checks first. There is no `CLAUDE.md`; this file is the agent context.
 
 `_bmad/custom/` and `project-context.md` are project-local: never run `bmad-customisations/sync.sh`
-on this repository (`docs/linear-integration.md`).
+on this repository. It would restore the process that the lean reset of 2026-12-03 removed.

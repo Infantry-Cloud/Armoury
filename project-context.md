@@ -49,12 +49,12 @@ Review. Never invent an approval (Daniel's standing approval for an unattended l
 exception: story-lifecycle.md "Unattended loop"), weaken a test only to make it pass, or call a
 story done from Build alone. Change scope or a higher-level artifact through Correct Course.
 
-## Linear project workflow
+## Tracker (Portfolio)
 
-For a new named project, agree the plan through `bmad-linear` or LP before publishing work.
-Publishing, board status and task checkboxes never authorise scope, implementation or acceptance.
-Use stable identities; do not invent tickets or close the Linear Project automatically.
-After the breakdown changes, run Linear Reconcile so Linear follows BMAD, never the reverse.
+Portfolio owns story and epic status, approvals, questions, deferred work and decisions. Use the
+`portfolio` MCP tools as `_bmad/custom/portfolio-tracker.md` says. `sprint-status.yaml` is generated
+from Portfolio: never edit it, also when a stock BMAD step says so. `deferred-work.md` is read-only
+history. Only Daniel approves a plan, overrides a status or closes an epic.
 
 ## Version control (jj)
 
@@ -90,8 +90,8 @@ stop if it is missing rather than improvising. Reuse guidance already read while
 | Before this operation | Read |
 | --- | --- |
 | VCS commands, stage writes or closure recommendations | `_bmad/custom/jj-vcs.md` |
-| Story planning, ATDD, implementation, review or closure | `_bmad/custom/story-lifecycle.md` |
-| Linear kickoff, activation, publication, status changes or reconciliation | `_bmad/custom/linear-workflow.md` |
+| Story planning, ATDD, implementation, review or closure | `_bmad/custom/story-lifecycle.md`, `_bmad/custom/portfolio-tracker.md` |
+| Status, approvals, questions to Daniel, deferred work, bugs, decisions, or a change to `epics.md` | `_bmad/custom/portfolio-tracker.md` |
 | AR, only when Daniel asks (Vera, `bmad-agent-steward`, menu AR) | `_bmad/custom/project-guidance.md`, `_bmad/custom/agent-readiness-workflow.md` |
 
 This file and `_bmad/custom/` are project-local: do not run `bmad-customisations/sync.sh` on Armoury

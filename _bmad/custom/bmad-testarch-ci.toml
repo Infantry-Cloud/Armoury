@@ -6,13 +6,11 @@ persistent_facts = [
   "file:{project-root}/project-context.md",
   "Before any version-control command, stage write or closure recommendation, read {project-root}/_bmad/custom/jj-vcs.md completely; defer until work needs it.",
   "Before story planning, ATDD, implementation, review or closure, read {project-root}/_bmad/custom/story-lifecycle.md completely; defer until a story is in scope. Before any code, test or review work, also outside a story, read its 'Dev environment' section and follow it.",
-  "Before Linear kickoff, activation, publication, status changes or reconciliation, read {project-root}/_bmad/custom/linear-workflow.md completely; defer until the project and target are known.",
 ]
 
 activation_steps_append = [
   "REVIEW MODEL (team policy). This workflow runs on `anthropic/claude-fable-5-2`. Launch every subagent of this workflow with that model (the `model` parameter of the subagent tool). If that model is not available, say so and use the session model.",
-  "Register Linear Activation once the CI scope and target are known; a generated pipeline is not proof it gates anything.",
   "Every CI step is a `mise run ci:<task>` task. Prove a new gate with one failing probe, then revert the probe.",
 ]
 
-on_complete = "Report the changed pipeline files, the probe result and anything not yet enforced. Follow Linear Planning completion only for a matching agreed CI obligation."
+on_complete = "Report the changed pipeline files, the probe result and anything not yet enforced."

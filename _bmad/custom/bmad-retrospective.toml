@@ -4,11 +4,6 @@
 persistent_facts = [
   "file:{project-root}/project-context.md",
   "Before any version-control command, stage write or closure recommendation, read {project-root}/_bmad/custom/jj-vcs.md completely; defer until work needs it.",
-  "Before Linear kickoff, activation, publication, status changes or reconciliation, read {project-root}/_bmad/custom/linear-workflow.md completely; defer until the project and target are known.",
 ]
 
-activation_steps_append = [
-  "Register Linear Activation once this retrospective's epic and project are known; do not close an epic simply because its retrospective was opened.",
-]
-
-on_complete = "Follow Linear Planning completion if this retrospective is an agreed obligation. Reconcile only explicitly agreed follow-up work into the same Project; recommendations are not automatically approved tasks. Then follow Linear Epic completion (Retrospective stage): after explicit acceptance of the saved retrospective and current delivery of every agreed child story, move only that epic to Done, then post its epic comment and project status update from Activity notes. Incomplete or unaccepted retrospectives leave the epic open; never close the Linear Project. Ask Daniel whether the process helped or slowed this epic, and record his answer in the retrospective."
+on_complete = "Recommendations are not automatically approved tasks: agree follow-up work with Daniel first, then add each agreed action to Portfolio with `add_item` (kind `retro`; portfolio-tracker.md 'Items'). Do not set the epic to done: after Daniel accepts the saved retrospective, ask him to close the epic in Portfolio, then run the helper's `export`. Ask Daniel whether the process helped or slowed this epic, and record his answer in the retrospective."

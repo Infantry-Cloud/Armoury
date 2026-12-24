@@ -28,7 +28,7 @@ adds no row. It is never part of `mise run check`, `ci:*` or `mise run e2e`.
 - **Other:** time to enumerate the full fleet (DW-84), one ledger verification at the end (DW-76),
   control-plane restarts and OOM kills (DW-86), the final coverage and the read count with its errors.
 - **A miss is a blocking finding (D6):** raise it in
-  `_bmad-output/implementation-artifacts/deferred-work.md` with severity high. The row states the R11
+  Portfolio (`add_item`) with severity high. The row states the R11
   evaluation: each stage's rate (workers ÷ mean run) and whether a long-lived Go matcher sidecar, without the
   per-scan spawn and DB open, would lift throughput. The story measures; it does not tune.
 - **Revision:** the Git `HEAD` commit; with jj, the parent of the working-copy change that ran.

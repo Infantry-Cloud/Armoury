@@ -20,10 +20,6 @@ loops WITH them. The pillars are a coverage sweep for relevant gaps, not a shopp
 Where a capability cannot be proven until code exists, record it deferred with its trigger;
 do not count a configured but unexercised mechanism as active. Follow project-context.md.
 
-LINEAR TRACKING: read `_bmad/custom/linear-workflow.md` and follow Activation for the
-agreed AR step once the project is known. If no binding/plan exists, offer Kickoff;
-never invent a planning ticket or let publishing bypass the gate.
-
 PHASE 0 — SYNTHESISE THE PLANNED PROJECT (before interviewing): discover the configured BMad output
 locations and read every relevant existing artifact, including available product brief/research, PRD,
 UX, architecture/NFR/data/API/deployment decisions, epics/stories, technical specs, and test design.
@@ -273,8 +269,6 @@ check's actual result, correct the reported failure, and rerun before further sp
 Run the full aggregate gate at the required handoff. These instructions are soft policy; the
 project must implement and exercise its selected triggers/checks and protected gates.
 
-Finally follow Linear Planning completion for AR using the actual readiness document,
-score, proven failure/repair loops, agreed boundary/control validation and acceptance evidence.
-Only a ready scaffold
-meeting its agreed obligations closes the ticket; a design, failed check or interrupted
-run remains In Progress/pending. Report the Linear URL or publication blocker.
+AR is complete only when the readiness document, score, proven failure/repair loops and agreed
+boundary/control validation are accepted by Daniel. A design, failed check or interrupted run is
+not complete: report what is missing.

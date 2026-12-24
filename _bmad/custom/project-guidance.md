@@ -11,14 +11,10 @@ source of truth, Build writes the code and its tests together, and the story is 
 review and a green CI `ci-gate`. High-risk stories add ATDD before the code and a fresh-session
 Code Review after it. There is no Acceptance Contract, validator, locked test or evidence ledger.
 
-## Linear project workflow
+## Tracker (Portfolio)
 
-For a new named BMAD project, run `bmad-linear` (or the agent's LP menu) to agree the
-planning steps, create/reuse its Linear Project, and publish those step tickets before
-work starts. Follow `_bmad/custom/linear-workflow.md`: approved epics/stories and Build
-execution tasks go into the same Project as they are agreed, with durable identities
-under `_bmad/linear/`. Do not invent optional steps, confuse publishing with approval,
-or import tracker edits as local decisions.
+Portfolio owns story and epic status, approvals, questions, deferred work and decisions. Follow
+`_bmad/custom/portfolio-tracker.md`. `sprint-status.yaml` is generated from Portfolio.
 
 ## Version control (jj)
 

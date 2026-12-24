@@ -23,17 +23,11 @@ persistent_facts = [
   "file:{project-root}/project-context.md",
   "Before any version-control command, stage write or closure recommendation, read {project-root}/_bmad/custom/jj-vcs.md completely; defer until work needs it.",
   "Before story planning, ATDD, implementation, review or closure, read {project-root}/_bmad/custom/story-lifecycle.md completely; defer until a story is in scope. Before any code, test or review work, also outside a story, read its 'Dev environment' section and follow it.",
-  "Before Linear kickoff, activation, publication, status changes or reconciliation, read {project-root}/_bmad/custom/linear-workflow.md completely; defer until the project and target are known.",
 ]
 
 activation_steps_append = [
   "For story work, implement only through bmad-build and follow story-lifecycle.md. Implementation starts after Daniel approves the plan at CHECKPOINT 1.",
 ]
-
-[[agent.menu]]
-code = "LP"
-description = "Linear project — agree the BMAD steps, create/reuse the project and publish planning and development tickets"
-prompt = "Read {project-root}/_bmad/custom/linear-workflow.md completely and run Kickoff (or Reconcile if requested). Stop if the file is missing."
 
 [[agent.menu]]
 code = "AR"

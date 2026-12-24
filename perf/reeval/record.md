@@ -53,7 +53,7 @@ SIGTERM) adds no row. It is never part of `mise run check`, `ci:*` or `mise run 
   (DW-109; posture, findings and artifacts every 10 s from the end of the initial evaluation to the
   restart), one ledger verification (DW-76), control-plane restarts and OOM kills without the deliberate one
   (DW-86), and the database size before connect, on A and on B (DW-146).
-- **A miss is a blocking finding:** raise it in `_bmad-output/implementation-artifacts/deferred-work.md` with
+- **A miss is a blocking finding:** raise it in Portfolio (`add_item`) with
   severity high. The row states the R11 evaluation: subset × mean Grype run ÷ scan workers against 1 h,
   with and without the per-scan saving of a long-lived matcher sidecar. The story measures; it does not tune.
 - **Revision:** the Git `HEAD` commit; with jj, the parent of the working-copy change that ran.

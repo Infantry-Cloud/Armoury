@@ -169,11 +169,11 @@ time, only when Daniel asks.
 
 ### Story close
 
-Close a story (sprint status `done`, Linear Done) only after these steps, in this order:
+Close a story (`close_story` in Portfolio) only after these steps, in this order:
 
 1. The story's review is complete (`story-lifecycle.md`): the Build review layers, plus
    a fresh-session Code Review for a high-risk story. Required findings are resolved;
-   each deferral is recorded in `deferred-work.md`.
+   each deferral is an item in Portfolio (`portfolio-tracker.md` "Items").
 2. `mise run check` passed after the final patch.
 3. `conflicts() & ::@` is empty and the story stages have final descriptions.
 4. Set `develop` to the top story change and push it with `jj push --bookmark develop`.
@@ -182,11 +182,11 @@ Close a story (sprint status `done`, Linear Done) only after these steps, in thi
 5. The pushed commit has a green CI `ci-gate` job. Never substitute a partial run. If
    the job is red, fix the defect in a new change and push `develop` again.
 
-Then record the closure (sprint status, spec, Linear) in a new local change. Do not push
+Then record the closure (`close_story`, the exported sprint status, the spec) in a new local change. Do not push
 that change by itself: it goes out with the next push.
 
-On any failure, keep the story open and list the blockers. Do not close an epic or the
-Linear Project because its latest story passed.
+On any failure, keep the story open and list the blockers. Do not close an epic
+because its latest story passed: Daniel does that in Portfolio.
 
 ### Epic end
 

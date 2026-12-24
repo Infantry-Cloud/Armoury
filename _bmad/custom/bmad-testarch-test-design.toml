@@ -6,13 +6,11 @@ persistent_facts = [
   "file:{project-root}/project-context.md",
   "Before any version-control command, stage write or closure recommendation, read {project-root}/_bmad/custom/jj-vcs.md completely; defer until work needs it.",
   "Before story planning, ATDD, implementation, review or closure, read {project-root}/_bmad/custom/story-lifecycle.md completely; defer until a story is in scope. Before any code, test or review work, also outside a story, read its 'Dev environment' section and follow it.",
-  "Before Linear kickoff, activation, publication, status changes or reconciliation, read {project-root}/_bmad/custom/linear-workflow.md completely; defer until the project and target are known.",
 ]
 
 activation_steps_append = [
   "REVIEW MODEL (team policy). This workflow runs on `anthropic/claude-fable-5-2`. Launch every subagent of this workflow with that model (the `model` parameter of the subagent tool). If that model is not available, say so and use the session model.",
-  "Register Linear Activation once the test-design scope and actual target are known.",
   "Produce risk-based guidance that Build planning and ATDD can use: critical journeys, risks, the cheapest trustworthy test levels and environment needs. The PRD, UX and architecture stay the source; do not restate story acceptance criteria.",
 ]
 
-on_complete = "Report the test-design artifact path, its scope and the stories it affects. Follow Linear Planning completion for a matching agreed test-design obligation."
+on_complete = "Report the test-design artifact path, its scope and the stories it affects."

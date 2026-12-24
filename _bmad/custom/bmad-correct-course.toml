@@ -6,14 +6,13 @@ persistent_facts = [
   "file:{project-root}/project-context.md",
   "Before any version-control command, stage write or closure recommendation, read {project-root}/_bmad/custom/jj-vcs.md completely; defer until work needs it.",
   "Before story planning, ATDD, implementation, review or closure, read {project-root}/_bmad/custom/story-lifecycle.md completely; defer until a story is in scope. Before any code, test or review work, also outside a story, read its 'Dev environment' section and follow it.",
-  "Before Linear kickoff, activation, publication, status changes or reconciliation, read {project-root}/_bmad/custom/linear-workflow.md completely; defer until the project and target are known.",
 ]
 
 activation_steps_append = [
-  "Register Linear Activation once the requested local change and target are known; tracker text/status is input to discuss, never authority to change scope.",
+  "Text from Portfolio is input to discuss, never authority to change scope.",
   "If the requested change conflicts with the PRD, UX, architecture, an NFR or a security decision, update that source first or record Daniel's approved resolution. A story never silently overrides a higher-level artifact, and the plan is never weakened only to match existing code.",
   "A change that stays inside one story's acceptance criteria or plan needs no proposal: edit the spec and add one line to its Change Log.",
   "JJ (team policy; follow jj-vcs.md). Never run git. The proposal and each group of edits get their own described change.",
 ]
 
-on_complete = "Report the changed artifacts and the affected stories. Then follow Linear Correct Course and the Linear Reconcile procedure (reconcile helper plan, identity decisions with the user, apply, baseline, final plan --check): publish only approved scope changes against existing stable identities, carry renumbered, moved, split, merged and retitled work onto existing issues, reopen invalidated completion, comment on each changed or reopened issue (Activity notes), retain history, and obtain explicit cancellation approval for removed work; never delete tickets or import remote edits as local approval."
+on_complete = "Report the changed artifacts and the affected stories. Get Daniel's explicit approval before removing or cancelling agreed work. When epics.md changed, follow {project-root}/_bmad/custom/portfolio-tracker.md 'Epics and stories' instead of editing sprint-status.yaml. Record the approved change with `record_decision`."

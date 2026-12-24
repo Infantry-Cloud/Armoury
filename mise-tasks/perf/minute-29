@@ -85,7 +85,7 @@ cleanup() {
   fi
   if [[ "$result" == miss* ]]; then
     echo "perf:minute-29: MISS: Home and Software were not visibly checking within 30 minutes of install." >&2
-    echo "perf:minute-29: this is a blocking finding against the install path: raise it in deferred-work.md with severity high." >&2
+    echo "perf:minute-29: this is a blocking finding against the install path: raise it in Portfolio (add_item) with severity high." >&2
   fi
   if [ -n "$created" ]; then
     echo "perf:minute-29: deleting namespace $namespace"

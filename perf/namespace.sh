@@ -114,7 +114,7 @@ finish() {
     ;;
   *)
     echo "$task: MISS: a ${task#perf:} gate was missed." >&2
-    echo "$task: this is a blocking finding: raise it in deferred-work.md with severity high and the R11 line above." >&2
+    echo "$task: this is a blocking finding: raise it in Portfolio (add_item) with severity high and the R11 line above." >&2
     exit 1
     ;;
   esac

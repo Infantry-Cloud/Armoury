@@ -6,18 +6,16 @@ persistent_facts = [
   "file:{project-root}/project-context.md",
   "Before any version-control command, stage write or closure recommendation, read {project-root}/_bmad/custom/jj-vcs.md completely; defer until work needs it.",
   "Before story planning, ATDD, implementation, review or closure, read {project-root}/_bmad/custom/story-lifecycle.md completely; defer until a story is in scope. Before any code, test or review work, also outside a story, read its 'Dev environment' section and follow it.",
-  "Before Linear kickoff, activation, publication, status changes or reconciliation, read {project-root}/_bmad/custom/linear-workflow.md completely; defer until the project and target are known.",
 ]
 
 activation_steps_append = [
   "DEV ENVIRONMENT (team policy; story-lifecycle.md 'Dev environment'). Use the `mise run dev` deployment on `localhost:8080`: confirm that it serves the code under test, then exercise the changed flows there (API calls, the UI, `mise run e2e`) and record what you saw. If `/readyz` does not answer 200, stop and report it; never claim a check that did not run.",
   "REVIEW MODEL (team policy). This workflow runs on `anthropic/claude-fable-5-2`. Launch every subagent of this workflow with that model (the `model` parameter of the subagent tool). If that model is not available, say so and use the session model.",
   "UNATTENDED (team policy). When the kickoff message says 'Unattended run', follow story-lifecycle.md 'Unattended loop': take the recommended option at every checkpoint, menu, HALT and question, record it, and do not wait for Daniel.",
-  "Register Linear Activation once the story target is known.",
   "Load the story's Build spec (`{implementation_artifacts}/spec-<story_key>.md`) and write failing acceptance tests from its acceptance criteria, at the cheapest level that can fail: unit or integration before e2e. Cover the negative and boundary cases that the story's risk needs (rejected credentials, missing rights, tampered input). Follow the project's existing test conventions and locations.",
   "Before writing a test against a tool, flag, endpoint or schema, verify that it exists (source, `--help`, or a probe). Every test must be able to fail: no loop over a possibly empty list, no conditional assertion, no fixed sleep.",
   "The tests are ordinary code and are not locked. List them in the spec under the tasks, with the criterion each one covers. Do not add an approval record, a digest or VAL IDs.",
   "JJ STAGE (team policy; follow jj-vcs.md). Never run git. The tests and the checklist get their own `test(story-<epic>.<story>): add acceptance tests` change, prepared immediately before the first write.",
 ]
 
-on_complete = "Report each acceptance criterion with its test path and the failing result that proves the test runs, and any criterion without a test and the reason. Name resuming `bmad-build` with the spec path as the next step. Follow Linear Planning completion for a matching agreed ATDD obligation."
+on_complete = "Record the failing tests in Portfolio with `record_result` (kind `atdd`; portfolio-tracker.md). Report each acceptance criterion with its test path and the failing result that proves the test runs, and any criterion without a test and the reason. Name resuming `bmad-build` with the spec path as the next step."
