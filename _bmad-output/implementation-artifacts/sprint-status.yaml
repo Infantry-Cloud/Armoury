@@ -93,7 +93,7 @@ development_status:
 
   epic-5: in-progress
   5-1-deterministic-explainable-issue-order: done
-  5-2-issues-list-severity-groups-filters-and-the-home-summary: backlog
+  5-2-issues-list-severity-groups-filters-and-the-home-summary: ready-for-dev
   5-3-record-triage-decisions-as-evidence: backlog
   5-4-review-panel-in-the-issues-detail-column: backlog
   5-5-audit-trail-in-reports-and-on-every-item: backlog

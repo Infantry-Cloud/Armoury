@@ -1748,15 +1748,15 @@ So that I have one place to review the fleet's issues.
 
 **Given** the open question N4 (whether the Issues search field also matches any alias, and which story builds vulnerability-ID results in the ⌘K Issues group; sprint-change-proposal-2026-11-07-aliases.md)
 **When** this story is planned
-**Then** the decision is recorded in `EXPERIENCE.md` (Issues) and `epics.md` and approved by the user before implementation.
+**Then** the decision is recorded in `EXPERIENCE.md` (Issues) and `epics.md` and approved by the user before implementation. (Decided 2026-12-24: the search matches the package name, its version and any alias; Story 6.3 builds the vulnerability-ID results in the ⌘K Issues group.)
 
 **Given** the open question N9 (whether the other review-status counts and the group counts follow the type filter and search (the Needs attention count is fleet-wide); sprint-change-proposal-2026-11-07-aliases.md)
 **When** this story is planned
-**Then** the decision is recorded in `EXPERIENCE.md` (Issues) and `architecture.md` (ARCH38) and approved by the user before implementation.
+**Then** the decision is recorded in `EXPERIENCE.md` (Issues) and `architecture.md` (ARCH38) and approved by the user before implementation. (Decided 2026-12-24: the status counts follow the type filter and the search, the type counts follow the search, and the group counts follow every filter.)
 
 **Given** the open question Q5 (the URL value of the Needs attention filter option, and whether Review all N clears the type filter and search; the walk order is already decided — `needs_attention=true` keeps the Issues order, architecture.md → Issues and review; sprint-change-proposal-2026-11-07-readiness.md)
 **When** this story is planned
-**Then** the decision is recorded in EXPERIENCE.md (Issues → Filters) and approved by the user before implementation.
+**Then** the decision is recorded in EXPERIENCE.md (Issues → Filters) and approved by the user before implementation. (Decided 2026-12-24: `review=needs-attention`; Review all N clears the type filter and the search.)
 
 **Given** the Issues surface
 **When** it loads
@@ -1827,7 +1827,7 @@ So that review is fast and every decision has its reason.
 
 **Given** the open question Q5 (the URL value of the Needs attention filter option, and whether Review all N clears the type filter and search; the walk order is already decided — `needs_attention=true` keeps the Issues order, architecture.md → Issues and review; sprint-change-proposal-2026-11-07-readiness.md)
 **When** this story is planned
-**Then** the decision is recorded in EXPERIENCE.md (Issues → Filters) and approved by the user before implementation.
+**Then** the decision is recorded in EXPERIENCE.md (Issues → Filters) and approved by the user before implementation. (Decided 2026-12-24 in Story 5.2: `review=needs-attention`; Review all N clears the type filter and the search.)
 
 **Given** the Issues list
 **When** an issue is selected
@@ -2052,6 +2052,10 @@ So that the log4shell moment takes seconds from anywhere in the product.
 **Given** the palette
 **When** the user types a vulnerability ID (a CVE ID or any other alias, such as a GHSA ID) or `package@version`
 **Then** an Exposure result ("Where are we exposed to log4j-core?") routes to Exposure with that query, and any alias of the same vulnerability gives the same answer (ARCH38); a fingerprint gives two results — its Exposure answer (Story 6.2) and its Software detail (UX-DR6).
+
+**Given** the palette (added 2026-12-24, N4, Story 5.2 planning)
+**When** the user types a part of a package name or of any alias of a vulnerability
+**Then** the Issues group lists the first matching issues from the issues search (`GET /api/v1/findings?q=`, Story 5.2) with their total, each with the Actively exploited marker where it applies, and `↵` opens the issue in Issues with every status.
 
 **Given** an answer
 **When** the surface renders

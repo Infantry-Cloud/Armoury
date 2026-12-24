@@ -334,6 +334,13 @@ One OpenAPI-described REST spine; UI, future MCP, and metrics are consumers. Age
 - **When it changes:** the order is computed at read time from the stored findings and the current KEV and EPSS snapshots; no rank is stored. A new snapshot or a re-evaluation therefore changes the order at the next read, without a new match of an SBOM.
 - **Explanation:** `GET /api/v1/findings/{id}` returns the issue and its `order`: the group, the position in the group over all the issues of the software in scope (no filter), the size of the group, each input (severity with its record, KEV status, raw EPSS value) with its source and retrieval time, and the rule in words. An input without a value says so, with the snapshot that was read. The UI shows it only in the technical-details block, never as a rating.
 
+**Issues filters and counts (ARCH38, N4 and N9, decided 2026-12-24, Story 5.2; approved under Daniel's standing approval for the unattended loop).** `GET /api/v1/findings` takes these filters; all are optional and all combine with AND, and the order (ARCH29) never changes:
+
+- `kind` (`vulnerability` | `licence`), `status` (one `triage_status`; an issue matches when any place has it), `needs_attention=true`, `group` (one severity group), `artifact_id`, and `q`.
+- **`q` (N4):** a literal part of the text, without regard to case, of the package name with its version (`name version` or `name@version`) or of any alias of any place, the key ID included. `%` and `_` are plain characters. At most 200 characters; blank is no filter.
+- **Counts (N9):** `page.counts` stays fleet-wide, whatever the filters: Home, the summary line, the Needs attention option and the badge read it. `page.matching` holds the counts beside the filters: `statuses` (over `kind`, `q` and `artifact_id`), `kinds` (over `q` and `artifact_id`) and `groups` (over every filter except `group`). `page.total` counts the list with every filter. Counts are issues, not places.
+- The filters run in the same snapshot and over the same ranked relation as the list, so the counts and the rows agree.
+
 ### Frontend Architecture
 
 SvelteKit static SPA · shadcn-svelte · Tailwind v4 · Svelte Flow (Exposure map) · TanStack Svelte Query (server state) · command palette (shadcn `Command` + `Dialog`). Every graph view has a table equivalent (accessibility + graph-lib de-risk). UI source of truth: `ux-designs/ux-Armoury-2026-11-06/` DESIGN.md (tokens, components) and EXPERIENCE.md (behaviour).

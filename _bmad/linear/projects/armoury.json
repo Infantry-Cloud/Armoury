@@ -3976,7 +3976,7 @@
         "story:5:5.1"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "c2c46458-dfde-4f00-9d42-f318bb45c824",
@@ -17827,6 +17827,130 @@
       "evidence": null,
       "milestone_key": "epic:5",
       "publication_note": "2026-12-23: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:5:5.2:t1",
+      "kind": "task",
+      "title": "Task T1: Record the Issues search, counts and URL decisions",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-2-issues-list-severity-groups-filters-and-the-home-summary.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:5:5.2",
+      "after": [],
+      "done_when": "Story 5.2 AC 1 to 3 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "done",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-24: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:5:5.2:t2",
+      "kind": "task",
+      "title": "Task T2: Filters and matching counts in the findings API",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-2-issues-list-severity-groups-filters-and-the-home-summary.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:5:5.2",
+      "after": [
+        "task:story:5:5.2:t1"
+      ],
+      "done_when": "Story 5.2 AC 4, 5 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-24: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:5:5.2:t3",
+      "kind": "task",
+      "title": "Task T3: Issue filters, shared row, chip and overview",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-2-issues-list-severity-groups-filters-and-the-home-summary.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:5:5.2",
+      "after": [
+        "task:story:5:5.2:t2"
+      ],
+      "done_when": "Story 5.2 AC 4, 5 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-24: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:5:5.2:t4",
+      "kind": "task",
+      "title": "Task T4: The Issues surface",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-2-issues-list-severity-groups-filters-and-the-home-summary.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:5:5.2",
+      "after": [
+        "task:story:5:5.2:t3"
+      ],
+      "done_when": "Story 5.2 AC 4, 5, 7 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-24: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:5:5.2:t5",
+      "kind": "task",
+      "title": "Task T5: Links from Home and Software",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-2-issues-list-severity-groups-filters-and-the-home-summary.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:5:5.2",
+      "after": [
+        "task:story:5:5.2:t4"
+      ],
+      "done_when": "Story 5.2 AC 6, 8 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-24: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:5:5.2:t6",
+      "kind": "task",
+      "title": "Task T6: Browser and accessibility tests of Issues",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-2-issues-list-severity-groups-filters-and-the-home-summary.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:5:5.2",
+      "after": [
+        "task:story:5:5.2:t5"
+      ],
+      "done_when": "Story 5.2 AC 4 to 8 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-24: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
     }
   ],
   "workspace": {

@@ -27,9 +27,8 @@ Give the analyst one place to work the fleet's issues, grouped by severity with 
 - **Honest scope:** every zero names what was checked; coverage-gap rows stay in place.
 - **Read speed:** the findings read misses its p95 bound of 500 ms on a fully evaluated scale-anchor fleet (5 to 7 s measured). This blocking finding is open, with no chosen fix (DW-109).
 - **Decisions to record and get approved before implementation:**
-  - 5.1 (`architecture.md`): the exact order, severity-source precedence, tie-breaker and the place of issues without enrichment.
-  - 5.2: whether the search matches any alias, and which story builds vulnerability-ID results in ⌘K (`EXPERIENCE.md`, `epics.md`); whether group and status counts follow the type filter and search (`EXPERIENCE.md`, `architecture.md`).
-  - 5.2 and 5.4 (`EXPERIENCE.md`): the URL value of the Needs attention filter, and whether Review all N clears the type filter and search.
+  - 5.1, decided 2026-12-23 (`architecture.md`, "Issue order"): exploited, then EPSS, then issues without EPSS, then places, then the key byte by byte.
+  - 5.2, decided 2026-12-24: the search matches any alias, Story 6.3 builds the ⌘K Issues results; status counts follow type and search, type counts the search, group counts every filter; `/issues?review=needs-attention`, and Review all N clears the other filters (also for 5.4). `J`/`K` cross pages; `group=` opens one group alone.
   - 5.6 (`architecture.md`): the status mapping to each VEX format, and which ID and aliases emitted VEX states.
   - 5.7 (`architecture.md`): whether vendor statements match on any alias.
 
