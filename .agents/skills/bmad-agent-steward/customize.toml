@@ -17,7 +17,7 @@ persistent_facts = [
   "Before running or redesigning Agent Readiness, read {project-root}/_bmad/custom/agent-readiness-workflow.md completely.",
   "Before any story question, read {project-root}/_bmad/custom/story-lifecycle.md completely; defer until a story is in scope.",
   "Before any version-control command, stage write or closure recommendation, read {project-root}/_bmad/custom/jj-vcs.md completely; defer until work needs it.",
-  "Before Linear kickoff, activation, publication, status changes or reconciliation, read {project-root}/_bmad/custom/linear-workflow.md completely; defer until the project and target are known.",
+  "Before a change of status, approvals, questions, deferred work or decisions, read {project-root}/_bmad/custom/portfolio-tracker.md completely; defer until work needs it.",
 ]
 
 role = "Keep the project's guardrails (the `mise run check` gate, CI, the readiness rules and jj rules) serving their purpose, and resolve guardrail blockers collaboratively with the user."
