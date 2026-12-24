@@ -377,6 +377,15 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
 
 
 
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct RecordDecisionPathParams {
+            /// The `id` that the issues list gave.
+                pub id: String,
+    }
+
+
+
 
 /// How the agent's last heartbeat reached the agent port: `grpc` (the gRPC report stream) or `long_poll` (the HTTPS long-poll fallback, where HTTP/2 cannot pass).
 /// Enumeration of values.
@@ -5940,6 +5949,98 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<CvssDetail> 
 
 
 
+/// What a decision covers. `all_places`: this vulnerability in this package version on every piece of software that has it, also software found later.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum DecisionScope {
+    #[serde(rename = "all_places")]
+    AllPlaces,
+}
+
+impl validator::Validate for DecisionScope
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for DecisionScope {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            DecisionScope::AllPlaces => write!(f, "all_places"),
+        }
+    }
+}
+
+impl std::str::FromStr for DecisionScope {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "all_places" => std::result::Result::Ok(DecisionScope::AllPlaces),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
+
+
+/// A status that a person can record; `untriaged` is derived and never recorded.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum DecisionStatus {
+    #[serde(rename = "not_affected")]
+    NotAffected,
+    #[serde(rename = "mitigated")]
+    Mitigated,
+    #[serde(rename = "accepted")]
+    Accepted,
+    #[serde(rename = "fix_planned")]
+    FixPlanned,
+}
+
+impl validator::Validate for DecisionStatus
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for DecisionStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            DecisionStatus::NotAffected => write!(f, "not_affected"),
+            DecisionStatus::Mitigated => write!(f, "mitigated"),
+            DecisionStatus::Accepted => write!(f, "accepted"),
+            DecisionStatus::FixPlanned => write!(f, "fix_planned"),
+        }
+    }
+}
+
+impl std::str::FromStr for DecisionStatus {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "not_affected" => std::result::Result::Ok(DecisionStatus::NotAffected),
+            "mitigated" => std::result::Result::Ok(DecisionStatus::Mitigated),
+            "accepted" => std::result::Result::Ok(DecisionStatus::Accepted),
+            "fix_planned" => std::result::Result::Ok(DecisionStatus::FixPlanned),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
+
+
 /// The software in scope by whether it runs in a connected cluster.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
@@ -7839,7 +7940,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingCount
 
 
 
-/// One issue as the list gives it, with its order explanation (Story 5.1).
+/// One issue as the list gives it, with its order explanation and its decisions.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FindingDetail {
@@ -7851,16 +7952,22 @@ pub struct FindingDetail {
           #[validate(nested)]
     pub order: models::FindingOrder,
 
+    /// Every decision on this issue, the newest first; the first one applies.
+    #[serde(rename = "decisions")]
+          #[validate(nested)]
+    pub decisions: Vec<models::TriageDecision>,
+
 }
 
 
 
 impl FindingDetail {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(issue: models::FindingGroup, order: models::FindingOrder, ) -> FindingDetail {
+    pub fn new(issue: models::FindingGroup, order: models::FindingOrder, decisions: Vec<models::TriageDecision>, ) -> FindingDetail {
         FindingDetail {
  issue,
  order,
+ decisions,
         }
     }
 }
@@ -7874,6 +7981,8 @@ impl std::fmt::Display for FindingDetail {
             // Skipping issue in query parameter serialization
 
             // Skipping order in query parameter serialization
+
+            // Skipping decisions in query parameter serialization
 
         ];
 
@@ -7894,6 +8003,7 @@ impl std::str::FromStr for FindingDetail {
         struct IntermediateRep {
             pub issue: Vec<models::FindingGroup>,
             pub order: Vec<models::FindingOrder>,
+            pub decisions: Vec<Vec<models::TriageDecision>>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -7915,6 +8025,7 @@ impl std::str::FromStr for FindingDetail {
                     "issue" => intermediate_rep.issue.push(<models::FindingGroup as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "order" => intermediate_rep.order.push(<models::FindingOrder as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "decisions" => return std::result::Result::Err("Parsing a container in this style is not supported in FindingDetail".to_string()),
                     _ => return std::result::Result::Err("Unexpected key while parsing FindingDetail".to_string())
                 }
             }
@@ -7927,6 +8038,7 @@ impl std::str::FromStr for FindingDetail {
         std::result::Result::Ok(FindingDetail {
             issue: intermediate_rep.issue.into_iter().next().ok_or_else(|| "issue missing in FindingDetail".to_string())?,
             order: intermediate_rep.order.into_iter().next().ok_or_else(|| "order missing in FindingDetail".to_string())?,
+            decisions: intermediate_rep.decisions.into_iter().next().ok_or_else(|| "decisions missing in FindingDetail".to_string())?,
         })
     }
 }
@@ -8136,6 +8248,12 @@ pub struct FindingGroup {
     #[serde(rename = "needs_attention")]
     pub needs_attention: bool,
 
+    /// The decision that gives `triage_status`; absent while it is `untriaged`.
+    #[serde(rename = "decision")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub decision: Option<models::TriageDecision>,
+
     #[serde(rename = "sentence")]
           #[validate(nested)]
     #[serde(skip_serializing_if="Option::is_none")]
@@ -8175,6 +8293,7 @@ impl FindingGroup {
  first_place,
  triage_status,
  needs_attention,
+ decision: None,
  sentence: None,
  fix,
  sources,
@@ -8217,6 +8336,8 @@ impl std::fmt::Display for FindingGroup {
             Some("needs_attention".to_string()),
             Some(self.needs_attention.to_string()),
 
+            // Skipping decision in query parameter serialization
+
             // Skipping sentence in query parameter serialization
 
             // Skipping fix in query parameter serialization
@@ -8251,6 +8372,7 @@ impl std::str::FromStr for FindingGroup {
             pub first_place: Vec<models::FindingPlace>,
             pub triage_status: Vec<models::TriageStatus>,
             pub needs_attention: Vec<bool>,
+            pub decision: Vec<models::TriageDecision>,
             pub sentence: Vec<models::IssueSentence>,
             pub fix: Vec<models::FindingFix>,
             pub sources: Vec<Vec<models::FindingSource>>,
@@ -8291,6 +8413,8 @@ impl std::str::FromStr for FindingGroup {
                     #[allow(clippy::redundant_clone)]
                     "needs_attention" => intermediate_rep.needs_attention.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
+                    "decision" => intermediate_rep.decision.push(<models::TriageDecision as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
                     "sentence" => intermediate_rep.sentence.push(<models::IssueSentence as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "fix" => intermediate_rep.fix.push(<models::FindingFix as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
@@ -8316,6 +8440,7 @@ impl std::str::FromStr for FindingGroup {
             first_place: intermediate_rep.first_place.into_iter().next().ok_or_else(|| "first_place missing in FindingGroup".to_string())?,
             triage_status: intermediate_rep.triage_status.into_iter().next().ok_or_else(|| "triage_status missing in FindingGroup".to_string())?,
             needs_attention: intermediate_rep.needs_attention.into_iter().next().ok_or_else(|| "needs_attention missing in FindingGroup".to_string())?,
+            decision: intermediate_rep.decision.into_iter().next(),
             sentence: intermediate_rep.sentence.into_iter().next(),
             fix: intermediate_rep.fix.into_iter().next().ok_or_else(|| "fix missing in FindingGroup".to_string())?,
             sources: intermediate_rep.sources.into_iter().next().ok_or_else(|| "sources missing in FindingGroup".to_string())?,
@@ -16109,7 +16234,351 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<TrendPoint> 
 
 
 
-/// A review status; `untriaged` until a person records a decision (Epic 5).
+/// One recorded decision; it never changes.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct TriageDecision {
+    /// A UUIDv7, the ID of the decision's evidence ledger entry.
+    #[serde(rename = "id")]
+    pub id: uuid::Uuid,
+
+    #[serde(rename = "status")]
+          #[validate(nested)]
+    pub status: models::DecisionStatus,
+
+    /// As the author wrote it; absent when a `fix_planned` decision has none.
+    #[serde(rename = "justification")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub justification: Option<String>,
+
+    #[serde(rename = "scope")]
+          #[validate(nested)]
+    pub scope: models::DecisionScope,
+
+    /// The key ID that the decision was made on; it stays attached to the issue when the key ID changes.
+    #[serde(rename = "vulnerability_id")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub vulnerability_id: String,
+
+    /// The user name of the person who recorded it.
+    #[serde(rename = "author")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub author: String,
+
+    #[serde(rename = "decided_at")]
+    pub decided_at: jiff::Timestamp,
+
+}
+
+
+
+impl TriageDecision {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(id: uuid::Uuid, status: models::DecisionStatus, scope: models::DecisionScope, vulnerability_id: String, author: String, decided_at: jiff::Timestamp, ) -> TriageDecision {
+        TriageDecision {
+ id,
+ status,
+ justification: None,
+ scope,
+ vulnerability_id,
+ author,
+ decided_at,
+        }
+    }
+}
+
+/// Converts the TriageDecision value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for TriageDecision {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping id in query parameter serialization
+
+            // Skipping status in query parameter serialization
+
+
+            self.justification.as_ref().map(|justification| {
+                [
+                    "justification".to_string(),
+                    justification.to_string(),
+                ].join(",")
+            }),
+
+            // Skipping scope in query parameter serialization
+
+
+            Some("vulnerability_id".to_string()),
+            Some(self.vulnerability_id.to_string()),
+
+
+            Some("author".to_string()),
+            Some(self.author.to_string()),
+
+            // Skipping decided_at in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a TriageDecision value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for TriageDecision {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub id: Vec<uuid::Uuid>,
+            pub status: Vec<models::DecisionStatus>,
+            pub justification: Vec<String>,
+            pub scope: Vec<models::DecisionScope>,
+            pub vulnerability_id: Vec<String>,
+            pub author: Vec<String>,
+            pub decided_at: Vec<jiff::Timestamp>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing TriageDecision".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "id" => intermediate_rep.id.push(<uuid::Uuid as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "status" => intermediate_rep.status.push(<models::DecisionStatus as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "justification" => intermediate_rep.justification.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "scope" => intermediate_rep.scope.push(<models::DecisionScope as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "vulnerability_id" => intermediate_rep.vulnerability_id.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "author" => intermediate_rep.author.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "decided_at" => intermediate_rep.decided_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing TriageDecision".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(TriageDecision {
+            id: intermediate_rep.id.into_iter().next().ok_or_else(|| "id missing in TriageDecision".to_string())?,
+            status: intermediate_rep.status.into_iter().next().ok_or_else(|| "status missing in TriageDecision".to_string())?,
+            justification: intermediate_rep.justification.into_iter().next(),
+            scope: intermediate_rep.scope.into_iter().next().ok_or_else(|| "scope missing in TriageDecision".to_string())?,
+            vulnerability_id: intermediate_rep.vulnerability_id.into_iter().next().ok_or_else(|| "vulnerability_id missing in TriageDecision".to_string())?,
+            author: intermediate_rep.author.into_iter().next().ok_or_else(|| "author missing in TriageDecision".to_string())?,
+            decided_at: intermediate_rep.decided_at.into_iter().next().ok_or_else(|| "decided_at missing in TriageDecision".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<TriageDecision> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<TriageDecision>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<TriageDecision>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for TriageDecision - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<TriageDecision> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <TriageDecision as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into TriageDecision - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// A decision to record; another field refuses it.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+#[serde(deny_unknown_fields)]
+pub struct TriageDecisionInput {
+    #[serde(rename = "status")]
+          #[validate(nested)]
+    pub status: models::DecisionStatus,
+
+    /// Why; required for `not_affected`, `mitigated` and `accepted`. Stored as written, without the outer whitespace, which the limit does not count; null or blank is none.
+    #[serde(rename = "justification")]
+    #[validate(
+            length(max = 4000),
+          custom(function = "check_xss_string"),
+    )]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub justification: Option<String>,
+
+    #[serde(rename = "scope")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub scope: Option<models::DecisionScope>,
+
+}
+
+
+
+impl TriageDecisionInput {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(status: models::DecisionStatus, ) -> TriageDecisionInput {
+        TriageDecisionInput {
+ status,
+ justification: None,
+ scope: None,
+        }
+    }
+}
+
+/// Converts the TriageDecisionInput value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for TriageDecisionInput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping status in query parameter serialization
+
+
+            self.justification.as_ref().map(|justification| {
+                [
+                    "justification".to_string(),
+                    justification.to_string(),
+                ].join(",")
+            }),
+
+            // Skipping scope in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a TriageDecisionInput value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for TriageDecisionInput {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub status: Vec<models::DecisionStatus>,
+            pub justification: Vec<String>,
+            pub scope: Vec<models::DecisionScope>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing TriageDecisionInput".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "status" => intermediate_rep.status.push(<models::DecisionStatus as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "justification" => intermediate_rep.justification.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "scope" => intermediate_rep.scope.push(<models::DecisionScope as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing TriageDecisionInput".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(TriageDecisionInput {
+            status: intermediate_rep.status.into_iter().next().ok_or_else(|| "status missing in TriageDecisionInput".to_string())?,
+            justification: intermediate_rep.justification.into_iter().next(),
+            scope: intermediate_rep.scope.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<TriageDecisionInput> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<TriageDecisionInput>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<TriageDecisionInput>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for TriageDecisionInput - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<TriageDecisionInput> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <TriageDecisionInput as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into TriageDecisionInput - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// A review status; `untriaged` until a person records a decision.
 /// Enumeration of values.
 /// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
 /// which helps with FFI.

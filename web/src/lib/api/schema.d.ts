@@ -333,6 +333,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/findings/{id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record how an issue is handled; the decision supersedes the one that applied until now
+         * @description Insert-only: no operation changes or deletes a decision. The signed-in user is its author. It applies to the vulnerability in this package version on every piece of software that has it, also software found later.
+         */
+        post: operations["recordDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/artifacts": {
         parameters: {
             query?: never;
@@ -1058,10 +1078,45 @@ export interface components {
          */
         SeverityGroup: "licence" | "critical" | "high" | "medium" | "low" | "negligible" | "unrated";
         /**
-         * @description A review status; `untriaged` until a person records a decision (Epic 5).
+         * @description A review status; `untriaged` until a person records a decision.
          * @enum {string}
          */
         TriageStatus: "untriaged" | "not_affected" | "mitigated" | "accepted" | "fix_planned";
+        /**
+         * @description A status that a person can record; `untriaged` is derived and never recorded.
+         * @enum {string}
+         */
+        DecisionStatus: "not_affected" | "mitigated" | "accepted" | "fix_planned";
+        /**
+         * @description What a decision covers. `all_places`: this vulnerability in this package version on every piece of software that has it, also software found later.
+         * @enum {string}
+         */
+        DecisionScope: "all_places";
+        /** @description A decision to record; another field refuses it. */
+        TriageDecisionInput: {
+            status: components["schemas"]["DecisionStatus"];
+            /** @description Why; required for `not_affected`, `mitigated` and `accepted`. Stored as written, without the outer whitespace, which the limit does not count; null or blank is none. */
+            justification?: string;
+            scope?: components["schemas"]["DecisionScope"];
+        };
+        /** @description One recorded decision; it never changes. */
+        TriageDecision: {
+            /**
+             * Format: uuid
+             * @description A UUIDv7, the ID of the decision's evidence ledger entry.
+             */
+            id: string;
+            status: components["schemas"]["DecisionStatus"];
+            /** @description As the author wrote it; absent when a `fix_planned` decision has none. */
+            justification?: string;
+            scope: components["schemas"]["DecisionScope"];
+            /** @description The key ID that the decision was made on; it stays attached to the issue when the key ID changes. */
+            vulnerability_id: string;
+            /** @description The user name of the person who recorded it. */
+            author: string;
+            /** Format: date-time */
+            decided_at: string;
+        };
         /** @description The package version of an issue; purl qualifiers (arch, distro) never split an issue. */
         FindingPackage: {
             name: string;
@@ -1198,16 +1253,20 @@ export interface components {
             triage_status: components["schemas"]["TriageStatus"];
             /** @description Any place Not reviewed yet AND (actively exploited OR critical); or a licence violation with any place Not reviewed yet. */
             needs_attention: boolean;
+            /** @description The decision that gives `triage_status`; absent while it is `untriaged`. */
+            decision?: components["schemas"]["TriageDecision"];
             sentence?: components["schemas"]["IssueSentence"];
             fix: components["schemas"]["FindingFix"];
             /** @description What found the issue: the distinct sources of its places, sorted. `osv` is a local evaluation of an OSV record that Grype does not match (Story 4.13). */
             sources: components["schemas"]["FindingSource"][];
             details?: components["schemas"]["IssueDetails"];
         };
-        /** @description One issue as the list gives it, with its order explanation (Story 5.1). */
+        /** @description One issue as the list gives it, with its order explanation and its decisions. */
         FindingDetail: {
             issue: components["schemas"]["FindingGroup"];
             order: components["schemas"]["FindingOrder"];
+            /** @description Every decision on this issue, the newest first; the first one applies. */
+            decisions: components["schemas"]["TriageDecision"][];
         };
         /** @description Why an issue has its place: its group, its position over all the issues in scope (no filter) and each input of the order. An explanation, never a rating. */
         FindingOrder: {
@@ -2517,6 +2576,78 @@ export interface operations {
             };
             /** @description No issue in scope has this ID (code `not_found`). */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    recordDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The `id` that the issues list gave. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TriageDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description The decision as recorded, together with its evidence ledger entry. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TriageDecision"];
+                };
+            };
+            /** @description The body is not JSON (code `invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No issue in scope has this ID (code `not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The body is not `application/json` (code `unsupported_media_type`). */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The status or scope is not one that can be recorded, the status needs a justification, or the justification is not valid, or the body has another field (code `invalid_decision`). Nothing is stored. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

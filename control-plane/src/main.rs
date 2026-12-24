@@ -19,6 +19,7 @@ mod reeval;
 mod scan;
 mod signing;
 mod tools;
+mod triage;
 
 use std::{
     net::SocketAddr,
@@ -422,6 +423,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
             osv_mode,
         ),
         issues: posture::Issues::new(pool.clone()),
+        triage: triage::Triage::new(pool.clone()),
         software: inventory::Software::new(
             pool.clone(),
             queue.clone(),

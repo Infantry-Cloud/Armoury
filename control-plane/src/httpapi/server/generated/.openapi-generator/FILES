@@ -17,6 +17,7 @@ src/apis/preferences.rs
 src/apis/signatures.rs
 src/apis/software.rs
 src/apis/sources.rs
+src/apis/triage.rs
 src/header.rs
 src/lib.rs
 src/models.rs

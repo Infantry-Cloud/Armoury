@@ -17,6 +17,7 @@ pub mod checkpoints;
 pub mod clusters;
 pub mod connections;
 pub mod database;
+pub mod decisions;
 pub mod deployment;
 pub mod end_of_life;
 pub mod enrichment_rows;

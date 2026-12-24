@@ -198,6 +198,15 @@
     "ci_token": false
   },
   {
+    "method": "POST",
+    "path": "/api/v1/findings/{id}/decisions",
+    "operation_id": "recordDecision",
+    "role": "analyst",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
     "method": "GET",
     "path": "/api/v1/artifacts",
     "operation_id": "listArtifacts",

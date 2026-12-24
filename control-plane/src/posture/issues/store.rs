@@ -14,18 +14,21 @@ use super::{
     rank_of,
     row::{Row, id, select},
 };
-use crate::ranking::order::{SEVERITY_RANK, after, at_or_before, order_by, ranked};
+use crate::{
+    ranking::order::{SEVERITY_RANK, after, at_or_before, order_by, ranked},
+    triage,
+};
 
 /// The issues of the software in scope (the Story 2.9 rule), ranked: one row per key ID and package
 /// version. A place is one artifact; an issue matches a status when any place has it. KEV and EPSS
 /// join on any alias of any place at read time (Story 4.3: no re-match).
 /// NOTE: findings share few alias lists, so each distinct one is joined once; a probe per finding
 /// cost about 1 s at 39k findings (JIT).
-/// NOTE: no decision before Story 5.3, so `status` is fixed.
+/// The status is that of the decision that applies to the issue, so every place has it until Story 5.8.
 /// `artifact` and `search` are filters, each a placeholder or `NULL`: `on_artifact` is NULL without the
 /// first, `matches` true without the second. `strpos`, never a pattern, so `%` and `_` are characters.
 fn listed(artifact: &str, search: &str) -> String {
-    let ranked = ranked("grouped");
+    let (ranked, decided) = (ranked("grouped"), triage::decided());
     format!(
         "WITH snapshot_ids AS (SELECT max(id) FILTER (WHERE source = 'kev') AS kev, \
      max(id) FILTER (WHERE source = 'epss') AS epss FROM enrichment.snapshots), \
@@ -39,26 +42,27 @@ fn listed(artifact: &str, search: &str) -> String {
      places AS (SELECT f.artifact_id, f.vulnerability_id, f.package_type, \
      f.package_name, f.package_version, min({SEVERITY_RANK}) AS severity_rank, \
      coalesce(bool_or(l.kev), false) AS kev, max(l.epss) AS epss, \
-     bool_or(l.matches) AS alias_matches, 'vulnerability'::text AS kind, 'untriaged'::text AS status \
+     bool_or(l.matches) AS alias_matches, 'vulnerability'::text AS kind \
      FROM scan.findings f JOIN inventory.artifacts a ON a.id = f.artifact_id \
      LEFT JOIN alias_lists l ON l.aliases = f.aliases \
      WHERE a.removed_at IS NULL AND a.connection_id IS NOT NULL \
      GROUP BY f.artifact_id, f.vulnerability_id, f.package_type, f.package_name, f.package_version), \
+     {decided}, \
      grouped AS (SELECT vulnerability_id, package_type, package_name, package_version, \
      min(kind) AS kind, min(severity_rank) AS severity_rank, bool_or(kev) AS kev, \
      max(epss) AS epss, count(*) AS places, \
      bool_or(status = 'untriaged') AS untriaged, bool_or(status = 'not_affected') AS not_affected, \
      bool_or(status = 'mitigated') AS mitigated, bool_or(status = 'accepted') AS accepted, \
-     bool_or(status = 'fix_planned') AS fix_planned, \
+     bool_or(status = 'fix_planned') AS fix_planned, min(status) AS triage_status, \
      bool_or(artifact_id = {artifact}::uuid) AS on_artifact, \
      ({search}::text IS NULL OR coalesce(bool_or(alias_matches), false) \
      OR strpos(lower(package_name || ' ' || package_version), lower({search}::text)) > 0 \
      OR strpos(lower(package_name || '@' || package_version), lower({search}::text)) > 0) \
      AS matches \
-     FROM places GROUP BY vulnerability_id, package_type, package_name, package_version), \
+     FROM (SELECT p.*, coalesce(d.status, 'untriaged') AS status FROM places p LEFT JOIN decided d \
+     USING (vulnerability_id, package_type, package_name, package_version)) p GROUP BY vulnerability_id, package_type, package_name, package_version), \
      ranked AS ({ranked}), \
-     listed AS (SELECT *, 'untriaged'::text AS triage_status, \
-     untriaged AND (kind = 'license_violation' \
+     listed AS (SELECT *, untriaged AND (kind = 'license_violation' \
      OR (kind = 'vulnerability' AND (kev OR rank = 1))) AS needs_attention FROM ranked) "
     )
 }
@@ -190,6 +194,8 @@ pub struct Snapshot {
 #[derive(Debug)]
 pub struct One {
     pub row: Row,
+    /// Every decision on the issue, the newest first.
+    pub decisions: Vec<triage::Decision>,
     pub position: i64,
     pub group_size: i64,
     pub kev: Option<Snapshot>,
@@ -224,11 +230,18 @@ pub async fn read_one(pool: &PgPool, issue: &str) -> Result<Option<One>, Error> 
     let Some(placed) = placed else {
         return Ok(None);
     };
+    let package = triage::Package {
+        package_type: placed.row.package_type.clone(),
+        package_name: placed.row.package_name.clone(),
+        package_version: placed.row.package_version.clone(),
+    };
+    let decisions = triage::attached(&mut transaction, &package, &placed.row.aliases).await?;
     let kev = current(&mut transaction, "kev").await?;
     let epss = current(&mut transaction, "epss").await?;
     transaction.commit().await?;
     Ok(Some(One {
         row: placed.row,
+        decisions,
         position: placed.position,
         group_size: placed.group_size,
         kev,

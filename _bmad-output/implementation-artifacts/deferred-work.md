@@ -1054,6 +1054,8 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Moved (Story 4.8 close, 2026-12-19): the measurement this story owned is done, and it misses the Story 2.13 bound (posture 2.9 s, findings 7.2 s at p95). A miss of a measured bound is a blocking finding, so the severity goes from medium to high and the entry moves to Daniel with DW-181. The fix (a read model, one query for counts and page, a trend snapshot) is outside the Story 4.8 ACs.
 - Progress (Story 5.1 Build, 2026-12-23): the list now joins EPSS for the order. SQL time on the `mise run dev` database (39,442 findings, 12,952 issues; median of 12 interleaved runs): counts 187 ms before and 215 ms after, first page 251 ms and 294 ms, so about 16 % more for each call. Not measured at the scale anchor. `GET /api/v1/findings/{id}` ranks the fleet too (0.5 to 1.2 s under load), and Home calls it one time for each issue that a person selects, with no poll. The entry stays open.
 - Progress (Story 5.2 Build, 2026-12-24): the list takes filters and gives the counts beside them in the same two reads. On the `mise run dev` deployment (12,952 issues, end to end) the default list took 1.0 to 1.6 s (1.3 to 1.5 s before) with one 4.0 s outlier, a filtered one 0.6 to 1.1 s. Issues now also calls it for each filter change and page, and the web app drops a superseded read, but Postgres still finishes that statement (review finding B3). Not measured at the scale anchor. The entry stays open.
+- Progress (Story 5.3 Build, 2026-12-24): both reads now join the decisions (`triage::decided`), which reads `scan.findings` one more time per ranking. On the dev deployment (39,442 findings, 12,952 issues) the default list took 1.04 s before and 1.65 to 1.77 s after (medians of 8 reads), with 2 decisions. In `psql` one ranking takes about 0.1 s more with 2 decisions, and about 1.1 s in total with 10,000 decisions in a temporary table. So the cost grows with the number of decisions, and the read model or materialised view of this entry must hold the status too.
+- Progress (Story 5.3 Build review, 2026-12-24, findings B1 and B2): the status join alone, best of 5 on the dev database at 2, 100, 1,000 and 11,000 decisions: the shipped form 84, 46, 197 and 945 ms; a lateral join from the decisions 22, 82, 1,151 and 9,581 ms; an equality join on the unnested aliases 113, 89, 104 and 714 ms. No form is better at each size, so the shipped one stays. A `POST` of a decision hashes the key of every finding to find its issue: 187 ms at 39,442 findings.
 
 ## DW-110: Below 1024 px Home never shows its detail column without a selected issue
 
@@ -1107,6 +1109,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (2026-12-08): Daniel chose the test change. Change `test(epic-2): close acceptance-criterion clauses without a test`, first part (no Rust, because a scale-anchor run was in progress): G5 and G8 `mise-tasks/check/api.test.mjs::no write operation takes an SBOM, an upload or a scan setting` (fails for a body field, a nested field, a parameter and another content type); G10 new `mise-tasks/check/pipeline-ecosystem.test.mjs` (enumeration, the SBOM job and the scan job name no ecosystem or connector variant); G9 form `settings/connections/connection-form.test.ts` (5 tests; the public default URL of a feed is set in an `onchange` handler that a server render cannot run, so it stays with the `defaultUrl` unit tests); G14 `needs-attention.test.ts` (the Actively exploited pill, the licence row, no pill without it); G15 and G16 `software/software-detail.test.ts` (type and source words for `package`, `oci_artifact` and `filesystem`; Last checked; the mono fingerprint; no freshness strip; the Issues, Packages and Audit trail tabs with rows). Each test was seen to fail on a broken product line. `mise run check:web` exit 0 (Vitest 530/530 in 40 files); `check:test-tasks` passes. Still open, all Rust: G1 (each auth type and feed kind in `evidence_coverage.rs`), G2 (cipher and data key in `keyring/tests.rs`), G6 (a Syft timeout through the job), G9 (a served PyPI feed with credentials); G7 and G14's data branches stay with Stories 5.3, 4.3 and 7.4.
 - Progress (2026-12-08, Rust part; local, not pushed): change `test(epic-2): close the Rust test gaps of the trace`. G2: `keyring/tests.rs::{the_cipher_is_aes_256_gcm_with_the_record_id_as_aad, each_credential_has_its_own_256_bit_data_key}` (the test opens the sealed value with `AES_256_GCM` itself; fails with another cipher, an empty AAD or a fixed data key). G1: new `tests/evidence_credentials.rs`: `no_feed_password_reaches_ledger_or_history` (npm, PyPI, Maven, Cargo, Go; create, edit to a rotated password, delete; planted-secret control), `no_aws_secret_or_ecr_token_reaches_ledger_or_history` and `no_google_key_or_access_token_reaches_ledger_or_history` (each connection is saved in provider mode against the new stub `tests/blackbox/provider_stub.rs`; the search includes the exchanged ECR password and Google access token; the stub checks no SigV4 or JWT signature, which stays with DW-81). `evidence_holding` moved to `tests/blackbox/evidence_search.rs` at its third use. G9: `tests/feeds.rs::a_basic_pypi_feed_is_tested_sealed_and_saved`, with the body shared with the npm test. G6: one product seam, approved by Daniel: `ARMOURY_SBOM_TIMEOUT` (chart `control-plane.sbom.timeout`, default 20 minutes; zero, no unit or an unreadable value refuses the start), passed from `main.rs` to the SBOM job; `tests/sbom_runs.rs::a_syft_that_never_ends_is_killed_marked_sbom_failed_and_retried` (3 s limit: `sbom_failed`, the reason "Syft timed out after 3 s and was killed", the 1-minute backoff, no `sbom.generated`, the process gone) and `::a_zero_or_unreadable_sbom_timeout_refuses_to_start`. The reason wording now gives seconds below one minute (it said "0 min"). Known limit: a value above 24 minutes has no effect, because the job's own deadline ends the attempt first (README row). `check:rust` exit 0; `check:test-rust` 220 passed; `check:test-db` 138 passed; `check:chart`, `check:test-tasks` (90) and `check:lob` exit 0. Open in this entry: only G7 (Story 5.3) and the data branches of G14 (Stories 4.3, 5.3, 7.4), and the public default URL of a feed in the form (unit tests only). It stays open until a green `ci-gate` holds the changes and the trace runs again.
 - Progress (2026-12-11, Story 4.3 close): the exploited data branch of G14 has its served test, `control-plane/tests/enrichment_issues.rs::a_kev_listed_issue_below_critical_needs_attention` (a KEV-listed issue below critical needs attention, KEV first in the order and the cursor, `counts.exploited`), pushed on `4034b59d`. Still open in G14: the licence and reviewed branches (Stories 5.3 and 7.4).
+- Progress (Story 5.3 Build, 2026-12-24): G7 has `control-plane/tests/decision_attachment.rs::a_decision_stays_on_its_issue_when_the_key_id_changes`; the reviewed branch of G14 has `control-plane/tests/issue_filters.rs::each_review_status_filters_and_counts` (a decided critical issue needs no attention). Still open in G14: the licence branch (Story 7.4).
 
 ## DW-114: `epics.md` differs from the decided product for Story 2.9 AC 3 and Story 2.11 AC 1
 
@@ -1714,6 +1717,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.13 close, CI run 50696758793 on `abe58016`, 2026-12-21): `check:test-db` 295/295 in 4,137 s (261 slow) (288 at the Story 4.10 close); the `cluster` job took 79 min. Margin to the 7200 s deadline: about 3,060 s.
 - Progress (2026-12-22, CI run 51103246660 on `2f5bf34866e6`): without the port-forward, `check:test-db` ran 295 of 295 in 793 s (17 slow) in CI, against 4,064 to 4,137 s (about 260 slow) through the tunnel. So the tunnel was most of the cost, and the 7200 s deadline has a large margin in CI. The workstation still uses the tunnel (5,952 s on 2026-12-21), so the entry stays open for the local run.
 - Progress (Story 5.1 Build, 2026-12-23): the story adds four database tests in two files; three serve a control plane (88 to 191 s each through the tunnel), and the property test takes 20 to 55 s. No full run was made.
+- Progress (Story 5.3 Build, 2026-12-24): the story adds 11 database tests in four files; each serves a control plane. No full run was made on the workstation.
 
 ## DW-170: Planning artifacts still say that the control plane generates the signing key
 
@@ -1787,6 +1791,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.10 code review, 2026-12-20): the review found the same gap again (finding F21). The rows to add: `control-plane/src/inventory/signatures/` (policy, cosign call, proxy guard, outcome, job, record, API), `control-plane/src/inventory/registry/referrers.rs` (the control plane's own read of a digest's Sigstore bundles), migration `0030_signatures.sql` (`inventory.signature_policies`, `inventory.signature_checks`), `web/src/routes/(app)/settings/policy/` and `web/e2e/policy.spec.ts`.
 - Progress (Story 5.1 Build review, 2026-12-23): the layout also misses `control-plane/src/ranking/` (`order.rs`: the issue order as SQL, one definition for the list, its cursor and the position; `mod.rs`: its explanation in words) and, in the `src/posture/` row, `GET /api/v1/findings/{id}` with that explanation (`issues/{row,explained}.rs`).
 - Progress (Story 5.2 Build, 2026-12-24): the layout also misses `control-plane/src/posture/issues/counts.rs` (the counts beside the filters), the filters of `GET /api/v1/findings`, and in `web/src/lib/issues/` the filter grammar, the shared issue row and the overview that Home, Issues and Software use.
+- Progress (Story 5.3 Build, 2026-12-24): the layout also misses `control-plane/src/triage/` (`POST /api/v1/findings/{id}/decisions`, the insert-only decisions with their ledger entry, and the SQL that the issue reads share) and migration `0034_triage.sql` (`triage.decisions`).
 
 ## DW-178: The CVE List baseline URL misses a baseline named after the day before
 
@@ -2067,10 +2072,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-206: The status and licence filters of the Issues list are only tested at 0
 
 - Status: open
-- Owner: Story 5.3 (a row in each review status) and Story 7.4 (licence rows); a Mixed issue is Story 5.8
+- Owner: Story 7.4 (licence rows) and Story 5.8 (a Mixed issue); Story 5.3 closed its part
 - Source: Story 5.2, Build review (2026-12-24), findings V5, A3 and B9
 - Severity: medium
 - Detail: `control-plane/src/posture/issues/store.rs` fixes the status to `untriaged` and the kind to `vulnerability` in SQL, so no row can show that `status=not_affected`, `mitigated`, `accepted` or `fix_planned`, or `kind=licence`, returns it and that `page.matching` counts it. `control-plane/tests/issue_filters.rs` tests them at 0 only. A wrong arm of the status `CASE` would pass. Settle: when decisions exist, add one issue in each status and one Mixed issue to `issue_filters.rs`; when licence findings exist, add a violation and a warning.
+- Progress (Story 5.3 Build, 2026-12-24): `control-plane/tests/issue_filters.rs::each_review_status_filters_and_counts` has an issue in each review status, for the filter, `page.counts` and `page.matching`. Still open: the licence rows (Story 7.4) and a Mixed issue (Story 5.8).
 
 ## DW-207: The close stage checks a `readyz` path that the web app answers
 
@@ -2079,3 +2085,35 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 5.2, close (2026-12-24)
 - Severity: medium
 - Detail: the close prompt and the lifecycle name `localhost:8080/readyz`. The server has no such route: the SPA fallback answers 200 with `text/html`, also when the database is down. The readiness endpoint is `/api/v1/readyz`, which answers `{"status":"ready","schema_version":33}`. So the stop rule only finds a missing port forward. At this close the agent checked `/api/v1/readyz` too. Also, no `mise run dev` runs when the close stage starts, because the Build session stops it: the closes of Stories 4.15, 5.1 and 5.2 each stopped one time for this. Settle: name `/api/v1/readyz` in both files and in `mise-tasks/check/bmad-flow.test.mjs`, and let the prompt tell the agent to start `mise run dev` when no `okteto up` runs.
+
+## DW-208: A client cannot see that another person decided first
+
+- Status: open
+- Owner: Story 5.4 (the review panel; EXPERIENCE Open item 30 sets the rule first)
+- Source: Story 5.3, Build review (2026-12-24), finding B8
+- Severity: medium
+- Detail: `POST /api/v1/findings/{id}/decisions` (`control-plane/src/triage/`) takes no "decision I saw", and the answer does not name the decision that it superseded. Two people who review the same issue at once both get 201, the later decision applies, and neither is told. A second click or a retry also records a second, permanent decision with the same content. Nothing is lost: both decisions are in `decisions` and in the ledger. Settle: when UX has the rule for Open item 30, add an optional field with the current decision's ID and answer 409 when it is not the current one, or show the change after the save.
+
+## DW-209: `main.rs` has two lines left before the 500-line limit
+
+- Status: open
+- Owner: the next story that wires a capability in `control-plane/src/main.rs` (Story 5.5 at the latest)
+- Source: Story 5.3, Build review (2026-12-24), finding B11
+- Severity: low
+- Detail: `control-plane/src/main.rs` has 498 lines and `check/lob` fails above 500 (the same as DW-159, resolved in Story 4.11). Settle: move one wiring group, for example the command dispatch or the job client, to a named module before the next capability is wired.
+
+## DW-210: A new decision cannot supersede one whose ledger entry is archived
+
+- Status: open
+- Owner: Story 9.7 (retention with archiving)
+- Source: Story 5.3, Build (2026-12-24)
+- Severity: medium
+- Detail: `evidence.append` (migration 0004) refuses a `supersedes` that is not in `evidence.ledger`. Story 9.7 drops ledger partitions older than the retention after it archives them. A decision that is older than that still applies (`triage.decisions` keeps it), so a new decision on the same issue would fail with 500. Settle: when the archive exists, let `evidence.append` accept an entry of an archived segment, or check it against `triage.decisions`; add a test with an archived decision.
+
+## DW-211: `issue_detail` can lose its OSV issues to the 30 s OSV follower
+
+- Status: open
+- Owner: `control-plane/tests/blackbox/enrichment_rows.rs` (Story 5.4, which runs these tests again)
+- Source: Story 5.3, Build (2026-12-24)
+- Severity: low
+- Detail: `issue_detail::the_detail_explains_the_order` failed one time in a run of 96 tests over the port-forward and passed in the next run: a High issue was in the list and not in the detail that the test read after it. The likely cause, not proven, is in the test data. `scan/osv/follow.rs::pass` reads the newest OSV snapshot and, in a second statement, the newest finished pass. The test writes three snapshots, each with its finished pass. When the follower's tick falls between two of them, the two answers do not match, so it starts a pass in `ids` mode, which removes every OSV finding. The product then only does one pass too many. Settle: hold the pass lock (`osv_pass`) in the test while it reads, or write the three snapshots in one transaction.

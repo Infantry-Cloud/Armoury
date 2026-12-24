@@ -50,9 +50,18 @@ pub struct Fact<'a> {
 
 /// Appends `fact` in the caller's READ COMMITTED transaction, so it commits with the data it records.
 pub async fn append(transaction: &mut PgConnection, fact: &Fact<'_>) -> sqlx::Result<Uuid> {
+    append_superseding(transaction, fact, None).await
+}
+
+/// `append` for a fact that replaces an earlier one: `supersedes` is the ID of that entry.
+pub async fn append_superseding(
+    transaction: &mut PgConnection,
+    fact: &Fact<'_>,
+    supersedes: Option<Uuid>,
+) -> sqlx::Result<Uuid> {
     sqlx::query_scalar(
         "SELECT evidence.append(entry_type => $1, subject => $2, payload => $3::jsonb, \
-         payload_digest => $4, tool_versions => $5::jsonb, actor => $6, supersedes => NULL)",
+         payload_digest => $4, tool_versions => $5::jsonb, actor => $6, supersedes => $7)",
     )
     .bind(fact.entry_type)
     .bind(&fact.subject)
@@ -60,6 +69,7 @@ pub async fn append(transaction: &mut PgConnection, fact: &Fact<'_>) -> sqlx::Re
     .bind(&fact.payload_digest)
     .bind(fact.tool_versions.to_string())
     .bind(fact.actor)
+    .bind(supersedes)
     .fetch_one(transaction)
     .await
 }

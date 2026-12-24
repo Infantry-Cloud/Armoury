@@ -712,6 +712,70 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/findings/{id}/decisions:
+    post:
+      operationId: recordDecision
+      x-armoury-role: analyst
+      tags:
+        - triage
+      summary: Record how an issue is handled; the decision supersedes the one that applied until now
+      description: >-
+        Insert-only: no operation changes or deletes a decision. The signed-in user is its author. It
+        applies to the vulnerability in this package version on every piece of software that has it,
+        also software found later.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The `id` that the issues list gave.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TriageDecisionInput'
+      responses:
+        '201':
+          description: The decision as recorded, together with its evidence ledger entry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TriageDecision'
+        '400':
+          description: The body is not JSON (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No issue in scope has this ID (code `not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: The body is not `application/json` (code `unsupported_media_type`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: >-
+            The status or scope is not one that can be recorded, the status needs a justification, or
+            the justification is not valid, or the body has another field (code `invalid_decision`).
+            Nothing is stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/artifacts:
     get:
       operationId: listArtifacts
@@ -2365,7 +2429,7 @@ components:
         - negligible
         - unrated
     TriageStatus:
-      description: A review status; `untriaged` until a person records a decision (Epic 5).
+      description: A review status; `untriaged` until a person records a decision.
       type: string
       enum:
         - untriaged
@@ -2373,6 +2437,71 @@ components:
         - mitigated
         - accepted
         - fix_planned
+    DecisionStatus:
+      description: A status that a person can record; `untriaged` is derived and never recorded.
+      type: string
+      enum:
+        - not_affected
+        - mitigated
+        - accepted
+        - fix_planned
+    DecisionScope:
+      description: >-
+        What a decision covers. `all_places`: this vulnerability in this package version on every
+        piece of software that has it, also software found later.
+      type: string
+      enum:
+        - all_places
+    TriageDecisionInput:
+      description: A decision to record; another field refuses it.
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          $ref: '#/components/schemas/DecisionStatus'
+        justification:
+          description: >-
+            Why; required for `not_affected`, `mitigated` and `accepted`. Stored as written, without
+            the outer whitespace, which the limit does not count; null or blank is none.
+          type: string
+          maxLength: 4000
+        scope:
+          $ref: '#/components/schemas/DecisionScope'
+    TriageDecision:
+      description: One recorded decision; it never changes.
+      type: object
+      required:
+        - id
+        - status
+        - scope
+        - vulnerability_id
+        - author
+        - decided_at
+      properties:
+        id:
+          description: A UUIDv7, the ID of the decision's evidence ledger entry.
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/DecisionStatus'
+        justification:
+          description: As the author wrote it; absent when a `fix_planned` decision has none.
+          type: string
+        scope:
+          $ref: '#/components/schemas/DecisionScope'
+        vulnerability_id:
+          description: >-
+            The key ID that the decision was made on; it stays attached to the issue when the key ID
+            changes.
+          type: string
+        author:
+          description: The user name of the person who recorded it.
+          type: string
+        decided_at:
+          type: string
+          format: date-time
     FindingPackage:
       description: The package version of an issue; purl qualifiers (arch, distro) never split an issue.
       type: object
@@ -2676,6 +2805,10 @@ components:
             Any place Not reviewed yet AND (actively exploited OR critical); or a licence violation
             with any place Not reviewed yet.
           type: boolean
+        decision:
+          description: The decision that gives `triage_status`; absent while it is `untriaged`.
+          allOf:
+            - $ref: '#/components/schemas/TriageDecision'
         sentence:
           $ref: '#/components/schemas/IssueSentence'
         fix:
@@ -2691,16 +2824,22 @@ components:
         details:
           $ref: '#/components/schemas/IssueDetails'
     FindingDetail:
-      description: One issue as the list gives it, with its order explanation (Story 5.1).
+      description: One issue as the list gives it, with its order explanation and its decisions.
       type: object
       required:
         - issue
         - order
+        - decisions
       properties:
         issue:
           $ref: '#/components/schemas/FindingGroup'
         order:
           $ref: '#/components/schemas/FindingOrder'
+        decisions:
+          description: Every decision on this issue, the newest first; the first one applies.
+          type: array
+          items:
+            $ref: '#/components/schemas/TriageDecision'
     FindingOrder:
       description: >-
         Why an issue has its place: its group, its position over all the issues in scope (no filter)

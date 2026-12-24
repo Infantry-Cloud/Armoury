@@ -34,6 +34,7 @@ use crate::{
     inventory::{Inventory, Signatures, Software},
     posture::{Issues, Posture},
     preferences,
+    triage::{self, Triage},
 };
 
 /// Implements the API traits generated from `api/openapi.yaml`; each capability module holds
@@ -51,6 +52,8 @@ pub struct Api {
     pub inventory: Inventory,
     pub posture: Posture,
     pub issues: Issues,
+    /// The review decisions, whose operation runs past the generated route.
+    pub triage: Triage,
     pub software: Software,
     /// The signature policy and its checks (Story 4.10).
     pub signatures: Signatures,
@@ -98,8 +101,10 @@ pub fn envelope(status: StatusCode, code: &str, message: &str) -> Response {
 pub fn router(web_root: &Path, api: Api, policies: Policies, settings: RoleSettings) -> Router {
     let auth = api.auth.clone();
     let bundles = api.bundles.clone();
+    let triage = api.triage.clone();
     let generated = armoury_httpapi::server::new(Arc::new(api))
-        .route_layer(middleware::from_fn_with_state(bundles, bundle::take_over));
+        .route_layer(middleware::from_fn_with_state(bundles, bundle::take_over))
+        .route_layer(middleware::from_fn_with_state(triage, triage::take_over));
     let routes = guarded(generated, policies, settings).route_layer(
         middleware::from_fn_with_state(auth.clone(), rbac::resolve_caller),
     );

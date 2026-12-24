@@ -10,6 +10,7 @@ mod store;
 pub(crate) mod trend;
 
 pub use issues::Issues;
+pub(crate) use issues::{is_issue_id, issue_id};
 pub(crate) use store::SCOPE;
 
 use std::time::Duration;
@@ -18,7 +19,7 @@ use armoury_httpapi::models::{self, GapKind};
 use jiff::Timestamp;
 use sqlx::PgPool;
 
-use crate::{agentgw, enrichment, feeds};
+use crate::{agentgw, enrichment, feeds, triage};
 
 use store::{Facts, GapPart};
 
@@ -38,6 +39,8 @@ pub enum Error {
     Source(String),
     #[error("the clusters: {0}")]
     Agents(#[from] agentgw::Error),
+    #[error("the decisions: {0}")]
+    Triage(#[from] triage::Error),
     #[error("a stored CVSS list: {0}")]
     Cvss(serde_json::Error),
 }

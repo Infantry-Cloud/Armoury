@@ -137,6 +137,7 @@ async fn every_route_admits_its_role_and_above_and_refuses_every_other_caller(
         "createClusterEnrollment",
         "revokeCluster",
         "listClusterContainers",
+        "recordDecision",
     ] {
         assert!(ids.contains(id), "the policy table has {id}: {ids:?}");
     }
@@ -148,6 +149,8 @@ async fn every_route_admits_its_role_and_above_and_refuses_every_other_caller(
         ("createCluster", "admin"),
         ("createClusterEnrollment", "admin"),
         ("revokeCluster", "admin"),
+        // Story 5.3: an auditor reads the decisions and records none.
+        ("recordDecision", "analyst"),
     ] {
         let declared: Vec<&str> = operations
             .iter()

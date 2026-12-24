@@ -321,7 +321,8 @@ describe('with issues that need attention', () => {
 					}
 				],
 				words
-			}
+			},
+			decisions: []
 		};
 		const client = new QueryClient();
 		client.setQueryData(postureKey, enriched);

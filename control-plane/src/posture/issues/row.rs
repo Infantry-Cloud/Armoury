@@ -1,6 +1,9 @@
 //! One issue as the list and the detail read it (ARCH38): its ID in SQL and the lookups of a page's rows.
 
-use crate::ranking::order::{SEVERITY_RANK, order_by};
+use crate::{
+    ranking::order::{SEVERITY_RANK, order_by},
+    triage,
+};
 
 /// One issue as `select` reads it.
 #[derive(Debug, sqlx::FromRow)]
@@ -17,6 +20,9 @@ pub struct Row {
     pub epss_key: String,
     pub places: i64,
     pub triage_status: String,
+    /// The decision that gives `triage_status`.
+    #[sqlx(flatten)]
+    pub decision: triage::Applied,
     pub needs_attention: bool,
     pub purl: Option<String>,
     pub description: Option<String>,
@@ -86,9 +92,10 @@ const PLACES_OF: &str = "f.vulnerability_id = g.vulnerability_id AND f.package_t
 pub fn select(artifact: &str) -> String {
     let retrieved = "floor(extract(epoch FROM s.retrieved_at) * 1000000)::bigint";
     let (id, order) = (id("g"), order_by("g"));
+    let decision = triage::current("g", "x.aliases");
     format!(
         "SELECT g.*, {id} AS id, g.epss_rank::text AS epss_key, \
-         r.*, sv.*, p.*, x.*, kv.*, ep.*, cv.*, ov.* FROM page g \
+         r.*, sv.*, p.*, x.*, dc.*, kv.*, ep.*, cv.*, ov.* FROM page g \
          CROSS JOIN LATERAL (SELECT split_part(split_part(f.purl, '?', 1), '#', 1) AS purl, \
          f.description, f.fix_state, f.fix_versions, f.cvss::text AS cvss, \
          f.source AS severity_by, f.severity_source, ev.db_version, \
@@ -111,6 +118,7 @@ pub fn select(artifact: &str) -> String {
          FILTER (WHERE {artifact}::uuid IS NULL OR f.artifact_id = {artifact}::uuid), '{{}}') AS sources \
          FROM scan.findings f JOIN inventory.artifacts a ON a.id = f.artifact_id \
          CROSS JOIN LATERAL unnest(f.aliases) AS alias WHERE {PLACES_OF}) x \
+         LEFT JOIN LATERAL ({decision}) dc ON true \
          LEFT JOIN LATERAL (SELECT k.cve_id AS kev_id, to_char(k.date_added, 'YYYY-MM-DD') AS kev_added, \
          s.version AS kev_version, {retrieved} AS kev_retrieved_us \
          FROM enrichment.kev k JOIN enrichment.snapshots s ON s.id = k.snapshot_id \

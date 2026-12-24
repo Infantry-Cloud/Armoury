@@ -250,6 +250,9 @@ async fn grant(pool: &PgPool, database: &str, app_user: &str) -> Result<(), Erro
         format!(
             "GRANT SELECT, INSERT, UPDATE ON enrichment.cve_records, enrichment.osv_records TO {app}"
         ),
+        // Triage (Story 5.3): a decision is never changed or deleted; a new one supersedes it.
+        format!("GRANT USAGE ON SCHEMA triage TO {app}"),
+        format!("GRANT SELECT, INSERT ON triage.decisions TO {app}"),
         // Agent gateway: a cluster row is never deleted (a revocation keeps it); the CA is made once,
         // and a master-key rotation updates only its sealed key.
         format!("GRANT USAGE ON SCHEMA agentgw TO {app}"),

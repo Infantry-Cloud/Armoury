@@ -71,7 +71,7 @@ function noIssues() {
 function detail(id: string) {
 	const inputs = [{ input: 'severity', source: 'grype_db', words: `Critical, from ${id}` }];
 	const order = { group: 'critical', position: 1, group_size: 2, inputs, words: `Order of ${id}.` };
-	return { issue: {}, order };
+	return { issue: {}, order, decisions: [] };
 }
 
 /** Serves `answer(active)` for every posture call, `findings` for every findings call and an order for every issue; counts the first two. */

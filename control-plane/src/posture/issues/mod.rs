@@ -14,7 +14,9 @@ use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use sqlx::PgPool;
 
 use super::Error;
+use crate::triage;
 use row::Row;
+pub(crate) use row::id as issue_id;
 use store::{After, Filters};
 
 /// The group of each rank, as `ranking::order` numbers them.
@@ -71,14 +73,23 @@ impl Issues {
 
     /// The issue with this ID and why it has its place in the order; None when no issue has it.
     pub async fn detail(&self, id: &str) -> Result<Option<models::FindingDetail>, Error> {
-        if !is_id(id) {
+        if !is_issue_id(id) {
             return Ok(None);
         }
         let Some(one) = store::read_one(&self.pool, id).await? else {
             return Ok(None);
         };
         let order = explained::order(&one)?;
-        Ok(Some(models::FindingDetail::new(item(one.row)?, order)))
+        let decisions = one
+            .decisions
+            .into_iter()
+            .map(triage::Decision::model)
+            .collect::<Result<_, _>>()?;
+        Ok(Some(models::FindingDetail::new(
+            item(one.row)?,
+            order,
+            decisions,
+        )))
     }
 }
 
@@ -122,7 +133,7 @@ fn is_epss_rank(text: &str) -> bool {
 }
 
 /// The form of every issue ID; anything else names no issue.
-fn is_id(text: &str) -> bool {
+pub(crate) fn is_issue_id(text: &str) -> bool {
     text.len() == 32
         && text
             .bytes()
@@ -183,6 +194,7 @@ fn item(row: Row) -> Result<models::FindingGroup, Error> {
     );
     issue.sentence = details::sentence(&row)?;
     issue.details = Some(details::details(&row)?);
+    issue.decision = row.decision.0.map(triage::Decision::model).transpose()?;
     Ok(issue)
 }
 
@@ -254,9 +266,9 @@ mod tests {
 
     #[test]
     fn only_the_form_of_an_issue_id_reaches_the_database() {
-        assert!(is_id("0123456789abcdef0123456789abcdef"));
+        assert!(is_issue_id("0123456789abcdef0123456789abcdef"));
         for bad in ["", "unknown", "0123456789ABCDEF0123456789ABCDEF", "\0"] {
-            assert!(!is_id(bad), "{bad}");
+            assert!(!is_issue_id(bad), "{bad}");
         }
     }
 }

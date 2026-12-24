@@ -12,6 +12,7 @@ pub mod preferences;
 pub mod signatures;
 pub mod software;
 pub mod sources;
+pub mod triage;
 
 
 
