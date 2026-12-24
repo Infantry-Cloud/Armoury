@@ -984,6 +984,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 5.2 close, 2026-12-24): two full runs from the workstation were red (3 and 5 failed). One failure was a real race in `issues.spec.ts` (a late preferences answer of the page before counted as the new page's); it is fixed. The others were three 30 s sign-in hooks, two 5 s render bounds and two test limits (90 and 120 s), while one `kubectl` call took 6 to 14 s over the relay. `palette.spec.ts::visit` waits in the same way as the fixed helper, so it can have the same race. The same 68 specs with the browser inside the cluster, against the same dev deployment, passed 68 of 68 (10.0 min). Owner unchanged.
 - Progress (Story 5.3 close, 2026-12-24): one full run from the workstation was red: 38 passed, 2 failed (the 30 s sign-in hooks of `issues.spec.ts` and `palette.spec.ts`), 28 did not run. One `kubectl` call took 8 to 10 s, and the hook reads the credential with `kubectl`. The same 68 specs with the browser inside the cluster, against the same dev deployment, passed 68 of 68 (7.5 min). This is the third close in a row with that detour. Owner unchanged.
 - Progress (Story 5.4 Build, 2026-12-24): one full run from the workstation was red: 48 passed, 7 failed (5 s render bounds and 30 s sign-in hooks), 21 did not run. The same specs with the browser inside the cluster, against the same dev deployment, passed 76 of 80; one new test of `review.spec.ts` was wrong and stopped three after it. After the fix the 12 tests of that file passed there. Owner unchanged.
+- Progress (Story 5.4 close, 2026-12-24): one full run from the workstation was red: 55 passed, 9 failed, 16 did not run. Eight failures were 5 s limits and one was a 30 s sign-in hook; a 96 KB chunk took 1.3 to 2.5 s and one `kubectl` call 7 to 10 s. The same 80 specs with the browser inside the cluster, against the same dev deployment, passed 80 of 80 (8.2 min). This is the fourth close in a row with that detour. Owner unchanged.
 
 ## DW-103: Home shows no row for OCI artifacts that Armoury cannot check
 
@@ -1249,6 +1250,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 5.1 close, 2026-12-24): VAL-7 passed in CI run 51493947382, attempt 1, in 285 s. Severity and owner stay.
 - Progress (Story 5.2 close, 2026-12-24): VAL-7 passed in CI run 51572353561, attempt 1, in 374 s. Severity and owner stay.
 - Progress (Story 5.3 close, 2026-12-24): VAL-7 passed in CI run 51614403428, attempt 1, in 311 s. Severity and owner stay.
+- Progress (Story 5.4 close, 2026-12-24): VAL-7 passed in CI run 51664857598, attempt 1, in 305 s. Severity and owner stay.
 
 ## DW-125: The agent one-liner names a chart that is not published yet
 
@@ -1724,6 +1726,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 5.1 Build, 2026-12-23): the story adds four database tests in two files; three serve a control plane (88 to 191 s each through the tunnel), and the property test takes 20 to 55 s. No full run was made.
 - Progress (Story 5.3 Build, 2026-12-24): the story adds 11 database tests in four files; each serves a control plane. No full run was made on the workstation.
 - Progress (Story 5.3 close, 2026-12-24): the full run in CI run 51614403428 passed 321 of 321 in 821 s, far below the 3600 s deadline. The limit is a problem only for a run from the workstation. Owner unchanged.
+- Progress (Story 5.4 close, 2026-12-24): the full run in CI run 51664857598 passed 324 of 324 in 814 s. Owner unchanged.
 
 ## DW-170: Planning artifacts still say that the control plane generates the signing key
 
@@ -1953,7 +1956,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-193: The technical-details block and the Actively exploited pill are only on Home's issue overview
 
-- Status: open
+- Status: resolved
 - Owner: Story 5.4 (the pill, the KEV tag and the block with its check time in the Issues detail); was Stories 5.2 and 5.4
 - Source: Epic 4 trace, 2026-12-21
 - Severity: medium
@@ -1963,6 +1966,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Owner change (Story 5.2 close, 2026-12-24): Story 5.2 delivered its part (its AC 8), so Story 5.4 alone owns the entry: the review panel keeps the pill, the tag and the block, and shows the check time.
 - Progress (Story 5.4 Build, 2026-12-24): the Review tab shows the pill, the KEV tag and the block with its check time (`checked_at`) beside the review panel (`issues-list.test.ts`, `web/e2e/review.spec.ts`).
 - Progress (Story 5.4 Build review, 2026-12-24): `web/e2e/review.spec.ts` reads the check time in a browser. The close of Story 5.4 can set this entry to `resolved`.
+- Resolution (Story 5.4 close, 2026-12-24): the Review tab shows the pill, the KEV tag and the technical-details block with its check time beside the review panel. `web/e2e/review.spec.ts` and `issue_detail::the_check_time_is_that_of_the_place_checked_longest_ago` passed in CI run 51664857598 on `8eb0b433`.
 
 ## DW-194: OSV findings have no bundle test and no scale-anchor measure, and the fleet bundle size is not recorded
 
@@ -2094,16 +2098,18 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: medium
 - Detail: the close prompt and the lifecycle name `localhost:8080/readyz`. The server has no such route: the SPA fallback answers 200 with `text/html`, also when the database is down. The readiness endpoint is `/api/v1/readyz`, which answers `{"status":"ready","schema_version":33}`. So the stop rule only finds a missing port forward. At this close the agent checked `/api/v1/readyz` too. Also, no `mise run dev` runs when the close stage starts, because the Build session stops it: the closes of Stories 4.15, 5.1 and 5.2 each stopped one time for this. Settle: name `/api/v1/readyz` in both files and in `mise-tasks/check/bmad-flow.test.mjs`, and let the prompt tell the agent to start `mise run dev` when no `okteto up` runs.
 - Progress (Story 5.3 close, 2026-12-24): the same again: no `okteto up` ran at the start of the stage. The agent started `mise run dev` itself and checked `/api/v1/readyz` (`schema_version` 34).
+- Progress (Story 5.4 close, 2026-12-24): the same again: no `okteto up` ran at the start of the stage. The agent started `mise run dev` itself and checked `/api/v1/readyz` (`schema_version` 34).
 
 ## DW-208: A client cannot see that another person decided first
 
-- Status: open
+- Status: resolved
 - Owner: Story 5.4 (the review panel; EXPERIENCE Open item 30 sets the rule first)
 - Source: Story 5.3, Build review (2026-12-24), finding B8
 - Severity: medium
 - Detail: `POST /api/v1/findings/{id}/decisions` (`control-plane/src/triage/`) takes no "decision I saw", and the answer does not name the decision that it superseded. Two people who review the same issue at once both get 201, the later decision applies, and neither is told. A second click or a retry also records a second, permanent decision with the same content. Nothing is lost: both decisions are in `decisions` and in the ledger. Settle: when UX has the rule for Open item 30, add an optional field with the current decision's ID and answer 409 when it is not the current one, or show the change after the save.
 - Progress (Story 5.4 Build, 2026-12-24): the body takes an optional `supersedes`; another current decision gives 409 `decision_changed` and stores nothing (`decision_refusals.rs::a_decision_on_a_changed_issue_stores_nothing`). The review panel always sends it, says who changed the issue, and counts a repeated save after a lost answer as saved.
 - Progress (Story 5.4 Build review, 2026-12-24): `decisions.rs::of_decisions_at_once_that_saw_none_only_the_first_is_stored` sends four decisions at once: one 201, three 409, one stored row. The close of Story 5.4 can set this entry to `resolved`.
+- Resolution (Story 5.4 close, 2026-12-24): `supersedes` and 409 `decision_changed`. `a_decision_on_a_changed_issue_stores_nothing` and `of_decisions_at_once_that_saw_none_only_the_first_is_stored` passed in CI run 51664857598 on `8eb0b433`.
 
 ## DW-209: `main.rs` has two lines left before the 500-line limit
 
@@ -2123,7 +2129,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 
 ## DW-211: `issue_detail` can lose its OSV issues to the 30 s OSV follower
 
-- Status: open
+- Status: resolved
 - Owner: `control-plane/tests/blackbox/enrichment_rows.rs` (Story 5.4, which runs these tests again)
 - Source: Story 5.3, Build (2026-12-24)
 - Severity: low
@@ -2131,6 +2137,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 5.3 close, 2026-12-24): `the_detail_explains_the_order` passed in CI run 51614403428. Owner unchanged.
 - Progress (Story 5.4 Build, 2026-12-24): `enrichment_rows::osv` writes all the snapshots and their finished passes in one transaction, so the follower cannot read between two of them.
 - Progress (Story 5.4 Build review, 2026-12-24): `the_detail_explains_the_order` passed in a run of 26 database tests over the port-forward. The close of Story 5.4 can set this entry to `resolved`.
+- Resolution (Story 5.4 close, 2026-12-24): the test writes its OSV snapshots and their finished passes in one transaction. `the_detail_explains_the_order` passed in CI run 51664857598. The cause was likely and not proven, so open the entry again if the test fails in the same way.
 
 ## DW-212: A cluster sign-in secret is in a local agent session file
 
