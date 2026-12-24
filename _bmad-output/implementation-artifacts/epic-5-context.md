@@ -42,13 +42,14 @@ Give the analyst one place to work the fleet's issues, grouped by severity with 
 - **Scope:** `all_places` (default, covers artifacts found later) or `artifact`. The issue-wide status is the latest `all_places` decision. A place's own `artifact` decision overrides it and survives later `all_places` decisions. Status filters, Needs attention and VEX use each place's effective status. `mixed` is derived, never stored.
 - **Key ID changes:** a decision stores the vulnerability ID it was made on with the purl@version, and attaches to every group whose findings have that ID among their aliases. It also stays attached when a resolved finding reappears.
 - **Evidence:** each decision goes to the ledger, with its full content, in the same transaction.
+- **Decision store and API (5.3, `architecture.md` "Triage decisions"):** `triage.decisions` is insert-only, each row has the ID, time and order of its ledger entry; the status is computed at read time. `POST /api/v1/findings/{id}/decisions` (analyst; 422 `invalid_decision`); every issue carries `decision`, the detail also `decisions`.
 - **VEX formats:** OpenVEX and CycloneDX VEX, chosen per export; CSAF is deferred. Output validates against the published schemas. A `fix_planned` decision without a justification takes its action statement from the planned fix. No status is silently dropped.
 - **Vendor VEX is display-only:** it never sets a status, count, filter match, Needs attention or CI result, and is never emitted as Armoury's statement. Products match on exact identifiers only, in this order: image digest, purl with version, purl without version. The rule that matched is recorded; an unmatched statement is kept as "no fleet match".
 - **Modules:** `ranking` owns the order; `triage` owns decisions and VEX.
 
 ## UX & Interaction Patterns
 
-- **List:** Licences first, then Critical to Low, Negligible and Not rated yet; Licences, Negligible and Not rated yet hide at 0. The Review status filter defaults to Not reviewed yet; "Licences 0" stays visible in the type filter. 25 rows per page. An OSV-only issue shows its source.
+- **List:** Licences first, then Critical to Low, Negligible and Not rated yet; Licences, Negligible and Not rated yet hide at 0. The Review status filter defaults to Not reviewed yet; "Licences 0" stays visible in the type filter. 25 rows per page. The key ID is on a third line of a row. An OSV-only issue shows its source.
 - **Detail column:** tabs Review, Exposure and History; the list stays visible. `J`/`K` move, `/` searches, `⌘↵` saves and moves on.
 - **Review panel:** two questions, each option showing the status chip it produces. Save and next walks the current filter; Decide later records nothing. Status never changes inline.
 - **Failed save:** an inline error with Try again, no advance, every entered value kept, no toast.
