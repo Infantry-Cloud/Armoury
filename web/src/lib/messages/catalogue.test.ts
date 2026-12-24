@@ -1,5 +1,5 @@
 // Story 1.7 (UX-DR33, UX-DR47): the catalogue holds no retired label and no American spelling, and the review statuses in enum order.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { expect, test } from 'vitest';
 import {
@@ -42,6 +42,8 @@ const RETIRED = [
 	'Plan the fix',
 	'Skip'
 ];
+// Phrases that hold a retired word in another sense, allowed word for word.
+const ALLOWED = ['GitHub issue', 'issues their tokens', 'OCI artifacts'];
 // American spellings, each with its inflections; the -ize list names the verbs the product is likely to use.
 const AMERICAN = [
 	// Only the noun differs: "licensed" and "licensing" are British too.
@@ -56,16 +58,16 @@ const AMERICAN = [
 ];
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const RETIRED_PATTERN = new RegExp(
-	`(?<![\\p{L}'])(?:${RETIRED.map(escape).join('|')})(?![\\p{L}'])`,
-	'iu'
-);
+const wholeWords = (phrases: string[], flags: string) =>
+	new RegExp(`(?<![\\p{L}'])(?:${phrases.map(escape).join('|')})(?!\\p{L})`, flags);
+const RETIRED_PATTERN = wholeWords(RETIRED, 'iu');
+const ALLOWED_PATTERN = wholeWords(ALLOWED, 'gu');
 
 /** The copy problems of one catalogue string. */
 function problems(copy: string): string[] {
 	const text = copy.replaceAll('’', "'");
 	const found: string[] = [];
-	const retired = RETIRED_PATTERN.exec(text);
+	const retired = RETIRED_PATTERN.exec(text.replace(ALLOWED_PATTERN, '…'));
 	if (retired) found.push(`retired label "${retired[0]}"`);
 	if (/^\s*running\s*$/i.test(text)) found.push('retired label "Running"');
 	for (const spelling of AMERICAN) {
@@ -87,17 +89,14 @@ function glossaryTerms(declaration: ts.VariableDeclaration): ts.Node[] {
 	return terms;
 }
 
+/** Every catalogue file: the folder's modules, except the tests and the copy guard. */
+const catalogueFiles = (): string[] =>
+	readdirSync(new URL('./', import.meta.url)).filter(
+		(file) => file.endsWith('.ts') && !file.endsWith('.test.ts') && file !== 'copy-guard.ts'
+	);
+
 /** Every string and template fragment of the catalogue files, except the glossary's technical terms (kept verbatim, as exports use them). */
-function catalogueStrings(): string[] {
-	return [
-		'catalogue.ts',
-		'connections.ts',
-		'home.ts',
-		'issues.ts',
-		'software.ts',
-		'sources.ts'
-	].flatMap(fileStrings);
-}
+const catalogueStrings = (): string[] => catalogueFiles().flatMap(fileStrings);
 
 function fileStrings(file: string): string[] {
 	const path = new URL(`./${file}`, import.meta.url);
@@ -126,6 +125,19 @@ function fileStrings(file: string): string[] {
 	return strings;
 }
 
+test('the copy test reads every catalogue file', () => {
+	expect(catalogueFiles()).toEqual(
+		expect.arrayContaining(['catalogue.ts', 'issues.ts', 'policy.ts', 'review.ts'])
+	);
+	const strings = catalogueStrings();
+	expect(strings).toContain('Signature policy');
+	expect(strings).toContain('Does this vulnerability impact us?');
+	// The verb stays: the change of the label once took it too.
+	expect(strings).toContain(
+		'Read only. An admin adds clusters, issues their tokens and revokes them.'
+	);
+});
+
 test('no catalogue string holds a retired label or an American spelling', () => {
 	const strings = catalogueStrings();
 	expect(strings).toContain('Sign-out did not work. Try again.');
@@ -148,7 +160,13 @@ test.each([
 	['Behavior', 'American spelling "Behavior"'],
 	['Your organization', 'American spelling "organization"'],
 	['Center', 'American spelling "Center"'],
-	['One Issue', 'retired label "Issue"']
+	['One Issue', 'retired label "Issue"'],
+	['3 issues', 'retired label "issues"'],
+	['This issue’s places', 'retired label "issue"'],
+	['GitHub issues', 'retired label "issues"'],
+	['An admin issues tokens', 'retired label "issues"'],
+	['Open the GitHub issue of this issue', 'retired label "issue"'],
+	['Artifacts', 'retired label "Artifacts"']
 ])('the copy test fails %j', (text, problem) => {
 	const found = problems(text);
 	expect(found.length).toBeGreaterThan(0);
@@ -165,7 +183,11 @@ test.each([
 	'Centre',
 	'Prize',
 	'Licensed under MIT',
-	'Licensing'
+	'Licensing',
+	'Open a GitHub issue',
+	'An admin adds clusters, issues their tokens and revokes them.',
+	'OIDC issuer',
+	'Registry images and OCI artifacts'
 ])('the copy test passes %j', (text) => {
 	expect(problems(text)).toEqual([]);
 });
@@ -181,6 +203,12 @@ test('the five review statuses are defined once, keyed by the locked enum in enu
 	const labels = GLOSSARY.map((entry) => entry.label);
 	for (const status of Object.values(REVIEW_STATUSES)) expect(labels).toContain(status);
 	expect(GLOSSARY.find((entry) => entry.term === 'Posture')?.label).toBe('Home');
+});
+
+test('the glossary says what a finding is, here and in the API', () => {
+	expect(GLOSSARY.find((entry) => entry.label === 'Findings / finding')?.term).toBe(
+		'Finding group in the API: one vulnerability or licence in one package version, across all its places. There, a finding is one match in one place'
+	);
 });
 
 test('messages with values are whole sentences', () => {

@@ -75,7 +75,10 @@ export const shell = {
 /** The EXPERIENCE Glossary: the plain UI label first, the technical term small and grey beside it. */
 export const GLOSSARY: readonly { label: string; term: string }[] = [
 	{ label: shell.home, term: 'Posture' },
-	{ label: 'Findings / finding', term: 'Vulnerability match or licence-policy violation' },
+	{
+		label: 'Findings / finding',
+		term: 'Finding group in the API: one vulnerability or licence in one package version, across all its places. There, a finding is one match in one place'
+	},
 	{ label: 'Vulnerability', term: 'CVE ID, or the original ID (GHSA, OSV or distro ID)' },
 	{ label: 'Actively exploited', term: 'KEV (CISA Known Exploited Vulnerabilities)' },
 	{ label: 'Licence', term: 'Licence-policy violation (SPDX ID as the name)' },

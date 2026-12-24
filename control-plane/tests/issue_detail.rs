@@ -228,7 +228,9 @@ async fn the_detail_explains_the_order(superuser: PgPool) -> TestResult {
         let path = format!("/api/v1/findings/{id}");
         let response = server.with_session("GET", &path, &auditor)?;
         assert_eq!(response.status, 404, "{id}: {}", response.body);
-        assert_eq!(response.error()?.0, "not_found");
+        let (code, message) = response.error()?;
+        assert_eq!(code, "not_found");
+        assert_eq!(message, "No finding in scope has this ID.");
     }
     let path = format!("/api/v1/findings/{gone}");
     assert_eq!(server.send("GET", &path, &[], "")?.status, 401);

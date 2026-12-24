@@ -1,6 +1,7 @@
-// Story 1.3: the root layout sends a visitor without a session to the sign-in page; the preferences are a query (Story 1.6).
+// Story 1.3: the root layout sends a visitor without a session to the sign-in page; the preferences are a query (Story 1.6). Story 5.9: /issues leads to /findings.
 import { isRedirect, type LoadEvent } from '@sveltejs/kit';
 import { beforeEach, expect, test, vi } from 'vitest';
+import { load as oldAddress } from './(app)/issues/+page';
 
 const currentUser = vi.hoisted(() => vi.fn());
 vi.mock('$lib/auth/session', () => ({ currentUser }));
@@ -48,3 +49,17 @@ test('the sign-in page itself does not redirect', async () => {
 
 	await expect(visit('/sign-in')).resolves.toEqual({ user: null });
 });
+
+test.each(['', '?review=all&type=licences&q=left%20pad%26%E2%9C%93&group=high&issue=i4'])(
+	'the old address /issues%s goes to /findings with the same query',
+	(query) => {
+		const event = { url: new URL(`/issues${query}`, 'http://armoury.test') };
+		let thrown: unknown;
+		try {
+			oldAddress(event as unknown as Parameters<typeof oldAddress>[0]);
+		} catch (error) {
+			thrown = error;
+		}
+		expect(isRedirect(thrown) && thrown.location).toBe(`/findings${query}`);
+	}
+);

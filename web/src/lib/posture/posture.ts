@@ -117,7 +117,7 @@ export const GAP_LINK_LABELS: Record<GapLink, string> = {
 	software: home.seeInSoftware
 };
 
-/** The sentence of a gap row, ending "Their issues are unknown, not absent.", or for an unreachable one what it shows. */
+/** The sentence of a gap row, ending "Their findings are unknown, not absent.", or for an unreachable one what it shows. */
 export function gapSentence(gap: PostureGap, asOf: string): string {
 	if (gap.kind === 'not_reporting') return notReporting(gap, asOf);
 	// A feed name newer than this catalogue, or none, gets the generic sentence.

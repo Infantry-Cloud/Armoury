@@ -253,10 +253,20 @@ test('a link to a finding off the page shows it with no current row, and J start
 	await expect(current()).toHaveCount(1);
 });
 
-test('the old address /issues opens Findings with the same filters and the same row', async () => {
-	await open('/issues?review=all&issue=i4');
-	await expect(page).toHaveURL(/\/findings\?review=all&issue=i4$/);
+test('the old address /issues opens Findings with the same query and row, and Back skips it', async () => {
+	const query = '?review=all&type=vulnerabilities&q=pkg&group=high&issue=i4';
+	await open('/');
+	await open(`/issues${query}`);
+	await expect(page).toHaveURL(`/findings${query}`);
 	await expect(title()).toHaveText('pkg-4 1.0.0');
+	await expect(page.locator('[data-scope]')).toHaveText(
+		'24 findings · All statuses · Vulnerabilities · High · “pkg”'
+	);
+	await page.goBack();
+	await expect(page).toHaveURL('/');
+	await open('/issues');
+	await expect(page).toHaveURL('/findings');
+	await expect(rows()).toHaveCount(25);
 });
 
 test('/ focuses the search, which asks the server and starts at page 1; the type and status narrow it; Clear search gives it back', async () => {

@@ -158,6 +158,15 @@ describe('the key handler', () => {
 		expect(windows).toEqual([true, false]);
 	});
 
+	test('g then i, the old letter of Findings, runs nothing and closes the window', () => {
+		handler.keydown(press('g'));
+		const old = press('i');
+		handler.keydown(old);
+		expect(ran).toEqual([]);
+		expect(old.prevented).toBe(false);
+		expect(windows).toEqual([true, false]);
+	});
+
 	test('after the 1.5 s window a letter does nothing and the letters are hidden', () => {
 		handler.keydown(press('g'));
 		vi.advanceTimersByTime(1500);

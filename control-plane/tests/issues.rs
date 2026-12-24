@@ -261,7 +261,14 @@ async fn the_findings_list_groups_places_and_counts(superuser: PgPool) -> TestRe
         let path = format!("/api/v1/findings?{bad}");
         let response = server.with_session("GET", &path, &auditor)?;
         assert_eq!(response.status, 400, "{bad}: {}", response.body);
-        assert_eq!(response.error()?.0, "invalid_request");
+        let (code, message) = response.error()?;
+        assert_eq!(code, "invalid_request");
+        if bad.starts_with("cursor=") {
+            assert!(
+                message.starts_with("The findings list is not valid:"),
+                "{message}"
+            );
+        }
     }
     let unauthenticated = server.send("GET", "/api/v1/findings", &[], "")?;
     assert_eq!(unauthenticated.status, 401);

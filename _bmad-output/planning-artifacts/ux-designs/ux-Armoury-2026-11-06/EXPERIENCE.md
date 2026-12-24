@@ -201,7 +201,7 @@ This **replaces the prior "locked glossary"**. Rule: **plain label first; the te
 | Severity: Critical / High / Medium / Low / Negligible / Not rated yet | CVSS severity (Not rated yet: Grype "Unknown", no severity) | "CVSS 9.8" in the answer meta and technical details |
 | (not shown) | EPSS | Raw value only in the grey technical-details block. Never a rating, tag or column. |
 
-UI copy is British English ("Licences"). **Retired labels** (must not appear): Posture, Issues, Blast radius, Graph explorer, Artifacts, Evidence, triage, Things to look at, Where it's affected, Weakness, ingredients, What's inside, Chosen by your team, Came along with them, Running, Shipped not running, Undeployed, Being attacked in the wild, chance of attack, Doesn't affect us, Fixed for now, Workaround in place, Mark reviewed, Plan the fix, Skip.
+UI copy is British English ("Licences"). **Retired labels** (must not appear): Posture, Issues, Blast radius, Graph explorer, Artifacts, Evidence, triage, Things to look at, Where it's affected, Weakness, ingredients, What's inside, Chosen by your team, Came along with them, Running, Shipped not running, Undeployed, Being attacked in the wild, chance of attack, Doesn't affect us, Fixed for now, Workaround in place, Mark reviewed, Plan the fix, Skip. The technical name "OCI artifacts" stays in the Signature policy panel (Story 5.9).
 
 ## Component Patterns
 

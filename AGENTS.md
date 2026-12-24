@@ -106,7 +106,7 @@ web/                       SvelteKit SPA (adapter-static, SSR off), Tailwind v4,
                            Actively exploited marker and the technical-details block, Story 4.3), the message
                            catalogue and its copy guard, tokens and fonts
   src/lib/posture/         the posture call, its words and the gap rows that Home and Software share
-  src/lib/issues/          the findings call that Home and the Issues badge share, and its words
+  src/lib/issues/          the findings call that Home and the Findings badge share, and its words
   src/lib/software/        the Software calls, query keys and the words of its rows and detail
   src/lib/clusters/        the agent install block, its one-liner and the rules it shows (agent-rbac.json and
                            agent-install.json, which the chart test compares with the rendered chart)

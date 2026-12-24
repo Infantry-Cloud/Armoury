@@ -94,7 +94,9 @@ async fn a_bad_decision_stores_nothing(superuser: PgPool) -> TestResult {
             &valid,
         )?;
         assert_eq!(response.status, 404, "{id}: {}", response.body);
-        assert_eq!(response.error()?.0, "not_found", "{id}");
+        let (code, message) = response.error()?;
+        assert_eq!(code, "not_found", "{id}");
+        assert_eq!(message, "No finding in scope has this ID.", "{id}");
     }
     // An issue that no software in scope has any more is not an issue.
     query("UPDATE inventory.artifacts SET removed_at = now()")
@@ -127,7 +129,12 @@ async fn a_decision_on_a_changed_issue_stores_nothing(superuser: PgPool) -> Test
     let refused = |seen: Value| -> TestResult {
         let response = server.decide(&analyst, &issue, &saw(seen))?;
         assert_eq!(response.status, 409, "{}", response.body);
-        assert_eq!(response.error()?.0, "decision_changed");
+        let (code, message) = response.error()?;
+        assert_eq!(code, "decision_changed");
+        assert_eq!(
+            message,
+            "Another decision applies to this finding now. Nothing was recorded."
+        );
         Ok(())
     };
     // No decision yet: only null is what applies.

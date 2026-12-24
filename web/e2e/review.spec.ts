@@ -326,6 +326,7 @@ test('a move during a save happens after it, and not at all when the save fails'
 	release();
 	await expect(title()).toHaveText('pkg-9 1.0.0');
 	await expect(page).toHaveURL(/issue=i9$/);
+	await expect(row('pkg-9')).toBeFocused();
 	await expect(chip('pkg-4')).toHaveText('Fix planned');
 
 	await answer();

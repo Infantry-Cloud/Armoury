@@ -327,6 +327,19 @@ test('g then f opens Findings with the letters shown after g; after 2 s nothing 
 	await page.setViewportSize({ width: 1280, height: 800 });
 });
 
+test('g then i, the old letter of Findings, changes neither the page nor the focus', async () => {
+	await visit('/reports');
+	const link = nav().getByRole('link', { name: 'Reports' });
+	await link.focus();
+	await page.keyboard.press('g');
+	await expect(nav().locator('[data-key-hint]')).toHaveCount(7);
+	await page.keyboard.press('i');
+	await expect(nav().locator('[data-key-hint]')).toHaveCount(0);
+	await page.waitForTimeout(300);
+	await expect(page).toHaveURL(/\/reports$/);
+	await expect(link).toBeFocused();
+});
+
 test('? opens the palette on Keyboard shortcuts; typing returns to search', async () => {
 	await visit('/');
 	await opened(() => page.keyboard.press('?'));

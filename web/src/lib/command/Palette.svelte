@@ -48,7 +48,7 @@
 		exposure: shell.exposure,
 		actions: palette.actions
 	};
-	const COMMON = ['go.issues', 'go.software', 'go.exposure', 'palette.theme'];
+	const COMMON = ['go.findings', 'go.software', 'go.exposure', 'palette.theme'];
 	const THEMES: { value: Theme; label: string }[] = [
 		{ value: 'light', label: personal.light },
 		{ value: 'dark', label: personal.dark }

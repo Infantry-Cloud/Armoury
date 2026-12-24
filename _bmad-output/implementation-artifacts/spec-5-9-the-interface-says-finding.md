@@ -2,9 +2,10 @@
 title: 'Story 5.9: The interface says "Finding"'
 type: 'feature'
 created: '2026-12-24'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 risk: 'normal'
+baseline_commit: '6a81b569abf119684afb234e6c1216cf4083718e'
 review_loop_iteration: 0
 context:
   - '{project-root}/project-context.md'
@@ -70,14 +71,14 @@ Gaps that are still open:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `web/src/lib/messages/connections.ts` -- put "issues their tokens" back -- AC 1.
-- [ ] T2 `web/src/lib/messages/catalogue.test.ts` -- read every `.ts` file of the folder except tests and the guard, so a new file cannot be missed; allow the two exact phrases; add the cases of the matrix -- AC 6.
-- [ ] T3 `web/src/lib/messages/catalogue.ts` -- the glossary term says what AC 5 says; a test holds it -- AC 5.
-- [ ] T4 `web/src/lib/messages/software.ts` -- "No findings in it." -- AC 1.
-- [ ] T5 `web/e2e/issues.spec.ts`, `web/src/lib/command/keymap.test.ts` or `web/e2e/palette.spec.ts` -- the five parameters, Back, and `g` then `i` -- AC 3, AC 4.
-- [ ] T6 `AGENTS.md` -- the word at line 109 -- keeps the layout true.
-- [ ] T7 Search the web app, the server sentences and the rendered pages on the dev deployment for a visible "issue" that is left -- AC 1.
-- [ ] T8 Run the Rust tests of the changed sentences, which the draft never ran (`check:test-db`, filtered), and the browser tests -- AC 1, AC 2.
+- [x] T1 `web/src/lib/messages/connections.ts` -- put "issues their tokens" back -- AC 1.
+- [x] T2 `web/src/lib/messages/catalogue.test.ts` -- read every `.ts` file of the folder except tests and the guard, so a new file cannot be missed; allow the two exact phrases; add the cases of the matrix -- AC 6.
+- [x] T3 `web/src/lib/messages/catalogue.ts` -- the glossary term says what AC 5 says; a test holds it -- AC 5.
+- [x] T4 `web/src/lib/messages/software.ts` -- "No findings in it." -- AC 1.
+- [x] T5 `web/e2e/issues.spec.ts`, `web/src/lib/command/keymap.test.ts` or `web/e2e/palette.spec.ts` -- the five parameters, Back, and `g` then `i` -- AC 3, AC 4.
+- [x] T6 `AGENTS.md` -- the word at line 109 -- keeps the layout true.
+- [x] T7 Search the web app, the server sentences and the rendered pages on the dev deployment for a visible "issue" that is left -- AC 1.
+- [x] T8 Run the Rust tests of the changed sentences, which the draft never ran (`check:test-db`, filtered), and the browser tests -- AC 1, AC 2.
 
 **Deferred work:** Portfolio has no open item that this story owns. Open items in files that it touches keep their owners: DW-109 (findings read speed, Daniel), DW-206 (5.8), DW-102 (slow first page load in e2e), DW-177 and DW-173 (`AGENTS.md` layout). None is changed here.
 
@@ -85,13 +86,13 @@ Gaps that are still open:
 
 | AC | Planned test (`path::name`) | Level | Result |
 |---|---|---|---|
-| 1 | `catalogue.test.ts` "no catalogue string holds a retired label …"; the surface tests (`surfaces.test.ts`, `home.test.ts`, `software-detail.test.ts`); `posture/caveats/tests.rs`, `ranking/mod.rs` tests, `tests/issue_detail.rs`; T7 on the dev deployment, both themes | web unit; Rust unit; served binary + test DB; manual | |
-| 2 | `needs-attention.test.ts`, `issues-list.test.ts`, `reviewed-issues.test.ts`, `software.test.ts`, `web/e2e/review.spec.ts`: same data and numbers as before, only words differ in the diff | web unit; e2e (stub) | |
-| 3 | `web/e2e/issues.spec.ts` "the old address /issues …" | e2e (stub) | |
-| 4 | `web/e2e/palette.spec.ts` "g then f …", `g` then `i`; `nav.test.ts` (keyboard map letters) | e2e; web unit | |
-| 5 | `catalogue.test.ts` (glossary term); manual: `EXPERIENCE.md` Glossary, `prd.md` Glossary | web unit; doc | |
-| 6 | `catalogue.test.ts` "the copy test fails …", the file list | web unit | |
-| 7 | `jj diff --from 582d644eedd2 --to @` of `api`, `control-plane/migrations` and the generated folders is empty; `check:api` | manual; gate | |
+| 1 | `catalogue.test.ts` "no catalogue string holds a retired label …", "the copy test reads every catalogue file" (the verb); `surfaces.test.ts`, `home.test.ts`, `software-detail.test.ts`, `filters.test.ts` (empty sentences); caveats: `posture/caveats/tests.rs`, `feed_sources.rs`, `feed_updates.rs`, `enrichment_failures.rs`; order: `ranking/mod.rs` tests, `issue_detail.rs`; refusals: `issues.rs`, `issue_detail.rs`, `decision_refusals.rs`; T7 on the dev deployment, both themes, as admin (the auditor: `surfaces.test.ts`, `issues-list.test.ts`) | web unit; Rust unit; served binary + test DB; manual | passed |
+| 2 | `needs-attention.test.ts`, `issues-list.test.ts`, `reviewed-issues.test.ts`, `software.test.ts`, `web/e2e/issues.spec.ts`, `web/e2e/review.spec.ts`: in the diff the data and the numbers stay, only words and addresses change | web unit; e2e (stub) | passed |
+| 3 | `web/e2e/issues.spec.ts` "the old address /issues …" (five parameters, Back, no query); `layout.test.ts` "the old address /issues…" (encoded characters); Software `tab=issues`: `issues.spec.ts` "a Software finding row …" | e2e (stub); web unit | passed |
+| 4 | `web/e2e/palette.spec.ts` "g then f …", "g then i …"; `keymap.test.ts` "g then i …" and the keyboard map; `nav.test.ts` (nav letters); `settings.test.ts` (`g f` in the map) | e2e; web unit | passed |
+| 5 | `catalogue.test.ts` "the glossary says what a finding is …"; manual: `EXPERIENCE.md` Glossary, `prd.md` Glossary | web unit; doc | passed; no page shows the app glossary yet (Help, EXPERIENCE Open item 24) |
+| 6 | `catalogue.test.ts` "the copy test fails …", "the copy test reads every catalogue file" | web unit | passed |
+| 7 | `jj diff --from 582d644eedd2 --to @` of `api`, `proto`, `control-plane/migrations` and the generated folders; `check:api` | manual; gate | passed: no difference |
 
 ## Implementation Notes
 
@@ -101,8 +102,39 @@ Gaps that are still open:
 - 2026-12-24 -- Unattended: the draft `mxwymtvv` stays as the start (proposal, decision 1). `baseline_commit` is the parent of the implementation change, as jj-vcs.md asks; the review reads the product files from `582d644eedd2`, so it also covers the draft.
 - 2026-12-24 -- Unattended: "No findings found in it." becomes "No findings in it.", because the word change made it repeat itself.
 - 2026-12-24 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"), Portfolio request 5, answered by the loop. The spec is about 2,300 tokens, inside the target.
+- 2026-12-24 -- Unattended: `Palette.svelte` still named the action `go.issues`, so "Go to Findings" was missing from the common actions of an empty ⌘K search. It is now `go.findings` (AC 1, AC 2); `palette.spec.ts` "no match …" holds it.
+- 2026-12-24 -- Unattended: the copy test allows a third exact phrase, "OCI artifacts". It now reads `policy.ts`, where the technical term met the retired label "Artifacts"; the copy of that panel stays.
+- 2026-12-24 -- Unattended: AC 5 is met in the catalogue, `EXPERIENCE.md` and the PRD. No page shows the in-app glossary, because the Help screen is deferred (EXPERIENCE Open item 24).
+- 2026-12-24 -- Build review pass 1 (Review Triage Log): 17 rows. Patched: 10 rows. Rejected with evidence: the `COMMON` list, the file sizes, the open results, the glossary screen, the old history entry. Deferred: the word in the contract descriptions and the chart README (Portfolio item 127, Story 5.8). The implementation subagent could not be continued, so the Build session applied the patches.
+- 2026-12-24 -- Dev deployment (`localhost:8080`, real data; the served `index.html` equals `web/build`): a scan of the text, titles and accessible names of 19 addresses, ⌘K and the keyboard map, in Light and Dark, as admin, found no "issue". `/issues?review=all&type=vulnerabilities&q=lib&group=high&issue=zz%20y` gave `/findings` with the same query, and Back gave Home. The 404 and the 400 of `/api/v1/findings` say "finding".
+- 2026-12-24 -- Database tests (`check:test-db`, filtered): 33 of 33 passed on the changed sentences, then 8 of 8 on the refusal patches. Not the full step (DW-169).
+- 2026-12-24 -- `MISE_SHELLCHECK_VERSION=0.12.0 mise run check` after the review patches: all steps passed (DW-136).
+- 2026-12-24 -- `mise run e2e` from the workstation: **red**, 38 passed, 4 failed, 40 did not run. Each failure is the 30 s limit of the sign-in hook, which reads the password with `kubectl` (one call took 8 s; DW-102). Run again by file: `issues` and `palette` 32 of 32, `a11y` 10 of 10, and `policy` 2 of 2 only with `--timeout 120000` (it failed two more times at 30 s; this story does not change that spec). So each spec passed on the final patch, but no single full run is green.
+- 2026-12-24 -- Build ends: spec `done`, Portfolio `review`. The session stops its `mise run dev`, so the close stage must start it. No push.
 
 ## Review Triage Log
+
+Pass 1, 2026-12-24: four layers on `anthropic/claude-fable-5-2`, over the product files from `582d644eedd2`.
+
+| Finding | Claim | Verdict | Evidence and route |
+|---|---|---|---|
+| Blind 1, Edge 1, Auditor 5 | `issues.ts` `none`: "No findings found." repeats itself | low | real at `/findings?review=all` with an empty list; the word change caused it. Patched: "No findings.", with a test for both forms |
+| Blind 2 | The copy test lets "This issue’s places" pass | medium | real: the lookahead rejected an apostrophe after the word. Patched: the apostrophe left the lookahead, with a new case |
+| Blind 3, Auditor 9 | `charts/armoury/README.md` and `values.yaml` say "issue" | low | real; operator documents are not pages, sentences of the screen or the catalogue. Deferred: Portfolio item for Story 5.8 |
+| Blind 4, Gap 1, Auditor 2 | No test reads the words of the server refusals | medium | real: the tests read only the code, and the 400 sentence reaches the Findings list. Patched: `issues.rs`, `issue_detail.rs`, `decision_refusals.rs` |
+| Blind 5, Auditor 7 | Only a browser test covers the redirect, with no encoded character | low | real for "any query". Patched: a case in `layout.test.ts`. The palette part: see Blind 6 |
+| Blind 6 | `COMMON` in `Palette.svelte` repeats the action IDs | low | rejected: this form is older than the story, and `palette.spec.ts` expects "Go to Findings" in that list |
+| Blind 7 | The redirect comment names the superseded proposal | low | real. Patched |
+| Blind 8 | Two test files are near the 500-line limit | low | rejected: both are below it (497 and 490 lines) and `check/lob` passes; a split now has no reader. The next story that adds a case splits the file |
+| Blind 9, Auditor 8 | T7, T8 and the results were open | false | the review ran before those steps; they are recorded below |
+| Blind 10 | The contract descriptions say "issue" | low | real; AC 7 keeps the contract. Deferred: the same Portfolio item |
+| Blind 11, Auditor 3 | No page shows the in-app glossary | low | true before this story too: the Help screen is deferred (UX-DR44, EXPERIENCE Open item 24), which already records it. No new item |
+| Edge 2 | Back into an `/issues` history entry from before the upgrade keeps the old address in the bar | low | rejected: only in a tab that stayed open over the upgrade; the page is right, and the next move writes the address. The fix adds a guard |
+| Edge 3, Auditor 4 | "OCI artifacts" is a third allowed phrase | low | real as a missing record: the Change Log had it, EXPERIENCE did not. Patched: one sentence at "Retired labels" |
+| Gap 2 | No test sees the focus after a move that waited for a save (`save-gate.ts`) | medium | pre-verified; the route ID changed here. Patched: `review.spec.ts` checks that the clicked row keeps the focus |
+| Gap 3 | `posture.ts:120` quotes the old sentence | low | real. Patched |
+| Auditor 1 | No test holds the verb in `clusters.readOnly` | medium | real: the draft lost it and nothing failed. Patched: `catalogue.test.ts` names the sentence |
+| Auditor 6 | The AC 4 row names the wrong test for the keyboard map | low | real, in the spec only. Corrected when the results were filled in |
 
 ## Verification
 
@@ -113,3 +145,5 @@ Gaps that are still open:
 
 **Manual checks:**
 - On `localhost:8080`: Home, Findings, Software (each tab), Settings panels, ⌘K and the keyboard map, in Light and Dark, show no "Issue" for this thing.
+
+**Who runs what:** the implementer does T1 to T6 and the source search of T7, with `mise run check:web` as the proof. The Build session owns `mise run dev`, the browser part of T7, T8 and `mise run check`: do not start or stop the deployment. Use jj read-only, never git. Never print a kubeconfig, a token or a password (DW-212).

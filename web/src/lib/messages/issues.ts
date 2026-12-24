@@ -132,7 +132,7 @@ export const issueList = {
 	noneWaiting: (what: string): string => `No ${what} are waiting for review.`,
 	noneNeedAttention: (what: string): string => `No ${what} need attention.`,
 	noneWithStatus: (what: string, status: string): string => `No ${what} have the status ${status}.`,
-	none: (what: string): string => `No ${what} found.`,
+	none: (what: string): string => `No ${what}.`,
 	noMatch: (text: string): string => `No findings match “${text}” with these filters.`,
 	licencesNotChecked: 'Armoury does not check licences yet.',
 	review: 'Review',

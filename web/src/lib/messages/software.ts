@@ -144,7 +144,7 @@ export const software = {
 	latestTrail: 'Latest in the audit trail',
 	neverEdited: 'Entries are never edited or removed',
 	noEntries: 'No entries yet.',
-	noIssuesListed: 'No findings found in it.',
+	noIssuesListed: 'No findings in it.',
 	noPackagesListed: 'No packages in its SBOM.',
 	trailLine: (actor: string, at: string): string => `${actor} · ${at}`,
 	cantReach: (host: string): string => `We can’t reach ${host}`,
