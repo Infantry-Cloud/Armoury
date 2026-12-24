@@ -1,0 +1,265 @@
+// Story 5.2 (UX-DR9, UX-DR11, UX-DR26, UX-DR38, UX-DR45): the Issues surface as rendered: the summary, the filters and their counts, the groups and rows, the pager, the gap rows, the empty states and the Review tab.
+import { QueryClient } from '@tanstack/svelte-query';
+import { render } from 'svelte/server';
+import { describe, expect, test } from 'vitest';
+import { controls, text } from '$lib/design/rendered';
+import { ApiError } from '$lib/envelope';
+import { issuesKey, parseFilters } from '$lib/issues/filters';
+import { needsAttentionKey, type FindingGroup, type FindingList } from '$lib/issues/issues';
+import { postureKey, type Posture } from '$lib/posture/posture';
+import { limeFills } from '$lib/theme/lime';
+import { admin, answer, asPage, counts, NO_ISSUES, page, section, summary } from '../home-fixtures';
+import Harness from '../query-harness.svelte';
+import Issues from './+page.svelte';
+
+const checked = answer(
+	{ in_scope: 8, sbomd: 6, scanned: 6, waiting: 2 },
+	{
+		gaps: [
+			{
+				kind: 'waiting',
+				count: 2,
+				source: { connection_id: 'c1', url: 'https://ghcr.io', count: 2 }
+			}
+		]
+	}
+);
+
+function issue(id: string, more: Partial<FindingGroup> = {}): FindingGroup {
+	return {
+		id,
+		vulnerability_id: `CVE-2026-${id}`,
+		package: { name: `pkg-${id}`, version: '1.0.0', type: 'npm' },
+		group: 'high',
+		kev: false,
+		places: 1,
+		first_place: { name: 'payments-api', version: '3.4.1' },
+		triage_status: 'untriaged',
+		needs_attention: false,
+		fix: { state: 'fixed', versions: ['1.0.1'] },
+		sources: ['grype_db'],
+		...more
+	};
+}
+
+const FLEET = counts({
+	groups: { licence: 0, critical: 1, high: 40, medium: 0, low: 169, negligible: 0, unrated: 0 },
+	statuses: { untriaged: 210, not_affected: 0, mitigated: 0, accepted: 0, fix_planned: 0 },
+	open: 210,
+	needs_attention: 3
+});
+const ROWS = [
+	issue('a', { group: 'critical', kev: true, places: 14, sources: ['osv'] }),
+	issue('h0', { sources: ['grype_db', 'osv'] }),
+	...Array.from({ length: 23 }, (_, at) => issue(`h${at + 1}`))
+];
+const LIST: FindingList = { items: ROWS, page: { ...page(210, FLEET), next_cursor: 'c2' } };
+const NONE: FindingList = { items: [], page: { ...NO_ISSUES.page, counts: FLEET } };
+
+/** Issues at `?query`, with `list` as the answer of its filters; `more` adds to the cache. */
+function view(
+	query = '',
+	list: FindingList | undefined = LIST,
+	posture: Posture = checked,
+	more: (client: QueryClient) => void = () => {}
+): string {
+	const params = new URLSearchParams(query);
+	const filters = parseFilters(params);
+	const client = new QueryClient();
+	client.setQueryData(postureKey, posture);
+	client.setQueryData(needsAttentionKey, { ...LIST, items: [] });
+	if (list) client.setQueryData(issuesKey(filters), list);
+	more(client);
+	const data = { user: admin, filters, issue: params.get('issue') };
+	return render(Harness, { props: { client, page: asPage(Issues), data } }).body;
+}
+const rows = (html: string) =>
+	[...html.matchAll(/<a [^>]*data-issue-row[^>]*>[\s\S]*?<\/a>/g)].map((match) => match[0]);
+const part = (html: string, marker: string, end: string) => {
+	const found = section(html, marker);
+	return found.slice(0, found.indexOf(end));
+};
+const group = (html: string, name: string) =>
+	part(html, `data-issue-group="${name}"`, '</section>');
+
+describe('the list', () => {
+	test('the summary, the scope and the order in words, then the pager and the gap rows', () => {
+		const body = view();
+		expect(summary(body)).toEqual(['3 need attention today. 210 not reviewed yet.']);
+		expect(text(part(body, 'data-scope', '</p>'))).toBe('210 issues · Not reviewed yet');
+		expect(text(body)).toContain('Actively exploited sorts first in each group');
+		expect(text(part(body, 'data-pager', '</p>'))).toBe('1–25 of 210 · page 1 of 9');
+		expect(text(section(body, 'data-gap-row'))).toContain('Their issues are unknown, not absent.');
+		expect(body.indexOf('data-pager')).toBeLessThan(body.indexOf('data-gap-row'));
+		expect(body).toMatch(/<section[^>]*class="[^"]*\bw-list-width-issues\b/);
+		expect(limeFills(body)).toBe(0);
+	});
+
+	test('the groups are in order with their counts; at 0, Medium stays and Licences, Negligible and Not rated yet are hidden, as on Home', () => {
+		const body = view();
+		const names = [...body.matchAll(/data-issue-group="(\w+)"/g)].map((match) => match[1]);
+		expect(names).toEqual(['critical', 'high', 'medium', 'low']);
+		expect(text(group(body, 'medium'))).toBe('Medium 0');
+		expect(text(part(group(body, 'high'), 'data-issue-group', '</h2>'))).toBe('High 40');
+		expect(rows(group(body, 'critical'))).toHaveLength(1);
+		expect(rows(group(body, 'high'))).toHaveLength(24);
+	});
+
+	test('a row: name and version, severity, Actively exploited, where, the key ID, the source when only OSV found it, and the chip', () => {
+		const [exploited, plain] = rows(view());
+		expect(text(exploited)).toBe(
+			'pkg-a 1.0.0 Critical · Actively exploited · 14 places CVE-2026-a Found by Open source advisory · OSV Not reviewed yet'
+		);
+		expect(text(plain)).toBe('pkg-h0 1.0.0 High · payments-api 3.4.1 CVE-2026-h0 Not reviewed yet');
+		expect(exploited).toContain('aria-current="true"');
+		expect(part(exploited, 'data-status-chip', '</span>')).toContain('bg-sel-chip text-sage-hi');
+		expect(plain).not.toContain('aria-current');
+		expect(part(plain, 'data-status-chip', '</span>')).toContain('bg-chip text-text-2');
+	});
+
+	test('a long group ends in "16 more High", one with no row here is "Show all 169 Low"; both open it alone', () => {
+		const body = view('review=all&q=pkg');
+		const more = [...body.matchAll(/<a href="([^"]*)"[^>]*data-more[^>]*>([\s\S]*?)<\/a>/g)];
+		expect(more.map(([, href, inner]) => [href, text(inner)])).toEqual([
+			['/issues?review=all&amp;q=pkg&amp;group=high', '16 more High'],
+			['/issues?review=all&amp;q=pkg&amp;group=low', 'Show all 169 Low']
+		]);
+		const alone = view('group=high', { ...LIST, items: ROWS.slice(1) });
+		expect(alone.match(/data-issue-group/g)).toHaveLength(1);
+		expect(alone).not.toContain('data-more');
+		expect(controls(alone)).toContain('a:Show all groups');
+		expect(text(part(alone, 'data-scope', '</p>'))).toBe('210 issues · Not reviewed yet · High');
+	});
+
+	test('each row keeps the filters in its link', () => {
+		expect(rows(view('review=all&type=vulnerabilities'))[0]).toMatch(
+			/href="\/issues\?review=all&amp;type=vulnerabilities&amp;issue=a"/
+		);
+	});
+});
+
+describe('the filters', () => {
+	test('the types and the statuses have their counts; Licences 0 and Needs attention stay', () => {
+		const filters = part(view(), 'data-issue-filters', '</form>');
+		expect(controls(filters).slice(0, 3)).toEqual([
+			'button:All 210',
+			'button:Vulnerabilities 210',
+			'button:Licences 0'
+		]);
+		expect(filters.match(/aria-pressed="true"/g)).toHaveLength(1);
+		const options = [...filters.matchAll(/<option[^>]*>([\s\S]*?)<\/option>/g)];
+		expect(options.map((option) => text(option[1]))).toEqual([
+			'Needs attention 3',
+			'Not reviewed yet 210',
+			'Not impacted 0',
+			'Fix planned 0',
+			'Mitigated 0',
+			'Risk accepted 0',
+			'All statuses 210'
+		]);
+		expect(filters).toMatch(/<option value="not-reviewed" selected/);
+		expect(filters).toContain('placeholder="Find a package or vulnerability"');
+	});
+
+	test('the summary and the Needs attention option read the entry of Home and the badge, not the list', () => {
+		const other = { ...LIST, page: { ...LIST.page, counts: { ...FLEET, needs_attention: 99 } } };
+		const body = view('', other);
+		expect(summary(body)).toEqual(['3 need attention today. 210 not reviewed yet.']);
+		expect(text(body)).toContain('Needs attention 3');
+		expect(text(body)).not.toContain('99');
+	});
+
+	test('while a filter change loads, skeleton rows show and no old scope line', () => {
+		const body = view('review=mitigated', null as unknown as undefined);
+		expect(body).toContain('data-slot="skeleton"');
+		expect(rows(body)).toEqual([]);
+		expect(text(part(body, 'data-scope', '</p>'))).toBe('');
+	});
+
+	test('an unknown value in the URL is the default filter', () => {
+		expect(text(part(view('review=foo&group=bar'), 'data-scope', '</p>'))).toBe(
+			'210 issues · Not reviewed yet'
+		);
+	});
+});
+
+describe('an empty list', () => {
+	const COVERED =
+		'That covers the 6 pieces of software we’ve checked; 2 are still waiting their turn.';
+	test.each([
+		['', `No issues are waiting for review. ${COVERED} Show all statuses`, '/issues?review=all'],
+		[
+			'review=needs-attention',
+			`No issues need attention. ${COVERED} Show all statuses`,
+			'/issues?review=all'
+		],
+		[
+			'review=mitigated&q=left-pad',
+			`No issues match “left-pad” with these filters. ${COVERED} Clear search`,
+			'/issues?review=mitigated'
+		],
+		['type=licences', 'Armoury does not check licences yet. Show all types', '/issues']
+	])('?%s says what was checked and gives a way out', (query, words, href) => {
+		const empty = part(view(query, NONE), 'data-empty', '</div>');
+		expect(text(empty)).toBe(words);
+		expect(empty).toContain(`href="${href}"`);
+		expect(empty).toContain('bg-chip');
+	});
+
+	test('before anything is checked: the Home line and the gap rows, no filter, no list and no zero', () => {
+		const waiting = answer({ in_scope: 4, waiting: 4 }, { gaps: checked.gaps });
+		const body = view('', NONE, waiting);
+		expect(summary(body)).toEqual(['0 of 4 pieces of software checked.']);
+		expect(body).toContain('data-gap-row');
+		expect(body).not.toMatch(/data-issue-filters|data-empty|data-issue-list|data-pager/);
+	});
+});
+
+describe('the detail', () => {
+	test('one tab, Review, with the position and its keys at the end of the bar', () => {
+		const overview = section(view('issue=h3'), 'data-issue-overview');
+		const tabs = [...overview.matchAll(/role="tab"[^>]*>([\s\S]*?)<\/button>/g)];
+		expect(tabs.map((tab) => text(tab[1]))).toEqual(['Review']);
+		expect(text(part(overview, 'data-position', '</p>'))).toBe('5 of 210 J K');
+		expect(text(overview)).toContain('pkg-h3 1.0.0');
+		expect(overview).toContain('data-technical-details');
+	});
+
+	test('an issue that is not on the page shows by its ID: no row is current and there is no position', () => {
+		const other = issue('zz', { kev: true });
+		const body = view('issue=zz', LIST, checked, (client) =>
+			client.setQueryData(['findings', 'detail', 'zz'], { issue: other, order: undefined })
+		);
+		const overview = section(body, 'data-issue-overview');
+		expect(text(overview)).toContain('pkg-zz 1.0.0');
+		expect(overview).toContain('data-kev-tag');
+		expect(body).not.toMatch(/aria-current|data-position/);
+	});
+
+	/** The read of issue `zz` failed with `status`. */
+	const failed = (status: number, message: string) => (client: QueryClient) => {
+		const queryKey = ['findings', 'detail', 'zz'];
+		client.setQueryDefaults(queryKey, { retryOnMount: false });
+		const error = new ApiError(status, message, 'GET /api/v1/findings');
+		client
+			.getQueryCache()
+			.build(client, { queryKey })
+			.setState({ status: 'error', error, fetchStatus: 'idle' });
+	};
+
+	test('an issue that could not be read says so, and no other issue takes its place', () => {
+		const body = view('issue=zz', LIST, checked, failed(500, 'The server failed.'));
+		expect(text(section(body, 'role="alert"'))).toContain('The server failed.');
+		expect(body).not.toMatch(/aria-current|data-issue-overview/);
+	});
+
+	test('an issue that is gone (404) gives the first row, and nothing beside an empty list', () => {
+		const missing = failed(404, 'No issue in scope has this ID.');
+		const empty = view('issue=zz', NONE, checked, missing);
+		expect(empty).toContain('data-empty');
+		expect(empty).not.toContain('role="alert"');
+		const body = view('issue=zz', LIST, checked, missing);
+		expect(text(section(body, 'data-issue-overview'))).toContain('pkg-a 1.0.0');
+		expect(rows(body)[0]).toContain('aria-current="true"');
+	});
+});

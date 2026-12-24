@@ -15,7 +15,7 @@ import {
 	type Connection,
 	type FindingList
 } from '$lib/software/software';
-import { answer, asPage, counts } from '../home-fixtures';
+import { answer, asPage, counts, page } from '../home-fixtures';
 import Harness from '../query-harness.svelte';
 import Software from './+page.svelte';
 
@@ -104,7 +104,7 @@ export const ISSUES: FindingList = {
 			sources: ['grype_db']
 		}
 	],
-	page: { total: 1, counts: counts({ open: 1 }) }
+	page: page(1, counts({ open: 1 }))
 };
 
 export const TRAIL: AuditEntryList = {

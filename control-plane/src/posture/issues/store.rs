@@ -1,11 +1,17 @@
 //! The finding-group reads (ARCH38), each in one read-only snapshot: a page with the fleet-wide counts,
 //! or one issue with its position in the order.
 
-use sqlx::{AssertSqlSafe, PgConnection, PgPool, Postgres, Transaction};
+use armoury_httpapi::models::{FindingKind, SeverityGroup, TriageStatus};
+use sqlx::{
+    AssertSqlSafe, PgConnection, PgPool, Postgres, Transaction, postgres::PgArguments,
+    query::QueryAs,
+};
 use uuid::Uuid;
 
 use super::{
     super::Error,
+    counts::{self, Counts},
+    rank_of,
     row::{Row, id, select},
 };
 use crate::ranking::order::{SEVERITY_RANK, after, at_or_before, order_by, ranked};
@@ -16,13 +22,15 @@ use crate::ranking::order::{SEVERITY_RANK, after, at_or_before, order_by, ranked
 /// NOTE: findings share few alias lists, so each distinct one is joined once; a probe per finding
 /// cost about 1 s at 39k findings (JIT).
 /// NOTE: no decision before Story 5.3, so `status` is fixed.
-/// `artifact` is the artifact filter: a placeholder or `NULL`; `on_artifact` is NULL without one.
-fn listed(artifact: &str) -> String {
+/// `artifact` and `search` are filters, each a placeholder or `NULL`: `on_artifact` is NULL without the
+/// first, `matches` true without the second. `strpos`, never a pattern, so `%` and `_` are characters.
+fn listed(artifact: &str, search: &str) -> String {
     let ranked = ranked("grouped");
     format!(
         "WITH snapshot_ids AS (SELECT max(id) FILTER (WHERE source = 'kev') AS kev, \
      max(id) FILTER (WHERE source = 'epss') AS epss FROM enrichment.snapshots), \
-     alias_lists AS (SELECT d.aliases, bool_or(k.cve_id IS NOT NULL) AS kev, max(e.value) AS epss \
+     alias_lists AS (SELECT d.aliases, bool_or(k.cve_id IS NOT NULL) AS kev, max(e.value) AS epss, \
+     bool_or(strpos(lower(alias), lower({search}::text)) > 0) AS matches \
      FROM (SELECT DISTINCT aliases FROM scan.findings) d CROSS JOIN LATERAL unnest(d.aliases) AS alias \
      LEFT JOIN enrichment.kev k ON k.snapshot_id = (SELECT kev FROM snapshot_ids) \
      AND k.cve_id = alias \
@@ -31,7 +39,7 @@ fn listed(artifact: &str) -> String {
      places AS (SELECT f.artifact_id, f.vulnerability_id, f.package_type, \
      f.package_name, f.package_version, min({SEVERITY_RANK}) AS severity_rank, \
      coalesce(bool_or(l.kev), false) AS kev, max(l.epss) AS epss, \
-     'vulnerability'::text AS kind, 'untriaged'::text AS status \
+     bool_or(l.matches) AS alias_matches, 'vulnerability'::text AS kind, 'untriaged'::text AS status \
      FROM scan.findings f JOIN inventory.artifacts a ON a.id = f.artifact_id \
      LEFT JOIN alias_lists l ON l.aliases = f.aliases \
      WHERE a.removed_at IS NULL AND a.connection_id IS NOT NULL \
@@ -42,7 +50,11 @@ fn listed(artifact: &str) -> String {
      bool_or(status = 'untriaged') AS untriaged, bool_or(status = 'not_affected') AS not_affected, \
      bool_or(status = 'mitigated') AS mitigated, bool_or(status = 'accepted') AS accepted, \
      bool_or(status = 'fix_planned') AS fix_planned, \
-     bool_or(artifact_id = {artifact}::uuid) AS on_artifact \
+     bool_or(artifact_id = {artifact}::uuid) AS on_artifact, \
+     ({search}::text IS NULL OR coalesce(bool_or(alias_matches), false) \
+     OR strpos(lower(package_name || ' ' || package_version), lower({search}::text)) > 0 \
+     OR strpos(lower(package_name || '@' || package_version), lower({search}::text)) > 0) \
+     AS matches \
      FROM places GROUP BY vulnerability_id, package_type, package_name, package_version), \
      ranked AS ({ranked}), \
      listed AS (SELECT *, 'untriaged'::text AS triage_status, \
@@ -80,51 +92,50 @@ impl Row {
     }
 }
 
-/// The fleet-wide counts, and the total of the list as filtered.
-#[derive(Debug, Default, sqlx::FromRow)]
-pub struct Counts {
-    pub licence: i64,
-    pub critical: i64,
-    pub high: i64,
-    pub medium: i64,
-    pub low: i64,
-    pub negligible: i64,
-    pub unrated: i64,
-    pub exploited: i64,
-    pub untriaged: i64,
-    pub not_affected: i64,
-    pub mitigated: i64,
-    pub accepted: i64,
-    pub fix_planned: i64,
-    pub open: i64,
-    pub reviewed: i64,
-    pub needs_attention: i64,
-    pub total: i64,
+/// The filters of the list; every one given must hold.
+#[derive(Clone, Debug, Default)]
+pub struct Filters {
+    pub needs_attention: bool,
+    pub artifact: Option<Uuid>,
+    pub kind: Option<FindingKind>,
+    pub status: Option<TriageStatus>,
+    pub group: Option<SeverityGroup>,
+    /// A literal part of the name and version or of an alias; never blank, never with NUL.
+    pub search: Option<String>,
 }
 
-const COUNTS: &str = "SELECT count(*) FILTER (WHERE rank = 0) AS licence, \
-     count(*) FILTER (WHERE rank = 1) AS critical, count(*) FILTER (WHERE rank = 2) AS high, \
-     count(*) FILTER (WHERE rank = 3) AS medium, count(*) FILTER (WHERE rank = 4) AS low, \
-     count(*) FILTER (WHERE rank = 5) AS negligible, count(*) FILTER (WHERE rank = 6) AS unrated, \
-     count(*) FILTER (WHERE kev AND rank = 1) AS exploited, \
-     count(*) FILTER (WHERE untriaged) AS untriaged, \
-     count(*) FILTER (WHERE not_affected) AS not_affected, \
-     count(*) FILTER (WHERE mitigated) AS mitigated, count(*) FILTER (WHERE accepted) AS accepted, \
-     count(*) FILTER (WHERE fix_planned) AS fix_planned, \
-     count(*) AS open, count(*) FILTER (WHERE NOT untriaged) AS reviewed, \
-     count(*) FILTER (WHERE needs_attention) AS needs_attention, \
-     count(*) FILTER (WHERE (NOT $1 OR needs_attention) AND ($2::uuid IS NULL OR on_artifact)) \
-     AS total FROM listed";
+/// The filters as SQL on a row of `listed`, over the placeholders that `bind` fills: `$1` to `$6`.
+pub const SEARCH: &str = "(matches AND ($2::uuid IS NULL OR on_artifact))";
+pub const KIND: &str =
+    "($3::text IS NULL OR (kind = 'vulnerability') = ($3::text = 'vulnerability'))";
+/// An issue has a status when any of its places has it.
+pub const STATUS: &str = "((NOT $1::bool OR needs_attention) AND ($4::text IS NULL \
+     OR CASE $4::text WHEN 'untriaged' THEN untriaged WHEN 'not_affected' THEN not_affected \
+     WHEN 'mitigated' THEN mitigated WHEN 'accepted' THEN accepted \
+     WHEN 'fix_planned' THEN fix_planned END))";
+pub const GROUP: &str = "($5::int4 IS NULL OR rank = $5::int4)";
 
-/// Keyset, never offset: the page after the key in `$2` to `$9`.
+fn bind<'q, T>(
+    query: QueryAs<'q, Postgres, T, PgArguments>,
+    filters: &'q Filters,
+) -> QueryAs<'q, Postgres, T, PgArguments> {
+    query
+        .bind(filters.needs_attention)
+        .bind(filters.artifact)
+        .bind(filters.kind.map(|kind| kind.to_string()))
+        .bind(filters.status.map(|status| status.to_string()))
+        .bind(filters.group.map(rank_of))
+        .bind(filters.search.as_deref())
+}
+
+/// Keyset, never offset: the page after the key in `$7` to `$14`.
 fn page() -> String {
     format!(
-        "page AS (SELECT * FROM listed l WHERE (NOT $1 OR needs_attention) \
-         AND ($11::uuid IS NULL OR on_artifact) AND ($2::int4 IS NULL OR {after}) \
-         ORDER BY {order} LIMIT $10) {select}",
-        after = after("l", 2),
+        "page AS (SELECT * FROM listed l WHERE {SEARCH} AND {KIND} AND {STATUS} AND {GROUP} \
+         AND ($7::int4 IS NULL OR {after}) ORDER BY {order} LIMIT $15) {select}",
+        after = after("l", 7),
         order = order_by("l"),
-        select = select("$11"),
+        select = select("$2"),
     )
 }
 
@@ -143,17 +154,16 @@ pub async fn read(
     pool: &PgPool,
     after: Option<&After>,
     limit: i64,
-    needs_attention: bool,
-    artifact: Option<Uuid>,
+    filters: &Filters,
 ) -> Result<(Vec<Row>, Counts), Error> {
+    let listed = listed("$2", "$6");
+    let count = format!("{listed}{}", counts::select());
+    let list = format!("{listed}, {}", page());
     let mut transaction = snapshot(pool).await?;
-    let counts = sqlx::query_as(AssertSqlSafe(format!("{}{COUNTS}", listed("$2"))))
-        .bind(needs_attention)
-        .bind(artifact)
+    let counts = bind(sqlx::query_as(AssertSqlSafe(count)), filters)
         .fetch_one(&mut *transaction)
         .await?;
-    let rows = sqlx::query_as(AssertSqlSafe(format!("{}, {}", listed("$11"), page())))
-        .bind(needs_attention)
+    let rows = bind(sqlx::query_as(AssertSqlSafe(list)), filters)
         .bind(after.map(|after| after.rank))
         .bind(after.map(|after| after.lead_rank))
         .bind(after.map(|after| after.epss_rank.as_str()))
@@ -163,7 +173,6 @@ pub async fn read(
         .bind(after.map(|after| after.version.as_str()))
         .bind(after.map(|after| after.package_type.as_str()))
         .bind(limit)
-        .bind(artifact)
         .fetch_all(&mut *transaction)
         .await?;
     transaction.commit().await?;
@@ -202,7 +211,7 @@ pub async fn read_one(pool: &PgPool, issue: &str) -> Result<Option<One>, Error> 
          (SELECT count(*) FROM listed l WHERE {before}) AS position, \
          (SELECT count(*) FROM listed l WHERE l.rank = t.rank) AS group_size \
          FROM listed t WHERE {id} = $1) {select}",
-        listed = listed("NULL"),
+        listed = listed("NULL", "NULL"),
         before = at_or_before("l", "t"),
         id = id("t"),
         select = select("NULL"),

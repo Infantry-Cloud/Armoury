@@ -3,6 +3,7 @@ import type { components } from '$lib/api/schema';
 import { number, pieces } from './home';
 
 type Schemas = components['schemas'];
+type FindingKind = Schemas['FindingKind'];
 export type SeverityGroup = Schemas['SeverityGroup'];
 type SentenceSource = Schemas['IssueSentence']['source'];
 type FindingSource = Schemas['FindingSource'];
@@ -102,6 +103,44 @@ export const issues = {
 	kevTag: 'KEV',
 	/** An issue row that OSV found, not Grype (Story 4.13). */
 	foundBy: (source: FindingSource): string => `Found by ${foundByWords(source)}`
+} as const;
+
+/** The Issues list (EXPERIENCE Issues): its filters, scope line, group rows, empty sentences and keys. */
+export const issueList = {
+	type: 'Type',
+	types: { all: 'All', vulnerability: 'Vulnerabilities', licence: 'Licences' },
+	allStatuses: 'All statuses',
+	option: (label: string, count: number | undefined): string =>
+		count === undefined ? label : `${label} ${number(count)}`,
+	find: 'Find a package or vulnerability',
+	order: 'Actively exploited sorts first in each group',
+	count: (count: number): string => plural(count, 'issue', 'issues'),
+	quoted: (text: string): string => `“${text}”`,
+	moreIn: (count: number, group: SeverityGroup): string =>
+		`${number(count)} more ${GROUP_WORDS[group]}`,
+	showAllIn: (count: number, group: SeverityGroup): string =>
+		`Show all ${number(count)} ${GROUP_WORDS[group]}`,
+	showAllGroups: 'Show all groups',
+	showAllStatuses: 'Show all statuses',
+	showAllTypes: 'Show all types',
+	clearSearch: 'Clear search',
+	/** What an empty list looked for: "issues", "vulnerabilities in High". */
+	what: (kind: FindingKind | undefined, group: SeverityGroup | undefined): string => {
+		const noun = kind === 'vulnerability' ? 'vulnerabilities' : 'issues';
+		return group ? `${noun} in ${GROUP_WORDS[group]}` : noun;
+	},
+	noneWaiting: (what: string): string => `No ${what} are waiting for review.`,
+	noneNeedAttention: (what: string): string => `No ${what} need attention.`,
+	noneWithStatus: (what: string, status: string): string => `No ${what} have the status ${status}.`,
+	none: (what: string): string => `No ${what} found.`,
+	noMatch: (text: string): string => `No issues match “${text}” with these filters.`,
+	licencesNotChecked: 'Armoury does not check licences yet.',
+	review: 'Review',
+	/** The place in the list as filtered: "26 of 312". */
+	position: (at: number, total: number): string => `${number(at)} of ${number(total)}`,
+	nextIssue: 'Next issue',
+	previousIssue: 'Previous issue',
+	search: 'Search the issues'
 } as const;
 
 /** The technical-details block (UX-DR9, FR12): terms stay technical; EPSS is a raw value only. */

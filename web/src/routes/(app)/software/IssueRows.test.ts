@@ -1,4 +1,4 @@
-// Story 4.13 (AC 2, FR11): an issue that OSV found, not Grype, says so on its row in quiet text.
+// Stories 4.13 (AC 2, FR11) and 5.2 (AC 8): an issue that OSV found, not Grype, says so on its row in quiet text; each row opens its issue in Issues.
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
 import { text } from '$lib/design/rendered';
@@ -19,4 +19,11 @@ test('an OSV-found issue has its Found by line in text-3; a Grype-only one has n
 	]);
 	expect(body).toMatch(/<p class="[^"]*\btext-text-3\b[^"]*" data-found-by/);
 	expect(lines(render(IssueRows, { props: { rows: [grype] } }).body)).toEqual([]);
+});
+
+test('each row is a link to its issue in Issues, over every status', () => {
+	const { body } = render(IssueRows, { props: { rows: [grype, { ...grype, id: 'i2' }] } });
+	const links = [...body.matchAll(/<a [^>]*href="([^"]*)"/g)].map((match) => match[1]);
+	expect(links).toEqual(['/issues?review=all&amp;issue=i1', '/issues?review=all&amp;issue=i2']);
+	expect(body).not.toContain('aria-current');
 });

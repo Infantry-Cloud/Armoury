@@ -3683,7 +3683,7 @@ where
                                                       })).await.unwrap()?;
                                                   response.body(Body::from(body_content))
                                                 },
-                                                apis::findings::ListFindingsResponse::Status400_TheCursorOrLimitIsNotValid
+                                                apis::findings::ListFindingsResponse::Status400_TheListParametersAreNotValid
                                                     (body)
                                                 => {
                                                 let mut response = Response::builder();

@@ -9,6 +9,7 @@ use axum_extra::extract::CookieJar;
 use headers::Host;
 use http::Method;
 
+use super::store::Filters;
 use crate::{
     auth::Claims,
     httpapi::{Api, error_body},
@@ -29,24 +30,26 @@ impl Findings for Api {
         query: &models::ListFindingsQueryParams,
     ) -> Result<ListFindingsResponse, ()> {
         let limit = query.limit.unwrap_or(DEFAULT_PAGE).clamp(1, 100);
-        let needs_attention = query.needs_attention.unwrap_or(false);
+        let filters = Filters {
+            needs_attention: query.needs_attention.unwrap_or(false),
+            artifact: query.artifact_id,
+            kind: query.kind,
+            status: query.status,
+            group: query.group,
+            search: query.q.clone(),
+        };
         match self
             .issues
-            .page(
-                query.cursor.as_deref(),
-                limit,
-                needs_attention,
-                query.artifact_id,
-            )
+            .page(query.cursor.as_deref(), limit, filters)
             .await
         {
             Ok(Some(list)) => Ok(ListFindingsResponse::Status200_OnePageOfIssues(list)),
-            Ok(None) => Ok(ListFindingsResponse::Status400_TheCursorOrLimitIsNotValid(
-                error_body(
+            Ok(None) => Ok(
+                ListFindingsResponse::Status400_TheListParametersAreNotValid(error_body(
                     "invalid_request",
-                    "The issues list is not valid: the cursor is not one this list gave.",
-                ),
-            )),
+                    "The issues list is not valid: this list did not give the cursor, or the search has a character it cannot read.",
+                )),
+            ),
             Err(error) => {
                 tracing::error!(%error, user_id = claims.user_id, "listing the issues failed");
                 Err(())

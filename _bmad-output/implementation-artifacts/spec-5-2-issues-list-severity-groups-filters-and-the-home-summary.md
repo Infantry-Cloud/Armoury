@@ -2,9 +2,10 @@
 title: 'Story 5.2: Issues list — severity groups, filters and the Home summary'
 type: 'feature'
 created: '2026-12-24'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 risk: 'normal'
+baseline_commit: '672294a92a76b3c21c1de1c6a899da6d919db723'
 review_loop_iteration: 0
 context:
   - '{project-root}/project-context.md'
@@ -70,11 +71,11 @@ context:
 
 **Execution:**
 - [x] T1 `EXPERIENCE.md`, `architecture.md`, `epics.md` -- the decisions N4, N9, Q5 and the "N more" rows -- AC 1 to 3.
-- [ ] T2 `api/openapi.yaml`, `mise run gen:api`, `control-plane/src/posture/issues/{store,counts,mod,api}.rs`, `control-plane/tests/issue_filters.rs` (new, in `tests/database.rs`) -- the filters and the counts beside them -- AC 4, 5.
-- [ ] T3 `web/src/lib/issues/`, `web/src/lib/design/{StatusChip,Segmented,Pager,Surface}.svelte`, `web/src/lib/messages/issues.ts` -- the URL grammar, the shared row, chip and overview -- AC 4, 5.
-- [ ] T4 `web/src/routes/(app)/issues/` with its tests -- the list, the filters, the empty states, the keys, the detail -- AC 4, 5, 7.
-- [ ] T5 `web/src/routes/(app)/{NeedsAttention,OpenIssues,AllClear}.svelte`, `software/IssueRows.svelte` and tests -- the links from Home and Software -- AC 6, 8.
-- [ ] T6 `web/e2e/issues.spec.ts` (new), `a11y.spec.ts`, `palette.spec.ts` -- the surface in a browser with stubs, axe on it -- AC 4 to 8.
+- [x] T2 `api/openapi.yaml`, `mise run gen:api`, `control-plane/src/posture/issues/{store,counts,mod,api}.rs`, `control-plane/tests/issue_filters.rs` (new, in `tests/database.rs`) -- the filters and the counts beside them -- AC 4, 5.
+- [x] T3 `web/src/lib/issues/`, `web/src/lib/design/{StatusChip,Segmented,Pager,Surface}.svelte`, `web/src/lib/messages/issues.ts` -- the URL grammar, the shared row, chip and overview -- AC 4, 5.
+- [x] T4 `web/src/routes/(app)/issues/` with its tests -- the list, the filters, the empty states, the keys, the detail -- AC 4, 5, 7.
+- [x] T5 `web/src/routes/(app)/{NeedsAttention,OpenIssues,AllClear}.svelte`, `software/IssueRows.svelte` and tests -- the links from Home and Software -- AC 6, 8.
+- [x] T6 `web/e2e/issues.spec.ts` (new), `a11y.spec.ts`, `palette.spec.ts` -- the surface in a browser with stubs, axe on it -- AC 4 to 8.
 
 **Deferred work this story owns or touches:**
 - DW-193 (owner: Stories 5.2 and 5.4, medium): the Issues detail shows the pill, the KEV tag and the block, and a Software row opens it. This story does its part; the rest is Story 5.4.
@@ -87,13 +88,18 @@ context:
 | 1 | `EXPERIENCE.md` Issues "Search" and `epics.md` 5.2, 6.3 (read); Change Log `Unattended: plan approved` | manual | recorded (plan) |
 | 2 | `EXPERIENCE.md` Issues "Counts" and `architecture.md` "Issues filters and counts" (read) | manual | recorded (plan) |
 | 3 | `EXPERIENCE.md` Issues "URL" (read) | manual | recorded (plan) |
-| 4 | `routes/(app)/issues/issues-list.test.ts` (summary, groups, rows, more rows, pager, gaps, order words, OSV line); `tests/issue_filters.rs` (group counts) | web unit; served binary + test DB | |
-| 5 | `tests/issue_filters.rs::the_filters_narrow_the_list_and_its_counts`; `lib/issues/filters.test.ts` (URL grammar); `issues-list.test.ts` (filters, scope, each empty state) | served binary + test DB; web unit | |
-| 6 | `needs-attention.test.ts` (links, one number); `e2e/issues.spec.ts` (Home, summary, option and badge agree) | web unit; e2e | |
-| 7 | `e2e/issues.spec.ts` (J, K, click, announcement, page crossing, `/`); `issues-list.test.ts` (tabs, position) | e2e; web unit | |
-| 8 | `software/IssueRows.test.ts` (link); `e2e/issues.spec.ts` (a Software row opens the pill, the KEV tag and the block) | web unit; e2e | |
+| 4 | `routes/(app)/issues/issues-list.test.ts` (summary, groups, rows, more rows, pager, gaps, order words, OSV line); `tests/issue_filters.rs` (group counts) | web unit; served binary + test DB | web unit passed (gate); test DB passed (29 related tests) |
+| 5 | `tests/issue_filters.rs::the_filters_narrow_the_list_and_its_counts`; `lib/issues/filters.test.ts` (URL grammar); `issues-list.test.ts` (filters, scope, each empty state) | served binary + test DB; web unit | web unit passed (gate); test DB passed (29 related tests) |
+| 6 | `needs-attention.test.ts` (links, one number); `e2e/issues.spec.ts` (Home, summary, option and badge agree) | web unit; e2e | passed (gate; full e2e on dev) |
+| 7 | `e2e/issues.spec.ts` (J, K, click, announcement, page crossing, `/`); `issues-list.test.ts` (tabs, position) | e2e; web unit | passed (gate; full e2e on dev) |
+| 8 | `software/IssueRows.test.ts` (link); `e2e/issues.spec.ts` (a Software row opens the pill, the KEV tag and the block) | web unit; e2e | passed (gate; full e2e on dev) |
 
 ## Implementation Notes
+
+- **List times (DW-109):** on the dev deployment (12,952 issues, end to end over a slow link), after: 1.0 to 1.6 s for 12 reads of the default list, with one 4.0 s outlier in an earlier run; 0.6 to 1.1 s for a filtered one. Before: 1.3 to 1.5 s. The read still ranks the fleet two times.
+- **Quick `J` presses:** each navigation reads the session (`routes/+layout.ts`), which waited behind the slow detail reads, so 26 presses moved 7 rows. The page now selects at once and the URL follows, and a superseded list or detail read is aborted (`abortable`). `e2e/issues.spec.ts` has a test with late answers.
+- **Row:** a third line holds the key ID (EXPERIENCE "The row still shows the key ID"); "where" is the place, or "14 places" when there is more than one, as drawn.
+- **Statuses and licences:** `status` is fixed to `untriaged` in SQL until Story 5.3 and no licence finding exists before Epic 7, so no test has a row with another status or kind. The filters and counts for them are only tested at 0.
 
 ## Spec Change Log
 
@@ -104,8 +110,51 @@ context:
 
 - 2026-12-24 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"). The spec is about 3,900 tokens, inside the 4,000-token target; no split.
 - 2026-12-24 -- Linear: INF-59 is In Progress. Creating the task issues failed with the free issue limit; T1-T6 (`task:story:5:5.2:t1`..`t6`) are `pending` in the manifest for Reconcile.
+- 2026-12-24 -- Build: small choices. The Licences type offers Show all statuses, which also leaves the type, and its scope line has no "0 issues". Another type closes the open group. An empty search also names what was checked. The gap rows come after the pager. From 1024 px the detail stays in view beside the list.
+- 2026-12-24 -- Build: `web/e2e/shell.spec.ts` (not in the plan) stubbed a findings answer without the now required `matching`, so Issues failed there; the stub follows the contract.
+- 2026-12-24 -- Build verification: `mise run check` passed with `MISE_SHELLCHECK_VERSION=0.12.0` (DW-136). 29 database tests passed on a test Pod (`issue_*`, `issues*`, `osv_findings`, `software*`), not the whole `check:test-db`. `mise run e2e` was not run as one command: against `localhost:8080` first paints and the sign-in hook passed their limits at times (one `kubectl` call took 10 s), also on Software. The non-destructive specs each passed with the same build served locally and `/api` proxied to the dev deployment. The close stage must run `mise run e2e`.
+- 2026-12-24 -- Unattended: the key ID stays as the third line of an Issues row (the build added it); `EXPERIENCE.md` Rows says so. The OSV line of an Issues row now shows only when no other source found the issue (AC 4).
+- 2026-12-24 -- Build review pass 1 (Review Triage Log): patched E1 to E5, V1 to V4, V6, A1, A2, A4, B1 to B5, B7, and parts of B6 and B11. Deferred: V5/A3/B9 (DW-206). Rejected: A5, B8, B12, with evidence in the log. Unattended: the Licences type now offers "Show all types", and `J`/`K` add no history entry; `EXPERIENCE.md` says so.
+- 2026-12-24 -- Build verification on the final patch: `MISE_SHELLCHECK_VERSION=0.12.0 mise run check`: `check: all steps passed` (493 Rust, 674 web tests). `mise run e2e` against `localhost:8080`: 68 of 68 passed in one run (16.3 min), the 10 tests of `issues.spec.ts` included. The dev Pod served the patch: one SHA-256 over `control-plane/src`, `control-plane/migrations`, `web/build` and the Cargo files equals the workstation's. On its data (12,952 issues), the list, `q=ghsa-jfh8` (33 issues keyed CVE-2021-44228), `q=log4j-core@2.17` (13) and the Licences type show what `EXPERIENCE.md` says; the default list took 1.4 to 1.7 s.
+- 2026-12-24 -- The 29 database tests ran before the review; after them only a description in `api/openapi.yaml` and its generated comments changed on the server side. The full `check:test-db` did not run on the workstation (DW-169); CI runs it at the close.
+- 2026-12-24 -- Before that run, the workstation lost its network for a time: one full e2e run reached a 25 min limit of the session, and two runs of `issues.spec.ts` stopped in the sign-in hook (TLS handshake timeout, 30 s hook). No test limit changed.
+- 2026-12-24 -- Build: `mise run check:test-tasks` (not a part of `mise run check`) was red at the end: `okteto.yaml` names each spec that `ci:e2e` runs, and `issues.spec.ts` was not there. The build added it to `okteto.yaml`, and the step and the whole `mise run check` then passed again. The new line runs for the first time in CI at the close.
+- 2026-12-24 -- Linear (Build end): INF-59 is In Review, with its note. T1-T6 stay `pending` for Reconcile (free issue limit). Build ends: spec `done`, sprint status `review`; the loop runs the close stage next (no push). The session stops its `mise run dev`, so the close stage must start it.
 
 ## Review Triage Log
+
+Review pass 1 (2026-12-24), four layers on `anthropic/claude-fable-5-2` over the diff from `672294a9` to `@`: Blind Hunter (B1-B12; its first two starts failed with a connection error, a new start completed), Edge Case Hunter (E1-E5), Verification Gap (V1-V6), Acceptance Auditor (A1-A5). The step-03 subagent cannot be continued by the subagent tool, so the session made the patches itself.
+
+| ID | Finding | Verdict | Evidence | Route |
+|---|---|---|---|---|
+| E1 | A gone `?issue=` on an empty list shows a 404 error beside the empty sentence | medium | the error branch did not exclude `gone` | patch: `&& !gone`, with a test |
+| E2 | A filter change before the last navigation ends drops the earlier change | medium | `apply` spread the filters of the URL, and each navigation waits for the session read | patch: `ahead` holds the filters and the issue; e2e test with a late session |
+| E3 | A list that shrank leaves a page past its end | low | an empty page 2 with a pager "26–25 of 20" | patch: back to page 1, with an e2e test |
+| E4 | `select()` alone does not have to move the focus | low | the HTML standard does not require it | patch: `focus()` first |
+| E5 | Below 1024px, `/` does nothing while an issue is open | medium | the list column is hidden, and AC 5 gives the key | patch: `/` closes the issue first, with an e2e test |
+| V1 | No test shows that a superseded read stops | medium | pre-verified | patch: unit test of `abortable` and `settled` |
+| V2 | No test shows that another type closes the open group | medium | pre-verified | patch: e2e |
+| V3 | No test shows that typing adds no history | medium | pre-verified | patch: e2e |
+| V4 | A failed read (not 404) of a linked issue has no test | medium | pre-verified | patch: a 500 case |
+| V5 | The status and kind filters are only tested at 0 | medium | pre-verified: SQL fixes the status and the kind until Story 5.3 and Epic 7 | defer: DW-206 |
+| V6 | The comment about asking again is wrong with `staleTime` | low | true | patch |
+| A1 | Issues hides Critical to Low at 0, Home shows them | medium | AC 4 hides only three groups, AC 6 asks for the same groups | patch: one rule, `shownAt`, for both |
+| A2 | No test fails when the summary stops reading the shared entry | medium | every fixture had the same number in both entries | patch: a list entry with another number |
+| A3 | The status filter has no positive test | medium | the same as V5 | defer (V5); the web test now sends every status |
+| A4 | "passed (build)" says more than what ran | medium | true | patch: the table names what ran |
+| A5 | One test asserts the shape of the query key | low | a missing filter in the key shows the wrong rows, so the test has a use; harmless | reject |
+| B1 | The search field and the list can differ after a slow navigation | medium | the same root cause as E2 | patch (E2) |
+| B2 | A type or status change in the 400 ms pause is lost | medium | the same as E2 | patch (E2) |
+| B3 | An aborted read still runs in Postgres | low | true; the comment said more | patch: the comment; recorded in DW-109 |
+| B4 | A held `J` starts one detail read for each repeat | medium | each read ranks the fleet | patch: the detail waits 250 ms, so only the row where the keys stop is read; e2e |
+| B5 | Each key press adds a history entry, and Back over a page breaks the walk | medium | `goto` without `replaceState` | patch: a key replaces the entry; e2e |
+| B6 | A page turn reads the selected issue again | low | with `J`/`K` it is fixed (no read while the page lands); with the pager it is one read, and the detail stays on the screen | patch for the keys; reject the rest |
+| B7 | "Show all statuses" on the Licences type names another action | low | the link left the type | patch: "Show all types", which keeps the status |
+| B8 | A new review status would give an empty list | low | the enum is locked (ARCH15), and DW-206 tests each status with data | reject |
+| B9 | The untested branches are not in the ledger | medium | the same as V5 | defer (V5) |
+| B10 | The AC table says more than what ran | medium | the same as A4 | patch (A4) |
+| B11 | Stale descriptions; one 400 message for two causes | low | three descriptions were stale; the message names both causes | patch: the descriptions; reject the message |
+| B12 | The server does not trim `q` | low | the contract says "a literal part", and a space can be a part of "name version" | reject |
 
 ## Design Notes
 

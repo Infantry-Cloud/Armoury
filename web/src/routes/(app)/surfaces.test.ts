@@ -6,6 +6,8 @@ import { render } from 'svelte/server';
 import { describe, expect, test } from 'vitest';
 import type { User } from '$lib/auth/session';
 import { controls, text } from '$lib/design/rendered';
+import { issuesKey, parseFilters } from '$lib/issues/filters';
+import { needsAttentionKey, type FindingList } from '$lib/issues/issues';
 import { postureKey, type Posture } from '$lib/posture/posture';
 import { limeFills } from '$lib/theme/lime';
 import { preferencesKey } from '$lib/theme/preferences';
@@ -31,7 +33,8 @@ import { PANELS } from './settings/panels';
 import type { AuthConfig } from './settings/access/config';
 import { clock } from '$lib/software/deployment';
 import { artifactsKey, bandConnectionsKey } from '$lib/software/software';
-import { FAILING, seed } from './software/software-fixtures';
+import { answer, counts, page } from './home-fixtures';
+import { FAILING, ISSUES, seed } from './software/software-fixtures';
 
 const config: AuthConfig = {
 	bootstrap_admin: { username: 'admin' },
@@ -102,6 +105,8 @@ const SOFTWARE_TABS = [
 	'a:Audit trail',
 	'button:Copy'
 ];
+// Story 5.2: each issue of the software opens in Issues.
+const SOFTWARE_ISSUE = 'a:log4j-core 2.14.1 Critical · CVE-2021-44228 Not reviewed yet';
 /** Software with its list and first detail loaded; `band` holds the error band's controls below admin. */
 function software(name: string, band?: string[]): Case {
 	const asOf = `As of ${clock(FAILING.last_success_at ?? '')} · registry.acme.internal`;
@@ -115,22 +120,38 @@ function software(name: string, band?: string[]): Case {
 		summary: '4 pieces of software.',
 		data: (user) => ({ user, software: null, tab: 'overview' }),
 		seed: (client) => seed(client, { connections: band ? [FAILING] : [] }),
-		controls: [...(band ?? []), ...rows, ...SOFTWARE_TABS],
+		controls: [...(band ?? []), ...rows, ...SOFTWARE_TABS, SOFTWARE_ISSUE],
 		analystControls: [
 			...(band ? ['button:Try again', ...band] : []),
 			...rows,
 			...SOFTWARE_TABS,
-			'button:Check again'
+			'button:Check again',
+			SOFTWARE_ISSUE
 		],
 		adminControls: [
 			...(band ? ['button:Try again', ...band] : []),
 			...rows,
 			'a:Add software',
 			...SOFTWARE_TABS,
-			'button:Check again'
+			'button:Check again',
+			SOFTWARE_ISSUE
 		]
 	};
 }
+
+const DEFAULT_FILTERS = parseFilters(new URLSearchParams());
+const ONE_ISSUE: FindingList = {
+	items: ISSUES.items,
+	page: page(
+		1,
+		counts({
+			groups: { licence: 0, critical: 1, high: 0, medium: 0, low: 0, negligible: 0, unrated: 0 },
+			statuses: { untriaged: 1, not_affected: 0, mitigated: 0, accepted: 0, fix_planned: 0 },
+			open: 1,
+			needs_attention: 1
+		})
+	)
+};
 
 const CASES: Case[] = [
 	{
@@ -150,7 +171,30 @@ const CASES: Case[] = [
 	},
 	software('Software, loaded'),
 	software('Software, a registry unreachable', ['a:Open connection settings']),
-	empty('Issues', Issues),
+	{
+		// Nothing is checked, so there is no filter, list or zero.
+		...empty('Issues', Issues, 'No sources are connected yet.'),
+		data: (user) => ({ user, filters: DEFAULT_FILTERS, issue: null })
+	},
+	{
+		...empty('Issues', Issues, '1 needs attention today. 1 not reviewed yet.'),
+		name: 'Issues, loaded',
+		data: (user) => ({ user, filters: DEFAULT_FILTERS, issue: null }),
+		seed: (client) => {
+			client.setQueryData(postureKey, answer({ in_scope: 1, sbomd: 1, scanned: 1 }));
+			client.setQueryData(needsAttentionKey, ONE_ISSUE);
+			client.setQueryData(issuesKey(DEFAULT_FILTERS), ONE_ISSUE);
+		},
+		controls: [
+			'button:All 1',
+			'button:Vulnerabilities 1',
+			'button:Licences 0',
+			'select:Needs attention 1 Not reviewed yet 1 Not impacted 0 Fix planned 0 Mitigated 0 Risk accepted 0 All statuses 1',
+			'input:',
+			'a:log4j-core 2.14.1 Critical · 3 places CVE-2021-44228 Not reviewed yet',
+			'button:Review'
+		]
+	},
 	empty('Exposure', Exposure),
 	empty('Reports', Reports),
 	empty('Help', Help, 'Help is coming.'),

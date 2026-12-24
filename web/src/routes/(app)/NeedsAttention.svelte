@@ -2,19 +2,17 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import ExploitedText from '$lib/design/ExploitedText.svelte';
-	import SeverityMarker from '$lib/design/SeverityMarker.svelte';
+	import { issuesQuery } from '$lib/issues/filters';
+	import IssueRow from '$lib/issues/IssueRow.svelte';
 	import type { FindingGroup } from '$lib/issues/issues';
 	import { number } from '$lib/messages/home';
-	import { GROUP_WORDS, issues } from '$lib/messages/issues';
+	import { issues } from '$lib/messages/issues';
 
 	let { rows, total, selectedId }: { rows: FindingGroup[]; total: number; selectedId?: string } =
 		$props();
 
 	const more = $derived(total - rows.length);
 	const href = (id: string) => `${resolve('/')}?issue=${encodeURIComponent(id)}`;
-	const where = (place: FindingGroup['first_place']) =>
-		place.version ? `${place.name} ${place.version}` : place.name;
 </script>
 
 <section aria-labelledby="needs-attention" data-needs-attention>
@@ -22,58 +20,16 @@
 		{issues.needsAttention} <span class="font-normal text-text-3">{number(total)}</span>
 	</h2>
 	{#each rows as row (row.id)}
-		{@const current = row.id === selectedId}
-		<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/') with the issue query -->
-		<a
-			href={href(row.id)}
-			data-sveltekit-noscroll
-			aria-current={current ? 'true' : undefined}
-			class={[
-				'flex items-center gap-4 border-t px-list-gutter py-row-y',
-				current
-					? 'border-forest bg-forest text-on-forest focus-visible:outline-lime'
-					: 'border-rule hover:bg-row-hover'
-			]}
-			data-issue-row
-		>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
-			<div class="flex min-w-0 flex-1 flex-col gap-1">
-				<p class={['truncate text-15 font-semibold', current ? 'text-on-forest' : 'text-text']}>
-					{row.package.name}
-					<span class={['font-normal', current ? 'text-sage' : 'text-text-3']}>
-						{row.package.version}
-					</span>
-				</p>
-				<p
-					class={[
-						'flex flex-wrap items-center gap-x-1.5 text-14',
-						current ? 'text-sage' : 'text-text-2'
-					]}
-				>
-					{#if row.group === 'licence'}
-						<span>{GROUP_WORDS.licence}</span>
-					{:else}
-						<SeverityMarker level={row.group} selected={current} />
-					{/if}
-					{#if row.kev}
-						<span aria-hidden="true" class={current ? 'text-sage' : 'text-text-3'}>·</span>
-						<ExploitedText selected={current} />
-					{/if}
-					<span aria-hidden="true" class={current ? 'text-sage' : 'text-text-3'}>·</span>
-					<span class="truncate">{where(row.first_place)}</span>
-				</p>
-			</div>
-			<span class={['shrink-0 text-14', current ? 'text-sage' : 'text-text-3']}>
-				{issues.places(row.places)}
-			</span>
-		</a>
+		<IssueRow {row} href={href(row.id)} surface="home" current={row.id === selectedId} />
 	{/each}
 	{#if more > 0}
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/issues') with the filter query -->
 		<a
-			href={resolve('/issues')}
+			href="{resolve('/issues')}{issuesQuery({ review: 'needs-attention' })}"
 			class="flex items-center justify-between border-t border-rule px-list-gutter py-row-y-summary text-14 font-medium text-text-2 hover:bg-row-hover"
 			data-more
 		>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{issues.moreNeedAttention(more)}
 			<ChevronRight class="size-4" aria-hidden="true" />
 		</a>

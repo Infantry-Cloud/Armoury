@@ -13,6 +13,7 @@
 		current,
 		navigation = 0,
 		stacked = false,
+		width = 'w-list-width',
 		list,
 		children
 	}: {
@@ -29,6 +30,8 @@
 		navigation?: number;
 		/** Below 1024px with nothing open, the detail shows under the list instead of hiding (DW-110). */
 		stacked?: boolean;
+		/** The width class of the list column (DESIGN.md list-width). */
+		width?: 'w-list-width' | 'w-list-width-issues';
 		list?: Snippet;
 		children?: Snippet;
 	} = $props();
@@ -81,7 +84,8 @@
 	bind:this={listColumn}
 	aria-label={title}
 	class={[
-		'flex w-list-width shrink-0 flex-col border-r border-rule bg-paper max-lg:w-full max-lg:border-r-0',
+		'flex shrink-0 flex-col border-r border-rule bg-paper max-lg:w-full max-lg:border-r-0',
+		width,
 		open && !listShown && 'max-lg:hidden'
 	]}
 >

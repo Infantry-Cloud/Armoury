@@ -1,46 +1,63 @@
-<!-- The selected issue on Home (FR12, UX-DR9): a tab bar with Overview only, the title, the record's first sentence with its source, severity, the Actively exploited pill with its KEV tag, the facts and the technical details, which also ask why the issue has its place in the order (Story 5.1). -->
+<!-- The selected issue on Home and Issues (FR12, UX-DR9): a tab bar with one tab and what its end holds, the title, the record's first sentence with its source, severity, the Actively exploited pill with its KEV tag, the facts and the technical details, which also ask why the issue has its place in the order (Story 5.1). -->
 <script lang="ts">
 	import Activity from '@lucide/svelte/icons/activity';
-	import Circle from '@lucide/svelte/icons/circle';
 	import Scale from '@lucide/svelte/icons/scale';
 	import { createQuery } from '@tanstack/svelte-query';
+	import type { Snippet } from 'svelte';
 	import SeverityMarker from '$lib/design/SeverityMarker.svelte';
+	import StatusChip from '$lib/design/StatusChip.svelte';
 	import TechnicalDetails from '$lib/design/TechnicalDetails.svelte';
-	import { findingKey, fixWords, loadFinding, type FindingGroup } from '$lib/issues/issues';
-	import { REVIEW_STATUSES } from '$lib/messages/catalogue';
 	import { pieces } from '$lib/messages/home';
 	import { GROUP_WORDS, issues, SOURCE_TERMS, SOURCE_WORDS } from '$lib/messages/issues';
 	import type { EnrichmentLoaded } from '$lib/posture/posture';
+	import { findingKey, fixWords, loadFinding, settled, type FindingGroup } from './issues';
 
-	let { issue, loaded }: { issue: FindingGroup; loaded: EnrichmentLoaded } = $props();
+	let {
+		issue,
+		loaded,
+		tab = issues.overview,
+		end
+	}: {
+		issue: FindingGroup;
+		loaded: EnrichmentLoaded;
+		/** The name of the one tab: Overview on Home, Review on Issues. */
+		tab?: string;
+		/** The end of the tab bar: the position and its keys on Issues. */
+		end?: Snippet;
+	} = $props();
 
 	// ponytail: no poll, as each read ranks the whole fleet (DW-109); a new selection, a changed row or
-	// window focus asks again, so between them the position can be behind the list.
+	// window focus asks again after 10 s, so between them the position can be behind the list.
 	const finding = createQuery(() => ({
 		queryKey: findingKey(issue),
-		queryFn: () => loadFinding(globalThis.fetch, issue.id)
+		queryFn: ({ signal }) => loadFinding(settled(signal), issue.id),
+		// A deep link to an issue off the page has just read the same answer.
+		staleTime: 10_000
 	}));
 	const title = $derived(`${issue.package.name} ${issue.package.version}`);
 </script>
 
 <!-- NOTE: Exposure arrives with Story 6.3; How to fix and Details wait for UX (EXPERIENCE Open item 14). -->
 <section aria-label={title} data-issue-overview>
-	<div role="tablist" aria-label={issues.tabs} class="flex h-tab-height border-b border-rule">
-		<button
-			type="button"
-			role="tab"
-			id="issue-tab-overview"
-			aria-selected="true"
-			aria-controls="issue-panel-overview"
-			class="bg-forest px-6.5 text-15 font-semibold text-on-forest focus-visible:outline-lime"
-		>
-			{issues.overview}
-		</button>
+	<div class="flex min-h-tab-height border-b border-rule">
+		<div role="tablist" aria-label={issues.tabs} class="flex">
+			<button
+				type="button"
+				role="tab"
+				id="issue-tab"
+				aria-selected="true"
+				aria-controls="issue-panel"
+				class="bg-forest px-6.5 text-15 font-semibold text-on-forest focus-visible:outline-lime"
+			>
+				{tab}
+			</button>
+		</div>
+		{@render end?.()}
 	</div>
 	<div
 		role="tabpanel"
-		id="issue-panel-overview"
-		aria-labelledby="issue-tab-overview"
+		id="issue-panel"
+		aria-labelledby="issue-tab"
 		class="flex flex-col gap-4 px-detail-cell-x py-detail-cell-y"
 	>
 		<h2 class="text-24 font-semibold text-text">
@@ -88,14 +105,7 @@
 			<dt class="text-text-2">{issues.theFix}</dt>
 			<dd class="text-text">{fixWords(issue.fix)}</dd>
 			<dt class="text-text-2">{issues.reviewStatus}</dt>
-			<dd>
-				<span
-					class="inline-flex items-center gap-1.5 rounded-sm bg-chip px-2 py-0.5 text-13 text-text-2"
-					data-status-chip
-				>
-					<Circle class="size-3.5" aria-hidden="true" />{REVIEW_STATUSES[issue.triage_status]}
-				</span>
-			</dd>
+			<dd><StatusChip status={issue.triage_status} /></dd>
 		</dl>
 		<TechnicalDetails
 			{issue}

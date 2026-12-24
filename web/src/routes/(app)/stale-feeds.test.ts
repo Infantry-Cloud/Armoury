@@ -4,7 +4,7 @@ import { describe, expect, test } from 'vitest';
 import { text } from '$lib/design/rendered';
 import type { FindingList } from '$lib/issues/issues';
 import type { Posture } from '$lib/posture/posture';
-import { admin, answer, counts, NO_ISSUES, section, summary, view } from './home-fixtures';
+import { admin, answer, counts, NO_ISSUES, page, section, summary, view } from './home-fixtures';
 import Home from './+page.svelte';
 
 const KEV = 'The exploited list (KEV) is 3 days old, so Actively exploited may be out of date.';
@@ -35,13 +35,13 @@ describe('a stale feed', () => {
 	test('with issues the count stands, and the caveat follows it', () => {
 		const some: FindingList = {
 			items: [],
-			page: {
-				total: 2,
-				counts: counts({
+			page: page(
+				2,
+				counts({
 					needs_attention: 2,
 					statuses: { untriaged: 2, not_affected: 0, mitigated: 0, accepted: 0, fix_planned: 0 }
 				})
-			}
+			)
 		};
 		expect(summary(view(staleKev, admin, Home, some))).toEqual([
 			`2 need attention today. 2 not reviewed yet. ${KEV}`

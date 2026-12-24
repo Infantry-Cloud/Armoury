@@ -5,6 +5,7 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import InlineError from '$lib/design/InlineError.svelte';
 	import Loaded from '$lib/design/Loaded.svelte';
+	import Segmented from '$lib/design/Segmented.svelte';
 	import { errorMessage } from '$lib/envelope';
 	import { failures, personal, settings } from '$lib/messages/catalogue';
 	import {
@@ -64,30 +65,16 @@
 	stored: Preferences
 )}
 	{@const shown = chosen ?? stored}
-	<div
-		role="group"
-		aria-label={label}
-		class="inline-flex w-fit gap-1 rounded-md border border-rule p-0.75"
-	>
-		{#each options as option (option.label)}
-			{@const pressed = Object.entries(option.value).every(
+	<Segmented
+		{label}
+		options={options.map((option) => ({
+			label: option.label,
+			pressed: Object.entries(option.value).every(
 				([name, value]) => shown[name as keyof Preferences] === value
-			)}
-			<button
-				type="button"
-				aria-pressed={pressed}
-				class={[
-					'h-button-height-sm rounded-sm px-4 text-14 font-medium',
-					pressed
-						? 'bg-forest text-on-forest focus-visible:outline-lime'
-						: 'text-text-2 hover:bg-row-hover'
-				]}
-				onclick={() => choose(stored, option.value)}
-			>
-				{option.label}
-			</button>
-		{/each}
-	</div>
+			),
+			choose: () => choose(stored, option.value)
+		}))}
+	/>
 {/snippet}
 
 <Panel title={settings.personal}>

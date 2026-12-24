@@ -2,6 +2,7 @@
 //! with why it has its place in the order.
 
 mod api;
+mod counts;
 mod details;
 mod explained;
 mod row;
@@ -11,11 +12,10 @@ mod store;
 use armoury_httpapi::models::{self, SeverityGroup, TriageStatus};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use sqlx::PgPool;
-use uuid::Uuid;
 
 use super::Error;
 use row::Row;
-use store::{After, Counts};
+use store::{After, Filters};
 
 /// The group of each rank, as `ranking::order` numbers them.
 const GROUPS: [SeverityGroup; 7] = [
@@ -38,29 +38,30 @@ impl Issues {
         Self { pool }
     }
 
-    /// One page after `cursor` (on `artifact` only, when given), with the fleet-wide counts;
-    /// None when the cursor is not one this list gave.
+    /// One page of the filtered list after `cursor`, with its counts; None when the cursor is not one
+    /// this list gave or the search has a NUL, which Postgres text refuses. A blank search is none.
     pub async fn page(
         &self,
         cursor: Option<&str>,
         limit: u32,
-        needs_attention: bool,
-        artifact: Option<Uuid>,
+        mut filters: Filters,
     ) -> Result<Option<models::FindingGroupList>, Error> {
         let after = match cursor.map(decode) {
             Some(None) => return Ok(None),
             Some(after) => after,
             None => None,
         };
-        let (rows, counts) = store::read(
-            &self.pool,
-            after.as_ref(),
-            i64::from(limit),
-            needs_attention,
-            artifact,
-        )
-        .await?;
-        let mut page = models::FindingGroupPage::new(counts.total, counts_of(&counts));
+        filters.search = filters.search.filter(|text| !text.trim().is_empty());
+        if filters
+            .search
+            .as_ref()
+            .is_some_and(|text| text.contains('\0'))
+        {
+            return Ok(None);
+        }
+        let (rows, counts) =
+            store::read(&self.pool, after.as_ref(), i64::from(limit), &filters).await?;
+        let mut page = models::FindingGroupPage::new(counts.total, counts.fleet, counts.matching);
         if rows.len() == limit as usize {
             page.next_cursor = rows.last().and_then(|row| encode(&row.after()));
         }
@@ -135,6 +136,19 @@ fn group(rank: i32) -> Result<SeverityGroup, Error> {
         .ok_or(Error::Rank(rank))
 }
 
+/// The rank of a group, as `GROUPS` lists them.
+fn rank_of(group: SeverityGroup) -> i32 {
+    match group {
+        SeverityGroup::Licence => 0,
+        SeverityGroup::Critical => 1,
+        SeverityGroup::High => 2,
+        SeverityGroup::Medium => 3,
+        SeverityGroup::Low => 4,
+        SeverityGroup::Negligible => 5,
+        SeverityGroup::Unrated => 6,
+    }
+}
+
 fn item(row: Row) -> Result<models::FindingGroup, Error> {
     let mut package = models::FindingPackage::new(
         row.package_name.clone(),
@@ -170,31 +184,6 @@ fn item(row: Row) -> Result<models::FindingGroup, Error> {
     issue.sentence = details::sentence(&row)?;
     issue.details = Some(details::details(&row)?);
     Ok(issue)
-}
-
-fn counts_of(counts: &Counts) -> models::FindingCounts {
-    models::FindingCounts::new(
-        models::SeverityGroupCounts::new(
-            counts.licence,
-            counts.critical,
-            counts.high,
-            counts.medium,
-            counts.low,
-            counts.negligible,
-            counts.unrated,
-        ),
-        counts.exploited,
-        models::TriageStatusCounts::new(
-            counts.untriaged,
-            counts.not_affected,
-            counts.mitigated,
-            counts.accepted,
-            counts.fix_planned,
-        ),
-        counts.open,
-        counts.reviewed,
-        counts.needs_attention,
-    )
 }
 
 #[cfg(test)]
@@ -253,6 +242,13 @@ mod tests {
             "0.1 ", "0,1", "0.5.1", "٠",
         ] {
             assert!(!is_epss_rank(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn each_group_filters_by_the_rank_it_is_listed_under() {
+        for (rank, listed) in (0..).zip(GROUPS) {
+            assert_eq!(rank_of(listed), rank);
         }
     }
 

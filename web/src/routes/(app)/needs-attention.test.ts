@@ -15,7 +15,17 @@ import {
 } from '$lib/issues/issues';
 import { postureKey, type Posture } from '$lib/posture/posture';
 import { limeFills } from '$lib/theme/lime';
-import { admin, answer, asPage, counts, NO_ISSUES, section, summary, view } from './home-fixtures';
+import {
+	admin,
+	answer,
+	asPage,
+	counts,
+	NO_ISSUES,
+	page,
+	section,
+	summary,
+	view
+} from './home-fixtures';
 import Harness from './query-harness.svelte';
 import AppLayout from './+layout.svelte';
 import Home from './+page.svelte';
@@ -72,7 +82,7 @@ const log4j = issue('a', {
 	}
 });
 const ROWS = [log4j, ...'bcdefghij'.split('').map((id) => issue(id, { places: 1 }))];
-const LIST: FindingList = { items: ROWS, page: { total: 12, counts: COUNTS } };
+const LIST: FindingList = { items: ROWS, page: page(12, COUNTS) };
 
 /** One `<section>` of the page, from its marker to its end. */
 const part = (html: string, marker: string) => {
@@ -99,7 +109,9 @@ describe('with issues that need attention', () => {
 		expect(found[0]).toMatch(/^<a href="\/\?issue=a"/);
 		// Until Epic 4 loads the exploited list, no row says Actively exploited.
 		expect(text(list)).not.toContain('Actively exploited');
-		expect(list).toMatch(/<a href="\/issues"[^>]*data-more[^>]*>\s*2 more need attention/);
+		expect(list).toMatch(
+			/<a href="\/issues\?review=needs-attention"[^>]*data-more[^>]*>\s*2 more need attention/
+		);
 	});
 
 	test('an exploited issue says "Actively exploited" in its row; a licence issue reads "Licences" with no severity marker', () => {
@@ -164,9 +176,17 @@ describe('with issues that need attention', () => {
 		expect(text(open)).toBe(
 			'Open issues 21 Critical 12 High 3 Medium 0 Low 5 Not rated yet 1 21 not reviewed yet · 0 reviewed · See all'
 		);
-		// The summary rows are not links (Open item 18); See all opens Issues.
-		expect(controls(open)).toEqual(['a:See all']);
-		expect(open).toMatch(/<a href="\/issues"[^>]*>\s*See all/);
+		// Each row opens its group, over every status as its count is; See all opens every issue (Story 5.2).
+		const links = [...open.matchAll(/<a href="([^"]*)"/g)].map((match) => match[1]);
+		expect(links).toEqual([
+			'/issues?review=all&amp;group=critical',
+			'/issues?review=all&amp;group=high',
+			'/issues?review=all&amp;group=medium',
+			'/issues?review=all&amp;group=low',
+			'/issues?review=all&amp;group=unrated',
+			'/issues?review=all'
+		]);
+		expect(controls(open).at(-1)).toBe('a:See all');
 		const exploited = view(checked, admin, Home, {
 			...LIST,
 			page: { ...LIST.page, counts: { ...COUNTS, exploited: 1 } }
@@ -366,14 +386,14 @@ describe('with issues that need attention', () => {
 test('All clear: nothing needs you, scoped to what is checked; stats, severity line and a grey See open issues', () => {
 	const clean: FindingList = {
 		items: [],
-		page: {
-			total: 0,
-			counts: counts({
+		page: page(
+			0,
+			counts({
 				groups: { licence: 0, critical: 0, high: 2, medium: 0, low: 1, negligible: 0, unrated: 0 },
 				statuses: { untriaged: 3, not_affected: 0, mitigated: 0, accepted: 0, fix_planned: 0 },
 				open: 3
 			})
-		}
+		)
 	};
 	const body = view(checked, admin, Home, clean);
 	expect(summary(body)).toEqual(['Nothing needs you today.']);
@@ -385,7 +405,9 @@ test('All clear: nothing needs you, scoped to what is checked; stats, severity l
 	expect(text(clear)).toContain(
 		'Need attention 0 Open 3 Checked 75% High 2 · Low 1 See open issues'
 	);
-	expect(clear).toMatch(/<a href="\/issues" class="[^"]*bg-chip[^"]*">\s*See open issues/);
+	expect(clear).toMatch(
+		/<a href="\/issues\?review=all" class="[^"]*bg-chip[^"]*">\s*See open issues/
+	);
 	expect(limeFills(body)).toBe(0);
 	const all = answer({ in_scope: 6, sbomd: 6, scanned: 6 });
 	expect(text(section(view(all, admin, Home, clean), 'data-all-clear'))).toContain(

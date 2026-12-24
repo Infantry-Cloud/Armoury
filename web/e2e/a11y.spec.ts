@@ -236,7 +236,11 @@ test('the polite live region announces each surface by title and summary', async
 		.getByRole('navigation', { name: 'Main' })
 		.getByRole('link', { name: 'Issues' })
 		.click();
-	await expect(region).toHaveText('Issues — Nothing here yet.');
+	// The summary depends on the deployment's data; the region says the same words.
+	await expect(page.getByRole('heading', { name: 'Issues', level: 1 })).toBeVisible();
+	const summary = page.locator('[data-summary]');
+	await expect(summary).toBeVisible();
+	await expect(region).toHaveText(`Issues — ${await summary.innerText()}`);
 	await page
 		.getByRole('navigation', { name: 'Main' })
 		.getByRole('link', { name: 'Settings' })

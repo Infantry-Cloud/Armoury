@@ -6,11 +6,14 @@
 
 	let {
 		level,
-		selected = false
+		selected = false,
+		heading = false
 	}: {
 		level: Level;
 		/** On a forest selection the word and the bars turn sage-hi. */
 		selected?: boolean;
+		/** In a group heading: 5×15px bars and the word in text colour. */
+		heading?: boolean;
 	} = $props();
 
 	const LIT: Record<Level, number> = {
@@ -44,8 +47,11 @@
 >
 	<span class="inline-flex items-end gap-0.5" aria-hidden="true" data-bars>
 		{#each [0, 1, 2, 3] as index (index)}
-			<span class={['h-2.75 w-1 rounded-[1px]', bar(index)]} data-lit={index < LIT[level]}></span>
+			<span
+				class={[heading ? 'h-3.75 w-1.25' : 'h-2.75 w-1', 'rounded-[1px]', bar(index)]}
+				data-lit={index < LIT[level]}
+			></span>
 		{/each}
 	</span>
-	{GROUP_WORDS[level]}
+	{#if heading}<span class="text-text">{GROUP_WORDS[level]}</span>{:else}{GROUP_WORDS[level]}{/if}
 </span>

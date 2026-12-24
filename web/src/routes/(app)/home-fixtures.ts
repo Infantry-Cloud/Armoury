@@ -64,8 +64,26 @@ export function counts(more: Partial<FindingCounts> = {}): FindingCounts {
 	};
 }
 
+/** The counts beside the filters when no filter narrows them: those of `fleet`. */
+export const matching = (fleet: FindingCounts): FindingList['page']['matching'] => ({
+	groups: fleet.groups,
+	kinds: {
+		all: fleet.open,
+		vulnerability: fleet.open - fleet.groups.licence,
+		licence: fleet.groups.licence
+	},
+	statuses: fleet.statuses
+});
+
+/** One page answer of the findings call. */
+export const page = (total: number, fleet: FindingCounts): FindingList['page'] => ({
+	total,
+	counts: fleet,
+	matching: matching(fleet)
+});
+
 /** No issue found: the findings answer once everything checked is clean. */
-export const NO_ISSUES: FindingList = { items: [], page: { total: 0, counts: counts() } };
+export const NO_ISSUES: FindingList = { items: [], page: page(0, counts()) };
 
 /** Server-renders `page` for `user` with `posture` and `findings` in the cache (none or null: a cold load). */
 export function view(

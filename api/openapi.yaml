@@ -624,11 +624,38 @@ paths:
           in: query
           required: false
           description: >-
-            Only the issues with a place on this artifact; `page.total` counts them, the counts stay
-            fleet-wide.
+            Only the issues with a place on this artifact; `page.total` and `page.matching` count them,
+            `page.counts` stays fleet-wide.
           schema:
             type: string
             format: uuid
+        - name: kind
+          in: query
+          required: false
+          description: Only the vulnerabilities, or only the licence issues.
+          schema:
+            $ref: '#/components/schemas/FindingKind'
+        - name: status
+          in: query
+          required: false
+          description: Only the issues with this review status at any place.
+          schema:
+            $ref: '#/components/schemas/TriageStatus'
+        - name: group
+          in: query
+          required: false
+          description: Only the issues of this severity group.
+          schema:
+            $ref: '#/components/schemas/SeverityGroup'
+        - name: q
+          in: query
+          required: false
+          description: >-
+            A literal part, in upper or lower case, of the package name with its version
+            (`name version` or `name@version`) or of any alias at any place; blank is no filter.
+          schema:
+            type: string
+            maxLength: 200
       responses:
         '200':
           description: >-
@@ -641,7 +668,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/FindingGroupList'
         '400':
-          description: The cursor or limit is not valid (code `invalid_request`).
+          description: The list parameters are not valid (code `invalid_request`).
           content:
             application/json:
               schema:
@@ -2817,7 +2844,7 @@ components:
           type: integer
           format: int64
     FindingCounts:
-      description: Fleet-wide issue counts; the `needs_attention` filter never changes them.
+      description: Fleet-wide issue counts; no filter changes them.
       type: object
       required:
         - groups
@@ -2846,12 +2873,56 @@ components:
         needs_attention:
           type: integer
           format: int64
+    FindingKind:
+      description: What an issue is; `licence` holds the licence violations and warnings.
+      type: string
+      enum:
+        - vulnerability
+        - licence
+    FindingKindCounts:
+      description: The issues of each kind.
+      type: object
+      required:
+        - all
+        - vulnerability
+        - licence
+      properties:
+        all:
+          type: integer
+          format: int64
+        vulnerability:
+          type: integer
+          format: int64
+        licence:
+          type: integer
+          format: int64
+    MatchingCounts:
+      description: The issue counts beside the filters, each over the filters it names.
+      type: object
+      required:
+        - groups
+        - kinds
+        - statuses
+      properties:
+        groups:
+          description: Over every filter except `group`.
+          allOf:
+            - $ref: '#/components/schemas/SeverityGroupCounts'
+        kinds:
+          description: Over `q` and `artifact_id`.
+          allOf:
+            - $ref: '#/components/schemas/FindingKindCounts'
+        statuses:
+          description: Over `kind`, `q` and `artifact_id`.
+          allOf:
+            - $ref: '#/components/schemas/TriageStatusCounts'
     FindingGroupPage:
-      description: The cursor page of the issues, with the fleet-wide counts.
+      description: The cursor page of the issues, with the fleet-wide counts and those of the filters.
       type: object
       required:
         - total
         - counts
+        - matching
       properties:
         next_cursor:
           type: string
@@ -2861,6 +2932,8 @@ components:
           format: int64
         counts:
           $ref: '#/components/schemas/FindingCounts'
+        matching:
+          $ref: '#/components/schemas/MatchingCounts'
     FindingGroupList:
       type: object
       required:

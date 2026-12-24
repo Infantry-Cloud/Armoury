@@ -333,10 +333,29 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
                 #[serde(rename = "needs_attention")]
                     #[serde(skip_serializing_if="Option::is_none")]
                     pub needs_attention: Option<bool>,
-            /// Only the issues with a place on this artifact; `page.total` counts them, the counts stay fleet-wide.
+            /// Only the issues with a place on this artifact; `page.total` and `page.matching` count them, `page.counts` stays fleet-wide.
                 #[serde(rename = "artifact_id")]
                     #[serde(skip_serializing_if="Option::is_none")]
                     pub artifact_id: Option<uuid::Uuid>,
+            /// Only the vulnerabilities, or only the licence issues.
+                #[serde(rename = "kind")]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub kind: Option<models::FindingKind>,
+            /// Only the issues with this review status at any place.
+                #[serde(rename = "status")]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub status: Option<models::TriageStatus>,
+            /// Only the issues of this severity group.
+                #[serde(rename = "group")]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub group: Option<models::SeverityGroup>,
+            /// A literal part, in upper or lower case, of the package name with its version (`name version` or `name@version`) or of any alias at any place; blank is no filter.
+                #[serde(rename = "q")]
+                #[validate(
+                        length(max = 200),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub q: Option<String>,
     }
 
 
@@ -7643,7 +7662,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FeedVersion>
 
 
 
-/// Fleet-wide issue counts; the `needs_attention` filter never changes them.
+/// Fleet-wide issue counts; no filter changes them.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FindingCounts {
@@ -8463,7 +8482,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingGroup
 
 
 
-/// The cursor page of the issues, with the fleet-wide counts.
+/// The cursor page of the issues, with the fleet-wide counts and those of the filters.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FindingGroupPage {
@@ -8480,17 +8499,22 @@ pub struct FindingGroupPage {
           #[validate(nested)]
     pub counts: models::FindingCounts,
 
+    #[serde(rename = "matching")]
+          #[validate(nested)]
+    pub matching: models::MatchingCounts,
+
 }
 
 
 
 impl FindingGroupPage {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(total: i64, counts: models::FindingCounts, ) -> FindingGroupPage {
+    pub fn new(total: i64, counts: models::FindingCounts, matching: models::MatchingCounts, ) -> FindingGroupPage {
         FindingGroupPage {
  next_cursor: None,
  total,
  counts,
+ matching,
         }
     }
 }
@@ -8515,6 +8539,8 @@ impl std::fmt::Display for FindingGroupPage {
 
             // Skipping counts in query parameter serialization
 
+            // Skipping matching in query parameter serialization
+
         ];
 
         write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
@@ -8535,6 +8561,7 @@ impl std::str::FromStr for FindingGroupPage {
             pub next_cursor: Vec<String>,
             pub total: Vec<i64>,
             pub counts: Vec<models::FindingCounts>,
+            pub matching: Vec<models::MatchingCounts>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -8558,6 +8585,8 @@ impl std::str::FromStr for FindingGroupPage {
                     "total" => intermediate_rep.total.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "counts" => intermediate_rep.counts.push(<models::FindingCounts as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "matching" => intermediate_rep.matching.push(<models::MatchingCounts as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing FindingGroupPage".to_string())
                 }
             }
@@ -8571,6 +8600,7 @@ impl std::str::FromStr for FindingGroupPage {
             next_cursor: intermediate_rep.next_cursor.into_iter().next(),
             total: intermediate_rep.total.into_iter().next().ok_or_else(|| "total missing in FindingGroupPage".to_string())?,
             counts: intermediate_rep.counts.into_iter().next().ok_or_else(|| "counts missing in FindingGroupPage".to_string())?,
+            matching: intermediate_rep.matching.into_iter().next().ok_or_else(|| "matching missing in FindingGroupPage".to_string())?,
         })
     }
 }
@@ -8600,6 +8630,190 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingGroup
                     match <FindingGroupPage as std::str::FromStr>::from_str(value) {
                         std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
                         std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into FindingGroupPage - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// What an issue is; `licence` holds the licence violations and warnings.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum FindingKind {
+    #[serde(rename = "vulnerability")]
+    Vulnerability,
+    #[serde(rename = "licence")]
+    Licence,
+}
+
+impl validator::Validate for FindingKind
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for FindingKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            FindingKind::Vulnerability => write!(f, "vulnerability"),
+            FindingKind::Licence => write!(f, "licence"),
+        }
+    }
+}
+
+impl std::str::FromStr for FindingKind {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "vulnerability" => std::result::Result::Ok(FindingKind::Vulnerability),
+            "licence" => std::result::Result::Ok(FindingKind::Licence),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
+
+
+/// The issues of each kind.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct FindingKindCounts {
+    #[serde(rename = "all")]
+    pub all: i64,
+
+    #[serde(rename = "vulnerability")]
+    pub vulnerability: i64,
+
+    #[serde(rename = "licence")]
+    pub licence: i64,
+
+}
+
+
+
+impl FindingKindCounts {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(all: i64, vulnerability: i64, licence: i64, ) -> FindingKindCounts {
+        FindingKindCounts {
+ all,
+ vulnerability,
+ licence,
+        }
+    }
+}
+
+/// Converts the FindingKindCounts value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for FindingKindCounts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("all".to_string()),
+            Some(self.all.to_string()),
+
+
+            Some("vulnerability".to_string()),
+            Some(self.vulnerability.to_string()),
+
+
+            Some("licence".to_string()),
+            Some(self.licence.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a FindingKindCounts value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for FindingKindCounts {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub all: Vec<i64>,
+            pub vulnerability: Vec<i64>,
+            pub licence: Vec<i64>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing FindingKindCounts".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "all" => intermediate_rep.all.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "vulnerability" => intermediate_rep.vulnerability.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "licence" => intermediate_rep.licence.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing FindingKindCounts".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(FindingKindCounts {
+            all: intermediate_rep.all.into_iter().next().ok_or_else(|| "all missing in FindingKindCounts".to_string())?,
+            vulnerability: intermediate_rep.vulnerability.into_iter().next().ok_or_else(|| "vulnerability missing in FindingKindCounts".to_string())?,
+            licence: intermediate_rep.licence.into_iter().next().ok_or_else(|| "licence missing in FindingKindCounts".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<FindingKindCounts> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<FindingKindCounts>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<FindingKindCounts>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for FindingKindCounts - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingKindCounts> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <FindingKindCounts as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into FindingKindCounts - {err}"#))
                     }
              },
              std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
@@ -10628,6 +10842,146 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<LatestCheckp
                     match <LatestCheckpoint as std::str::FromStr>::from_str(value) {
                         std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
                         std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into LatestCheckpoint - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// The issue counts beside the filters, each over the filters it names.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct MatchingCounts {
+    /// Over every filter except `group`.
+    #[serde(rename = "groups")]
+          #[validate(nested)]
+    pub groups: models::SeverityGroupCounts,
+
+    /// Over `q` and `artifact_id`.
+    #[serde(rename = "kinds")]
+          #[validate(nested)]
+    pub kinds: models::FindingKindCounts,
+
+    /// Over `kind`, `q` and `artifact_id`.
+    #[serde(rename = "statuses")]
+          #[validate(nested)]
+    pub statuses: models::TriageStatusCounts,
+
+}
+
+
+
+impl MatchingCounts {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(groups: models::SeverityGroupCounts, kinds: models::FindingKindCounts, statuses: models::TriageStatusCounts, ) -> MatchingCounts {
+        MatchingCounts {
+ groups,
+ kinds,
+ statuses,
+        }
+    }
+}
+
+/// Converts the MatchingCounts value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for MatchingCounts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping groups in query parameter serialization
+
+            // Skipping kinds in query parameter serialization
+
+            // Skipping statuses in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a MatchingCounts value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for MatchingCounts {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub groups: Vec<models::SeverityGroupCounts>,
+            pub kinds: Vec<models::FindingKindCounts>,
+            pub statuses: Vec<models::TriageStatusCounts>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing MatchingCounts".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "groups" => intermediate_rep.groups.push(<models::SeverityGroupCounts as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "kinds" => intermediate_rep.kinds.push(<models::FindingKindCounts as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "statuses" => intermediate_rep.statuses.push(<models::TriageStatusCounts as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing MatchingCounts".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(MatchingCounts {
+            groups: intermediate_rep.groups.into_iter().next().ok_or_else(|| "groups missing in MatchingCounts".to_string())?,
+            kinds: intermediate_rep.kinds.into_iter().next().ok_or_else(|| "kinds missing in MatchingCounts".to_string())?,
+            statuses: intermediate_rep.statuses.into_iter().next().ok_or_else(|| "statuses missing in MatchingCounts".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<MatchingCounts> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<MatchingCounts>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<MatchingCounts>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for MatchingCounts - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<MatchingCounts> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <MatchingCounts as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into MatchingCounts - {err}"#))
                     }
              },
              std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))

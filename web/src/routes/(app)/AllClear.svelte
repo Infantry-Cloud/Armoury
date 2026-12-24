@@ -1,6 +1,7 @@
 <!-- All clear on Home (UX-DR45): nothing needs attention, scoped to what is checked; stats, the severity line and a grey See open issues. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { issuesQuery } from '$lib/issues/filters';
 	import { severityLine, type FindingCounts } from '$lib/issues/issues';
 	import { number } from '$lib/messages/home';
 	import { issues } from '$lib/messages/issues';
@@ -47,10 +48,12 @@
 	{#if line}
 		<p class="text-14 text-text-2" data-severity-line>{line}</p>
 	{/if}
+	<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/issues') with the filter query -->
 	<a
-		href={resolve('/issues')}
+		href="{resolve('/issues')}{issuesQuery({ review: 'all' })}"
 		class="inline-flex h-button-height items-center rounded-sm border-b border-chip-hover bg-chip px-4 text-12 font-semibold tracking-[0.07em] text-text uppercase hover:bg-chip-hover"
 	>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{issues.seeOpenIssues}
 	</a>
 </section>

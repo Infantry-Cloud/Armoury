@@ -58,6 +58,7 @@ mod feeds;
 mod grants;
 mod health_storage;
 mod issue_detail;
+mod issue_filters;
 mod issue_order;
 mod issue_ranking;
 mod issues;

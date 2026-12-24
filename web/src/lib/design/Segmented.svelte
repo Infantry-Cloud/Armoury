@@ -1,0 +1,34 @@
+<!-- The segmented control (DESIGN.md segmented-control): one of a few options, pressed at once; the forest pill marks the active one. -->
+<script lang="ts">
+	import { number } from '$lib/messages/home';
+
+	type Option = { label: string; count?: number; pressed: boolean; choose: () => void };
+	let { label, options }: { label: string; options: Option[] } = $props();
+</script>
+
+<div
+	role="group"
+	aria-label={label}
+	class="inline-flex w-fit max-w-full flex-wrap gap-1 rounded-md border border-rule bg-canvas p-0.75"
+>
+	{#each options as option (option.label)}
+		<button
+			type="button"
+			aria-pressed={option.pressed}
+			class={[
+				'min-h-button-height-sm rounded-sm px-4 text-14 font-medium',
+				option.pressed
+					? 'bg-forest text-on-forest focus-visible:outline-lime'
+					: 'text-text-2 hover:bg-row-hover'
+			]}
+			onclick={option.choose}
+		>
+			{option.label}
+			{#if option.count !== undefined}
+				<span class={['font-normal', option.pressed ? 'text-sage' : 'text-text-3']}>
+					{number(option.count)}
+				</span>
+			{/if}
+		</button>
+	{/each}
+</div>

@@ -33,8 +33,8 @@ pub enum ListFindingsResponse {
     Status200_OnePageOfIssues
     (models::FindingGroupList)
     ,
-    /// The cursor or limit is not valid (code `invalid_request`).
-    Status400_TheCursorOrLimitIsNotValid
+    /// The list parameters are not valid (code `invalid_request`).
+    Status400_TheListParametersAreNotValid
     (models::Error)
     ,
     /// No valid session (code `unauthenticated`).

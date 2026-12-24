@@ -1290,7 +1290,7 @@ export interface components {
             /** Format: int64 */
             fix_planned: number;
         };
-        /** @description Fleet-wide issue counts; the `needs_attention` filter never changes them. */
+        /** @description Fleet-wide issue counts; no filter changes them. */
         FindingCounts: {
             groups: components["schemas"]["SeverityGroupCounts"];
             /**
@@ -1312,7 +1312,30 @@ export interface components {
             /** Format: int64 */
             needs_attention: number;
         };
-        /** @description The cursor page of the issues, with the fleet-wide counts. */
+        /**
+         * @description What an issue is; `licence` holds the licence violations and warnings.
+         * @enum {string}
+         */
+        FindingKind: "vulnerability" | "licence";
+        /** @description The issues of each kind. */
+        FindingKindCounts: {
+            /** Format: int64 */
+            all: number;
+            /** Format: int64 */
+            vulnerability: number;
+            /** Format: int64 */
+            licence: number;
+        };
+        /** @description The issue counts beside the filters, each over the filters it names. */
+        MatchingCounts: {
+            /** @description Over every filter except `group`. */
+            groups: components["schemas"]["SeverityGroupCounts"];
+            /** @description Over `q` and `artifact_id`. */
+            kinds: components["schemas"]["FindingKindCounts"];
+            /** @description Over `kind`, `q` and `artifact_id`. */
+            statuses: components["schemas"]["TriageStatusCounts"];
+        };
+        /** @description The cursor page of the issues, with the fleet-wide counts and those of the filters. */
         FindingGroupPage: {
             next_cursor?: string;
             /**
@@ -1321,6 +1344,7 @@ export interface components {
              */
             total: number;
             counts: components["schemas"]["FindingCounts"];
+            matching: components["schemas"]["MatchingCounts"];
         };
         FindingGroupList: {
             items: components["schemas"]["FindingGroup"][];
@@ -2415,8 +2439,16 @@ export interface operations {
                 limit?: number;
                 /** @description True returns only the issues that need attention, in the same order. */
                 needs_attention?: boolean;
-                /** @description Only the issues with a place on this artifact; `page.total` counts them, the counts stay fleet-wide. */
+                /** @description Only the issues with a place on this artifact; `page.total` and `page.matching` count them, `page.counts` stays fleet-wide. */
                 artifact_id?: string;
+                /** @description Only the vulnerabilities, or only the licence issues. */
+                kind?: components["schemas"]["FindingKind"];
+                /** @description Only the issues with this review status at any place. */
+                status?: components["schemas"]["TriageStatus"];
+                /** @description Only the issues of this severity group. */
+                group?: components["schemas"]["SeverityGroup"];
+                /** @description A literal part, in upper or lower case, of the package name with its version (`name version` or `name@version`) or of any alias at any place; blank is no filter. */
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -2433,7 +2465,7 @@ export interface operations {
                     "application/json": components["schemas"]["FindingGroupList"];
                 };
             };
-            /** @description The cursor or limit is not valid (code `invalid_request`). */
+            /** @description The list parameters are not valid (code `invalid_request`). */
             400: {
                 headers: {
                     [name: string]: unknown;

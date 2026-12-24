@@ -1,7 +1,7 @@
 // Story 2.11 (DESIGN.md pager): "1–25 of N · page 1 of M", Previous and Next only where there is a page, nothing for an empty list.
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
-import Pager, { keepPage } from './Pager.svelte';
+import Pager, { keepPage, nextPage, previousPage } from './Pager.svelte';
 import { controls, text } from './rendered';
 
 const pager = (props: { total: number; shown: number; next?: string }) =>
@@ -31,4 +31,12 @@ test('keepPage keeps the previous page of the same list only', () => {
 	expect(keep('page 1', { queryKey: ['artifact', 'a', 'packages', null] })).toBe('page 1');
 	expect(keep('page 1', { queryKey: ['artifact', 'b', 'packages', null] })).toBeUndefined();
 	expect(keep('page 1', undefined)).toBeUndefined();
+});
+
+test('the trail goes forward and back over the visited cursors', () => {
+	const second = nextPage({ visited: [] }, 'c2');
+	const third = nextPage(second, 'c3');
+	expect(third).toEqual({ cursor: 'c3', visited: [undefined, 'c2'] });
+	expect(previousPage(third)).toEqual(second);
+	expect(previousPage(second)).toEqual({ cursor: undefined, visited: [] });
 });

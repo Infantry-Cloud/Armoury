@@ -1,10 +1,10 @@
-// The findings call (`GET /api/v1/findings?needs_attention=true`) that Home and the sidebar badge share, the call for one issue and its order (Story 5.1), and their words.
+// The findings call (`GET /api/v1/findings?needs_attention=true`) that Home, Issues and the sidebar badge share, the call for one issue and its order (Story 5.1), the summary line and their words.
 import createClient from 'openapi-fetch';
 import type { components, paths } from '$lib/api/schema';
 import { apiError } from '$lib/envelope';
 import { number } from '$lib/messages/home';
 import { GROUP_WORDS, issues, type SeverityGroup } from '$lib/messages/issues';
-import { staleCaveats, type Posture } from '$lib/posture/posture';
+import { staleCaveats, summaryLine, withCaveats, type Posture } from '$lib/posture/posture';
 
 type Schemas = components['schemas'];
 export type FindingGroup = Schemas['FindingGroup'];
@@ -30,6 +30,22 @@ export async function loadFindings(fetch: typeof globalThis.fetch): Promise<Find
 	if (!data) throw apiError('GET', FINDINGS, error, response);
 	return data;
 }
+
+/** `fetch` that stops with the query, so a superseded read does not hold one of the browser's connections; the server still finishes it (DW-109). */
+export const abortable =
+	(signal: AbortSignal): typeof globalThis.fetch =>
+	(input, init) =>
+		globalThis.fetch(input, { ...init, signal });
+
+const SETTLE_MS = 250;
+/** `abortable` after a short rest: a held `J` selects many rows, and only the one it stops at is read. */
+export const settled =
+	(signal: AbortSignal): typeof globalThis.fetch =>
+	async (input, init) => {
+		await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+		signal.throwIfAborted();
+		return abortable(signal)(input, init);
+	};
 
 /** One issue's entry; it holds what the row sorts on, so a row that changed asks for its order again. */
 export const findingKey = (issue: FindingGroup) =>
@@ -57,12 +73,16 @@ export async function loadFinding(
 export const selected = (rows: FindingGroup[], id: string | null): FindingGroup | undefined =>
 	rows.find((row) => row.id === id) ?? rows[0];
 
-/** The summary rows of Open issues: Licences, Negligible and Not rated yet only above 0. */
+const HIDDEN_AT_ZERO: readonly SeverityGroup[] = ['licence', 'negligible', 'unrated'];
+/** Whether Home and Issues show a group with this count: Licences, Negligible and Not rated yet only above 0 (UX-DR11). */
+export const shownAt = (group: SeverityGroup, count: number): boolean =>
+	count > 0 || !HIDDEN_AT_ZERO.includes(group);
+
+/** The summary rows of Open issues. */
 export function summaryRows(counts: FindingCounts): { group: SeverityGroup; count: number }[] {
-	const hiddenAtZero: SeverityGroup[] = ['licence', 'negligible', 'unrated'];
 	return (Object.keys(GROUP_WORDS) as SeverityGroup[])
 		.map((group) => ({ group, count: counts.groups[group] }))
-		.filter(({ group, count }) => count > 0 || !hiddenAtZero.includes(group));
+		.filter(({ group, count }) => shownAt(group, count));
 }
 
 /** The severity line of All clear: each group with issues, "Critical 23 · Low 589". */
@@ -110,4 +130,18 @@ export function issuesLine(posture: Posture, counts: FindingCounts): string | un
 	if (posture.provenance.coverage.scanned === 0) return undefined;
 	if (counts.needs_attention === 0) return nothingNeedsYou(posture);
 	return issues.summary(counts.needs_attention, counts.statuses.untriaged);
+}
+
+/**
+ * The summary line that Home and Issues share, with each stale feed's caveat (Story 4.7). Nothing is claimed until the
+ * posture answers; with software checked, until the counts do (`waiting`), so the line is announced once.
+ */
+export function surfaceSummary(
+	posture: Posture | undefined,
+	counts: FindingCounts | undefined,
+	waiting: boolean
+): string | undefined {
+	if (!posture) return undefined;
+	if (!counts && waiting && posture.provenance.coverage.scanned > 0) return undefined;
+	return withCaveats((counts && issuesLine(posture, counts)) ?? summaryLine(posture), posture);
 }

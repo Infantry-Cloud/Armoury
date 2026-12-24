@@ -360,11 +360,12 @@ test('Settings lists Next panel and Previous panel in the palette; they leave wi
 	await expect(options.filter({ hasText: /^Next panel$/ })).toHaveCount(1);
 	await expect(options.filter({ hasText: /^Previous panel$/ })).toHaveCount(1);
 	await page.keyboard.press('Escape');
-	await nav().getByRole('link', { name: 'Issues' }).click();
-	await expect(page).toHaveURL(/\/issues$/);
+	// A surface without a list: Issues has J and K of its own (Story 5.2).
+	await nav().getByRole('link', { name: 'Reports' }).click();
+	await expect(page).toHaveURL(/\/reports$/);
 	await page.keyboard.press('J');
 	await page.waitForTimeout(300);
-	await expect(page).toHaveURL(/\/issues$/);
+	await expect(page).toHaveURL(/\/reports$/);
 	await opened(commandK);
 	await page.keyboard.type('panel');
 	await expect(dialog()).toContainText('No matches. Try a CVE ID, package@version or fingerprint.');

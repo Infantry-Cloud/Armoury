@@ -7,12 +7,13 @@
 	import FreshnessStrip from '$lib/design/FreshnessStrip.svelte';
 	import Loaded from '$lib/design/Loaded.svelte';
 	import Surface from '$lib/design/Surface.svelte';
+	import IssueOverview from '$lib/issues/IssueOverview.svelte';
 	import {
-		issuesLine,
 		loadFindings,
 		needsAttentionKey,
 		nothingNeedsYou,
-		selected
+		selected,
+		surfaceSummary
 	} from '$lib/issues/issues';
 	import { connections, shell } from '$lib/messages/catalogue';
 	import { home } from '$lib/messages/home';
@@ -25,14 +26,11 @@
 		loadPosture,
 		percent,
 		pollInterval,
-		postureKey,
-		summaryLine,
-		withCaveats
+		postureKey
 	} from '$lib/posture/posture';
 	import AcrossAllSoftware from './AcrossAllSoftware.svelte';
 	import AllClear from './AllClear.svelte';
 	import InstallAgent from './InstallAgent.svelte';
-	import IssueOverview from './IssueOverview.svelte';
 	import NeedsAttention from './NeedsAttention.svelte';
 	import OpenIssues from './OpenIssues.svelte';
 	import { canManage } from './settings/connections/connections';
@@ -55,15 +53,7 @@
 	const connected = $derived((answer?.connections ?? 0) > 0);
 	const checked = $derived(answer?.provenance.coverage.scanned ?? 0);
 	const showConnect = $derived(canManage(data.user?.role) && answer !== undefined && !connected);
-	// Nothing is claimed until the posture answers; with software checked, until the issue counts do,
-	// so the line is announced once. A failed first findings call keeps the Story 2.9 line.
-	// Each stale feed's caveat follows the line, so no claim stands on old data (Story 4.7).
-	const summary = $derived.by(() => {
-		if (!answer) return undefined;
-		const counts = findings.data?.page.counts;
-		if (!counts && checked > 0 && findings.isPending) return undefined;
-		return withCaveats((counts && issuesLine(answer, counts)) ?? summaryLine(answer), answer);
-	});
+	const summary = $derived(surfaceSummary(answer, findings.data?.page.counts, findings.isPending));
 	const lastChecked = $derived(
 		answer?.last_checked_at
 			? home.lastChecked(age(answer.last_checked_at, answer.as_of))
