@@ -81,7 +81,9 @@ An approval in the chat does not move the story. Ask Daniel to approve the reque
   with its evidence.
 - At the plan, list the open items that the story owns or whose files it changes.
 - Before a story closes, resolve each of its open items with `update_item` and a resolution, or move
-  the item to another story and say why. A high or medium item always has an owner story.
+  the item to another story and say why.
+- A high or medium item always has an owner: a story, a file or Daniel. When the owner is not a story, the
+  first lines of the detail name it, and the item has no story (Daniel, 2026-12-24).
 - `_bmad-output/implementation-artifacts/deferred-work.md` is read-only history. An item that came from
   it keeps its `DW-<n>` number in the title, so older documents still point to it. New items get no
   `DW` number.

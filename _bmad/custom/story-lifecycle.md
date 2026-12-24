@@ -41,7 +41,7 @@ story.
 
 Deferred work, bugs and retro actions are items in Portfolio. Follow `portfolio-tracker.md` "Items":
 list the open items at the plan, search before you add one, and leave no open item on a closed story.
-A high or medium item never stays without an owner story. At the epic end, the trace report lists the
+A high or medium item never stays without an owner (a story, a file or Daniel). At the epic end, the trace report lists the
 open items of the epic.
 
 `_bmad-output/implementation-artifacts/deferred-work.md` was the ledger until 2026-12-24. It is read-only

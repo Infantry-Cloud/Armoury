@@ -1,5 +1,9 @@
 # Deferred work
 
+> **Read-only history since 2026-12-24.** Open work is in Portfolio (project `armoury`, items); the rules are in
+> `_bmad/custom/portfolio-tracker.md`. All 112 entries that say `open` below were moved there with their `DW` number.
+> A status below is the status of that day. Do not add or change an entry here.
+
 The ledger of deferred findings (`_bmad/custom/story-lifecycle.md` "Deferred work"). Each entry has an
 ID, a status and an owner. Statuses: `open`, `resolved`, `superseded`, `duplicate`, `accepted`. The
 owner is a story, a retro action item (`retro AI-<n>`) or a path. Never delete an entry: close it with
