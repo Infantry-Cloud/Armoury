@@ -38,7 +38,7 @@ pub enum GetReadyzResponse {
     Status200_TheDatabaseAnswers
     (models::Readiness)
     ,
-    /// A dependency is not ready; the message names it (code `not_ready`).
+    /// A dependency is not ready; the message names it. Code `database_unavailable` when the database does not answer, else `not_ready`.
     Status503_ADependencyIsNotReady
     (models::Error)
 }

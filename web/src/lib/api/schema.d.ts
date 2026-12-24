@@ -1098,6 +1098,11 @@ export interface components {
             /** @description Why; required for `not_affected`, `mitigated` and `accepted`. Stored as written, without the outer whitespace, which the limit does not count; null or blank is none. */
             justification?: string;
             scope?: components["schemas"]["DecisionScope"];
+            /**
+             * Format: uuid
+             * @description The ID of the `decision` that the author saw on the issue, or null when it had none. When another one applies by then, nothing is stored (409). Absent: no check.
+             */
+            supersedes?: string | null;
         };
         /** @description One recorded decision; it never changes. */
         TriageDecision: {
@@ -1267,6 +1272,11 @@ export interface components {
             order: components["schemas"]["FindingOrder"];
             /** @description Every decision on this issue, the newest first; the first one applies. */
             decisions: components["schemas"]["TriageDecision"][];
+            /**
+             * Format: date-time
+             * @description When the place of this issue that was checked longest ago was checked, so it is true for every place.
+             */
+            checked_at: string;
         };
         /** @description Why an issue has its place: its group, its position over all the issues in scope (no filter) and each input of the order. An explanation, never a rating. */
         FindingOrder: {
@@ -1809,7 +1819,7 @@ export interface operations {
                     "application/json": components["schemas"]["Readiness"];
                 };
             };
-            /** @description A dependency is not ready; the message names it (code `not_ready`). */
+            /** @description A dependency is not ready; the message names it. Code `database_unavailable` when the database does not answer, else `not_ready`. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2637,6 +2647,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description Another decision applies than the one that `supersedes` names (code `decision_changed`). Nothing is stored. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description The body is not `application/json` (code `unsupported_media_type`). */
             415: {
                 headers: {
@@ -2646,7 +2665,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The status or scope is not one that can be recorded, the status needs a justification, or the justification is not valid, or the body has another field (code `invalid_decision`). Nothing is stored. */
+            /** @description The status or scope is not one that can be recorded, the status needs a justification, the justification or `supersedes` is not valid, or the body has another field (code `invalid_decision`). Nothing is stored. */
             422: {
                 headers: {
                     [name: string]: unknown;

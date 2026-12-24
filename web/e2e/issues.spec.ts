@@ -121,7 +121,9 @@ test.beforeAll(async ({ browser, baseURL, request }) => {
 			words: `Order of ${id}.`
 		};
 		return issue
-			? route.fulfill({ json: { issue, order, decisions: [] } })
+			? route.fulfill({
+					json: { issue, order, decisions: [], checked_at: new Date().toISOString() }
+				})
 			: route.fulfill({ status: 404, json: { error: { code: 'not_found', message: 'No.' } } });
 	});
 });

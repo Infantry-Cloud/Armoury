@@ -4,7 +4,8 @@
 	import { createQuery, type CreateMutationResult } from '@tanstack/svelte-query';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import Loaded from '$lib/design/Loaded.svelte';
-	import Pager, { keepPage } from '$lib/design/Pager.svelte';
+	import Pager from '$lib/design/Pager.svelte';
+	import { keepPage } from '$lib/design/pager';
 	import { number } from '$lib/messages/home';
 	import { software } from '$lib/messages/software';
 	import { endOfLifeRow, endOfLifeSource } from '$lib/software/end-of-life';
@@ -28,6 +29,7 @@
 		tab,
 		now,
 		reported = false,
+		reviewer = false,
 		check
 	}: {
 		detail: ArtifactDetail;
@@ -35,6 +37,8 @@
 		now: number;
 		/** Any cluster agent has reported (Story 3.5). */
 		reported?: boolean;
+		/** The user may review: an analyst or admin (Story 5.4). */
+		reviewer?: boolean;
 		check?: CreateMutationResult<void, Error, string>;
 	} = $props();
 
@@ -131,6 +135,7 @@
 			latest={trail.data?.items}
 			{now}
 			{reported}
+			{reviewer}
 			{check}
 		/>
 	{:else if tab === 'issues'}

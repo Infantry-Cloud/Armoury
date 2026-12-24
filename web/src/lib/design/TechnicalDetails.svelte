@@ -1,7 +1,8 @@
-<!-- The technical-details block (DESIGN.md technical-details, FR12): the vulnerability ID, its aliases and what found it (Story 4.13), the severity and its record (Story 5.1), KEV, each CVSS (Grype DB, CNA), the OSV severity and the raw EPSS value, each with its own source and retrieval time, and why the issue has its place in the order; no claim before a snapshot. -->
+<!-- The technical-details block (DESIGN.md technical-details, FR12): the vulnerability ID, its aliases and what found it (Story 4.13), the severity and its record (Story 5.1), KEV, each CVSS (Grype DB, CNA), the OSV severity and the raw EPSS value, each with its own source and retrieval time, why the issue has its place in the order and when it was checked; no claim before a snapshot. -->
 <script lang="ts">
 	import type { FindingGroup, FindingOrder } from '$lib/issues/issues';
 	import { foundByWords, technical } from '$lib/messages/issues';
+	import { reviewFacts } from '$lib/messages/review';
 	import type { EnrichmentLoaded } from '$lib/posture/posture';
 
 	type Details = NonNullable<FindingGroup['details']>;
@@ -16,8 +17,10 @@
 		order?: FindingOrder;
 		/** The order could not be read. */
 		orderFailed?: boolean;
+		/** The age of the check of the place that was checked longest ago; absent while it loads. */
+		checked?: string;
 	};
-	let { issue, loaded, order, orderFailed = false }: Props = $props();
+	let { issue, loaded, order, orderFailed = false, checked }: Props = $props();
 
 	const details = $derived(issue.details);
 	const aliases = $derived(
@@ -152,4 +155,7 @@
 			<dd data-order>{order?.words ?? technical.orderNotRead}</dd>
 		{/if}
 	</dl>
+	{#if checked}
+		<p class="mt-2 text-12 text-text-3" data-checked>{reviewFacts.checked(checked)}</p>
+	{/if}
 </section>

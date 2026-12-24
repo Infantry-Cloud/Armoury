@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use sqlx::{PgPool, query, query_scalar, types::Uuid};
 
 use crate::blackbox::{
-    TestResult,
+    Server, TestResult,
     decisions::{LOG4J, detail, issue_id, one_issue, path, recorded, stored},
     findings::{get, served},
 };
@@ -158,23 +158,26 @@ async fn a_new_decision_supersedes_the_last(superuser: PgPool) -> TestResult {
     Ok(())
 }
 
-#[sqlx::test(migrations = false)]
-async fn decisions_at_once_form_one_chain(superuser: PgPool) -> TestResult {
-    // NOTE: they wait for each other, so more of them pass the client's read limit over the port-forward.
-    const AT_ONCE: usize = 4;
-    let (store, server, auditor) = served(&superuser, "decisionrace").await?;
-    let mut sql = store.sql().await?;
-    one_issue(&mut sql).await?;
-    let analyst = store.session_for("analyst").await?;
-    let issue = issue_id(&server, &auditor, LOG4J)?;
+/// How many decisions are sent at once.
+/// NOTE: they wait for each other, so more of them pass the client's read limit over the port-forward.
+const AT_ONCE: usize = 4;
 
+/// The statuses of `AT_ONCE` decisions on `issue` sent at the same moment, each with the fields `more`.
+fn decide_at_once(
+    server: &Server,
+    analyst: &str,
+    issue: &str,
+    more: &Value,
+) -> Vec<Result<u16, String>> {
     let start = std::sync::Barrier::new(AT_ONCE);
-    let statuses: Vec<Result<u16, String>> = std::thread::scope(|scope| {
+    std::thread::scope(|scope| {
         let calls: Vec<_> = (0..AT_ONCE)
             .map(|at| {
-                let (server, analyst, issue, start) = (&server, &analyst, &issue, &start);
+                let start = &start;
                 scope.spawn(move || {
-                    let body = json!({ "status": "accepted", "justification": format!("{at}") });
+                    let mut body = more.clone();
+                    body["status"] = json!("accepted");
+                    body["justification"] = json!(format!("{at}"));
                     start.wait();
                     server
                         .decide(analyst, issue, &body)
@@ -187,7 +190,18 @@ async fn decisions_at_once_form_one_chain(superuser: PgPool) -> TestResult {
             .into_iter()
             .map(|call| call.join().unwrap_or(Err("a call panicked".to_owned())))
             .collect()
-    });
+    })
+}
+
+#[sqlx::test(migrations = false)]
+async fn decisions_at_once_form_one_chain(superuser: PgPool) -> TestResult {
+    let (store, server, auditor) = served(&superuser, "decisionrace").await?;
+    let mut sql = store.sql().await?;
+    one_issue(&mut sql).await?;
+    let analyst = store.session_for("analyst").await?;
+    let issue = issue_id(&server, &auditor, LOG4J)?;
+
+    let statuses = decide_at_once(&server, &analyst, &issue, &json!({}));
     assert_eq!(statuses, vec![Ok(201); AT_ONCE]);
 
     let rows = stored(&mut sql).await?;
@@ -200,5 +214,25 @@ async fn decisions_at_once_form_one_chain(superuser: PgPool) -> TestResult {
     assert_eq!(recorded(&mut sql).await?.len(), AT_ONCE);
     let read = detail(&server, &auditor, &issue)?;
     assert_eq!(read["issue"]["decision"]["id"], json!(before));
+    Ok(())
+}
+
+/// DW-208: of people who all saw no decision, one is first; the others are told and store nothing.
+#[sqlx::test(migrations = false)]
+async fn of_decisions_at_once_that_saw_none_only_the_first_is_stored(
+    superuser: PgPool,
+) -> TestResult {
+    let (store, server, auditor) = served(&superuser, "decisionfirst").await?;
+    let mut sql = store.sql().await?;
+    one_issue(&mut sql).await?;
+    let analyst = store.session_for("analyst").await?;
+    let issue = issue_id(&server, &auditor, LOG4J)?;
+
+    let saw_none = json!({ "supersedes": null });
+    let mut statuses = decide_at_once(&server, &analyst, &issue, &saw_none);
+    statuses.sort();
+    assert_eq!(statuses, [Ok(201), Ok(409), Ok(409), Ok(409)]);
+    assert_eq!(stored(&mut sql).await?.len(), 1);
+    assert_eq!(recorded(&mut sql).await?.len(), 1);
     Ok(())
 }

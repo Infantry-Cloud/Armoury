@@ -1,29 +1,35 @@
-<!-- The selected issue on Home and Issues (FR12, UX-DR9): a tab bar with one tab and what its end holds, the title, the record's first sentence with its source, severity, the Actively exploited pill with its KEV tag, the facts and the technical details, which also ask why the issue has its place in the order (Story 5.1). -->
+<!-- The selected issue (FR12, UX-DR9): Overview on Home, Review on Issues (Story 5.4). A tab bar with one tab and what its end holds, the title, the record's first sentence with its source, severity, the Actively exploited pill with its KEV tag, the facts, what the page adds (a Review link, the review panel) and the technical details, which also ask why the issue has its place in the order (Story 5.1). -->
 <script lang="ts">
 	import Activity from '@lucide/svelte/icons/activity';
 	import Scale from '@lucide/svelte/icons/scale';
+	import { resolve } from '$app/paths';
 	import { createQuery } from '@tanstack/svelte-query';
 	import type { Snippet } from 'svelte';
 	import SeverityMarker from '$lib/design/SeverityMarker.svelte';
 	import StatusChip from '$lib/design/StatusChip.svelte';
 	import TechnicalDetails from '$lib/design/TechnicalDetails.svelte';
-	import { pieces } from '$lib/messages/home';
-	import { GROUP_WORDS, issues, SOURCE_TERMS, SOURCE_WORDS } from '$lib/messages/issues';
+	import { ageWords, pieces } from '$lib/messages/home';
+	import { GROUP_WORDS, issueList, issues, SOURCE_TERMS, SOURCE_WORDS } from '$lib/messages/issues';
+	import { reviewFacts } from '$lib/messages/review';
 	import type { EnrichmentLoaded } from '$lib/posture/posture';
 	import { findingKey, fixWords, loadFinding, settled, type FindingGroup } from './issues';
+	import { exposureQuery, whatToDo } from './review';
 
 	let {
 		issue,
 		loaded,
-		tab = issues.overview,
-		end
+		tab = 'overview',
+		end,
+		children
 	}: {
 		issue: FindingGroup;
 		loaded: EnrichmentLoaded;
-		/** The name of the one tab: Overview on Home, Review on Issues. */
-		tab?: string;
+		/** The one tab and its facts: Overview on Home, Review on Issues. */
+		tab?: 'overview' | 'review';
 		/** The end of the tab bar: the position and its keys on Issues. */
 		end?: Snippet;
+		/** Between the facts and the technical details; absent for an auditor. */
+		children?: Snippet;
 	} = $props();
 
 	// ponytail: no poll, as each read ranks the whole fleet (DW-109); a new selection, a changed row or
@@ -35,6 +41,12 @@
 		staleTime: 10_000
 	}));
 	const title = $derived(`${issue.package.name} ${issue.package.version}`);
+	// As in the Software detail, the age counts from when the answer was read.
+	const checked = $derived(
+		finding.data?.checked_at
+			? ageWords(Math.max(0, (finding.dataUpdatedAt - Date.parse(finding.data.checked_at)) / 1_000))
+			: undefined
+	);
 </script>
 
 <!-- NOTE: Exposure arrives with Story 6.3; How to fix and Details wait for UX (EXPERIENCE Open item 14). -->
@@ -49,7 +61,7 @@
 				aria-controls="issue-panel"
 				class="bg-forest px-6.5 text-15 font-semibold text-on-forest focus-visible:outline-lime"
 			>
-				{tab}
+				{tab === 'review' ? issueList.review : issues.overview}
 			</button>
 		</div>
 		{@render end?.()}
@@ -60,7 +72,8 @@
 		aria-labelledby="issue-tab"
 		class="flex flex-col gap-4 px-detail-cell-x py-detail-cell-y"
 	>
-		<h2 class="text-24 font-semibold text-text">
+		<!-- Focused after Save and next, so `J` and `K` work on (Story 5.4). -->
+		<h2 tabindex="-1" class="text-24 font-semibold text-text">
 			{issue.package.name} <span class="font-normal text-text-3">{issue.package.version}</span>
 		</h2>
 		{#if issue.sentence}
@@ -100,18 +113,49 @@
 		>
 			<dt class="text-text-2">{issues.vulnerability}</dt>
 			<dd class="font-mono text-14 text-text">{issue.vulnerability_id}</dd>
-			<dt class="text-text-2">{issues.foundIn}</dt>
-			<dd class="text-text">{pieces(issue.places)}</dd>
-			<dt class="text-text-2">{issues.theFix}</dt>
-			<dd class="text-text">{fixWords(issue.fix)}</dd>
+			{#if tab === 'review'}
+				<dt class="text-text-2">{reviewFacts.exposure}</dt>
+				<dd class="flex flex-wrap gap-x-3 text-text">
+					{reviewFacts.places(issue.places)}
+					<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/exposure') with its query -->
+					<a
+						href="{resolve('/exposure')}{exposureQuery(issue)}"
+						class="font-medium text-forest-ink underline-offset-2 hover:underline"
+					>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
+						{reviewFacts.seeMap}
+					</a>
+				</dd>
+				<dt class="text-text-2">{reviewFacts.whatToDo}</dt>
+				<dd class="text-text">{whatToDo(issue)}</dd>
+			{:else}
+				<dt class="text-text-2">{issues.foundIn}</dt>
+				<dd class="text-text">{pieces(issue.places)}</dd>
+				<dt class="text-text-2">{issues.theFix}</dt>
+				<dd class="text-text">{fixWords(issue.fix)}</dd>
+			{/if}
 			<dt class="text-text-2">{issues.reviewStatus}</dt>
-			<dd><StatusChip status={issue.triage_status} /></dd>
+			<dd class="flex flex-col items-start gap-1.5" data-review-status>
+				<StatusChip status={issue.triage_status} />
+				{#if tab === 'review' && issue.decision}
+					<p class="text-14 text-text-2">
+						{reviewFacts.decided(issue.decision.author, issue.decision.decided_at)}
+					</p>
+					{#if issue.decision.justification}
+						<p class="max-w-[58ch] text-14 break-words whitespace-pre-wrap text-text">
+							{issue.decision.justification}
+						</p>
+					{/if}
+				{/if}
+			</dd>
 		</dl>
+		{@render children?.()}
 		<TechnicalDetails
 			{issue}
 			{loaded}
 			order={finding.data?.order}
 			orderFailed={finding.isError && !finding.data}
+			{checked}
 		/>
 	</div>
 </section>

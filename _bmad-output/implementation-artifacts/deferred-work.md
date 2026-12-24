@@ -983,6 +983,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 5.2 Build, 2026-12-24): while the workstation had no stable network, `issues.spec.ts` stopped in the sign-in hook. With a stable link, the full `mise run e2e` passed 68 of 68 in 16.3 min.
 - Progress (Story 5.2 close, 2026-12-24): two full runs from the workstation were red (3 and 5 failed). One failure was a real race in `issues.spec.ts` (a late preferences answer of the page before counted as the new page's); it is fixed. The others were three 30 s sign-in hooks, two 5 s render bounds and two test limits (90 and 120 s), while one `kubectl` call took 6 to 14 s over the relay. `palette.spec.ts::visit` waits in the same way as the fixed helper, so it can have the same race. The same 68 specs with the browser inside the cluster, against the same dev deployment, passed 68 of 68 (10.0 min). Owner unchanged.
 - Progress (Story 5.3 close, 2026-12-24): one full run from the workstation was red: 38 passed, 2 failed (the 30 s sign-in hooks of `issues.spec.ts` and `palette.spec.ts`), 28 did not run. One `kubectl` call took 8 to 10 s, and the hook reads the credential with `kubectl`. The same 68 specs with the browser inside the cluster, against the same dev deployment, passed 68 of 68 (7.5 min). This is the third close in a row with that detour. Owner unchanged.
+- Progress (Story 5.4 Build, 2026-12-24): one full run from the workstation was red: 48 passed, 7 failed (5 s render bounds and 30 s sign-in hooks), 21 did not run. The same specs with the browser inside the cluster, against the same dev deployment, passed 76 of 80; one new test of `review.spec.ts` was wrong and stopped three after it. After the fix the 12 tests of that file passed there. Owner unchanged.
 
 ## DW-103: Home shows no row for OCI artifacts that Armoury cannot check
 
@@ -1057,6 +1058,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 5.2 Build, 2026-12-24): the list takes filters and gives the counts beside them in the same two reads. On the `mise run dev` deployment (12,952 issues, end to end) the default list took 1.0 to 1.6 s (1.3 to 1.5 s before) with one 4.0 s outlier, a filtered one 0.6 to 1.1 s. Issues now also calls it for each filter change and page, and the web app drops a superseded read, but Postgres still finishes that statement (review finding B3). Not measured at the scale anchor. The entry stays open.
 - Progress (Story 5.3 Build, 2026-12-24): both reads now join the decisions (`triage::decided`), which reads `scan.findings` one more time per ranking. On the dev deployment (39,442 findings, 12,952 issues) the default list took 1.04 s before and 1.65 to 1.77 s after (medians of 8 reads), with 2 decisions. In `psql` one ranking takes about 0.1 s more with 2 decisions, and about 1.1 s in total with 10,000 decisions in a temporary table. So the cost grows with the number of decisions, and the read model or materialised view of this entry must hold the status too.
 - Progress (Story 5.3 Build review, 2026-12-24, findings B1 and B2): the status join alone, best of 5 on the dev database at 2, 100, 1,000 and 11,000 decisions: the shipped form 84, 46, 197 and 945 ms; a lateral join from the decisions 22, 82, 1,151 and 9,581 ms; an equality join on the unnested aliases 113, 89, 104 and 714 ms. No form is better at each size, so the shipped one stays. A `POST` of a decision hashes the key of every finding to find its issue: 187 ms at 39,442 findings.
+- Progress (Story 5.4 Build, 2026-12-24): each saved decision reads the list and the Needs attention entry again. On the `mise run dev` data (12,952 issues) that took 2.2 s and 1.8 s, and the next issue's detail 1.0 s; the POST took 0.18 s. The panel does not wait for them.
 
 ## DW-110: Below 1024 px Home never shows its detail column without a selected issue
 
@@ -1959,6 +1961,8 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Moved (2026-12-21, sprint-change-proposal-2026-12-21-epic-4-trace.md, approved by Daniel): Story 4.3 AC 3 and Story 4.4 AC 4 now name the Home issue overview. Story 5.2 gains one AC: a Software detail issue row opens the issue in the Issues detail, with the pill, the tag and the block. Story 5.4 already lists them.
 - Progress (Story 5.2 Build, 2026-12-24): the Issues detail shows the pill, the KEV tag and the block, and a Software detail issue row opens it (`web/e2e/issues.spec.ts`). The rest is Story 5.4.
 - Owner change (Story 5.2 close, 2026-12-24): Story 5.2 delivered its part (its AC 8), so Story 5.4 alone owns the entry: the review panel keeps the pill, the tag and the block, and shows the check time.
+- Progress (Story 5.4 Build, 2026-12-24): the Review tab shows the pill, the KEV tag and the block with its check time (`checked_at`) beside the review panel (`issues-list.test.ts`, `web/e2e/review.spec.ts`).
+- Progress (Story 5.4 Build review, 2026-12-24): `web/e2e/review.spec.ts` reads the check time in a browser. The close of Story 5.4 can set this entry to `resolved`.
 
 ## DW-194: OSV findings have no bundle test and no scale-anchor measure, and the fleet bundle size is not recorded
 
@@ -2098,6 +2102,8 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 5.3, Build review (2026-12-24), finding B8
 - Severity: medium
 - Detail: `POST /api/v1/findings/{id}/decisions` (`control-plane/src/triage/`) takes no "decision I saw", and the answer does not name the decision that it superseded. Two people who review the same issue at once both get 201, the later decision applies, and neither is told. A second click or a retry also records a second, permanent decision with the same content. Nothing is lost: both decisions are in `decisions` and in the ledger. Settle: when UX has the rule for Open item 30, add an optional field with the current decision's ID and answer 409 when it is not the current one, or show the change after the save.
+- Progress (Story 5.4 Build, 2026-12-24): the body takes an optional `supersedes`; another current decision gives 409 `decision_changed` and stores nothing (`decision_refusals.rs::a_decision_on_a_changed_issue_stores_nothing`). The review panel always sends it, says who changed the issue, and counts a repeated save after a lost answer as saved.
+- Progress (Story 5.4 Build review, 2026-12-24): `decisions.rs::of_decisions_at_once_that_saw_none_only_the_first_is_stored` sends four decisions at once: one 201, three 409, one stored row. The close of Story 5.4 can set this entry to `resolved`.
 
 ## DW-209: `main.rs` has two lines left before the 500-line limit
 
@@ -2123,3 +2129,13 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Severity: low
 - Detail: `issue_detail::the_detail_explains_the_order` failed one time in a run of 96 tests over the port-forward and passed in the next run: a High issue was in the list and not in the detail that the test read after it. The likely cause, not proven, is in the test data. `scan/osv/follow.rs::pass` reads the newest OSV snapshot and, in a second statement, the newest finished pass. The test writes three snapshots, each with its finished pass. When the follower's tick falls between two of them, the two answers do not match, so it starts a pass in `ids` mode, which removes every OSV finding. The product then only does one pass too many. Settle: hold the pass lock (`osv_pass`) in the test while it reads, or write the three snapshots in one transaction.
 - Progress (Story 5.3 close, 2026-12-24): `the_detail_explains_the_order` passed in CI run 51614403428. Owner unchanged.
+- Progress (Story 5.4 Build, 2026-12-24): `enrichment_rows::osv` writes all the snapshots and their finished passes in one transaction, so the follower cannot read between two of them.
+- Progress (Story 5.4 Build review, 2026-12-24): `the_detail_explains_the_order` passed in a run of 26 database tests over the port-forward. The close of Story 5.4 can set this entry to `resolved`.
+
+## DW-212: A cluster sign-in secret is in a local agent session file
+
+- Status: open
+- Owner: Daniel (only he can change the secret)
+- Source: Story 5.4, Build (2026-12-24)
+- Severity: high
+- Detail: while the Build subagent looked for the cause of a slow cluster link, it printed the workstation's kubeconfig. The output holds the OIDC client secret of the `tsidp-vcluster` entry. The text is in `~/.config/pi/aio/subagents/runs/658c4604-40f5-4183-ae5a-3097b9034a83/child-0/session.jsonl`, and it went to the model provider as part of that session. It is not in this repository (the story diff was searched) and not in Linear. Settle: change the client secret, update the kubeconfig, then delete that session file. To prevent it, agents can use `kubectl config view` without `--raw`, which hides secret values, or a guard can block reads of the kubeconfig.

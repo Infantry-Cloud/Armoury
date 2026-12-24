@@ -105,9 +105,12 @@ async fn the_detail_explains_the_order(superuser: PgPool) -> TestResult {
 
     kev(&mut sql, "2026.12.11", &[(LISTED, "2026-12-01")]).await?;
     epss(&mut sql, "2026-12-11", &[(LOWER, "0.2"), (LISTED, "0.50")]).await?;
-    osv(&mut sql, "2026-12-10T08:15:30Z", BY_OSV).await?;
-    osv(&mut sql, "2026-12-11T08:15:30Z", ADVISORY).await?;
-    osv(&mut sql, "2026-12-12T08:15:30Z", UNRATED_BY_OSV).await?;
+    let snapshots = [
+        ("2026-12-10T08:15:30Z", BY_OSV),
+        ("2026-12-11T08:15:30Z", ADVISORY),
+        ("2026-12-12T08:15:30Z", UNRATED_BY_OSV),
+    ];
+    osv(&mut sql, &snapshots).await?;
 
     // Every listed issue: the same issue, and the position that the list gives it.
     let listed = items(&server, &auditor)?;
@@ -229,5 +232,36 @@ async fn the_detail_explains_the_order(superuser: PgPool) -> TestResult {
     }
     let path = format!("/api/v1/findings/{gone}");
     assert_eq!(server.send("GET", &path, &[], "")?.status, 401);
+    Ok(())
+}
+
+#[sqlx::test(migrations = false)]
+async fn the_check_time_is_that_of_the_place_checked_longest_ago(superuser: PgPool) -> TestResult {
+    let (store, server, auditor) = served(&superuser, "issuechecked").await?;
+    let mut sql = store.sql().await?;
+    let db = grype_db(&mut sql).await?;
+    let ok = "status = 'ok', last_success_at = now()";
+    connection(&mut sql, A, "https://registry-a.example", ok).await?;
+    // 1 and 2 have the issue, 3 has it out of scope, 4 has only another one.
+    let places = [(1, A, false), (2, A, false), (3, A, true), (4, A, false)];
+    checked(&mut sql, &db, &places).await?;
+    for n in [1, 2, 3] {
+        finding(&mut sql, n, &Finding::new(PLAIN, "high")).await?;
+    }
+    finding(&mut sql, 4, &Finding::new(LISTED, "high")).await?;
+    query(
+        "UPDATE scan.scans SET evaluated_at = now() - right(artifact_id::text, 1)::int * interval '1 hour'",
+    )
+    .execute(&mut sql)
+    .await?;
+
+    let issue = item(&items(&server, &auditor)?, PLAIN)?;
+    let checked_at = timestamp(&detail(&server, &auditor, &issue)?["checked_at"])?;
+    let of_second = "SELECT floor(extract(epoch FROM evaluated_at) * 1000000)::bigint FROM scan.scans \
+        WHERE artifact_id = '00000000-0000-7000-8000-000000000002'";
+    assert_eq!(
+        checked_at.as_microsecond(),
+        micros(&mut sql, of_second).await?
+    );
     Ok(())
 }

@@ -116,31 +116,42 @@ struct Issue {
     package: Package,
 }
 
+/// What became of a decision that was sent.
+pub(super) enum Outcome {
+    Recorded(Decision),
+    /// No issue in scope has the ID.
+    NoIssue,
+    /// Another decision applies than the one that its author saw; nothing is stored.
+    Changed,
+}
+
 impl Triage {
-    /// Records `new` on the issue with this ID, with its ledger entry, in one transaction; None when
-    /// no issue in scope has the ID.
+    /// Records `new` on the issue with this ID, with its ledger entry, in one transaction.
     pub(super) async fn record(
         &self,
         issue_id: &str,
         new: &New,
         author: &Claims,
-    ) -> Result<Option<Decision>, Error> {
+    ) -> Result<Outcome, Error> {
         let mut transaction = self.pool.begin().await?;
         // NOTE: before the chain lock, as it hashes the key of every finding in scope.
         let Some(issue) = issue(&mut transaction, issue_id).await? else {
-            return Ok(None);
+            return Ok(Outcome::NoIssue);
         };
         // From here decisions run one at a time, so each one supersedes the one before it.
         evidence::hold_chain(&mut transaction).await?;
         let aliases = aliases(&mut transaction, &issue).await?;
         // A scan resolved the issue while this decision waited for the lock.
         if aliases.is_empty() {
-            return Ok(None);
+            return Ok(Outcome::NoIssue);
         }
         let supersedes = attached(&mut transaction, &issue.package, &aliases)
             .await?
             .first()
             .map(|decision| decision.decision_id);
+        if new.seen.is_some_and(|seen| seen != supersedes) {
+            return Ok(Outcome::Changed);
+        }
         let actor = format!("user:{}", author.user_id);
         let (status, scope) = (new.status.to_string(), new.scope.to_string());
         let fact = evidence::Fact {
@@ -184,7 +195,7 @@ impl Triage {
         .fetch_one(&mut *transaction)
         .await?;
         transaction.commit().await?;
-        Ok(Some(decision))
+        Ok(Outcome::Recorded(decision))
     }
 }
 

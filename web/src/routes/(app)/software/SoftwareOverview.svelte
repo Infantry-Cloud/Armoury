@@ -3,7 +3,10 @@
 	import Clock from '@lucide/svelte/icons/clock';
 	import type { CreateMutationResult } from '@tanstack/svelte-query';
 	import Sparkline from '$lib/design/Sparkline.svelte';
+	import { resolve } from '$app/paths';
+	import { issuesQuery } from '$lib/issues/filters';
 	import { number } from '$lib/messages/home';
+	import { review } from '$lib/messages/review';
 	import { software } from '$lib/messages/software';
 	import { lastDeployedWords, runningPaths } from '$lib/software/deployment';
 	import { endOfLifeCaveat, endOfLifeLines } from '$lib/software/end-of-life';
@@ -23,6 +26,7 @@
 		latest,
 		now,
 		reported = false,
+		reviewer = false,
 		check
 	}: {
 		detail: ArtifactDetail;
@@ -32,10 +36,16 @@
 		now: number;
 		/** Any cluster agent has reported: without `deployment` the software cannot run. */
 		reported?: boolean;
+		/** The user may review: an analyst or admin (Story 5.4). */
+		reviewer?: boolean;
 		check?: CreateMutationResult<void, Error, string>;
 	} = $props();
 
 	const gap = $derived(issuesGap(detail, now));
+	// ponytail: over the issues that the cell shows; a `status=untriaged` read finds a later one, at the cost of DW-109.
+	const toReview = $derived(
+		issues?.items.find((issue) => issue.triage_status === 'untriaged') ?? issues?.items[0]
+	);
 	const trend = $derived(detail.issues_trend.map((point) => point.open));
 	const packages = $derived(detail.packages);
 	const paths = $derived(runningPaths(detail.locations));
@@ -113,6 +123,22 @@
 		</p>
 	{:else if issues && issues.items.length > 0}
 		<IssueRows rows={issues.items} />
+		{#if reviewer && toReview}
+			<div class="border-t border-rule px-detail-cell-x pt-4 pb-detail-cell-y">
+				<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/issues') with the issue -->
+				<a
+					href="{resolve('/issues')}{issuesQuery(
+						{ review: toReview.triage_status === 'untriaged' ? 'not-reviewed' : 'all' },
+						toReview.id
+					)}"
+					class="inline-flex min-h-button-height items-center rounded-sm border-b border-chip-hover bg-chip px-4 font-medium text-text hover:bg-chip-hover"
+					data-review
+				>
+					<!-- eslint-enable svelte/no-navigation-without-resolve -->
+					{review.open}
+				</a>
+			</div>
+		{/if}
 	{:else if issues}
 		<p class="px-detail-cell-x pb-detail-cell-y text-14 text-text-2">{software.noIssuesListed}</p>
 	{/if}

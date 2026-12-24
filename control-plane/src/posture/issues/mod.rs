@@ -13,7 +13,7 @@ use armoury_httpapi::models::{self, SeverityGroup, TriageStatus};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use sqlx::PgPool;
 
-use super::Error;
+use super::{Error, time};
 use crate::triage;
 use row::Row;
 pub(crate) use row::id as issue_id;
@@ -80,6 +80,7 @@ impl Issues {
             return Ok(None);
         };
         let order = explained::order(&one)?;
+        let checked_at = time(one.checked_us)?;
         let decisions = one
             .decisions
             .into_iter()
@@ -89,6 +90,7 @@ impl Issues {
             item(one.row)?,
             order,
             decisions,
+            checked_at,
         )))
     }
 }

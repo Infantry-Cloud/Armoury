@@ -4,7 +4,8 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import InlineError from '$lib/design/InlineError.svelte';
 	import Loaded from '$lib/design/Loaded.svelte';
-	import Pager, { keepPage } from '$lib/design/Pager.svelte';
+	import Pager from '$lib/design/Pager.svelte';
+	import { keepPage } from '$lib/design/pager';
 	import { errorMessage } from '$lib/envelope';
 	import {
 		AUTH_TYPES,

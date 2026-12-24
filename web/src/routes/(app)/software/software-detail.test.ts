@@ -1,5 +1,6 @@
 // Stories 2.11 (AC 1, AC 2), 3.5 (AC 3), 3.6 (AC 2), 4.2 (AC 5) and 4.9 (AC 5, AC 7): the Software detail, where it runs, by type and source, Last checked, the mono fingerprint, no freshness strip, and the Issues, Packages and Audit trail tabs with rows.
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import type { User } from '$lib/auth/session';
 import { text } from '$lib/design/rendered';
 import type {
 	ArtifactDetail,
@@ -450,4 +451,23 @@ describe('where it runs (Story 3.5)', () => {
 		);
 		expect(text(info(cached))).toContain('Runs in Unknown Copies Unknown Built');
 	});
+});
+
+test('the Issues cell has one Review, for its first issue that is not reviewed yet, else its first; none for an auditor (Story 5.4)', () => {
+	const review = (list: FindingList, user: User = { username: 'ana', role: 'analyst' }) => {
+		const body = softwareView(user, { tab: 'overview', parts: { 'first-issues': list } });
+		return [...body.matchAll(/<a [^>]*href="([^"]*)"[^>]*data-review[=" >]/g)].map(
+			([, href]) => href
+		);
+	};
+	const items = THREE_ISSUES.items.map((issue, at) => ({
+		...issue,
+		id: `r${at}`,
+		triage_status: at === 1 ? ('untriaged' as const) : ('mitigated' as const)
+	}));
+	// Save and next then walks what is not reviewed yet, not every issue of the fleet.
+	expect(review({ ...THREE_ISSUES, items })).toEqual(['/issues?issue=r1']);
+	const reviewed = items.map((issue) => ({ ...issue, triage_status: 'accepted' as const }));
+	expect(review({ ...THREE_ISSUES, items: reviewed })).toEqual(['/issues?review=all&amp;issue=r0']);
+	expect(review({ ...THREE_ISSUES, items }, auditor)).toEqual([]);
 });

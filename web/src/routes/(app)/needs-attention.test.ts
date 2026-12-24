@@ -19,6 +19,7 @@ import {
 	admin,
 	answer,
 	asPage,
+	auditor,
 	counts,
 	NO_ISSUES,
 	page,
@@ -169,12 +170,12 @@ describe('with issues that need attention', () => {
 		expect(detailTag(view(checked, admin, Home, LIST))).not.toMatch(/\bmax-lg:hidden\b/);
 	});
 
-	test('Open issues: summary rows in order, hidden at 0 where allowed, then the review line and See all', () => {
+	test('Open issues: summary rows in order, hidden at 0 where allowed, then the review line, See all and Review all N', () => {
 		const open = part(view(checked, admin, Home, LIST), 'data-open-issues');
 		const groups = [...open.matchAll(/data-group="(\w+)"/g)].map((match) => match[1]);
 		expect(groups).toEqual(['critical', 'high', 'medium', 'low', 'unrated']);
 		expect(text(open)).toBe(
-			'Open issues 21 Critical 12 High 3 Medium 0 Low 5 Not rated yet 1 21 not reviewed yet · 0 reviewed · See all'
+			'Open issues 21 Critical 12 High 3 Medium 0 Low 5 Not rated yet 1 21 not reviewed yet · 0 reviewed · See all Review all 12'
 		);
 		// Each row opens its group, over every status as its count is; See all opens every issue (Story 5.2).
 		const links = [...open.matchAll(/<a href="([^"]*)"/g)].map((match) => match[1]);
@@ -184,9 +185,9 @@ describe('with issues that need attention', () => {
 			'/issues?review=all&amp;group=medium',
 			'/issues?review=all&amp;group=low',
 			'/issues?review=all&amp;group=unrated',
-			'/issues?review=all'
+			'/issues?review=all',
+			'/issues?review=needs-attention'
 		]);
-		expect(controls(open).at(-1)).toBe('a:See all');
 		const exploited = view(checked, admin, Home, {
 			...LIST,
 			page: { ...LIST.page, counts: { ...COUNTS, exploited: 1 } }
@@ -206,7 +207,7 @@ describe('with issues that need attention', () => {
 				'Apache Log4j2 JNDI features do not protect against attacker-controlled LDAP endpoints. ' +
 				'Vulnerability data · Grype DB · retrieved 6 Dec Critical ' +
 				'Vulnerability CVE-2021-44228 Found in 3 pieces of software The fix Fixed in 2.17.1 ' +
-				'Review status Not reviewed yet ' +
+				'Review status Not reviewed yet Review ' +
 				'Technical details Vulnerability CVE-2021-44228 Found by Vulnerability data · Grype DB ' +
 				'KEV not listed CVSS not recorded yet ' +
 				'CVE record no CVE record OSV no OSV advisory EPSS no score'
@@ -322,7 +323,8 @@ describe('with issues that need attention', () => {
 				],
 				words
 			},
-			decisions: []
+			decisions: [],
+			checked_at: new Date(Date.now() - 38.5 * 60_000).toISOString()
 		};
 		const client = new QueryClient();
 		client.setQueryData(postureKey, enriched);
@@ -335,7 +337,7 @@ describe('with issues that need attention', () => {
 		expect(block).toContain(
 			'Severity Critical, from GHSA-jfh8-c2jp-5v3q · Grype DB · retrieved 6 Dec'
 		);
-		expect(block.endsWith(`Order ${words}`)).toBe(true);
+		expect(block.endsWith(`Order ${words} Checked 38 min ago`)).toBe(true);
 		expect(text(body).split(words)).toHaveLength(2);
 	});
 
@@ -377,10 +379,27 @@ describe('with issues that need attention', () => {
 		expect(text(one).startsWith('Open issues 21')).toBe(true);
 	});
 
-	test('no lime action on Home before Story 5.4, and no spinner', () => {
-		const body = view(checked, admin, Home, LIST);
+	test('Review opens the issue with the Needs attention filter, Review all 12 the filter alone; it is the one lime action (Story 5.4)', () => {
+		for (const role of ['analyst', 'admin'] as const) {
+			const body = view(checked, { username: 'ada', role }, Home, LIST, 'c');
+			const review = body.match(/<a [^>]*data-review(?:=""|[ >])[\s\S]*?<\/a>/)?.[0] ?? '';
+			expect(text(review)).toBe('Review');
+			expect(review).toContain('href="/issues?review=needs-attention&amp;issue=c"');
+			expect(review).toContain('bg-chip');
+			const all = body.match(/<a [^>]*data-review-all[\s\S]*?<\/a>/)?.[0] ?? '';
+			expect(text(all)).toBe('Review all 12');
+			expect(all).toContain('href="/issues?review=needs-attention"');
+			expect(limeFills(all)).toBe(1);
+			expect(limeFills(body)).toBe(1);
+			expect(body).not.toMatch(/animate-|spinner/);
+		}
+	});
+
+	test('an auditor gets neither Review nor Review all (Story 5.4)', () => {
+		const body = view(checked, auditor, Home, LIST);
+		expect(body).toContain('data-issue-overview');
+		expect(body).not.toMatch(/data-review(?:-all)?[=" >]/);
 		expect(limeFills(body)).toBe(0);
-		expect(body).not.toMatch(/animate-|spinner/);
 	});
 });
 

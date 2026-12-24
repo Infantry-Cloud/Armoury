@@ -6,7 +6,8 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import CheckingBand from '$lib/design/CheckingBand.svelte';
 	import Loaded from '$lib/design/Loaded.svelte';
-	import Pager, { keepPage } from '$lib/design/Pager.svelte';
+	import Pager from '$lib/design/Pager.svelte';
+	import { keepPage } from '$lib/design/pager';
 	import Surface from '$lib/design/Surface.svelte';
 	import { shell } from '$lib/messages/catalogue';
 	import { software } from '$lib/messages/software';
@@ -217,6 +218,7 @@
 			tab={data.tab}
 			{now}
 			{reported}
+			reviewer={analyst}
 			check={analyst ? check : undefined}
 		/>
 	{:else if selected}

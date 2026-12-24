@@ -96,14 +96,14 @@ export type KeyHandlerOptions = {
 	onWindow: (open: boolean) => void;
 };
 
-/** True for a text field (input, textarea, select, contenteditable) or an open menu or listbox, or inside one. */
+/** True for a text field (input, textarea, select, contenteditable; not a radio button) or an open menu or listbox, or inside one. */
 export function isEditable(target: EventTarget | null): boolean {
 	const element = target as Partial<HTMLElement> | null;
 	if (!element || typeof element.closest !== 'function') return false;
 	if (element.isContentEditable) return true;
 	return (
 		element.closest(
-			'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="menu"], [role="listbox"]'
+			'input:not([type="radio"]), textarea, select, [contenteditable]:not([contenteditable="false"]), [role="menu"], [role="listbox"]'
 		) !== null
 	);
 }

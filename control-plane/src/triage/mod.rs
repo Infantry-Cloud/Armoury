@@ -7,8 +7,9 @@ mod store;
 pub use api::take_over;
 pub(crate) use store::{Applied, Decision, Package, attached, current, decided};
 
-use armoury_httpapi::models;
+use armoury_httpapi::{models, types::Nullable};
 use sqlx::PgPool;
+use uuid::Uuid;
 
 /// The most characters of a justification, as the contract and `triage.decisions` have it.
 const JUSTIFICATION_MAX: usize = 4000;
@@ -29,6 +30,8 @@ struct New {
     status: models::DecisionStatus,
     justification: Option<String>,
     scope: models::DecisionScope,
+    /// The decision that the author saw on the issue, `Some(None)` for none; None: do not check it.
+    seen: Option<Option<Uuid>>,
 }
 
 impl New {
@@ -58,6 +61,10 @@ impl New {
             status: input.status,
             justification,
             scope: input.scope.unwrap_or(models::DecisionScope::AllPlaces),
+            seen: input.supersedes.map(|seen| match seen {
+                Nullable::Present(id) => Some(id),
+                Nullable::Null => None,
+            }),
         })
     }
 }

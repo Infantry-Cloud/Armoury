@@ -16,7 +16,7 @@ use axum_extra::extract::CookieJar;
 use headers::Host;
 use http::{Method, StatusCode};
 
-use super::{New, Triage};
+use super::{New, Triage, store::Outcome};
 use crate::{
     auth::Claims,
     httpapi::{Api, envelope, internal_error},
@@ -25,7 +25,7 @@ use crate::{
 
 const PATH: &str = "/api/v1/findings/{id}/decisions";
 /// The fields of `TriageDecisionInput`, which has no additional ones.
-const FIELDS: [&str; 3] = ["status", "justification", "scope"];
+const FIELDS: [&str; 4] = ["status", "justification", "scope", "supersedes"];
 
 /// Route layer inside RBAC: records a decision itself; every other request goes on.
 pub async fn take_over(State(triage): State<Triage>, request: Request, next: Next) -> Response {
@@ -62,11 +62,13 @@ impl Triage {
             .as_object()
             .and_then(|fields| fields.keys().find(|name| !FIELDS.contains(&name.as_str())));
         if unknown.is_some() {
-            return invalid("A decision has only a status, a justification and a scope.");
+            return invalid(
+                "A decision has only a status, a justification, a scope and supersedes.",
+            );
         }
         let Ok(input) = serde_json::from_value::<models::TriageDecisionInput>(body) else {
             return invalid(
-                "The status must be not_affected, mitigated, accepted or fix_planned, the justification a text and the scope all_places.",
+                "The status must be not_affected, mitigated, accepted or fix_planned, the justification a text, the scope all_places and supersedes the ID of a decision or null.",
             );
         };
         let new = match New::checked(input) {
@@ -78,8 +80,15 @@ impl Triage {
             _ => return no_such_issue(),
         };
         let recorded = match self.record(&issue_id, &new, &author).await {
-            Ok(Some(decision)) => decision.model(),
-            Ok(None) => return no_such_issue(),
+            Ok(Outcome::Recorded(decision)) => decision.model(),
+            Ok(Outcome::NoIssue) => return no_such_issue(),
+            Ok(Outcome::Changed) => {
+                return envelope(
+                    StatusCode::CONFLICT,
+                    "decision_changed",
+                    "Another decision applies to this issue now. Nothing was recorded.",
+                );
+            }
             Err(error) => Err(error),
         };
         match recorded {

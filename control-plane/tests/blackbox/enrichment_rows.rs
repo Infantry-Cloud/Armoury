@@ -45,26 +45,29 @@ pub async fn epss(sql: &mut PgConnection, version: &str, scores: &[(&str, &str)]
     Ok(())
 }
 
-/// OSV `version` with the one record `record`, which joins on its own ID. The follower's pass for it
+/// OSV snapshots as `(version, record ID)`; each record joins on its own ID. The follower's pass for each
 /// is already finished (mode and rules as `scan::osv` has them), so it leaves the test's rows alone.
-pub async fn osv(sql: &mut PgConnection, version: &str, record: &str) -> TestResult {
+/// NOTE: one transaction: between two of them the follower would start a pass of its own (DW-211).
+pub async fn osv(sql: &mut PgConnection, snapshots: &[(&str, &str)]) -> TestResult {
     let mut transaction = sql.begin().await?;
-    let id = snapshot(&mut transaction, "osv", version).await?;
-    query(
-        "INSERT INTO enrichment.osv_records (id, snapshot_id, keys, modified, summary, severity, affected) \
-         VALUES ($1, $2, ARRAY[$1], '2026-12-10T08:00:00Z', 'Lib breaks.', '[]', '[]')",
-    )
-    .bind(record)
-    .bind(id)
-    .execute(&mut *transaction)
-    .await?;
-    query(
-        "INSERT INTO scan.osv_runs (snapshot_id, mode, rules, started_at, finished_at, artifacts, \
-         added, removed, not_evaluated) VALUES ($1, 'ids', 2, now(), now(), 0, 0, 0, 0)",
-    )
-    .bind(id)
-    .execute(&mut *transaction)
-    .await?;
+    for (version, record) in snapshots {
+        let id = snapshot(&mut transaction, "osv", version).await?;
+        query(
+            "INSERT INTO enrichment.osv_records (id, snapshot_id, keys, modified, summary, severity, affected) \
+             VALUES ($1, $2, ARRAY[$1], '2026-12-10T08:00:00Z', 'Lib breaks.', '[]', '[]')",
+        )
+        .bind(record)
+        .bind(id)
+        .execute(&mut *transaction)
+        .await?;
+        query(
+            "INSERT INTO scan.osv_runs (snapshot_id, mode, rules, started_at, finished_at, artifacts, \
+             added, removed, not_evaluated) VALUES ($1, 'ids', 2, now(), now(), 0, 0, 0, 0)",
+        )
+        .bind(id)
+        .execute(&mut *transaction)
+        .await?;
+    }
     transaction.commit().await?;
     Ok(())
 }

@@ -1,7 +1,8 @@
 // Story 2.11 (DESIGN.md pager): "1–25 of N · page 1 of M", Previous and Next only where there is a page, nothing for an empty list.
 import { render } from 'svelte/server';
 import { expect, test } from 'vitest';
-import Pager, { keepPage, nextPage, previousPage } from './Pager.svelte';
+import Pager from './Pager.svelte';
+import { keepPage, nextPage, previousPage } from './pager';
 import { controls, text } from './rendered';
 
 const pager = (props: { total: number; shown: number; next?: string }) =>

@@ -28,11 +28,15 @@ pub enum RecordDecisionResponse {
     Status404_NoIssueInScopeHasThisID
     (models::Error)
     ,
+    /// Another decision applies than the one that `supersedes` names (code `decision_changed`). Nothing is stored.
+    Status409_AnotherDecisionAppliesThanTheOneThat
+    (models::Error)
+    ,
     /// The body is not `application/json` (code `unsupported_media_type`).
     Status415_TheBodyIsNot
     (models::Error)
     ,
-    /// The status or scope is not one that can be recorded, the status needs a justification, or the justification is not valid, or the body has another field (code `invalid_decision`). Nothing is stored.
+    /// The status or scope is not one that can be recorded, the status needs a justification, the justification or `supersedes` is not valid, or the body has another field (code `invalid_decision`). Nothing is stored.
     Status422_TheStatusOrScopeIsNotOneThatCanBeRecorded
     (models::Error)
 }

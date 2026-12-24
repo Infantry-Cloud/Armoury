@@ -15,13 +15,19 @@ use sqlx::{AssertSqlSafe, PgPool, query_scalar};
 /// How long `readyz` may take to follow a change of a dependency.
 const FOLLOWS_WITHIN: Duration = Duration::from_secs(30);
 
-/// `readyz` must be 503 with code `not_ready`; returns the lower-case message.
+/// `readyz` must be 503, with the code of the database or `not_ready`; returns the lower-case message.
 fn not_ready_message(server: &Server) -> TestResult<String> {
     let response = server.get("/api/v1/readyz")?;
     assert_eq!(response.status, 503, "readyz body: {}", response.body);
     let (code, message) = response.error()?;
-    assert_eq!(code, "not_ready", "readyz body: {}", response.body);
-    Ok(message.to_lowercase())
+    let message = message.to_lowercase();
+    let expected = if message.contains("database") {
+        "database_unavailable"
+    } else {
+        "not_ready"
+    };
+    assert_eq!(code, expected, "readyz body: {}", response.body);
+    Ok(message)
 }
 
 fn assert_healthy(server: &Server, when: &str) -> TestResult {

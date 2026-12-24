@@ -84,7 +84,11 @@
 		<select
 			class="min-w-0 flex-1 self-stretch bg-canvas font-semibold text-text"
 			value={filters.review}
-			onchange={(event) => apply({ ...filters, review: event.currentTarget.value as Review })}
+			onchange={(event) => {
+				apply({ ...filters, review: event.currentTarget.value as Review });
+				// While a save runs the change waits, and a failed save drops it (Story 5.4).
+				event.currentTarget.value = filters.review;
+			}}
 		>
 			{#each REVIEWS as review (review)}
 				<option value={review}>

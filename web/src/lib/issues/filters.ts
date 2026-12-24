@@ -164,21 +164,30 @@ export type GroupRows = {
 	more: number;
 };
 
-/** The groups in their order, each with its rows on this page; only the open one with `group`, none for an empty list. */
+/**
+ * The groups in their order, each with its rows on this page; only the open one with `group`, none for an empty list.
+ * `matching` has the rows that the last answer still lists: a row kept after its review (Story 5.4) always shows, but the counts leave it out.
+ */
 export function groupRows(
 	rows: FindingGroup[],
 	counts: MatchingCounts['groups'],
-	open?: SeverityGroup
+	open?: SeverityGroup,
+	matching: readonly string[] = rows.map((row) => row.id)
 ): GroupRows[] {
-	if (GROUPS.every((group) => counts[group] === 0)) return [];
-	const shows = (group: SeverityGroup) => (open ? group === open : shownAt(group, counts[group]));
+	const empty = GROUPS.every((group) => counts[group] === 0);
+	const shows = (group: SeverityGroup) => {
+		const kept = rows.some((row) => row.group === group);
+		if (open) return group === open && (kept || !empty);
+		return kept || (!empty && shownAt(group, counts[group]));
+	};
 	return GROUPS.filter(shows).map((group) => {
 		const shown = rows.filter((row) => row.group === group);
+		const listed = shown.filter((row) => matching.includes(row.id)).length;
 		return {
 			group,
 			count: counts[group],
 			rows: shown,
-			more: open ? 0 : Math.max(0, counts[group] - shown.length)
+			more: open ? 0 : Math.max(0, counts[group] - listed)
 		};
 	});
 }

@@ -1,36 +1,16 @@
 <!-- The list pager (DESIGN.md pager): "1–25 of N · page 1 of M" with Previous and Next; it keeps the visited cursors, so Previous needs no offset. Never infinite scroll. -->
-<script lang="ts" module>
-	/**
-	 * A paged query's `placeholderData`: the page shown stays while the next page of the same list
-	 * (`list`, its key without the cursor) loads, so the Pager is not remounted and keeps its trail.
-	 */
-	export const keepPage =
-		(list: readonly unknown[]) =>
-		<T,>(previous: T | undefined, query?: { queryKey: readonly unknown[] }): T | undefined =>
-			query && list.every((part, at) => query.queryKey[at] === part) ? previous : undefined;
-
-	/** The page shown and the cursors of the pages before it, oldest first; the first page has none. */
-	export type Trail = { cursor?: string; visited: (string | undefined)[] };
-	export const nextPage = ({ cursor, visited }: Trail, next: string): Trail => ({
-		cursor: next,
-		visited: [...visited, cursor]
-	});
-	export const previousPage = ({ visited }: Trail): Trail => ({
-		cursor: visited.at(-1),
-		visited: visited.slice(0, -1)
-	});
-</script>
-
 <script lang="ts">
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { pager } from '$lib/messages/software';
+	import { nextPage, previousPage } from './pager';
 
 	let {
 		total,
 		shown,
 		pageSize,
 		next,
+		onNext,
 		cursor = $bindable(),
 		visited = $bindable([])
 	}: {
@@ -40,6 +20,8 @@
 		pageSize: number;
 		/** The page's `next_cursor`; absent on the last page. */
 		next?: string;
+		/** Goes on in place of the pager, where `next` alone would skip rows (a reviewed Issues page). */
+		onNext?: () => void;
 		/** The cursor of the page shown; undefined for the first. */
 		cursor?: string;
 		/** The cursors of the pages before this one; bound only where a key turns the page too. */
@@ -57,7 +39,8 @@
 	const to = $derived(Math.min(total, (page - 1) * pageSize + shown));
 
 	function forward() {
-		if (next) ({ cursor, visited } = nextPage({ cursor, visited }, next));
+		if (onNext) onNext();
+		else if (next) ({ cursor, visited } = nextPage({ cursor, visited }, next));
 	}
 
 	function back() {

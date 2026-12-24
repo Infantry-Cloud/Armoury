@@ -196,3 +196,29 @@ test('each group has its rows here and the count of the others, Critical to Low 
 	expect(shape('high')).toEqual([['high', 39, 'bc', 0]]);
 	expect(groupRows([], groups({}))).toEqual([]);
 });
+
+test('a row kept after its review always shows, and "N more" counts only the rows that still match (Story 5.4)', () => {
+	const rows = [
+		{ id: 'a', group: 'critical' },
+		{ id: 'b', group: 'high' },
+		{ id: 'c', group: 'high' }
+	] as FindingGroup[];
+	const shape = (counts: ReturnType<typeof groups>, matching: string[], open?: SeverityGroup) =>
+		groupRows(rows, counts, open, matching).map(({ group, count, rows, more }) => [
+			group,
+			count,
+			rows.length,
+			more
+		]);
+	expect(shape(groups({ critical: 0, high: 38 }), ['c'])).toEqual([
+		['critical', 0, 1, 0],
+		['high', 38, 2, 37],
+		['medium', 0, 0, 0],
+		['low', 0, 0, 0]
+	]);
+	// The last issue is reviewed: only the groups with a kept row stay.
+	expect(shape(groups({}), [])).toEqual([
+		['critical', 0, 1, 0],
+		['high', 0, 2, 0]
+	]);
+});

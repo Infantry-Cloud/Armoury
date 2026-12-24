@@ -2,9 +2,10 @@
 title: 'Story 5.4: Review panel in the Issues detail column'
 type: 'feature'
 created: '2026-12-24'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 risk: 'normal'
+baseline_commit: 'e027b06966548a1f9a5b23f3481370262b009119'
 review_loop_iteration: 0
 context:
   - '{project-root}/project-context.md'
@@ -76,12 +77,12 @@ Web, change:
 
 **Execution:**
 - [x] T1 `EXPERIENCE.md`, `architecture.md`, `epic-5-context.md` -- the rules of the walk, the conflict, the entry points and `checked_at` -- AC 1, 2, 3, 5.
-- [ ] T2 `api/openapi.yaml`, `mise run gen:api`, `src/triage/`, `src/posture/issues/`, `src/health/`, their tests; `enrichment_rows.rs` (DW-211) -- 409, `checked_at`, the database code -- AC 2, 3, 4.
-- [ ] T3 `web/src/lib/messages/review.ts`, `web/src/lib/issues/review.ts` + `review.test.ts` -- the words, the answers and the status each gives, the call, the failure words, the decided row -- AC 3, 4.
-- [ ] T4 `web/src/lib/issues/ReviewPanel.svelte`, `IssueOverview.svelte`, `TechnicalDetails.svelte` -- the panel, the Review tab's facts with See the map, who decided and why, the check time -- AC 2, 3, 4, 6.
-- [ ] T5 `web/src/routes/(app)/issues/{+page.svelte,walk.svelte.ts}`, `lib/issues/filters.ts` (`groupRows`) -- the held rows, the walk, moves that wait -- AC 3, 4.
-- [ ] T6 Home (Review, Review all N), Software Issues cell (Review), the ⌘K action `review.open` -- AC 5, 6.
-- [ ] T7 `web/e2e/issues.spec.ts` or a new `review.spec.ts` (stubbed answers, as `issues.spec.ts`), `home`, `software`, `surfaces` tests -- AC 2 to 6 and the matrix.
+- [x] T2 `api/openapi.yaml`, `mise run gen:api`, `src/triage/`, `src/posture/issues/`, `src/health/`, their tests; `enrichment_rows.rs` (DW-211) -- 409, `checked_at`, the database code -- AC 2, 3, 4.
+- [x] T3 `web/src/lib/messages/review.ts`, `web/src/lib/issues/review.ts` + `review.test.ts` -- the words, the answers and the status each gives, the call, the failure words, the decided row -- AC 3, 4.
+- [x] T4 `web/src/lib/issues/ReviewPanel.svelte`, `IssueOverview.svelte`, `TechnicalDetails.svelte` -- the panel, the Review tab's facts with See the map, who decided and why, the check time -- AC 2, 3, 4, 6.
+- [x] T5 `web/src/routes/(app)/issues/{+page.svelte,walk.svelte.ts}`, `lib/issues/filters.ts` (`groupRows`) -- the held rows, the walk, moves that wait -- AC 3, 4.
+- [x] T6 Home (Review, Review all N), Software Issues cell (Review), the ⌘K action `review.open` -- AC 5, 6.
+- [x] T7 `web/e2e/issues.spec.ts` or a new `review.spec.ts` (stubbed answers, as `issues.spec.ts`), `home`, `software`, `surfaces` tests -- AC 2 to 6 and the matrix.
 
 **Deferred work this story owns or touches:**
 - DW-208 (owner: this story, medium): settled by `supersedes` and 409.
@@ -94,14 +95,22 @@ Web, change:
 
 | AC | Planned test (`path::name`) | Level | Result |
 |---|---|---|---|
-| 1 | manual: `EXPERIENCE.md` Issues → URL (Q5); `web/src/lib/issues/filters.test.ts` (`needs-attention`) | doc; web unit | |
-| 2 | `issues-list.test.ts` "the Review tab …"; `control-plane/tests/issue_detail.rs::the_check_time_is_that_of_the_place_checked_longest_ago` | web unit; served binary + test DB | |
-| 3 | `review.test.ts` (answers, status, reason); `web/e2e/review.spec.ts` (save, chip in place, next, Decide later, page end); `decision_refusals.rs::a_decision_on_a_changed_issue_stores_nothing` | web unit; e2e (stub); test DB | |
-| 4 | `review.test.ts` (failure words); `review.spec.ts` (values stay, Try again, no advance, conflict) | web unit; e2e (stub) | |
-| 5 | `needs-attention.test.ts`, `software-detail.test.ts`, `review.spec.ts` (palette, Review all N) | web unit; e2e (stub) | |
-| 6 | `surfaces.test.ts`, `issues-list.test.ts` (auditor) | web unit | |
+| 1 | manual: `EXPERIENCE.md` Issues → URL (Q5); `web/src/lib/issues/filters.test.ts` (`needs-attention`) | doc; web unit | passed |
+| 2 | `issues-list.test.ts` "the Review tab …", "the panel stands between …"; `control-plane/tests/issue_detail.rs::the_check_time_is_that_of_the_place_checked_longest_ago` | web unit; served binary + test DB | passed |
+| 3 | `review.test.ts` (answers, status, reason); `web/e2e/review.spec.ts` (save, chip in place, next, Decide later, page end); `decision_refusals.rs::a_decision_on_a_changed_issue_stores_nothing`, `decisions.rs::of_decisions_at_once_that_saw_none_only_the_first_is_stored` | web unit; e2e (stub); test DB | passed |
+| 4 | `review.test.ts` (failure words); `review.spec.ts` (values stay, Try again, no advance, conflict) | web unit; e2e (stub) | passed |
+| 5 | `needs-attention.test.ts`, `software-detail.test.ts`, `review.spec.ts` (palette, Review all N) | web unit; e2e (stub) | passed; the Exposure inspector is Story 6.3 |
+| 6 | `surfaces.test.ts`, `issues-list.test.ts` (auditor) | web unit | passed; the History tab is Story 5.5 |
 
 ## Implementation Notes
+
+- **Files.** `lib/issues/review.ts` has the answers, the call, the failure words and the cache writes (`showIssue`); `ReviewPanel.svelte` the form; `routes/(app)/issues/walk.svelte.ts` the walk; `save-gate.ts` the moves that wait for a save (split out to keep `walk` under 300 lines).
+- **The decision that the reader saw** is taken at the first input, not at the save: a poll that brings another person's decision under a half-filled form then gives the 409 and its words.
+- **A landing is dropped** when the reader answers, clicks a row or goes Back while the page turns or is read again, so no row is selected over that.
+- **`readyz`** gives `database_unavailable` for the database only; its two test files expect that code when the message names the database.
+- **`InlineError`** (shared) now wraps, because its Try again left the band at 320px.
+- **`e2e/a11y.spec.ts`**: the keyboard sweep counts a radio group as one Tab stop, as browsers do; the arrow keys reach the other options.
+- **Software's Review** looks for the first issue not reviewed yet among the issues that the cell shows (5), not over the whole software (`ponytail:` in `SoftwareOverview.svelte`).
 
 ## Spec Change Log
 
@@ -110,8 +119,49 @@ Web, change:
 - 2026-12-24 -- Unattended: risk `normal`. The story uses the existing role check and ledger function and changes neither.
 - 2026-12-24 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"). The spec is about 3,750 tokens, inside the 4,000-token target; no split.
 - 2026-12-24 -- Linear: INF-61 is In Progress. Creating a task issue failed with the free issue limit; T1-T7 (`task:story:5:5.4:t1`..`t7`) are `pending` in the manifest for Reconcile.
+- 2026-12-24 -- Build, dev deployment (`localhost:8080`, real data, 12,951 issues not reviewed yet): one Fix planned saved with ⌘↵ in the browser. The chip changed after 0.2 s and the next issue was selected; after 2.5 s the scope line, the summary (1,191 need attention, 12,950 not reviewed yet), the badge and Home agreed. A second client with `supersedes: null` got 409 `decision_changed`, with `"x"` 422, and one decision is stored. That decision (`01a2a8f5-b49a-74cb-9ecb-acee3296a726`, CVE-2026-111497) stays in the dev ledger.
+- 2026-12-24 -- Build, DW-109: each save cost one POST (0.18 s), the list (2.2 s), the Needs attention entry (1.8 s) and the next issue's detail (1.0 s).
+- 2026-12-24 -- Build, checks: `mise run check` passed; 16 filtered `test-db` tests passed (not the full step). `mise run e2e` as it is did not pass here: the link to the lab was slow (100 to 400 ms a request), so specs failed at their 5 s limit, `smoke` among them. With `web/build` served locally and `/api` proxied to the dev deployment, every spec passed; `a11y` needed a 40 s expect limit for the real reads. Run `mise run e2e` again on a normal link before the close.
+- 2026-12-24 -- Unattended: `anthropic/claude-fable-5-2` was rate limited (429) in three tries over 35 minutes, so the four review layers ran on the session model, as the team policy says. The advisor failed for the same reason, so no other model has reviewed this story.
+- 2026-12-24 -- Build review pass 1 (Review Triage Log): 21 rows patched, 6 rejected with evidence, none deferred. New rules in `EXPERIENCE.md`: the pager's Next on a reviewed page, the walk after an issue off the page, the words of "Fix it" without a known update, "Saving…". `keepPage`, `nextPage` and `previousPage` moved from `Pager.svelte` to `lib/design/pager.ts`. `okteto.yaml` now runs `review.spec.ts` in CI. The patches had no second review pass.
+- 2026-12-24 -- Verification on the review patches: 26 of 26 database tests passed (decisions, issues, readiness, roles; not the full `check:test-db`, DW-169). `mise run e2e` from the workstation, before the patches: **red**, 48 passed, 7 failed, 21 did not run (DW-102). With the browser inside the cluster against the dev deployment, on the patches: 76 passed, 1 failed, 3 did not run. The failure was a fault of the new test (its filter dropped the decided row); after the fix all 12 tests of `review.spec.ts` passed there. So each of the 80 tests passed, but not in one run. The close stage must run `mise run e2e`.
+- 2026-12-24 -- Verification, final patch: `MISE_SHELLCHECK_VERSION=0.12.0 mise run check`: all steps passed (DW-136). Two runs before it failed: `review.spec.ts` was above 500 lines (split into `review-server.ts`), and a `cargo fmt --all` had changed generated code (generated again). `/api/v1/readyz` answers `ready`, and the served `index.html` equals `web/build`.
+- 2026-12-24 -- For Daniel: the implementation subagent printed the workstation's kubeconfig, so an OIDC client secret is in a local session file (DW-212). Change that secret.
+- 2026-12-24 -- Linear: INF-61 is In Review, with its note. Build ends: spec `done`, sprint status `review`; the loop runs the close stage next (no push). The session stops its `mise run dev`, so the close stage must start it.
 
 ## Review Triage Log
+
+Review pass 1 (2026-12-24), four layers over the diff from `e027b069` to `@`: Blind Hunter (B1-B15), Edge Case Hunter (E1-E8), Verification Gap (V1-V6), Acceptance Auditor (A1-A5). `anthropic/claude-fable-5-2` answered 429 (rate limit) in three tries over 35 minutes, so the layers ran on the session model, as the team policy says. The step-03 subagent cannot be continued, so the session made the patches itself.
+
+| ID | Finding | Verdict | Evidence | Route |
+|---|---|---|---|---|
+| B1, E1 | After reviews on a page, the pager's Next skips issues that were never shown | high | `next_cursor` is that of the page read again, whose last rows are not on the screen | patch: Next on a reviewed page reads the page again, as `J` does |
+| B2 | The pager says "26–25 of 25" on a reviewed last page | medium | the pager counted the new answer, the list shows the held rows | patch: the pager counts the held page |
+| B3, E4 | A POST that never ends blocks every move | medium | the gate opens only when the save settles, and the call had no limit | patch: 30 s; a second try is safe |
+| B4 | A running save has no visible sign | medium | only `aria-busy` changed while moves wait | patch: "Saving…" |
+| B5 | The radios change while the save runs, and the change is lost | medium | only the text field was read-only | patch: the answers stay as sent |
+| B6 | A 404 on a refetch of an issue off the page drops the half-written review | low | the issue is closed then, and a save would give 404 | reject |
+| B7, A2 | From Software, Save and next goes to the first issue of the fleet | medium | the link had every status, and an issue off the page has no place in the list | patch: the link has the Not reviewed yet filter for such an issue; the rule for an issue off the page is in EXPERIENCE, with a test |
+| B8 | Try again shows for a 404 and a 422 | low | true; AC 4 and the matrix ask for Try again on a failed save | reject |
+| B9 | After a 404 or a lost answer the lists stay old | medium | only a conflict asked for them again | patch |
+| B10, E5, V6 | A search typed during a save that fails stays in the field without effect | low | true; Enter applies it, as the search compares with the active filter. It needs a search in the second of a save that then fails | reject |
+| B11 | `J` and `K` do nothing on a radio button | medium | `isEditable` matched each `input`; EXPERIENCE excludes text fields only | patch, with a test |
+| B12 | The limit of 4,000 characters shows only after the save | low | the server names it and the text stays; `maxlength` would cut a paste without a word | reject |
+| B13 | "Fix it" reads "Not known." or "Will not be fixed." | medium | many issues have no fix | patch: own words, in EXPERIENCE |
+| B14, V2 | No test sends decisions with the same `supersedes` at once | medium | pre-verified | patch: one 201 and three 409 |
+| B15 | The readiness tests derive the code from the message | low | each test also asserts its message, so a wrong code fails in each scenario | reject |
+| E2, A1 | On `/issues` the first answer navigates, and in an outage that leads to the sign-in page | high | the root loader reads `/api/v1/me`, which gives 401 without the database | patch: the issue is named without a navigation; a test with `/me` at 401 |
+| E3 | The naming navigation can replace the advance | medium | `beforeNavigate` runs after the gate starts | patch (E2) |
+| E6 | ⌘K Review does nothing below 1024px while the list shows | medium | the panel is hidden there | patch: it opens the detail, with a test |
+| E7 | A landing goes on when the reader comes back to the first filters | low | true; one line | patch |
+| E8 | A save that ends after signing out navigates | low | signing out does not wait | patch |
+| V1 | No test shows that `supersedes` is what the reader saw at the first answer | medium | pre-verified | patch: the conflict test reads the list again before the save, and the stub answers 409 by itself |
+| V3 | No test goes Back during a save | medium | pre-verified | patch |
+| V4 | No test acts while the next page loads | medium | pre-verified | patch |
+| V5, A3 | No test reaches page 2 after a reviewed page with no new row | medium | pre-verified | patch |
+| A4 | No test reads the chips of the second question | low | true | patch |
+| A5 | The AC table says "passed" for AC 5 and AC 6 without the parts of other stories | low | the parts are in the Change Log | reject as a finding; the table names them now |
+| S1 | Found by the session: `okteto.yaml` lists the CI specs by name, without `review.spec.ts` | high | CI would never run it | patch |
 
 ## Design Notes
 

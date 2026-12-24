@@ -2,11 +2,14 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { createQuery } from '@tanstack/svelte-query';
+	import { goto } from '$app/navigation';
+	import { permits, useRegistry } from '$lib/command/registry';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import CheckingBand from '$lib/design/CheckingBand.svelte';
 	import FreshnessStrip from '$lib/design/FreshnessStrip.svelte';
 	import Loaded from '$lib/design/Loaded.svelte';
 	import Surface from '$lib/design/Surface.svelte';
+	import { issuesQuery } from '$lib/issues/filters';
 	import IssueOverview from '$lib/issues/IssueOverview.svelte';
 	import {
 		loadFindings,
@@ -17,6 +20,7 @@
 	} from '$lib/issues/issues';
 	import { connections, shell } from '$lib/messages/catalogue';
 	import { home } from '$lib/messages/home';
+	import { review } from '$lib/messages/review';
 	import {
 		age,
 		enrichmentLoaded,
@@ -60,8 +64,42 @@
 			: undefined
 	);
 	const issue = $derived(findings.data ? selected(findings.data.items, data.issue) : undefined);
+	const reviewer = $derived(permits(data.user?.role, 'analyst'));
+	// With the Needs attention filter, so Save and next goes on through what needs attention (Story 5.4).
+	const reviewHref = $derived(
+		issue && checked > 0
+			? `${resolve('/issues')}${issuesQuery({ review: 'needs-attention' }, issue.id)}`
+			: undefined
+	);
+	const registry = useRegistry();
+	$effect(() => {
+		const href = reviewHref;
+		if (!href) return;
+		return registry?.register([
+			{
+				id: 'review.open',
+				label: review.open,
+				group: 'actions',
+				role: 'analyst',
+				// eslint-disable-next-line svelte/no-navigation-without-resolve -- `reviewHref` is resolved
+				run: () => void goto(href)
+			}
+		]);
+	});
 	const allClear = $derived(checked > 0 && findings.data?.page.counts.needs_attention === 0);
 </script>
+
+{#snippet reviewLink()}
+	<!-- eslint-disable svelte/no-navigation-without-resolve -- `reviewHref` is resolved -->
+	<a
+		href={reviewHref}
+		class="inline-flex min-h-button-height w-fit items-center rounded-sm border-b border-chip-hover bg-chip px-4 font-medium text-text hover:bg-chip-hover"
+		data-review
+	>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		{review.open}
+	</a>
+{/snippet}
 
 <Surface
 	title={shell.home}
@@ -121,7 +159,7 @@
 										selectedId={issue?.id}
 									/>
 								{/if}
-								<OpenIssues counts={list.page.counts} />
+								<OpenIssues counts={list.page.counts} {reviewer} />
 							{/snippet}
 						</Loaded>
 					</div>
@@ -131,7 +169,11 @@
 	{/snippet}
 	{#if answer && connected}
 		{#if issue && checked > 0}
-			<IssueOverview {issue} loaded={enrichmentLoaded(answer)} />
+			<IssueOverview
+				{issue}
+				loaded={enrichmentLoaded(answer)}
+				children={reviewer ? reviewLink : undefined}
+			/>
 		{:else if allClear && findings.data}
 			<AllClear
 				heading={nothingNeedsYou(answer)}

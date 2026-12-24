@@ -34,7 +34,7 @@ const element = (matches: string) =>
 		closest: (selector: string) =>
 			selector.split(',').some((part) => part.trim() === matches) ? {} : null
 	}) as unknown as EventTarget;
-const field = element('input');
+const field = element('input:not([type="radio"])');
 
 test('the map lists the seven g letters, the list keys and the actions, in three sections', () => {
 	expect(SECTIONS.map((item) => item.label)).toEqual(['Go to', 'Lists', 'Actions']);
@@ -232,8 +232,9 @@ test('a text field is an input, textarea, select or contenteditable element; a m
 	expect(isEditable(null)).toBe(false);
 	expect(isEditable(element('button'))).toBe(false);
 	expect(isEditable(element('[contenteditable="false"]'))).toBe(false);
+	expect(isEditable(element('input[type="radio"]'))).toBe(false);
 	for (const selector of [
-		'input',
+		'input:not([type="radio"])',
 		'textarea',
 		'select',
 		'[contenteditable]:not([contenteditable="false"])',

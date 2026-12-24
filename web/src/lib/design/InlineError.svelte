@@ -6,9 +6,12 @@
 	let { message, onRetry }: { message: string; onRetry?: () => void } = $props();
 </script>
 
-<div role="alert" class="flex items-center gap-3 rounded-sm bg-clay-wash px-3.5 py-2.5 text-14">
+<div
+	role="alert"
+	class="flex flex-wrap items-center gap-3 rounded-sm bg-clay-wash px-3.5 py-2.5 text-14"
+>
 	<CircleAlert class="size-4 shrink-0 text-clay" />
-	<p class="flex-1 text-text">{message}</p>
+	<p class="min-w-0 flex-1 basis-32 text-text">{message}</p>
 	{#if onRetry}
 		<button
 			type="button"

@@ -10,13 +10,19 @@ use crate::blackbox::{
 };
 use sqlx::PgPool;
 
-/// The lower-case `readyz` message; the response must be 503 with code `not_ready`.
+/// The lower-case `readyz` message; the response must be 503, with the code of the database or `not_ready`.
 fn not_ready_message(server: &Server) -> TestResult<String> {
     let response = server.get("/api/v1/readyz")?;
     assert_eq!(response.status, 503, "readyz body: {}", response.body);
     let (code, message) = response.error()?;
-    assert_eq!(code, "not_ready", "readyz body: {}", response.body);
-    Ok(message.to_lowercase())
+    let message = message.to_lowercase();
+    let expected = if message.contains("database") {
+        "database_unavailable"
+    } else {
+        "not_ready"
+    };
+    assert_eq!(code, expected, "readyz body: {}", response.body);
+    Ok(message)
 }
 
 /// How long the database check of `readyz` may take to pass on a loaded test database.

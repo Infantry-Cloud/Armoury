@@ -7957,17 +7957,22 @@ pub struct FindingDetail {
           #[validate(nested)]
     pub decisions: Vec<models::TriageDecision>,
 
+    /// When the place of this issue that was checked longest ago was checked, so it is true for every place.
+    #[serde(rename = "checked_at")]
+    pub checked_at: jiff::Timestamp,
+
 }
 
 
 
 impl FindingDetail {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(issue: models::FindingGroup, order: models::FindingOrder, decisions: Vec<models::TriageDecision>, ) -> FindingDetail {
+    pub fn new(issue: models::FindingGroup, order: models::FindingOrder, decisions: Vec<models::TriageDecision>, checked_at: jiff::Timestamp, ) -> FindingDetail {
         FindingDetail {
  issue,
  order,
  decisions,
+ checked_at,
         }
     }
 }
@@ -7983,6 +7988,8 @@ impl std::fmt::Display for FindingDetail {
             // Skipping order in query parameter serialization
 
             // Skipping decisions in query parameter serialization
+
+            // Skipping checked_at in query parameter serialization
 
         ];
 
@@ -8004,6 +8011,7 @@ impl std::str::FromStr for FindingDetail {
             pub issue: Vec<models::FindingGroup>,
             pub order: Vec<models::FindingOrder>,
             pub decisions: Vec<Vec<models::TriageDecision>>,
+            pub checked_at: Vec<jiff::Timestamp>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -8026,6 +8034,8 @@ impl std::str::FromStr for FindingDetail {
                     #[allow(clippy::redundant_clone)]
                     "order" => intermediate_rep.order.push(<models::FindingOrder as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     "decisions" => return std::result::Result::Err("Parsing a container in this style is not supported in FindingDetail".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "checked_at" => intermediate_rep.checked_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing FindingDetail".to_string())
                 }
             }
@@ -8039,6 +8049,7 @@ impl std::str::FromStr for FindingDetail {
             issue: intermediate_rep.issue.into_iter().next().ok_or_else(|| "issue missing in FindingDetail".to_string())?,
             order: intermediate_rep.order.into_iter().next().ok_or_else(|| "order missing in FindingDetail".to_string())?,
             decisions: intermediate_rep.decisions.into_iter().next().ok_or_else(|| "decisions missing in FindingDetail".to_string())?,
+            checked_at: intermediate_rep.checked_at.into_iter().next().ok_or_else(|| "checked_at missing in FindingDetail".to_string())?,
         })
     }
 }
@@ -16451,6 +16462,13 @@ pub struct TriageDecisionInput {
     #[serde(skip_serializing_if="Option::is_none")]
     pub scope: Option<models::DecisionScope>,
 
+    /// The ID of the `decision` that the author saw on the issue, or null when it had none. When another one applies by then, nothing is stored (409). Absent: no check.
+    #[serde(rename = "supersedes")]
+    #[serde(deserialize_with = "deserialize_optional_nullable")]
+    #[serde(default = "default_optional_nullable")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub supersedes: Option<Nullable<uuid::Uuid>>,
+
 }
 
 
@@ -16462,6 +16480,7 @@ impl TriageDecisionInput {
  status,
  justification: None,
  scope: None,
+ supersedes: None,
         }
     }
 }
@@ -16484,6 +16503,8 @@ impl std::fmt::Display for TriageDecisionInput {
 
             // Skipping scope in query parameter serialization
 
+            // Skipping supersedes in query parameter serialization
+
         ];
 
         write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
@@ -16504,6 +16525,7 @@ impl std::str::FromStr for TriageDecisionInput {
             pub status: Vec<models::DecisionStatus>,
             pub justification: Vec<String>,
             pub scope: Vec<models::DecisionScope>,
+            pub supersedes: Vec<uuid::Uuid>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -16527,6 +16549,7 @@ impl std::str::FromStr for TriageDecisionInput {
                     "justification" => intermediate_rep.justification.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "scope" => intermediate_rep.scope.push(<models::DecisionScope as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "supersedes" => return std::result::Result::Err("Parsing a nullable type in this style is not supported in TriageDecisionInput".to_string()),
                     _ => return std::result::Result::Err("Unexpected key while parsing TriageDecisionInput".to_string())
                 }
             }
@@ -16540,6 +16563,7 @@ impl std::str::FromStr for TriageDecisionInput {
             status: intermediate_rep.status.into_iter().next().ok_or_else(|| "status missing in TriageDecisionInput".to_string())?,
             justification: intermediate_rep.justification.into_iter().next(),
             scope: intermediate_rep.scope.into_iter().next(),
+            supersedes: std::result::Result::Err("Nullable types not supported in TriageDecisionInput".to_string())?,
         })
     }
 }

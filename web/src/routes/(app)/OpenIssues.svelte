@@ -1,4 +1,4 @@
-<!-- Home's Open issues summary (UX-DR22): one row per severity group with its count, which opens the group in Issues, then the review line and See all. -->
+<!-- Home's Open issues summary (UX-DR22): one row per severity group with its count, which opens the group in Issues, then the review line, See all and the lime Review all N (Story 5.4). -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -8,8 +8,16 @@
 	import { summaryRows, type FindingCounts } from '$lib/issues/issues';
 	import { number } from '$lib/messages/home';
 	import { GROUP_WORDS, issues, type SeverityGroup } from '$lib/messages/issues';
+	import { review } from '$lib/messages/review';
 
-	let { counts }: { counts: FindingCounts } = $props();
+	let {
+		counts,
+		reviewer = false
+	}: {
+		counts: FindingCounts;
+		/** The user may review: an analyst or admin. */
+		reviewer?: boolean;
+	} = $props();
 
 	// The counts are over every status, so each link shows every status.
 	const href = (group?: SeverityGroup) =>
@@ -63,4 +71,17 @@
 			{issues.seeAll}
 		</a>
 	</p>
+	{#if reviewer && counts.needs_attention > 0}
+		<div class="px-list-gutter">
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/issues') with the filter query -->
+			<a
+				href="{resolve('/issues')}{issuesQuery({ review: 'needs-attention' })}"
+				class="inline-flex min-h-button-height items-center rounded-sm bg-primary px-4 font-medium text-primary-foreground hover:bg-lime-hover"
+				data-review-all
+			>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				{review.all(counts.needs_attention)}
+			</a>
+		</div>
+	{/if}
 </section>

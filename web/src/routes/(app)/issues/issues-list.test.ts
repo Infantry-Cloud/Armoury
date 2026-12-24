@@ -5,10 +5,25 @@ import { describe, expect, test } from 'vitest';
 import { controls, text } from '$lib/design/rendered';
 import { ApiError } from '$lib/envelope';
 import { issuesKey, parseFilters } from '$lib/issues/filters';
-import { needsAttentionKey, type FindingGroup, type FindingList } from '$lib/issues/issues';
+import {
+	findingKey,
+	needsAttentionKey,
+	type FindingGroup,
+	type FindingList
+} from '$lib/issues/issues';
 import { postureKey, type Posture } from '$lib/posture/posture';
 import { limeFills } from '$lib/theme/lime';
-import { admin, answer, asPage, counts, NO_ISSUES, page, section, summary } from '../home-fixtures';
+import {
+	admin,
+	answer,
+	asPage,
+	auditor,
+	counts,
+	NO_ISSUES,
+	page,
+	section,
+	summary
+} from '../home-fixtures';
 import Harness from '../query-harness.svelte';
 import Issues from './+page.svelte';
 
@@ -61,7 +76,8 @@ function view(
 	query = '',
 	list: FindingList | undefined = LIST,
 	posture: Posture = checked,
-	more: (client: QueryClient) => void = () => {}
+	more: (client: QueryClient) => void = () => {},
+	user = admin
 ): string {
 	const params = new URLSearchParams(query);
 	const filters = parseFilters(params);
@@ -70,7 +86,7 @@ function view(
 	client.setQueryData(needsAttentionKey, { ...LIST, items: [] });
 	if (list) client.setQueryData(issuesKey(filters), list);
 	more(client);
-	const data = { user: admin, filters, issue: params.get('issue') };
+	const data = { user, filters, issue: params.get('issue') };
 	return render(Harness, { props: { client, page: asPage(Issues), data } }).body;
 }
 const rows = (html: string) =>
@@ -92,7 +108,8 @@ describe('the list', () => {
 		expect(text(section(body, 'data-gap-row'))).toContain('Their issues are unknown, not absent.');
 		expect(body.indexOf('data-pager')).toBeLessThan(body.indexOf('data-gap-row'));
 		expect(body).toMatch(/<section[^>]*class="[^"]*\bw-list-width-issues\b/);
-		expect(limeFills(body)).toBe(0);
+		// Save and next (Story 5.4).
+		expect(limeFills(body)).toBe(1);
 	});
 
 	test('the groups are in order with their counts; at 0, Medium stays and Licences, Negligible and Not rated yet are hidden, as on Home', () => {
@@ -223,6 +240,83 @@ describe('the detail', () => {
 		expect(text(part(overview, 'data-position', '</p>'))).toBe('5 of 210 J K');
 		expect(text(overview)).toContain('pkg-h3 1.0.0');
 		expect(overview).toContain('data-technical-details');
+	});
+
+	const DECIDED = issue('d', {
+		package: { name: '@acme/log4j', version: '2.17.0', type: 'npm' },
+		kev: true,
+		places: 14,
+		triage_status: 'accepted',
+		details: { aliases: ['CVE-2026-d', 'GHSA-d'] },
+		decision: {
+			id: '019b4f3a-0000-7000-8000-000000000001',
+			status: 'accepted',
+			justification: 'Known.\nSee <b>OPS-12</b>.',
+			scope: 'all_places',
+			vulnerability_id: 'CVE-2026-d',
+			author: 'priya',
+			decided_at: '2026-12-24T10:00:00Z'
+		}
+	});
+	const checkedAt = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+	const reviewTab = (row: FindingGroup, user = admin) =>
+		section(
+			view(
+				'review=all',
+				{ ...LIST, items: [row] },
+				checked,
+				(client) =>
+					client.setQueryData(findingKey(row), {
+						issue: row,
+						order: { group: 'high', position: 1, group_size: 1, inputs: [], words: 'First.' },
+						decisions: [],
+						checked_at: checkedAt(38.5)
+					}),
+				user
+			),
+			'data-issue-overview'
+		);
+
+	test('the Review tab: the pill and the tag, the places with See the map, What to do, who decided and why, then the block with the check time (Story 5.4)', () => {
+		for (const user of [admin, auditor]) {
+			const tab = reviewTab(DECIDED, user);
+			expect(tab).toContain('data-kev-tag');
+			const facts = text(part(tab, '<dl', '</dl>'));
+			expect(facts).toBe(
+				'Vulnerability CVE-2026-d Exposure 14 pieces of software See the map ' +
+					'What to do Update @acme/log4j to 1.0.1 ' +
+					'Review status Risk accepted priya · 24 Dec Known. See &lt;b>OPS-12&lt;/b>.'
+			);
+			expect(tab).toContain('href="/exposure?q=%40acme%2Flog4j@2.17.0"');
+			const block = text(part(tab, 'data-technical-details', '</section>'));
+			expect(block).toContain('Aliases GHSA-d');
+			expect(block.endsWith('Order First. Checked 38 min ago')).toBe(true);
+		}
+		const open = text(
+			part(reviewTab(issue('n', { fix: { state: 'not-fixed', versions: [] } })), '<dl', '</dl>')
+		);
+		expect(open).toMatch(/What to do No fix yet Review status Not reviewed yet$/);
+	});
+
+	test('the panel stands between the facts and the details, with no scope control; Save and next waits for an answer (Story 5.4)', () => {
+		const tab = reviewTab(DECIDED);
+		const panel = part(tab, 'data-review-panel', '</form>');
+		expect(text(panel)).toBe(
+			'Does this vulnerability impact us? No, not impacted Our software doesn’t use the vulnerable code. ' +
+				'Not impacted Yes Why? (shown in the audit report) Save and next ⌘↵ Decide later ' +
+				'Saved with your name in the audit trail.'
+		);
+		expect(panel).toMatch(/<button type="submit" disabled/);
+		expect(tab.indexOf('data-review-status')).toBeLessThan(tab.indexOf('data-review-panel'));
+		expect(tab.indexOf('data-review-panel')).toBeLessThan(tab.indexOf('data-technical-details'));
+		expect(tab).not.toMatch(/places keep|Only this software|Mixed/);
+	});
+
+	test('an auditor has no review panel (Story 5.4)', () => {
+		const tab = reviewTab(DECIDED, auditor);
+		expect(tab).toContain('data-technical-details');
+		expect(tab).not.toContain('data-review-panel');
+		expect(controls(tab)).toEqual(['button:Review', 'a:See the map']);
 	});
 
 	test('an issue that is not on the page shows by its ID: no row is current and there is no position', () => {

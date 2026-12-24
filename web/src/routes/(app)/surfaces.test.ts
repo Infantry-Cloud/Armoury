@@ -126,7 +126,8 @@ function software(name: string, band?: string[]): Case {
 			...rows,
 			...SOFTWARE_TABS,
 			'button:Check again',
-			SOFTWARE_ISSUE
+			SOFTWARE_ISSUE,
+			'a:Review'
 		],
 		adminControls: [
 			...(band ? ['button:Try again', ...band] : []),
@@ -134,11 +135,30 @@ function software(name: string, band?: string[]): Case {
 			'a:Add software',
 			...SOFTWARE_TABS,
 			'button:Check again',
-			SOFTWARE_ISSUE
+			SOFTWARE_ISSUE,
+			'a:Review'
 		]
 	};
 }
 
+const ISSUES_CONTROLS = [
+	'button:All 1',
+	'button:Vulnerabilities 1',
+	'button:Licences 0',
+	'select:Needs attention 1 Not reviewed yet 1 Not impacted 0 Fix planned 0 Mitigated 0 Risk accepted 0 All statuses 1',
+	'input:',
+	'a:log4j-core 2.14.1 Critical · 3 places CVE-2021-44228 Not reviewed yet',
+	'button:Review',
+	'a:See the map'
+];
+/** The review panel before an answer: two options, "Why?" and the two actions; no scope control (Story 5.8). */
+const REVIEW_PANEL = [
+	'input:',
+	'input:',
+	'textarea:',
+	'button:Save and next ⌘↵',
+	'button:Decide later'
+];
 const DEFAULT_FILTERS = parseFilters(new URLSearchParams());
 const ONE_ISSUE: FindingList = {
 	items: ISSUES.items,
@@ -185,15 +205,9 @@ const CASES: Case[] = [
 			client.setQueryData(needsAttentionKey, ONE_ISSUE);
 			client.setQueryData(issuesKey(DEFAULT_FILTERS), ONE_ISSUE);
 		},
-		controls: [
-			'button:All 1',
-			'button:Vulnerabilities 1',
-			'button:Licences 0',
-			'select:Needs attention 1 Not reviewed yet 1 Not impacted 0 Fix planned 0 Mitigated 0 Risk accepted 0 All statuses 1',
-			'input:',
-			'a:log4j-core 2.14.1 Critical · 3 places CVE-2021-44228 Not reviewed yet',
-			'button:Review'
-		]
+		controls: ISSUES_CONTROLS,
+		analystControls: [...ISSUES_CONTROLS, ...REVIEW_PANEL],
+		adminControls: [...ISSUES_CONTROLS, ...REVIEW_PANEL]
 	},
 	empty('Exposure', Exposure),
 	empty('Reports', Reports),

@@ -39,6 +39,16 @@ pub enum Error {
     Sql(#[from] sqlx::Error),
 }
 
+impl Error {
+    /// The `readyz` code: the review panel names a database outage by it (Story 5.4).
+    fn code(&self) -> &'static str {
+        match self {
+            Self::DatabaseUnavailable => "database_unavailable",
+            _ => "not_ready",
+        }
+    }
+}
+
 /// The dependencies that `readyz` checks on every request.
 #[derive(Clone, Debug)]
 pub struct Readiness {
@@ -140,7 +150,7 @@ impl Health for Api {
             Err(error) => {
                 tracing::info!(%error, "not ready");
                 GetReadyzResponse::Status503_ADependencyIsNotReady(models::Error::new(
-                    models::ErrorBody::new("not_ready".to_owned(), error.to_string()),
+                    models::ErrorBody::new(error.code().to_owned(), error.to_string()),
                 ))
             }
         })

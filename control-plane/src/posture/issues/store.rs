@@ -15,6 +15,7 @@ use super::{
     row::{Row, id, select},
 };
 use crate::{
+    enrichment::records::IN_SCOPE,
     ranking::order::{SEVERITY_RANK, after, at_or_before, order_by, ranked},
     triage,
 };
@@ -200,6 +201,8 @@ pub struct One {
     pub group_size: i64,
     pub kev: Option<Snapshot>,
     pub epss: Option<Snapshot>,
+    /// When its place that was checked longest ago was checked.
+    pub checked_us: i64,
 }
 
 #[derive(sqlx::FromRow)]
@@ -238,6 +241,7 @@ pub async fn read_one(pool: &PgPool, issue: &str) -> Result<Option<One>, Error> 
     let decisions = triage::attached(&mut transaction, &package, &placed.row.aliases).await?;
     let kev = current(&mut transaction, "kev").await?;
     let epss = current(&mut transaction, "epss").await?;
+    let checked_us = checked(&mut transaction, &placed.row).await?;
     transaction.commit().await?;
     Ok(Some(One {
         row: placed.row,
@@ -246,7 +250,25 @@ pub async fn read_one(pool: &PgPool, issue: &str) -> Result<Option<One>, Error> 
         group_size: placed.group_size,
         kev,
         epss,
+        checked_us,
     }))
+}
+
+/// The oldest evaluation of the issue's places in scope; `select` gives only an issue with one.
+async fn checked(sql: &mut PgConnection, issue: &Row) -> Result<i64, Error> {
+    Ok(sqlx::query_scalar(AssertSqlSafe(format!(
+        "SELECT floor(extract(epoch FROM min(ev.evaluated_at)) * 1000000)::bigint \
+         FROM scan.findings f JOIN inventory.artifacts a ON a.id = f.artifact_id \
+         JOIN scan.evaluations ev ON ev.artifact_id = f.artifact_id WHERE {IN_SCOPE} \
+         AND f.vulnerability_id = $1 AND f.package_type = $2 AND f.package_name = $3 \
+         AND f.package_version = $4"
+    )))
+    .bind(&issue.vulnerability_id)
+    .bind(&issue.package_type)
+    .bind(&issue.package_name)
+    .bind(&issue.package_version)
+    .fetch_one(sql)
+    .await?)
 }
 
 async fn current(sql: &mut PgConnection, source: &str) -> Result<Option<Snapshot>, Error> {

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use serde_json::json;
+use serde_json::{Value, json};
 use sqlx::{Connection, PgPool, query, query_scalar};
 
 use crate::blackbox::{
@@ -52,6 +52,8 @@ async fn a_bad_decision_stores_nothing(superuser: PgPool) -> TestResult {
         json!({ "status": "accepted", "justification": "x", "scopes": "artifact" }),
         json!({ "status": "accepted", "justification": "x", "artifact_id": A }),
         json!({ "status": "accepted", "justification": "x", "author": "mallory" }),
+        json!({ "status": "accepted", "justification": "x", "supersedes": "x" }),
+        json!({ "status": "accepted", "justification": "x", "supersedes": 7 }),
     ];
     for status in ["not_affected", "mitigated", "accepted"] {
         bad.push(json!({ "status": status }));
@@ -109,6 +111,47 @@ async fn a_bad_decision_stores_nothing(superuser: PgPool) -> TestResult {
 
     assert_eq!(stored(&mut sql).await?, []);
     assert_eq!(recorded(&mut sql).await?, []);
+    Ok(())
+}
+
+/// DW-208: `supersedes` names the decision that the author saw; null is none, absent is no check.
+#[sqlx::test(migrations = false)]
+async fn a_decision_on_a_changed_issue_stores_nothing(superuser: PgPool) -> TestResult {
+    let (store, server, auditor) = served(&superuser, "decisionchanged").await?;
+    let mut sql = store.sql().await?;
+    one_issue(&mut sql).await?;
+    let analyst = store.session_for("analyst").await?;
+    let issue = issue_id(&server, &auditor, LOG4J)?;
+    let saw = |seen: Value| json!({ "status": "fix_planned", "supersedes": seen });
+
+    let refused = |seen: Value| -> TestResult {
+        let response = server.decide(&analyst, &issue, &saw(seen))?;
+        assert_eq!(response.status, 409, "{}", response.body);
+        assert_eq!(response.error()?.0, "decision_changed");
+        Ok(())
+    };
+    // No decision yet: only null is what applies.
+    refused(json!(A))?;
+    let first = server.decide(&analyst, &issue, &saw(Value::Null))?;
+    assert_eq!(first.status, 201, "{}", first.body);
+    let first = first.json()?["id"].clone();
+
+    refused(Value::Null)?;
+    refused(json!(A))?;
+    assert_eq!(stored(&mut sql).await?.len(), 1);
+    assert_eq!(recorded(&mut sql).await?.len(), 1);
+
+    let second = server.decide(&analyst, &issue, &saw(first.clone()))?;
+    assert_eq!(second.status, 201, "{}", second.body);
+    // The earlier decision is still attached, but no longer the one that applies.
+    refused(first.clone())?;
+    server.decided(&analyst, &issue, "accepted")?;
+
+    let rows = stored(&mut sql).await?;
+    let superseded: Vec<_> = rows.iter().map(|row| row.supersedes).collect();
+    assert_eq!(superseded, [None, Some(rows[0].id), Some(rows[1].id)]);
+    assert_eq!(json!(rows[0].id), first);
+    assert_eq!(recorded(&mut sql).await?.len(), 3);
     Ok(())
 }
 
