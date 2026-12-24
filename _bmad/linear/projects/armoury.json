@@ -4123,7 +4123,7 @@
         "story:5:5.3"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "backlog",
+      "local_status": "in-progress",
       "publication": "published",
       "remote": {
         "id": "e847ce0a-22ee-4188-9f32-c814befb5189",
@@ -18094,6 +18094,151 @@
       ],
       "done_when": "Story 5.3 AC 2, 5 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
       "local_status": "done",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-24: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:5:5.4:t1",
+      "kind": "task",
+      "title": "Task T1: Record the rules of the review walk",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-4-review-panel-in-the-issues-detail-column.md",
+        "id": "task-t1"
+      },
+      "parent_key": "story:5:5.4",
+      "after": [],
+      "done_when": "Story 5.4 AC 1, 2, 3, 5 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "done",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-24: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:5:5.4:t2",
+      "kind": "task",
+      "title": "Task T2: 409 for a changed issue, the check time and the database code",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-4-review-panel-in-the-issues-detail-column.md",
+        "id": "task-t2"
+      },
+      "parent_key": "story:5:5.4",
+      "after": [
+        "task:story:5:5.4:t1"
+      ],
+      "done_when": "Story 5.4 AC 2, 3, 4 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "in-progress",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-24: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:5:5.4:t3",
+      "kind": "task",
+      "title": "Task T3: The review answers, call and failure words",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-4-review-panel-in-the-issues-detail-column.md",
+        "id": "task-t3"
+      },
+      "parent_key": "story:5:5.4",
+      "after": [
+        "task:story:5:5.4:t2"
+      ],
+      "done_when": "Story 5.4 AC 3, 4 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-24: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:5:5.4:t4",
+      "kind": "task",
+      "title": "Task T4: The review panel and the Review tab facts",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-4-review-panel-in-the-issues-detail-column.md",
+        "id": "task-t4"
+      },
+      "parent_key": "story:5:5.4",
+      "after": [
+        "task:story:5:5.4:t3"
+      ],
+      "done_when": "Story 5.4 AC 2, 3, 4, 6 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-24: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:5:5.4:t5",
+      "kind": "task",
+      "title": "Task T5: The walk through the current filter",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-4-review-panel-in-the-issues-detail-column.md",
+        "id": "task-t5"
+      },
+      "parent_key": "story:5:5.4",
+      "after": [
+        "task:story:5:5.4:t4"
+      ],
+      "done_when": "Story 5.4 AC 3, 4 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-24: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:5:5.4:t6",
+      "kind": "task",
+      "title": "Task T6: The Review entry points on Home, Software and the palette",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-4-review-panel-in-the-issues-detail-column.md",
+        "id": "task-t6"
+      },
+      "parent_key": "story:5:5.4",
+      "after": [
+        "task:story:5:5.4:t5"
+      ],
+      "done_when": "Story 5.4 AC 5, 6 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "backlog",
+      "publication": "pending",
+      "remote": null,
+      "evidence": null,
+      "milestone_key": "epic:5",
+      "publication_note": "2026-12-24: not created; CreateIssue refused with the workspace free issue limit. Reconcile publishes it."
+    },
+    {
+      "key": "task:story:5:5.4:t7",
+      "kind": "task",
+      "title": "Task T7: Browser and unit tests of the review",
+      "skill": null,
+      "source": {
+        "path": "_bmad-output/implementation-artifacts/spec-5-4-review-panel-in-the-issues-detail-column.md",
+        "id": "task-t7"
+      },
+      "parent_key": "story:5:5.4",
+      "after": [
+        "task:story:5:5.4:t6"
+      ],
+      "done_when": "Story 5.4 AC 2 to 6 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
+      "local_status": "backlog",
       "publication": "pending",
       "remote": null,
       "evidence": null,

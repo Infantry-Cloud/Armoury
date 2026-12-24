@@ -43,6 +43,7 @@ Give the analyst one place to work the fleet's issues, grouped by severity with 
 - **Key ID changes:** a decision stores the vulnerability ID it was made on with the purl@version, and attaches to every group whose findings have that ID among their aliases. It also stays attached when a resolved finding reappears.
 - **Evidence:** each decision goes to the ledger, with its full content, in the same transaction.
 - **Decision store and API (5.3, `architecture.md` "Triage decisions"):** `triage.decisions` is insert-only, each row has the ID, time and order of its ledger entry; the status is computed at read time. `POST /api/v1/findings/{id}/decisions` (analyst; 422 `invalid_decision`); every issue carries `decision`, the detail also `decisions`.
+- **Someone decided first (5.4):** the panel sends `supersedes` (the decision it saw, or `null`); 409 `decision_changed` stores nothing. `supersedes` in the stored row is for each issue.
 - **VEX formats:** OpenVEX and CycloneDX VEX, chosen per export; CSAF is deferred. Output validates against the published schemas. A `fix_planned` decision without a justification takes its action statement from the planned fix. No status is silently dropped.
 - **Vendor VEX is display-only:** it never sets a status, count, filter match, Needs attention or CI result, and is never emitted as Armoury's statement. Products match on exact identifiers only, in this order: image digest, purl with version, purl without version. The rule that matched is recorded; an unmatched statement is kept as "no fleet match".
 - **Modules:** `ranking` owns the order; `triage` owns decisions and VEX.
@@ -53,6 +54,7 @@ Give the analyst one place to work the fleet's issues, grouped by severity with 
 - **Detail column:** tabs Review, Exposure and History; the list stays visible. `J`/`K` move, `/` searches, `⌘↵` saves and moves on.
 - **Review panel:** two questions, each option showing the status chip it produces. Save and next walks the current filter; Decide later records nothing. Status never changes inline.
 - **Failed save:** an inline error with Try again, no advance, every entered value kept, no toast.
+- **The walk (5.4, EXPERIENCE Issues):** a saved row stays with its new chip until the page is done; then the page is read again. A move during a save waits for it.
 - **Mixed chip:** "Mixed · N of M"; when N equals M, "Mixed" with no count. A Mixed issue matches every status that any of its places has.
 - **Entry points:** Review buttons elsewhere open the issue on its Review tab; Home's Review all N opens Issues on Needs attention.
 - **Audit trail:** newest first, with filters by type, subject and time; superseded and superseding entries are both visible and linked. It shows chain verification and the latest signed checkpoint.
