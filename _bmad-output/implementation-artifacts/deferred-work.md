@@ -982,6 +982,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 5.1 close, 2026-12-24): three full runs from the workstation were red (2, 8 and 8 failed). The tunnel stopped fully at times: the server log has no request from 01:37:54Z to 01:48:15Z in run 2, and in run 3 a probe got no answer from 02:01Z to 02:05Z while `kubectl` got `ETIMEDOUT`. Tailscale used a relay (DERP), not a direct connection. The credential read with `kubectl` alone took 6 to 11 s of the 30 s hook. The same specs with the browser inside the cluster, against the same dev deployment, passed 58 of 58 in 6.2 min (`okteto test` with a temporary manifest and `ARMOURY_E2E_BASE_URL`). A repository task for that run would make the close stage independent of the link. Owner unchanged.
 - Progress (Story 5.2 Build, 2026-12-24): while the workstation had no stable network, `issues.spec.ts` stopped in the sign-in hook. With a stable link, the full `mise run e2e` passed 68 of 68 in 16.3 min.
 - Progress (Story 5.2 close, 2026-12-24): two full runs from the workstation were red (3 and 5 failed). One failure was a real race in `issues.spec.ts` (a late preferences answer of the page before counted as the new page's); it is fixed. The others were three 30 s sign-in hooks, two 5 s render bounds and two test limits (90 and 120 s), while one `kubectl` call took 6 to 14 s over the relay. `palette.spec.ts::visit` waits in the same way as the fixed helper, so it can have the same race. The same 68 specs with the browser inside the cluster, against the same dev deployment, passed 68 of 68 (10.0 min). Owner unchanged.
+- Progress (Story 5.3 close, 2026-12-24): one full run from the workstation was red: 38 passed, 2 failed (the 30 s sign-in hooks of `issues.spec.ts` and `palette.spec.ts`), 28 did not run. One `kubectl` call took 8 to 10 s, and the hook reads the credential with `kubectl`. The same 68 specs with the browser inside the cluster, against the same dev deployment, passed 68 of 68 (7.5 min). This is the third close in a row with that detour. Owner unchanged.
 
 ## DW-103: Home shows no row for OCI artifacts that Armoury cannot check
 
@@ -1092,7 +1093,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-113: Epic 2 trace: acceptance-criterion clauses without a test
 
 - Status: open
-- Owner: Daniel (decision at the Epic 2 end: one test change before `main` moves, or a waiver); G7 and G14 go to Stories 4.3, 5.3 and 7.4
+- Owner: Story 7.4 (the licence branch of G14) and Daniel (run the Epic 2 trace again, or waive it); was Daniel and Stories 4.3, 5.3 and 7.4
 - Source: Epic 2 trace (2026-12-08), `_bmad-output/test-artifacts/traceability/epic-2-trace.md` "Gaps"; Story 2.1, Story 2.2, Story 2.3, Story 2.4, Story 2.6, Story 2.10 and Story 2.11
 - Severity: medium
 - Detail: The trace gate is FAIL: 16 of 23 P0 criteria and 20 of 28 P1 criteria have FULL coverage. The clauses without a test that no other entry holds:
@@ -1110,6 +1111,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (2026-12-08, Rust part; local, not pushed): change `test(epic-2): close the Rust test gaps of the trace`. G2: `keyring/tests.rs::{the_cipher_is_aes_256_gcm_with_the_record_id_as_aad, each_credential_has_its_own_256_bit_data_key}` (the test opens the sealed value with `AES_256_GCM` itself; fails with another cipher, an empty AAD or a fixed data key). G1: new `tests/evidence_credentials.rs`: `no_feed_password_reaches_ledger_or_history` (npm, PyPI, Maven, Cargo, Go; create, edit to a rotated password, delete; planted-secret control), `no_aws_secret_or_ecr_token_reaches_ledger_or_history` and `no_google_key_or_access_token_reaches_ledger_or_history` (each connection is saved in provider mode against the new stub `tests/blackbox/provider_stub.rs`; the search includes the exchanged ECR password and Google access token; the stub checks no SigV4 or JWT signature, which stays with DW-81). `evidence_holding` moved to `tests/blackbox/evidence_search.rs` at its third use. G9: `tests/feeds.rs::a_basic_pypi_feed_is_tested_sealed_and_saved`, with the body shared with the npm test. G6: one product seam, approved by Daniel: `ARMOURY_SBOM_TIMEOUT` (chart `control-plane.sbom.timeout`, default 20 minutes; zero, no unit or an unreadable value refuses the start), passed from `main.rs` to the SBOM job; `tests/sbom_runs.rs::a_syft_that_never_ends_is_killed_marked_sbom_failed_and_retried` (3 s limit: `sbom_failed`, the reason "Syft timed out after 3 s and was killed", the 1-minute backoff, no `sbom.generated`, the process gone) and `::a_zero_or_unreadable_sbom_timeout_refuses_to_start`. The reason wording now gives seconds below one minute (it said "0 min"). Known limit: a value above 24 minutes has no effect, because the job's own deadline ends the attempt first (README row). `check:rust` exit 0; `check:test-rust` 220 passed; `check:test-db` 138 passed; `check:chart`, `check:test-tasks` (90) and `check:lob` exit 0. Open in this entry: only G7 (Story 5.3) and the data branches of G14 (Stories 4.3, 5.3, 7.4), and the public default URL of a feed in the form (unit tests only). It stays open until a green `ci-gate` holds the changes and the trace runs again.
 - Progress (2026-12-11, Story 4.3 close): the exploited data branch of G14 has its served test, `control-plane/tests/enrichment_issues.rs::a_kev_listed_issue_below_critical_needs_attention` (a KEV-listed issue below critical needs attention, KEV first in the order and the cursor, `counts.exploited`), pushed on `4034b59d`. Still open in G14: the licence and reviewed branches (Stories 5.3 and 7.4).
 - Progress (Story 5.3 Build, 2026-12-24): G7 has `control-plane/tests/decision_attachment.rs::a_decision_stays_on_its_issue_when_the_key_id_changes`; the reviewed branch of G14 has `control-plane/tests/issue_filters.rs::each_review_status_filters_and_counts` (a decided critical issue needs no attention). Still open in G14: the licence branch (Story 7.4).
+- Owner change (Story 5.3 close, 2026-12-24): G7 and the reviewed branch of G14 are closed; their tests passed in CI run 51614403428 on `5fd137ae`. Story 5.3 owns nothing here any more. Open: the licence branch (Story 7.4), and the second Epic 2 trace that the Rust part of 2026-12-08 asks for. `epic-2-trace.md` still has the first result (FAIL).
 
 ## DW-114: `epics.md` differs from the decided product for Story 2.9 AC 3 and Story 2.11 AC 1
 
@@ -1244,6 +1246,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.15 close, 2026-12-23): attempt 2 of CI run 51407412818 (only the failed jobs, 20:08Z, unattended decision) passed: VAL-7 took 207 s. Severity and owner stay.
 - Progress (Story 5.1 close, 2026-12-24): VAL-7 passed in CI run 51493947382, attempt 1, in 285 s. Severity and owner stay.
 - Progress (Story 5.2 close, 2026-12-24): VAL-7 passed in CI run 51572353561, attempt 1, in 374 s. Severity and owner stay.
+- Progress (Story 5.3 close, 2026-12-24): VAL-7 passed in CI run 51614403428, attempt 1, in 311 s. Severity and owner stay.
 
 ## DW-125: The agent one-liner names a chart that is not published yet
 
@@ -1718,6 +1721,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (2026-12-22, CI run 51103246660 on `2f5bf34866e6`): without the port-forward, `check:test-db` ran 295 of 295 in 793 s (17 slow) in CI, against 4,064 to 4,137 s (about 260 slow) through the tunnel. So the tunnel was most of the cost, and the 7200 s deadline has a large margin in CI. The workstation still uses the tunnel (5,952 s on 2026-12-21), so the entry stays open for the local run.
 - Progress (Story 5.1 Build, 2026-12-23): the story adds four database tests in two files; three serve a control plane (88 to 191 s each through the tunnel), and the property test takes 20 to 55 s. No full run was made.
 - Progress (Story 5.3 Build, 2026-12-24): the story adds 11 database tests in four files; each serves a control plane. No full run was made on the workstation.
+- Progress (Story 5.3 close, 2026-12-24): the full run in CI run 51614403428 passed 321 of 321 in 821 s, far below the 3600 s deadline. The limit is a problem only for a run from the workstation. Owner unchanged.
 
 ## DW-170: Planning artifacts still say that the control plane generates the signing key
 
@@ -2085,6 +2089,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 5.2, close (2026-12-24)
 - Severity: medium
 - Detail: the close prompt and the lifecycle name `localhost:8080/readyz`. The server has no such route: the SPA fallback answers 200 with `text/html`, also when the database is down. The readiness endpoint is `/api/v1/readyz`, which answers `{"status":"ready","schema_version":33}`. So the stop rule only finds a missing port forward. At this close the agent checked `/api/v1/readyz` too. Also, no `mise run dev` runs when the close stage starts, because the Build session stops it: the closes of Stories 4.15, 5.1 and 5.2 each stopped one time for this. Settle: name `/api/v1/readyz` in both files and in `mise-tasks/check/bmad-flow.test.mjs`, and let the prompt tell the agent to start `mise run dev` when no `okteto up` runs.
+- Progress (Story 5.3 close, 2026-12-24): the same again: no `okteto up` ran at the start of the stage. The agent started `mise run dev` itself and checked `/api/v1/readyz` (`schema_version` 34).
 
 ## DW-208: A client cannot see that another person decided first
 
@@ -2117,3 +2122,4 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 5.3, Build (2026-12-24)
 - Severity: low
 - Detail: `issue_detail::the_detail_explains_the_order` failed one time in a run of 96 tests over the port-forward and passed in the next run: a High issue was in the list and not in the detail that the test read after it. The likely cause, not proven, is in the test data. `scan/osv/follow.rs::pass` reads the newest OSV snapshot and, in a second statement, the newest finished pass. The test writes three snapshots, each with its finished pass. When the follower's tick falls between two of them, the two answers do not match, so it starts a pass in `ids` mode, which removes every OSV finding. The product then only does one pass too many. Settle: hold the pass lock (`osv_pass`) in the test while it reads, or write the three snapshots in one transaction.
+- Progress (Story 5.3 close, 2026-12-24): `the_detail_explains_the_order` passed in CI run 51614403428. Owner unchanged.
