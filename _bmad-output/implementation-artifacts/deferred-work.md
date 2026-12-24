@@ -981,6 +981,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 5.1 Build, 2026-12-24): five runs on one patch failed at the 5 s render bounds or the 30 s sign-in hook (`a11y`, `palette`, `shell`). The link of the workstation to the lab was slow: `kubectl get pods` took 6 to 18 s, and a 96 KB chunk 0.6 to 184 s through the forward. `mise run ci:e2e` on the same patch, with the browser inside the cluster, passed 61, 1 and 3 specs. So that task gives a true result when the link is slow. Owner unchanged.
 - Progress (Story 5.1 close, 2026-12-24): three full runs from the workstation were red (2, 8 and 8 failed). The tunnel stopped fully at times: the server log has no request from 01:37:54Z to 01:48:15Z in run 2, and in run 3 a probe got no answer from 02:01Z to 02:05Z while `kubectl` got `ETIMEDOUT`. Tailscale used a relay (DERP), not a direct connection. The credential read with `kubectl` alone took 6 to 11 s of the 30 s hook. The same specs with the browser inside the cluster, against the same dev deployment, passed 58 of 58 in 6.2 min (`okteto test` with a temporary manifest and `ARMOURY_E2E_BASE_URL`). A repository task for that run would make the close stage independent of the link. Owner unchanged.
 - Progress (Story 5.2 Build, 2026-12-24): while the workstation had no stable network, `issues.spec.ts` stopped in the sign-in hook. With a stable link, the full `mise run e2e` passed 68 of 68 in 16.3 min.
+- Progress (Story 5.2 close, 2026-12-24): two full runs from the workstation were red (3 and 5 failed). One failure was a real race in `issues.spec.ts` (a late preferences answer of the page before counted as the new page's); it is fixed. The others were three 30 s sign-in hooks, two 5 s render bounds and two test limits (90 and 120 s), while one `kubectl` call took 6 to 14 s over the relay. `palette.spec.ts::visit` waits in the same way as the fixed helper, so it can have the same race. The same 68 specs with the browser inside the cluster, against the same dev deployment, passed 68 of 68 (10.0 min). Owner unchanged.
 
 ## DW-103: Home shows no row for OCI artifacts that Armoury cannot check
 
@@ -1239,6 +1240,7 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Progress (Story 4.15 close, 2026-12-23): VAL-7 timed out again in CI run 51407412818 on `a5fc3e15` (18:51:31Z to 18:56:32Z). The output ends with `Executing test container 'generate'`, so the container did not start. The `build` run 51407412996 of the same push failed with "waiting in the Okteto Build queue timed out after 10m0s" (18:53Z), and the `e2e` job needed about an hour to build its images (its chart deployed at 19:35Z). At 19:42Z `check:api` took 69 s; VAL-7 passed on the workstation in 452 s (19:59Z to 20:06Z). The queue timeout is new evidence that the build service is the cause. The severity stays high and the owner stays.
 - Progress (Story 4.15 close, 2026-12-23): attempt 2 of CI run 51407412818 (only the failed jobs, 20:08Z, unattended decision) passed: VAL-7 took 207 s. Severity and owner stay.
 - Progress (Story 5.1 close, 2026-12-24): VAL-7 passed in CI run 51493947382, attempt 1, in 285 s. Severity and owner stay.
+- Progress (Story 5.2 close, 2026-12-24): VAL-7 passed in CI run 51572353561, attempt 1, in 374 s. Severity and owner stay.
 
 ## DW-125: The agent one-liner names a chart that is not published yet
 
@@ -1941,12 +1943,13 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 ## DW-193: The technical-details block and the Actively exploited pill are only on Home's issue overview
 
 - Status: open
-- Owner: Story 5.2 (the Software detail row opens the issue in the Issues detail) and Story 5.4 (the pill, the KEV tag and the block with its check time in the Issues detail)
+- Owner: Story 5.4 (the pill, the KEV tag and the block with its check time in the Issues detail); was Stories 5.2 and 5.4
 - Source: Epic 4 trace, 2026-12-21
 - Severity: medium
 - Detail: Story 4.3 AC 3 and Story 4.4 AC 4 name Home, Issues and Software detail. `web/src/lib/design/TechnicalDetails.svelte` is used only in `web/src/routes/(app)/IssueOverview.svelte` (Home). The issue rows of the Software detail show the Actively exploited marker and the Found by line, but no pill, no KEV tag and no block. Issues is an empty surface until Epic 5 (Story 4.3, unattended decision). No Playwright spec asserts the marker, the pill, the tag or the block (gaps G10 and G11). Settle: Stories 5.2 and 5.4 render the marker, the pill and the block and add a test for each surface; decide if the Software detail opens the same issue overview.
 - Moved (2026-12-21, sprint-change-proposal-2026-12-21-epic-4-trace.md, approved by Daniel): Story 4.3 AC 3 and Story 4.4 AC 4 now name the Home issue overview. Story 5.2 gains one AC: a Software detail issue row opens the issue in the Issues detail, with the pill, the tag and the block. Story 5.4 already lists them.
 - Progress (Story 5.2 Build, 2026-12-24): the Issues detail shows the pill, the KEV tag and the block, and a Software detail issue row opens it (`web/e2e/issues.spec.ts`). The rest is Story 5.4.
+- Owner change (Story 5.2 close, 2026-12-24): Story 5.2 delivered its part (its AC 8), so Story 5.4 alone owns the entry: the review panel keeps the pill, the tag and the block, and shows the check time.
 
 ## DW-194: OSV findings have no bundle test and no scale-anchor measure, and the fleet bundle size is not recorded
 
@@ -2068,3 +2071,11 @@ a status and a `Resolution` line. Converted from the free-text list on 2026-12-0
 - Source: Story 5.2, Build review (2026-12-24), findings V5, A3 and B9
 - Severity: medium
 - Detail: `control-plane/src/posture/issues/store.rs` fixes the status to `untriaged` and the kind to `vulnerability` in SQL, so no row can show that `status=not_affected`, `mitigated`, `accepted` or `fix_planned`, or `kind=licence`, returns it and that `page.matching` counts it. `control-plane/tests/issue_filters.rs` tests them at 0 only. A wrong arm of the status `CASE` would pass. Settle: when decisions exist, add one issue in each status and one Mixed issue to `issue_filters.rs`; when licence findings exist, add a violation and a warning.
+
+## DW-207: The close stage checks a `readyz` path that the web app answers
+
+- Status: open
+- Owner: `.pi/extensions/bmad-flow/extensions/bmad-orchestrator/router.ts` (the close prompt) and `_bmad/custom/story-lifecycle.md` "Dev environment" (Daniel or the steward, `bmad-agent-steward`)
+- Source: Story 5.2, close (2026-12-24)
+- Severity: medium
+- Detail: the close prompt and the lifecycle name `localhost:8080/readyz`. The server has no such route: the SPA fallback answers 200 with `text/html`, also when the database is down. The readiness endpoint is `/api/v1/readyz`, which answers `{"status":"ready","schema_version":33}`. So the stop rule only finds a missing port forward. At this close the agent checked `/api/v1/readyz` too. Also, no `mise run dev` runs when the close stage starts, because the Build session stops it: the closes of Stories 4.15, 5.1 and 5.2 each stopped one time for this. Settle: name `/api/v1/readyz` in both files and in `mise-tasks/check/bmad-flow.test.mjs`, and let the prompt tell the agent to start `mise run dev` when no `okteto up` runs.

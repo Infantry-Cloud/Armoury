@@ -3976,7 +3976,7 @@
         "story:5:5.1"
       ],
       "done_when": "Approved contract delivered; accepted by independent Code Review",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "published",
       "remote": {
         "id": "c2c46458-dfde-4f00-9d42-f318bb45c824",
@@ -4025,6 +4025,12 @@
           "kind": "comment",
           "publication": "published",
           "id": "e4b904eb-1866-4216-93f4-83b448b55cbe"
+        },
+        {
+          "marker": "BMAD-NOTE: 6c72558f-a015-481f-9427-04b4a978be1e:story:5:5.2:done:f0ae09e0",
+          "kind": "comment",
+          "publication": "published",
+          "id": "ec1e387c-febf-4638-94d4-83c24d7b587c"
         }
       ]
     },
@@ -17867,7 +17873,7 @@
         "task:story:5:5.2:t1"
       ],
       "done_when": "Story 5.2 AC 4, 5 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "pending",
       "remote": null,
       "evidence": null,
@@ -17888,7 +17894,7 @@
         "task:story:5:5.2:t2"
       ],
       "done_when": "Story 5.2 AC 4, 5 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "pending",
       "remote": null,
       "evidence": null,
@@ -17909,7 +17915,7 @@
         "task:story:5:5.2:t3"
       ],
       "done_when": "Story 5.2 AC 4, 5, 7 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "pending",
       "remote": null,
       "evidence": null,
@@ -17930,7 +17936,7 @@
         "task:story:5:5.2:t4"
       ],
       "done_when": "Story 5.2 AC 6, 8 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "pending",
       "remote": null,
       "evidence": null,
@@ -17951,7 +17957,7 @@
         "task:story:5:5.2:t5"
       ],
       "done_when": "Story 5.2 AC 4 to 8 delivered under story-lifecycle.md (Build review, mise run check, green ci-gate)",
-      "local_status": "review",
+      "local_status": "done",
       "publication": "pending",
       "remote": null,
       "evidence": null,
