@@ -1,7 +1,10 @@
 {
   "mcpServers": {
-    "linear": {
-      "url": "https://mcp.linear.app/mcp"
+    "portfolio": {
+      "url": "https://portfolio.lab.danielbooth.cloud/mcp",
+      "headers": { "X-Actor": "bmad-agent" },
+      "exposure": "direct",
+      "description": "Portfolio, the tracker: story status, plan approvals, questions to the user, deferred work, bugs, decisions and notes"
     },
     "github-actions": {
       "url": "https://api.githubcopilot.com/mcp/x/actions/readonly",
