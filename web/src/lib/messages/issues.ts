@@ -1,4 +1,4 @@
-// The message catalogue, issues part (UX-DR33): Needs attention, Open issues, the issue Overview, the trend and All clear.
+// The message catalogue, issues part (UX-DR33): Needs attention, Open findings, the issue Overview, the trend and All clear.
 import type { components } from '$lib/api/schema';
 import { number, pieces } from './home';
 
@@ -59,7 +59,7 @@ export const dayWords = (at: string): string => {
 
 export const issues = {
 	needsAttention: 'Needs attention',
-	openIssues: 'Open issues',
+	openIssues: 'Open findings',
 	exploited: 'Actively exploited',
 	exploitedCount: (count: number): string => `${number(count)} actively exploited`,
 	places: (count: number): string => plural(count, 'place', 'places'),
@@ -80,8 +80,8 @@ export const issues = {
 	statNeedAttention: 'Need attention',
 	statOpen: 'Open',
 	statChecked: 'Checked',
-	seeOpenIssues: 'See open issues',
-	tabs: 'Issue details',
+	seeOpenIssues: 'See open findings',
+	tabs: 'Finding details',
 	overview: 'Overview',
 	vulnerability: 'Vulnerability',
 	foundIn: 'Found in',
@@ -94,7 +94,7 @@ export const issues = {
 	willNotBeFixed: 'Will not be fixed',
 	fixNotKnown: 'Not known',
 	trendLabel: (from: number, to: number, days: number): string =>
-		`Open issues went from ${number(from)} to ${number(to)} over ${plural(days, 'day', 'days')}`,
+		`Open findings went from ${number(from)} to ${number(to)} over ${plural(days, 'day', 'days')}`,
 	fewer: (count: number): string => `${number(count)} fewer`,
 	more: (count: number): string => `${number(count)} more`,
 	noChange: 'No change',
@@ -105,7 +105,7 @@ export const issues = {
 	foundBy: (source: FindingSource): string => `Found by ${foundByWords(source)}`
 } as const;
 
-/** The Issues list (EXPERIENCE Issues): its filters, scope line, group rows, empty sentences and keys. */
+/** The Findings list (EXPERIENCE Findings): its filters, scope line, group rows, empty sentences and keys. */
 export const issueList = {
 	type: 'Type',
 	types: { all: 'All', vulnerability: 'Vulnerabilities', licence: 'Licences' },
@@ -114,7 +114,7 @@ export const issueList = {
 		count === undefined ? label : `${label} ${number(count)}`,
 	find: 'Find a package or vulnerability',
 	order: 'Actively exploited sorts first in each group',
-	count: (count: number): string => plural(count, 'issue', 'issues'),
+	count: (count: number): string => plural(count, 'finding', 'findings'),
 	quoted: (text: string): string => `“${text}”`,
 	moreIn: (count: number, group: SeverityGroup): string =>
 		`${number(count)} more ${GROUP_WORDS[group]}`,
@@ -124,23 +124,23 @@ export const issueList = {
 	showAllStatuses: 'Show all statuses',
 	showAllTypes: 'Show all types',
 	clearSearch: 'Clear search',
-	/** What an empty list looked for: "issues", "vulnerabilities in High". */
+	/** What an empty list looked for: "findings", "vulnerabilities in High". */
 	what: (kind: FindingKind | undefined, group: SeverityGroup | undefined): string => {
-		const noun = kind === 'vulnerability' ? 'vulnerabilities' : 'issues';
+		const noun = kind === 'vulnerability' ? 'vulnerabilities' : 'findings';
 		return group ? `${noun} in ${GROUP_WORDS[group]}` : noun;
 	},
 	noneWaiting: (what: string): string => `No ${what} are waiting for review.`,
 	noneNeedAttention: (what: string): string => `No ${what} need attention.`,
 	noneWithStatus: (what: string, status: string): string => `No ${what} have the status ${status}.`,
 	none: (what: string): string => `No ${what} found.`,
-	noMatch: (text: string): string => `No issues match “${text}” with these filters.`,
+	noMatch: (text: string): string => `No findings match “${text}” with these filters.`,
 	licencesNotChecked: 'Armoury does not check licences yet.',
 	review: 'Review',
 	/** The place in the list as filtered: "26 of 312". */
 	position: (at: number, total: number): string => `${number(at)} of ${number(total)}`,
-	nextIssue: 'Next issue',
-	previousIssue: 'Previous issue',
-	search: 'Search the issues'
+	nextIssue: 'Next finding',
+	previousIssue: 'Previous finding',
+	search: 'Search the findings'
 } as const;
 
 /** The technical-details block (UX-DR9, FR12): terms stay technical; EPSS is a raw value only. */

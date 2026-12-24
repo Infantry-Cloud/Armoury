@@ -29,7 +29,7 @@ fn words(feed: FeedName) -> Words {
         FeedName::VulnerabilityDb => (
             "vulnerability data (Grype DB)",
             false,
-            "new issues may be missing",
+            "new findings may be missing",
         ),
         FeedName::Kev => (
             "exploited list (KEV)",
@@ -59,7 +59,7 @@ fn words(feed: FeedName) -> Words {
         FeedName::Bundle => (
             "offline update (feed bundle)",
             false,
-            "issues and their details may be out of date",
+            "findings and their details may be out of date",
         ),
     };
     Words {
@@ -186,10 +186,10 @@ fn missing_caveat(
 fn missing_sentence(feed: Option<FeedName>, missing_db: &str) -> String {
     match feed {
         Some(FeedName::Bundle) => "No feed bundle has been imported: import a feed bundle to load the vulnerability data and its enrichment.".to_owned(),
-        Some(FeedName::Kev) => "No KEV catalogue is present, so no issue is marked actively exploited.".to_owned(),
-        Some(FeedName::Epss) => "No EPSS scores are present, so no issue shows an EPSS value.".to_owned(),
-        Some(FeedName::CveList) => "No CVE List records are present, so no issue shows its CNA description or CVSS.".to_owned(),
-        Some(FeedName::Osv) => "No OSV records are present, so no issue shows its OSV advisory.".to_owned(),
+        Some(FeedName::Kev) => "No KEV catalogue is present, so no finding is marked actively exploited.".to_owned(),
+        Some(FeedName::Epss) => "No EPSS scores are present, so no finding shows an EPSS value.".to_owned(),
+        Some(FeedName::CveList) => "No CVE List records are present, so no finding shows its CNA description or CVSS.".to_owned(),
+        Some(FeedName::Osv) => "No OSV records are present, so no finding shows its OSV advisory.".to_owned(),
         Some(FeedName::EndOfLife) => "No end-of-life data is present, so no package shows its end of life.".to_owned(),
         Some(FeedName::VulnerabilityDb) | None => format!("No vulnerability database is present: {missing_db}."),
     }

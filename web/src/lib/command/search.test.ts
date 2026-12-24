@@ -22,11 +22,11 @@ const action = (
 const ids = (query: string, actions = BASE) =>
 	search(actions, query).map(({ group, items }) => [group, items.map((item) => item.id)]);
 
-test('"iss" finds Go to Issues alone, with "Iss" as the match', () => {
-	expect(search(BASE, 'iss')).toMatchObject([
-		{ group: 'actions', items: [{ id: 'go.issues', range: [6, 9] }] }
+test('"fin" finds Go to Findings alone, with "Fin" as the match', () => {
+	expect(search(BASE, 'fin')).toMatchObject([
+		{ group: 'actions', items: [{ id: 'go.findings', range: [6, 9] }] }
 	]);
-	expect(resultCount(search(BASE, 'iss'))).toBe(1);
+	expect(resultCount(search(BASE, 'fin'))).toBe(1);
 });
 
 test('an empty query lists every action in group order and registration order', () => {
@@ -61,7 +61,7 @@ test('a later word start wins over an earlier substring of the same label', () =
 	expect(start.range).toEqual([7, 10]);
 });
 
-test('groups follow their best result; ties keep Issues · Software · Exposure · Actions', () => {
+test('groups follow their best result; ties keep Findings · Software · Exposure · Actions', () => {
 	const actions = [
 		action('a', 'Go to log', 'actions'),
 		action('e', 'Log answer', 'exposure'),

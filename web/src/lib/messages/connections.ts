@@ -52,7 +52,7 @@ export const clusters = {
 	title: 'Cluster agents',
 	summary:
 		'Each cluster’s agent enrols one time with a single-use token, then connects on its own and reports what runs.',
-	readOnly: 'Read only. An admin adds clusters, issues their tokens and revokes them.',
+	readOnly: 'Read only. An admin adds clusters, creates their tokens and revokes them.',
 	none: 'No cluster is added yet.',
 	add: 'Add a cluster',
 	name: 'Cluster name',

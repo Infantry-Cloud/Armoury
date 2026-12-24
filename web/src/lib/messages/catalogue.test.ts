@@ -16,8 +16,8 @@ import {
 // UX-DR47; "Running" is banned only as a whole label (EXPERIENCE Open item 35), so it is checked apart.
 const RETIRED = [
 	'Posture',
-	'Findings',
-	'Finding',
+	'Issues',
+	'Issue',
 	'Blast radius',
 	'Graph explorer',
 	'Artifacts',
@@ -136,19 +136,19 @@ test('no catalogue string holds a retired label or an American spelling', () => 
 });
 
 test.each([
-	['Findings', 'retired label "Findings"'],
+	['Issues', 'retired label "Issues"'],
 	['Open the blast radius', 'retired label "blast radius"'],
 	['Running', 'retired label "Running"'],
 	['Where it’s affected', 'retired label'],
 	['License', 'American spelling "License"'],
 	['Pick a color', 'American spelling "color"'],
-	['Prioritized issues', 'American spelling "Prioritized"'],
+	['Prioritized findings', 'American spelling "Prioritized"'],
 	['The KEV catalog', 'American spelling "catalog"'],
 	['Canceled', 'American spelling "Canceled"'],
 	['Behavior', 'American spelling "Behavior"'],
 	['Your organization', 'American spelling "organization"'],
 	['Center', 'American spelling "Center"'],
-	['One Finding', 'retired label "Finding"']
+	['One Issue', 'retired label "Issue"']
 ])('the copy test fails %j', (text, problem) => {
 	const found = problems(text);
 	expect(found.length).toBeGreaterThan(0);
@@ -184,8 +184,8 @@ test('the five review statuses are defined once, keyed by the locked enum in enu
 });
 
 test('messages with values are whole sentences', () => {
-	expect(pageTitle('Issues')).toBe('Issues · Armoury');
-	expect(surfaceAnnouncement('Issues', 'Nothing here yet.')).toBe('Issues — Nothing here yet.');
+	expect(pageTitle('Findings')).toBe('Findings · Armoury');
+	expect(surfaceAnnouncement('Findings', 'Nothing here yet.')).toBe('Findings — Nothing here yet.');
 	expect(durationWords([durationPart(1, 'hour'), durationPart(30, 'minute')])).toBe(
 		'1 hour 30 minutes'
 	);

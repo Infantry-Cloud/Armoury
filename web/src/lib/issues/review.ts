@@ -48,7 +48,7 @@ export type Answer = {
 	seen: string | null;
 };
 
-/** How the Issues list goes on around the panel (`routes/(app)/issues/walk.svelte.ts`). */
+/** How the Findings list goes on around the panel (`routes/(app)/findings/walk.svelte.ts`). */
 export type ReviewWalk = {
 	/** The person began to answer: the page's rows stay where they are. */
 	begin: () => void;

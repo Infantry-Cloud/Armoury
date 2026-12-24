@@ -1,4 +1,4 @@
-<!-- The standard issue row (EXPERIENCE Grouped list) of Home, Issues and a software's issues: package and version; severity, Actively exploited and where; one right column. It is a link, so every row works without a pointer. -->
+<!-- The standard issue row (EXPERIENCE Grouped list) of Home, Findings and a software's issues: package and version; severity, Actively exploited and where; one right column. It is a link, so every row works without a pointer. -->
 <script lang="ts">
 	import ExploitedText from '$lib/design/ExploitedText.svelte';
 	import SeverityMarker from '$lib/design/SeverityMarker.svelte';
@@ -14,7 +14,7 @@
 	}: {
 		row: FindingGroup;
 		href: string;
-		/** Home counts places at the right; Issues and Software show the review status there. */
+		/** Home counts places at the right; Findings and Software show the review status there. */
 		surface: 'home' | 'issues' | 'software';
 		current?: boolean;
 	} = $props();
@@ -30,7 +30,7 @@
 			: [row.first_place.name, row.first_place.version].filter(Boolean).join(' ')
 	);
 	const quiet = $derived(current ? 'text-sage' : 'text-text-3');
-	// A software's row has its own sources; an Issues row has those of every place, and names OSV only when nothing else found it.
+	// A software's row has its own sources; a Findings row has those of every place, and names OSV only when nothing else found it.
 	const osv = $derived(
 		surface === 'issues'
 			? row.sources.every((source) => source === 'osv')

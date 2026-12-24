@@ -30,7 +30,7 @@ test('a signed-in visitor gets the user from the layout', async () => {
 test('a visitor without a session is redirected to /sign-in', async () => {
 	currentUser.mockResolvedValue(null);
 
-	await expect(visit('/issues')).rejects.toSatisfy(
+	await expect(visit('/findings')).rejects.toSatisfy(
 		(error: unknown) => isRedirect(error) && error.location === '/sign-in'
 	);
 });

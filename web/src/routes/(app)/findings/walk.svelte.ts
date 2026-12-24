@@ -1,4 +1,4 @@
-// The walk through the Issues list (EXPERIENCE Issues → The walk, Story 5.4): the page shown, the selected issue, `J` and `K`, and the rows that a review holds in place until the page is done.
+// The walk through the Findings list (EXPERIENCE Findings → The walk, Story 5.4): the page shown, the selected issue, `J` and `K`, and the rows that a review holds in place until the page is done.
 import { afterNavigate, beforeNavigate, goto, replaceState } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { page as shownPage } from '$app/state';
@@ -117,8 +117,8 @@ export function createWalk({ url, enabled, pollInterval, reveal, arrive }: Optio
 		if (target.filters !== filters) stay();
 		ahead = target;
 		const query = issuesQuery(target.filters, target.issue ?? undefined);
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the path is resolve('/issues') with the filter query
-		await goto(`${resolve('/issues')}${query}`, {
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the path is resolve('/findings') with the filter query
+		await goto(`${resolve('/findings')}${query}`, {
 			replaceState: replace,
 			keepFocus: true,
 			noScroll: true
@@ -242,8 +242,8 @@ export function createWalk({ url, enabled, pollInterval, reveal, arrive }: Optio
 		if (ahead) return void go({ filters, issue: issue.id }, true);
 		pinned = issue.id;
 		// NOTE: no navigation: it reads the session, and in an outage that leaves the page and the answers.
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the path is resolve('/issues') with the filter query
-		replaceState(`${resolve('/issues')}${issuesQuery(filters, issue.id)}`, shownPage.state);
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the path is resolve('/findings') with the filter query
+		replaceState(`${resolve('/findings')}${issuesQuery(filters, issue.id)}`, shownPage.state);
 	}
 
 	/** The pager's Next on a reviewed page: its cursor would pass the issues that came in place of the reviewed rows. */

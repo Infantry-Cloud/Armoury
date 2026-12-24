@@ -267,7 +267,7 @@ async fn a_refused_cve_list_or_osv_check_writes_nothing_and_is_stale(
         let caveat = if feed == "osv" {
             "The last update of the open source advisories (OSV) failed, so OSV advisories may be out of date."
         } else {
-            "No CVE List records are present, so no issue shows its CNA description or CVSS. Its last update failed."
+            "No CVE List records are present, so no finding shows its CNA description or CVSS. Its last update failed."
         };
         assert!(caveats.iter().any(|found| found == caveat), "{caveats:?}");
     }

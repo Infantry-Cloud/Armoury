@@ -12,7 +12,7 @@ const admin: User = { username: 'ada', role: 'admin' };
 test.each([
 	'/',
 	'/software',
-	'/issues',
+	'/findings',
 	'/exposure',
 	'/reports',
 	'/settings',
@@ -37,10 +37,10 @@ test('after g each nav item shows its letter, hidden from screen readers', () =>
 	const props = { pathname: '/', user: admin, onSignOut: () => {}, keyHints: true };
 	const body = render(Sidebar, { props }).body;
 	const hints = [...body.matchAll(/<kbd\b([^>]*)data-key-hint([^>]*)>([\s\S]*?)<\/kbd>/g)];
-	expect(hints.map((match) => text(match[3]))).toEqual(['h', 's', 'i', 'e', 'r', 't', 'p']);
+	expect(hints.map((match) => text(match[3]))).toEqual(['h', 's', 'f', 'e', 'r', 't', 'p']);
 	for (const match of hints) expect(match[1] + match[2]).toContain('aria-hidden="true"');
 	// Each link keeps its name: the letter is in a hidden cap after the label.
-	expect(controls(body)).toContain('a:Issues i');
+	expect(controls(body)).toContain('a:Findings f');
 	const quiet = render(Sidebar, { props: { ...props, keyHints: false } }).body;
 	expect(quiet).not.toContain('data-key-hint');
 });
@@ -55,14 +55,14 @@ test('a failed sign-out shows an alert in the sidebar foot', () => {
 	expect(render(Sidebar, { props }).body).toMatch(/role="alert"[\s\S]*Sign-out did not work\./);
 });
 
-// Story 2.10 (UX-DR22): the Issues item carries the Needs-attention count; none at 0 or while unknown.
+// Story 2.10 (UX-DR22): the Findings item carries the Needs-attention count; none at 0 or while unknown.
 test.each([
-	[3, 'Issues, 3 need attention'],
-	[1, 'Issues, 1 needs attention']
-])('the Issues badge shows %i with the accessible name %j', (count, name) => {
+	[3, 'Findings, 3 need attention'],
+	[1, 'Findings, 1 needs attention']
+])('the Findings badge shows %i with the accessible name %j', (count, name) => {
 	const props = { pathname: '/', user: admin, onSignOut: () => {}, needsAttention: count };
 	const body = render(Sidebar, { props }).body;
-	const issues = body.match(/<a href="\/issues"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
+	const issues = body.match(/<a href="\/findings"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
 	expect(issues).toContain(`aria-label="${name}"`);
 	const badge = issues.match(/<span class="([^"]*)" aria-hidden="true" data-badge="">([^<]*)</);
 	expect(badge?.[2].trim()).toBe(String(count));

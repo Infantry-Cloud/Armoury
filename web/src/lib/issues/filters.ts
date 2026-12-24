@@ -1,4 +1,4 @@
-// The filters of the Issues list (EXPERIENCE Issues, ARCH38): their URL grammar, the call and its query key, and the scope and empty sentences.
+// The filters of the Findings list (EXPERIENCE Findings, ARCH38): their URL grammar, the call and its query key, and the scope and empty sentences.
 import createClient from 'openapi-fetch';
 import type { components, paths } from '$lib/api/schema';
 import { apiError } from '$lib/envelope';
@@ -63,7 +63,7 @@ export function parseFilters(params: URLSearchParams): Filters {
 	};
 }
 
-/** The query part of an Issues link ("?review=all&issue=…"); empty for the defaults alone. */
+/** The query part of a Findings link ("?review=all&issue=…"); empty for the defaults alone. */
 export function issuesQuery(filters: Partial<Filters>, issue?: string): string {
 	const params = new URLSearchParams();
 	if (filters.review && filters.review !== 'not-reviewed') params.set('review', filters.review);

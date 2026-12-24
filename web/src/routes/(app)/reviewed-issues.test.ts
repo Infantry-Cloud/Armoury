@@ -1,4 +1,4 @@
-// Story 5.3 (AC 2, AC 5; FR14): an issue with a decision shows the same review status on Home, Issues and Software, in plain words, and each surface counts issues by it.
+// Story 5.3 (AC 2, AC 5; FR14): an issue with a decision shows the same review status on Home, Findings and Software, in plain words, and each surface counts issues by it.
 import { QueryClient } from '@tanstack/svelte-query';
 import { render } from 'svelte/server';
 import { expect, test, vi } from 'vitest';
@@ -13,7 +13,7 @@ import {
 import { REVIEW_STATUSES } from '$lib/messages/catalogue';
 import { postureKey } from '$lib/posture/posture';
 import { admin, answer, asPage, counts, page, section, summary, view } from './home-fixtures';
-import Issues from './issues/+page.svelte';
+import Issues from './findings/+page.svelte';
 import Harness from './query-harness.svelte';
 import IssueRows from './software/IssueRows.svelte';
 
@@ -77,12 +77,12 @@ function issuesPage(query: string): string {
 	return render(Harness, { props: { client, page: asPage(Issues), data } }).body;
 }
 
-test('Issues and Software show the status of each decision on its row', () => {
+test('Findings and Software show the status of each decision on its row', () => {
 	expect(chips(issuesPage('review=all'))).toEqual(LABELS);
 	expect(chips(render(IssueRows, { props: { rows: ROWS } }).body)).toEqual(LABELS);
 });
 
-test('the selected issue shows its status on Issues and on Home', () => {
+test('the selected finding shows its status on Findings and on Home', () => {
 	for (const row of ROWS) {
 		const label = REVIEW_STATUSES[row.triage_status];
 		const onIssues = section(issuesPage(`review=all&issue=${row.id}`), 'data-issue-overview');
@@ -92,7 +92,7 @@ test('the selected issue shows its status on Issues and on Home', () => {
 	}
 });
 
-test('Home and Issues give the same counts, of issues and not of places', () => {
+test('Home and Findings give the same counts, of findings and not of places', () => {
 	const home = view(checked, admin, undefined, { ...LIST, items: [ROWS[0]] });
 	const issues = issuesPage('review=all');
 	const words = '2 need attention today. 2 not reviewed yet.';

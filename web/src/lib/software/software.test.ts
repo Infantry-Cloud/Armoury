@@ -1,4 +1,4 @@
-// Stories 2.11, 3.5 and 3.6: a row's line 2 and right column, where it runs, the step words, the Issues cell's gap, the source and DB words, the tab and the selection.
+// Stories 2.11, 3.5 and 3.6: a row's line 2 and right column, where it runs, the step words, the Findings cell's gap, the source and DB words, the tab and the selection.
 import { expect, test } from 'vitest';
 import { ApiError } from '$lib/envelope';
 import {
@@ -36,7 +36,7 @@ const down = {
 
 test('line 2: the step, else the amber "As of" of a failing connection, else the host', () => {
 	expect(secondLine({ ...row, step: 'checking_issues' }, [down])).toEqual({
-		text: 'Checking for issues · step 2 of 2',
+		text: 'Checking for findings · step 2 of 2',
 		asOf: false
 	});
 	expect(secondLine({ ...row, step: 'waiting' }, []).text).toBe('Waiting its turn');
@@ -47,10 +47,10 @@ test('line 2: the step, else the amber "As of" of a failing connection, else the
 	expect(secondLine(row, [])).toEqual({ text: 'ghcr.io', asOf: false });
 });
 
-test('the right column: issues of checked software, else its state, and no packages first', () => {
-	expect(rightColumn(row)).toBe('2 issues');
-	expect(rightColumn({ ...row, issues: 1 })).toBe('1 issue');
-	expect(rightColumn({ ...row, issues: 0 })).toBe('No issues');
+test('the right column: findings of checked software, else its state, and no packages first', () => {
+	expect(rightColumn(row)).toBe('2 findings');
+	expect(rightColumn({ ...row, issues: 1 })).toBe('1 finding');
+	expect(rightColumn({ ...row, issues: 0 })).toBe('No findings');
 	expect(rightColumn({ ...row, package_count: 0, issues: 0 })).toBe('No packages found');
 	expect(rightColumn({ state: 'failed', package_count: 0 })).toBe('Couldn’t check');
 	expect(rightColumn({ state: 'waiting' })).toBe('Not checked yet');
@@ -71,7 +71,7 @@ test('the source, DB and built words', () => {
 	expect(builtWords(undefined, now)).toBe('Unknown');
 });
 
-test('the Issues cell names a failure with its retry, a gap, or nothing for checked software', () => {
+test('the Findings cell names a failure with its retry, a gap, or nothing for checked software', () => {
 	const now = Date.parse('2026-12-07T12:00:00Z');
 	const detail = { ...row, packages: { count: 3 }, package_count: 3 } as ArtifactDetail;
 	expect(issuesGap(detail, now)).toBeUndefined();

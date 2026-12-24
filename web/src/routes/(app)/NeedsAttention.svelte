@@ -1,4 +1,4 @@
-<!-- Home's Needs attention group (UX-DR22, UX-DR38): standard rows that select an issue by `?issue=`, then "N more" to Issues. -->
+<!-- Home's Needs attention group (UX-DR22, UX-DR38): standard rows that select an issue by `?issue=`, then "N more" to Findings. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -23,9 +23,9 @@
 		<IssueRow {row} href={href(row.id)} surface="home" current={row.id === selectedId} />
 	{/each}
 	{#if more > 0}
-		<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/issues') with the filter query -->
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/findings') with the filter query -->
 		<a
-			href="{resolve('/issues')}{issuesQuery({ review: 'needs-attention' })}"
+			href="{resolve('/findings')}{issuesQuery({ review: 'needs-attention' })}"
 			class="flex items-center justify-between border-t border-rule px-list-gutter py-row-y-summary text-14 font-medium text-text-2 hover:bg-row-hover"
 			data-more
 		>

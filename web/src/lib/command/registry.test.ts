@@ -31,7 +31,7 @@ test('the base actions go to the seven surfaces and open the theme and shortcuts
 	expect(actions.map((item) => item.label)).toEqual([
 		'Go to Home',
 		'Go to Software',
-		'Go to Issues',
+		'Go to Findings',
 		'Go to Exposure',
 		'Go to Reports',
 		'Go to Settings',
@@ -43,7 +43,7 @@ test('the base actions go to the seven surfaces and open the theme and shortcuts
 	expect(go.mock.calls.flat()).toEqual([
 		'/',
 		'/software',
-		'/issues',
+		'/findings',
 		'/exposure',
 		'/reports',
 		'/settings',

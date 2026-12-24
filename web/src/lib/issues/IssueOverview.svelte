@@ -1,4 +1,4 @@
-<!-- The selected issue (FR12, UX-DR9): Overview on Home, Review on Issues (Story 5.4). A tab bar with one tab and what its end holds, the title, the record's first sentence with its source, severity, the Actively exploited pill with its KEV tag, the facts, what the page adds (a Review link, the review panel) and the technical details, which also ask why the issue has its place in the order (Story 5.1). -->
+<!-- The selected issue (FR12, UX-DR9): Overview on Home, Review on Findings (Story 5.4). A tab bar with one tab and what its end holds, the title, the record's first sentence with its source, severity, the Actively exploited pill with its KEV tag, the facts, what the page adds (a Review link, the review panel) and the technical details, which also ask why the issue has its place in the order (Story 5.1). -->
 <script lang="ts">
 	import Activity from '@lucide/svelte/icons/activity';
 	import Scale from '@lucide/svelte/icons/scale';
@@ -24,9 +24,9 @@
 	}: {
 		issue: FindingGroup;
 		loaded: EnrichmentLoaded;
-		/** The one tab and its facts: Overview on Home, Review on Issues. */
+		/** The one tab and its facts: Overview on Home, Review on Findings. */
 		tab?: 'overview' | 'review';
-		/** The end of the tab bar: the position and its keys on Issues. */
+		/** The end of the tab bar: the position and its keys on Findings. */
 		end?: Snippet;
 		/** Between the facts and the technical details; absent for an auditor. */
 		children?: Snippet;

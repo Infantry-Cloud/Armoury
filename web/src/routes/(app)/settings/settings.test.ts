@@ -144,7 +144,7 @@ test('an unknown Settings panel is a 404 inside the panel list', () => {
 test('Personal lists the keyboard map under the shortcut switch', () => {
 	const body = panel(Personal, 'personal');
 	const after = text(body.slice(body.indexOf('aria-label="Single-key shortcuts"')));
-	expect(after).toContain('Go to Home g h Software g s Issues g i');
+	expect(after).toContain('Go to Home g h Software g s Findings g f');
 	expect(after).toContain('Lists Next item J Previous item K Search the list /');
 	expect(after).toContain(
 		'Actions Search or jump to ⌘ K Save and next ⌘ ↵ Export this view x Keyboard shortcuts ? Close the palette Esc'

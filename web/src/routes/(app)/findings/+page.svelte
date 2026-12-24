@@ -1,4 +1,4 @@
-<!-- Issues (FR13, UX-DR26, UX-DR38): the summary line, the filters, 25 issues a page by severity group and the gap rows; the selected issue's Review tab with the review panel (Story 5.4). The URL holds the filters and the issue; `walk.svelte.ts` goes through the list. -->
+<!-- Findings (FR13, UX-DR26, UX-DR38): the summary line, the filters, 25 issues a page by severity group and the gap rows; the selected issue's Review tab with the review panel (Story 5.4). The URL holds the filters and the issue; `walk.svelte.ts` goes through the list. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { createQuery } from '@tanstack/svelte-query';
@@ -72,7 +72,7 @@
 	const reviewer = $derived(permits(data.user?.role, 'analyst'));
 	const summary = $derived(surfaceSummary(posture.data, fleet, attention.isPending));
 
-	const to = (query: string) => `${resolve('/issues')}${query}`;
+	const to = (query: string) => `${resolve('/findings')}${query}`;
 	const apply = (next: Filters, typed = false) =>
 		void walk.go({ filters: next, issue: null }, typed);
 

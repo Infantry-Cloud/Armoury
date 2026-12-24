@@ -14,7 +14,7 @@ import { preferencesKey } from '$lib/theme/preferences';
 import Harness from './query-harness.svelte';
 import Home from './+page.svelte';
 import Software from './software/+page.svelte';
-import Issues from './issues/+page.svelte';
+import Issues from './findings/+page.svelte';
 import Exposure from './exposure/+page.svelte';
 import Reports from './reports/+page.svelte';
 import Help from './help/+page.svelte';
@@ -93,19 +93,19 @@ const empty = (title: string, page: unknown, summary = 'Nothing here yet.'): Cas
 });
 
 const SOFTWARE_ROWS = [
-	'a:payments-api 3.4.1 ghcr.io 2 issues',
+	'a:payments-api 3.4.1 ghcr.io 2 findings',
 	'a:billing 2.0.0 Reading packages · step 1 of 2 Not checked yet',
-	'a:legacy-ftp 1.0.0 registry.acme.internal No issues',
+	'a:legacy-ftp 1.0.0 registry.acme.internal No findings',
 	'a:left-pad 1.0.0 registry.npmjs.org No packages found'
 ];
 const SOFTWARE_TABS = [
 	'a:Overview',
-	'a:Issues 2',
+	'a:Findings 2',
 	'a:Packages 214',
 	'a:Audit trail',
 	'button:Copy'
 ];
-// Story 5.2: each issue of the software opens in Issues.
+// Story 5.2: each issue of the software opens in Findings.
 const SOFTWARE_ISSUE = 'a:log4j-core 2.14.1 Critical · CVE-2021-44228 Not reviewed yet';
 /** Software with its list and first detail loaded; `band` holds the error band's controls below admin. */
 function software(name: string, band?: string[]): Case {
@@ -193,12 +193,12 @@ const CASES: Case[] = [
 	software('Software, a registry unreachable', ['a:Open connection settings']),
 	{
 		// Nothing is checked, so there is no filter, list or zero.
-		...empty('Issues', Issues, 'No sources are connected yet.'),
+		...empty('Findings', Issues, 'No sources are connected yet.'),
 		data: (user) => ({ user, filters: DEFAULT_FILTERS, issue: null })
 	},
 	{
-		...empty('Issues', Issues, '1 needs attention today. 1 not reviewed yet.'),
-		name: 'Issues, loaded',
+		...empty('Findings', Issues, '1 needs attention today. 1 not reviewed yet.'),
+		name: 'Findings, loaded',
 		data: (user) => ({ user, filters: DEFAULT_FILTERS, issue: null }),
 		seed: (client) => {
 			client.setQueryData(postureKey, answer({ in_scope: 1, sbomd: 1, scanned: 1 }));

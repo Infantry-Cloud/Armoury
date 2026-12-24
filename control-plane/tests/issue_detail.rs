@@ -23,8 +23,8 @@ const ADVISORY: &str = "GHSA-aaaa-bbbb-cccc";
 const UNRATED_BY_OSV: &str = "GHSA-uuuu-vvvv-wwww";
 /// A second scored alias of `LISTED`, with a lower value.
 const LOWER: &str = "CVE-2026-0041";
-const RULE: &str = "Actively exploited issues come first, then the highest EPSS value; issues \
-    without an EPSS value come last. Among equals, the issue in the most places comes first, then the \
+const RULE: &str = "Actively exploited findings come first, then the highest EPSS value; findings \
+    without an EPSS value come last. Among equals, the finding in the most places comes first, then the \
     first ID.";
 
 fn detail(server: &Server, session: &str, issue: &Value) -> TestResult<Value> {
@@ -176,7 +176,7 @@ async fn the_detail_explains_the_order(superuser: PgPool) -> TestResult {
         [
             "No severity in the vulnerability data",
             "Not in the KEV catalogue",
-            "No EPSS value for this issue"
+            "No EPSS value for this finding"
         ]
     );
     let versions = [db.as_str(), "2026.12.11", "2026-12-11"];

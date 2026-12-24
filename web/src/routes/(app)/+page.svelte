@@ -1,4 +1,4 @@
-<!-- Home (FR16, UX-DR29, UX-DR22): the two setup actions when empty, the summary line and last check, the Checking band, Needs attention and Open issues; the selected issue or All clear, "Across all software" and the freshness strip. -->
+<!-- Home (FR16, UX-DR29, UX-DR22): the two setup actions when empty, the summary line and last check, the Checking band, Needs attention and Open findings; the selected issue or All clear, "Across all software" and the freshness strip. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { createQuery } from '@tanstack/svelte-query';
@@ -46,7 +46,7 @@
 		queryFn: () => loadPosture(globalThis.fetch),
 		refetchInterval: (query) => pollInterval(query.state.data)
 	}));
-	// The layout reads the same entry for the Issues badge, so this poll refreshes the badge too.
+	// The layout reads the same entry for the Findings badge, so this poll refreshes the badge too.
 	// Read in the options, not a callback, so the poll starts when the posture answers after the findings.
 	const findings = createQuery(() => ({
 		queryKey: needsAttentionKey,
@@ -68,7 +68,7 @@
 	// With the Needs attention filter, so Save and next goes on through what needs attention (Story 5.4).
 	const reviewHref = $derived(
 		issue && checked > 0
-			? `${resolve('/issues')}${issuesQuery({ review: 'needs-attention' }, issue.id)}`
+			? `${resolve('/findings')}${issuesQuery({ review: 'needs-attention' }, issue.id)}`
 			: undefined
 	);
 	const registry = useRegistry();

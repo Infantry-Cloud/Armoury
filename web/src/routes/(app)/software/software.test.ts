@@ -1,4 +1,4 @@
-// Story 2.11 (FR18, UX-DR25, UX-DR29, UX-DR41): the Software list and its rows, the detail tabs and Overview, a failure in the Issues cell, the registry error band and Check again by role.
+// Story 2.11 (FR18, UX-DR25, UX-DR29, UX-DR41): the Software list and its rows, the detail tabs and Overview, a failure in the Findings cell, the registry error band and Check again by role.
 import { describe, expect, test } from 'vitest';
 import { controls, text } from '$lib/design/rendered';
 import { limeFills } from '$lib/theme/lime';
@@ -22,9 +22,9 @@ describe('the list', () => {
 		const body = softwareView(auditor);
 		expect(summary(body)).toEqual(['4 pieces of software.']);
 		expect(rows(body)).toEqual([
-			'payments-api 3.4.1 ghcr.io 2 issues',
+			'payments-api 3.4.1 ghcr.io 2 findings',
 			'billing 2.0.0 Reading packages · step 1 of 2 Not checked yet',
-			'legacy-ftp 1.0.0 registry.acme.internal No issues',
+			'legacy-ftp 1.0.0 registry.acme.internal No findings',
 			'left-pad 1.0.0 registry.npmjs.org No packages found'
 		]);
 		// No data-quality reading in the list, and no Deployed / Not deployed groups before an agent reports.
@@ -95,12 +95,12 @@ describe('the list', () => {
 });
 
 describe('the detail', () => {
-	test('the tabs Overview · Issues N · Packages N · Audit trail, Overview current', () => {
+	test('the tabs Overview · Findings N · Packages N · Audit trail, Overview current', () => {
 		const nav = section(softwareView(auditor), 'aria-label="Software details"');
 		const tabs = [...nav.split('</nav>')[0].matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)];
 		expect(tabs.map((tab) => text(tab[1]))).toEqual([
 			'Overview',
-			'Issues 2',
+			'Findings 2',
 			'Packages 214',
 			'Audit trail'
 		]);
@@ -132,17 +132,17 @@ describe('the detail', () => {
 		);
 		const issues = text(section(body, 'data-issues-cell').split('</section>')[0]);
 		expect(issues).toBe(
-			'Issues 2 open log4j-core 2.14.1 Critical · CVE-2021-44228 Not reviewed yet'
+			'Findings 2 open log4j-core 2.14.1 Critical · CVE-2021-44228 Not reviewed yet'
 		);
 		expect(text(section(body, 'data-trend'))).toContain(
-			'Issues in payments-api · Last 30 days · from 9 to 2'
+			'Findings in payments-api · Last 30 days · from 9 to 2'
 		);
 		expect(text(section(body, 'data-latest-trail'))).toMatch(
-			/^Latest in the audit trail Entries are never edited or removed Checked for issues armoury · .* Check again requested ada · /
+			/^Latest in the audit trail Entries are never edited or removed Checked for findings armoury · .* Check again requested ada · /
 		);
 	});
 
-	test('a failed SBOM or scan shows its reason and retry in the Issues cell, never zero issues', () => {
+	test('a failed SBOM or scan shows its reason and retry in the Findings cell, never zero findings', () => {
 		const failed = {
 			...DETAIL,
 			state: 'failed' as const,
@@ -157,24 +157,24 @@ describe('the detail', () => {
 		};
 		const cell = text(section(softwareView(auditor, { detail: failed }), 'data-issues-cell'));
 		expect(cell).toMatch(
-			/^Issues We couldn’t check its packages for issues\. Grype exited with status 1\. Tried 3 times; trying again in \d+ days\./
+			/^Findings We couldn’t check its packages for findings\. Grype exited with status 1\. Tried 3 times; trying again in \d+ days\./
 		);
-		expect(cell).not.toMatch(/\b0 (open|issues)/);
+		expect(cell).not.toMatch(/\b0 (open|findings)/);
 	});
 
 	test('while its pipeline runs, the detail shows the step as a polite status', () => {
 		const running = { ...DETAIL, step: 'checking_issues' as const };
 		const body = softwareView(analyst, { detail: running });
 		expect(body).toMatch(
-			/<p role="status"[^>]*data-step="">Checking for issues · step 2 of 2<\/p>/
+			/<p role="status"[^>]*data-step="">Checking for findings · step 2 of 2<\/p>/
 		);
 	});
 
-	test('zero packages is a gap in the Issues cell', () => {
+	test('zero packages is a gap in the Findings cell', () => {
 		const empty = { ...DETAIL, package_count: 0, issues: 0, packages: { count: 0 } };
 		const cell = text(section(softwareView(auditor, { detail: empty }), 'data-issues-cell'));
 		expect(cell).toContain('We found no packages in it');
-		expect(cell).toContain('Its issues are unknown, not absent.');
+		expect(cell).toContain('Its findings are unknown, not absent.');
 	});
 
 	test('Check again is grey, for analysts and admins only (O4)', () => {

@@ -141,7 +141,7 @@ function needsAttention() {
 	};
 }
 
-test('a Needs attention row selects its issue: the detail and the URL follow, and the badge counts them', async () => {
+test('a Needs attention row selects its finding: the detail and the URL follow, and the badge counts them', async () => {
 	await stub(false, needsAttention());
 	await page.goto('/');
 	const rows = page.locator('[data-issue-row]');
@@ -155,7 +155,7 @@ test('a Needs attention row selects its issue: the detail and the URL follow, an
 	await expect(page.locator('[data-issue-overview] h2')).toHaveText('pkg-b 1.0.0');
 	await expect(page.locator('[data-order]')).toHaveText('Order of b.');
 	await expect(page.locator('[data-severity-source]')).toHaveText('Critical, from b · Grype DB');
-	const issues = page.getByRole('link', { name: 'Issues, 2 need attention' });
+	const issues = page.getByRole('link', { name: 'Findings, 2 need attention' });
 	await expect(issues).toBeVisible();
 	await expect(issues.locator('[data-badge]')).toHaveText('2');
 	// The rail keeps the count in the link's name and its badge.

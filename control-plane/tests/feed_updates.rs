@@ -24,7 +24,7 @@ const WITHIN: Duration = Duration::from_secs(60);
 const V2: (&str, &str) = ("v6.1.10", "2026-12-06T06:20:24Z");
 const V3: (&str, &str) = ("v6.1.11", "2026-12-07T06:20:24Z");
 const DB_FAILED: &str =
-    "The last update of the vulnerability data (Grype DB) failed, so new issues may be missing.";
+    "The last update of the vulnerability data (Grype DB) failed, so new findings may be missing.";
 
 fn version((schema, built): (&str, &str)) -> String {
     format!("{schema}_{built}")

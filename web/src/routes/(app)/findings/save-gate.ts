@@ -15,7 +15,7 @@ export function createSaveGate() {
 		const { to, willUnload } = navigation;
 		// Signing out ends the session that the save needs, so it does not wait.
 		if (willUnload || !to || to.route.id === '/sign-in') return;
-		const within = to.route.id === '/(app)/issues';
+		const within = to.route.id === '/(app)/findings';
 		const move =
 			navigation.type === 'popstate'
 				? () => history.go(navigation.delta)

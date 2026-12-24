@@ -100,7 +100,7 @@ test.each<[Impact | undefined, Plan | undefined, string | undefined, boolean]>([
 	expect(needsReason(answeredStatus(impact, plan))).toBe(reason);
 });
 
-test('a save sends the status, the reason as typed and the decision that the reader saw; the issue has its new status', async () => {
+test('a save sends the status, the reason as typed and the decision that the reader saw; the finding has its new status', async () => {
 	const stored = decision();
 	const { calls, fetch } = server({ [POST]: [201, stored] });
 	const saved = await save(fetch);
@@ -144,7 +144,11 @@ test.each<[string, Record<string, Reply>, string]>([
 		'your session has ended. Sign in again.'
 	],
 	['no answer', { [POST]: 'no answer', [READYZ]: 'no answer' }, 'the server did not answer.'],
-	['the issue is gone', { [POST]: [404, failure('not_found')] }, 'this issue is no longer open.'],
+	[
+		'the finding is gone',
+		{ [POST]: [404, failure('not_found')] },
+		'this finding is no longer open.'
+	],
 	[
 		'the server refuses the reason',
 		{
@@ -156,9 +160,9 @@ test.each<[string, Record<string, Reply>, string]>([
 		'The justification has more than 4,000 characters.'
 	],
 	[
-		'the issue is gone after someone else decided',
+		'the finding is gone after someone else decided',
 		{ [POST]: [409, failure('decision_changed')] },
-		'this issue is no longer open.'
+		'this finding is no longer open.'
 	]
 ])('%s', async (_, replies, words) => {
 	const error = await refused(replies);
@@ -174,7 +178,7 @@ test('a save that gets no answer in time ends, and says so', async () => {
 	);
 });
 
-test('someone decided first: the line names them, and the issue comes with their decision', async () => {
+test('someone decided first: the line names them, and the finding comes with their decision', async () => {
 	const theirs = decision({ author: 'Marta' });
 	const now = { ...ISSUE, triage_status: 'accepted', decision: theirs };
 	const changed: Record<string, Reply> = {
@@ -198,7 +202,7 @@ test('someone decided first: the line names them, and the issue comes with their
 
 	const none = { ...changed, [DETAIL]: [200, { issue: ISSUE }] as Reply };
 	expect((await refused(none)).message).toBe(
-		'The last decision no longer applies to this issue. Review again.'
+		'The last decision no longer applies to this finding. Review again.'
 	);
 });
 
@@ -212,7 +216,7 @@ test('a second try after a lost answer counts as saved: the stored decision is t
 	expect(calls.map(([call]) => call)).toEqual([POST, DETAIL]);
 });
 
-test('a decided issue replaces its row in every cached list and detail, and the lists and the badge are asked again', () => {
+test('a decided finding replaces its row in every cached list and detail, and the lists and the badge are asked again', () => {
 	const client = new QueryClient();
 	const other = { ...ISSUE, id: 'i2' };
 	const lists = ['', 'review=all'].map((query) =>

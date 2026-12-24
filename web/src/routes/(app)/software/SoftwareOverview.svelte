@@ -1,4 +1,4 @@
-<!-- Software Overview in UX-DR25 order: Info beside Packages over Where it runs; Issues (or why there are none to show); the Issues trend; the latest audit-trail entries. -->
+<!-- Software Overview in UX-DR25 order: Info beside Packages over Where it runs; Findings (or why there are none to show); the Findings trend; the latest audit-trail entries. -->
 <script lang="ts">
 	import Clock from '@lucide/svelte/icons/clock';
 	import type { CreateMutationResult } from '@tanstack/svelte-query';
@@ -125,9 +125,9 @@
 		<IssueRows rows={issues.items} />
 		{#if reviewer && toReview}
 			<div class="border-t border-rule px-detail-cell-x pt-4 pb-detail-cell-y">
-				<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/issues') with the issue -->
+				<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/findings') with the issue -->
 				<a
-					href="{resolve('/issues')}{issuesQuery(
+					href="{resolve('/findings')}{issuesQuery(
 						{ review: toReview.triage_status === 'untriaged' ? 'not-reviewed' : 'all' },
 						toReview.id
 					)}"

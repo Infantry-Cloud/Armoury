@@ -236,7 +236,7 @@ test('Stories 4.13 and 4.14: the OSV feed says in plain words what its mode adds
 		return found && text(found[1]);
 	};
 	expect(note('ids')).toBe(
-		'Asks OSV only about vulnerabilities that Grype found, so OSV adds no issues of its own.'
+		'Asks OSV only about vulnerabilities that Grype found, so OSV adds no findings of its own.'
 	);
 	for (const mode of ['fleet', 'full'] as const) {
 		expect(note(mode)).toBe(

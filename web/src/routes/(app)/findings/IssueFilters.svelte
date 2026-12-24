@@ -1,4 +1,4 @@
-<!-- The filters of Issues (EXPERIENCE Issues → Filters): the type with its counts, the Review status menu and the search, which applies as the reader types. -->
+<!-- The filters of Findings (EXPERIENCE Findings → Filters): the type with its counts, the Review status menu and the search, which applies as the reader types. -->
 <script lang="ts">
 	import Search from '@lucide/svelte/icons/search';
 	import { onDestroy, untrack } from 'svelte';

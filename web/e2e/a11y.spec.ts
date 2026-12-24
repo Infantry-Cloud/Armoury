@@ -80,7 +80,7 @@ const violations = async () => {
 
 test('the routes come from the file system, every [param] with its samples', () => {
 	expect(ROUTES).toEqual(
-		expect.arrayContaining(['/', '/issues', '/settings', '/settings/access', '/settings/signals'])
+		expect.arrayContaining(['/', '/findings', '/settings', '/settings/access', '/settings/signals'])
 	);
 	expect(ROUTES).not.toContain('/settings/[panel]');
 	expect(() => appRoutes(undefined, {})).toThrow(/no sample values for \[panel\]/);
@@ -240,13 +240,13 @@ test('the polite live region announces each surface by title and summary', async
 	await expect(region).toHaveCount(1);
 	await page
 		.getByRole('navigation', { name: 'Main' })
-		.getByRole('link', { name: 'Issues' })
+		.getByRole('link', { name: 'Findings' })
 		.click();
 	// The summary depends on the deployment's data; the region says the same words.
-	await expect(page.getByRole('heading', { name: 'Issues', level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Findings', level: 1 })).toBeVisible();
 	const summary = page.locator('[data-summary]');
 	await expect(summary).toBeVisible();
-	await expect(region).toHaveText(`Issues — ${await summary.innerText()}`);
+	await expect(region).toHaveText(`Findings — ${await summary.innerText()}`);
 	await page
 		.getByRole('navigation', { name: 'Main' })
 		.getByRole('link', { name: 'Settings' })
@@ -273,7 +273,7 @@ test('reduced motion turns every transition and the skeleton pulse off', async (
 		const animation = await skeleton.evaluate((element) => getComputedStyle(element).animationName);
 		const transition = await page
 			.getByRole('navigation', { name: 'Main' })
-			.getByRole('link', { name: 'Issues' })
+			.getByRole('link', { name: 'Findings' })
 			.evaluate((element) => getComputedStyle(element).transitionDuration);
 		release();
 		await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
@@ -297,10 +297,10 @@ test('at 1100px the icon rail names each item, with a tooltip on focus that Esc 
 	expect(await nav.evaluate((element) => element.parentElement?.offsetWidth)).toBe(72);
 	await expect(nav.locator('[aria-current="page"]')).toHaveAccessibleName('Home');
 	// Story 2.10: with issues that need attention, the name also gives the badge count.
-	const issues = nav.getByRole('link', { name: /^Issues(?:, [\d,]+ needs? attention)?$/ });
+	const issues = nav.getByRole('link', { name: /^Findings(?:, [\d,]+ needs? attention)?$/ });
 	await issues.focus();
 	const tooltip = page.getByRole('tooltip');
-	await expect(tooltip).toHaveText('Issues');
+	await expect(tooltip).toHaveText('Findings');
 	// The label is already the accessible name; a description would repeat it.
 	await expect(issues).not.toHaveAttribute('aria-describedby', /.+/);
 	await page.keyboard.press('Escape');

@@ -57,8 +57,8 @@ describe('once a cluster agent has reported (Story 3.5)', () => {
 			'3,847 pieces of software. 1,126 deployed, 2,721 not deployed.'
 		]);
 		expect(rows(body)).toEqual([
-			'payments-api 3.4.1 prod-eu-west · 4 copies 2 issues',
-			'legacy-ftp 1.0.0 Last deployed 12 days ago No issues',
+			'payments-api 3.4.1 prod-eu-west · 4 copies 2 findings',
+			'legacy-ftp 1.0.0 Last deployed 12 days ago No findings',
 			'billing 2.0.0 Reading packages · step 1 of 2 Not checked yet',
 			'cron 2.0.0 Never deployed Not checked yet',
 			'left-pad 1.0.0 registry.npmjs.org No packages found'

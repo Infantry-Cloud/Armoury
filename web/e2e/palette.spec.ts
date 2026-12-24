@@ -123,20 +123,20 @@ test('the sidebar button opens the palette; Esc closes it with focus on the butt
 	await expect(searchButton()).toBeFocused();
 });
 
-test('typing "iss" puts Go to Issues first with "Iss" underlined, announces it, and ↵ opens it', async () => {
+test('typing "fin" puts Go to Findings first with "Fin" underlined, announces it, and ↵ opens it', async () => {
 	await visit('/');
 	await opened(() => searchButton().click());
-	await page.keyboard.type('iss');
+	await page.keyboard.type('fin');
 	const options = dialog().getByRole('option');
-	await expect(options).toHaveText(['Go to Issues']);
+	await expect(options).toHaveText(['Go to Findings']);
 	await expect(options.first()).toHaveAttribute('aria-selected', 'true');
-	await expect(options.first().locator('.underline')).toHaveText('Iss');
+	await expect(options.first().locator('.underline')).toHaveText('Fin');
 	await expect(dialog().getByRole('group')).toHaveAccessibleName(/^Actions\s*1$/);
 	await expect(dialog().getByRole('status')).toHaveText('1 result');
 	// Nothing navigates until ↵.
 	await expect(page).toHaveURL(/\/$/);
 	await page.keyboard.press('Enter');
-	await expect(page).toHaveURL(/\/issues$/);
+	await expect(page).toHaveURL(/\/findings$/);
 	await expect(dialog()).toHaveCount(0);
 });
 
@@ -148,7 +148,7 @@ test('no match shows the sentence and the four common actions', async () => {
 	await expect(dialog()).toContainText(sentence);
 	await expect(dialog().getByRole('status')).toHaveText(sentence);
 	await expect(dialog().getByRole('option')).toHaveText([
-		'Go to Issues',
+		'Go to Findings',
 		'Go to Software',
 		'Go to Exposure',
 		'Switch theme…'
@@ -302,13 +302,13 @@ test('Esc during a save: a later success leaves a reopened palette open; a failu
 	}
 });
 
-test('g then i opens Issues with the letters shown after g; after 2 s nothing happens', async () => {
+test('g then f opens Findings with the letters shown after g; after 2 s nothing happens', async () => {
 	await visit('/');
 	const hints = nav().locator('[data-key-hint]');
 	await page.keyboard.press('g');
-	await expect(hints).toHaveText(['h', 's', 'i', 'e', 'r', 't', 'p']);
-	await page.keyboard.press('i');
-	await expect(page).toHaveURL(/\/issues$/);
+	await expect(hints).toHaveText(['h', 's', 'f', 'e', 'r', 't', 'p']);
+	await page.keyboard.press('f');
+	await expect(page).toHaveURL(/\/findings$/);
 	await expect(hints).toHaveCount(0);
 
 	await page.keyboard.press('g');
@@ -316,7 +316,7 @@ test('g then i opens Issues with the letters shown after g; after 2 s nothing ha
 	await expect(hints).toHaveCount(0);
 	await page.keyboard.press('h');
 	await page.waitForTimeout(300);
-	await expect(page).toHaveURL(/\/issues$/);
+	await expect(page).toHaveURL(/\/findings$/);
 
 	// The icon rail shows the same letters.
 	await page.setViewportSize({ width: 1100, height: 800 });
@@ -360,7 +360,7 @@ test('Settings lists Next panel and Previous panel in the palette; they leave wi
 	await expect(options.filter({ hasText: /^Next panel$/ })).toHaveCount(1);
 	await expect(options.filter({ hasText: /^Previous panel$/ })).toHaveCount(1);
 	await page.keyboard.press('Escape');
-	// A surface without a list: Issues has J and K of its own (Story 5.2).
+	// A surface without a list: Findings has J and K of its own (Story 5.2).
 	await nav().getByRole('link', { name: 'Reports' }).click();
 	await expect(page).toHaveURL(/\/reports$/);
 	await page.keyboard.press('J');
@@ -388,7 +388,7 @@ test('single keys do nothing in a text input, a textarea, a select or a contente
 	try {
 		for (const tag of ['input', 'textarea', 'select', 'div']) {
 			await page.locator(`[data-probe="${tag}"]`).focus();
-			for (const key of ['g', 'i', '?', 'j']) await page.keyboard.press(key);
+			for (const key of ['g', 'f', '?', 'j']) await page.keyboard.press(key);
 			await page.waitForTimeout(300);
 			await expect(page, tag).toHaveURL(/\/$/);
 			await expect(dialog(), tag).toHaveCount(0);
@@ -401,7 +401,7 @@ test('single keys do nothing in a text input, a textarea, a select or a contente
 	}
 });
 
-test('until the preferences load, ? and g i do nothing', async () => {
+test('until the preferences load, ? and g f do nothing', async () => {
 	let release = () => {};
 	const held = new Promise<void>((resolve) => (release = resolve));
 	await page.route(`**${PREFERENCES}`, async (route) => {
@@ -414,7 +414,7 @@ test('until the preferences load, ? and g i do nothing', async () => {
 		await expect(page.locator('[data-summary]')).toHaveCount(1);
 		await page.keyboard.press('?');
 		await page.keyboard.press('g');
-		await page.keyboard.press('i');
+		await page.keyboard.press('f');
 		await page.waitForTimeout(300);
 		await expect(dialog()).toHaveCount(0);
 		await expect(page).toHaveURL(/\/$/);
@@ -424,12 +424,12 @@ test('until the preferences load, ? and g i do nothing', async () => {
 	}
 });
 
-test('with the switch off, g i and ? do nothing; ⌘K still opens', async () => {
+test('with the switch off, g f and ? do nothing; ⌘K still opens', async () => {
 	try {
 		await save({ theme: 'light', single_key_shortcuts: false });
 		await visit('/');
 		await page.keyboard.press('g');
-		await page.keyboard.press('i');
+		await page.keyboard.press('f');
 		await page.keyboard.press('?');
 		await page.waitForTimeout(300);
 		await expect(page).toHaveURL(/\/$/);

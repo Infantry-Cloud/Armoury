@@ -3,7 +3,7 @@
 export const policy = {
 	title: 'Signature policy',
 	summary:
-		'Armoury checks the signatures of registry images and OCI artifacts against these signers. A result is shown on each piece of software; it is never an issue.',
+		'Armoury checks the signatures of registry images and OCI artifacts against these signers. A result is shown on each piece of software; it is never a finding.',
 	empty: 'No trusted signers. Armoury checks no signatures until you add one.',
 	helm: 'Set in Helm values (control-plane.signatures.trustedSigners). Change it there.',
 	readOnly: 'An admin adds and removes trusted signers.',

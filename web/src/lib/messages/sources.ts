@@ -57,7 +57,7 @@ const OSV_FINDS =
 
 /** What OSV adds in each OSV mode (Stories 4.13 and 4.14), shown under the OSV feed. */
 export const OSV_MODE_NOTES: Record<components['schemas']['OsvMode'], string> = {
-	ids: 'Asks OSV only about vulnerabilities that Grype found, so OSV adds no issues of its own.',
+	ids: 'Asks OSV only about vulnerabilities that Grype found, so OSV adds no findings of its own.',
 	fleet: OSV_FINDS,
 	full: OSV_FINDS
 };

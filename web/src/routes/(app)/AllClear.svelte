@@ -48,9 +48,9 @@
 	{#if line}
 		<p class="text-14 text-text-2" data-severity-line>{line}</p>
 	{/if}
-	<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/issues') with the filter query -->
+	<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/findings') with the filter query -->
 	<a
-		href="{resolve('/issues')}{issuesQuery({ review: 'all' })}"
+		href="{resolve('/findings')}{issuesQuery({ review: 'all' })}"
 		class="inline-flex h-button-height items-center rounded-sm border-b border-chip-hover bg-chip px-4 text-12 font-semibold tracking-[0.07em] text-text uppercase hover:bg-chip-hover"
 	>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->

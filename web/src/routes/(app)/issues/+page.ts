@@ -1,8 +1,6 @@
-// The state of the Issues list comes from the URL (Q5): its filters and the selected issue (the first row when none).
-import { parseFilters } from '$lib/issues/filters';
+// The old address of Findings: a saved link keeps its filters and its selected row (sprint-change-proposal-2026-12-24-findings-label.md).
+import { redirect } from '@sveltejs/kit';
+import { resolve } from '$app/paths';
 import type { PageLoad } from './$types';
 
-export const load: PageLoad = ({ url }) => ({
-	filters: parseFilters(url.searchParams),
-	issue: url.searchParams.get('issue')
-});
+export const load: PageLoad = ({ url }) => redirect(308, `${resolve('/findings')}${url.search}`);

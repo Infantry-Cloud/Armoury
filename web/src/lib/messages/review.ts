@@ -30,7 +30,7 @@ export const review = {
 	all: (count: number): string => `Review all ${number(count)}`
 } as const;
 
-/** The facts of the Review tab (EXPERIENCE Issues → Review tab facts). */
+/** The facts of the Review tab (EXPERIENCE Findings → Review tab facts). */
 export const reviewFacts = {
 	exposure: 'Exposure',
 	places: pieces,
@@ -52,9 +52,9 @@ export const notSaved = {
 	noAnswer: 'the server did not answer.',
 	serverFailed: 'something went wrong on the server.',
 	sessionEnded: 'your session has ended. Sign in again.',
-	gone: 'this issue is no longer open.',
+	gone: 'this finding is no longer open.',
 	/** Someone decided first (DW-208): "Changed by Marta 5 min ago. Review again." */
 	changed: (author: string, age: string): string => `Changed by ${author} ${age}. Review again.`,
 	/** The decision that the reader saw no longer applies, and no other one does. */
-	noLongerDecided: 'The last decision no longer applies to this issue. Review again.'
+	noLongerDecided: 'The last decision no longer applies to this finding. Review again.'
 } as const;

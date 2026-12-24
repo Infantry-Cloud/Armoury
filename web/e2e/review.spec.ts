@@ -58,14 +58,14 @@ const palette = async (action: string) => {
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 };
 
-test('Save and next from "Why?" records once, changes the chip in place and goes to the next issue, whose title has the focus', async () => {
-	await open('/issues');
+test('Save and next from "Why?" records once, changes the chip in place and goes to the next finding, whose title has the focus', async () => {
+	await open('/findings');
 	await expect(title()).toHaveText('pkg-1 1.0.0');
 	await expect(saveNext()).toBeDisabled();
 	await page.keyboard.press('ControlOrMeta+Enter');
 	await option(/^Yes/).check();
 	// The first answer names the issue, so that no poll puts another one under it.
-	await expect(page).toHaveURL(/\/issues\?issue=i1$/);
+	await expect(page).toHaveURL(/\/findings\?issue=i1$/);
 	await expect(saveNext()).toBeDisabled();
 	for (const [label, status] of [
 		['No, not impacted', 'Not impacted'],
@@ -88,14 +88,14 @@ test('Save and next from "Why?" records once, changes the chip in place and goes
 	await page.keyboard.press('ControlOrMeta+Enter');
 	await expect(title()).toHaveText('pkg-2 1.0.0');
 	await expect(title()).toBeFocused();
-	await expect(page).toHaveURL(/\/issues\?issue=i2$/);
+	await expect(page).toHaveURL(/\/findings\?issue=i2$/);
 	expect(server.sent).toEqual([
 		['i1', { status: 'mitigated', justification: ' Firewall rule 12.', supersedes: null }]
 	]);
 	await expect(chip('pkg-1')).toHaveText('Mitigated');
 	// The counts are the server's at once; the rows and the position stay as the page began.
-	await expect(page.locator('[data-scope]')).toHaveText('26 issues · Not reviewed yet');
-	await expect(page.getByRole('link', { name: 'Issues, 2 need attention' })).toBeVisible();
+	await expect(page.locator('[data-scope]')).toHaveText('26 findings · Not reviewed yet');
+	await expect(page.getByRole('link', { name: 'Findings, 2 need attention' })).toBeVisible();
 	await expect(page.locator('[data-issue-group="high"] [data-more]')).toHaveText('2 more High');
 	await expect(position()).toContainText('2 of 27');
 	await expect(rows()).toHaveCount(25);
@@ -119,8 +119,8 @@ test('Save and next from "Why?" records once, changes the chip in place and goes
 	expect(server.sent).toHaveLength(2);
 });
 
-test('after the last row the page is read again: the next issue not shown before, and at the end the panel stays', async () => {
-	await open('/issues?issue=i24');
+test('after the last row the page is read again: the next finding not shown before, and at the end the panel stays', async () => {
+	await open('/findings?issue=i24');
 	for (const name of ['pkg-24', 'pkg-25', 'pkg-26']) {
 		await expect(title()).toHaveText(`${name} 1.0.0`);
 		await option(/^Yes/).check();
@@ -144,14 +144,14 @@ test('after the last row the page is read again: the next issue not shown before
 	expect(server.sent.map(([id]) => id)).toEqual(['i24', 'i25', 'i26', 'i27']);
 });
 
-test('Next in the pager and Decide later on the last row miss no issue', async () => {
+test('Next in the pager and Decide later on the last row miss no finding', async () => {
 	const pager = page.locator('[data-pager]');
 	const next = page.getByRole('button', { name: 'Next', exact: true });
-	await open('/issues');
+	await open('/findings');
 	await option(/^Yes/).check();
 	await option(/^Fix it/).check();
 	await saveNext().click();
-	await expect(page.locator('[data-scope]')).toHaveText('26 issues · Not reviewed yet');
+	await expect(page.locator('[data-scope]')).toHaveText('26 findings · Not reviewed yet');
 	await expect(pager).toContainText('1–25 of 27 · page 1 of 2');
 	await next.click();
 	await expect(title()).toHaveText('pkg-26 1.0.0');
@@ -170,8 +170,8 @@ test('Next in the pager and Decide later on the last row miss no issue', async (
 	expect(server.sent.map(([id]) => id)).toEqual(['i1', 'i27']);
 });
 
-test('after an issue that is not on the page, the walk starts at the first one of the filter', async () => {
-	await open('/issues?issue=i27');
+test('after a finding that is not on the page, the walk starts at the first one of the filter', async () => {
+	await open('/findings?issue=i27');
 	await expect(title()).toHaveText('pkg-27 1.0.0');
 	await option(/^Yes/).check();
 	await option(/^Fix it/).check();
@@ -180,13 +180,13 @@ test('after an issue that is not on the page, the walk starts at the first one o
 	expect(server.sent.map(([id]) => id)).toEqual(['i27']);
 });
 
-test('what the reader does while the next issues load stays: no other row is selected over it', async () => {
+test('what the reader does while the next findings load stays: no other row is selected over it', async () => {
 	let release = () => {};
 	const late = async (route: Route) => {
 		await new Promise<void>((resolve) => (release = resolve));
 		await route.fallback().catch(() => {});
 	};
-	await open('/issues?issue=i25');
+	await open('/findings?issue=i25');
 	await option(/^Yes/).check();
 	await page.route('**/api/v1/findings?*status=*', late);
 	try {
@@ -207,14 +207,14 @@ test('what the reader does while the next issues load stays: no other row is sel
 test('Review all N walks what needs attention; the last one leaves the empty sentence above the reviewed rows', async () => {
 	await open('/');
 	await page.getByRole('link', { name: 'Review all 3' }).click();
-	await expect(page).toHaveURL(/\/issues\?review=needs-attention$/);
+	await expect(page).toHaveURL(/\/findings\?review=needs-attention$/);
 	for (const name of ['pkg-1', 'pkg-2', 'pkg-3']) {
 		await expect(title()).toHaveText(`${name} 1.0.0`);
 		await option(/^Yes/).check();
 		await option(/^Fix it/).check();
 		await page.keyboard.press('ControlOrMeta+Enter');
 	}
-	await expect(page.locator('[data-empty]')).toContainText('No issues need attention.');
+	await expect(page.locator('[data-empty]')).toContainText('No findings need attention.');
 	await expect(rows()).toHaveCount(3);
 	await expect(title()).toHaveText('pkg-3 1.0.0');
 	await expect(position()).toContainText('3 of 3');
@@ -222,7 +222,7 @@ test('Review all N walks what needs attention; the last one leaves the empty sen
 });
 
 test('a failed save names the problem, keeps every value and does not advance; Try again saves', async () => {
-	await open('/issues?issue=i4');
+	await open('/findings?issue=i4');
 	await page.route('**/api/v1/readyz', (route) =>
 		route.fulfill({
 			status: 503,
@@ -252,8 +252,8 @@ test('a failed save names the problem, keeps every value and does not advance; T
 	}
 });
 
-test('an outage while the first issue is answered keeps the page and the values, also when the session cannot be read', async () => {
-	await open('/issues');
+test('an outage while the first finding is answered keeps the page and the values, also when the session cannot be read', async () => {
+	await open('/findings');
 	await expect(title()).toHaveText('pkg-1 1.0.0');
 	const down = (route: Route) => void fail(401, 'unauthenticated')(route);
 	const notReady = (route: Route) => void fail(503, 'database_unavailable')(route);
@@ -262,7 +262,7 @@ test('an outage while the first issue is answered keeps the page and the values,
 	server.refuse = fail(401, 'unauthenticated');
 	try {
 		await option(/^No, not impacted/).check();
-		await expect(page).toHaveURL(/\/issues\?issue=i1$/);
+		await expect(page).toHaveURL(/\/findings\?issue=i1$/);
 		await why().fill('Not in our build.');
 		await saveNext().click();
 		await expect(alert()).toContainText('Armoury can’t reach its database.');
@@ -276,7 +276,7 @@ test('an outage while the first issue is answered keeps the page and the values,
 
 test('someone decided first: the panel shows their decision and keeps the values, and the next save supersedes it', async () => {
 	// With every status, a list read again still has the decided issue.
-	await open('/issues?review=all&issue=i4');
+	await open('/findings?review=all&issue=i4');
 	await option(/^Yes/).check();
 	await option(/^Accept the risk/).check();
 	await why().fill('Known.');
@@ -316,7 +316,7 @@ test('a move during a save happens after it, and not at all when the save fails'
 			return (await then?.(route)) ?? false;
 		};
 	};
-	await open('/issues?issue=i4');
+	await open('/findings?issue=i4');
 	await answer();
 	wait();
 	await saveNext().click();
@@ -339,7 +339,7 @@ test('a move during a save happens after it, and not at all when the save fails'
 	expect(server.decisions.get('i9')?.status).toBe('fix_planned');
 
 	await open('/reports');
-	await page.getByRole('link', { name: /^Issues/ }).click();
+	await page.getByRole('link', { name: /^Findings/ }).click();
 	await expect(title()).toHaveText('pkg-1 1.0.0');
 	await answer();
 	wait();
@@ -354,30 +354,30 @@ test('a move during a save happens after it, and not at all when the save fails'
 	release();
 	await expect(page).toHaveURL(/\/reports$/);
 
-	await open('/issues?issue=i5');
+	await open('/findings?issue=i5');
 	await answer();
 	wait(fail(404, 'not_found'));
 	await saveNext().click();
 	await row('pkg-10').click();
 	await page.getByRole('combobox', { name: 'Review status' }).selectOption('all');
 	release();
-	await expect(alert()).toContainText('this issue is no longer open.');
+	await expect(alert()).toContainText('this finding is no longer open.');
 	await page.waitForTimeout(300);
 	await expect(title()).toHaveText('pkg-5 1.0.0');
-	await expect(page).toHaveURL(/\/issues\?issue=i5$/);
+	await expect(page).toHaveURL(/\/findings\?issue=i5$/);
 	await expect(page.getByRole('combobox', { name: 'Review status' })).toHaveValue('not-reviewed');
 	expect(server.sent).toHaveLength(4);
 });
 
-test('Review on Home and in ⌘K opens the issue with the Needs attention filter; in Issues ⌘K focuses the first question; See the map asks Exposure', async () => {
+test('Review on Home and in ⌘K opens the finding with the Needs attention filter; in Findings ⌘K focuses the first question; See the map asks Exposure', async () => {
 	await open('/?issue=i2');
 	await page.locator('[data-issue-overview]').getByRole('link', { name: 'Review' }).click();
-	await expect(page).toHaveURL(/\/issues\?review=needs-attention&issue=i2$/);
+	await expect(page).toHaveURL(/\/findings\?review=needs-attention&issue=i2$/);
 	await expect(title()).toHaveText('pkg-2 1.0.0');
 	await open('/?issue=i3');
 	await expect(title()).toHaveText('pkg-3 1.0.0');
 	await palette('Review');
-	await expect(page).toHaveURL(/\/issues\?review=needs-attention&issue=i3$/);
+	await expect(page).toHaveURL(/\/findings\?review=needs-attention&issue=i3$/);
 	await expect(panel()).toBeVisible();
 	await palette('Review');
 	await expect(option(/^No, not impacted/)).toBeFocused();
@@ -400,7 +400,7 @@ test('Review on Home and in ⌘K opens the issue with the Needs attention filter
 test('the open panel with its messages passes axe and reflows with no horizontal scroll', async () => {
 	for (const width of [1440, 1100, 900, 320]) {
 		await page.setViewportSize({ width, height: 800 });
-		await open('/issues?issue=i4');
+		await open('/findings?issue=i4');
 		await option(/^Yes/).check();
 		await option(/^Reduce the risk/).check();
 		await why().fill('x');

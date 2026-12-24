@@ -23,7 +23,7 @@ export type NavItem = {
 export const MAIN_NAV: NavItem[] = [
 	{ label: shell.home, href: '/', icon: House, key: 'h' },
 	{ label: shell.software, href: '/software', icon: Box, key: 's' },
-	{ label: shell.issues, href: '/issues', icon: Eye, key: 'i', badge: true },
+	{ label: shell.issues, href: '/findings', icon: Eye, key: 'f', badge: true },
 	{ label: shell.exposure, href: '/exposure', icon: Target, key: 'e' },
 	{ label: shell.reports, href: '/reports', icon: FileText, key: 'r' }
 ];

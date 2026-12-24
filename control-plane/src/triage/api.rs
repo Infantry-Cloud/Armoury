@@ -86,7 +86,7 @@ impl Triage {
                 return envelope(
                     StatusCode::CONFLICT,
                     "decision_changed",
-                    "Another decision applies to this issue now. Nothing was recorded.",
+                    "Another decision applies to this finding now. Nothing was recorded.",
                 );
             }
             Err(error) => Err(error),
@@ -109,7 +109,7 @@ fn no_such_issue() -> Response {
     envelope(
         StatusCode::NOT_FOUND,
         "not_found",
-        "No issue in scope has this ID.",
+        "No finding in scope has this ID.",
     )
 }
 

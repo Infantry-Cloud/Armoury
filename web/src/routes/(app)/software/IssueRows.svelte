@@ -1,4 +1,4 @@
-<!-- The issues of one piece of software as standard rows (EXPERIENCE Open item 15); each opens its issue in Issues with every status, so a reviewed one shows too (Story 5.2). -->
+<!-- The issues of one piece of software as standard rows (EXPERIENCE Open item 15); each opens its issue in Findings with every status, so a reviewed one shows too (Story 5.2). -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { issuesQuery } from '$lib/issues/filters';
@@ -7,7 +7,7 @@
 
 	let { rows }: { rows: FindingGroup[] } = $props();
 
-	const href = (id: string) => `${resolve('/issues')}${issuesQuery({ review: 'all' }, id)}`;
+	const href = (id: string) => `${resolve('/findings')}${issuesQuery({ review: 'all' }, id)}`;
 </script>
 
 <div data-issue-rows>

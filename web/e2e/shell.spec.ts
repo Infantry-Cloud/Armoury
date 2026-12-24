@@ -11,7 +11,7 @@ const PREFERENCES = '/api/v1/me/preferences';
 const SURFACES: [label: string, path: string][] = [
 	['Home', '/'],
 	['Software', '/software'],
-	['Issues', '/issues'],
+	['Findings', '/findings'],
 	['Exposure', '/exposure'],
 	['Reports', '/reports'],
 	['Settings', '/settings'],
@@ -40,7 +40,7 @@ async function preferencesApi(page: Page) {
 const isDark = (page: Page) =>
 	page.evaluate(() => document.documentElement.classList.contains('dark'));
 
-/** No issue needs attention, so each nav item has its plain name; home.spec.ts covers the Issues badge. */
+/** No issue needs attention, so each nav item has its plain name; home.spec.ts covers the Findings badge. */
 const GROUPS = { licence: 0, critical: 0, high: 0, medium: 0, low: 0, negligible: 0, unrated: 0 };
 const STATUSES = { untriaged: 0, not_affected: 0, mitigated: 0, accepted: 0, fix_planned: 0 };
 const NO_ISSUES = {

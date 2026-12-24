@@ -47,7 +47,7 @@ impl Findings for Api {
             Ok(None) => Ok(
                 ListFindingsResponse::Status400_TheListParametersAreNotValid(error_body(
                     "invalid_request",
-                    "The issues list is not valid: this list did not give the cursor, or the search has a character it cannot read.",
+                    "The findings list is not valid: this list did not give the cursor, or the search has a character it cannot read.",
                 )),
             ),
             Err(error) => {
@@ -69,7 +69,7 @@ impl Findings for Api {
                 Ok(GetFindingResponse::Status200_TheIssueAndWhyItHasItsPlaceInTheOrder(detail))
             }
             Ok(None) => Ok(GetFindingResponse::Status404_NoIssueInScopeHasThisID(
-                error_body("not_found", "No issue in scope has this ID."),
+                error_body("not_found", "No finding in scope has this ID."),
             )),
             Err(error) => {
                 tracing::error!(%error, user_id = claims.user_id, "reading the issue failed");

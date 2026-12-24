@@ -32,7 +32,7 @@ describe('a stale feed', () => {
 		expect(clear).not.toContain('today');
 	});
 
-	test('with issues the count stands, and the caveat follows it', () => {
+	test('with findings the count stands, and the caveat follows it', () => {
 		const some: FindingList = {
 			items: [],
 			page: page(
@@ -70,7 +70,7 @@ test('a never-loaded feed is a gap row that names it and links to Sources, with 
 	const body = view(missing);
 	const row = section(body, 'data-gap-row');
 	expect(text(row.split('</a>')[0])).toBe(
-		'Not here yet The CVE records (CVE List) are not here yet, so no issue shows its CNA description or CVSS score. Open Sources'
+		'Not here yet The CVE records (CVE List) are not here yet, so no finding shows its CNA description or CVSS score. Open Sources'
 	);
 	expect(row).toMatch(/<a href="\/settings\/sources"/);
 	// No age caveat follows the line, but nothing is claimed for today without the feed either.

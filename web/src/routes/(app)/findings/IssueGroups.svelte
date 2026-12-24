@@ -1,4 +1,4 @@
-<!-- The severity groups of one page (EXPERIENCE Issues → Long groups): each heading with its count, its rows here, then "N more High" or, with no row here, "Show all 169 Low". -->
+<!-- The severity groups of one page (EXPERIENCE Findings → Long groups): each heading with its count, its rows here, then "N more High" or, with no row here, "Show all 169 Low". -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -16,8 +16,8 @@
 	}: { groups: GroupRows[]; filters: Filters; selectedId?: string } = $props();
 
 	const open = (group: SeverityGroup) =>
-		`${resolve('/issues')}${issuesQuery({ ...filters, group })}`;
-	const rowHref = (id: string) => `${resolve('/issues')}${issuesQuery(filters, id)}`;
+		`${resolve('/findings')}${issuesQuery({ ...filters, group })}`;
+	const rowHref = (id: string) => `${resolve('/findings')}${issuesQuery(filters, id)}`;
 </script>
 
 {#each groups as { group, count, rows, more } (group)}
@@ -37,7 +37,7 @@
 			<IssueRow {row} href={rowHref(row.id)} surface="issues" current={row.id === selectedId} />
 		{/each}
 		{#if more > 0}
-			<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/issues') with the filter query -->
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/findings') with the filter query -->
 			<a
 				href={open(group)}
 				class="flex items-center justify-between border-t border-rule px-list-gutter py-row-y-summary text-14 font-medium text-text-2 hover:bg-row-hover"

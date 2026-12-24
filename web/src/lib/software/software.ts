@@ -227,7 +227,7 @@ export function howWeKnow(detail: ArtifactDetail, now: number): string | undefin
 	return syft && db ? software.howWeKnow(withV(syft), dbWords(db), checked) : undefined;
 }
 
-/** What the Issues cell says instead of rows: the failure and its retry, a gap, or nothing. */
+/** What the Findings cell says instead of rows: the failure and its retry, a gap, or nothing. */
 export function issuesGap(detail: ArtifactDetail, now: number): string | undefined {
 	if (detail.failure) {
 		const failure = detail.failure;

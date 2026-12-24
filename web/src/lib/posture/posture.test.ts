@@ -138,19 +138,19 @@ test('each gap sentence names the count and where, and ends unknown, not absent,
 	const cases: [Posture['gaps'][number], string][] = [
 		[
 			{ kind: 'waiting', count: 4, source: source('https://prod-eu-west.example', 3) },
-			'4 are waiting their turn, including 3 in prod-eu-west.example. Their issues are unknown, not absent.'
+			'4 are waiting their turn, including 3 in prod-eu-west.example. Their findings are unknown, not absent.'
 		],
 		[
 			{ kind: 'failed', count: 1, source: source('https://r.example', 1) },
-			'1 could not be read, all in r.example. Their issues are unknown, not absent.'
+			'1 could not be read, all in r.example. Their findings are unknown, not absent.'
 		],
 		[
 			{ kind: 'unsupported', count: 2, source: source('https://r.example', 2) },
-			'2 are of a type we can’t check yet, all in r.example. Their issues are unknown, not absent.'
+			'2 are of a type we can’t check yet, all in r.example. Their findings are unknown, not absent.'
 		],
 		[
 			{ kind: 'no_database', count: 1, source: source('https://r.example', 1) },
-			'1 waits for vulnerability data, which is not here yet, all in r.example. Their issues are unknown, not absent.'
+			'1 waits for vulnerability data, which is not here yet, all in r.example. Their findings are unknown, not absent.'
 		],
 		[
 			{
@@ -168,7 +168,7 @@ test('each gap sentence names the count and where, and ends unknown, not absent,
 				since: '2026-12-07T11:59:30Z',
 				source: source('https://new.example', 0)
 			},
-			'Armoury cannot read from new.example yet, so what it holds is not known. Their issues are unknown, not absent.'
+			'Armoury cannot read from new.example yet, so what it holds is not known. Their findings are unknown, not absent.'
 		]
 	];
 	// DW-108: an unreachable connection's software shows what was known, not an unknown.
@@ -288,7 +288,7 @@ describe('runtime coverage (Story 3.6)', () => {
 		);
 		expect(gapSentence(never, AS_OF)).toBe('prod-eu-west’s agent has not reported yet.');
 		expect(gapSentence(unmatched, AS_OF)).toBe(
-			'37 running fingerprints we can’t match to any connected source. Their issues are unknown, not absent.'
+			'37 running fingerprints we can’t match to any connected source. Their findings are unknown, not absent.'
 		);
 		expect(gapSentence({ kind: 'unmatched', count: 1 }, AS_OF)).toMatch(
 			/^1 running fingerprint we can’t match/
@@ -324,12 +324,12 @@ describe('Story 4.7: stale feeds and never-loaded ones', () => {
 		],
 		[
 			'kev',
-			'The exploited list (KEV) is not here yet, so no issue can be marked Actively exploited.'
+			'The exploited list (KEV) is not here yet, so no finding can be marked Actively exploited.'
 		],
-		['epss', 'The exploit prediction (EPSS) is not here yet, so no issue shows an EPSS score.'],
+		['epss', 'The exploit prediction (EPSS) is not here yet, so no finding shows an EPSS score.'],
 		[
 			'osv',
-			'The open source advisories (OSV) are not here yet, so no issue shows its OSV advisory.'
+			'The open source advisories (OSV) are not here yet, so no finding shows its OSV advisory.'
 		],
 		[
 			'bundle',
@@ -347,7 +347,7 @@ describe('Story 4.7: stale feeds and never-loaded ones', () => {
 	test('a feed name newer than the catalogue reads as the generic sentence', () => {
 		const gap = { kind: 'feed_missing', count: 0, feed: 'nvd' } as unknown as PostureGap;
 		expect(gapSentence(gap, AS_OF)).toBe(
-			'A feed is not here yet, so some issue details are missing.'
+			'A feed is not here yet, so some finding details are missing.'
 		);
 	});
 });

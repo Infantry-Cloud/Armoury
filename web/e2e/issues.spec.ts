@@ -1,4 +1,4 @@
-// Story 5.2 (UX-DR9, UX-DR26, UX-DR38, UX-DR45): Issues in a browser. One number on Home, the summary, the menu and the badge; J, K and a click
+// Story 5.2 (UX-DR9, UX-DR26, UX-DR38, UX-DR45): Findings in a browser. One number on Home, the summary, the menu and the badge; J, K and a click
 // select, announce and cross the pages; the filters and `/` ask the server; a Software row opens its issue; axe passes. Every answer is a stub.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Request, type Route } from '@playwright/test';
@@ -37,7 +37,7 @@ const groupsOf = (list: typeof ISSUES) => ({
 	high: list.filter((issue) => issue.group === 'high').length
 });
 
-/** The findings call as the server filters it, over `ISSUES`; `asked` keeps each query of the Issues list. */
+/** The findings call as the server filters it, over `ISSUES`; `asked` keeps each query of the Findings list. */
 let asked: string[] = [];
 function findings(route: Route) {
 	const params = new URL(route.request().url()).searchParams;
@@ -156,35 +156,35 @@ test('Home, the summary line, the menu and the badge show one Needs attention nu
 		'3 need attention today. 27 not reviewed yet.'
 	);
 	await page.locator('[data-open-issues] [data-group="high"] a').click();
-	await expect(page).toHaveURL(/\/issues\?review=all&group=high$/);
-	await expect(page.locator('[data-scope]')).toHaveText('24 issues · All statuses · High');
+	await expect(page).toHaveURL(/\/findings\?review=all&group=high$/);
+	await expect(page.locator('[data-scope]')).toHaveText('24 findings · All statuses · High');
 	await expect(page.locator('[data-summary]')).toHaveText(
 		'3 need attention today. 27 not reviewed yet.'
 	);
 	await expect(menu().locator('option').first()).toHaveText('Needs attention 3');
-	await expect(page.getByRole('link', { name: 'Issues, 3 need attention' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Findings, 3 need attention' })).toBeVisible();
 	await page.getByRole('link', { name: 'Show all groups' }).click();
-	await expect(page).toHaveURL(/\/issues\?review=all$/);
+	await expect(page).toHaveURL(/\/findings\?review=all$/);
 	// Another type closes the open group.
 	await page.goBack();
 	await expect(page).toHaveURL(/group=high$/);
 	await page.getByRole('button', { name: 'Vulnerabilities 27' }).click();
-	await expect(page).toHaveURL(/\/issues\?review=all&type=vulnerabilities$/);
+	await expect(page).toHaveURL(/\/findings\?review=all&type=vulnerabilities$/);
 });
 
 test('J, K and a click select, announce and fill the detail; the keys cross the pages and stop at the ends', async () => {
-	await open('/issues');
+	await open('/findings');
 	await expect(rows()).toHaveCount(25);
 	await expect(title()).toHaveText('log4j-core 1.0.0');
 	await expect(position()).toContainText('1 of 27');
 	await page.keyboard.press('k');
 	await page.waitForTimeout(300);
-	await expect(page).toHaveURL(/\/issues$/);
+	await expect(page).toHaveURL(/\/findings$/);
 	await page.keyboard.press('j');
-	await expect(page).toHaveURL(/\/issues\?issue=i2$/);
+	await expect(page).toHaveURL(/\/findings\?issue=i2$/);
 	await expect(title()).toHaveText('pkg-2 1.0.0');
 	await expect(position()).toContainText('2 of 27');
-	await expect(region()).toHaveText('Issues — pkg-2 1.0.0 CVE-2026-1001');
+	await expect(region()).toHaveText('Findings — pkg-2 1.0.0 CVE-2026-1001');
 	await rows().nth(24).click();
 	await expect(title()).toHaveText('pkg-25 1.0.0');
 	await expect(page.locator('[data-issue-overview]')).toBeInViewport();
@@ -212,7 +212,7 @@ test('quick J presses each move one row, though the detail and the session answe
 		await route.fallback().catch(() => {});
 	};
 	await open('/reports');
-	await open('/issues');
+	await open('/findings');
 	await expect(rows()).toHaveCount(25);
 	await expect(page.locator('[data-order]')).toHaveText('Order of i1.');
 	const read: string[] = [];
@@ -225,7 +225,7 @@ test('quick J presses each move one row, though the detail and the session answe
 	try {
 		for (let press = 0; press < 12; press += 1) await page.keyboard.press('j');
 		await expect(position()).toContainText('13 of 27', { timeout: 1_000 });
-		await expect(page).toHaveURL(/\/issues\?issue=i13$/);
+		await expect(page).toHaveURL(/\/findings\?issue=i13$/);
 		await expect(page.locator('[data-order]')).toHaveText('Order of i13.');
 		// Each read ranks the fleet, so the rows passed on the way are not read.
 		expect(read.length).toBeLessThan(6);
@@ -240,54 +240,62 @@ test('quick J presses each move one row, though the detail and the session answe
 	}
 });
 
-test('a link to an issue off the page shows it with no current row, and J starts at the first; a gone one gives the first row', async () => {
-	await open('/issues?issue=i27');
+test('a link to a finding off the page shows it with no current row, and J starts at the first; a gone one gives the first row', async () => {
+	await open('/findings?issue=i27');
 	await expect(title()).toHaveText('pkg-27 1.0.0');
 	await expect(page.locator('[data-order]')).toHaveText('Order of i27.');
 	await expect(current()).toHaveCount(0);
 	await expect(position()).toHaveCount(0);
 	await page.keyboard.press('j');
 	await expect(title()).toHaveText('log4j-core 1.0.0');
-	await open('/issues?issue=unknown');
+	await open('/findings?issue=unknown');
 	await expect(title()).toHaveText('log4j-core 1.0.0');
 	await expect(current()).toHaveCount(1);
 });
 
+test('the old address /issues opens Findings with the same filters and the same row', async () => {
+	await open('/issues?review=all&issue=i4');
+	await expect(page).toHaveURL(/\/findings\?review=all&issue=i4$/);
+	await expect(title()).toHaveText('pkg-4 1.0.0');
+});
+
 test('/ focuses the search, which asks the server and starts at page 1; the type and status narrow it; Clear search gives it back', async () => {
-	await open('/issues');
+	await open('/findings');
 	await page.getByRole('button', { name: 'Next', exact: true }).click();
 	await expect(page.locator('[data-pager]')).toContainText('page 2 of 2');
 	asked = [];
 	await page.keyboard.press('/');
 	await expect(field()).toBeFocused();
 	await page.keyboard.type('pkg');
-	await expect(page).toHaveURL(/\/issues\?q=pkg$/);
+	await expect(page).toHaveURL(/\/findings\?q=pkg$/);
 	asked = [];
 	await page.keyboard.type('-2');
-	await expect(page).toHaveURL(/\/issues\?q=pkg-2$/);
-	await expect(page.locator('[data-scope]')).toHaveText('9 issues · Not reviewed yet · “pkg-2”');
+	await expect(page).toHaveURL(/\/findings\?q=pkg-2$/);
+	await expect(page.locator('[data-scope]')).toHaveText('9 findings · Not reviewed yet · “pkg-2”');
 	await expect(page.locator('[data-pager]')).toContainText('1–9 of 9 · page 1 of 1');
 	expect(asked).toEqual(['limit=25&status=untriaged&q=pkg-2']);
 	await expect(field()).toBeFocused();
 	await expect(menu().locator('option').first()).toHaveText('Needs attention 3');
 	await menu().selectOption('mitigated');
-	await expect(page).toHaveURL(/\/issues\?review=mitigated&q=pkg-2$/);
+	await expect(page).toHaveURL(/\/findings\?review=mitigated&q=pkg-2$/);
 	await expect(page.locator('[data-empty]')).toContainText(
-		'No issues match “pkg-2” with these filters.'
+		'No findings match “pkg-2” with these filters.'
 	);
 	await page.getByRole('link', { name: 'Clear search' }).click();
 	await expect(field()).toHaveValue('');
-	await expect(page.locator('[data-empty]')).toContainText('No issues have the status Mitigated.');
+	await expect(page.locator('[data-empty]')).toContainText(
+		'No findings have the status Mitigated.'
+	);
 	await page.getByRole('link', { name: 'Show all statuses' }).click();
 	await expect(rows()).toHaveCount(25);
 	await page.getByRole('button', { name: 'Licences 0' }).click();
-	await expect(page).toHaveURL(/\/issues\?review=all&type=licences$/);
+	await expect(page).toHaveURL(/\/findings\?review=all&type=licences$/);
 	await expect(page.locator('[data-empty]')).toContainText('Armoury does not check licences yet.');
 	await page.goBack();
 	await expect(rows()).toHaveCount(25);
 	// The palette runs the same action, and the focus stays in the field after it closes.
 	await page.keyboard.press('ControlOrMeta+k');
-	await page.getByRole('dialog').getByRole('combobox').fill('Search the issues');
+	await page.getByRole('dialog').getByRole('combobox').fill('Search the findings');
 	await page.keyboard.press('Enter');
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 	await expect(field()).toBeFocused();
@@ -299,7 +307,7 @@ test('changes made while the session answers late all apply, and typing adds no 
 		await route.fallback().catch(() => {});
 	};
 	await open('/reports');
-	await page.getByRole('link', { name: /^Issues/ }).click();
+	await page.getByRole('link', { name: /^Findings/ }).click();
 	await expect(rows()).toHaveCount(25);
 	await page.route('**/api/v1/me', late);
 	try {
@@ -307,19 +315,19 @@ test('changes made while the session answers late all apply, and typing adds no 
 		await expect(page.locator('[data-scope]')).toContainText('“pkg”', { timeout: 1_200 });
 		await menu().selectOption('all');
 		await page.getByRole('button', { name: /^Vulnerabilities/ }).click();
-		await expect(page).toHaveURL(/\/issues\?review=all&type=vulnerabilities&q=pkg$/);
+		await expect(page).toHaveURL(/\/findings\?review=all&type=vulnerabilities&q=pkg$/);
 		// Emptied before the URL has the search: the list follows the field.
 		await field().fill('left');
 		await expect(page.locator('[data-scope]')).toContainText('“left”', { timeout: 1_200 });
 		await field().fill('');
 		await expect(rows()).toHaveCount(25);
-		await expect(page).toHaveURL(/\/issues\?review=all&type=vulnerabilities$/);
+		await expect(page).toHaveURL(/\/findings\?review=all&type=vulnerabilities$/);
 		await expect(field()).toHaveValue('');
 	} finally {
 		await page.unroute('**/api/v1/me', late);
 	}
 	await open('/reports');
-	await page.getByRole('link', { name: /^Issues/ }).click();
+	await page.getByRole('link', { name: /^Findings/ }).click();
 	await expect(rows()).toHaveCount(25);
 	for (const typed of ['p', 'pk', 'pkg']) {
 		await field().fill(typed);
@@ -330,7 +338,7 @@ test('changes made while the session answers late all apply, and typing adds no 
 });
 
 test('a page past the end of a list that shrank gives the first page', async () => {
-	await open('/issues');
+	await open('/findings');
 	await page.getByRole('button', { name: 'Next', exact: true }).click();
 	await expect(rows()).toHaveCount(2);
 	const shrunk = ISSUES.splice(20);
@@ -343,21 +351,21 @@ test('a page past the end of a list that shrank gives the first page', async () 
 	}
 });
 
-test('stacked, / closes the open issue and focuses the search', async () => {
+test('stacked, / closes the open finding and focuses the search', async () => {
 	await page.setViewportSize({ width: 900, height: 800 });
 	try {
-		await open('/issues?issue=i4');
+		await open('/findings?issue=i4');
 		await expect(title()).toBeVisible();
 		await expect(field()).toBeHidden();
 		await page.keyboard.press('/');
 		await expect(field()).toBeFocused();
-		await expect(page).toHaveURL(/\/issues$/);
+		await expect(page).toHaveURL(/\/findings$/);
 	} finally {
 		await page.setViewportSize({ width: 1280, height: 800 });
 	}
 });
 
-test('a Software issue row opens that issue with its pill, KEV tag and technical details', async () => {
+test('a Software finding row opens that finding with its pill, KEV tag and technical details', async () => {
 	const software = {
 		id: SOFTWARE,
 		name: 'payments-api',
@@ -385,7 +393,7 @@ test('a Software issue row opens that issue with its pill, KEV tag and technical
 	);
 	await open(`/software?software=${SOFTWARE}&tab=issues`);
 	await rows().first().click();
-	await expect(page).toHaveURL(/\/issues\?review=all&issue=i1$/);
+	await expect(page).toHaveURL(/\/findings\?review=all&issue=i1$/);
 	const detail = page.locator('[data-issue-overview]');
 	await expect(detail.getByRole('tab')).toHaveText(['Review']);
 	await expect(detail.getByText('Actively exploited')).toBeVisible();
@@ -393,10 +401,10 @@ test('a Software issue row opens that issue with its pill, KEV tag and technical
 	await expect(detail.locator('[data-technical-details]')).toContainText('CVE-2026-1000');
 });
 
-test('the list, a selected issue and an empty list pass axe, and reflow with no horizontal scroll', async () => {
+test('the list, a selected finding and an empty list pass axe, and reflow with no horizontal scroll', async () => {
 	for (const [path, ready] of [
-		['/issues?issue=i4', '[data-issue-overview]'],
-		['/issues?review=mitigated', '[data-empty]']
+		['/findings?issue=i4', '[data-issue-overview]'],
+		['/findings?review=mitigated', '[data-empty]']
 	]) {
 		for (const width of [1440, 1100, 900, 320]) {
 			await page.setViewportSize({ width, height: 800 });

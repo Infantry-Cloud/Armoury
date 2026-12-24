@@ -1,4 +1,4 @@
-// The findings call (`GET /api/v1/findings?needs_attention=true`) that Home, Issues and the sidebar badge share, the call for one issue and its order (Story 5.1), the summary line and their words.
+// The findings call (`GET /api/v1/findings?needs_attention=true`) that Home, Findings and the sidebar badge share, the call for one issue and its order (Story 5.1), the summary line and their words.
 import createClient from 'openapi-fetch';
 import type { components, paths } from '$lib/api/schema';
 import { apiError } from '$lib/envelope';
@@ -74,11 +74,11 @@ export const selected = (rows: FindingGroup[], id: string | null): FindingGroup 
 	rows.find((row) => row.id === id) ?? rows[0];
 
 const HIDDEN_AT_ZERO: readonly SeverityGroup[] = ['licence', 'negligible', 'unrated'];
-/** Whether Home and Issues show a group with this count: Licences, Negligible and Not rated yet only above 0 (UX-DR11). */
+/** Whether Home and Findings show a group with this count: Licences, Negligible and Not rated yet only above 0 (UX-DR11). */
 export const shownAt = (group: SeverityGroup, count: number): boolean =>
 	count > 0 || !HIDDEN_AT_ZERO.includes(group);
 
-/** The summary rows of Open issues. */
+/** The summary rows of Open findings. */
 export function summaryRows(counts: FindingCounts): { group: SeverityGroup; count: number }[] {
 	return (Object.keys(GROUP_WORDS) as SeverityGroup[])
 		.map((group) => ({ group, count: counts.groups[group] }))
@@ -133,7 +133,7 @@ export function issuesLine(posture: Posture, counts: FindingCounts): string | un
 }
 
 /**
- * The summary line that Home and Issues share, with each stale feed's caveat (Story 4.7). Nothing is claimed until the
+ * The summary line that Home and Findings share, with each stale feed's caveat (Story 4.7). Nothing is claimed until the
  * posture answers; with software checked, until the counts do (`waiting`), so the line is announced once.
  */
 export function surfaceSummary(

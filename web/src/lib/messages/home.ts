@@ -62,7 +62,7 @@ export const home = {
 	waitingTurn: (count: number): string =>
 		count === 1 ? '1 is waiting its turn' : `${number(count)} are waiting their turn`,
 	notCheckedYet: 'Not checked yet',
-	unknownNotAbsent: 'Their issues are unknown, not absent.',
+	unknownNotAbsent: 'Their findings are unknown, not absent.',
 	gapWaiting: (count: number, where: string): string =>
 		`${plural(count, 'is waiting its turn', 'are waiting their turn')}, ${where}.`,
 	gapFailed: (count: number, where: string): string =>
@@ -89,17 +89,17 @@ export const home = {
 	gapFeedMissing: {
 		vulnerability_db:
 			'Vulnerability data (Grype DB) is not here yet, so no software can be checked against it.',
-		kev: 'The exploited list (KEV) is not here yet, so no issue can be marked Actively exploited.',
-		epss: 'The exploit prediction (EPSS) is not here yet, so no issue shows an EPSS score.',
+		kev: 'The exploited list (KEV) is not here yet, so no finding can be marked Actively exploited.',
+		epss: 'The exploit prediction (EPSS) is not here yet, so no finding shows an EPSS score.',
 		cve_list:
-			'The CVE records (CVE List) are not here yet, so no issue shows its CNA description or CVSS score.',
-		osv: 'The open source advisories (OSV) are not here yet, so no issue shows its OSV advisory.',
+			'The CVE records (CVE List) are not here yet, so no finding shows its CNA description or CVSS score.',
+		osv: 'The open source advisories (OSV) are not here yet, so no finding shows its OSV advisory.',
 		end_of_life:
 			'End-of-life data (endoflife.date) is not here yet, so no package shows its end of life.',
 		bundle:
 			'No offline update (feed bundle) has been imported yet, so there is no vulnerability data to check software against.'
 	},
-	gapFeedMissingAny: 'A feed is not here yet, so some issue details are missing.',
+	gapFeedMissingAny: 'A feed is not here yet, so some finding details are missing.',
 	gapUnmatched: (count: number): string =>
 		`${plural(count, 'running fingerprint', 'running fingerprints')} we can’t match to any connected source.`,
 	seeInSoftware: 'See them in Software',

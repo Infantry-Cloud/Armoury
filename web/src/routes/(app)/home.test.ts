@@ -93,7 +93,7 @@ test('a re-evaluation keeps the band up with its own words, never hidden', () =>
 	);
 });
 
-test('all checked: no band, no waiting line, and no summary until the issues answer', () => {
+test('all checked: no band, no waiting line, and no summary until the findings answer', () => {
 	const body = view(answer({ in_scope: 3, sbomd: 3, scanned: 3 }), admin, Home, null);
 	// Story 2.10: one line once the issue counts answer, not the Story 2.9 line before it.
 	expect(summary(body)).toEqual([]);
@@ -138,13 +138,13 @@ describe('coverage gaps', () => {
 			.map((row) => text(`<div ${row.split('</a>')[0].split('<div')[0]}`));
 
 	const softwareRows = [
-		'Not checked yet 1 1 could not be read, all in r.example. Their issues are unknown, not absent.',
-		`Not checked yet 2 2 are of a type we can’t check yet, all in r.example. Their issues are unknown, not absent. ${HELM}`
+		'Not checked yet 1 1 could not be read, all in r.example. Their findings are unknown, not absent.',
+		`Not checked yet 2 2 are of a type we can’t check yet, all in r.example. Their findings are unknown, not absent. ${HELM}`
 	];
 	const otherRows = [
-		'Not checked yet 5 5 wait for vulnerability data, which is not here yet, all in r.example. Their issues are unknown, not absent. Open Sources',
+		'Not checked yet 5 5 wait for vulnerability data, which is not here yet, all in r.example. Their findings are unknown, not absent. Open Sources',
 		'Can’t be updated right now 5 Armoury cannot read from prod-eu-west.example (last tried 1 h ago). They show what we knew when we last reached prod-eu-west.example. Anything added since then is unknown, not absent. Open connection settings',
-		'Can’t be updated right now Armoury cannot read from new.example yet, so what it holds is not known. Their issues are unknown, not absent. Open connection settings'
+		'Can’t be updated right now Armoury cannot read from new.example yet, so what it holds is not known. Their findings are unknown, not absent. Open connection settings'
 	];
 	const otherLinks = ['/settings/sources', '/settings/connections', '/settings/connections'];
 
@@ -268,7 +268,7 @@ test('a quiet cluster and unmatched fingerprints are gap rows that link to Setti
 		.map((row) => text(`<div ${row.split('</a>')[0]}`));
 	expect(rows).toEqual([
 		'Can’t be updated right now 4 prod-eu-west has not reported for 2 h. Its 4 running copies show what we knew then. Anything started or stopped since then is unknown, not absent. Open connection settings',
-		'Running, not matched 37 37 running fingerprints we can’t match to any connected source. Their issues are unknown, not absent. Open connection settings'
+		'Running, not matched 37 37 running fingerprints we can’t match to any connected source. Their findings are unknown, not absent. Open connection settings'
 	]);
 });
 

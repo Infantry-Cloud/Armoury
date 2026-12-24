@@ -1,4 +1,4 @@
-<!-- Home's Open issues summary (UX-DR22): one row per severity group with its count, which opens the group in Issues, then the review line, See all and the lime Review all N (Story 5.4). -->
+<!-- Home's Open findings summary (UX-DR22): one row per severity group with its count, which opens the group in Findings, then the review line, See all and the lime Review all N (Story 5.4). -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -21,7 +21,7 @@
 
 	// The counts are over every status, so each link shows every status.
 	const href = (group?: SeverityGroup) =>
-		`${resolve('/issues')}${issuesQuery({ review: 'all', group })}`;
+		`${resolve('/findings')}${issuesQuery({ review: 'all', group })}`;
 </script>
 
 <section aria-labelledby="open-issues" class="pt-6" data-open-issues>
@@ -31,7 +31,7 @@
 	<ul>
 		{#each summaryRows(counts) as row (row.group)}
 			<li data-group={row.group}>
-				<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/issues') with the filter query -->
+				<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/findings') with the filter query -->
 				<a
 					href={href(row.group)}
 					class="flex items-center gap-4 border-t border-rule px-list-gutter py-row-y-summary text-14 font-medium hover:bg-row-hover"
@@ -65,7 +65,7 @@
 			{issues.reviewed(counts.reviewed)}
 		</span>
 		<span aria-hidden="true" class="text-text-3">·</span>
-		<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/issues') with the filter query -->
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/findings') with the filter query -->
 		<a href={href()} class="font-medium text-forest-ink underline-offset-2 hover:underline">
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{issues.seeAll}
@@ -73,9 +73,9 @@
 	</p>
 	{#if reviewer && counts.needs_attention > 0}
 		<div class="px-list-gutter">
-			<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/issues') with the filter query -->
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/findings') with the filter query -->
 			<a
-				href="{resolve('/issues')}{issuesQuery({ review: 'needs-attention' })}"
+				href="{resolve('/findings')}{issuesQuery({ review: 'needs-attention' })}"
 				class="inline-flex min-h-button-height items-center rounded-sm bg-primary px-4 font-medium text-primary-foreground hover:bg-lime-hover"
 				data-review-all
 			>

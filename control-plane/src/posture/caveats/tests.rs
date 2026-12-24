@@ -48,7 +48,7 @@ fn each_feed_has_its_subject_and_consequence() {
     );
     assert_eq!(
         stale(FeedName::VulnerabilityDb).as_deref(),
-        Some("The vulnerability data (Grype DB) is 3 days old, so new issues may be missing.")
+        Some("The vulnerability data (Grype DB) is 3 days old, so new findings may be missing.")
     );
     assert_eq!(
         stale(FeedName::CveList).as_deref(),
@@ -83,7 +83,7 @@ fn each_feed_has_its_subject_and_consequence() {
     assert_eq!(
         stale_caveat(FeedName::Bundle, Some(now()), true, now()).as_deref(),
         Some(
-            "The last import of the offline update (feed bundle) failed, so issues and their details may be out of date."
+            "The last import of the offline update (feed bundle) failed, so findings and their details may be out of date."
         )
     );
     assert_eq!(
@@ -185,8 +185,8 @@ fn a_never_loaded_feed_whose_update_failed_says_so_without_the_reason() {
     assert_eq!(
         written,
         [
-            "No KEV catalogue is present, so no issue is marked actively exploited. Its last update failed.",
-            "No OSV records are present, so no issue shows its OSV advisory.",
+            "No KEV catalogue is present, so no finding is marked actively exploited. Its last update failed.",
+            "No OSV records are present, so no finding shows its OSV advisory.",
             "No feed bundle has been imported: import a feed bundle to load the vulnerability data and its enrichment. Its last import failed.",
         ]
     );

@@ -222,7 +222,7 @@ async fn healthz_reports_ok() {
 
 #[tokio::test]
 async fn client_routes_fall_back_to_the_web_app() {
-    let (status, body) = get("spa", "/issues").await;
+    let (status, body) = get("spa", "/findings").await;
     assert_eq!(
         (status, body.as_str()),
         (StatusCode::OK, "<title>Armoury</title>")
@@ -293,7 +293,7 @@ async fn api_answers_are_not_stored_and_the_web_app_is() {
         let cache_control = parts.headers.get(CACHE_CONTROL);
         assert_eq!(cache_control.unwrap(), "no-store", "{what}");
     }
-    let (parts, _) = respond(&app, Request::get("/issues"), "").await;
+    let (parts, _) = respond(&app, Request::get("/findings"), "").await;
     assert!(!parts.headers.contains_key(CACHE_CONTROL), "the web app");
 }
 

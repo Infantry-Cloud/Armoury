@@ -1,5 +1,5 @@
-// Story 2.10 (FR12, UX-DR9, UX-DR22, UX-DR38, UX-DR45): Home's Needs attention rows, the Open issues summary, the selected
-// issue's Overview, the Open issues trend, All clear and a failed findings call.
+// Story 2.10 (FR12, UX-DR9, UX-DR22, UX-DR38, UX-DR45): Home's Needs attention rows, the Open findings summary, the selected
+// issue's Overview, the Open findings trend, All clear and a failed findings call.
 import { QueryClient } from '@tanstack/svelte-query';
 import type { Component } from 'svelte';
 import { render } from 'svelte/server';
@@ -93,7 +93,7 @@ const part = (html: string, marker: string) => {
 const rows = (html: string) =>
 	[...html.matchAll(/<a [^>]*data-issue-row[^>]*>([\s\S]*?)<\/a>/g)].map((match) => match[0]);
 
-describe('with issues that need attention', () => {
+describe('with findings that need attention', () => {
 	test('the summary line counts what needs attention and what is not reviewed yet', () => {
 		expect(summary(view(checked, admin, Home, LIST))).toEqual([
 			'12 need attention today. 21 not reviewed yet.'
@@ -111,11 +111,11 @@ describe('with issues that need attention', () => {
 		// Until Epic 4 loads the exploited list, no row says Actively exploited.
 		expect(text(list)).not.toContain('Actively exploited');
 		expect(list).toMatch(
-			/<a href="\/issues\?review=needs-attention"[^>]*data-more[^>]*>\s*2 more need attention/
+			/<a href="\/findings\?review=needs-attention"[^>]*data-more[^>]*>\s*2 more need attention/
 		);
 	});
 
-	test('an exploited issue says "Actively exploited" in its row; a licence issue reads "Licences" with no severity marker', () => {
+	test('an exploited finding says "Actively exploited" in its row; a licence finding reads "Licences" with no severity marker', () => {
 		const licence = issue('l', {
 			group: 'licence',
 			vulnerability_id: 'GPL-3.0-only',
@@ -164,29 +164,29 @@ describe('with issues that need attention', () => {
 		expect(controls(view(checked, admin, Home, LIST))).not.toContain('button:Back');
 	});
 
-	test('below 1024px with no issue open, the detail column stacks under the list (DW-110)', () => {
+	test('below 1024px with no finding open, the detail column stacks under the list (DW-110)', () => {
 		const detailTag = (body: string) => body.match(/<div [^>]*data-detail[^>]*>/)?.[0] ?? '';
 		expect(detailTag(view(checked, admin, Home, LIST))).toMatch(/^<div /);
 		expect(detailTag(view(checked, admin, Home, LIST))).not.toMatch(/\bmax-lg:hidden\b/);
 	});
 
-	test('Open issues: summary rows in order, hidden at 0 where allowed, then the review line, See all and Review all N', () => {
+	test('Open findings: summary rows in order, hidden at 0 where allowed, then the review line, See all and Review all N', () => {
 		const open = part(view(checked, admin, Home, LIST), 'data-open-issues');
 		const groups = [...open.matchAll(/data-group="(\w+)"/g)].map((match) => match[1]);
 		expect(groups).toEqual(['critical', 'high', 'medium', 'low', 'unrated']);
 		expect(text(open)).toBe(
-			'Open issues 21 Critical 12 High 3 Medium 0 Low 5 Not rated yet 1 21 not reviewed yet · 0 reviewed · See all Review all 12'
+			'Open findings 21 Critical 12 High 3 Medium 0 Low 5 Not rated yet 1 21 not reviewed yet · 0 reviewed · See all Review all 12'
 		);
 		// Each row opens its group, over every status as its count is; See all opens every issue (Story 5.2).
 		const links = [...open.matchAll(/<a href="([^"]*)"/g)].map((match) => match[1]);
 		expect(links).toEqual([
-			'/issues?review=all&amp;group=critical',
-			'/issues?review=all&amp;group=high',
-			'/issues?review=all&amp;group=medium',
-			'/issues?review=all&amp;group=low',
-			'/issues?review=all&amp;group=unrated',
-			'/issues?review=all',
-			'/issues?review=needs-attention'
+			'/findings?review=all&amp;group=critical',
+			'/findings?review=all&amp;group=high',
+			'/findings?review=all&amp;group=medium',
+			'/findings?review=all&amp;group=low',
+			'/findings?review=all&amp;group=unrated',
+			'/findings?review=all',
+			'/findings?review=needs-attention'
 		]);
 		const exploited = view(checked, admin, Home, {
 			...LIST,
@@ -237,7 +237,7 @@ describe('with issues that need attention', () => {
 		}
 	});
 
-	test('a KEV-listed issue: the pill with a grey KEV tag, and the technical details with every source (Story 4.3)', () => {
+	test('a KEV-listed finding: the pill with a grey KEV tag, and the technical details with every source (Story 4.3)', () => {
 		const exploited = issue('x', {
 			kev: true,
 			vulnerability_id: 'CVE-2026-0042',
@@ -303,8 +303,8 @@ describe('with issues that need attention', () => {
 		expect(body).not.toMatch(/title="[^"]*EPSS/);
 	});
 
-	test('the technical details say why the selected issue has its place, and nowhere else (Story 5.1)', () => {
-		const words = '1 of 12 in Critical. Actively exploited issues come first.';
+	test('the technical details say why the selected finding has its place, and nowhere else (Story 5.1)', () => {
+		const words = '1 of 12 in Critical. Actively exploited findings come first.';
 		const detail: FindingDetail = {
 			issue: log4j,
 			order: {
@@ -346,7 +346,11 @@ describe('with issues that need attention', () => {
 		client.setQueryData(postureKey, enriched);
 		client.setQueryData(needsAttentionKey, LIST);
 		client.setQueryDefaults(findingKey(log4j), { retryOnMount: false });
-		const error = new ApiError(404, 'No issue in scope has this ID.', 'GET /api/v1/findings/{id}');
+		const error = new ApiError(
+			404,
+			'No finding in scope has this ID.',
+			'GET /api/v1/findings/{id}'
+		);
 		client
 			.getQueryCache()
 			.build(client, { queryKey: findingKey(log4j) })
@@ -358,7 +362,7 @@ describe('with issues that need attention', () => {
 		expect(block.endsWith('Order could not be read')).toBe(true);
 	});
 
-	test('Across all software adds Open issues with the sparkline, its label and the delta chip', () => {
+	test('Across all software adds Open findings with the sparkline, its label and the delta chip', () => {
 		const trend = [
 			{ at: '2026-12-05T12:00:00Z', open: 24 },
 			{ at: '2026-12-06T12:00:00Z', open: 30 },
@@ -368,27 +372,27 @@ describe('with issues that need attention', () => {
 			view({ ...checked, issues_trend: trend }, admin, Home, LIST),
 			'data-open-trend'
 		);
-		expect(text(band.split('<svg')[0])).toBe('Open issues 21 3 fewer');
-		expect(band).toContain('aria-label="Open issues went from 24 to 21 over 2 days"');
+		expect(text(band.split('<svg')[0])).toBe('Open findings 21 3 fewer');
+		expect(band).toContain('aria-label="Open findings went from 24 to 21 over 2 days"');
 		expect(band).toContain('bg-forest-wash');
 		const one = section(
 			view({ ...checked, issues_trend: [trend[2]] }, admin, Home, LIST),
 			'data-open-trend'
 		);
 		expect(one).not.toMatch(/<svg|fewer|more|No change/);
-		expect(text(one).startsWith('Open issues 21')).toBe(true);
+		expect(text(one).startsWith('Open findings 21')).toBe(true);
 	});
 
-	test('Review opens the issue with the Needs attention filter, Review all 12 the filter alone; it is the one lime action (Story 5.4)', () => {
+	test('Review opens the finding with the Needs attention filter, Review all 12 the filter alone; it is the one lime action (Story 5.4)', () => {
 		for (const role of ['analyst', 'admin'] as const) {
 			const body = view(checked, { username: 'ada', role }, Home, LIST, 'c');
 			const review = body.match(/<a [^>]*data-review(?:=""|[ >])[\s\S]*?<\/a>/)?.[0] ?? '';
 			expect(text(review)).toBe('Review');
-			expect(review).toContain('href="/issues?review=needs-attention&amp;issue=c"');
+			expect(review).toContain('href="/findings?review=needs-attention&amp;issue=c"');
 			expect(review).toContain('bg-chip');
 			const all = body.match(/<a [^>]*data-review-all[\s\S]*?<\/a>/)?.[0] ?? '';
 			expect(text(all)).toBe('Review all 12');
-			expect(all).toContain('href="/issues?review=needs-attention"');
+			expect(all).toContain('href="/findings?review=needs-attention"');
 			expect(limeFills(all)).toBe(1);
 			expect(limeFills(body)).toBe(1);
 			expect(body).not.toMatch(/animate-|spinner/);
@@ -403,7 +407,7 @@ describe('with issues that need attention', () => {
 	});
 });
 
-test('All clear: nothing needs you, scoped to what is checked; stats, severity line and a grey See open issues', () => {
+test('All clear: nothing needs you, scoped to what is checked; stats, severity line and a grey See open findings', () => {
 	const clean: FindingList = {
 		items: [],
 		page: page(
@@ -423,10 +427,10 @@ test('All clear: nothing needs you, scoped to what is checked; stats, severity l
 		'Nothing needs you today. That covers the 6 pieces of software we’ve checked; 2 are still waiting their turn.'
 	);
 	expect(text(clear)).toContain(
-		'Need attention 0 Open 3 Checked 75% High 2 · Low 1 See open issues'
+		'Need attention 0 Open 3 Checked 75% High 2 · Low 1 See open findings'
 	);
 	expect(clear).toMatch(
-		/<a href="\/issues\?review=all" class="[^"]*bg-chip[^"]*">\s*See open issues/
+		/<a href="\/findings\?review=all" class="[^"]*bg-chip[^"]*">\s*See open findings/
 	);
 	expect(limeFills(body)).toBe(0);
 	const all = answer({ in_scope: 6, sbomd: 6, scanned: 6 });
@@ -435,13 +439,13 @@ test('All clear: nothing needs you, scoped to what is checked; stats, severity l
 	);
 });
 
-test('before anything is checked, the Story 2.9 line stands and no issue count is claimed', () => {
+test('before anything is checked, the Story 2.9 line stands and no finding count is claimed', () => {
 	const body = view(answer({ in_scope: 4, waiting: 4 }), admin, Home, LIST);
 	expect(summary(body)).toEqual(['0 of 4 pieces of software checked.']);
 	expect(body).not.toMatch(/data-needs-attention|data-open-issues|data-all-clear|data-open-trend/);
 });
 
-test('a failed findings call shows the inline error with Try again and claims no issue', () => {
+test('a failed findings call shows the inline error with Try again and claims no finding', () => {
 	const client = new QueryClient();
 	client.setQueryData(postureKey, checked);
 	client.setQueryDefaults(needsAttentionKey, { retryOnMount: false });
@@ -483,11 +487,11 @@ test('a failed refetch keeps the last answer: the rows, All clear and the badge 
 	};
 	const listed = failedRefetch(LIST);
 	expect(rows(section(listed, 'data-needs-attention'))).toHaveLength(10);
-	expect(listed).toContain('aria-label="Issues, 12 need attention"');
+	expect(listed).toContain('aria-label="Findings, 12 need attention"');
 	expect(listed).toContain('data-badge');
 	expect(listed).not.toContain('role="alert"');
 	const clear = failedRefetch(NO_ISSUES);
 	expect(summary(clear)).toEqual(['Nothing needs you today.']);
 	expect(clear).toContain('data-all-clear');
-	expect(text(section(clear, 'data-across-all'))).toContain('Open issues 0');
+	expect(text(section(clear, 'data-across-all'))).toContain('Open findings 0');
 });

@@ -53,9 +53,9 @@ test('the delta chip compares the first and last points; one point has none', ()
 	expect(trendDays([point(from, 1), point(to, 1)])).toBe(30);
 	expect(trendDays([point('2026-12-05T12:00:00Z', 1), point(to, 1)])).toBe(2);
 	expect(issues.trendLabel(1341, 1094, 30)).toBe(
-		'Open issues went from 1,341 to 1,094 over 30 days'
+		'Open findings went from 1,341 to 1,094 over 30 days'
 	);
-	expect(issues.trendLabel(1, 2, 1)).toBe('Open issues went from 1 to 2 over 1 day');
+	expect(issues.trendLabel(1, 2, 1)).toBe('Open findings went from 1 to 2 over 1 day');
 });
 
 test('summary rows hide Licences, Negligible and Not rated yet at 0, never the others', () => {
@@ -137,11 +137,11 @@ test('the words for places, more rows, the scope sentence, the badge and the sou
 	expect(issues.scope(1, 1)).toBe(
 		'That covers the 1 piece of software we’ve checked; 1 is still waiting its turn.'
 	);
-	expect(issues.badge('Issues', 3)).toBe('Issues, 3 need attention');
+	expect(issues.badge('Findings', 3)).toBe('Findings, 3 need attention');
 	expect(issues.retrieved('2026-12-06T23:59:00Z')).toBe('retrieved 6 Dec');
 });
 
-test('the selected issue is the one the URL names, else the first row', () => {
+test('the selected finding is the one the URL names, else the first row', () => {
 	const rows = [{ id: 'a' }, { id: 'b' }] as FindingGroup[];
 	expect(selected(rows, 'b')?.id).toBe('b');
 	expect(selected(rows, 'unknown')?.id).toBe('a');
@@ -175,7 +175,7 @@ test('loadFindings asks for the first 10 that need attention; a non-200 answer t
 	await expect(loadFindings(answering(500, failure))).rejects.toBeInstanceOf(ApiError);
 });
 
-test('loadFinding asks for one issue by its ID; a 404 throws ApiError (Story 5.1)', async () => {
+test('loadFinding asks for one finding by its ID; a 404 throws ApiError (Story 5.1)', async () => {
 	vi.stubGlobal('Request', OriginRequest);
 	const asked: string[] = [];
 	const answering = (status: number, body: unknown) =>
@@ -189,11 +189,11 @@ test('loadFinding asks for one issue by its ID; a 404 throws ApiError (Story 5.1
 	const detail = { issue: {}, order: { words: '1 of 2 in High.' } };
 	await expect(loadFinding(answering(200, detail), 'abc')).resolves.toEqual(detail);
 	expect(asked).toEqual(['GET /api/v1/findings/abc']);
-	const gone = { error: { code: 'not_found', message: 'No issue in scope has this ID.' } };
+	const gone = { error: { code: 'not_found', message: 'No finding in scope has this ID.' } };
 	await expect(loadFinding(answering(404, gone), 'abc')).rejects.toBeInstanceOf(ApiError);
 });
 
-test('an issue asks for its order again when what the row sorts on changes, and not otherwise', () => {
+test('a finding asks for its order again when what the row sorts on changes, and not otherwise', () => {
 	const row = { id: 'a', group: 'high', kev: false, places: 2 } as FindingGroup;
 	const key = JSON.stringify(findingKey(row));
 	expect(JSON.stringify(findingKey({ ...row, needs_attention: true }))).toBe(key);

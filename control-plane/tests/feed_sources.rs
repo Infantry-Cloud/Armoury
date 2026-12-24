@@ -208,7 +208,7 @@ async fn a_stale_feed_caveat_is_the_same_in_freshness_and_caveats(superuser: PgP
     query("UPDATE feeds.bundle_imports SET created_at = now() - interval '4 days 1 minute'")
         .execute(&mut sql)
         .await?;
-    let bundle = "The offline update (feed bundle) is 4 days old, so issues and their details may be out of date.";
+    let bundle = "The offline update (feed bundle) is 4 days old, so findings and their details may be out of date.";
     let (entries, caveats) = answer(&server, &auditor)?;
     let written: Vec<&Value> = entries
         .iter()

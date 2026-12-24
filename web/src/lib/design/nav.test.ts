@@ -6,7 +6,7 @@ test('the nav lists the surfaces in the DESIGN.md order', () => {
 	expect(MAIN_NAV.map((item) => item.label)).toEqual([
 		'Home',
 		'Software',
-		'Issues',
+		'Findings',
 		'Exposure',
 		'Reports'
 	]);
@@ -15,14 +15,14 @@ test('the nav lists the surfaces in the DESIGN.md order', () => {
 
 test('Home is active only on /', () => {
 	expect(isActive('/', '/')).toBe(true);
-	expect(isActive('/', '/issues')).toBe(false);
+	expect(isActive('/', '/findings')).toBe(false);
 });
 
 test('an item is active on its path and below it, but not on a longer name', () => {
 	expect(isActive('/settings', '/settings')).toBe(true);
 	expect(isActive('/settings', '/settings/access')).toBe(true);
 	expect(isActive('/settings', '/settingsx')).toBe(false);
-	expect(isActive('/issues', '/settings')).toBe(false);
+	expect(isActive('/findings', '/settings')).toBe(false);
 });
 
 test('each nav item has its own g letter, as EXPERIENCE sets them', () => {
@@ -30,7 +30,7 @@ test('each nav item has its own g letter, as EXPERIENCE sets them', () => {
 	expect(items.map((item) => `${item.label} ${item.key}`)).toEqual([
 		'Home h',
 		'Software s',
-		'Issues i',
+		'Findings f',
 		'Exposure e',
 		'Reports r',
 		'Settings t',
@@ -38,5 +38,5 @@ test('each nav item has its own g letter, as EXPERIENCE sets them', () => {
 	]);
 	expect(new Set(items.map((item) => item.key)).size).toBe(items.length);
 	expect(items.map((item) => goActionId(item.href))).toContain('go.home');
-	expect(goActionId('/issues')).toBe('go.issues');
+	expect(goActionId('/findings')).toBe('go.findings');
 });

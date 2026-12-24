@@ -20,7 +20,7 @@
 		pageSize: number;
 		/** The page's `next_cursor`; absent on the last page. */
 		next?: string;
-		/** Goes on in place of the pager, where `next` alone would skip rows (a reviewed Issues page). */
+		/** Goes on in place of the pager, where `next` alone would skip rows (a reviewed Findings page). */
 		onNext?: () => void;
 		/** The cursor of the page shown; undefined for the first. */
 		cursor?: string;

@@ -158,7 +158,7 @@ test('with no enrichment snapshot yet (air-gapped, before the first fetch), no c
 	expect(onlyKev).toContain('EPSS: no EPSS data yet');
 });
 
-test('Story 4.13: an issue that OSV found names that source; one both found names each', () => {
+test('Story 4.13: a finding that OSV found names that source; one both found names each', () => {
 	const found = (sources: FindingGroup['sources']) =>
 		rows(
 			render(TechnicalDetails, {
@@ -186,7 +186,7 @@ test('Story 4.13: an issue that OSV found names that source; one both found name
 	]);
 });
 
-const RULE = 'Actively exploited issues come first, then the highest EPSS value.';
+const RULE = 'Actively exploited findings come first, then the highest EPSS value.';
 const order = (severity: Partial<FindingOrder['inputs'][number]>): FindingOrder => ({
 	group: 'high',
 	position: 3,
@@ -204,7 +204,7 @@ const ordered = (more: { order?: FindingOrder; orderFailed?: boolean }) =>
 		}).body
 	).filter((row) => /^(Severity|Order):/.test(row));
 
-test('Story 5.1: the severity names its record, source and retrieval day; the order says why the issue is there', () => {
+test('Story 5.1: the severity names its record, source and retrieval day; the order says why the finding is there', () => {
 	expect(ordered({ order: order({ retrieved_at: '2026-12-06T08:00:00Z' }) })).toEqual([
 		'Severity: High, from GHSA-x · Grype DB · retrieved 6 Dec',
 		`Order: 3 of 26 in High. ${RULE}`

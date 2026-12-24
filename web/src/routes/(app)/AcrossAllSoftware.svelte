@@ -1,4 +1,4 @@
-<!-- Home's "Across all software" band: the Checked gauge, the uniformity claim under it (O18), Open issues over 30 days and the coverage-gap rows. -->
+<!-- Home's "Across all software" band: the Checked gauge, the uniformity claim under it (O18), Open findings over 30 days and the coverage-gap rows. -->
 <script lang="ts">
 	import Sparkline from '$lib/design/Sparkline.svelte';
 	import { deltaWords, trendDays } from '$lib/issues/issues';

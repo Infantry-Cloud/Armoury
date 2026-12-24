@@ -14,7 +14,7 @@ const plural = (count: number, one: string, many: string) =>
 /** The step text of a row while its pipeline runs: the two jobs, SBOM then scan (spec Decisions). */
 export const STEP_WORDS: Record<ArtifactStep, string> = {
 	reading_packages: 'Reading packages · step 1 of 2',
-	checking_issues: 'Checking for issues · step 2 of 2',
+	checking_issues: 'Checking for findings · step 2 of 2',
 	waiting: 'Waiting its turn'
 };
 
@@ -57,10 +57,10 @@ export const signatureDetails = {
 /** The audit trail's entry types in plain words (`lib/software` maps the recorded types). */
 export const entries = {
 	sbomGenerated: 'Packages read',
-	scanCompleted: 'Checked for issues',
-	scanReevaluated: 'Issues changed with new vulnerability data',
+	scanCompleted: 'Checked for findings',
+	scanReevaluated: 'Findings changed with new vulnerability data',
 	/** Story 4.13: OSV advisories added or removed issues that Grype does not find. */
-	osvEvaluated: 'Issues changed with open source advisories',
+	osvEvaluated: 'Findings changed with open source advisories',
 	checkRequested: 'Check again requested',
 	signatureChecked: 'Signature checked'
 } as const;
@@ -85,12 +85,13 @@ export const software = {
 	locationCopies: (copies: number): string => `· ${plural(copies, 'copy', 'copies')}`,
 	locationAsOf: (time: string): string => `· as of ${time}`,
 	addSoftware: 'Add software',
-	issues: (count: number): string => (count === 0 ? 'No issues' : plural(count, 'issue', 'issues')),
+	issues: (count: number): string =>
+		count === 0 ? 'No findings' : plural(count, 'finding', 'findings'),
 	noPackages: 'No packages found',
 	asOf: (time: string, host: string): string => `As of ${time} · ${host}`,
 	tabs: 'Software details',
 	overview: 'Overview',
-	issuesTab: 'Issues',
+	issuesTab: 'Findings',
 	packagesTab: 'Packages',
 	auditTrail: 'Audit trail',
 	info: 'Info',
@@ -121,29 +122,29 @@ export const software = {
 	indirect: 'Indirect',
 	whereItRuns: 'Where it runs',
 	noAgent: 'No cluster agent connected — where it runs is unknown',
-	issuesCell: 'Issues',
+	issuesCell: 'Findings',
 	open: (count: number): string => `${number(count)} open`,
 	failedSbom: 'We couldn’t read its packages.',
-	failedScan: 'We couldn’t check its packages for issues.',
+	failedScan: 'We couldn’t check its packages for findings.',
 	retrying: (attempt: number, when: string): string =>
 		`Tried ${plural(attempt, 'time', 'times')}; trying again ${when}.`,
 	retryingSoon: 'Trying again soon.',
 	retryNow: 'now',
 	retryIn: (span: string): string => `in ${span}`,
 	zeroPackages:
-		'We found no packages in it, so we can’t match any issues. Its issues are unknown, not absent.',
-	waitingSentence: 'It is waiting its turn. Its issues are unknown, not absent.',
+		'We found no packages in it, so we can’t match any findings. Its findings are unknown, not absent.',
+	waitingSentence: 'It is waiting its turn. Its findings are unknown, not absent.',
 	unsupportedSentence:
-		'Armoury can’t check this type of software yet. Its issues are unknown, not absent.',
+		'Armoury can’t check this type of software yet. Its findings are unknown, not absent.',
 	noDatabaseSentence:
-		'It waits for vulnerability data, which is not here yet. Its issues are unknown, not absent.',
-	trendTitle: 'Issues trend',
+		'It waits for vulnerability data, which is not here yet. Its findings are unknown, not absent.',
+	trendTitle: 'Findings trend',
 	trend: (name: string, from: number, to: number): string =>
-		`Issues in ${name} · Last 30 days · from ${number(from)} to ${number(to)}`,
+		`Findings in ${name} · Last 30 days · from ${number(from)} to ${number(to)}`,
 	latestTrail: 'Latest in the audit trail',
 	neverEdited: 'Entries are never edited or removed',
 	noEntries: 'No entries yet.',
-	noIssuesListed: 'No issues found in it.',
+	noIssuesListed: 'No findings found in it.',
 	noPackagesListed: 'No packages in its SBOM.',
 	trailLine: (actor: string, at: string): string => `${actor} · ${at}`,
 	cantReach: (host: string): string => `We can’t reach ${host}`,

@@ -1,4 +1,4 @@
-// Story 5.2 (ARCH38, UX-DR38, UX-DR45): the URL grammar of the Issues filters, the call they make, the counts beside them, the scope and empty sentences and the rows of each group.
+// Story 5.2 (ARCH38, UX-DR38, UX-DR45): the URL grammar of the Findings filters, the call they make, the counts beside them, the scope and empty sentences and the rows of each group.
 import { afterEach, expect, test, vi } from 'vitest';
 import { ApiError } from '$lib/envelope';
 import type { SeverityGroup } from '$lib/messages/issues';
@@ -151,21 +151,21 @@ test('the menu lists Needs attention, the five statuses and All statuses, each w
 });
 
 test('the scope line names the count and each active filter', () => {
-	expect(scopeWords(312, DEFAULTS)).toBe('312 issues · Not reviewed yet');
+	expect(scopeWords(312, DEFAULTS)).toBe('312 findings · Not reviewed yet');
 	expect(
 		scopeWords(1, { review: 'all', kind: 'vulnerability', group: 'unrated', q: 'log4j' })
-	).toBe('1 issue · All statuses · Vulnerabilities · Not rated yet · “log4j”');
+	).toBe('1 finding · All statuses · Vulnerabilities · Not rated yet · “log4j”');
 	expect(scopeWords(0, { ...DEFAULTS, kind: 'licence' })).toBe('Not reviewed yet · Licences');
-	expect(scopeWords(0, { ...DEFAULTS, kind: 'vulnerability' })).toMatch(/^0 issues/);
+	expect(scopeWords(0, { ...DEFAULTS, kind: 'vulnerability' })).toMatch(/^0 findings/);
 });
 
 test.each<[Partial<Filters>, string]>([
-	[{}, 'No issues are waiting for review.'],
-	[{ review: 'needs-attention' }, 'No issues need attention.'],
-	[{ review: 'mitigated' }, 'No issues have the status Mitigated.'],
-	[{ review: 'all', group: 'low' }, 'No issues in Low found.'],
+	[{}, 'No findings are waiting for review.'],
+	[{ review: 'needs-attention' }, 'No findings need attention.'],
+	[{ review: 'mitigated' }, 'No findings have the status Mitigated.'],
+	[{ review: 'all', group: 'low' }, 'No findings in Low found.'],
 	[{ kind: 'vulnerability' }, 'No vulnerabilities are waiting for review.'],
-	[{ q: 'left-pad' }, 'No issues match “left-pad” with these filters.'],
+	[{ q: 'left-pad' }, 'No findings match “left-pad” with these filters.'],
 	[{ kind: 'licence' }, 'Armoury does not check licences yet.'],
 	[{ kind: 'licence', q: 'GPL' }, 'Armoury does not check licences yet.'],
 	[{ group: 'licence' }, 'Armoury does not check licences yet.']

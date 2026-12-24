@@ -58,7 +58,7 @@ export const brand = {
 export const shell = {
 	home: 'Home',
 	software: 'Software',
-	issues: 'Issues',
+	issues: 'Findings',
 	exposure: 'Exposure',
 	reports: 'Reports',
 	settings: 'Settings',
@@ -75,7 +75,7 @@ export const shell = {
 /** The EXPERIENCE Glossary: the plain UI label first, the technical term small and grey beside it. */
 export const GLOSSARY: readonly { label: string; term: string }[] = [
 	{ label: shell.home, term: 'Posture' },
-	{ label: 'Issues / issue', term: 'Finding (vulnerability match or licence-policy violation)' },
+	{ label: 'Findings / finding', term: 'Vulnerability match or licence-policy violation' },
 	{ label: 'Vulnerability', term: 'CVE ID, or the original ID (GHSA, OSV or distro ID)' },
 	{ label: 'Actively exploited', term: 'KEV (CISA Known Exploited Vulnerabilities)' },
 	{ label: 'Licence', term: 'Licence-policy violation (SPDX ID as the name)' },

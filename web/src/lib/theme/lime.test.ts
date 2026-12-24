@@ -13,13 +13,13 @@ test.each([
 		'lib/design/Sidebar.svelte',
 		j('bg-', LIME),
 		'',
-		'the active nav item, the Issues badge and the logo'
+		'the active nav item, the Findings badge and the logo'
 	],
 	[
 		'lib/design/Sidebar.svelte',
 		j('fill-', LIME),
 		'',
-		'the active nav item, the Issues badge and the logo'
+		'the active nav item, the Findings badge and the logo'
 	],
 	[
 		'routes/x/+page.svelte',

@@ -1854,7 +1854,7 @@ So that review is fast and every decision has its reason.
 ### Story 5.5: Audit trail in Reports and on every item
 
 As a compliance lead,
-I want to read the append-only audit trail of the whole fleet in Reports, and of any piece of software, issue or audit report,
+I want to read the append-only audit trail of the whole fleet in Reports, and of any piece of software, finding or audit report,
 So that I can see every scan, feed version and decision, and how corrections were made.
 
 **Acceptance Criteria:**
@@ -1873,8 +1873,8 @@ So that I can see every scan, feed version and decision, and how corrections wer
 **Then** it shows the current verification result ("Chain intact — N entries, verified 4 min ago") or the first broken entry, named in plain words with a link to it; the layout and wording of the broken-chain state are set by UX before Build (O16)
 **And** it shows the latest signed checkpoint, its time and the number of newer entries that no checkpoint covers yet (Story 4.11), and gives a copyable offline verification command for checkpoints; Story 9.9 adds the anchoring status to the same group.
 
-**Given** a piece of software, an issue or (from Story 9.5) an audit report
-**When** the user opens its Audit trail tab (Software, Reports) or History tab (Issues; not drawn — EXPERIENCE Open item 15)
+**Given** a piece of software, a finding or (from Story 9.5) an audit report
+**When** the user opens its Audit trail tab (Software, Reports) or History tab (Findings; not drawn — EXPERIENCE Open item 15)
 **Then** it lists that subject's entries newest first under "Entries are never edited or removed.", with a link that opens Reports → Audit trail filtered to that subject.
 
 ### Story 5.6: Emit VEX from review decisions
@@ -1899,7 +1899,7 @@ So that downstream consumers and auditors get machine-readable handling statemen
 
 **Given** decisions on an artifact or across the fleet
 **When** VEX export is requested for a scope
-**Then** a valid document in each agreed format is produced, mapping the locked statuses to the format's states and justifications, with author and timestamp (FR15); when an issue is Mixed, each product's statement carries its own effective status — its per-software decision if present, else the All places decision (ARCH38); in the UI the file is listed as "review decisions (VEX)"
+**Then** a valid document in each agreed format is produced, mapping the locked statuses to the format's states and justifications, with author and timestamp (FR15); when a finding is Mixed, each product's statement carries its own effective status — its per-software decision if present, else the All places decision (ARCH38); in the UI the file is listed as "review decisions (VEX)"
 **And** emitted documents validate against the format's published schema in tests.
 
 **Given** an `accepted` or `fix_planned` decision
@@ -1929,11 +1929,11 @@ So that upstream knowledge reduces noise — with credit to who said it.
 
 **Given** a vendor `not_affected` statement matching a fleet finding (product and vulnerability)
 **When** it is applied
-**Then** the review panel shows the vendor claim with its source ("Not impacted — per <vendor> VEX, <date>"), distinct from the team's own decisions; the claim is display-only — it never sets the issue's status, its counts, a Review status filter match or Needs attention, and the place stays Not reviewed yet until a person records a decision (ARCH38)
+**Then** the review panel shows the vendor claim with its source ("Not impacted — per <vendor> VEX, <date>"), distinct from the team's own decisions; the claim is display-only — it never sets the finding's status, its counts, a Review status filter match or Needs attention, and the place stays Not reviewed yet until a person records a decision (ARCH38)
 **And** VEX export (Story 5.6) states only people's decisions; a vendor claim is never emitted as Armoury's statement.
 
-**Given** the Issues Review tab
-**When** an issue has vendor VEX
+**Given** the Findings Review tab
+**When** a finding has vendor VEX
 **Then** it shows the vendor, statement, justification, document and the matching rule (UX-DR16); the presentation is not drawn (EXPERIENCE Open item 17) and is designed before this story starts Build.
 
 **Given** a later vendor document that withdraws or changes a claim
@@ -1943,7 +1943,7 @@ So that upstream knowledge reduces noise — with credit to who said it.
 ### Story 5.8: Review scope — all places or only this software
 
 As an analyst,
-I want one decision to cover every place an issue affects, or only one piece of software,
+I want one decision to cover every place a finding affects, or only one piece of software,
 So that I do not repeat the same decision on every piece of software.
 
 **Acceptance Criteria:**
@@ -1958,10 +1958,10 @@ So that I do not repeat the same decision on every piece of software.
 **Then** the per-artifact decision overrides the fleet-wide one for that artifact, and superseding an All-places decision leaves per-software decisions in place, and the panel says how many keep theirs ("2 places keep their own status"; decided, ARCH38; EXPERIENCE Open item 9 resolved).
 
 **Given** the review panel from Story 5.4
-**When** it opens on an issue
+**When** it opens on a finding
 **Then** it shows the decision that applies now and its source in plain words (for example "All places — Priya, 3 Nov" or "Only this software — differs from the other places"; copy to confirm with UX) (UX-DR16)
 **And** the scope segmented control above the questions offers "All N places" (default) and "Only this software" (which reveals a select of the places), with the number of places the choice changes now; a failed save keeps the chosen scope with the other answers (UX-DR41)
-**And** the findings API and VEX export (Story 5.6) use the resulting current status per place; the row's chip shows that status, or "Mixed · N of M" when N > 0 (issue-wide status = the latest All places decision, or Not reviewed yet when there is none; N = places whose own per-software decision differs from it; M = the place count; accessible name "Mixed: 3 of 14 places have a different status"; when N equals M the chip reads "Mixed" with no count, accessible name "All M places have their own status"); an issue stays Not reviewed yet and in Needs attention while any place is Not reviewed yet (UX-DR38, UX-DR39, ARCH38).
+**And** the findings API and VEX export (Story 5.6) use the resulting current status per place; the row's chip shows that status, or "Mixed · N of M" when N > 0 (finding-wide status = the latest All places decision, or Not reviewed yet when there is none; N = places whose own per-software decision differs from it; M = the place count; accessible name "Mixed: 3 of 14 places have a different status"; when N equals M the chip reads "Mixed" with no count, accessible name "All M places have their own status"); a finding stays Not reviewed yet and in Needs attention while any place is Not reviewed yet (UX-DR38, UX-DR39, ARCH38).
 
 ## Epic 6: Blast radius and graph exploration
 
@@ -2020,7 +2020,7 @@ So that I can tell the CTO the exposure before he's read the news.
 
 **Given** an image digest as the query (PROC2)
 **When** it runs
-**Then** it answers from that artifact outward: the vulnerabilities that affect it (in Issues order, with review status), its vulnerable packages, and where it runs — with the same `provenance` block
+**Then** it answers from that artifact outward: the vulnerabilities that affect it (in Findings order, with review status), its vulnerable packages, and where it runs — with the same `provenance` block
 **And** a digest that matches no artifact returns a coverage-scoped answer that says whether the digest runs somewhere unmatched (R7).
 
 **Given** an unknown vulnerability ID (a CVE ID or any other alias) or malformed query
@@ -2055,7 +2055,7 @@ So that the log4shell moment takes seconds from anywhere in the product.
 
 **Given** the palette (added 2026-12-24, N4, Story 5.2 planning)
 **When** the user types a part of a package name or of any alias of a vulnerability
-**Then** the Issues group lists the first matching issues from the issues search (`GET /api/v1/findings?q=`, Story 5.2) with their total, each with the Actively exploited marker where it applies, and `↵` opens the issue in Issues with every status.
+**Then** the Findings group lists the first matching findings from the findings search (`GET /api/v1/findings?q=`, Story 5.2) with their total, each with the Actively exploited marker where it applies, and `↵` opens the finding in Findings with every status.
 
 **Given** an answer
 **When** the surface renders
@@ -2072,11 +2072,11 @@ So that the log4shell moment takes seconds from anywhere in the product.
 
 **Given** a fingerprint query
 **When** the answer renders
-**Then** the same surface centres on that piece of software: the answer in plain words names its open issues, the packages they come from and where it runs (as drawn for a moved map: "payments-api 3.4.1 has 2 open issues. It runs in 1 place, with 4 copies."), and the table lists its issues grouped by severity, Actively exploited first, with review status (UX-DR23); the copy for an unknown package or fingerprint is set by UX before Build (EXPERIENCE Open item 29).
+**Then** the same surface centres on that piece of software: the answer in plain words names its open findings, the packages they come from and where it runs (as drawn for a moved map: "payments-api 3.4.1 has 2 open findings. It runs in 1 place, with 4 copies."), and the table lists its findings grouped by severity, Actively exploited first, with review status (UX-DR23); the copy for an unknown package or fingerprint is set by UX before Build (EXPERIENCE Open item 29).
 
 **Given** a row in the answer
 **When** the user chooses Review in the inspector
-**Then** the issue opens in Issues on its Review tab (Story 5.4); the meaning of `t` is open (EXPERIENCE Open item 13).
+**Then** the finding opens in Findings on its Review tab (Story 5.4); the meaning of `t` is open (EXPERIENCE Open item 13).
 
 **Given** a query whose operation is still `running` after 2 seconds
 **When** the surface polls it (about every 1 s, ARCH33)
@@ -2123,7 +2123,7 @@ So that I can hand the CTO something he can trust without me annotating it, and 
 **When** this story is planned
 **Then** the label is confirmed in `EXPERIENCE.md` and approved by the user before implementation.
 
-**Given** an Exposure answer (on a moved map, its current centre), the Issues list or the Software list
+**Given** an Exposure answer (on a moved map, its current centre), the Findings list or the Software list
 **When** the user chooses Export (or presses `x`)
 **Then** they get a CSV of the current view by default, with JSON as an option (PROC2), each carrying the same caveats and provenance as the screen ("The 2 not checked yet travel with the CSV and the audit report") (FR19, UX-DR21)
 **And** a test asserts the export's caveats equal the API response's caveats.
@@ -2143,7 +2143,7 @@ So that I can hand the CTO something he can trust without me annotating it, and 
 
 **Given** Reports with no exports yet
 **When** the Exports group renders
-**Then** it reads "No exports yet. Make one from Exposure, Issues or Software with Export." (UX-DR45).
+**Then** it reads "No exports yet. Make one from Exposure, Findings or Software with Export." (UX-DR45).
 
 **Given** the PDF report
 **When** it is generated
@@ -2169,7 +2169,7 @@ So that I can answer questions the first answer doesn't ask directly.
 
 **Given** a node on the Exposure map
 **When** the user clicks it or presses `Enter` on it
-**Then** the map moves to that node: `GET /api/v1/graph/neighbours` returns bounded, paginated neighbours with provenance; the centre sits in the true centre, its contents on the left and where it runs and its copies on the right; the node you came from carries "Came from here"; packages with no known issues roll up ("212 more packages · No known issues") with a caveat line; and the map uses the Story 6.4 visual language with the centre-ring scale-in once (none under reduced motion) (FR17, FR18, UX-DR24)
+**Then** the map moves to that node: `GET /api/v1/graph/neighbours` returns bounded, paginated neighbours with provenance; the centre sits in the true centre, its contents on the left and where it runs and its copies on the right; the node you came from carries "Came from here"; packages with no known findings roll up ("212 more packages · No known findings") with a caveat line; and the map uses the Story 6.4 visual language with the centre-ring scale-in once (none under reduced motion) (FR17, FR18, UX-DR24)
 **And** the question, query button, answer line, list column, Export, "Audit report for this answer" and the URL (`&from=` the previous step) follow the centre, so reloading or sharing the URL restores that map.
 
 **Given** a moved map
@@ -2183,16 +2183,16 @@ So that I can answer questions the first answer doesn't ask directly.
 
 **Given** a selected node
 **When** it is selected
-**Then** the inspector under the map pins it and shows identity (title with version and "Selected on the map"; Name, Fingerprint, Runs in, Copies, How it got it), What to do (the fix, the review-status chip, lime Review, grey Open software) and "How we know: Syft v… · Grype DB v… · checked N min ago"; on a map centred on a piece of software it adds Issues ("2 open: 1 Critical, 1 Low"), the lime action is Open software, Show only this stays grey and a hint reads "Click any node to move the map to it. Enter does the same from the keyboard."; `Esc` unpins (UX-DR18)
+**Then** the inspector under the map pins it and shows identity (title with version and "Selected on the map"; Name, Fingerprint, Runs in, Copies, How it got it), What to do (the fix, the review-status chip, lime Review, grey Open software) and "How we know: Syft v… · Grype DB v… · checked N min ago"; on a map centred on a piece of software it adds Findings ("2 open: 1 Critical, 1 Low"), the lime action is Open software, Show only this stays grey and a hint reads "Click any node to move the map to it. Enter does the same from the keyboard."; `Esc` unpins (UX-DR18)
 **And** hovering or focusing a node highlights its direct path.
 
-**Given** an issue or piece of software elsewhere in the UI
+**Given** a finding or piece of software elsewhere in the UI
 **When** the user chooses See exposure, See the map or "See all N on the map"
 **Then** Exposure opens for that subject (UX-DR11, UX-DR24); "Explore in graph" is retired, and the new meaning of `e` is open (EXPERIENCE Open item 13).
 
 **Given** the Exposure map, moved or not
 **When** Table is chosen
-**Then** the current answer — on a moved map, the centre's neighbours: its issues, the packages they come from and where it runs — is fully readable as the Exposure table, keeping the selection (UX-DR34); the Table of a moved map is not drawn (EXPERIENCE Open item 19).
+**Then** the current answer — on a moved map, the centre's neighbours: its findings, the packages they come from and where it runs — is fully readable as the Exposure table, keeping the selection (UX-DR34); the Table of a moved map is not drawn (EXPERIENCE Open item 19).
 
 ### Story 6.7: Prove sub-minute blast radius at the scale anchor
 
@@ -2216,7 +2216,7 @@ So that NFR2 is known to hold before CVE day tests it for us.
 
 ## Epic 7: License compliance
 
-Grant evaluates every artifact against a fleet allow/deny policy. Violations and warnings appear as licence issues — no severity, a scale icon and a "Licence" tag (and the word "Warning" for warnings) — in the Licences group at the top of Issues and Home, and the team reviews them with the same decision model as vulnerabilities; only violations count toward Needs attention (D8). License data stays embedded, never headline: there is no license dashboard.
+Grant evaluates every artifact against a fleet allow/deny policy. Violations and warnings appear as licence findings — no severity, a scale icon and a "Licence" tag (and the word "Warning" for warnings) — in the Licences group at the top of Findings and Home, and the team reviews them with the same decision model as vulnerabilities; only violations count toward Needs attention (D8). License data stays embedded, never headline: there is no license dashboard.
 
 ### Story 7.1: License evaluation of stored SBOMs with Grant
 
@@ -2242,7 +2242,7 @@ So that I know what licenses we ship without a second pipeline.
 
 **Given** Grant fails on an SBOM
 **When** the job ends
-**Then** the artifact shows a license-evaluation failure with the reason and a retry, and counts as a coverage gap; it never shows as "no licence issues" (NFR8).
+**Then** the artifact shows a license-evaluation failure with the reason and a retry, and counts as a coverage gap; it never shows as "no licence findings" (NFR8).
 
 **Given** Software detail
 **When** its Packages cell and Packages tab render
@@ -2295,10 +2295,10 @@ So that license violations are judged the same way for every artifact.
 **When** they open the policy page
 **Then** they see the current policy and its history read-only; edit controls are absent (UX-DR31).
 
-### Story 7.4: Licence issues in Home, Issues and review
+### Story 7.4: Licence findings in Home, Findings and review
 
 As a SecOps engineer,
-I want licence violations listed with vulnerability issues and reviewed the same way,
+I want licence violations listed with vulnerability findings and reviewed the same way,
 So that I can act on them before audit day.
 
 **Acceptance Criteria:**
@@ -2312,16 +2312,16 @@ So that I can act on them before audit day.
 **When** it is on (default)
 **Then** license warnings are triageable exactly like violations
 **And** when an admin turns it off, warnings stay visible but have no review panel, and existing decisions on warnings stay in history
-**And** whether or not warnings are reviewable, only `license_violation` issues that are Not reviewed yet count toward Needs attention and the Issues badge; `license_warning` issues never do (D8, UX-DR38, ARCH38).
+**And** whether or not warnings are reviewable, only `license_violation` findings that are Not reviewed yet count toward Needs attention and the Findings badge; `license_warning` findings never do (D8, UX-DR38, ARCH38).
 
-**Given** Home, Issues and Software detail
-**When** they render licence issues
-**Then** each sits in the Licences group at the top (violations and warnings together; hidden at 0), with the SPDX ID as the name, a "Licence" kind tag and the scale-icon licence marker, never a severity or an Actively exploited marker; line 2 of a Not-reviewed-yet violation reads "Licence · Needs a decision · <where>", and line 2 of a warning reads "Licence · Warning · <where>" (D8; styling per U19, O19); the Issues type filter All · Vulnerabilities · Licences keeps "Licences 0" visible (UX-DR9, UX-DR11, UX-DR26).
+**Given** Home, Findings and Software detail
+**When** they render licence findings
+**Then** each sits in the Licences group at the top (violations and warnings together; hidden at 0), with the SPDX ID as the name, a "Licence" kind tag and the scale-icon licence marker, never a severity or an Actively exploited marker; line 2 of a Not-reviewed-yet violation reads "Licence · Needs a decision · <where>", and line 2 of a warning reads "Licence · Warning · <where>" (D8; styling per U19, O19); the Findings type filter All · Vulnerabilities · Licences keeps "Licences 0" visible (UX-DR9, UX-DR11, UX-DR26).
 
 **Given** a license finding
 **When** the analyst opens its Review tab
 **Then** the same review panel, statuses, "Why?" rule, scope choice (All N places or Only this software) and evidence recording apply as for vulnerabilities (FR14, FR27, Story 5.3, Story 5.4, Story 5.8); the licence wording of the two questions is set by UX before Build (EXPERIENCE Open item 16)
-**And** the technical-details block shows the policy rule that produced the issue instead of an order explanation.
+**And** the technical-details block shows the policy rule that produced the finding instead of an order explanation.
 
 **Given** the posture API
 **When** it responds
@@ -2380,7 +2380,7 @@ So that low-quality data is visible before someone acts on it.
 **Given** Software detail
 **When** it renders
 **Then** the Info list shows the data-quality value ("91 A−" in `dq`, accessible name in full), and the Data quality cell ("How much you can trust these numbers") shows the quality meter with the five parts, only the weakest emphasised and explained in one sentence with a link when there is something to do ("See them"), and the technical terms on one grey line and in `title` attributes (UX-DR10, UX-DR25)
-**And** Software and Issues list rows carry no grade.
+**And** Software and Findings list rows carry no grade.
 
 **Given** a low grade (bands from the approved Story 8.1 model)
 **When** Software detail renders
@@ -2422,7 +2422,7 @@ So that my own Grafana alerts me with the observability stack I already run.
 
 **Given** Armoury
 **When** any of these conditions happen
-**Then** Armoury sends no email, webhook, toast or new-finding badge (the Issues nav badge counts Needs attention — decisions due — not new findings); the signal leaves only through `/metrics` (FR20, UX-DR36).
+**Then** Armoury sends no email, webhook, toast or new-finding badge (the Findings nav badge counts Needs attention — decisions due — not new findings); the signal leaves only through `/metrics` (FR20, UX-DR36).
 
 ### Story 8.4: Prometheus panel in Settings → Signals
 
@@ -2788,7 +2788,7 @@ So that "air-gapped is first-class" is a checked fact, not a claim.
 
 **Given** a temporary namespace of the dev cluster with a default-deny egress NetworkPolicy that allows only an internal registry and an internal package feed (the cluster CNI enforces and logs egress policy)
 **When** the scripted run installs the control plane and agent from the mirror, signs in with the bootstrap admin, connects the registry and feed, and imports a bundle
-**Then** Home and Software populate with issues, enrichment and runtime coverage within the 30-minute gate, with each step timed (NFR1, NFR4, UJ-1)
+**Then** Home and Software populate with findings, enrichment and runtime coverage within the 30-minute gate, with each step timed (NFR1, NFR4, UJ-1)
 **And** the run records every attempted outbound connection and fails if any goes beyond the allowed internal endpoints.
 
 **Given** the same instance

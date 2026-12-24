@@ -90,8 +90,8 @@ async fn a_missing_snapshot_is_a_gap_and_an_old_one_a_plain_caveat() {
     assert_eq!(
         posture.provenance.caveats,
         [
-            "No KEV catalogue is present, so no issue is marked actively exploited.",
-            "No CVE List records are present, so no issue shows its CNA description or CVSS.",
+            "No KEV catalogue is present, so no finding is marked actively exploited.",
+            "No CVE List records are present, so no finding shows its CNA description or CVSS.",
             old
         ]
     );
@@ -160,7 +160,7 @@ async fn air_gapped_a_stale_bundle_speaks_for_its_feeds() {
         .iter()
         .filter_map(|feed| feed.caveat.clone())
         .collect();
-    let bundle = "The offline update (feed bundle) is 9 days old, so issues and their details may be out of date.";
+    let bundle = "The offline update (feed bundle) is 9 days old, so findings and their details may be out of date.";
     assert_eq!(caveats, [bundle], "one caveat, for the bundle");
     assert_eq!(old.provenance.caveats, [bundle]);
     assert!(old.gaps.is_empty());

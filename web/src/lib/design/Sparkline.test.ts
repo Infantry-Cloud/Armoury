@@ -6,10 +6,10 @@ import { text } from './rendered';
 
 test('the line spans the box, highest value at the top, with the start and end values', () => {
 	const html = render(Sparkline, {
-		props: { values: [1341, 1200, 1094], label: 'Open issues went from 1,341 to 1,094' }
+		props: { values: [1341, 1200, 1094], label: 'Open findings went from 1,341 to 1,094' }
 	}).body;
 	expect(html).toMatch(
-		/<svg[^>]*class="h-14 w-full"[^>]*role="img"[^>]*aria-label="Open issues went from 1,341 to 1,094"/
+		/<svg[^>]*class="h-14 w-full"[^>]*role="img"[^>]*aria-label="Open findings went from 1,341 to 1,094"/
 	);
 	expect(html).toContain('stroke-forest-ink');
 	const points = html.match(/points="([^"]*)"/)?.[1].split(' ');

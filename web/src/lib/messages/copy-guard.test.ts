@@ -47,7 +47,7 @@ test.each([
 	['copy-like literal', 'module.ts', "error(404, 'There is no such settings panel.');"],
 	['copy-like literal', 'module.ts', 'const words = `Nobody holds ${role}`;'],
 	['copy-like literal', 'module.ts', "const off = 'SSO is off';"],
-	['copy-like literal', 'module.ts', "const found = '3 issues found';"],
+	['copy-like literal', 'module.ts', "const found = '3 findings found';"],
 	['copy-like literal', 'module.ts', 'const words = `OIDC users whose ${c} claim has ${v}`;'],
 	['copy-like literal', 'module.ts', 'const limit = `${n} failed sign-ins in ${w}`;'],
 	['static aria-label', 'Component.svelte', '<nav aria-label={open ? "main menu" : x}></nav>'],

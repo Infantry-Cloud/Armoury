@@ -1,4 +1,4 @@
-<!-- Software detail (UX-DR25): the tab bar Overview · Issues N · Packages N · Audit trail, and the open tab; the list tabs are standard rows with the shared pager. -->
+<!-- Software detail (UX-DR25): the tab bar Overview · Findings N · Packages N · Audit trail, and the open tab; the list tabs are standard rows with the shared pager. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { createQuery, type CreateMutationResult } from '@tanstack/svelte-query';

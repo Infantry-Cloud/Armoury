@@ -1,4 +1,4 @@
-// Story 5.2 (UX-DR9, UX-DR11, UX-DR26, UX-DR38, UX-DR45): the Issues surface as rendered: the summary, the filters and their counts, the groups and rows, the pager, the gap rows, the empty states and the Review tab.
+// Story 5.2 (UX-DR9, UX-DR11, UX-DR26, UX-DR38, UX-DR45): the Findings surface as rendered: the summary, the filters and their counts, the groups and rows, the pager, the gap rows, the empty states and the Review tab.
 import { QueryClient } from '@tanstack/svelte-query';
 import { render } from 'svelte/server';
 import { describe, expect, test } from 'vitest';
@@ -71,7 +71,7 @@ const ROWS = [
 const LIST: FindingList = { items: ROWS, page: { ...page(210, FLEET), next_cursor: 'c2' } };
 const NONE: FindingList = { items: [], page: { ...NO_ISSUES.page, counts: FLEET } };
 
-/** Issues at `?query`, with `list` as the answer of its filters; `more` adds to the cache. */
+/** Findings at `?query`, with `list` as the answer of its filters; `more` adds to the cache. */
 function view(
 	query = '',
 	list: FindingList | undefined = LIST,
@@ -102,10 +102,12 @@ describe('the list', () => {
 	test('the summary, the scope and the order in words, then the pager and the gap rows', () => {
 		const body = view();
 		expect(summary(body)).toEqual(['3 need attention today. 210 not reviewed yet.']);
-		expect(text(part(body, 'data-scope', '</p>'))).toBe('210 issues · Not reviewed yet');
+		expect(text(part(body, 'data-scope', '</p>'))).toBe('210 findings · Not reviewed yet');
 		expect(text(body)).toContain('Actively exploited sorts first in each group');
 		expect(text(part(body, 'data-pager', '</p>'))).toBe('1–25 of 210 · page 1 of 9');
-		expect(text(section(body, 'data-gap-row'))).toContain('Their issues are unknown, not absent.');
+		expect(text(section(body, 'data-gap-row'))).toContain(
+			'Their findings are unknown, not absent.'
+		);
 		expect(body.indexOf('data-pager')).toBeLessThan(body.indexOf('data-gap-row'));
 		expect(body).toMatch(/<section[^>]*class="[^"]*\bw-list-width-issues\b/);
 		// Save and next (Story 5.4).
@@ -138,19 +140,19 @@ describe('the list', () => {
 		const body = view('review=all&q=pkg');
 		const more = [...body.matchAll(/<a href="([^"]*)"[^>]*data-more[^>]*>([\s\S]*?)<\/a>/g)];
 		expect(more.map(([, href, inner]) => [href, text(inner)])).toEqual([
-			['/issues?review=all&amp;q=pkg&amp;group=high', '16 more High'],
-			['/issues?review=all&amp;q=pkg&amp;group=low', 'Show all 169 Low']
+			['/findings?review=all&amp;q=pkg&amp;group=high', '16 more High'],
+			['/findings?review=all&amp;q=pkg&amp;group=low', 'Show all 169 Low']
 		]);
 		const alone = view('group=high', { ...LIST, items: ROWS.slice(1) });
 		expect(alone.match(/data-issue-group/g)).toHaveLength(1);
 		expect(alone).not.toContain('data-more');
 		expect(controls(alone)).toContain('a:Show all groups');
-		expect(text(part(alone, 'data-scope', '</p>'))).toBe('210 issues · Not reviewed yet · High');
+		expect(text(part(alone, 'data-scope', '</p>'))).toBe('210 findings · Not reviewed yet · High');
 	});
 
 	test('each row keeps the filters in its link', () => {
 		expect(rows(view('review=all&type=vulnerabilities'))[0]).toMatch(
-			/href="\/issues\?review=all&amp;type=vulnerabilities&amp;issue=a"/
+			/href="\/findings\?review=all&amp;type=vulnerabilities&amp;issue=a"/
 		);
 	});
 });
@@ -195,7 +197,7 @@ describe('the filters', () => {
 
 	test('an unknown value in the URL is the default filter', () => {
 		expect(text(part(view('review=foo&group=bar'), 'data-scope', '</p>'))).toBe(
-			'210 issues · Not reviewed yet'
+			'210 findings · Not reviewed yet'
 		);
 	});
 });
@@ -204,18 +206,22 @@ describe('an empty list', () => {
 	const COVERED =
 		'That covers the 6 pieces of software we’ve checked; 2 are still waiting their turn.';
 	test.each([
-		['', `No issues are waiting for review. ${COVERED} Show all statuses`, '/issues?review=all'],
+		[
+			'',
+			`No findings are waiting for review. ${COVERED} Show all statuses`,
+			'/findings?review=all'
+		],
 		[
 			'review=needs-attention',
-			`No issues need attention. ${COVERED} Show all statuses`,
-			'/issues?review=all'
+			`No findings need attention. ${COVERED} Show all statuses`,
+			'/findings?review=all'
 		],
 		[
 			'review=mitigated&q=left-pad',
-			`No issues match “left-pad” with these filters. ${COVERED} Clear search`,
-			'/issues?review=mitigated'
+			`No findings match “left-pad” with these filters. ${COVERED} Clear search`,
+			'/findings?review=mitigated'
 		],
-		['type=licences', 'Armoury does not check licences yet. Show all types', '/issues']
+		['type=licences', 'Armoury does not check licences yet. Show all types', '/findings']
 	])('?%s says what was checked and gives a way out', (query, words, href) => {
 		const empty = part(view(query, NONE), 'data-empty', '</div>');
 		expect(text(empty)).toBe(words);
@@ -319,7 +325,7 @@ describe('the detail', () => {
 		expect(controls(tab)).toEqual(['button:Review', 'a:See the map']);
 	});
 
-	test('an issue that is not on the page shows by its ID: no row is current and there is no position', () => {
+	test('a finding that is not on the page shows by its ID: no row is current and there is no position', () => {
 		const other = issue('zz', { kev: true });
 		const body = view('issue=zz', LIST, checked, (client) =>
 			client.setQueryData(['findings', 'detail', 'zz'], { issue: other, order: undefined })
@@ -341,14 +347,14 @@ describe('the detail', () => {
 			.setState({ status: 'error', error, fetchStatus: 'idle' });
 	};
 
-	test('an issue that could not be read says so, and no other issue takes its place', () => {
+	test('a finding that could not be read says so, and no other finding takes its place', () => {
 		const body = view('issue=zz', LIST, checked, failed(500, 'The server failed.'));
 		expect(text(section(body, 'role="alert"'))).toContain('The server failed.');
 		expect(body).not.toMatch(/aria-current|data-issue-overview/);
 	});
 
-	test('an issue that is gone (404) gives the first row, and nothing beside an empty list', () => {
-		const missing = failed(404, 'No issue in scope has this ID.');
+	test('a finding that is gone (404) gives the first row, and nothing beside an empty list', () => {
+		const missing = failed(404, 'No finding in scope has this ID.');
 		const empty = view('issue=zz', NONE, checked, missing);
 		expect(empty).toContain('data-empty');
 		expect(empty).not.toContain('role="alert"');

@@ -14,7 +14,7 @@ mechanical check yet.
 | #   | Ban                                                                                   | Check                                                                                                                                                  |
 | --- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1   | In-product notifications or toasts; failures use `InlineError` in the panel (UX-DR41) | guard `toast or in-product notification`                                                                                                               |
-| 2   | Badge counts for _new_ findings (the Issues Needs-attention badge is allowed)         | review                                                                                                                                                 |
+| 2   | Badge counts for _new_ findings (the Findings Needs-attention badge is allowed)         | review                                                                                                                                                 |
 | 3   | An OIDC wizard (OIDC is set through Helm values only)                                 | review                                                                                                                                                 |
 | 4   | Edit or delete of evidence or stored exports                                          | review                                                                                                                                                 |
 | 5   | Infinite scroll                                                                       | review                                                                                                                                                 |
@@ -44,7 +44,7 @@ Lime does only the jobs in `src/lib/theme/lime.ts` (DESIGN.md Accent and selecti
 fails the guard:
 
 - the one primary action per view: `bg-primary`, `hover:bg-lime-hover`, anywhere;
-- the active nav item, the Issues badge and the logo: `bg-lime`, `text-lime`, `fill-lime`, in
+- the active nav item, the Findings badge and the logo: `bg-lime`, `text-lime`, `fill-lime`, in
   `lib/design/Sidebar.svelte` only (the logo awaits Daniel's confirmation);
 - the focus ring on ink or forest: `focus-visible:` or `[&_*:focus-visible]:` `outline-lime` or
   `ring-lime`, in a class string that also holds `bg-ink` or `bg-forest`;

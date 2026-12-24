@@ -1,4 +1,4 @@
-<!-- An empty Issues list (UX-DR45): the sentence for its filters, what was checked, and the one grey way out. -->
+<!-- An empty Findings list (UX-DR45): the sentence for its filters, what was checked, and the one grey way out. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { emptyWords, issuesQuery, onlyLicences, type Filters } from '$lib/issues/filters';
@@ -27,9 +27,9 @@
 		<p>{issues.scope(checked, waiting)}</p>
 	{/if}
 	{#if action}
-		<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/issues') with the filter query -->
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/findings') with the filter query -->
 		<a
-			href="{resolve('/issues')}{issuesQuery(action.to)}"
+			href="{resolve('/findings')}{issuesQuery(action.to)}"
 			class="inline-flex min-h-button-height-sm w-fit items-center rounded-sm border-b border-chip-hover bg-chip px-4 text-14 font-medium text-text hover:bg-chip-hover"
 		>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->

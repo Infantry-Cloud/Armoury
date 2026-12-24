@@ -102,12 +102,12 @@ fn group_words(group: SeverityGroup) -> &'static str {
 fn rule(group: SeverityGroup) -> &'static str {
     match group {
         SeverityGroup::Licence => {
-            "Licence violations come first, then warnings. Among equals, the issue in the most places \
+            "Licence violations come first, then warnings. Among equals, the finding in the most places \
              comes first, then the first ID."
         }
         _ => {
-            "Actively exploited issues come first, then the highest EPSS value; issues without an EPSS \
-             value come last. Among equals, the issue in the most places comes first, then the first ID."
+            "Actively exploited findings come first, then the highest EPSS value; findings without an EPSS \
+             value come last. Among equals, the finding in the most places comes first, then the first ID."
         }
     }
 }
@@ -135,7 +135,7 @@ fn epss_words(epss: &Input) -> String {
     match (&epss.value, &epss.record, &epss.version) {
         (Some(value), Some(record), _) => format!("EPSS {value} for {record}"),
         (Some(value), None, _) => format!("EPSS {value}"),
-        (None, _, Some(_)) => "No EPSS value for this issue".to_owned(),
+        (None, _, Some(_)) => "No EPSS value for this finding".to_owned(),
         (None, _, None) => "No EPSS data is loaded".to_owned(),
     }
 }
@@ -188,8 +188,8 @@ mod tests {
                 "High, from GHSA-hrxh-6v49-42gf",
                 "Actively exploited: in the KEV catalogue since 2026-12-01",
                 "EPSS 0.5 for CVE-2026-0042",
-                "3 of 26 in High. Actively exploited issues come first, then the highest EPSS \
-                 value; issues without an EPSS value come last. Among equals, the issue in the most \
+                "3 of 26 in High. Actively exploited findings come first, then the highest EPSS \
+                 value; findings without an EPSS value come last. Among equals, the finding in the most \
                  places comes first, then the first ID.",
             ]
         );
@@ -210,7 +210,7 @@ mod tests {
             [
                 "No severity in the vulnerability data",
                 "Not in the KEV catalogue",
-                "No EPSS value for this issue",
+                "No EPSS value for this finding",
             ]
         );
         unrated.severity_from = FindingSource::Osv;
@@ -243,7 +243,7 @@ mod tests {
         assert_eq!(
             order.words,
             "3 of 26 in Licences. Licence violations come first, then warnings. Among equals, the \
-             issue in the most places comes first, then the first ID."
+             finding in the most places comes first, then the first ID."
         );
     }
 }

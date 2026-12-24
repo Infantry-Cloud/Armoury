@@ -44,7 +44,7 @@ test('the map lists the seven g letters, the list keys and the actions, in three
 	expect(rows).toEqual([
 		'go g h Home',
 		'go g s Software',
-		'go g i Issues',
+		'go g f Findings',
 		'go g e Exposure',
 		'go g r Reports',
 		'go g t Settings',
@@ -112,8 +112,8 @@ describe('the key handler', () => {
 		handler.keydown(press('g'));
 		handler.keydown(press('g', { repeat: true }));
 		expect(windows).toEqual([true]);
-		handler.keydown(press('i'));
-		expect(ran).toEqual(['review.save-next', 'go.issues']);
+		handler.keydown(press('f'));
+		expect(ran).toEqual(['review.save-next', 'go.findings']);
 	});
 
 	test('Ctrl+Shift+K and ⌘⇧↵ are left to the browser', () => {
@@ -153,8 +153,8 @@ describe('the key handler', () => {
 		handler.keydown(press('g'));
 		expect(windows).toEqual([true]);
 		vi.advanceTimersByTime(1400);
-		handler.keydown(press('i'));
-		expect(ran).toEqual(['go.issues']);
+		handler.keydown(press('f'));
+		expect(ran).toEqual(['go.findings']);
 		expect(windows).toEqual([true, false]);
 	});
 
@@ -162,7 +162,7 @@ describe('the key handler', () => {
 		handler.keydown(press('g'));
 		vi.advanceTimersByTime(1500);
 		expect(windows).toEqual([true, false]);
-		handler.keydown(press('i'));
+		handler.keydown(press('f'));
 		expect(ran).toEqual([]);
 	});
 
@@ -171,7 +171,7 @@ describe('the key handler', () => {
 		handler.keydown(press('Shift'));
 		expect(windows).toEqual([true]);
 		handler.keydown(press('j'));
-		handler.keydown(press('i'));
+		handler.keydown(press('f'));
 		expect(ran).toEqual([]);
 		expect(windows).toEqual([true, false]);
 	});

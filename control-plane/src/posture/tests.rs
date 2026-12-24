@@ -254,7 +254,7 @@ fn a_failed_update_gives_one_plain_caveat_in_freshness_and_caveats() {
     assert!(caveats::mark_stale(&mut freshness, now, false).is_empty());
     let coverage = models::Coverage::new(0, 0, 0, 0, 0, 0, 0);
     let caveats = caveats::caveats(&coverage, &[], &freshness, &[], "");
-    let sentence = "The last update of the vulnerability data (Grype DB) failed, so new issues may be missing.";
+    let sentence = "The last update of the vulnerability data (Grype DB) failed, so new findings may be missing.";
     assert_eq!(caveats, [sentence]);
     assert_eq!(freshness[0].caveat.as_deref(), Some(sentence));
     assert_eq!(

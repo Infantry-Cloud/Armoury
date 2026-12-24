@@ -1,4 +1,4 @@
-// Stories 2.11 (AC 1, AC 2), 3.5 (AC 3), 3.6 (AC 2), 4.2 (AC 5) and 4.9 (AC 5, AC 7): the Software detail, where it runs, by type and source, Last checked, the mono fingerprint, no freshness strip, and the Issues, Packages and Audit trail tabs with rows.
+// Stories 2.11 (AC 1, AC 2), 3.5 (AC 3), 3.6 (AC 2), 4.2 (AC 5) and 4.9 (AC 5, AC 7): the Software detail, where it runs, by type and source, Last checked, the mono fingerprint, no freshness strip, and the Findings, Packages and Audit trail tabs with rows.
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import type { User } from '$lib/auth/session';
 import { text } from '$lib/design/rendered';
@@ -189,9 +189,9 @@ describe('Overview', () => {
 });
 
 describe('the tabs with rows', () => {
-	test('Issues: package and version, severity or Licences, the ID in mono and the review status', () => {
+	test('Findings: package and version, severity or Licences, the ID in mono and the review status', () => {
 		const tab = openTab('issues', THREE_ISSUES, { ...DETAIL, issues: 3 });
-		expect(tab.current).toEqual(['Issues 3']);
+		expect(tab.current).toEqual(['Findings 3']);
 		expect(text(tab.html)).toBe(
 			'log4j-core 2.14.1 Critical · CVE-2021-44228 Not reviewed yet ' +
 				'openssl 3.0.13 High · CVE-2024-0727 Risk accepted ' +
@@ -203,7 +203,7 @@ describe('the tabs with rows', () => {
 		expect(tab.pager).toBe('1–3 of 3 · page 1 of 1');
 	});
 
-	test('Issues: a KEV-listed issue says Actively exploited in clay with the pulse icon, never shrunk (Story 4.3)', () => {
+	test('Findings: a KEV-listed finding says Actively exploited in clay with the pulse icon, never shrunk (Story 4.3)', () => {
 		const exploited: FindingList = {
 			...THREE_ISSUES,
 			items: [{ ...THREE_ISSUES.items[0], kev: true }, ...THREE_ISSUES.items.slice(1)]
@@ -254,14 +254,14 @@ describe('the tabs with rows', () => {
 		expect(tab.current).toEqual(['Audit trail']);
 		expect(text(tab.html)).toBe(
 			'Entries are never edited or removed ' +
-				'Checked for issues armoury · 5 min ago ' +
+				'Checked for findings armoury · 5 min ago ' +
 				'Check again requested ada · 10 min ago ' +
 				'Packages read armoury · 3 h ago'
 		);
 		expect(tab.pager).toBe('1–3 of 3 · page 1 of 1');
 	});
 
-	test('Audit trail: a re-evaluation that changed issues reads in plain words (Story 4.2)', () => {
+	test('Audit trail: a re-evaluation that changed findings reads in plain words (Story 4.2)', () => {
 		const reevaluated: AuditEntryList = {
 			items: [
 				{
@@ -276,11 +276,11 @@ describe('the tabs with rows', () => {
 		};
 		const tab = openTab('audit-trail', reevaluated);
 		expect(text(tab.html)).toBe(
-			'Entries are never edited or removed Issues changed with new vulnerability data armoury · 5 min ago'
+			'Entries are never edited or removed Findings changed with new vulnerability data armoury · 5 min ago'
 		);
 	});
 
-	test('Audit trail: an OSV evaluation that changed issues reads in plain words (Story 4.13)', () => {
+	test('Audit trail: an OSV evaluation that changed findings reads in plain words (Story 4.13)', () => {
 		const evaluated: AuditEntryList = {
 			items: [
 				{
@@ -294,7 +294,7 @@ describe('the tabs with rows', () => {
 			page: { total: 1 }
 		};
 		expect(text(openTab('audit-trail', evaluated).html)).toBe(
-			'Entries are never edited or removed Issues changed with open source advisories armoury · 5 min ago'
+			'Entries are never edited or removed Findings changed with open source advisories armoury · 5 min ago'
 		);
 	});
 
@@ -453,7 +453,7 @@ describe('where it runs (Story 3.5)', () => {
 	});
 });
 
-test('the Issues cell has one Review, for its first issue that is not reviewed yet, else its first; none for an auditor (Story 5.4)', () => {
+test('the Findings cell has one Review, for its first finding that is not reviewed yet, else its first; none for an auditor (Story 5.4)', () => {
 	const review = (list: FindingList, user: User = { username: 'ana', role: 'analyst' }) => {
 		const body = softwareView(user, { tab: 'overview', parts: { 'first-issues': list } });
 		return [...body.matchAll(/<a [^>]*href="([^"]*)"[^>]*data-review[=" >]/g)].map(
@@ -466,8 +466,10 @@ test('the Issues cell has one Review, for its first issue that is not reviewed y
 		triage_status: at === 1 ? ('untriaged' as const) : ('mitigated' as const)
 	}));
 	// Save and next then walks what is not reviewed yet, not every issue of the fleet.
-	expect(review({ ...THREE_ISSUES, items })).toEqual(['/issues?issue=r1']);
+	expect(review({ ...THREE_ISSUES, items })).toEqual(['/findings?issue=r1']);
 	const reviewed = items.map((issue) => ({ ...issue, triage_status: 'accepted' as const }));
-	expect(review({ ...THREE_ISSUES, items: reviewed })).toEqual(['/issues?review=all&amp;issue=r0']);
+	expect(review({ ...THREE_ISSUES, items: reviewed })).toEqual([
+		'/findings?review=all&amp;issue=r0'
+	]);
 	expect(review({ ...THREE_ISSUES, items }, auditor)).toEqual([]);
 });

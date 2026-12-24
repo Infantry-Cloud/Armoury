@@ -26,7 +26,7 @@
 		signOutError?: string;
 		/** The `g` window is open: each item shows its letter. */
 		keyHints?: boolean;
-		/** The Issues badge; none at 0 or while unknown. */
+		/** The Findings badge; none at 0 or while unknown. */
 		needsAttention?: number;
 		onSignOut: () => void;
 		onSearch?: () => void;
