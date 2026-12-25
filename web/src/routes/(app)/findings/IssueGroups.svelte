@@ -40,7 +40,7 @@
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/findings') with the filter query -->
 			<a
 				href={open(group)}
-				class="flex items-center justify-between border-t border-rule px-list-gutter py-row-y-summary text-14 font-medium text-text-2 hover:bg-row-hover"
+				class="flex items-center justify-between border-t border-rule px-list-gutter py-row-y-summary text-14 font-medium text-text-2 -outline-offset-2 hover:bg-row-hover"
 				data-more={group}
 			>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->

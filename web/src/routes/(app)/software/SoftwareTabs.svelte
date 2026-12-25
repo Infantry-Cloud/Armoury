@@ -112,9 +112,9 @@
 				data-sveltekit-noscroll
 				aria-current={current ? 'page' : undefined}
 				class={[
-					'flex items-center gap-1.5 px-6.5 text-15 font-semibold',
+					'flex items-center gap-1.5 px-6.5 text-15 font-semibold -outline-offset-2',
 					current
-						? 'bg-forest text-on-forest focus-visible:outline-lime'
+						? 'bg-forest text-on-forest focus-visible:outline-lime dark:inset-ring dark:inset-ring-forest-2'
 						: 'text-text-2 hover:bg-row-hover'
 				]}
 			>

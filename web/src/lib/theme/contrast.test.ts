@@ -53,12 +53,15 @@ const TEXT_PAIRS: [string, string[]][] = [
 	['dq-muted', ['canvas', 'paper', 'chip', 'dq-wash']]
 ];
 
-// Non-text (WCAG 1.4.11): field edges, the focus ring, the lime ring on the forest selection and the scroll thumb.
+// Non-text (WCAG 1.4.11): field edges, the focus ring, the scroll thumb, the lime ring on forest and ink,
+// the ink ring on the lime nav item and the forest-2 edge of the active segment and tab (Story 5.10).
 const NON_TEXT_PAIRS: [string, string[]][] = [
 	['field-border', ['canvas', 'paper', 'chip']],
 	['scroll-thumb', ['paper']],
-	['focus', ['canvas', 'paper']],
-	['lime', ['forest']]
+	['focus', ['canvas', 'paper', 'row-hover']],
+	['lime', ['forest', 'ink', 'ink-2']],
+	['ink', ['lime']],
+	['forest-2', ['canvas']]
 ];
 
 describe.each(['light', 'dark'] as const)('the %s theme', (theme) => {

@@ -2,9 +2,10 @@
 title: 'Story 5.10: Visible focus, active segments and links in text'
 type: 'feature'
 created: '2026-12-25'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 risk: 'normal'
+baseline_commit: 'ed4c8e49339e52fb465cf0c114181ba898294292'
 review_loop_iteration: 0
 context:
   - '{project-root}/project-context.md'
@@ -71,12 +72,12 @@ Reuse, do not change:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 The 10 components -- ring inside; `focus-visible:outline-ink!` on the active nav item -- AC 1.
-- [ ] T2 `IssueOverview`, `Segmented`, `SoftwareTabs` -- the edge in Dark -- AC 2.
-- [ ] T3 `OpenIssues`, `IssueOverview` -- `underline` in place of `hover:underline` on the two links -- AC 3.
-- [ ] T4 `lib/theme/contrast.test.ts` -- non-text pairs `ink` on `lime`, `lime` on `ink` and `ink-2`, `focus` on `row-hover`, and `forest-2` on `canvas` -- AC 4.
-- [ ] T5 `web/e2e/focus.spec.ts` (new; every answer is a stub) -- for Light and Dark, each kind of item of AC 1, selected and not selected: computed ring width, colour and offset, and that no scrolling or clipping ancestor cuts the ring; the edge of each active tab and segment; the two underlines and the three links that do not change; other controls at 2px outside -- AC 1 to 4.
-- [ ] T6 `web/README.md` -- one short section: which items have the ring inside, and the link rule, so that Stories 5.5 to 5.8 follow it.
+- [x] T1 The 10 components -- ring inside; `focus-visible:outline-ink!` on the active nav item -- AC 1.
+- [x] T2 `IssueOverview`, `Segmented`, `SoftwareTabs` -- the edge in Dark -- AC 2.
+- [x] T3 `OpenIssues`, `IssueOverview` -- `underline` in place of `hover:underline` on the two links -- AC 3.
+- [x] T4 `lib/theme/contrast.test.ts` -- non-text pairs `ink` on `lime`, `lime` on `ink` and `ink-2`, `focus` on `row-hover`, and `forest-2` on `canvas` -- AC 4.
+- [x] T5 `web/e2e/focus.spec.ts` (new; every answer is a stub) -- for Light and Dark, each kind of item of AC 1, selected and not selected: computed ring width, colour and offset, and that no scrolling or clipping ancestor cuts the ring; the edge of each active tab and segment; the two underlines and the three links that do not change; other controls at 2px outside -- AC 1 to 4.
+- [x] T6 `web/README.md` -- one short section: which items have the ring inside, and the link rule, so that Stories 5.5 to 5.8 follow it.
 
 **Deferred work:** Portfolio has no open item that this story owns. Items in files that it touches keep their owners: DW-102 (slow first page load in e2e) and DW-59 (test helpers copied, not shared). None is changed here.
 
@@ -84,10 +85,10 @@ Reuse, do not change:
 
 | AC | Planned test (`path::name`) | Level | Result |
 |---|---|---|---|
-| 1 | `web/e2e/focus.spec.ts` (each kind of item, both themes; other controls); `contrast.test.ts` "… reaches 3:1 …"; manual look on the dev deployment | e2e (stub); web unit; manual | |
-| 2 | `web/e2e/focus.spec.ts` (edge in Dark, none in Light); `contrast.test.ts` `forest-2` on `canvas` | e2e (stub); web unit | |
-| 3 | `web/e2e/focus.spec.ts` (underlines) | e2e (stub) | |
-| 4 | The two files above; the diff of the components for "otherwise the same" | e2e (stub); web unit; diff | |
+| 1 | `web/e2e/focus.spec.ts`, Light and Dark: "Home: the rows, the Overview tab, the sidebar and the links", "the icon rail: the active item and another", "Findings: the rows, the Type filter, …", "Software: the rows, the detail tabs and the finding rows", "Settings: the panel list and the theme segments" (the other controls: Home and Findings); `contrast.test.ts` "%s reaches 3:1 against its surfaces"; a Tab walk on the dev deployment | e2e (stub); web unit; manual | passed; the ring of the active nav item is hard to see (Portfolio item 134) |
+| 2 | `web/e2e/focus.spec.ts`: the edge in Dark and none in Light, in "Home …", "Findings …", "Software …" and "Settings …"; `contrast.test.ts` `forest-2` on `canvas` | e2e (stub); web unit | passed |
+| 3 | `web/e2e/focus.spec.ts` "Home …" (See all, See them in Software, Sources) and "Findings …" (See the map, Show all groups) | e2e (stub) | passed |
+| 4 | The two files above; the diff of the 10 components has only classes of the outline, the inner edge and the underline | e2e (stub); web unit; diff | passed |
 
 ## Implementation Notes
 
@@ -97,8 +98,29 @@ Reuse, do not change:
 - 2026-12-25 -- Unattended: the full spec and the plan approval are used, although the change is small, because `portfolio-tracker.md` asks for an approved plan for each story.
 - 2026-12-25 -- Unattended: `epic-5-context.md` is used as it is. `EXPERIENCE.md` is newer only by the sentence about the "OCI artifacts" phrase of Story 5.9.
 - 2026-12-25 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"), Portfolio request 10, answered by the loop. The spec is about 2,700 tokens, inside the target.
+- 2026-12-25 -- The new spec gives its sign-in hook 120 s: the first run was red at the 30 s default, because `kubectl` is slow here (DW-102).
+- 2026-12-25 -- Build review pass 1 (Review Triage Log): 15 findings. Patched: `okteto.yaml` (the new spec in `ci:e2e`), the README wording and three checks of the browser spec. No component changed. The implementation subagent could not be continued, so the Build session applied the patches.
+- 2026-12-25 -- Unattended: the ring of the active nav item stays as agreed (ink, offset -2px), although it joins the ink sidebar. A change needs Daniel: Portfolio item 134.
+- 2026-12-25 -- Dev deployment (`localhost:8080`, real data; the served `index.html` equals `web/build`): 45 real Tab presses on Home, the rail at 1100px, Findings, Software and Settings, in Light and Dark. Each row, segment, tab and nav item had -2px, each other control 2px. The screenshots show the edge in Dark and the underlined "See the map".
+- 2026-12-25 -- `mise run e2e` on the final patch: 92 of 92 in 11.6 min. `MISE_SHELLCHECK_VERSION=0.12.0 mise run check`: all steps passed (DW-136). `check:test-tasks`: 138 of 138.
+- 2026-12-25 -- Build ends: spec `done`, Portfolio `review`. The session stops its `mise run dev`, so the close stage must start it. No push. The non-destructive run of `ci:e2e` now makes about 18 of the 20 sign-ins that one address has in 15 minutes: the next new spec must reuse a session.
 
 ## Review Triage Log
+
+Pass 1, 2026-12-25: four layers on `anthropic/claude-fable-5-2`, over the `web/` files from `ed4c8e49339e`.
+
+| Finding | Claim | Verdict | Evidence and route |
+|---|---|---|---|
+| Blind 1, Edge 1, Gap 1, Auditor 1 | `focus.spec.ts` is not in the list of `ci:e2e`, so CI never runs it | high | real: `mise-tasks/ci/e2e.test.mjs` failed. Patched: `okteto.yaml` names the spec, and that test passes |
+| Blind 2, Edge 5, Gap 2 | The link rule in `web/README.md` contradicts "Sources", which is on the line of the freshness ages | low | real in the wording; AC 3 says that "Sources" stands alone. Patched: the rule names an action at the end of a strip |
+| Blind 3 | In Light, one side of the ring joins the forest fill of a selected neighbour | low | real: `--focus` and `--forest` are the same colour. AC 1 asks for 3:1 against the item's own fill, which holds, and three sides show. A fix needs a token or a design decision. Deferred with Edge 2 |
+| Blind 4 | No guard holds the ring rule for new items | low | rejected: the offset and the lime class are often in two strings of one class list, so a text guard needs a parser. The README tells the next story to add its item to `focus.spec.ts` |
+| Blind 5 | `ring()` fails after a click or under a resting pointer | low | real for a later test. Patched: a `NOTE:` at the helper |
+| Blind 6 | `outside()` ignores what cuts the ring off | low | real. Patched: it expects no cut; all four controls pass |
+| Edge 2 | The ink ring of the active nav item joins the ink sidebar | medium | real, seen on the dev deployment: only the lime block becomes smaller. The AC and `DESIGN.md` give the colour and the offset, so the code is right. Deferred: Portfolio item for Daniel |
+| Edge 3 | The open row in Dark has no `forest-2` edge | low | rejected: the intent excludes it (proposal section 5, "Seen, not proposed", approved by Daniel) |
+| Edge 4 | The checks for "no edge" pass for an edge in another colour form | low | real. Patched: without an edge, the whole shadow must be `none` |
+| Auditor 2 | The results of `AC-to-test` are empty | false | the review ran before the results were filled in; they are above |
 
 ## Verification
 

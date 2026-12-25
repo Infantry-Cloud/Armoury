@@ -46,7 +46,7 @@
 							href="/settings/{panel.slug}"
 							aria-current={current ? 'page' : undefined}
 							class={[
-								'block px-list-gutter py-row-y-summary text-15 font-semibold',
+								'block px-list-gutter py-row-y-summary text-15 font-semibold -outline-offset-2',
 								current
 									? 'bg-forest text-on-forest focus-visible:outline-lime'
 									: 'text-text hover:bg-row-hover'

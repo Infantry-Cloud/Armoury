@@ -47,7 +47,7 @@
 	data-sveltekit-keepfocus={surface === 'software' ? undefined : true}
 	aria-current={current ? 'true' : undefined}
 	class={[
-		'flex items-center gap-4 border-t',
+		'flex items-center gap-4 border-t -outline-offset-2',
 		PADDING[surface],
 		current
 			? 'border-forest bg-forest text-on-forest focus-visible:outline-lime'

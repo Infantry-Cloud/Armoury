@@ -16,9 +16,9 @@
 			type="button"
 			aria-pressed={option.pressed}
 			class={[
-				'min-h-button-height-sm rounded-sm px-4 text-14 font-medium',
+				'min-h-button-height-sm rounded-sm px-4 text-14 font-medium -outline-offset-2',
 				option.pressed
-					? 'bg-forest text-on-forest focus-visible:outline-lime'
+					? 'bg-forest text-on-forest focus-visible:outline-lime dark:inset-ring dark:inset-ring-forest-2'
 					: 'text-text-2 hover:bg-row-hover'
 			]}
 			onclick={option.choose}

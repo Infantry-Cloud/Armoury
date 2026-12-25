@@ -36,8 +36,11 @@
 	const rail = new MediaQuery('(width < 80rem)', false);
 	const badgeCount = (item: NavItem) =>
 		item.badge && needsAttention !== undefined && needsAttention > 0 ? needsAttention : undefined;
+	// NOTE: `!` because the sidebar's own lime ring rule wins over a plain class, and lime on lime does not show.
 	const linkClass = (active: boolean) =>
-		active ? 'bg-lime font-semibold text-ink' : 'text-side-text hover:bg-ink-2 hover:text-on-ink';
+		active
+			? 'bg-lime font-semibold text-ink focus-visible:outline-ink!'
+			: 'text-side-text hover:bg-ink-2 hover:text-on-ink';
 </script>
 
 <!-- ponytail: lib/design never imports $app/*, so app-root paths are used as is; resolve them here if a base path is ever set. -->
@@ -67,7 +70,10 @@
 		{href}
 		aria-current={active ? 'page' : undefined}
 		aria-label={count ? issues.badge(label, count) : undefined}
-		class={['flex h-nav-item-height items-center gap-3.5 pr-6 pl-7 text-15', linkClass(active)]}
+		class={[
+			'flex h-nav-item-height items-center gap-3.5 pr-6 pl-7 text-15 -outline-offset-2',
+			linkClass(active)
+		]}
 	>
 		<Icon class="size-5 shrink-0" />
 		<span class="flex-1">{label}</span>
@@ -90,7 +96,10 @@
 					aria-describedby={undefined}
 					{href}
 					aria-current={active ? 'page' : undefined}
-					class={['relative flex h-nav-item-height items-center justify-center', linkClass(active)]}
+					class={[
+						'relative flex h-nav-item-height items-center justify-center -outline-offset-2',
+						linkClass(active)
+					]}
 				>
 					<Icon class="size-5 shrink-0" />
 					<span class="sr-only">{count ? issues.badge(label, count) : label}</span>

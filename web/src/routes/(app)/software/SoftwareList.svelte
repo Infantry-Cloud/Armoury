@@ -67,7 +67,7 @@
 				data-sveltekit-noscroll
 				aria-current={current ? 'true' : undefined}
 				class={[
-					'flex items-center gap-4 border-t px-list-gutter py-row-y',
+					'flex items-center gap-4 border-t px-list-gutter py-row-y -outline-offset-2',
 					current
 						? 'border-forest bg-forest text-on-forest focus-visible:outline-lime'
 						: 'border-rule hover:bg-row-hover'

@@ -34,7 +34,7 @@
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/findings') with the filter query -->
 				<a
 					href={href(row.group)}
-					class="flex items-center gap-4 border-t border-rule px-list-gutter py-row-y-summary text-14 font-medium hover:bg-row-hover"
+					class="flex items-center gap-4 border-t border-rule px-list-gutter py-row-y-summary text-14 font-medium -outline-offset-2 hover:bg-row-hover"
 				>
 					<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					<span class="flex flex-1 flex-wrap items-center gap-x-2.5">
@@ -66,7 +66,7 @@
 		</span>
 		<span aria-hidden="true" class="text-text-3">·</span>
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/findings') with the filter query -->
-		<a href={href()} class="font-medium text-forest-ink underline-offset-2 hover:underline">
+		<a href={href()} class="font-medium text-forest-ink underline underline-offset-2">
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{issues.seeAll}
 		</a>

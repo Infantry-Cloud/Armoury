@@ -58,6 +58,19 @@ While an error band shows, its Try again is the view's one lime action and the l
 action turns grey. A test fails when an `(app)` page is missing from `CASES` in `surfaces.test.ts`;
 add each new surface state (an error band, loaded data) there too, so its count runs.
 
+## Focus ring and links in text
+
+- `theme.css` draws the ring 2px outside. A full-width row, tab, segment or nav item draws it inside
+  with `-outline-offset-2`, because its neighbours or the scrolling column would hide it. When the
+  item has the forest fill, add `focus-visible:outline-lime`; on the lime nav item the ring is ink.
+- An active segment or tab also has `dark:inset-ring dark:inset-ring-forest-2`: forest alone is too
+  close to canvas in Dark.
+- A link that shares a sentence or a line with text is always underlined
+  (`underline underline-offset-2`). A link that stands alone is underlined on hover: on its own line,
+  or an action at the end of a strip ("Sources" in the freshness strip).
+
+`e2e/focus.spec.ts` checks these in both themes; add each new kind of item there.
+
 ## One modal
 
 `src/lib/design/Overlay.svelte` is the one shared overlay: the centred dialog over the scrim, with no

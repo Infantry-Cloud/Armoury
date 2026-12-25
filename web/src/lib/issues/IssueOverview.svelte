@@ -59,7 +59,7 @@
 				id="issue-tab"
 				aria-selected="true"
 				aria-controls="issue-panel"
-				class="bg-forest px-6.5 text-15 font-semibold text-on-forest focus-visible:outline-lime"
+				class="bg-forest px-6.5 text-15 font-semibold text-on-forest -outline-offset-2 focus-visible:outline-lime dark:inset-ring dark:inset-ring-forest-2"
 			>
 				{tab === 'review' ? issueList.review : issues.overview}
 			</button>
@@ -120,7 +120,7 @@
 					<!-- eslint-disable svelte/no-navigation-without-resolve -- the path is resolve('/exposure') with its query -->
 					<a
 						href="{resolve('/exposure')}{exposureQuery(issue)}"
-						class="font-medium text-forest-ink underline-offset-2 hover:underline"
+						class="font-medium text-forest-ink underline underline-offset-2"
 					>
 						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 						{reviewFacts.seeMap}
