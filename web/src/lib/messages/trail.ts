@@ -22,6 +22,7 @@ export const ENTRY_WORDS: Record<string, string> = {
 	'reeval.fleet_evaluated': 'All software checked against new vulnerability data',
 	'scan.osv_fleet_evaluated': 'All software checked against open source advisories',
 	'triage.decision_recorded': 'Review decision recorded',
+	'triage.vendor_vex_imported': 'Vendor statements imported',
 	'feed.grype_db.activated': 'Vulnerability data updated',
 	'enrichment.kev.activated': 'Exploited list updated',
 	'enrichment.epss.activated': 'Exploit prediction updated',
@@ -49,6 +50,7 @@ export const KIND_WORDS: Record<SubjectKind, string> = {
 	connection: 'Connections',
 	cluster: 'Clusters',
 	vulnerability_data: 'Vulnerability data',
+	vendor_vex: 'Vendor statements',
 	signature_policy: 'Signature policy',
 	audit_trail: 'Audit trail and keys',
 	other: 'Other'

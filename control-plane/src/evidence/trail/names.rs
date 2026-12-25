@@ -10,7 +10,7 @@ use super::store::Row;
 use crate::inventory;
 
 /// The part of a subject before its first colon, and the kind it stands for.
-const KINDS: [(&str, AuditSubjectKind); 10] = [
+const KINDS: [(&str, AuditSubjectKind); 11] = [
     ("artifact", AuditSubjectKind::Software),
     ("finding", AuditSubjectKind::Finding),
     ("connection", AuditSubjectKind::Connection),
@@ -18,6 +18,7 @@ const KINDS: [(&str, AuditSubjectKind); 10] = [
     ("grype_db", AuditSubjectKind::VulnerabilityData),
     ("enrichment_snapshot", AuditSubjectKind::VulnerabilityData),
     ("feed_bundle", AuditSubjectKind::VulnerabilityData),
+    ("vex_document", AuditSubjectKind::VendorVex),
     ("signature-policy", AuditSubjectKind::SignaturePolicy),
     ("checkpoint", AuditSubjectKind::AuditTrail),
     ("key", AuditSubjectKind::AuditTrail),
@@ -93,6 +94,7 @@ pub fn name(row: &Row, known: &Known) -> Option<String> {
         "artifact" => current().or_else(|| recorded(&row.repository)),
         "cluster" => current().or_else(|| row.name.clone()),
         "connection" => row.url.clone(),
+        "vex_document" => row.vendor.clone(),
         "finding" => row.package_name.as_ref().map(|name| {
             let package = versioned(name, row.package_version.as_ref());
             match &row.vulnerability_id {

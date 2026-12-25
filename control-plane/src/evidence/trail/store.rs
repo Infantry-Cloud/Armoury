@@ -15,7 +15,7 @@ const COLUMNS: &str = "l.id, l.seq, \
      WHEN l.actor LIKE 'agent:%' THEN 'armoury-agent' ELSE 'armoury' END AS actor, \
      l.payload->>'finding_count' AS finding_count, l.payload->>'status' AS status, \
      l.payload->>'justification' AS justification, l.payload->>'url' AS url, \
-     l.payload->>'name' AS name, l.payload->>'repository' AS repository, \
+     l.payload->>'vendor' AS vendor, l.payload->>'name' AS name, l.payload->>'repository' AS repository, \
      l.payload->>'version' AS version, l.payload->>'vulnerability_id' AS vulnerability_id, \
      l.payload->'package'->>'name' AS package_name, \
      l.payload->'package'->>'version' AS package_version";
@@ -36,6 +36,7 @@ pub struct Row {
     pub status: Option<String>,
     pub justification: Option<String>,
     pub url: Option<String>,
+    pub vendor: Option<String>,
     pub name: Option<String>,
     pub repository: Option<String>,
     pub version: Option<String>,

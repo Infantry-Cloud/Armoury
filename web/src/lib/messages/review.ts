@@ -1,6 +1,9 @@
-// The message catalogue, review part (UX-DR16, UX-DR33, UX-DR41): the Review tab's facts, the two questions, the reason, the actions and what a failed save says.
+// The message catalogue, review part (UX-DR16, UX-DR33, UX-DR41): the Review tab's facts, what vendors say, the two questions, the reason, the actions and what a failed save says.
+import type { components } from '$lib/api/schema';
 import { number, pieces } from './home';
-import { dayWords } from './issues';
+import { dateWords, dayWords } from './issues';
+
+type Schemas = components['schemas'];
 
 /** The two questions, copy as approved (EXPERIENCE Review flow). */
 export const review = {
@@ -43,6 +46,65 @@ export const reviewFacts = {
 	decided: (author: string, at: string): string => `${author} · ${dayWords(at)}`,
 	/** "Checked 38 min ago" */
 	checked: (age: string): string => `Checked ${age}`
+} as const;
+
+/** What a vendor says about a finding (Story 5.7); never the words of a review status chip. */
+export const VENDOR_STATUS_WORDS: Record<Schemas['VendorStatus'], string> = {
+	not_affected: 'Not impacted',
+	affected: 'Impacted',
+	fixed: 'Fixed',
+	under_investigation: 'Under investigation'
+};
+
+/** How a vendor's product was matched, after "matched by". */
+export const MATCH_RULE_WORDS: Record<Schemas['VexMatchRule'], string> = {
+	image_digest: 'image digest',
+	purl_with_version: 'package and version (purl)',
+	purl_without_version: 'package, any version (purl)'
+};
+
+/** The coded reasons of OpenVEX, then of CycloneDX, in plain words. */
+export const JUSTIFICATION_WORDS: Record<string, string> = {
+	component_not_present: 'The product does not have the component.',
+	vulnerable_code_not_present: 'The product does not have the vulnerable code.',
+	vulnerable_code_not_in_execute_path: 'The product never runs the vulnerable code.',
+	vulnerable_code_cannot_be_controlled_by_adversary:
+		'An attacker cannot control the vulnerable code.',
+	inline_mitigations_already_exist: 'The product has a protection that nobody can turn off.',
+	code_not_present: 'The product does not have the vulnerable code.',
+	code_not_reachable: 'The product never runs the vulnerable code.',
+	requires_configuration: 'An attack needs a setting that has to be changed first.',
+	requires_dependency: 'An attack needs a dependency that is not there.',
+	requires_environment: 'An attack needs an environment that is not there.',
+	protected_by_compiler: 'A compiler setting protects against it.',
+	protected_at_runtime: 'Attacks are stopped while the software runs.',
+	protected_at_perimeter: 'Attacks are stopped before they reach the software.',
+	protected_by_mitigating_control: 'Other measures make an attack less likely or less harmful.'
+};
+
+/** EXPERIENCE Findings → What vendors say (VEX). */
+export const vendorClaims = {
+	title: 'What vendors say (VEX)',
+	/** "Not impacted — per Acme Security VEX, 12 Nov 2026"; "imported 25 Dec 2026" where the vendor gives no time. */
+	claim: (
+		status: Schemas['VendorStatus'],
+		vendor: string,
+		{ at, dated }: { at: string; dated: boolean }
+	): string =>
+		`${VENDOR_STATUS_WORDS[status]} — per ${vendor} VEX, ${dated ? '' : 'imported '}${dateWords(at)}`,
+	/** "For 3 of 14 places", "For all 14 places" */
+	places: (covered: number, all: number): string => {
+		if (covered < all) return `For ${number(covered)} of ${number(all)} places`;
+		return all === 1 ? 'For the only place' : `For all ${number(all)} places`;
+	},
+	/** "https://acme.example/vex/7, version 2" */
+	document: (id: string | undefined, version: number): string =>
+		id ? `${id}, version ${version}` : `A document without an ID, version ${version}`,
+	matched: (rule: Schemas['VexMatchRule']): string => `Matched by ${MATCH_RULE_WORDS[rule]}`,
+	named: (id: string): string => `The vendor names it ${id}`,
+	/** "Imported by priya, 25 Dec 2026" */
+	importedBy: (name: string, at: string): string => `Imported by ${name}, ${dateWords(at)}`,
+	displayOnly: 'A vendor’s statement never sets the review status. Only a person’s decision does.'
 } as const;
 
 /** A save that did not happen (UX-DR41). */

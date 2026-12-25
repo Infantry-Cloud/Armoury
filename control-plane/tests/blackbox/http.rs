@@ -82,6 +82,38 @@ impl Server {
         parse(&(head + &rest), &what)
     }
 
+    /// One request whose body has no declared length: it goes in chunks, until the server closes.
+    pub fn send_chunked(
+        &self,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: &[u8],
+    ) -> TestResult<Response> {
+        let mut stream = TcpStream::connect_timeout(&self.addr, Duration::from_secs(5))?;
+        stream.set_read_timeout(Some(READ_WAIT))?;
+        let mut head = format!(
+            "{method} {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n"
+        );
+        for (name, value) in headers {
+            head.push_str(&format!("{name}: {value}\r\n"));
+        }
+        write!(stream, "{head}\r\n")?;
+        let mut writer = stream.try_clone()?;
+        let mut sent = Vec::with_capacity(body.len() + 1024);
+        for chunk in body.chunks(1 << 16) {
+            write!(sent, "{:x}\r\n", chunk.len())?;
+            sent.extend_from_slice(chunk);
+            sent.extend_from_slice(b"\r\n");
+        }
+        sent.extend_from_slice(b"0\r\n\r\n");
+        // NOTE: a server that refuses the body closes while it is sent, so a failed write is no failure.
+        let writing = std::thread::spawn(move || writer.write_all(&sent));
+        let answered = answer(stream, &format!("{method} {path}"));
+        let _ = writing.join();
+        answered
+    }
+
     /// A new connection with only the request head sent; the caller writes `length` body bytes.
     pub fn open(
         &self,

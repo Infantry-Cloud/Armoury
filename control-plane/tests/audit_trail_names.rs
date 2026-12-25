@@ -109,6 +109,14 @@ async fn an_entry_names_its_subject_its_actor_and_its_versions(superuser: PgPool
             "ada",
         ),
         (
+            "triage.vendor_vex_imported",
+            "vex_document:1",
+            json!({"vendor": "Acme Security", "version": 2, "user_name": "ada"}),
+            "user:u1",
+            Some("Acme Security"),
+            "ada",
+        ),
+        (
             "signature.policy.changed",
             "signature-policy",
             policy,
@@ -158,8 +166,9 @@ async fn an_entry_names_its_subject_its_actor_and_its_versions(superuser: PgPool
         read[6]["decision"],
         json!({"status": "accepted", "reason": "tested"})
     );
-    assert_eq!(read[7].get("feed_version"), None, "a policy is no feed");
-    assert_eq!(read[8]["feed_version"], "2026.12.24");
+    assert_eq!(read[7]["subject_kind"], "vendor_vex");
+    assert_eq!(read[8].get("feed_version"), None, "a policy is no feed");
+    assert_eq!(read[9]["feed_version"], "2026.12.24");
     Ok(())
 }
 

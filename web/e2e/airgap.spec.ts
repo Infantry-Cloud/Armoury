@@ -204,10 +204,12 @@ test('the posture names the bundle and Settings → Sources offers the import to
 		await session.page.goto('/settings/sources');
 		// Story 4.7: the feed status lists the bundle with the six feeds.
 		await expect(session.page.locator('[data-feed-status] [data-feed]')).toHaveCount(7);
-		await expect(session.page.locator('input[type="file"]')).toHaveCount(1);
-		await expect(session.page.getByRole('button', { name: 'Import', exact: true })).toBeVisible();
+		// The vendor statements below it have an import of their own (Story 5.7).
+		const bundle = session.page.getByRole('region', { name: 'Offline feed bundle' });
+		await expect(bundle.locator('input[type="file"]')).toHaveCount(1);
+		await expect(bundle.getByRole('button', { name: 'Import', exact: true })).toBeVisible();
 		// A file that is not a bundle is refused, and the page shows the API's reason.
-		await session.page.locator('input[type="file"]').setInputFiles({
+		await bundle.locator('input[type="file"]').setInputFiles({
 			name: 'not-a-bundle.tar',
 			mimeType: 'application/x-tar',
 			buffer: Buffer.from('not a bundle')
@@ -216,11 +218,11 @@ test('the posture names the bundle and Settings → Sources offers the import to
 			(response) =>
 				response.url().endsWith('/api/v1/feed-bundles') && response.request().method() === 'POST'
 		);
-		await session.page.getByRole('button', { name: 'Import', exact: true }).click();
+		await bundle.getByRole('button', { name: 'Import', exact: true }).click();
 		const response = await refused;
 		expect(response.status()).toBe(400);
 		const envelope = (await response.json()) as { error: { message: string } };
-		await expect(session.page.getByRole('alert')).toHaveText(envelope.error.message);
+		await expect(bundle.getByRole('alert')).toHaveText(envelope.error.message);
 	} finally {
 		await signOut(session);
 	}

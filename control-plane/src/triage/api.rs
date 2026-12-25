@@ -16,7 +16,7 @@ use axum_extra::extract::CookieJar;
 use headers::Host;
 use http::{Method, StatusCode};
 
-use super::{New, Triage, store::Outcome};
+use super::{New, Triage, store::Outcome, vendor::api as vendor};
 use crate::{
     auth::Claims,
     httpapi::{Api, envelope, internal_error},
@@ -27,16 +27,17 @@ const PATH: &str = "/api/v1/findings/{id}/decisions";
 /// The fields of `TriageDecisionInput`, which has no additional ones.
 const FIELDS: [&str; 4] = ["status", "justification", "scope", "supersedes"];
 
-/// Route layer inside RBAC: records a decision itself; every other request goes on.
+/// Route layer inside RBAC: records a decision and imports a vendor's document itself; every other
+/// request goes on.
 pub async fn take_over(State(triage): State<Triage>, request: Request, next: Next) -> Response {
-    let matched = request
-        .extensions()
-        .get::<MatchedPath>()
-        .is_some_and(|path| path.as_str() == PATH);
-    if !matched || request.method() != Method::POST {
-        return next.run(request).await;
+    let path = request.extensions().get::<MatchedPath>();
+    match path.map(MatchedPath::as_str) {
+        Some(PATH) if request.method() == Method::POST => triage.answer(request).await,
+        Some(vendor::PATH) if request.method() == Method::POST => {
+            triage.answer_import(request).await
+        }
+        _ => next.run(request).await,
     }
-    triage.answer(request).await
 }
 
 impl Triage {

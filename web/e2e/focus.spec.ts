@@ -281,6 +281,32 @@ for (const theme of ['light', 'dark'] as const) {
 			await plain(rows().first(), 'a finding row');
 		});
 
+		test('Settings → Sources: a vendor document row, closed and open (Story 5.7)', async () => {
+			const document = {
+				id: ENTRIES[0].id,
+				vendor: 'Acme Security',
+				format: 'openvex',
+				version: 1,
+				digest: `sha256:${'7'.repeat(64)}`,
+				statements: 1,
+				imported_at: '2026-12-25T10:00:00Z',
+				imported_by: 'priya'
+			};
+			await page.route('**/api/v1/feeds', answer({ as_of: document.imported_at, feeds: [] }));
+			await page.route(
+				'**/api/v1/vex-documents?*',
+				answer({ items: [document], page: { total: 1 } })
+			);
+			const none = answer({ items: [], page: { total: 0 } });
+			await page.route('**/api/v1/vex-documents/*/statements?*', none);
+			const row = page.locator('[data-vex-document]');
+			await open('/settings/sources', row);
+			await plain(row, 'a closed document row');
+			await page.keyboard.press('Enter');
+			await expect(row).toHaveAttribute('aria-expanded', 'true');
+			await plain(row, 'an open document row');
+		});
+
 		test('Settings: the panel list and the theme segments', async () => {
 			const theirs = page.getByRole('group', { name: 'Theme' });
 			await open('/settings/personal', theirs);

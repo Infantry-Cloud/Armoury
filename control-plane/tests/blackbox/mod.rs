@@ -51,6 +51,7 @@ pub mod scan;
 pub mod signatures;
 pub mod software;
 pub mod tls_capture;
+pub mod vendor_vex;
 
 use std::{
     error::Error,

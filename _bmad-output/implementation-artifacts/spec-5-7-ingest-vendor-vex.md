@@ -2,9 +2,10 @@
 title: 'Story 5.7: Ingest vendor VEX'
 type: 'feature'
 created: '2026-12-25'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 risk: 'normal'
+baseline_commit: '58002d5fc0e4eef85d2f958987d16b10742386b6'
 review_loop_iteration: 0
 context:
   - '{project-root}/project-context.md'
@@ -82,29 +83,38 @@ Web (`web/src/`):
 **Execution:**
 
 - [x] T1 `architecture.md` "Vendor VEX", `EXPERIENCE.md` Findings, Settings and Open item 17 -- N6, the rules and the screens (done in the plan).
-- [ ] T2 `api/openapi.yaml`, `mise run gen:api` -- the three operations and the claims.
-- [ ] T3 `control-plane/migrations/0036_vendor_vex.sql`, `postgres/migrate.rs` -- tables, index, grants.
-- [ ] T4 `control-plane/src/triage/vendor/` -- readers, purl, matching, store, API, with unit tests for every "Not exact" and "Invalid" row and each status and justification.
-- [ ] T5 `posture/issues/`, `evidence/trail/`, `main.rs` -- claims in the detail, the subject kind, wiring.
-- [ ] T6 `control-plane/tests/vendor_vex.rs`, `vendor_vex_refusals.rs` -- the matrix on the served binary, the ledger entry, and that no status, count, filter, Needs attention or export changes.
-- [ ] T7 `web/src/` -- the block, the Sources section, words, unit tests.
-- [ ] T8 `web/e2e/` -- the block and the import with stubs, and one import on real data that matches nothing.
-- [ ] T9 `AGENTS.md` layout.
+- [x] T2 `api/openapi.yaml`, `mise run gen:api` -- the three operations and the claims.
+- [x] T3 `control-plane/migrations/0036_vendor_vex.sql`, `postgres/migrate.rs` -- tables, index, grants.
+- [x] T4 `control-plane/src/triage/vendor/` -- readers, purl, matching, store, API, with unit tests for every "Not exact" and "Invalid" row and each status and justification.
+- [x] T5 `posture/issues/`, `evidence/trail/`, `main.rs` -- claims in the detail, the subject kind, wiring.
+- [x] T6 `control-plane/tests/vendor_vex.rs`, `vendor_vex_refusals.rs` -- the matrix on the served binary, the ledger entry, and that no status, count, filter, Needs attention or export changes.
+- [x] T7 `web/src/` -- the block, the Sources section, words, unit tests.
+- [x] T8 `web/e2e/` -- the block and the import with stubs, and one import on real data that matches nothing.
+- [x] T9 `AGENTS.md` layout.
 
 ## AC-to-test
 
 | AC | Planned test | Level | Result |
 |---|---|---|---|
-| 1 | `architecture.md` "Vendor VEX", "Vulnerability (N6)"; `vendor_vex.rs` (alias) | plan, DB | |
-| 2 | `triage/vendor/tests` (both readers, each refusal); `vendor_vex.rs` (stored bytes, vendor, ledger entry); `vendor_vex_refusals.rs`; `roles.rs`; `vendor-vex.test.ts` | unit, DB, web | |
-| 3 | `triage/vendor/tests` (rule order, exactness); `vendor_vex.rs` (each rule recorded, no fleet match, software found later) | unit, DB | |
-| 4 | `vendor_vex.rs` (status, counts, filters, Needs attention and `GET /api/v1/vex` before and after); `vendor-claims.test.ts` (words, no chip) | DB, web | |
-| 5 | `vendor-claims.test.ts` (vendor, statement, justification, document, rule); `review.spec.ts` | web, e2e | |
-| 6 | `vendor_vex.rs` (changed, withdrawn, later document, older refused, history) | DB | |
+| 1 | `architecture.md` "Vendor VEX", "Vulnerability (N6)"; `vendor_vex_claims.rs` (alias) | plan, DB | pass |
+| 2 | `triage/vendor/tests` (both readers, each refusal); `vendor_vex.rs` (stored bytes, vendor, ledger entry); `vendor_vex_refusals.rs`; `roles.rs`; `audit_trail_names.rs`; `vendor-vex.test.ts`; `evidence.spec.ts` (stubs, and an import on real data) | unit, DB, web, e2e | pass |
+| 3 | `triage/vendor/tests` (rule order, exactness); `vendor_vex.rs` (each rule recorded, no fleet match, software found later) | unit, DB | pass |
+| 4 | `vendor_vex_claims.rs` (status, counts, filters, Needs attention and `GET /api/v1/vex` before and after); `vendor-claims.test.ts` (words, no chip); `issues-list.test.ts` (the facts stay) | DB, web | pass |
+| 5 | `vendor-claims.test.ts` (vendor, statement, justification, document, rule); `issues-list.test.ts` (every role), `reviewed-issues.test.ts` (on Findings, not on Home); `review.spec.ts` | web, e2e | pass (stubs) |
+| 6 | `vendor_vex_claims.rs` (changed, withdrawn, later document, older refused, history) | DB | pass |
 
 **Open Portfolio items:** the story owns none. Items on touched files that stay where they are: 52 (finding reads, Daniel), 90 and 137 (`AGENTS.md`, Daniel), 105, 127 and 143 (Story 5.8), 144 (Story 9.5).
 
 ## Implementation Notes
+
+- A document and its ledger entry have two IDs: `evidence.append` makes the entry's ID, so the subject `vex_document:<id>` of the entry cannot hold it. `vex_documents` has `id` (the subject's) and `entry_id`.
+- The API gives `matches[]` for a statement (one item for each rule), because its products can match by different rules.
+- A CycloneDX component that has a `version` and a purl without one matches in that version only. A purl without a version beside another purl with one never covers every version.
+- The reason and text of a CycloneDX analysis do not go to a version whose `status` differs from the analysis.
+- A repeated `bom-ref` and an analysed vulnerability without an ID refuse the document.
+- `serde_path_to_error` 0.1.20 is now a direct dependency (it was in `Cargo.lock` already): it gives the place in a refusal.
+- A document of 49,990 products (7.4 MB), the most that is taken, on the dev deployment (debug build, through the port-forward): the import took 27 s, and the detail of the finding that it names 4.1 s in place of 1.0 s. An import of 2 statements took less than 1 s.
+- `cargo fmt --all` also formats the generated server crate, and `check:api` then fails: format with the three packages that `check:rust` names.
 
 ## Spec Change Log
 
@@ -117,8 +127,50 @@ Web (`web/src/`):
 - 2026-12-25 -- Unattended: risk `normal`. The story adds one write for an analyst with the existing role check and the existing ledger append; it changes no key, signature, role rule or status.
 - 2026-12-25 -- Unattended: `epic-5-context.md` is used as it is; the newer changes in the planning files are those of Stories 5.5, 5.6 and this plan.
 - 2026-12-25 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"), Portfolio request 16, answered by the loop. The spec is about 3,700 tokens, inside the target.
+- 2026-12-25 -- Build: `vex_documents.id` is not the ledger entry's ID, as the Code Map says; the architecture's subject `vex_document:<id>` needs an ID before the entry exists.
+- 2026-12-25 -- Build: the database tests of the claims are in a third file, `vendor_vex_claims.rs`, to stay under 500 lines.
+- 2026-12-25 -- Build review pass 1 (Review Triage Log): 28 rows, of which 13 patched and none deferred; the edits of the loop settings are left to Daniel. The patches also changed `architecture.md` "Vendor VEX" (at most 50,000 statements and products, a digest in any purl, the outermost identified component, a time after the import) and `EXPERIENCE.md` ("Imported by priya, 25 Dec 2026").
+- 2026-12-25 -- Database tests on the patched code (`vendor_vex*`, decisions, `issue_detail`, `vex_export`, `audit_trail*`, `roles`, `grants`, `migrate`): 45 of 45. A run of the full `check:test-db` was stopped after 58 passed tests with no failure, because each test took 80 to 250 s on the busy workstation; CI runs all of them.
+- 2026-12-25 -- `MISE_SHELLCHECK_VERSION=0.12.0 mise run check` on the final patch: all steps passed (DW-136).
+- 2026-12-25 -- Dev deployment (`localhost:8080`, schema 36; the Rust and SQL sources in the Pod and `index.html` are those of this patch): with a finding of the real fleet in 10 places, a refusal, an import (1 of 2 statements matches), the claim in the Review tab, version 2 that changes it, an older version (409) and version 3 that withdraws it. The counts stayed the same, the trail has the three entries and the chain is intact. Both screens are as planned in Light and Dark at 1440px and 900px. The documents of "Armoury manual check" and "Armoury e2e" stay in that database.
+- 2026-12-25 -- `mise run e2e`: no full run was green. The workstation had a load of 20 to 140 from other work, and page loads and `kubectl` calls passed their time limits. The third full run gave 99 passed, 2 failed (`a11y`, `home`) and 9 not run; run again, `a11y.spec.ts` passed whole and `home.spec.ts` passed 4 of 4. The first run found one timing error in the new import test (the overflow was read before the layout followed the new width): corrected with a poll, and it passed in the next runs. The close stage runs the full `e2e` again.
+- 2026-12-25 -- Somebody else changed `.pi/extensions/bmad-flow/flow.json` (`stopAtEpicEnd: true`) and `_bmad/custom/story-lifecycle.md` during this Build. The text names Daniel. Both edits are in this change, because an agent cannot split it. `jj-vcs.md`, the extension's README, `router.ts` and `bmad-testarch-trace.toml` still say that the loop goes on to the next epic.
+- 2026-12-25 -- Build ends: spec `done`, Portfolio `review`. `mise run dev` ends with this session, so the close stage must start it. No push.
 
 ## Review Triage Log
+
+Pass 1, 2026-12-25: four layers on `anthropic/claude-fable-5-2`, over the diff from `58002d5fc0e4` without generated code and planning files. The implementation subagent could not be continued, so the Build session applied the patches.
+
+| Finding | Claim | Verdict | Evidence and route |
+|---|---|---|---|
+| Blind 1, Blind 2, Edge 5 | A 10 MiB document can hold several hundred thousand products: their rows are written under the ledger's chain lock, and each read of a finding compares them | medium | real: no reader counted them. Patched: at most 50,000 statements and products, counted before the rows are made; test added |
+| Blind 3 | The vendor's text has no length limit | low | rejected: the document's 10 MiB limits it, and a refusal of a true long text is worse |
+| Blind 4, Auditor 10 | One artifact that has no known ecosystem or digest fails every read | false | the CHECKs of `inventory.artifacts` allow only the five ecosystems and three digests that `product.rs` reads; the program cannot reach it |
+| Blind 5, Edge 6 | An ID with spaces around it never matches | low | real. Patched: `Id` trims. IDs in another case stay different: "exact identifiers only" |
+| Blind 6, Edge 7 | An image digest in a `pkg:docker` purl counts only in one spelling | medium | real, and Docker's own tools write such purls. Patched: the version of any purl; tests added |
+| Blind 7, Edge 3 | A document without a time shows the import's date as the vendor's; a time to come stays current for ever | medium | real. Patched: the block says "imported 25 Dec 2026", and a later time than the import is the import's; tests added |
+| Blind 8 | Nothing rebuilds the "rebuildable" rows | low | rejected: the same words and state as `inventory.sbom_packages`; the bytes are kept, which is what the comment claims |
+| Blind 9, Gap 4 | No test ties the SQL purl base to the one in Rust | medium | real. Patched: the PyPI case of `vendor_vex.rs` now needs the separator rule too |
+| Blind 10, Edge 1, Auditor 7 | A document that loses a race, or whose rows fail, leaves its object | low | real and harmless: the key is the content, nothing names it, and the next import uses it. Patched: the comment says so |
+| Blind 11, Gap 1, Auditor 8 | No test sends a body without a length above 10 MiB, and its answer has other words | medium | real. Patched: a chunked test, and the same answer |
+| Blind 12 | The Review tab does not say who imported the claim | medium | real: any analyst can import a document that names any author. Patched: "Imported by priya, 25 Dec 2026" |
+| Blind 13 | A byte-order mark is refused as "not JSON" | low | rejected: RFC 8259 forbids it, and the refusal says why |
+| Blind 14 | The order of the rules is the order of the contract's enum | low | rejected: `the_fleet_match_counts_each_software_under_its_most_specific_rule` fails on another order |
+| Blind 15, Auditor 11 | `flow.json` and `story-lifecycle.md` (the loop stops at the epic end) are in this change, and four other files still say that it goes on | not this story | somebody changed both files during the Build; the text names Daniel, 2026-12-25. They are left as they are, for Daniel to complete |
+| Blind 16, Gap 6, Auditor 1 | The import on real data did not run | medium | real. Done in this session: see the Change Log |
+| Blind 16b | No test replaces a CycloneDX document by its serial number | medium | real. Patched in `vendor_vex_claims.rs` |
+| Edge 2 | A statement whose component is not in the product still matches the fleet | false | by the contract: "its product" matches the fleet (AC 3); the claim shows only where the component has the finding |
+| Edge 4 | A CycloneDX document without a serial number has no later version | low | real; the format allows it. `architecture.md` "Known limits" names it now |
+| Edge 8 | A component two levels deep never matches the image around it | medium | real. Patched: the outermost component with an exact identifier; test and `architecture.md` |
+| Edge 9 | A BOM-Link to the same document is not resolved | low | rejected: rare, and `architecture.md` says that BOM-Links are not resolved |
+| Gap 2 | No test shows that a claim leaves out removed software | medium | real. Patched |
+| Gap 3, Auditor 6 | No test fails when the block shows on Home | medium | real. Patched in `reviewed-issues.test.ts` |
+| Gap 5, Auditor 12 | The words of the reasons are not tied to the server's codes | low | real. Patched: the test reads the codes of both readers |
+| Auditor 2 | The table misses three tests | low | real. Corrected in the table |
+| Auditor 3 | The rule of a match is computed at the read | low | decided in the plan: each claim and each statement carries its rule, and the ledger entry keeps the counts by rule at the import |
+| Auditor 4 | The loop approved N6, not Daniel | low | his standing approval (story-lifecycle.md "Unattended loop"); it is in the decision report for him |
+| Auditor 5 | CycloneDX `not_affected` without a reason is taken | false | the format requires none; `architecture.md` "Formats" says so |
+| Auditor 9 | The test of "changes nothing else" leaves out Home | low | rejected: Home's counts are those of `GET /api/v1/findings?needs_attention=true`, which it compares |
 
 ## Design Notes
 

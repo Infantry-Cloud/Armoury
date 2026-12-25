@@ -9,8 +9,10 @@ import {
 	findingKey,
 	needsAttentionKey,
 	type FindingGroup,
-	type FindingList
+	type FindingList,
+	type VendorClaim
 } from '$lib/issues/issues';
+import { CLAIM } from '$lib/issues/vendor-claim-fixture';
 import { postureKey, type Posture } from '$lib/posture/posture';
 import { limeFills } from '$lib/theme/lime';
 import {
@@ -311,7 +313,7 @@ describe('the detail', () => {
 		}
 	});
 	const checkedAt = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
-	const reviewTab = (row: FindingGroup, user = admin) =>
+	const reviewTab = (row: FindingGroup, user = admin, claims: VendorClaim[] = []) =>
 		section(
 			view(
 				'review=all',
@@ -322,6 +324,7 @@ describe('the detail', () => {
 						issue: row,
 						order: { group: 'high', position: 1, group_size: 1, inputs: [], words: 'First.' },
 						decisions: [],
+						vendor_claims: claims,
 						checked_at: checkedAt(38.5)
 					}),
 				user
@@ -362,6 +365,17 @@ describe('the detail', () => {
 		expect(tab.indexOf('data-review-status')).toBeLessThan(tab.indexOf('data-review-panel'));
 		expect(tab.indexOf('data-review-panel')).toBeLessThan(tab.indexOf('data-technical-details'));
 		expect(tab).not.toMatch(/places keep|Only this software|Mixed/);
+	});
+
+	test('what vendors say stands between the facts and the questions for every role, and only when a claim is current (Story 5.7)', () => {
+		const tab = reviewTab(DECIDED, admin, [CLAIM]);
+		expect(tab.indexOf('data-review-status')).toBeLessThan(tab.indexOf('data-vendor-claims'));
+		expect(tab.indexOf('data-vendor-claims')).toBeLessThan(tab.indexOf('data-review-panel'));
+		expect(reviewTab(DECIDED, auditor, [CLAIM])).toContain('data-vendor-claims');
+		expect(reviewTab(DECIDED)).not.toContain('data-vendor-claims');
+		// The claim leaves the facts, the person's decision among them, as they are.
+		const facts = (html: string) => text(part(html, '<dl', '</dl>'));
+		expect(facts(tab)).toBe(facts(reviewTab(DECIDED)));
 	});
 
 	test('an auditor has no review panel (Story 5.4)', () => {

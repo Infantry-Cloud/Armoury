@@ -3,6 +3,8 @@
 mod content;
 mod once;
 
+pub use content::content_key;
+
 use std::time::{Duration, Instant};
 
 use rusty_s3::{Bucket, Credentials, S3Action, UrlStyle, actions};

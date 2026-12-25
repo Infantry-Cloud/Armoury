@@ -10,6 +10,7 @@ type Schemas = components['schemas'];
 export type FindingGroup = Schemas['FindingGroup'];
 export type FindingList = Schemas['FindingGroupList'];
 export type FindingDetail = Schemas['FindingDetail'];
+export type VendorClaim = Schemas['VendorClaim'];
 export type FindingOrder = Schemas['FindingOrder'];
 export type FindingCounts = Schemas['FindingCounts'];
 export type TrendPoint = Schemas['TrendPoint'];

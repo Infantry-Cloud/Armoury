@@ -1,4 +1,4 @@
-<!-- The selected issue (FR12, UX-DR9): Overview on Home, Review and History on Findings (Stories 5.4 and 5.5). The tab bar and what its end holds, the title, the record's first sentence with its source, severity, the Actively exploited pill with its KEV tag, the facts, what the page adds (a Review link, the review panel) and the technical details, which also ask why the issue has its place in the order (Story 5.1). -->
+<!-- The selected issue (FR12, UX-DR9): Overview on Home, Review and History on Findings (Stories 5.4 and 5.5). The tab bar and what its end holds, the title, the record's first sentence with its source, severity, the Actively exploited pill with its KEV tag, the facts, what vendors say (Story 5.7, Review only), what the page adds (a Review link, the review panel) and the technical details, which also ask why the issue has its place in the order (Story 5.1). -->
 <script lang="ts">
 	import Activity from '@lucide/svelte/icons/activity';
 	import Scale from '@lucide/svelte/icons/scale';
@@ -16,6 +16,7 @@
 	import IssueHistory from './IssueHistory.svelte';
 	import { findingKey, fixWords, loadFinding, settled, type FindingGroup } from './issues';
 	import { exposureQuery, whatToDo } from './review';
+	import VendorClaims from './VendorClaims.svelte';
 
 	let {
 		issue,
@@ -205,6 +206,9 @@
 				{/if}
 			</dd>
 		</dl>
+		{#if tab === 'review' && finding.data?.vendor_claims?.length}
+			<VendorClaims claims={finding.data.vendor_claims} issue={finding.data.issue} />
+		{/if}
 		{@render children?.()}
 		<TechnicalDetails
 			{issue}

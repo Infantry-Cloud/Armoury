@@ -1,5 +1,5 @@
-//! Checks a VEX document against the published schema of its format, offline. The tests here and
-//! `tests/vex_export.rs` use it.
+//! Checks a VEX document against the published schema of its format, offline. The tests here,
+//! those of `triage/vendor/` and `tests/vex_export.rs` use it.
 
 use std::{collections::BTreeSet, error::Error};
 
@@ -30,8 +30,8 @@ pub fn openvex(document: &Value) -> Checked {
     valid(&validator, document)
 }
 
-/// Also checks what the schema cannot: each `bom-ref` is unique and each `affects` names one.
-pub fn cyclonedx(document: &Value) -> Checked {
+/// The schema of CycloneDX 1.6 alone.
+pub fn cyclonedx_schema(document: &Value) -> Checked {
     let schema: Value = serde_json::from_str(CYCLONEDX)?;
     let mut registry = Registry::new();
     for (id, part) in PARTS {
@@ -42,8 +42,12 @@ pub fn cyclonedx(document: &Value) -> Checked {
         .should_validate_formats(true)
         .with_registry(&registry)
         .build(&schema)?;
-    valid(&validator, document)?;
+    valid(&validator, document)
+}
 
+/// Also checks what the schema cannot: each `bom-ref` is unique and each `affects` names one.
+pub fn cyclonedx(document: &Value) -> Checked {
+    cyclonedx_schema(document)?;
     let mut references = BTreeSet::new();
     for software in list(&document["components"]) {
         for component in std::iter::once(software).chain(list(&software["components"])) {

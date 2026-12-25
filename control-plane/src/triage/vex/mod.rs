@@ -4,9 +4,9 @@
 mod api;
 mod cyclonedx;
 mod openvex;
-mod product;
+pub(super) mod product;
 #[cfg(test)]
-mod schema;
+pub(super) mod schema;
 mod store;
 #[cfg(test)]
 mod tests;

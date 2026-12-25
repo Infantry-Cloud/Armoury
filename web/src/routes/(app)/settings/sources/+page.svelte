@@ -1,4 +1,4 @@
-<!-- Settings → Sources: each feed's status for every role (Story 4.7); an admin imports an offline feed bundle and sees each component's outcome, other roles read who can. -->
+<!-- Settings → Sources: each feed's status for every role (Story 4.7); an admin imports an offline feed bundle and sees each component's outcome, other roles read who can; last, the vendor statements (Story 5.7). -->
 <script lang="ts">
 	import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { Skeleton } from '$lib/components/ui/skeleton';
@@ -9,6 +9,7 @@
 	import { canManage } from '../connections/connections';
 	import FeedStatus from './FeedStatus.svelte';
 	import ImportResult from './ImportResult.svelte';
+	import VendorVex from './VendorVex.svelte';
 	import { feedsKey, importMutation, loadFeeds } from './sources';
 
 	let { data } = $props();
@@ -70,4 +71,5 @@
 			<ImportResult imported={upload.data} error={upload.error} />
 		{/if}
 	</section>
+	<VendorVex role={data.user?.role} />
 </Panel>

@@ -955,6 +955,168 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/vex-documents:
+    get:
+      operationId: listVexDocuments
+      x-armoury-role: auditor
+      tags:
+        - vex
+      summary: List the imported vendor VEX documents, the newest import first
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: The `next_cursor` of the previous page.
+          schema:
+            type: string
+            maxLength: 256
+        - name: limit
+          in: query
+          required: false
+          description: Documents per page; 25 when omitted.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: One page of documents; a replaced one stays in the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VexDocumentList'
+        '400':
+          description: The cursor or limit is not valid (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: importVexDocument
+      x-armoury-role: analyst
+      tags:
+        - vex
+      summary: Import a vendor's VEX document; its statements show beside the findings that they match
+      description: >-
+        The body is the document itself, at most 10 MiB and 50,000 statements and products: OpenVEX 0.2.0, or CycloneDX 1.4, 1.5 or 1.6 as
+        JSON. It is taken whole or refused whole, and its bytes are stored unchanged. A statement is
+        display-only: it never sets a review status, a count or a filter match. A document with the same
+        vendor and the same ID replaces the earlier version, which stays in the list.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '201':
+          description: The document as stored, together with its evidence ledger entry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VexDocumentImport'
+        '400':
+          description: The upload stopped before its end (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: >-
+            The document is not newer than the stored one with its vendor and ID, or its bytes are stored
+            already (code `vex_not_newer`). Nothing is stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: The document is larger than 10 MiB (code `payload_too_large`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: The body is not `application/json` (code `unsupported_media_type`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: >-
+            The document is not valid (code `invalid_vex`); the message gives the reason. Nothing is
+            stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/vex-documents/{id}/statements:
+    get:
+      operationId: listVexStatements
+      x-armoury-role: auditor
+      tags:
+        - vex
+      summary: List the statements of one vendor VEX document and what they match in the fleet now
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          required: false
+          description: The `next_cursor` of the previous page.
+          schema:
+            type: string
+            maxLength: 256
+        - name: limit
+          in: query
+          required: false
+          description: Statements per page; 25 when omitted.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: One page of statements, in the order of the document.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VexStatementList'
+        '400':
+          description: The cursor or limit is not valid (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No document has this ID (code `not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/artifacts:
     get:
       operationId: listArtifacts
@@ -2636,11 +2798,237 @@ components:
       enum:
         - all_places
     VexFormat:
-      description: The VEX formats that Armoury writes.
+      description: The VEX formats that Armoury writes and reads.
       type: string
       enum:
         - openvex
         - cyclonedx
+    VendorStatus:
+      description: >-
+        What a vendor says about a vulnerability in its product. It is never a review status: only a
+        person's decision is.
+      type: string
+      enum:
+        - not_affected
+        - affected
+        - fixed
+        - under_investigation
+    VexMatchRule:
+      description: >-
+        How a vendor's product was matched, by exact identifiers only, the most specific rule first.
+      type: string
+      enum:
+        - image_digest
+        - purl_with_version
+        - purl_without_version
+    VexDocument:
+      description: One imported vendor VEX document; it never changes.
+      type: object
+      required:
+        - id
+        - vendor
+        - format
+        - version
+        - digest
+        - statements
+        - imported_at
+        - imported_by
+      properties:
+        id:
+          type: string
+          format: uuid
+        vendor:
+          description: The author that the document names; Armoury does not check a signature.
+          type: string
+        format:
+          $ref: '#/components/schemas/VexFormat'
+        document_id:
+          description: >-
+            The document's own ID (OpenVEX `@id`, CycloneDX `serialNumber`); absent when it has none.
+          type: string
+        version:
+          description: The document's own version.
+          type: integer
+          format: int64
+        issued_at:
+          description: The document's own time; absent when it names none.
+          type: string
+          format: date-time
+        digest:
+          description: '`sha256:<hex>` of the document as it was sent.'
+          type: string
+        statements:
+          type: integer
+          format: int64
+        imported_at:
+          type: string
+          format: date-time
+        imported_by:
+          description: The user name of the person who imported it.
+          type: string
+        replaced_by:
+          description: The document that replaced this one; absent while its statements are current.
+          type: string
+          format: uuid
+    VexDocumentList:
+      type: object
+      required:
+        - items
+        - page
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/VexDocument'
+        page:
+          $ref: '#/components/schemas/Page'
+    VexDocumentImport:
+      description: The stored document and how many of its statements match the fleet now.
+      type: object
+      required:
+        - document
+        - matched
+      properties:
+        document:
+          $ref: '#/components/schemas/VexDocument'
+        matched:
+          description: The statements that match a piece of software in scope or a package in one.
+          type: integer
+          format: int64
+    VexStatement:
+      description: One statement of a vendor's document, and what it matches in the fleet now.
+      type: object
+      required:
+        - vulnerability_id
+        - aliases
+        - status
+        - stated_status
+        - stated_at
+        - products
+        - product_count
+        - matches
+      properties:
+        vulnerability_id:
+          description: The ID that the vendor names first.
+          type: string
+        aliases:
+          description: The other IDs that the statement names.
+          type: array
+          items:
+            type: string
+        status:
+          $ref: '#/components/schemas/VendorStatus'
+        stated_status:
+          description: The vendor's own word, for example `false_positive` or `exploitable`.
+          type: string
+        justification:
+          description: The format's code for the reason, for example `vulnerable_code_not_present`.
+          type: string
+        text:
+          description: The vendor's own text, unchanged.
+          type: string
+        stated_at:
+          description: >-
+            The statement's own time, else the document's; the import's without one, or when it is
+            later than the import.
+          type: string
+          format: date-time
+        products:
+          description: The first 10 products, as the vendor names them.
+          type: array
+          items:
+            $ref: '#/components/schemas/VexProduct'
+        product_count:
+          description: All products of the statement; each named component of a product counts.
+          type: integer
+          format: int64
+        matches:
+          description: >-
+            The pieces of software that it matches, by rule; empty: no fleet match. Software that two
+            rules match counts under the more specific one.
+          type: array
+          items:
+            $ref: '#/components/schemas/VexMatch'
+    VexProduct:
+      description: What a statement is about, as the vendor names it.
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+        component:
+          description: The component of the product that the statement is about; absent for the whole product.
+          type: string
+    VexMatch:
+      type: object
+      required:
+        - rule
+        - software
+      properties:
+        rule:
+          $ref: '#/components/schemas/VexMatchRule'
+        software:
+          description: The pieces of software in scope that this rule matched.
+          type: integer
+          format: int64
+    VexStatementList:
+      type: object
+      required:
+        - items
+        - page
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/VexStatement'
+        page:
+          $ref: '#/components/schemas/Page'
+    VendorClaim:
+      description: >-
+        What a vendor says now about an issue, at the places that the statement covers. Display-only: it
+        never sets a status, a count, a filter match or Needs attention.
+      type: object
+      required:
+        - vendor
+        - status
+        - stated_status
+        - vulnerability_id
+        - stated_at
+        - document
+        - rule
+        - places
+      properties:
+        vendor:
+          type: string
+        status:
+          $ref: '#/components/schemas/VendorStatus'
+        stated_status:
+          description: The vendor's own word, for example `false_positive` or `exploitable`.
+          type: string
+        justification:
+          description: The format's code for the reason, for example `vulnerable_code_not_present`.
+          type: string
+        text:
+          description: The vendor's own text, unchanged.
+          type: string
+        vulnerability_id:
+          description: The ID that the vendor names; it can be another alias than the key ID.
+          type: string
+        stated_at:
+          description: >-
+            The statement's own time, else the document's; the import's without one, or when it is
+            later than the import.
+          type: string
+          format: date-time
+        document:
+          $ref: '#/components/schemas/VexDocument'
+        rule:
+          $ref: '#/components/schemas/VexMatchRule'
+        places:
+          description: The places of the issue that this claim covers.
+          type: integer
+          format: int64
     TriageDecisionInput:
       description: A decision to record; another field refuses it.
       type: object
@@ -3020,13 +3408,15 @@ components:
         details:
           $ref: '#/components/schemas/IssueDetails'
     FindingDetail:
-      description: One issue as the list gives it, with its order explanation and its decisions.
+      description: >-
+        One issue as the list gives it, with its order explanation, its decisions and what vendors say.
       type: object
       required:
         - issue
         - order
         - decisions
         - checked_at
+        - vendor_claims
       properties:
         issue:
           $ref: '#/components/schemas/FindingGroup'
@@ -3043,6 +3433,13 @@ components:
             every place.
           type: string
           format: date-time
+        vendor_claims:
+          description: >-
+            The current claims of vendors, by vendor and then the newest first: for each place and vendor
+            the latest statement that covers it. Equal claims about several places are one item.
+          type: array
+          items:
+            $ref: '#/components/schemas/VendorClaim'
     FindingOrder:
       description: >-
         Why an issue has its place: its group, its position over all the issues in scope (no filter)
@@ -3768,7 +4165,8 @@ components:
     AuditSubjectKind:
       description: >-
         What an entry is about. `vulnerability_data`: a Grype DB, an enrichment snapshot or a feed
-        bundle; `audit_trail`: a checkpoint or a signing key; `other`: a subject of no known kind.
+        bundle; `vendor_vex`: an imported vendor VEX document; `audit_trail`: a checkpoint or a signing
+        key; `other`: a subject of no known kind.
       type: string
       enum:
         - software
@@ -3776,6 +4174,7 @@ components:
         - connection
         - cluster
         - vulnerability_data
+        - vendor_vex
         - signature_policy
         - audit_trail
         - other

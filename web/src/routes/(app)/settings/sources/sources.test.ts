@@ -84,16 +84,21 @@ function page(user: User): string {
 	return body;
 }
 
-test('only an admin gets the file input and Import', () => {
-	const admin = page({ username: 'ada', role: 'admin' });
+test('only an admin gets the bundle file input and its Import', () => {
+	// The vendor statements have their own import, for an analyst too (Story 5.7).
+	const bundle = (role: User['role']) => {
+		const body = page({ username: 'ada', role });
+		const from = body.indexOf('aria-labelledby="bundle-title"');
+		return body.slice(from, body.indexOf('</section>', from));
+	};
+	const admin = bundle('admin');
 	expect(admin).toMatch(/<input[^>]*type="file"/);
 	expect(admin).toMatch(
 		/<button\b[^>]*>\s*(?:<!--[^>]*-->\s*)*Import\s*(?:<!--[^>]*-->\s*)*<\/button>/
 	);
 	for (const role of ['analyst', 'auditor'] as const) {
-		const body = page({ username: 'ada', role });
-		expect(body, role).not.toMatch(/<input[^>]*type="file"/);
-		expect(body, role).not.toMatch(/<button\b[^>]*>[^<]*Import/);
+		expect(bundle(role), role).toContain('An admin imports offline feed bundles.');
+		expect(bundle(role), role).not.toMatch(/<input|<button/);
 	}
 });
 

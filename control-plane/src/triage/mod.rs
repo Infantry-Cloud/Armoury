@@ -1,16 +1,21 @@
 //! Triage capability (FR14): how a person handles an issue. Each decision is one insert-only row with
-//! its ledger entry; the issue reads compute the current status from these rows at read time.
+//! its ledger entry; the issue reads compute the current status from these rows at read time. `vendor`
+//! holds what vendors say, which never sets a status.
 
 mod api;
 mod store;
+mod vendor;
 mod vex;
 
 pub use api::take_over;
 pub(crate) use store::{Applied, Decision, Package, attached, current, decided, subjects};
+pub(crate) use vendor::claims as vendor_claims;
 
 use armoury_httpapi::{models, types::Nullable};
 use sqlx::PgPool;
 use uuid::Uuid;
+
+use crate::blob;
 
 /// The most characters of a justification, as the contract and `triage.decisions` have it.
 const JUSTIFICATION_MAX: usize = 4000;
@@ -27,6 +32,10 @@ pub enum Error {
     Software(Uuid),
     #[error("writing the VEX document: {0}")]
     Json(#[from] serde_json::Error),
+    #[error("storing the vendor's document: {0}")]
+    Store(#[from] blob::Error),
+    #[error("reading the vendor's document stopped: {0}")]
+    Stopped(#[from] tokio::task::JoinError),
 }
 
 /// A checked decision, ready to record.
@@ -74,15 +83,17 @@ impl New {
     }
 }
 
-/// Records decisions; `main.rs` builds it with the shared pool.
+/// Records decisions and vendors' documents; `main.rs` builds it with the shared pool and object store.
 #[derive(Clone, Debug)]
 pub struct Triage {
     pool: PgPool,
+    /// Holds the original bytes of each vendor's document.
+    blob: blob::Store,
 }
 
 impl Triage {
-    pub fn new(pool: PgPool) -> Self {
-        Self { pool }
+    pub fn new(pool: PgPool, blob: blob::Store) -> Self {
+        Self { pool, blob }
     }
 }
 

@@ -455,6 +455,54 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
 
 
 
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct ListVexDocumentsQueryParams {
+            /// The `next_cursor` of the previous page.
+                #[serde(rename = "cursor")]
+                #[validate(
+                        length(max = 256),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub cursor: Option<String>,
+            /// Documents per page; 25 when omitted.
+                #[serde(rename = "limit")]
+                #[validate(
+                        range(min = 1u32, max = 100u32),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub limit: Option<u32>,
+    }
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct ListVexStatementsPathParams {
+                pub id: uuid::Uuid,
+    }
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct ListVexStatementsQueryParams {
+            /// The `next_cursor` of the previous page.
+                #[serde(rename = "cursor")]
+                #[validate(
+                        length(max = 256),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub cursor: Option<String>,
+            /// Statements per page; 25 when omitted.
+                #[serde(rename = "limit")]
+                #[validate(
+                        range(min = 1u32, max = 100u32),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub limit: Option<u32>,
+    }
+
+
+
 /// How the agent's last heartbeat reached the agent port: `grpc` (the gRPC report stream) or `long_poll` (the HTTPS long-poll fallback, where HTTP/2 cannot pass).
 /// Enumeration of values.
 /// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
@@ -3252,7 +3300,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<AuditEntryLi
 
 
 
-/// What an entry is about. `vulnerability_data`: a Grype DB, an enrichment snapshot or a feed bundle; `audit_trail`: a checkpoint or a signing key; `other`: a subject of no known kind.
+/// What an entry is about. `vulnerability_data`: a Grype DB, an enrichment snapshot or a feed bundle; `vendor_vex`: an imported vendor VEX document; `audit_trail`: a checkpoint or a signing key; `other`: a subject of no known kind.
 /// Enumeration of values.
 /// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
 /// which helps with FFI.
@@ -3271,6 +3319,8 @@ pub enum AuditSubjectKind {
     Cluster,
     #[serde(rename = "vulnerability_data")]
     VulnerabilityData,
+    #[serde(rename = "vendor_vex")]
+    VendorVex,
     #[serde(rename = "signature_policy")]
     SignaturePolicy,
     #[serde(rename = "audit_trail")]
@@ -3294,6 +3344,7 @@ impl std::fmt::Display for AuditSubjectKind {
             AuditSubjectKind::Connection => write!(f, "connection"),
             AuditSubjectKind::Cluster => write!(f, "cluster"),
             AuditSubjectKind::VulnerabilityData => write!(f, "vulnerability_data"),
+            AuditSubjectKind::VendorVex => write!(f, "vendor_vex"),
             AuditSubjectKind::SignaturePolicy => write!(f, "signature_policy"),
             AuditSubjectKind::AuditTrail => write!(f, "audit_trail"),
             AuditSubjectKind::Other => write!(f, "other"),
@@ -3311,6 +3362,7 @@ impl std::str::FromStr for AuditSubjectKind {
             "connection" => std::result::Result::Ok(AuditSubjectKind::Connection),
             "cluster" => std::result::Result::Ok(AuditSubjectKind::Cluster),
             "vulnerability_data" => std::result::Result::Ok(AuditSubjectKind::VulnerabilityData),
+            "vendor_vex" => std::result::Result::Ok(AuditSubjectKind::VendorVex),
             "signature_policy" => std::result::Result::Ok(AuditSubjectKind::SignaturePolicy),
             "audit_trail" => std::result::Result::Ok(AuditSubjectKind::AuditTrail),
             "other" => std::result::Result::Ok(AuditSubjectKind::Other),
@@ -8471,7 +8523,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingCount
 
 
 
-/// One issue as the list gives it, with its order explanation and its decisions.
+/// One issue as the list gives it, with its order explanation, its decisions and what vendors say.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FindingDetail {
@@ -8492,18 +8544,24 @@ pub struct FindingDetail {
     #[serde(rename = "checked_at")]
     pub checked_at: jiff::Timestamp,
 
+    /// The current claims of vendors, by vendor and then the newest first: for each place and vendor the latest statement that covers it. Equal claims about several places are one item.
+    #[serde(rename = "vendor_claims")]
+          #[validate(nested)]
+    pub vendor_claims: Vec<models::VendorClaim>,
+
 }
 
 
 
 impl FindingDetail {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(issue: models::FindingGroup, order: models::FindingOrder, decisions: Vec<models::TriageDecision>, checked_at: jiff::Timestamp, ) -> FindingDetail {
+    pub fn new(issue: models::FindingGroup, order: models::FindingOrder, decisions: Vec<models::TriageDecision>, checked_at: jiff::Timestamp, vendor_claims: Vec<models::VendorClaim>, ) -> FindingDetail {
         FindingDetail {
  issue,
  order,
  decisions,
  checked_at,
+ vendor_claims,
         }
     }
 }
@@ -8521,6 +8579,8 @@ impl std::fmt::Display for FindingDetail {
             // Skipping decisions in query parameter serialization
 
             // Skipping checked_at in query parameter serialization
+
+            // Skipping vendor_claims in query parameter serialization
 
         ];
 
@@ -8543,6 +8603,7 @@ impl std::str::FromStr for FindingDetail {
             pub order: Vec<models::FindingOrder>,
             pub decisions: Vec<Vec<models::TriageDecision>>,
             pub checked_at: Vec<jiff::Timestamp>,
+            pub vendor_claims: Vec<Vec<models::VendorClaim>>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -8567,6 +8628,7 @@ impl std::str::FromStr for FindingDetail {
                     "decisions" => return std::result::Result::Err("Parsing a container in this style is not supported in FindingDetail".to_string()),
                     #[allow(clippy::redundant_clone)]
                     "checked_at" => intermediate_rep.checked_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "vendor_claims" => return std::result::Result::Err("Parsing a container in this style is not supported in FindingDetail".to_string()),
                     _ => return std::result::Result::Err("Unexpected key while parsing FindingDetail".to_string())
                 }
             }
@@ -8581,6 +8643,7 @@ impl std::str::FromStr for FindingDetail {
             order: intermediate_rep.order.into_iter().next().ok_or_else(|| "order missing in FindingDetail".to_string())?,
             decisions: intermediate_rep.decisions.into_iter().next().ok_or_else(|| "decisions missing in FindingDetail".to_string())?,
             checked_at: intermediate_rep.checked_at.into_iter().next().ok_or_else(|| "checked_at missing in FindingDetail".to_string())?,
+            vendor_claims: intermediate_rep.vendor_claims.into_iter().next().ok_or_else(|| "vendor_claims missing in FindingDetail".to_string())?,
         })
     }
 }
@@ -17495,7 +17558,796 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<User> {
 
 
 
-/// The VEX formats that Armoury writes.
+/// What a vendor says now about an issue, at the places that the statement covers. Display-only: it never sets a status, a count, a filter match or Needs attention.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct VendorClaim {
+    #[serde(rename = "vendor")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub vendor: String,
+
+    #[serde(rename = "status")]
+          #[validate(nested)]
+    pub status: models::VendorStatus,
+
+    /// The vendor's own word, for example `false_positive` or `exploitable`.
+    #[serde(rename = "stated_status")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub stated_status: String,
+
+    /// The format's code for the reason, for example `vulnerable_code_not_present`.
+    #[serde(rename = "justification")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub justification: Option<String>,
+
+    /// The vendor's own text, unchanged.
+    #[serde(rename = "text")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub text: Option<String>,
+
+    /// The ID that the vendor names; it can be another alias than the key ID.
+    #[serde(rename = "vulnerability_id")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub vulnerability_id: String,
+
+    /// The statement's own time, else the document's; the import's without one, or when it is later than the import.
+    #[serde(rename = "stated_at")]
+    pub stated_at: jiff::Timestamp,
+
+    #[serde(rename = "document")]
+          #[validate(nested)]
+    pub document: models::VexDocument,
+
+    #[serde(rename = "rule")]
+          #[validate(nested)]
+    pub rule: models::VexMatchRule,
+
+    /// The places of the issue that this claim covers.
+    #[serde(rename = "places")]
+    pub places: i64,
+
+}
+
+
+
+impl VendorClaim {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(vendor: String, status: models::VendorStatus, stated_status: String, vulnerability_id: String, stated_at: jiff::Timestamp, document: models::VexDocument, rule: models::VexMatchRule, places: i64, ) -> VendorClaim {
+        VendorClaim {
+ vendor,
+ status,
+ stated_status,
+ justification: None,
+ text: None,
+ vulnerability_id,
+ stated_at,
+ document,
+ rule,
+ places,
+        }
+    }
+}
+
+/// Converts the VendorClaim value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for VendorClaim {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("vendor".to_string()),
+            Some(self.vendor.to_string()),
+
+            // Skipping status in query parameter serialization
+
+
+            Some("stated_status".to_string()),
+            Some(self.stated_status.to_string()),
+
+
+            self.justification.as_ref().map(|justification| {
+                [
+                    "justification".to_string(),
+                    justification.to_string(),
+                ].join(",")
+            }),
+
+
+            self.text.as_ref().map(|text| {
+                [
+                    "text".to_string(),
+                    text.to_string(),
+                ].join(",")
+            }),
+
+
+            Some("vulnerability_id".to_string()),
+            Some(self.vulnerability_id.to_string()),
+
+            // Skipping stated_at in query parameter serialization
+
+            // Skipping document in query parameter serialization
+
+            // Skipping rule in query parameter serialization
+
+
+            Some("places".to_string()),
+            Some(self.places.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a VendorClaim value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for VendorClaim {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub vendor: Vec<String>,
+            pub status: Vec<models::VendorStatus>,
+            pub stated_status: Vec<String>,
+            pub justification: Vec<String>,
+            pub text: Vec<String>,
+            pub vulnerability_id: Vec<String>,
+            pub stated_at: Vec<jiff::Timestamp>,
+            pub document: Vec<models::VexDocument>,
+            pub rule: Vec<models::VexMatchRule>,
+            pub places: Vec<i64>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing VendorClaim".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "vendor" => intermediate_rep.vendor.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "status" => intermediate_rep.status.push(<models::VendorStatus as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "stated_status" => intermediate_rep.stated_status.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "justification" => intermediate_rep.justification.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "text" => intermediate_rep.text.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "vulnerability_id" => intermediate_rep.vulnerability_id.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "stated_at" => intermediate_rep.stated_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "document" => intermediate_rep.document.push(<models::VexDocument as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "rule" => intermediate_rep.rule.push(<models::VexMatchRule as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "places" => intermediate_rep.places.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing VendorClaim".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(VendorClaim {
+            vendor: intermediate_rep.vendor.into_iter().next().ok_or_else(|| "vendor missing in VendorClaim".to_string())?,
+            status: intermediate_rep.status.into_iter().next().ok_or_else(|| "status missing in VendorClaim".to_string())?,
+            stated_status: intermediate_rep.stated_status.into_iter().next().ok_or_else(|| "stated_status missing in VendorClaim".to_string())?,
+            justification: intermediate_rep.justification.into_iter().next(),
+            text: intermediate_rep.text.into_iter().next(),
+            vulnerability_id: intermediate_rep.vulnerability_id.into_iter().next().ok_or_else(|| "vulnerability_id missing in VendorClaim".to_string())?,
+            stated_at: intermediate_rep.stated_at.into_iter().next().ok_or_else(|| "stated_at missing in VendorClaim".to_string())?,
+            document: intermediate_rep.document.into_iter().next().ok_or_else(|| "document missing in VendorClaim".to_string())?,
+            rule: intermediate_rep.rule.into_iter().next().ok_or_else(|| "rule missing in VendorClaim".to_string())?,
+            places: intermediate_rep.places.into_iter().next().ok_or_else(|| "places missing in VendorClaim".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<VendorClaim> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<VendorClaim>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<VendorClaim>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for VendorClaim - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<VendorClaim> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <VendorClaim as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into VendorClaim - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// What a vendor says about a vulnerability in its product. It is never a review status: only a person's decision is.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum VendorStatus {
+    #[serde(rename = "not_affected")]
+    NotAffected,
+    #[serde(rename = "affected")]
+    Affected,
+    #[serde(rename = "fixed")]
+    Fixed,
+    #[serde(rename = "under_investigation")]
+    UnderInvestigation,
+}
+
+impl validator::Validate for VendorStatus
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for VendorStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            VendorStatus::NotAffected => write!(f, "not_affected"),
+            VendorStatus::Affected => write!(f, "affected"),
+            VendorStatus::Fixed => write!(f, "fixed"),
+            VendorStatus::UnderInvestigation => write!(f, "under_investigation"),
+        }
+    }
+}
+
+impl std::str::FromStr for VendorStatus {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "not_affected" => std::result::Result::Ok(VendorStatus::NotAffected),
+            "affected" => std::result::Result::Ok(VendorStatus::Affected),
+            "fixed" => std::result::Result::Ok(VendorStatus::Fixed),
+            "under_investigation" => std::result::Result::Ok(VendorStatus::UnderInvestigation),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
+
+
+/// One imported vendor VEX document; it never changes.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct VexDocument {
+    #[serde(rename = "id")]
+    pub id: uuid::Uuid,
+
+    /// The author that the document names; Armoury does not check a signature.
+    #[serde(rename = "vendor")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub vendor: String,
+
+    #[serde(rename = "format")]
+          #[validate(nested)]
+    pub format: models::VexFormat,
+
+    /// The document's own ID (OpenVEX `@id`, CycloneDX `serialNumber`); absent when it has none.
+    #[serde(rename = "document_id")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub document_id: Option<String>,
+
+    /// The document's own version.
+    #[serde(rename = "version")]
+    pub version: i64,
+
+    /// The document's own time; absent when it names none.
+    #[serde(rename = "issued_at")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub issued_at: Option<jiff::Timestamp>,
+
+    /// `sha256:<hex>` of the document as it was sent.
+    #[serde(rename = "digest")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub digest: String,
+
+    #[serde(rename = "statements")]
+    pub statements: i64,
+
+    #[serde(rename = "imported_at")]
+    pub imported_at: jiff::Timestamp,
+
+    /// The user name of the person who imported it.
+    #[serde(rename = "imported_by")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub imported_by: String,
+
+    /// The document that replaced this one; absent while its statements are current.
+    #[serde(rename = "replaced_by")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub replaced_by: Option<uuid::Uuid>,
+
+}
+
+
+
+impl VexDocument {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(id: uuid::Uuid, vendor: String, format: models::VexFormat, version: i64, digest: String, statements: i64, imported_at: jiff::Timestamp, imported_by: String, ) -> VexDocument {
+        VexDocument {
+ id,
+ vendor,
+ format,
+ document_id: None,
+ version,
+ issued_at: None,
+ digest,
+ statements,
+ imported_at,
+ imported_by,
+ replaced_by: None,
+        }
+    }
+}
+
+/// Converts the VexDocument value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for VexDocument {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping id in query parameter serialization
+
+
+            Some("vendor".to_string()),
+            Some(self.vendor.to_string()),
+
+            // Skipping format in query parameter serialization
+
+
+            self.document_id.as_ref().map(|document_id| {
+                [
+                    "document_id".to_string(),
+                    document_id.to_string(),
+                ].join(",")
+            }),
+
+
+            Some("version".to_string()),
+            Some(self.version.to_string()),
+
+            // Skipping issued_at in query parameter serialization
+
+
+            Some("digest".to_string()),
+            Some(self.digest.to_string()),
+
+
+            Some("statements".to_string()),
+            Some(self.statements.to_string()),
+
+            // Skipping imported_at in query parameter serialization
+
+
+            Some("imported_by".to_string()),
+            Some(self.imported_by.to_string()),
+
+            // Skipping replaced_by in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a VexDocument value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for VexDocument {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub id: Vec<uuid::Uuid>,
+            pub vendor: Vec<String>,
+            pub format: Vec<models::VexFormat>,
+            pub document_id: Vec<String>,
+            pub version: Vec<i64>,
+            pub issued_at: Vec<jiff::Timestamp>,
+            pub digest: Vec<String>,
+            pub statements: Vec<i64>,
+            pub imported_at: Vec<jiff::Timestamp>,
+            pub imported_by: Vec<String>,
+            pub replaced_by: Vec<uuid::Uuid>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing VexDocument".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "id" => intermediate_rep.id.push(<uuid::Uuid as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "vendor" => intermediate_rep.vendor.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "format" => intermediate_rep.format.push(<models::VexFormat as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "document_id" => intermediate_rep.document_id.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "version" => intermediate_rep.version.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "issued_at" => intermediate_rep.issued_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "digest" => intermediate_rep.digest.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "statements" => intermediate_rep.statements.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "imported_at" => intermediate_rep.imported_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "imported_by" => intermediate_rep.imported_by.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "replaced_by" => intermediate_rep.replaced_by.push(<uuid::Uuid as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing VexDocument".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(VexDocument {
+            id: intermediate_rep.id.into_iter().next().ok_or_else(|| "id missing in VexDocument".to_string())?,
+            vendor: intermediate_rep.vendor.into_iter().next().ok_or_else(|| "vendor missing in VexDocument".to_string())?,
+            format: intermediate_rep.format.into_iter().next().ok_or_else(|| "format missing in VexDocument".to_string())?,
+            document_id: intermediate_rep.document_id.into_iter().next(),
+            version: intermediate_rep.version.into_iter().next().ok_or_else(|| "version missing in VexDocument".to_string())?,
+            issued_at: intermediate_rep.issued_at.into_iter().next(),
+            digest: intermediate_rep.digest.into_iter().next().ok_or_else(|| "digest missing in VexDocument".to_string())?,
+            statements: intermediate_rep.statements.into_iter().next().ok_or_else(|| "statements missing in VexDocument".to_string())?,
+            imported_at: intermediate_rep.imported_at.into_iter().next().ok_or_else(|| "imported_at missing in VexDocument".to_string())?,
+            imported_by: intermediate_rep.imported_by.into_iter().next().ok_or_else(|| "imported_by missing in VexDocument".to_string())?,
+            replaced_by: intermediate_rep.replaced_by.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<VexDocument> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<VexDocument>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<VexDocument>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for VexDocument - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<VexDocument> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <VexDocument as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into VexDocument - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// The stored document and how many of its statements match the fleet now.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct VexDocumentImport {
+    #[serde(rename = "document")]
+          #[validate(nested)]
+    pub document: models::VexDocument,
+
+    /// The statements that match a piece of software in scope or a package in one.
+    #[serde(rename = "matched")]
+    pub matched: i64,
+
+}
+
+
+
+impl VexDocumentImport {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(document: models::VexDocument, matched: i64, ) -> VexDocumentImport {
+        VexDocumentImport {
+ document,
+ matched,
+        }
+    }
+}
+
+/// Converts the VexDocumentImport value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for VexDocumentImport {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping document in query parameter serialization
+
+
+            Some("matched".to_string()),
+            Some(self.matched.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a VexDocumentImport value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for VexDocumentImport {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub document: Vec<models::VexDocument>,
+            pub matched: Vec<i64>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing VexDocumentImport".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "document" => intermediate_rep.document.push(<models::VexDocument as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "matched" => intermediate_rep.matched.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing VexDocumentImport".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(VexDocumentImport {
+            document: intermediate_rep.document.into_iter().next().ok_or_else(|| "document missing in VexDocumentImport".to_string())?,
+            matched: intermediate_rep.matched.into_iter().next().ok_or_else(|| "matched missing in VexDocumentImport".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<VexDocumentImport> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<VexDocumentImport>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<VexDocumentImport>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for VexDocumentImport - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<VexDocumentImport> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <VexDocumentImport as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into VexDocumentImport - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct VexDocumentList {
+    #[serde(rename = "items")]
+          #[validate(nested)]
+    pub items: Vec<models::VexDocument>,
+
+    #[serde(rename = "page")]
+          #[validate(nested)]
+    pub page: models::Page,
+
+}
+
+
+
+impl VexDocumentList {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(items: Vec<models::VexDocument>, page: models::Page, ) -> VexDocumentList {
+        VexDocumentList {
+ items,
+ page,
+        }
+    }
+}
+
+/// Converts the VexDocumentList value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for VexDocumentList {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping items in query parameter serialization
+
+            // Skipping page in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a VexDocumentList value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for VexDocumentList {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub items: Vec<Vec<models::VexDocument>>,
+            pub page: Vec<models::Page>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing VexDocumentList".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    "items" => return std::result::Result::Err("Parsing a container in this style is not supported in VexDocumentList".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "page" => intermediate_rep.page.push(<models::Page as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing VexDocumentList".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(VexDocumentList {
+            items: intermediate_rep.items.into_iter().next().ok_or_else(|| "items missing in VexDocumentList".to_string())?,
+            page: intermediate_rep.page.into_iter().next().ok_or_else(|| "page missing in VexDocumentList".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<VexDocumentList> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<VexDocumentList>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<VexDocumentList>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for VexDocumentList - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<VexDocumentList> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <VexDocumentList as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into VexDocumentList - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// The VEX formats that Armoury writes and reads.
 /// Enumeration of values.
 /// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
 /// which helps with FFI.
@@ -17537,4 +18389,679 @@ impl std::str::FromStr for VexFormat {
         }
     }
 }
+
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct VexMatch {
+    #[serde(rename = "rule")]
+          #[validate(nested)]
+    pub rule: models::VexMatchRule,
+
+    /// The pieces of software in scope that this rule matched.
+    #[serde(rename = "software")]
+    pub software: i64,
+
+}
+
+
+
+impl VexMatch {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(rule: models::VexMatchRule, software: i64, ) -> VexMatch {
+        VexMatch {
+ rule,
+ software,
+        }
+    }
+}
+
+/// Converts the VexMatch value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for VexMatch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping rule in query parameter serialization
+
+
+            Some("software".to_string()),
+            Some(self.software.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a VexMatch value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for VexMatch {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub rule: Vec<models::VexMatchRule>,
+            pub software: Vec<i64>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing VexMatch".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "rule" => intermediate_rep.rule.push(<models::VexMatchRule as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "software" => intermediate_rep.software.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing VexMatch".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(VexMatch {
+            rule: intermediate_rep.rule.into_iter().next().ok_or_else(|| "rule missing in VexMatch".to_string())?,
+            software: intermediate_rep.software.into_iter().next().ok_or_else(|| "software missing in VexMatch".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<VexMatch> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<VexMatch>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<VexMatch>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for VexMatch - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<VexMatch> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <VexMatch as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into VexMatch - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// How a vendor's product was matched, by exact identifiers only, the most specific rule first.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum VexMatchRule {
+    #[serde(rename = "image_digest")]
+    ImageDigest,
+    #[serde(rename = "purl_with_version")]
+    PurlWithVersion,
+    #[serde(rename = "purl_without_version")]
+    PurlWithoutVersion,
+}
+
+impl validator::Validate for VexMatchRule
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for VexMatchRule {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            VexMatchRule::ImageDigest => write!(f, "image_digest"),
+            VexMatchRule::PurlWithVersion => write!(f, "purl_with_version"),
+            VexMatchRule::PurlWithoutVersion => write!(f, "purl_without_version"),
+        }
+    }
+}
+
+impl std::str::FromStr for VexMatchRule {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "image_digest" => std::result::Result::Ok(VexMatchRule::ImageDigest),
+            "purl_with_version" => std::result::Result::Ok(VexMatchRule::PurlWithVersion),
+            "purl_without_version" => std::result::Result::Ok(VexMatchRule::PurlWithoutVersion),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
+
+
+/// What a statement is about, as the vendor names it.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct VexProduct {
+    #[serde(rename = "name")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub name: String,
+
+    /// The component of the product that the statement is about; absent for the whole product.
+    #[serde(rename = "component")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub component: Option<String>,
+
+}
+
+
+
+impl VexProduct {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(name: String, ) -> VexProduct {
+        VexProduct {
+ name,
+ component: None,
+        }
+    }
+}
+
+/// Converts the VexProduct value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for VexProduct {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("name".to_string()),
+            Some(self.name.to_string()),
+
+
+            self.component.as_ref().map(|component| {
+                [
+                    "component".to_string(),
+                    component.to_string(),
+                ].join(",")
+            }),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a VexProduct value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for VexProduct {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub name: Vec<String>,
+            pub component: Vec<String>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing VexProduct".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "name" => intermediate_rep.name.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "component" => intermediate_rep.component.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing VexProduct".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(VexProduct {
+            name: intermediate_rep.name.into_iter().next().ok_or_else(|| "name missing in VexProduct".to_string())?,
+            component: intermediate_rep.component.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<VexProduct> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<VexProduct>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<VexProduct>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for VexProduct - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<VexProduct> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <VexProduct as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into VexProduct - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// One statement of a vendor's document, and what it matches in the fleet now.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct VexStatement {
+    /// The ID that the vendor names first.
+    #[serde(rename = "vulnerability_id")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub vulnerability_id: String,
+
+    /// The other IDs that the statement names.
+    #[serde(rename = "aliases")]
+          #[validate(custom(function = "check_xss_vec_string"))]
+    pub aliases: Vec<String>,
+
+    #[serde(rename = "status")]
+          #[validate(nested)]
+    pub status: models::VendorStatus,
+
+    /// The vendor's own word, for example `false_positive` or `exploitable`.
+    #[serde(rename = "stated_status")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub stated_status: String,
+
+    /// The format's code for the reason, for example `vulnerable_code_not_present`.
+    #[serde(rename = "justification")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub justification: Option<String>,
+
+    /// The vendor's own text, unchanged.
+    #[serde(rename = "text")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub text: Option<String>,
+
+    /// The statement's own time, else the document's; the import's without one, or when it is later than the import.
+    #[serde(rename = "stated_at")]
+    pub stated_at: jiff::Timestamp,
+
+    /// The first 10 products, as the vendor names them.
+    #[serde(rename = "products")]
+          #[validate(nested)]
+    pub products: Vec<models::VexProduct>,
+
+    /// All products of the statement; each named component of a product counts.
+    #[serde(rename = "product_count")]
+    pub product_count: i64,
+
+    /// The pieces of software that it matches, by rule; empty: no fleet match. Software that two rules match counts under the more specific one.
+    #[serde(rename = "matches")]
+          #[validate(nested)]
+    pub matches: Vec<models::VexMatch>,
+
+}
+
+
+
+impl VexStatement {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(vulnerability_id: String, aliases: Vec<String>, status: models::VendorStatus, stated_status: String, stated_at: jiff::Timestamp, products: Vec<models::VexProduct>, product_count: i64, matches: Vec<models::VexMatch>, ) -> VexStatement {
+        VexStatement {
+ vulnerability_id,
+ aliases,
+ status,
+ stated_status,
+ justification: None,
+ text: None,
+ stated_at,
+ products,
+ product_count,
+ matches,
+        }
+    }
+}
+
+/// Converts the VexStatement value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for VexStatement {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+
+            Some("vulnerability_id".to_string()),
+            Some(self.vulnerability_id.to_string()),
+
+
+            Some("aliases".to_string()),
+            Some(self.aliases.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",")),
+
+            // Skipping status in query parameter serialization
+
+
+            Some("stated_status".to_string()),
+            Some(self.stated_status.to_string()),
+
+
+            self.justification.as_ref().map(|justification| {
+                [
+                    "justification".to_string(),
+                    justification.to_string(),
+                ].join(",")
+            }),
+
+
+            self.text.as_ref().map(|text| {
+                [
+                    "text".to_string(),
+                    text.to_string(),
+                ].join(",")
+            }),
+
+            // Skipping stated_at in query parameter serialization
+
+            // Skipping products in query parameter serialization
+
+
+            Some("product_count".to_string()),
+            Some(self.product_count.to_string()),
+
+            // Skipping matches in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a VexStatement value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for VexStatement {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub vulnerability_id: Vec<String>,
+            pub aliases: Vec<Vec<String>>,
+            pub status: Vec<models::VendorStatus>,
+            pub stated_status: Vec<String>,
+            pub justification: Vec<String>,
+            pub text: Vec<String>,
+            pub stated_at: Vec<jiff::Timestamp>,
+            pub products: Vec<Vec<models::VexProduct>>,
+            pub product_count: Vec<i64>,
+            pub matches: Vec<Vec<models::VexMatch>>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing VexStatement".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "vulnerability_id" => intermediate_rep.vulnerability_id.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "aliases" => return std::result::Result::Err("Parsing a container in this style is not supported in VexStatement".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "status" => intermediate_rep.status.push(<models::VendorStatus as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "stated_status" => intermediate_rep.stated_status.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "justification" => intermediate_rep.justification.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "text" => intermediate_rep.text.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "stated_at" => intermediate_rep.stated_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "products" => return std::result::Result::Err("Parsing a container in this style is not supported in VexStatement".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "product_count" => intermediate_rep.product_count.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "matches" => return std::result::Result::Err("Parsing a container in this style is not supported in VexStatement".to_string()),
+                    _ => return std::result::Result::Err("Unexpected key while parsing VexStatement".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(VexStatement {
+            vulnerability_id: intermediate_rep.vulnerability_id.into_iter().next().ok_or_else(|| "vulnerability_id missing in VexStatement".to_string())?,
+            aliases: intermediate_rep.aliases.into_iter().next().ok_or_else(|| "aliases missing in VexStatement".to_string())?,
+            status: intermediate_rep.status.into_iter().next().ok_or_else(|| "status missing in VexStatement".to_string())?,
+            stated_status: intermediate_rep.stated_status.into_iter().next().ok_or_else(|| "stated_status missing in VexStatement".to_string())?,
+            justification: intermediate_rep.justification.into_iter().next(),
+            text: intermediate_rep.text.into_iter().next(),
+            stated_at: intermediate_rep.stated_at.into_iter().next().ok_or_else(|| "stated_at missing in VexStatement".to_string())?,
+            products: intermediate_rep.products.into_iter().next().ok_or_else(|| "products missing in VexStatement".to_string())?,
+            product_count: intermediate_rep.product_count.into_iter().next().ok_or_else(|| "product_count missing in VexStatement".to_string())?,
+            matches: intermediate_rep.matches.into_iter().next().ok_or_else(|| "matches missing in VexStatement".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<VexStatement> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<VexStatement>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<VexStatement>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for VexStatement - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<VexStatement> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <VexStatement as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into VexStatement - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct VexStatementList {
+    #[serde(rename = "items")]
+          #[validate(nested)]
+    pub items: Vec<models::VexStatement>,
+
+    #[serde(rename = "page")]
+          #[validate(nested)]
+    pub page: models::Page,
+
+}
+
+
+
+impl VexStatementList {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(items: Vec<models::VexStatement>, page: models::Page, ) -> VexStatementList {
+        VexStatementList {
+ items,
+ page,
+        }
+    }
+}
+
+/// Converts the VexStatementList value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for VexStatementList {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping items in query parameter serialization
+
+            // Skipping page in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a VexStatementList value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for VexStatementList {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub items: Vec<Vec<models::VexStatement>>,
+            pub page: Vec<models::Page>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing VexStatementList".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    "items" => return std::result::Result::Err("Parsing a container in this style is not supported in VexStatementList".to_string()),
+                    #[allow(clippy::redundant_clone)]
+                    "page" => intermediate_rep.page.push(<models::Page as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing VexStatementList".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(VexStatementList {
+            items: intermediate_rep.items.into_iter().next().ok_or_else(|| "items missing in VexStatementList".to_string())?,
+            page: intermediate_rep.page.into_iter().next().ok_or_else(|| "page missing in VexStatementList".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<VexStatementList> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<VexStatementList>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<VexStatementList>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for VexStatementList - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<VexStatementList> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <VexStatementList as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into VexStatementList - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
 

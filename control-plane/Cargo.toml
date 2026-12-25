@@ -56,6 +56,7 @@ rustls.workspace = true
 rusty-s3.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+serde_path_to_error.workspace = true
 semver.workspace = true
 sha2.workspace = true
 sqlx = { workspace = true, features = ["macros"] }

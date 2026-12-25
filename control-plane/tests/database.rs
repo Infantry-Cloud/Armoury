@@ -123,4 +123,7 @@ mod software_check;
 mod software_deployment;
 mod software_deployment_history;
 mod val_3_age;
+mod vendor_vex;
+mod vendor_vex_claims;
+mod vendor_vex_refusals;
 mod vex_export;

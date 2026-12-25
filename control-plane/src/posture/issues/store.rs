@@ -1,7 +1,7 @@
 //! The finding-group reads (ARCH38), each in one read-only snapshot: a page with the fleet-wide counts,
 //! or one issue with its position in the order.
 
-use armoury_httpapi::models::{FindingKind, SeverityGroup, TriageStatus};
+use armoury_httpapi::models::{FindingKind, SeverityGroup, TriageStatus, VendorClaim};
 use sqlx::{
     AssertSqlSafe, PgConnection, PgPool, Postgres, Transaction, postgres::PgArguments,
     query::QueryAs,
@@ -197,6 +197,8 @@ pub struct One {
     pub row: Row,
     /// Every decision on the issue, the newest first.
     pub decisions: Vec<triage::Decision>,
+    /// What vendors say about it now; it changes nothing else here.
+    pub vendor_claims: Vec<VendorClaim>,
     pub position: i64,
     pub group_size: i64,
     pub kev: Option<Snapshot>,
@@ -239,6 +241,13 @@ pub async fn read_one(pool: &PgPool, issue: &str) -> Result<Option<One>, Error> 
         package_version: placed.row.package_version.clone(),
     };
     let decisions = triage::attached(&mut transaction, &package, &placed.row.aliases).await?;
+    let vendor_claims = triage::vendor_claims(
+        &mut transaction,
+        &placed.row.vulnerability_id,
+        &package,
+        &placed.row.aliases,
+    )
+    .await?;
     let kev = current(&mut transaction, "kev").await?;
     let epss = current(&mut transaction, "epss").await?;
     let checked_us = checked(&mut transaction, &placed.row).await?;
@@ -246,6 +255,7 @@ pub async fn read_one(pool: &PgPool, issue: &str) -> Result<Option<One>, Error> 
     Ok(Some(One {
         row: placed.row,
         decisions,
+        vendor_claims,
         position: placed.position,
         group_size: placed.group_size,
         kev,

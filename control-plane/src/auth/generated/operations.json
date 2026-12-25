@@ -235,6 +235,33 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/vex-documents",
+    "operation_id": "listVexDocuments",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/vex-documents",
+    "operation_id": "importVexDocument",
+    "role": "analyst",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/vex-documents/{id}/statements",
+    "operation_id": "listVexStatements",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/artifacts",
     "operation_id": "listArtifacts",
     "role": "auditor",

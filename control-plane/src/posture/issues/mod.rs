@@ -91,6 +91,7 @@ impl Issues {
             order,
             decisions,
             checked_at,
+            one.vendor_claims,
         )))
     }
 }

@@ -410,6 +410,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/vex-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the imported vendor VEX documents, the newest import first */
+        get: operations["listVexDocuments"];
+        put?: never;
+        /**
+         * Import a vendor's VEX document; its statements show beside the findings that they match
+         * @description The body is the document itself, at most 10 MiB and 50,000 statements and products: OpenVEX 0.2.0, or CycloneDX 1.4, 1.5 or 1.6 as JSON. It is taken whole or refused whole, and its bytes are stored unchanged. A statement is display-only: it never sets a review status, a count or a filter match. A document with the same vendor and the same ID replaces the earlier version, which stays in the list.
+         */
+        post: operations["importVexDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/vex-documents/{id}/statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the statements of one vendor VEX document and what they match in the fleet now */
+        get: operations["listVexStatements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/artifacts": {
         parameters: {
             query?: never;
@@ -1152,10 +1190,137 @@ export interface components {
          */
         DecisionScope: "all_places";
         /**
-         * @description The VEX formats that Armoury writes.
+         * @description The VEX formats that Armoury writes and reads.
          * @enum {string}
          */
         VexFormat: "openvex" | "cyclonedx";
+        /**
+         * @description What a vendor says about a vulnerability in its product. It is never a review status: only a person's decision is.
+         * @enum {string}
+         */
+        VendorStatus: "not_affected" | "affected" | "fixed" | "under_investigation";
+        /**
+         * @description How a vendor's product was matched, by exact identifiers only, the most specific rule first.
+         * @enum {string}
+         */
+        VexMatchRule: "image_digest" | "purl_with_version" | "purl_without_version";
+        /** @description One imported vendor VEX document; it never changes. */
+        VexDocument: {
+            /** Format: uuid */
+            id: string;
+            /** @description The author that the document names; Armoury does not check a signature. */
+            vendor: string;
+            format: components["schemas"]["VexFormat"];
+            /** @description The document's own ID (OpenVEX `@id`, CycloneDX `serialNumber`); absent when it has none. */
+            document_id?: string;
+            /**
+             * Format: int64
+             * @description The document's own version.
+             */
+            version: number;
+            /**
+             * Format: date-time
+             * @description The document's own time; absent when it names none.
+             */
+            issued_at?: string;
+            /** @description `sha256:<hex>` of the document as it was sent. */
+            digest: string;
+            /** Format: int64 */
+            statements: number;
+            /** Format: date-time */
+            imported_at: string;
+            /** @description The user name of the person who imported it. */
+            imported_by: string;
+            /**
+             * Format: uuid
+             * @description The document that replaced this one; absent while its statements are current.
+             */
+            replaced_by?: string;
+        };
+        VexDocumentList: {
+            items: components["schemas"]["VexDocument"][];
+            page: components["schemas"]["Page"];
+        };
+        /** @description The stored document and how many of its statements match the fleet now. */
+        VexDocumentImport: {
+            document: components["schemas"]["VexDocument"];
+            /**
+             * Format: int64
+             * @description The statements that match a piece of software in scope or a package in one.
+             */
+            matched: number;
+        };
+        /** @description One statement of a vendor's document, and what it matches in the fleet now. */
+        VexStatement: {
+            /** @description The ID that the vendor names first. */
+            vulnerability_id: string;
+            /** @description The other IDs that the statement names. */
+            aliases: string[];
+            status: components["schemas"]["VendorStatus"];
+            /** @description The vendor's own word, for example `false_positive` or `exploitable`. */
+            stated_status: string;
+            /** @description The format's code for the reason, for example `vulnerable_code_not_present`. */
+            justification?: string;
+            /** @description The vendor's own text, unchanged. */
+            text?: string;
+            /**
+             * Format: date-time
+             * @description The statement's own time, else the document's; the import's without one, or when it is later than the import.
+             */
+            stated_at: string;
+            /** @description The first 10 products, as the vendor names them. */
+            products: components["schemas"]["VexProduct"][];
+            /**
+             * Format: int64
+             * @description All products of the statement; each named component of a product counts.
+             */
+            product_count: number;
+            /** @description The pieces of software that it matches, by rule; empty: no fleet match. Software that two rules match counts under the more specific one. */
+            matches: components["schemas"]["VexMatch"][];
+        };
+        /** @description What a statement is about, as the vendor names it. */
+        VexProduct: {
+            name: string;
+            /** @description The component of the product that the statement is about; absent for the whole product. */
+            component?: string;
+        };
+        VexMatch: {
+            rule: components["schemas"]["VexMatchRule"];
+            /**
+             * Format: int64
+             * @description The pieces of software in scope that this rule matched.
+             */
+            software: number;
+        };
+        VexStatementList: {
+            items: components["schemas"]["VexStatement"][];
+            page: components["schemas"]["Page"];
+        };
+        /** @description What a vendor says now about an issue, at the places that the statement covers. Display-only: it never sets a status, a count, a filter match or Needs attention. */
+        VendorClaim: {
+            vendor: string;
+            status: components["schemas"]["VendorStatus"];
+            /** @description The vendor's own word, for example `false_positive` or `exploitable`. */
+            stated_status: string;
+            /** @description The format's code for the reason, for example `vulnerable_code_not_present`. */
+            justification?: string;
+            /** @description The vendor's own text, unchanged. */
+            text?: string;
+            /** @description The ID that the vendor names; it can be another alias than the key ID. */
+            vulnerability_id: string;
+            /**
+             * Format: date-time
+             * @description The statement's own time, else the document's; the import's without one, or when it is later than the import.
+             */
+            stated_at: string;
+            document: components["schemas"]["VexDocument"];
+            rule: components["schemas"]["VexMatchRule"];
+            /**
+             * Format: int64
+             * @description The places of the issue that this claim covers.
+             */
+            places: number;
+        };
         /** @description A decision to record; another field refuses it. */
         TriageDecisionInput: {
             status: components["schemas"]["DecisionStatus"];
@@ -1330,7 +1495,7 @@ export interface components {
             sources: components["schemas"]["FindingSource"][];
             details?: components["schemas"]["IssueDetails"];
         };
-        /** @description One issue as the list gives it, with its order explanation and its decisions. */
+        /** @description One issue as the list gives it, with its order explanation, its decisions and what vendors say. */
         FindingDetail: {
             issue: components["schemas"]["FindingGroup"];
             order: components["schemas"]["FindingOrder"];
@@ -1341,6 +1506,8 @@ export interface components {
              * @description When the place of this issue that was checked longest ago was checked, so it is true for every place.
              */
             checked_at: string;
+            /** @description The current claims of vendors, by vendor and then the newest first: for each place and vendor the latest statement that covers it. Equal claims about several places are one item. */
+            vendor_claims: components["schemas"]["VendorClaim"][];
         };
         /** @description Why an issue has its place: its group, its position over all the issues in scope (no filter) and each input of the order. An explanation, never a rating. */
         FindingOrder: {
@@ -1720,10 +1887,10 @@ export interface components {
             page: components["schemas"]["Page"];
         };
         /**
-         * @description What an entry is about. `vulnerability_data`: a Grype DB, an enrichment snapshot or a feed bundle; `audit_trail`: a checkpoint or a signing key; `other`: a subject of no known kind.
+         * @description What an entry is about. `vulnerability_data`: a Grype DB, an enrichment snapshot or a feed bundle; `vendor_vex`: an imported vendor VEX document; `audit_trail`: a checkpoint or a signing key; `other`: a subject of no known kind.
          * @enum {string}
          */
-        AuditSubjectKind: "software" | "finding" | "connection" | "cluster" | "vulnerability_data" | "signature_policy" | "audit_trail" | "other";
+        AuditSubjectKind: "software" | "finding" | "connection" | "cluster" | "vulnerability_data" | "vendor_vex" | "signature_policy" | "audit_trail" | "other";
         /** @description One evidence ledger entry; entries are never edited or removed. */
         AuditEntry: {
             /** Format: uuid */
@@ -2922,6 +3089,181 @@ export interface operations {
             };
             /** @description No finding in the scope is reviewed, so there is no document (code `no_decisions`). */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listVexDocuments: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: string;
+                /** @description Documents per page; 25 when omitted. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of documents; a replaced one stays in the list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VexDocumentList"];
+                };
+            };
+            /** @description The cursor or limit is not valid (code `invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    importVexDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The document as stored, together with its evidence ledger entry. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VexDocumentImport"];
+                };
+            };
+            /** @description The upload stopped before its end (code `invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The document is not newer than the stored one with its vendor and ID, or its bytes are stored already (code `vex_not_newer`). Nothing is stored. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The document is larger than 10 MiB (code `payload_too_large`). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The body is not `application/json` (code `unsupported_media_type`). */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The document is not valid (code `invalid_vex`); the message gives the reason. Nothing is stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listVexStatements: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: string;
+                /** @description Statements per page; 25 when omitted. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of statements, in the order of the document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VexStatementList"];
+                };
+            };
+            /** @description The cursor or limit is not valid (code `invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No document has this ID (code `not_found`). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

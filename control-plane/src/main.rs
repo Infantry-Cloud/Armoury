@@ -308,7 +308,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     let api = httpapi::Api {
         readiness: health::Readiness::new(
             pool.clone(),
-            store,
+            store.clone(),
             format!("{}:{}", database.host, database.port),
             postgres::compiled_schema_version(),
         ),
@@ -329,7 +329,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
             osv_mode,
         ),
         issues: posture::Issues::new(pool.clone()),
-        triage: triage::Triage::new(pool.clone()),
+        triage: triage::Triage::new(pool.clone(), store.clone()),
         software: inventory::Software::new(
             pool.clone(),
             queue.clone(),

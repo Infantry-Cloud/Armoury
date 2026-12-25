@@ -5,14 +5,17 @@ import { expect, test, vi } from 'vitest';
 import { text } from '$lib/design/rendered';
 import { issuesKey, parseFilters } from '$lib/issues/filters';
 import {
+	findingKey,
 	needsAttentionKey,
 	type FindingCounts,
 	type FindingGroup,
 	type FindingList
 } from '$lib/issues/issues';
+import { CLAIM } from '$lib/issues/vendor-claim-fixture';
 import { REVIEW_STATUSES } from '$lib/messages/catalogue';
 import { postureKey } from '$lib/posture/posture';
 import { admin, answer, asPage, counts, page, section, summary, view } from './home-fixtures';
+import Home from './+page.svelte';
 import Issues from './findings/+page.svelte';
 import Harness from './query-harness.svelte';
 import IssueRows from './software/IssueRows.svelte';
@@ -105,4 +108,21 @@ test('Home and Findings give the same counts, of findings and not of places', ()
 	for (const [status, label] of Object.entries(REVIEW_STATUSES)) {
 		expect(options).toContain(`${label} ${FLEET.statuses[status as keyof typeof REVIEW_STATUSES]}`);
 	}
+});
+
+test('the claims of vendors show in the Review tab of Findings and not on Home (Story 5.7)', () => {
+	const [row] = ROWS;
+	const filters = parseFilters(new URLSearchParams());
+	const client = new QueryClient();
+	client.setQueryData(postureKey, checked);
+	client.setQueryData(needsAttentionKey, LIST);
+	client.setQueryData(issuesKey(filters), LIST);
+	client.setQueryData(findingKey(row), { issue: row, decisions: [], vendor_claims: [CLAIM] });
+	const shown = (surface: unknown, data: object) =>
+		render(Harness, { props: { client, page: asPage(surface), data: { user: admin, ...data } } })
+			.body;
+	expect(shown(Issues, { filters, issue: row.id })).toContain('data-vendor-claims');
+	const home = shown(Home, { issue: row.id });
+	expect(home).toContain('data-issue-overview');
+	expect(home).not.toContain('data-vendor-claims');
 });

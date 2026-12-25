@@ -25,6 +25,7 @@ fn a_subject_has_a_kind_and_an_odd_one_is_other() {
         ("grype_db:v6", Kind::VulnerabilityData),
         ("enrichment_snapshot:4", Kind::VulnerabilityData),
         ("feed_bundle:sha256:ab", Kind::VulnerabilityData),
+        ("vex_document:1", Kind::VendorVex),
         ("signature-policy", Kind::SignaturePolicy),
         ("checkpoint:2026-12-13T10:11:12.123456Z", Kind::AuditTrail),
         ("key:sha256:ab", Kind::AuditTrail),
@@ -36,7 +37,7 @@ fn a_subject_has_a_kind_and_an_odd_one_is_other() {
     let (known, software) = names::prefixes(Kind::Software);
     assert_eq!((known, software), (true, vec!["artifact"]));
     let (known, all) = names::prefixes(Kind::Other);
-    assert_eq!((known, all.len()), (false, 10));
+    assert_eq!((known, all.len()), (false, 11));
 }
 
 #[test]

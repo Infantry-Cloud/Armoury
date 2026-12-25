@@ -141,6 +141,9 @@ async fn every_route_admits_its_role_and_above_and_refuses_every_other_caller(
         "listClusterContainers",
         "recordDecision",
         "exportVex",
+        "importVexDocument",
+        "listVexDocuments",
+        "listVexStatements",
     ] {
         assert!(ids.contains(id), "the policy table has {id}: {ids:?}");
     }
@@ -159,6 +162,10 @@ async fn every_route_admits_its_role_and_above_and_refuses_every_other_caller(
         ("getAuditEntry", "auditor"),
         // Story 5.6: every role exports the decisions.
         ("exportVex", "auditor"),
+        // Story 5.7: an analyst imports a vendor's document; every role reads what vendors say.
+        ("importVexDocument", "analyst"),
+        ("listVexDocuments", "auditor"),
+        ("listVexStatements", "auditor"),
     ] {
         let declared: Vec<&str> = operations
             .iter()

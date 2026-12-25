@@ -1,7 +1,11 @@
-//! `GET /api/v1/vex` (`exportVex`, every role): the export as one document; it only reads.
+//! The `vex` operations: `GET /api/v1/vex` (`exportVex`, every role) gives the export as one document;
+//! those of `/api/v1/vex-documents` are in `triage/vendor/api.rs`.
 
 use armoury_httpapi::{
-    apis::vex::{ExportVexResponse, Vex},
+    apis::vex::{
+        ExportVexResponse, ImportVexDocumentResponse, ListVexDocumentsResponse,
+        ListVexStatementsResponse, Vex,
+    },
     models,
     types::Object,
 };
@@ -47,5 +51,41 @@ impl Vex for Api {
                 Err(())
             }
         }
+    }
+
+    /// NOTE: `take_over` answers every import first, so this stub never runs.
+    async fn import_vex_document(
+        &self,
+        _method: &Method,
+        _host: &Host,
+        _cookies: &CookieJar,
+        _claims: &Claims,
+        _body: &Object,
+    ) -> Result<ImportVexDocumentResponse, ()> {
+        tracing::error!("the generated VEX import ran; the triage route did not take over");
+        Err(())
+    }
+
+    async fn list_vex_documents(
+        &self,
+        _method: &Method,
+        _host: &Host,
+        _cookies: &CookieJar,
+        claims: &Claims,
+        query: &models::ListVexDocumentsQueryParams,
+    ) -> Result<ListVexDocumentsResponse, ()> {
+        self.triage.list_documents(claims, query).await
+    }
+
+    async fn list_vex_statements(
+        &self,
+        _method: &Method,
+        _host: &Host,
+        _cookies: &CookieJar,
+        claims: &Claims,
+        path: &models::ListVexStatementsPathParams,
+        query: &models::ListVexStatementsQueryParams,
+    ) -> Result<ListVexStatementsResponse, ()> {
+        self.triage.list_statements(claims, path, query).await
     }
 }

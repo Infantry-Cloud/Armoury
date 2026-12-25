@@ -1,5 +1,6 @@
-// The stubbed server of the review, focus and audit trail specs (Stories 5.4, 5.10 and 5.5): 27 issues, their decisions with the 409 of `supersedes`, and each POST that was sent.
+// The stubbed server of the review, focus and audit trail specs (Stories 5.4, 5.10 and 5.5): 27 issues, their decisions with the 409 of `supersedes`, what vendors say about them (Story 5.7), and each POST that was sent.
 import type { Page, Route } from '@playwright/test';
+import type { VendorClaim } from '../src/lib/issues/issues';
 import type { AuditEntry, Verification } from '../src/lib/trail/trail';
 
 const DETAIL = /\/api\/v1\/findings\/i\d+$/;
@@ -12,14 +13,17 @@ type Sent = { status: string; justification?: string; supersedes: string | null 
 const IDS = Array.from({ length: 27 }, (_, at) => `i${at + 1}`);
 type Server = {
 	decisions: Map<string, Decision>;
+	/** What vendors say about each finding (Story 5.7). */
+	claims: Map<string, VendorClaim[]>;
 	sent: [id: string, body: Sent][];
 	/** Answers a POST in place of the server; it can wait first. */
 	refuse?: (route: Route) => Promise<boolean>;
 };
-export const server: Server = { decisions: new Map(), sent: [] };
+export const server: Server = { decisions: new Map(), claims: new Map(), sent: [] };
 
 export function reset() {
 	server.decisions = new Map();
+	server.claims = new Map();
 	server.sent = [];
 	server.refuse = undefined;
 }
@@ -137,6 +141,7 @@ export async function serve(page: Page, username: string) {
 				issue: issue(idOf(route)),
 				order: { group: 'high', position: 1, group_size: 1, inputs: [], words: 'First.' },
 				decisions: [],
+				vendor_claims: server.claims.get(idOf(route)) ?? [],
 				checked_at: new Date(Date.now() - 38.5 * 60_000).toISOString()
 			}
 		})

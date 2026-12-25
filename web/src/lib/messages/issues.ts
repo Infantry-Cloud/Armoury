@@ -57,6 +57,9 @@ export const dayWords = (at: string): string => {
 	return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
 };
 
+/** "12 Nov 2026", for a date that can be long ago. */
+export const dateWords = (at: string): string => `${dayWords(at)} ${new Date(at).getUTCFullYear()}`;
+
 export const issues = {
 	needsAttention: 'Needs attention',
 	openIssues: 'Open findings',

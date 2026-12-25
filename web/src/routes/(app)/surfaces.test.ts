@@ -253,8 +253,17 @@ const CASES: Case[] = [
 	empty('Help', Help, 'Help is coming.'),
 	settings('Settings', SettingsIndex),
 	{
+		// An admin imports a feed bundle; an analyst and an admin a vendor's document (Story 5.7).
 		...settings('Settings → Sources', Sources, 'sources', (user) => ({ user })),
-		adminControls: [...PANEL_LINKS, 'button:Back', 'input:', 'button:Import']
+		analystControls: [...PANEL_LINKS, 'button:Back', 'input:', 'button:Import'],
+		adminControls: [
+			...PANEL_LINKS,
+			'button:Back',
+			'input:',
+			'button:Import',
+			'input:',
+			'button:Import'
+		]
 	},
 	{
 		// No signer yet: an admin gets both add forms, each saved at once.

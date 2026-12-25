@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { decide, fail, reset, serve, server } from './review-server';
 import { signInAdmin, signOut, type AdminSession } from './session';
+import { CLAIM } from '../src/lib/issues/vendor-claim-fixture';
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
@@ -401,10 +402,42 @@ test('Review on Home and in ⌘K opens the finding with the Needs attention filt
 	await expect(page).toHaveURL(/\/exposure\?q=pkg-3@1\.0\.0$/);
 });
 
+test('what vendors say shows beside the questions; the status and the filter stay until a person decides (Story 5.7)', async () => {
+	server.claims.set('i4', [
+		CLAIM,
+		{ ...CLAIM, vendor: 'Beta', status: 'affected', rule: 'purl_with_version', places: 14 }
+	]);
+	await open('/findings?issue=i4');
+	const block = page.getByRole('region', { name: 'What vendors say (VEX)' });
+	const claims = block.locator('[data-vendor-claim]');
+	await expect(claims).toHaveCount(2);
+	await expect(claims.first()).toContainText('Not impacted — per ACME VEX, 12 Nov 2026');
+	await expect(claims.first()).toContainText('For 3 of 14 places');
+	await expect(claims.first()).toContainText('Matched by image digest');
+	await expect(claims.nth(1)).toContainText('Impacted — per Beta VEX');
+	await expect(block.locator('[data-status-chip]')).toHaveCount(0);
+	await expect(block).toContainText('Only a person’s decision does.');
+	await expect(chip('pkg-4')).toHaveText('Not reviewed yet');
+	await expect(page.locator('[data-review-status]')).toHaveText(/^\s*Not reviewed yet\s*$/);
+	await expect(page.locator('[data-scope]')).toHaveText('27 findings · Not reviewed yet');
+
+	// A person's own decision is what sets the status, and the claims stay.
+	await option(/^Yes/).check();
+	await option(/^Fix it/).check();
+	await saveNext().click();
+	await expect(title()).toHaveText('pkg-5 1.0.0');
+	await expect(page.locator('[data-vendor-claims]')).toHaveCount(0);
+	await expect(chip('pkg-4')).toHaveText('Fix planned');
+	await page.keyboard.press('k');
+	await expect(claims).toHaveCount(2);
+});
+
 test('the open panel with its messages passes axe and reflows with no horizontal scroll', async () => {
 	for (const width of [1440, 1100, 900, 320]) {
 		await page.setViewportSize({ width, height: 800 });
+		server.claims.set('i4', [CLAIM]);
 		await open('/findings?issue=i4');
+		await expect(page.locator('[data-vendor-claim]')).toBeVisible();
 		await option(/^Yes/).check();
 		await option(/^Reduce the risk/).check();
 		await why().fill('x');

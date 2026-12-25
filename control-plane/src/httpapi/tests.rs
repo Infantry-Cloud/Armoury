@@ -123,7 +123,7 @@ pub(super) fn api(address_attempts: usize) -> Api {
             crate::enrichment::OsvMode::default(),
         ),
         issues: crate::posture::Issues::new(pool.clone()),
-        triage: crate::triage::Triage::new(pool.clone()),
+        triage: crate::triage::Triage::new(pool.clone(), store.clone()),
         software: crate::inventory::Software::new(
             pool.clone(),
             queue.clone(),

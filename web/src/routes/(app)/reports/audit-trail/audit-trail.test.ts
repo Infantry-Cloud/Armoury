@@ -65,7 +65,7 @@ test('the filters show what the URL chose, and an empty list offers every entry'
 	const selects = controls(html).filter((control) => control.startsWith('select:'));
 	expect(selects[0]).toMatch(/^select:All types Software found .* Signing key added odd\.type$/);
 	expect(selects[1]).toBe(
-		'select:All subjects payments-api 3.4.1 Software Findings Connections Clusters Vulnerability data Signature policy Audit trail and keys'
+		'select:All subjects payments-api 3.4.1 Software Findings Connections Clusters Vulnerability data Vendor statements Signature policy Audit trail and keys'
 	);
 	expect(html).toMatch(/<input[^>]*type="date"[^>]*value="2026-12-01"/);
 	const none = view(listOf([]), { filters });

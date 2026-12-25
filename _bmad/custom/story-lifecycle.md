@@ -50,7 +50,7 @@ history; its open entries are in Portfolio with their `DW-<n>` number.
 ## Unattended loop
 
 When `.pi/extensions/bmad-flow/flow.json` has `"unattended": true`, the loop runs without Daniel
-from epic to epic. Each kickoff message then says "Unattended run". This is Daniel's
+until the end of the epic. Each kickoff message then says "Unattended run". This is Daniel's
 standing approval (2026-12-04), so in that session:
 
 - At every checkpoint, menu, HALT or question, take the recommended option. If no option is marked,
@@ -68,8 +68,8 @@ standing approval (2026-12-04), so in that session:
   When a stage cannot finish without breaking a check, stop the stage and report the blocker.
 
 The extension blocks `ask_user_question` and Portfolio questions in the loop session, sends up to `maxNudgesPerStage`
-continue messages to a stage that waits, and continues with the next epic after the epic end
-(`stopAtEpicEnd: false`, Daniel, 2026-12-23). When the disk has less than `cleanBelowGiB` free,
+continue messages to a stage that waits, and stops after the epic end (`stopAtEpicEnd: true`, Daniel,
+2026-12-25). Daniel starts the next epic with `/bmad-loop`. When the disk has less than `cleanBelowGiB` free,
 it runs `mise run clean` and continues. It stops only when less than `stopBelowGiB` is free after the cleanup.
 
 ## Epic end
@@ -88,7 +88,7 @@ stage, on the review model):
    that move `main` and tag that commit under "For Daniel" (`jj-vcs.md` "Epic end"). On FAIL or a red
    `ci-gate`, write no commands and report the reason.
 4. The report has `epic_end: 'pending'` in its frontmatter from the first write. Set `'complete'` last,
-   after the green `ci-gate`: the loop then starts the next epic, also after a FAIL.
+   after the green `ci-gate`: the loop then stops, also after a FAIL.
 
 Only Daniel moves `main` and pushes the tag, and only at an epic end. He also closes the epic in
 Portfolio. The retrospective is optional and does not block `main`.

@@ -324,6 +324,7 @@ describe('with findings that need attention', () => {
 				words
 			},
 			decisions: [],
+			vendor_claims: [],
 			checked_at: new Date(Date.now() - 38.5 * 60_000).toISOString()
 		};
 		const client = new QueryClient();
