@@ -440,6 +440,20 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
 
 
 
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct ExportVexQueryParams {
+            /// The format of the document; `openvex` when omitted.
+                #[serde(rename = "format")]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub format: Option<models::VexFormat>,
+            /// Only the statements about this piece of software; the whole fleet when omitted.
+                #[serde(rename = "artifact_id")]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub artifact_id: Option<uuid::Uuid>,
+    }
+
+
 
 /// How the agent's last heartbeat reached the agent port: `grpc` (the gRPC report stream) or `long_poll` (the HTTPS long-poll fallback, where HTTP/2 cannot pass).
 /// Enumeration of values.
@@ -17479,4 +17493,48 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<User> {
     }
 }
 
+
+
+/// The VEX formats that Armoury writes.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum VexFormat {
+    #[serde(rename = "openvex")]
+    Openvex,
+    #[serde(rename = "cyclonedx")]
+    Cyclonedx,
+}
+
+impl validator::Validate for VexFormat
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for VexFormat {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            VexFormat::Openvex => write!(f, "openvex"),
+            VexFormat::Cyclonedx => write!(f, "cyclonedx"),
+        }
+    }
+}
+
+impl std::str::FromStr for VexFormat {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "openvex" => std::result::Result::Ok(VexFormat::Openvex),
+            "cyclonedx" => std::result::Result::Ok(VexFormat::Cyclonedx),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
 

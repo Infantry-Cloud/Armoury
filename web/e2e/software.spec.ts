@@ -84,6 +84,11 @@ const EMPTY_FINDINGS = {
 			open: 0,
 			reviewed: 0,
 			needs_attention: 0
+		},
+		matching: {
+			groups: { licence: 0, critical: 0, high: 0, medium: 0, low: 0, negligible: 0, unrated: 0 },
+			kinds: { all: 0, vulnerability: 0, licence: 0 },
+			statuses: { untriaged: 0, not_affected: 0, mitigated: 0, accepted: 0, fix_planned: 0 }
 		}
 	}
 };
@@ -193,6 +198,47 @@ test('the list selects a row by ?software= and opens its tabs', async () => {
 	await page.getByRole('link', { name: /^Packages/ }).click();
 	await expect(page).toHaveURL(/tab=packages/);
 	await expect(page.getByText('No packages in its SBOM.')).toBeVisible();
+});
+
+test('Review decisions (VEX) gives the file of this software only; with none, neither the tab nor the palette has a download (Story 5.6)', async () => {
+	await stub();
+	const block = page.locator('[data-vex-export]');
+	const action = 'Download review decisions (VEX) as CycloneDX: payments-api 1.0.0';
+	const search = async () => {
+		await page.keyboard.press('ControlOrMeta+k');
+		await page.getByRole('dialog').getByRole('combobox').fill('Download review decisions');
+	};
+	await page.goto(`/software?software=${id(1)}&tab=issues`);
+	await expect(block).toContainText('No finding is reviewed yet');
+	await search();
+	await expect(page.getByRole('option', { name: /Download review decisions/ })).toHaveCount(0);
+	await page.keyboard.press('Escape');
+
+	const { page: counts } = EMPTY_FINDINGS;
+	const statuses = { ...counts.matching.statuses, accepted: 2 };
+	const reviewed = { ...counts, matching: { ...counts.matching, statuses } };
+	await page.route('**/api/v1/findings?*', (route) =>
+		route.fulfill({ json: { items: [], page: reviewed } })
+	);
+	const asked: string[] = [];
+	await page.route('**/api/v1/vex?*', (route) => {
+		asked.push(new URL(route.request().url()).search);
+		return route.fulfill({ json: {} });
+	});
+	await page.reload();
+	await expect(block).toContainText('The decisions on 2 reviewed findings');
+	const names: string[] = [];
+	page.on('download', (file) => names.push(file.suggestedFilename()));
+	await block.getByRole('button', { name: 'Download', exact: true }).click();
+	await expect.poll(() => names).toEqual(['payments-api-1.0.0-review-decisions.openvex.json']);
+	await search();
+	await page.getByRole('option', { name: action, exact: true }).click();
+	await expect.poll(() => names).toHaveLength(2);
+	expect(names[1]).toBe('payments-api-1.0.0-review-decisions.cdx.json');
+	expect(asked).toEqual([
+		`?format=openvex&artifact_id=${id(1)}`,
+		`?format=cyclonedx&artifact_id=${id(1)}`
+	]);
 });
 
 test('the pager pages forward and back, keeping its trail', async () => {

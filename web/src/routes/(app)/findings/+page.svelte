@@ -22,6 +22,7 @@
 	import IssueOverview from '$lib/issues/IssueOverview.svelte';
 	import { loadFindings, needsAttentionKey, surfaceSummary } from '$lib/issues/issues';
 	import ReviewPanel from '$lib/issues/ReviewPanel.svelte';
+	import VexExport from '$lib/issues/VexExport.svelte';
 	import { keys, shell } from '$lib/messages/catalogue';
 	import { issueList } from '$lib/messages/issues';
 	import Gaps from '$lib/posture/Gaps.svelte';
@@ -209,6 +210,12 @@
 							{/snippet}
 						</Loaded>
 					</div>
+					{#if fleet}
+						<div class="px-list-gutter py-6">
+							<!-- Below 1024px an open issue hides the list, and a failure with it. -->
+							<VexExport reviewed={fleet.reviewed} show={() => walk.go({ filters, issue: null })} />
+						</div>
+					{/if}
 				{/if}
 				<Gaps posture={loaded} />
 			{/snippet}

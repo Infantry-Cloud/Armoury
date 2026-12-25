@@ -157,6 +157,49 @@ describe('the list', () => {
 	});
 });
 
+describe('Review decisions (VEX) (Story 5.6)', () => {
+	const block = (html: string) => section(html, 'data-vex-export').split('</section>')[0];
+	const reviewed = (count: number, query?: string, list?: FindingList, user = auditor) =>
+		block(
+			view(
+				query,
+				list,
+				checked,
+				(client) =>
+					client.setQueryData(needsAttentionKey, {
+						items: [],
+						page: page(3, { ...FLEET, reviewed: count })
+					}),
+				user
+			)
+		);
+
+	test('under the pager, the fleet’s count, both formats with OpenVEX first and Download, for every role and filter', () => {
+		const body = reviewed(1782);
+		expect(text(body)).toBe(
+			'Review decisions (VEX) The decisions on 1,782 reviewed findings, for scanners and auditors. ' +
+				'Findings that are not reviewed yet are not in the file. OpenVEX CycloneDX Download'
+		);
+		expect(controls(body)).toEqual(['button:OpenVEX', 'button:CycloneDX', 'button:Download']);
+		expect(body.match(/aria-pressed="(true|false)"/g)).toEqual([
+			'aria-pressed="true"',
+			'aria-pressed="false"'
+		]);
+		const plain = (html: string) => controls(html).concat(text(html));
+		expect(plain(reviewed(1782, 'q=nothing', NONE, admin))).toEqual(plain(body));
+		const whole = view();
+		expect(whole.indexOf('data-pager')).toBeLessThan(whole.indexOf('data-vex-export'));
+	});
+
+	test('with nothing reviewed it says so and has no controls', () => {
+		const body = reviewed(0);
+		expect(text(body)).toBe(
+			'Review decisions (VEX) No finding is reviewed yet, so there is no file to download.'
+		);
+		expect(controls(body)).toEqual([]);
+	});
+});
+
 describe('the filters', () => {
 	test('the types and the statuses have their counts; Licences 0 and Needs attention stay', () => {
 		const filters = part(view(), 'data-issue-filters', '</form>');

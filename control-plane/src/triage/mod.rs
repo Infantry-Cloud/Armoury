@@ -3,6 +3,7 @@
 
 mod api;
 mod store;
+mod vex;
 
 pub use api::take_over;
 pub(crate) use store::{Applied, Decision, Package, attached, current, decided, subjects};
@@ -22,6 +23,10 @@ pub enum Error {
     Value(String),
     #[error("a stored time {0} is out of range")]
     Time(i64),
+    #[error("the software {0} has no known ecosystem or digest")]
+    Software(Uuid),
+    #[error("writing the VEX document: {0}")]
+    Json(#[from] serde_json::Error),
 }
 
 /// A checked decision, ready to record.

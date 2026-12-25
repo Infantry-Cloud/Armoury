@@ -62,6 +62,9 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
                            fleet-wide counts, keyset pages and the issue sentence (Story 2.10); runtime.rs:
                            runtime coverage (clusters by connection, running digests by match), the
                            `not_reporting` and `unmatched` gaps and their caveats (Story 3.6)
+  src/triage/              review decisions, insert-only, each with its ledger entry, and which one applies to
+                           an issue (Story 5.3); vex/: `GET /api/v1/vex`, the decisions of the fleet or of one
+                           piece of software as OpenVEX or CycloneDX, checked against `tests/fixtures/vex/` (Story 5.6)
   src/tools/               runs pinned CLIs (Syft, Grype, cosign) with a cleared environment, a timeout,
                            stderr capture and a run folder
   src/signing/             cosign `sign-blob` with a key and offline `verify-blob`, with a strict check of
@@ -109,7 +112,8 @@ web/                       SvelteKit SPA (adapter-static, SSR off), Tailwind v4,
                            Actively exploited marker and the technical-details block, Story 4.3), the message
                            catalogue and its copy guard, tokens and fonts
   src/lib/posture/         the posture call, its words and the gap rows that Home and Software share
-  src/lib/issues/          the findings call that Home and the Findings badge share, and its words
+  src/lib/issues/          the findings call that Home and the Findings badge share, and its words; the review
+                           panel and the Review decisions (VEX) block of Findings and Software (Stories 5.4, 5.6)
   src/lib/software/        the Software calls, query keys and the words of its rows and detail
   src/lib/clusters/        the agent install block, its one-liner and the rules it shows (agent-rbac.json and
                            agent-install.json, which the chart test compares with the rendered chart)

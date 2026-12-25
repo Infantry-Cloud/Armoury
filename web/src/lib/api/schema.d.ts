@@ -390,6 +390,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/vex": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the review decisions of the fleet or of one piece of software as a VEX document
+         * @description One statement for each reviewed vulnerability finding in each piece of software in scope, with the decision that applies to it now. A finding that is not reviewed yet is not in the document. Each request makes a new document; nothing is stored.
+         */
+        get: operations["exportVex"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/artifacts": {
         parameters: {
             query?: never;
@@ -1131,6 +1151,11 @@ export interface components {
          * @enum {string}
          */
         DecisionScope: "all_places";
+        /**
+         * @description The VEX formats that Armoury writes.
+         * @enum {string}
+         */
+        VexFormat: "openvex" | "cyclonedx";
         /** @description A decision to record; another field refuses it. */
         TriageDecisionInput: {
             status: components["schemas"]["DecisionStatus"];
@@ -2836,6 +2861,67 @@ export interface operations {
             };
             /** @description The status or scope is not one that can be recorded, the status needs a justification, the justification or `supersedes` is not valid, or the body has another field (code `invalid_decision`). Nothing is stored. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    exportVex: {
+        parameters: {
+            query?: {
+                /** @description The format of the document; `openvex` when omitted. */
+                format?: components["schemas"]["VexFormat"];
+                /** @description Only the statements about this piece of software; the whole fleet when omitted. */
+                artifact_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document, OpenVEX 0.2.0 or CycloneDX 1.6 JSON as its published schema describes it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description The format or the ID is not valid (code `invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No software in scope has this ID (code `not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No finding in the scope is reviewed, so there is no document (code `no_decisions`). */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

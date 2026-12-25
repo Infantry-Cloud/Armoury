@@ -114,7 +114,7 @@ async function databaseDown(fetch: Fetch): Promise<boolean> {
 }
 
 /** Why a call failed, in words. NOTE: without its database the server cannot read the session, so it answers 401. */
-async function reason(fetch: Fetch, error: unknown): Promise<string> {
+export async function failureReason(fetch: Fetch, error: unknown): Promise<string> {
 	const status = error instanceof ApiError ? error.status : undefined;
 	if (status === 404) return notSaved.gone;
 	if (error instanceof ApiError && error.status !== 401 && error.status < 500) return error.message;
@@ -149,13 +149,13 @@ export async function saveDecision(
 		return decided(issue, await record(fetch, issue.id, answer));
 	} catch (error) {
 		if (!(error instanceof ApiError && error.status === 409))
-			throw new NotSaved(notSaved.because(await reason(fetch, error)));
+			throw new NotSaved(notSaved.because(await failureReason(fetch, error)));
 	}
 	let now: FindingGroup;
 	try {
 		now = (await loadFinding(fetch, issue.id)).issue;
 	} catch (error) {
-		throw new NotSaved(notSaved.because(await reason(fetch, error)));
+		throw new NotSaved(notSaved.because(await failureReason(fetch, error)));
 	}
 	if (isOwn(now.decision, username, answer)) return now;
 	throw new NotSaved(changedWords(now.decision), now);

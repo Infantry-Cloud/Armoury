@@ -2,9 +2,10 @@
 title: 'Story 5.6: Emit VEX from review decisions'
 type: 'feature'
 created: '2026-12-25'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 risk: 'normal'
+baseline_commit: '6f157302a89b5e9ccbddcf40a08c2e311ca6c88b'
 review_loop_iteration: 0
 context:
   - '{project-root}/project-context.md'
@@ -77,29 +78,34 @@ Facts that are checked: Grype 0.122.1 matches an OpenVEX product by `pkg:oci` pu
 
 **Execution:**
 
-- [ ] T1 `architecture.md` "VEX export", `EXPERIENCE.md` Findings -- N6, the mapping, the UI block (done in the plan).
-- [ ] T2 `api/openapi.yaml`, `mise run gen:api` -- `GET /api/v1/vex`: `format`, `artifact_id`; 200, 400, 401, 404, 409.
-- [ ] T3 `control-plane/src/triage/` -- the module above and the `decided()` change.
-- [ ] T4 `control-plane/tests/fixtures/vex/` -- the published schemas (OpenVEX 0.2.0; CycloneDX 1.6 with its SPDX and JSF parts) with their source and licence; `jsonschema` as a pinned dev dependency without network features.
-- [ ] T5 `triage/vex/tests.rs` -- each status in each format, products, odd packages; every document checked against its schema.
-- [ ] T6 `control-plane/tests/vex_export.rs`, `roles.rs` -- the server rows of the matrix on the served binary, documents checked against the schemas.
-- [ ] T7 `web/src/lib/issues/` (`vex.ts`, `VexExport.svelte`), `lib/messages/`, Findings and Software pages, ⌘K actions, unit tests.
-- [ ] T8 `web/e2e/evidence.spec.ts` -- download each format on real data and read the file; the failed download (stub).
-- [ ] T9 `AGENTS.md` layout; `charts/armoury/README.md` only if it lists the exports.
+- [x] T1 `architecture.md` "VEX export", `EXPERIENCE.md` Findings -- N6, the mapping, the UI block (done in the plan).
+- [x] T2 `api/openapi.yaml`, `mise run gen:api` -- `GET /api/v1/vex`: `format`, `artifact_id`; 200, 400, 401, 404, 409.
+- [x] T3 `control-plane/src/triage/` -- the module above and the `decided()` change.
+- [x] T4 `control-plane/tests/fixtures/vex/` -- the published schemas (OpenVEX 0.2.0; CycloneDX 1.6 with its SPDX and JSF parts) with their source and licence; `jsonschema` as a pinned dev dependency without network features.
+- [x] T5 `triage/vex/tests.rs` -- each status in each format, products, odd packages; every document checked against its schema.
+- [x] T6 `control-plane/tests/vex_export.rs`, `roles.rs` -- the server rows of the matrix on the served binary, documents checked against the schemas.
+- [x] T7 `web/src/lib/issues/` (`vex.ts`, `VexExport.svelte`), `lib/messages/`, Findings and Software pages, ⌘K actions, unit tests.
+- [x] T8 `web/e2e/evidence.spec.ts` -- download each format on real data and read the file; the failed download (stub).
+- [x] T9 `AGENTS.md` layout; `charts/armoury/README.md` only if it lists the exports.
 
 ## AC-to-test
 
 | AC | Planned test | Level | Result |
 |---|---|---|---|
-| 1 | `architecture.md` "VEX export", "IDs and aliases (N6)"; `vex_export.rs` (key ID, aliases, earlier key) | plan, DB | |
-| 2 | `vex_export.rs` (both formats, default, `csaf` refused); `web/src/lib/issues/vex.test.ts` (the choice); `evidence.spec.ts` (both downloads) | DB, unit, e2e | |
-| 3 | `architecture.md` "VEX export", the mapping table; `triage/vex/tests.rs` (each status, each format, planned fix) | plan, unit | |
-| 4 | `triage/vex/tests.rs` and `vex_export.rs` (schemas, author, time, one statement for each product, fleet and software); `vex.test.ts` and `evidence.spec.ts` ("Review decisions (VEX)") | unit, DB, e2e | |
-| 5 | `triage/vex/tests.rs` (`accepted`, `fix_planned`, `mitigated` keep the locked status); `vex_export.rs` (all four statuses in the file) | unit, DB | |
+| 1 | `architecture.md` "VEX export", "IDs and aliases (N6)"; `vex_export.rs` (key ID, aliases, earlier key) | plan, DB | passed: `vex_export` 3 of 3 |
+| 2 | `vex_export.rs` (both formats, default, `csaf` refused); `web/src/lib/issues/vex.test.ts` (the choice); `evidence.spec.ts` (both downloads) | DB, unit, e2e | passed; the real files in the browser only on a deployment with decisions, in `ci:e2e` with stubs |
+| 3 | `architecture.md` "VEX export", the mapping table; `triage/vex/tests.rs` (each status, each format, planned fix) | plan, unit | passed: `triage::vex::tests` 7 of 7 |
+| 4 | `triage/vex/tests.rs` and `vex_export.rs` (schemas, author, time, one statement for each product, fleet and software); `issues-list.test.ts` and `software-detail.test.ts` ("Review decisions (VEX)"), `software.spec.ts` (the file of one piece of software). Mixed: the decision of one place comes with Story 5.8 | unit, DB, e2e | passed: both documents valid against the published schemas |
+| 5 | `triage/vex/tests.rs` (`accepted`, `fix_planned`, `mitigated` keep the locked status); `vex_export.rs` (all four statuses in the file) | unit, DB | passed: unit and DB |
 
 **Open Portfolio items:** the story owns none. Items on touched files that stay where they are: 23 (copied test helpers), 52 (finding reads, Daniel), 108 (Story 9.7), 105 and 127 (Story 5.8), 90 and 137 (`AGENTS.md`, Daniel).
 
 ## Implementation Notes
+
+- `aliased` moved from `decision_attachment.rs` to `blackbox/findings.rs`, because `vex_export.rs` is its second user. `triage/vex/schema.rs` is the one schema check of the unit and the DB tests; it also checks that each CycloneDX `affects` names a component.
+- The reasons of a failed download are those of a failed save (`failureReason` in `review.ts`), so a database that is down does not read as an ended session.
+- `evidence.spec.ts` had no decided finding of its own on real data. A decision is permanent, so the spec records none: with decisions it downloads both formats from the real server; on a fresh install (`ci:e2e`) it checks the 409 and the empty block. The downloads and the failure also run with stubs, so CI covers them.
+- Seen on the dev deployment: 2 reviewed findings gave 15 statements. Grype 0.122.1 with one of them changed to `not_affected` by hand ignored that match in `podinfo`; with the exported `affected` statement it kept the match.
 
 ## Spec Change Log
 
@@ -109,8 +115,38 @@ Facts that are checked: Grype 0.122.1 matches an OpenVEX product by `pkg:oci` pu
 - 2026-12-25 -- Unattended: risk `normal`. The story adds one read for a signed-in person; it changes no role rule, key, signature or ledger entry.
 - 2026-12-25 -- Unattended: `epic-5-context.md` is used as it is; the newer changes in the planning files are those of Stories 5.9, 5.5 and this plan.
 - 2026-12-25 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"), Portfolio request 13, answered by the loop. The spec is about 3,500 tokens, inside the target.
+- 2026-12-25 -- Build review pass 1 (Review Triage Log): 20 rows. Patched 9, deferred 2 (Portfolio items 143 and 144), corrected 1 in the table, rejected 8.
+- 2026-12-25 -- `MISE_SHELLCHECK_VERSION=0.12.0 mise run check` on the final patch: all steps passed (DW-136). Database tests of the touched groups (`vex_export`, decisions, `issue_detail`, `roles`): 20 of 20. The full `check:test-db` runs in CI.
+- 2026-12-25 -- Dev deployment (`localhost:8080`, schema 35; its `index.html` and Rust source are those of the final patch): `mise run e2e` 105 of 105 in 15.0 min. The real export has 15 statements from 2 reviewed findings (`fix_planned` and `not_affected`) in both formats. The block shows as planned on Findings and Software in Light and Dark at 1440px and 900px, and so does a failed download.
+- 2026-12-25 -- Grype 0.122.1 (implementation session): an exported statement changed to `not_affected` by hand hid the match in `podinfo`; the exported `affected` one did not. `accepted` was not tried by itself: it gives the same `affected` status.
+- 2026-12-25 -- Build ends: spec `done`, Portfolio `review`. `mise run dev` ends with this session, so the close stage must start it. No push.
 
 ## Review Triage Log
+
+Pass 1, 2026-12-25: four layers on `anthropic/claude-fable-5-2`, over the diff from `6f157302a89b` without generated code, schemas and planning files. The implementation subagent could not be continued, so the Build session applied the patches.
+
+| Finding | Claim | Verdict | Evidence and route |
+|---|---|---|---|
+| Blind 1 | One registry behind two connections gives two equal OpenVEX statements, which the schema refuses | medium | real: the unique key of an artifact has the connection in it, and the validator refuses equal statements. Patched: equal statements are written one time; test added |
+| Blind 2, Edge 5 | A late palette failure below 1024px closes the open finding and its answers | medium | real. Patched: the palette action itself opens the list, as `/` does; a failure only scrolls |
+| Blind 3, Edge 4 | A download without an answer blocks the button until a reload | medium | real. Patched: it ends after 2 minutes |
+| Blind 4, Edge 3 | A palette action during a download changes the format and starts nothing | low | real. Patched: it does nothing while a download runs |
+| Blind 5 | The size of the document is not bounded | medium | real, measured: 300,000 statements use 1.9 to 2.5 GB. The note in the code names the size. Deferred: Portfolio item 144 (Story 9.5), because the fix is a second way to answer the route |
+| Blind 6 | After a 404 or 409 the block keeps its old count and offers Try again | low | rejected: it needs a decision to go away while the page is open; the next poll or focus corrects the count, and the message is true |
+| Blind 7 | `failureReason` has the words of a finding for each 404 | low | rejected: the one other caller handles its 404 first; no wrong words show |
+| Blind 8 | `feed_purl` repeats the purl types of Cargo and Go | low | rejected: the types are constants of the purl specification, and both use the same `purl()` |
+| Blind 9, Gap 1, Gap 3, Auditor 2 | No test folds two versions, two copies with other fixes, or versions without the state `fixed` | medium | real. Patched: one case in `vex_export.rs` with all three |
+| Blind 10 | Three comments have three lines | low | real. Patched |
+| Blind 11 | Two test files have more than 300 lines | low | rejected: each is one group, below the limit of 500 |
+| Edge 1 | The purl of a private feed's version is also the purl of a public package with that name | low | rejected: it is the purl that Syft gives the package, the hash is beside it, and a `repository_url` would stop each scanner match |
+| Edge 2 | Two packages without a purl that differ only in type get one generic purl | low | rejected: rare, and `architecture.md` sets the generic form; CycloneDX tells them apart |
+| Edge 6 | The count of Software adds statuses that can overlap | low | not reachable before Story 5.8. Deferred: Portfolio item 143 (Story 5.8) |
+| Edge 7, Auditor 3 | On a fresh install the browser downloads only stubbed files | low | real and recorded. Rejected: a decision is permanent, and `vex_export.rs` checks the served documents in CI. The table says it now |
+| Gap 2 | No test shows that Software asks for its own file | medium | real. Patched: a new test in `software.spec.ts` |
+| Gap 4 | The guard against equal subcomponents has no test | low | real. Patched in `odd_packages_give_valid_documents` |
+| Gap 5 | No test shows that the palette has no action when nothing is reviewed | low | real. Patched in the same `software.spec.ts` test |
+| Auditor 1 | Row 4 of the table names no test of the title | low | real. Corrected in the table |
+| Auditor 4 | The results of the unit tests have no report yet | false | the files are newer than the report; the tests ran on the final patch, and `mise run check` runs them again |
 
 ## Design Notes
 

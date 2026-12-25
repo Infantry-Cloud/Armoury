@@ -7,7 +7,7 @@ use sqlx::{PgConnection, PgPool, query};
 use crate::blackbox::{
     Server, TestResult,
     decisions::{detail, issue_id, recorded, stored},
-    findings::{Finding, checked, finding, get, grype_db, resolve, served},
+    findings::{Finding, aliased, checked, finding, get, grype_db, resolve, served},
     posture::connection,
 };
 
@@ -23,27 +23,6 @@ async fn fleet(sql: &mut PgConnection) -> TestResult<String> {
     connection(sql, A, "https://registry-a.example", ok).await?;
     checked(sql, &db, &[(1, A, false), (2, A, false)]).await?;
     Ok(db)
-}
-
-/// `finding` on artifact `n` with `aliases` beside its key ID.
-async fn aliased(
-    sql: &mut PgConnection,
-    n: u32,
-    found: &Finding<'_>,
-    aliases: &[&str],
-) -> TestResult {
-    finding(sql, n, found).await?;
-    query(
-        "UPDATE scan.findings SET aliases = (SELECT array_agg(DISTINCT alias ORDER BY alias) \
-         FROM unnest(aliases || $3) AS alias) WHERE vulnerability_id = $2 \
-         AND artifact_id = ('00000000-0000-7000-8000-' || lpad($1::text, 12, '0'))::uuid",
-    )
-    .bind(n.to_string())
-    .bind(found.vulnerability_id)
-    .bind(aliases)
-    .execute(sql)
-    .await?;
-    Ok(())
 }
 
 /// The status of the issue in the list, which its detail repeats, and its number of decisions.

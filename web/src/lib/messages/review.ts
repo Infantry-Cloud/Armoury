@@ -58,3 +58,20 @@ export const notSaved = {
 	/** The decision that the reader saw no longer applies, and no other one does. */
 	noLongerDecided: 'The last decision no longer applies to this finding. Review again.'
 } as const;
+
+/** The review decisions as a file (EXPERIENCE Findings → Review decisions (VEX), Story 5.6). */
+export const vexExport = {
+	title: 'Review decisions (VEX)',
+	summary: (count: number): string =>
+		`${count === 1 ? 'The decision on 1 reviewed finding' : `The decisions on ${number(count)} reviewed findings`}, for scanners and auditors. Findings that are not reviewed yet are not in the file.`,
+	none: 'No finding is reviewed yet, so there is no file to download.',
+	format: 'Format',
+	formats: { openvex: 'OpenVEX', cyclonedx: 'CycloneDX' },
+	download: 'Download',
+	downloading: 'Downloading…',
+	/** The palette action: "Download review decisions (VEX) as OpenVEX", with ": payments-api 3.4.1" for one piece of software. */
+	action: (format: string, software: string | undefined): string =>
+		`Download review decisions (VEX) as ${format}${software ? `: ${software}` : ''}`,
+	failed: (reason: string): string => `The file wasn’t downloaded: ${reason}`,
+	softwareGone: 'this software is no longer present.'
+} as const;

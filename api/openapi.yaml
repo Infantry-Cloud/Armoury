@@ -899,6 +899,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/vex:
+    get:
+      operationId: exportVex
+      x-armoury-role: auditor
+      tags:
+        - vex
+      summary: Export the review decisions of the fleet or of one piece of software as a VEX document
+      description: >-
+        One statement for each reviewed vulnerability finding in each piece of software in scope, with
+        the decision that applies to it now. A finding that is not reviewed yet is not in the document.
+        Each request makes a new document; nothing is stored.
+      parameters:
+        - name: format
+          in: query
+          required: false
+          description: The format of the document; `openvex` when omitted.
+          schema:
+            $ref: '#/components/schemas/VexFormat'
+        - name: artifact_id
+          in: query
+          required: false
+          description: Only the statements about this piece of software; the whole fleet when omitted.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The document, OpenVEX 0.2.0 or CycloneDX 1.6 JSON as its published schema describes it.
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: The format or the ID is not valid (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No software in scope has this ID (code `not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: No finding in the scope is reviewed, so there is no document (code `no_decisions`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/artifacts:
     get:
       operationId: listArtifacts
@@ -2579,6 +2635,12 @@ components:
       type: string
       enum:
         - all_places
+    VexFormat:
+      description: The VEX formats that Armoury writes.
+      type: string
+      enum:
+        - openvex
+        - cyclonedx
     TriageDecisionInput:
       description: A decision to record; another field refuses it.
       type: object

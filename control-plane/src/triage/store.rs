@@ -9,7 +9,7 @@ use super::{Error, New, Triage};
 use crate::{auth::Claims, enrichment::records::IN_SCOPE, evidence, posture::issue_id};
 
 /// A decision `d` as `Decision` reads it.
-const COLUMNS: &str = "d.id AS decision_id, d.status AS decision_status, \
+pub(super) const COLUMNS: &str = "d.id AS decision_id, d.status AS decision_status, \
      d.justification AS decision_justification, d.scope AS decision_scope, \
      d.vulnerability_id AS decision_vulnerability_id, d.user_name AS decision_author, \
      floor(extract(epoch FROM d.decided_at) * 1000000)::bigint AS decision_us";
@@ -66,12 +66,13 @@ pub struct Package {
     pub package_version: String,
 }
 
-/// The CTE `decided`: the status of each issue with a decision, by its key. A decision attaches to
-/// every issue of its package that has its vulnerability ID as an alias of any place in scope.
+/// The CTE `decided`: the ID and status of the decision that applies to each issue, by the issue's key.
+/// It attaches to every issue of its package with its vulnerability ID as an alias of any place in scope.
 pub fn decided() -> String {
     let key = "f.vulnerability_id, f.package_type, f.package_name, f.package_version";
     format!(
-        "decided AS (SELECT DISTINCT ON ({key}) {key}, d.status FROM triage.decisions d \
+        "decided AS (SELECT DISTINCT ON ({key}) {key}, d.status, \
+         d.id AS decision_id FROM triage.decisions d \
          JOIN scan.findings f ON f.aliases @> ARRAY[d.vulnerability_id] \
          AND f.package_type = d.package_type AND f.package_name = d.package_name \
          AND f.package_version = d.package_version \

@@ -108,6 +108,27 @@ pub async fn finding(sql: &mut PgConnection, n: u32, finding: &Finding<'_>) -> T
     Ok(())
 }
 
+/// `finding` on artifact `n` with `aliases` beside its key ID.
+pub async fn aliased(
+    sql: &mut PgConnection,
+    n: u32,
+    found: &Finding<'_>,
+    aliases: &[&str],
+) -> TestResult {
+    finding(sql, n, found).await?;
+    query(
+        "UPDATE scan.findings SET aliases = (SELECT array_agg(DISTINCT alias ORDER BY alias) \
+         FROM unnest(aliases || $3) AS alias) WHERE vulnerability_id = $2 \
+         AND artifact_id = ('00000000-0000-7000-8000-' || lpad($1::text, 12, '0'))::uuid",
+    )
+    .bind(n.to_string())
+    .bind(found.vulnerability_id)
+    .bind(aliases)
+    .execute(sql)
+    .await?;
+    Ok(())
+}
+
 /// Deletes the finding of `vulnerability_id` on artifact `n`, as a rescan that no longer finds it.
 pub async fn resolve(sql: &mut PgConnection, n: u32, vulnerability_id: &str) -> TestResult {
     query(

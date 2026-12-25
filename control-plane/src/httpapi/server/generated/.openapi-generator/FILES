@@ -18,6 +18,7 @@ src/apis/signatures.rs
 src/apis/software.rs
 src/apis/sources.rs
 src/apis/triage.rs
+src/apis/vex.rs
 src/header.rs
 src/lib.rs
 src/models.rs

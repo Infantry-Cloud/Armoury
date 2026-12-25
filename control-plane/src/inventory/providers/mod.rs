@@ -38,7 +38,7 @@ pub enum ProviderTarget {
     },
 }
 
-const DOCKER_HUB_HOSTS: [&str; 4] = [
+pub const DOCKER_HUB_HOSTS: [&str; 4] = [
     "docker.io",
     "index.docker.io",
     "registry-1.docker.io",

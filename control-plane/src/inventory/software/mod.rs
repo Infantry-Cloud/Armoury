@@ -29,6 +29,7 @@ use crate::{
 };
 pub use check::Requester;
 use packages::PackageAfter;
+pub(crate) use row::host;
 use row::{item, jobs_of};
 pub(crate) use store::VERSION;
 use store::{After, Job};

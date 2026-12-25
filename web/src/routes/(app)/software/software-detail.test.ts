@@ -208,6 +208,23 @@ describe('the tabs with rows', () => {
 		expect(tab.html).not.toMatch(/EPSS|title=/);
 	});
 
+	test('Findings: Review decisions (VEX) counts the decisions of this software, not of the fleet (Story 5.6)', () => {
+		const block = (list: FindingList) =>
+			text(
+				section(
+					softwareView(auditor, { tab: 'issues', parts: { issues: list } }),
+					'data-vex-export'
+				).split('</section>')[0]
+			);
+		const statuses = { untriaged: 1, not_affected: 0, mitigated: 1, accepted: 1, fix_planned: 0 };
+		const { page } = THREE_ISSUES;
+		const decided = { ...page, matching: { ...page.matching, statuses } };
+		expect(block({ ...THREE_ISSUES, page: decided })).toContain(
+			'The decisions on 2 reviewed findings, for scanners and auditors.'
+		);
+		expect(block(THREE_ISSUES)).toContain('No finding is reviewed yet');
+	});
+
 	test('Packages: name and version, then the type and the purl when the SBOM has one', () => {
 		const tab = openTab('packages', PACKAGES);
 		expect(tab.current).toEqual(['Packages 214']);

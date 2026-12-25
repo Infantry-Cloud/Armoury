@@ -6,6 +6,8 @@
 	import Loaded from '$lib/design/Loaded.svelte';
 	import Pager from '$lib/design/Pager.svelte';
 	import { keepPage } from '$lib/design/pager';
+	import VexExport from '$lib/issues/VexExport.svelte';
+	import { reviewedCount } from '$lib/issues/vex';
 	import { number } from '$lib/messages/home';
 	import { software } from '$lib/messages/software';
 	import { trail as words } from '$lib/messages/trail';
@@ -18,6 +20,7 @@
 		loadArtifactIssues,
 		loadAuditTrail,
 		loadPackages,
+		title,
 		type ArtifactDetail,
 		type Tab
 	} from '$lib/software/software';
@@ -154,6 +157,16 @@
 				/>
 			{/snippet}
 		</Loaded>
+		{#if issues.data}
+			{#key id}
+				<div class="px-detail-cell-x py-detail-cell-y">
+					<VexExport
+						reviewed={reviewedCount(issues.data.page.matching.statuses)}
+						software={{ id, title: title(detail) }}
+					/>
+				</div>
+			{/key}
+		{/if}
 	{:else if tab === 'packages'}
 		<Loaded query={packages}>
 			{#snippet skeleton()}{@render rowsSkeleton()}{/snippet}

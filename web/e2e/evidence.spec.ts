@@ -2,11 +2,13 @@
 // health of a bundled install, where the database volume is the PersistentVolumeClaim of Postgres.
 // Story 5.5 (D9, O16, UX-DR27): Reports → Audit trail on the real ledger, then with stubs: the pager, a broken chain, the History of a finding,
 // which keeps the answers of its Review, and the way from a finding to its entries in Reports. axe passes.
+// Story 5.6 (FR15): the review decisions as a VEX file in each format, on the real data and with stubs, and a download that fails.
 // NOTE: it signs in once per run; the address limit allows 20 attempts in 15 minutes.
+import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { AGE_IMAGE, kubectl, pods, statefulSet } from './cluster';
-import { ENTRIES, auditTrail, reset, serve, server } from './review-server';
+import { ENTRIES, auditTrail, decide, fail, reset, serve, server } from './review-server';
 import { signInAdmin, signOut, type AdminSession } from './session';
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
@@ -265,4 +267,122 @@ test('a broken chain names its first broken entry with a link; stacked, the list
 	await expect(detail()).toContainText('Checked for findings');
 	await page.getByRole('button', { name: 'Back', exact: true }).click();
 	await expect(rows()).toHaveCount(3);
+});
+
+const VEX = '/api/v1/vex';
+const vexBlock = () => page.locator('[data-vex-export]');
+/** Chooses `format`, downloads it and gives the file with its name. */
+async function downloaded(format: string, start?: () => Promise<void>) {
+	const event = page.waitForEvent('download');
+	if (start) await start();
+	else {
+		await vexBlock().getByRole('button', { name: format, exact: true }).click();
+		await vexBlock().getByRole('button', { name: 'Download', exact: true }).click();
+	}
+	const file = await event;
+	return { name: file.suggestedFilename(), text: await readFile(await file.path(), 'utf8') };
+}
+async function fromPalette(action: string) {
+	await page.keyboard.press('ControlOrMeta+k');
+	await page.getByRole('dialog').getByRole('combobox').fill(action);
+	await page.getByRole('option', { name: action, exact: true }).click();
+}
+
+// NOTE: a decision is permanent, so this records none: a fresh install (`ci:e2e`) has no file, and says so.
+test('the real review decisions download in each format, or the block and the server say that there are none', async ({
+	request
+}) => {
+	const { headers } = session;
+	await page.unrouteAll({ behavior: 'ignoreErrors' });
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const counts = (await (await request.get('/api/v1/findings?limit=1', { headers })).json()).page
+		.counts;
+	const checked = (await (await request.get('/api/v1/posture', { headers })).json()).provenance
+		.coverage.scanned;
+	const { status, body } = await request
+		.get(VEX, { headers })
+		.then(async (response) => ({ status: response.status(), body: await response.json() }));
+	expect(status).toBe(counts.reviewed > 0 ? 200 : 409);
+	await page.goto('/findings');
+	if (checked === 0) return void (await expect(vexBlock()).toHaveCount(0));
+	if (counts.reviewed === 0) {
+		expect(body.error.code).toBe('no_decisions');
+		await expect(vexBlock()).toContainText('No finding is reviewed yet');
+		return;
+	}
+
+	const openvex = await downloaded('OpenVEX');
+	expect(openvex.name).toBe('review-decisions.openvex.json');
+	const { statements, ...document } = JSON.parse(openvex.text);
+	expect(document['@context']).toBe('https://openvex.dev/ns/v0.2.0');
+	expect(statements).toEqual(body.statements);
+	const named = new Set(
+		statements.map((statement: { vulnerability: { name: string } }) => statement.vulnerability.name)
+	);
+	expect(named.size).toBeGreaterThan(0);
+	expect(named.size).toBeLessThanOrEqual(counts.reviewed);
+
+	const cyclonedx = await downloaded('CycloneDX');
+	expect(cyclonedx.name).toBe('review-decisions.cdx.json');
+	const bom = JSON.parse(cyclonedx.text);
+	expect([bom.bomFormat, bom.specVersion]).toEqual(['CycloneDX', '1.6']);
+	expect(bom.vulnerabilities).toHaveLength(statements.length);
+});
+
+test('the file is the one that the server gives for the chosen format; the palette has both', async () => {
+	reset();
+	decide('i4', { status: 'accepted', justification: 'Known.', author: 'marta' });
+	await serve(page, 'admin');
+	const file = (format: string | null) => `{ "made": "as ${format}" }\n`;
+	await page.route(`**${VEX}?*`, (route) =>
+		route.fulfill({
+			contentType: 'application/json',
+			body: file(new URL(route.request().url()).searchParams.get('format'))
+		})
+	);
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/findings?q=anything');
+	await expect(vexBlock()).toContainText('The decision on 1 reviewed finding, for scanners');
+	expect((await downloaded('OpenVEX')).text).toBe(file('openvex'));
+	expect((await downloaded('CycloneDX')).text).toBe(file('cyclonedx'));
+	await expect(vexBlock().getByRole('button', { name: 'CycloneDX' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	const action = 'Download review decisions (VEX) as OpenVEX';
+	const run = await downloaded('OpenVEX', () => fromPalette(action));
+	expect(run).toEqual({ name: 'review-decisions.openvex.json', text: file('openvex') });
+	await accessible();
+});
+
+test('a failed download says why, keeps the format, and Try again gives the file', async () => {
+	const answers = [() => fail(500, 'internal'), () => fail(401, 'unauthenticated')];
+	await page.route(`**${VEX}?*`, async (route) => {
+		const next = answers.shift();
+		if (next) return void (await next()(route));
+		await route.fulfill({ json: { bomFormat: 'CycloneDX' } });
+	});
+	await page.route('**/api/v1/readyz', (route) => route.fulfill({ json: { status: 'ready' } }));
+	// Below 1024px the open finding hides the list; a download that the palette starts brings the block into view.
+	await page.setViewportSize({ width: 900, height: 800 });
+	await page.goto('/findings?issue=i1');
+	await expect(vexBlock()).toBeAttached();
+	await expect(vexBlock()).toBeHidden();
+	await fromPalette('Download review decisions (VEX) as CycloneDX');
+	const alert = vexBlock().getByRole('alert');
+	await expect(alert).toContainText(
+		'The file wasn’t downloaded: something went wrong on the server.'
+	);
+	await expect(alert).toBeInViewport();
+	await accessible();
+	const format = vexBlock().getByRole('button', { name: 'CycloneDX' });
+	await expect(format).toHaveAttribute('aria-pressed', 'true');
+	const retry = alert.getByRole('button', { name: 'Try again' });
+	await retry.click();
+	await expect(alert).toContainText('your session has ended. Sign in again.');
+	await expect(vexBlock().getByRole('button', { name: 'Download', exact: true })).toBeFocused();
+	const { name } = await downloaded('CycloneDX', () => retry.click());
+	expect(name).toBe('review-decisions.cdx.json');
+	await expect(alert).toHaveCount(0);
+	await expect(format).toHaveAttribute('aria-pressed', 'true');
 });

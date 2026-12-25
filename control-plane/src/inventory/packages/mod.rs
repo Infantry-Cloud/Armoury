@@ -29,8 +29,8 @@ pub use go::Go;
 pub use maven::Maven;
 pub use measure::Known;
 pub use npm::Npm;
-pub use published::Published;
-pub use pypi::Pypi;
+pub use published::{Published, encoded_path, purl};
+pub use pypi::{Pypi, normalise as pypi_name};
 
 use super::{
     Credentials, Error, Failure, Target, basic_header_value,

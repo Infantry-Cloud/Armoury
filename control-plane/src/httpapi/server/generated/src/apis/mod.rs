@@ -13,6 +13,7 @@ pub mod signatures;
 pub mod software;
 pub mod sources;
 pub mod triage;
+pub mod vex;
 
 
 

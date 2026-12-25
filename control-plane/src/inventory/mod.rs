@@ -27,6 +27,8 @@ use reqwest::Url;
 use serde::{Deserialize, Serialize};
 
 pub use enumerate::{Enumerator, QUEUE, backoff};
+pub(crate) use packages::{encoded_path, purl, pypi_name};
+pub(crate) use providers::DOCKER_HUB_HOSTS;
 pub use providers::Endpoints;
 pub use reenumerate::{Reenumerator, interval_from_env, periodic_job};
 #[cfg(test)]
@@ -43,6 +45,7 @@ pub use signatures::{
 pub use software::Software;
 pub(crate) use software::VERSION as SOFTWARE_VERSION;
 pub(crate) use software::deployment::{COPY, running_match};
+pub(crate) use software::host;
 pub use store::Store;
 
 use crate::{

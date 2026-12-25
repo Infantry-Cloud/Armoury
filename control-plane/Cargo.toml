@@ -78,6 +78,7 @@ bytes.workspace = true
 http-body.workspace = true
 # The gRPC client of the agent report tests: HTTP/2 over the agent port.
 hyper = { workspace = true, features = ["client", "http2"] }
+jsonschema.workspace = true
 prost-reflect = { workspace = true, features = ["serde"] }
 protox.workspace = true
 tower.workspace = true

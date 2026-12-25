@@ -60,7 +60,7 @@
  "5-9-the-interface-says-finding": "done",
  "5-10-visible-focus-active-segments-and-links-in-text": "done",
  "5-5-audit-trail-in-reports-and-on-every-item": "done",
- "5-6-emit-vex-from-review-decisions": "ready-for-dev",
+ "5-6-emit-vex-from-review-decisions": "review",
  "5-7-ingest-vendor-vex": "backlog",
  "5-8-review-scope-all-places-or-only-this-software": "backlog",
  "6-1-graph-projection-of-inventory-and-findings": "backlog",
