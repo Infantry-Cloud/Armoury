@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 11-06-2026 00:18
-last_updated: 12-25-2026 05:12
+last_updated: 12-25-2026 06:08
 project: Armoury
 project_key: NOKEY
 tracking_system: file-system
@@ -96,7 +96,7 @@ development_status:
   5-3-record-triage-decisions-as-evidence: done
   5-4-review-panel-in-the-issues-detail-column: done
   5-9-the-interface-says-finding: done
-  5-10-visible-focus-active-segments-and-links-in-text: review
+  5-10-visible-focus-active-segments-and-links-in-text: done
   5-5-audit-trail-in-reports-and-on-every-item: backlog
   5-6-emit-vex-from-review-decisions: backlog
   5-7-ingest-vendor-vex: backlog

@@ -104,6 +104,9 @@ Reuse, do not change:
 - 2026-12-25 -- Dev deployment (`localhost:8080`, real data; the served `index.html` equals `web/build`): 45 real Tab presses on Home, the rail at 1100px, Findings, Software and Settings, in Light and Dark. Each row, segment, tab and nav item had -2px, each other control 2px. The screenshots show the edge in Dark and the underlined "See the map".
 - 2026-12-25 -- `mise run e2e` on the final patch: 92 of 92 in 11.6 min. `MISE_SHELLCHECK_VERSION=0.12.0 mise run check`: all steps passed (DW-136). `check:test-tasks`: 138 of 138.
 - 2026-12-25 -- Build ends: spec `done`, Portfolio `review`. The session stops its `mise run dev`, so the close stage must start it. No push. The non-destructive run of `ci:e2e` now makes about 18 of the 20 sign-ins that one address has in 15 minutes: the next new spec must reuse a session.
+- 2026-12-25 -- Close stage, final patch `2921c9b5`: `MISE_SHELLCHECK_VERSION=0.12.0 mise run check` passed (DW-136). `mise run e2e` against `mise run dev`, which served the same `index.html` and CSS as `web/build`: 92 of 92 in 11.2 min.
+- 2026-12-25 -- Close stage. Unattended: the readiness check used `/api/v1/readyz` (200, `ready`, schema 34), because the web app answers `/readyz` with 200 at all times (DW-207, Portfolio item 106, open).
+- 2026-12-25 -- CI: https://github.com/Infantry-Cloud/Armoury/actions/runs/51732884612 on `2921c9b5`, attempt 1: `ci-gate` green, with `fast`, `cluster` (database tests 324 of 324), `codeql` and `e2e` (95, with the 10 cases of `focus.spec.ts`; durability 1, air-gap 3). The story has no open item in Portfolio; item 134 is Daniel's. Story closed.
 
 ## Review Triage Log
 
