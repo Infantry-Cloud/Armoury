@@ -120,6 +120,11 @@ Facts that are checked: Grype 0.122.1 matches an OpenVEX product by `pkg:oci` pu
 - 2026-12-25 -- Dev deployment (`localhost:8080`, schema 35; its `index.html` and Rust source are those of the final patch): `mise run e2e` 105 of 105 in 15.0 min. The real export has 15 statements from 2 reviewed findings (`fix_planned` and `not_affected`) in both formats. The block shows as planned on Findings and Software in Light and Dark at 1440px and 900px, and so does a failed download.
 - 2026-12-25 -- Grype 0.122.1 (implementation session): an exported statement changed to `not_affected` by hand hid the match in `podinfo`; the exported `affected` one did not. `accepted` was not tried by itself: it gives the same `affected` status.
 - 2026-12-25 -- Build ends: spec `done`, Portfolio `review`. `mise run dev` ends with this session, so the close stage must start it. No push.
+- 2026-12-25 -- Close stage, final patch `89e94fc8`: `MISE_SHELLCHECK_VERSION=0.12.0 mise run check` passed (DW-136). `mise run e2e` against `mise run dev`: 105 of 105 in 12.8 min. The deployment answered `/api/v1/readyz` with 200 (schema 35) and served the same `index.html` as `web/build` and the same Rust, SQL and contract sources. `mise run check:codeql` on the workstation gave no result (a disk cache error); CodeQL ran in CI.
+- 2026-12-25 -- Unattended: the close stage ended the dev container with `okteto down` before the push, as at the Story 5.5 close. `mise run dev` starts it again. `develop` was pushed one time.
+- 2026-12-25 -- CI run https://github.com/Infantry-Cloud/Armoury/actions/runs/51816302515 on `89e94fc8`, attempt 1: `ci-gate` red. `fast`, `codeql` and `e2e` passed, and so did 333 of 333 database tests; VAL-7 reached its 300 s limit (DW-124, Portfolio item 61). It timed out on the workstation too, in its sixth generator run. The close stopped (Portfolio request 14).
+- 2026-12-25 -- Daniel agreed in the chat to a rerun of the failed job. No check, limit or code changed.
+- 2026-12-25 -- CI run https://github.com/Infantry-Cloud/Armoury/actions/runs/51816302515, attempt 2, on `89e94fc8`: `ci-gate` green. `cluster`: 333 of 333 database tests, VAL-7 in 278 s. From attempt 1: `fast`, `codeql` (no results), `e2e` (108, durability 1, air-gap 3). The story owns no open Portfolio item. Story closed in Portfolio.
 
 ## Review Triage Log
 
