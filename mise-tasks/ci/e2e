@@ -70,10 +70,13 @@ okteto test e2e "${okteto_flags[@]}" --namespace "$namespace" --timeout 30m || {
 # The same namespace again with airGapped: true, then the air-gap spec under the egress policy.
 echo "ci:e2e: redeploying $namespace with airGapped=true"
 # NOTE: `--wait` accepts the old ready Pod while the new one is Pending, so wait for the rollout too.
-if okteto deploy "${okteto_flags[@]}" --namespace "$namespace" --var ARMOURY_AIR_GAPPED=true \
-  --var "ARMOURY_EXTRA_EGRESS=$extra_egress" --wait --timeout 20m &&
-  kubectl rollout status deployment/armoury-control-plane --context "$ARMOURY_KUBE_CONTEXT" \
-    --namespace "$namespace" --timeout=10m; then
+# The lab has no room for two Pods of 12Gi storage: here the new Pod replaces the old one.
+kube=(--context "$ARMOURY_KUBE_CONTEXT" --namespace "$namespace")
+if kubectl patch deployment/armoury-control-plane "${kube[@]}" \
+  --patch '{"spec":{"strategy":{"type":"Recreate","rollingUpdate":null}}}' &&
+  okteto deploy "${okteto_flags[@]}" --namespace "$namespace" --var ARMOURY_AIR_GAPPED=true \
+    --var "ARMOURY_EXTRA_EGRESS=$extra_egress" --wait --timeout 20m &&
+  kubectl rollout status deployment/armoury-control-plane "${kube[@]}" --timeout=10m; then
   okteto test e2e-airgap "${okteto_flags[@]}" --namespace "$namespace" --timeout 20m || { status=$?; pod_state; }
 else
   status=1
