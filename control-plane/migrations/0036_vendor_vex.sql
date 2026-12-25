@@ -33,7 +33,7 @@ CREATE TABLE triage.vex_statements (
     stated_status text NOT NULL,
     justification text,
     said text,
-    -- The statement's own time, else the document's; the import's without one, or when it is later.
+    -- The statement's own time, else the document's, else the import's.
     stated_at timestamptz NOT NULL,
     PRIMARY KEY (document_id, position)
 );
