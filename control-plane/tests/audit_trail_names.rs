@@ -12,6 +12,7 @@ use crate::blackbox::{
     findings::{checked, get, grype_db, served},
     posture::connection,
     registry_stub::{Auth, RegistryStub},
+    secret,
 };
 
 const ENTRIES: &str = "/api/v1/evidence/entries";
@@ -168,13 +169,14 @@ async fn what_a_person_does_has_their_name_and_the_name_of_the_subject(
 ) -> TestResult {
     let plane = Plane::start(&superuser, "trailperson", &[]).await?;
     let (server, admin) = (&plane.server, &plane.admin);
-    let registry = RegistryStub::start(Auth::Basic, "reader", "word")?;
+    let password = secret();
+    let registry = RegistryStub::start(Auth::Basic, "reader", &password)?;
     let input = body(
         &registry.url(),
         "basic",
         "catalog",
         &[],
-        basic("reader", "word"),
+        basic("reader", &password),
     );
     let id = server.create_connection(admin, &input)?;
     server.wait_for_status(admin, &id, "ok")?;
