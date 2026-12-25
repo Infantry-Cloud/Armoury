@@ -128,6 +128,11 @@ Web (`web/src/`):
 - 2026-12-25 -- Database tests: 139 of 140 of the touched groups in one run; the red one was a wrong expectation of a new test (the stored URL ends with `/`), corrected. The six `audit_trail*` tests pass on the final patch. The cluster had no free CPU for the test Pod, so that last run used a copy of the task outside the repository with a request of 200m in place of 1. The full `check:test-db` runs in CI.
 - 2026-12-25 -- `MISE_SHELLCHECK_VERSION=0.12.0 mise run check`: all steps passed (DW-136). `check:test-tasks`: 138 of 138.
 - 2026-12-25 -- Build ends: spec `done`, Portfolio `review`. `mise run dev` ends with this session, so the close stage must start it. No push.
+- 2026-12-25 -- Close stage, patch `4cd5965a`: `MISE_SHELLCHECK_VERSION=0.12.0 mise run check` passed (DW-136). `mise run e2e` against `mise run dev`: 101 of 101 in 12.7 min. The deployment answered `/api/v1/readyz` with 200 (schema 35) and served the same `index.html` as `web/build` and the same Rust and SQL sources.
+- 2026-12-25 -- CI run 51778811576 on `4cd5965a`: `ci-gate` red. `codeql`: two results for the fixed registry password in `audit_trail_names.rs`; the test now uses `secret()`. `cluster`: the test database Pod got no node in 300 s (`Insufficient cpu`), so no database test ran.
+- 2026-12-25 -- Unattended: the close stage fixed the CodeQL results in a new change and pushed `develop` again (`jj-vcs.md` "Story close", step 5). It also ended the dev container with `okteto down`, which gives 1 CPU back to the cluster; `mise run dev` starts it again.
+- 2026-12-25 -- Final patch `e65da737`: `mise run check` passed, `mise run check:codeql` has no results, and the six `audit_trail*` database tests pass. `mise run e2e` did not run again on the workstation, because only that test file changed; `ci:e2e` ran on this commit.
+- 2026-12-25 -- CI run https://github.com/Infantry-Cloud/Armoury/actions/runs/51788566535 on `e65da737`: `ci-gate` green (`fast`, `cluster` with 330 of 330 database tests, `codeql`, `e2e`). The story owns no open Portfolio item. Story closed in Portfolio.
 
 ## Review Triage Log
 
