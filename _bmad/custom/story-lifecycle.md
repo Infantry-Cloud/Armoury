@@ -142,7 +142,8 @@ approval. `/bmad-stop` stops it. Each step also works without the loop.
 - **`develop` must pass every job.** `cluster` and `e2e` run only after a push to `develop`, on our own
   runners (SD-23). A pull request skips them and can still have a green `ci-gate`, so that run does not prove
   a story. Before you close one, check that both have the result `success`, not `skipped`, for its commit on
-  `develop`. `mise run ci:cluster` and `mise run ci:e2e` give the same checks on the workstation, without a push.
+  `develop`. On the workstation, `check:api`, `check:test-db`, `check:test-tasks-cluster` and
+  `ci:e2e` give the same checks without a push; `ci:cluster` itself works only on the runners.
 - A red check is a defect to fix. Never skip a step or weaken a check to finish a story.
 
 ## Dev environment

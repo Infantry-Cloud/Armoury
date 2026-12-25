@@ -775,7 +775,8 @@ deterministic check for it at the next RV.
   database answered; another database, Portfolio, the cluster API and a node did not.
   TODO: record the first green run after the policy is live.
 - Gives up: a pull request, also one of Renovate, gets no `cluster` or `e2e` result. They run after the
-  merge to `develop`; run `mise run ci:cluster` and `mise run ci:e2e` from the workstation to know before.
+  merge to `develop`. To know before, run `check:api`, `check:test-db`, `check:test-tasks-cluster` and `ci:e2e`
+  on the workstation (`ci:cluster` needs the Pod IP of the test database, which the workstation cannot reach).
 - Accepted risk: Armoury, Fixes and Infra use one Okteto token, so bad code on `develop` of one of them
   can reach the namespaces of all three.
 - Also: `readiness-enforce.ts` now refuses a forbidden path whose folders do not exist yet; `shellcheck`

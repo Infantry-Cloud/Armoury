@@ -77,7 +77,8 @@ GitHub Actions only installs mise and runs one task per job (`.github/workflows/
   `cluster` and `e2e` are skipped. `.github/rulesets/main.json` is a copy of the GitHub
   `main` ruleset; no job compares them.
   A green pull request therefore does not prove the cluster tiers: they run after the merge to
-  `develop`. To know before, run `mise run ci:cluster` and `mise run ci:e2e` on the workstation.
+  `develop`. To know before, run `check:api`, `check:test-db`, `check:test-tasks-cluster` and `ci:e2e` with `mise run`
+  on the workstation. `ci:cluster` itself works only on the runners, because it reaches the test database by Pod IP.
 - `build.yml`: `ci:build` on a push to `develop` or `main` (images with `okteto build`, chart with `helm package`);
   `ci:publish` on `main` waits until every `ci.yml` job passed for the same commit, then copies both images
   by digest to `ghcr.io/<owner>/armoury-control-plane` and `ghcr.io/<owner>/armoury-agent`.
