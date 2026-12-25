@@ -22,15 +22,12 @@ use super::{
 };
 use crate::{
     auth::Claims,
+    evidence::Person,
     httpapi::{Api, error_body},
 };
 
 const NAME_LIMIT: usize = 63;
 const DEFAULT_PAGE: u32 = 100;
-
-fn actor(claims: &Claims) -> String {
-    format!("user:{}", claims.user_id)
-}
 
 fn not_found() -> models::Error {
     error_body("not_found", "No cluster has this ID.")
@@ -84,17 +81,17 @@ impl Gateway {
     async fn create(
         &self,
         name: &str,
-        actor: &str,
+        person: &Person,
     ) -> Result<Option<models::ClusterEnrollment>, Error> {
         let authority = self.authority().await?;
         let mut transaction = self.pool.begin().await?;
-        let Some(cluster) = store::create(&mut transaction, name, actor).await? else {
+        let Some(cluster) = store::create(&mut transaction, name, person).await? else {
             return Ok(None);
         };
         let token = Token::generate().map_err(|_| Error::Random)?;
         let lifetime = self.config.token_lifetime;
         let expires =
-            store::add_token(&mut transaction, &cluster, &token.hash(), lifetime, actor).await?;
+            store::add_token(&mut transaction, &cluster, &token.hash(), lifetime, person).await?;
         transaction.commit().await?;
         let text = token.text(authority.fingerprint());
         Ok(Some(models::ClusterEnrollment::new(
@@ -108,7 +105,7 @@ impl Gateway {
     async fn new_token(
         &self,
         id: Uuid,
-        actor: &str,
+        person: &Person,
     ) -> Result<Option<models::ClusterEnrollment>, Error> {
         let authority = self.authority().await?;
         let mut transaction = self.pool.begin().await?;
@@ -118,7 +115,7 @@ impl Gateway {
         let token = Token::generate().map_err(|_| Error::Random)?;
         let lifetime = self.config.token_lifetime;
         let expires =
-            store::add_token(&mut transaction, &cluster, &token.hash(), lifetime, actor).await?;
+            store::add_token(&mut transaction, &cluster, &token.hash(), lifetime, person).await?;
         transaction.commit().await?;
         let text = token.text(authority.fingerprint());
         Ok(Some(models::ClusterEnrollment::new(
@@ -129,7 +126,7 @@ impl Gateway {
     }
 
     /// Revokes the cluster `id`; a revoked cluster keeps its revocation and loses an unused token.
-    async fn revoke(&self, id: Uuid, actor: &str) -> Result<Option<models::Cluster>, Error> {
+    async fn revoke(&self, id: Uuid, person: &Person) -> Result<Option<models::Cluster>, Error> {
         let mut transaction = self.pool.begin().await?;
         let Some(cluster) = store::lock(&mut transaction, id).await? else {
             return Ok(None);
@@ -139,7 +136,7 @@ impl Gateway {
             store::remove_unused_tokens(&mut transaction, cluster.id).await?;
             cluster
         } else {
-            store::revoke(&mut transaction, &cluster, actor).await?
+            store::revoke(&mut transaction, &cluster, person).await?
         };
         transaction.commit().await?;
         model(&revoked, &self.config).map(Some)
@@ -182,7 +179,7 @@ impl Clusters for Api {
                 error_body("invalid_request", message),
             ));
         };
-        match self.agents.create(name, &actor(claims)).await {
+        match self.agents.create(name, &Person::of(claims)).await {
             Ok(Some(created)) => {
                 tracing::info!(cluster_id = %created.cluster.id, user_id = claims.user_id, "cluster created");
                 Ok(CreateClusterResponse::Status201_ThePendingClusterAndItsToken(created))
@@ -205,7 +202,7 @@ impl Clusters for Api {
         claims: &Claims,
         path: &models::CreateClusterEnrollmentPathParams,
     ) -> Result<CreateClusterEnrollmentResponse, ()> {
-        match self.agents.new_token(path.id, &actor(claims)).await {
+        match self.agents.new_token(path.id, &Person::of(claims)).await {
             Ok(Some(created)) => {
                 tracing::info!(cluster_id = %path.id, user_id = claims.user_id, "enrollment token issued");
                 Ok(CreateClusterEnrollmentResponse::Status201_TheClusterAndItsNewToken(created))
@@ -266,7 +263,7 @@ impl Clusters for Api {
         claims: &Claims,
         path: &models::RevokeClusterPathParams,
     ) -> Result<RevokeClusterResponse, ()> {
-        match self.agents.revoke(path.id, &actor(claims)).await {
+        match self.agents.revoke(path.id, &Person::of(claims)).await {
             Ok(Some(revoked)) => {
                 tracing::info!(cluster_id = %path.id, user_id = claims.user_id, "cluster revoked");
                 Ok(

@@ -21,7 +21,8 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
   src/evidence/            hash-chained evidence ledger and its verification (Story 2.1); verify/:
                            the chain, every checkpoint and the newest one outside the database;
                            checkpoint/: the signed checkpoint job, its statement, the copy under
-                           `ledger/checkpoints/` in the object store and `armoury ledger` (Story 4.11)
+                           `ledger/checkpoints/` in the object store and `armoury ledger` (Story 4.11); trail/: the
+                           one read of the ledger, for the fleet, one subject and one entry (Story 5.5)
   src/inventory/           registry and package feed connections, the provider APIs, discovery and the River
                            enumeration job that records artifacts (Story 2.2); sbom/: the Syft SBOM
                            job, its stored SBOM, package index and ledger entry (Story 2.3), and the published
@@ -87,8 +88,10 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
                            `inventory.sbom_match_keys`, `scan.resolved_findings` and the
                            `scan.evaluations` view, Story 4.2), `enrichment` (KEV and EPSS snapshots;
                            with `scan.findings.cvss`, Story 4.3; CVE List and OSV records, Story 4.4)
+  src/commands.rs          `armoury bundle` and `armoury ledger`, with the settings and the signing key that
+                           `main.rs` loads the same way
   src/main.rs              wiring only
-  src/httpapi/             router mount; server/generated/ is gen:api output (never edit)
+  src/httpapi/             router mount; cursor.rs: the opaque list cursor; server/generated/ is gen:api output (never edit)
 agent/                     `armoury-agent` binary: read-only cluster watcher; src/identity/: its own key,
                            enrolment, the identity Secret and renewal at half the lifetime (Story 3.1);
                            src/watch/: reflectors on pods and their owners, a new pod list for each stream
@@ -110,6 +113,8 @@ web/                       SvelteKit SPA (adapter-static, SSR off), Tailwind v4,
   src/lib/software/        the Software calls, query keys and the words of its rows and detail
   src/lib/clusters/        the agent install block, its one-liner and the rules it shows (agent-rbac.json and
                            agent-install.json, which the chart test compares with the rendered chart)
+  src/lib/trail/           the audit trail calls, URL filters, words and rows that Reports, Software and the
+                           History tab of Findings share (Story 5.5)
   src/routes/              each surface owns its components, loaders and tests
   e2e/                     Playwright specs (durability, airgap, object-store, agent: destructive, ci:e2e only)
   README.md                frontend guide: banned patterns and the guards that enforce them

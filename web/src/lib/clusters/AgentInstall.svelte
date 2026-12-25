@@ -1,6 +1,6 @@
 <!-- The agent install block (UX-DR28, UX-DR42): the trust text and the exact rules, then the helm one-liner in a code block with Copy. -->
 <script lang="ts">
-	import CopyButton from '$lib/design/CopyButton.svelte';
+	import CodeBlock from '$lib/design/CodeBlock.svelte';
 	import { agentInstall as words } from '$lib/messages/catalogue';
 	import AgentRules from './AgentRules.svelte';
 	import { inClusterOnly, oneLiner } from './install';
@@ -22,20 +22,7 @@
 		<AgentRules />
 	{/if}
 	<p class="text-14 text-text-2">{words.command}</p>
-	<!-- Copy stays outside the scroll container, so it never scrolls away. -->
-	<div class="flex items-start gap-3">
-		<!-- Focusable, so the keyboard can scroll a long command. -->
-		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-		<div
-			role="region"
-			aria-label={words.commandBlock}
-			tabindex="0"
-			class="min-w-0 flex-1 overflow-x-auto rounded-sm border border-rule bg-paper px-3.5 py-1.5"
-		>
-			<code class="font-mono text-12 whitespace-nowrap text-text-2">{command}</code>
-		</div>
-		<CopyButton value={command} label={words.copy} />
-	</div>
+	<CodeBlock value={command} label={words.commandBlock} copyLabel={words.copy} />
 	{#if !known}
 		<p class="text-12 text-text-2">{words.noAddress}</p>
 	{:else if inClusterOnly(address)}

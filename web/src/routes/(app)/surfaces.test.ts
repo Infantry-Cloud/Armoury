@@ -1,4 +1,4 @@
-// Stories 1.6, 1.7, 1.9, 2.2, 2.9, 2.11, 3.2, 4.6 and 4.10 (UX-DR5, UX-DR31, UX-DR32, UX-DR36): every surface renders for an auditor, an analyst and an
+// Stories 1.6, 1.7, 1.9, 2.2, 2.9, 2.11, 3.2, 4.6, 4.10 and 5.5 (UX-DR5, UX-DR31, UX-DR32, UX-DR36): every surface renders for an auditor, an analyst and an
 // admin with the same controls except the gated actions, none disabled, and one lime action at most. Each surface's own tests live beside it (DW-58).
 import { QueryClient } from '@tanstack/svelte-query';
 import type { Component } from 'svelte';
@@ -16,7 +16,7 @@ import Home from './+page.svelte';
 import Software from './software/+page.svelte';
 import Issues from './findings/+page.svelte';
 import Exposure from './exposure/+page.svelte';
-import Reports from './reports/+page.svelte';
+import AuditTrail from './reports/audit-trail/+page.svelte';
 import Help from './help/+page.svelte';
 import SettingsLayout from './settings/+layout.svelte';
 import SettingsIndex from './settings/+page.svelte';
@@ -35,6 +35,10 @@ import { clock } from '$lib/software/deployment';
 import { artifactsKey, bandConnectionsKey } from '$lib/software/software';
 import { answer, counts, page } from './home-fixtures';
 import { FAILING, ISSUES, seed } from './software/software-fixtures';
+import { ENTRY_WORDS, KIND_WORDS } from '$lib/messages/trail';
+import { KINDS } from '$lib/trail/filters';
+import { entriesKey, entryKey, timeWords, verificationKey } from '$lib/trail/trail';
+import { PAYMENTS, entry, listOf } from '$lib/trail/trail-fixtures';
 
 const config: AuthConfig = {
 	bootstrap_admin: { username: 'admin' },
@@ -149,6 +153,7 @@ const ISSUES_CONTROLS = [
 	'input:',
 	'a:log4j-core 2.14.1 Critical · 3 places CVE-2021-44228 Not reviewed yet',
 	'button:Review',
+	'button:History',
 	'a:See the map'
 ];
 /** The review panel before an answer: two options, "Why?" and the two actions; no scope control (Story 5.8). */
@@ -159,6 +164,39 @@ const REVIEW_PANEL = [
 	'button:Save and next ⌘↵',
 	'button:Decide later'
 ];
+const ENTRY = entry();
+/** Reports → Audit trail with one entry, open or not: every role reads all of it, and nobody writes. */
+const TYPES = `select:All types ${Object.values(ENTRY_WORDS).join(' ')}`;
+const KIND_OPTIONS = KINDS.map((kind) => KIND_WORDS[kind]).join(' ');
+function reports(name: string, open: boolean): Case {
+	const row = `a:Checked for findings · payments-api 3.4.1 ${PAYMENTS} armoury · ${timeWords(ENTRY.recorded_at)} scan. completed`;
+	return {
+		name,
+		page: asPage(AuditTrail),
+		title: 'Reports',
+		summary: 'The record of every check, data update and decision.',
+		data: () => ({ filters: {}, entry: open ? ENTRY.id : null }),
+		seed: (client) => {
+			client.setQueryData(entriesKey({}), listOf([ENTRY]));
+			client.setQueryData(entryKey(ENTRY.id), { entry: ENTRY, content: '{}' });
+			client.setQueryData(verificationKey, {
+				status: 'broken',
+				entries: 1,
+				uncovered_entries: 1,
+				first_broken: { id: ENTRY.id, seq: 12, reason: 'its hash differs' }
+			});
+		},
+		controls: [
+			TYPES,
+			`select:All subjects ${KIND_OPTIONS}`,
+			'input:',
+			'input:',
+			row,
+			...(open ? ['button:Back', 'a:Show only this subject', 'button:Copy'] : []),
+			'a:Open entry 12'
+		]
+	};
+}
 const DEFAULT_FILTERS = parseFilters(new URLSearchParams());
 const ONE_ISSUE: FindingList = {
 	items: ISSUES.items,
@@ -210,7 +248,8 @@ const CASES: Case[] = [
 		adminControls: [...ISSUES_CONTROLS, ...REVIEW_PANEL]
 	},
 	empty('Exposure', Exposure),
-	empty('Reports', Reports),
+	reports('Reports → Audit trail, a broken chain', false),
+	reports('Reports → Audit trail, an entry open', true),
 	empty('Help', Help, 'Help is coming.'),
 	settings('Settings', SettingsIndex),
 	{

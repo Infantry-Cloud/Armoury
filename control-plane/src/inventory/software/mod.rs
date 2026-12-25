@@ -7,16 +7,14 @@ mod check;
 pub(crate) mod deployment;
 mod detail;
 mod end_of_life;
+mod packages;
 mod row;
 mod signature;
 mod store;
-mod trail;
 
 use std::time::Duration;
 
 use armoury_httpapi::models;
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use serde::{Serialize, de::DeserializeOwned};
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -24,13 +22,16 @@ use super::Error;
 use crate::{
     agentgw,
     enrichment::Enrichment,
+    evidence::trail,
     feeds,
-    posture::{freshness, optional_time, time, trend},
+    httpapi::cursor::{decode, encode},
+    posture::{freshness, optional_time, trend},
 };
 pub use check::Requester;
+use packages::PackageAfter;
 use row::{item, jobs_of};
+pub(crate) use store::VERSION;
 use store::{After, Job};
-use trail::{EntryAfter, PackageAfter};
 
 /// The read model of Software; `main.rs` builds it with the shared pool and queue.
 #[derive(Clone, Debug)]
@@ -99,9 +100,11 @@ impl Software {
         cursor: Option<&str>,
         limit: u32,
     ) -> Result<Read<models::ArtifactList>, Error> {
-        let Ok(after) = cursor.map(decode::<After>).transpose() else {
+        let after = cursor.map(decode::<After>);
+        if matches!(after, Some(None)) {
             return Ok(Read::BadCursor);
-        };
+        }
+        let after = after.flatten();
         if after
             .as_ref()
             .is_some_and(|after| has_nul(&[&after.name, &after.version]))
@@ -186,9 +189,11 @@ impl Software {
         cursor: Option<&str>,
         limit: u32,
     ) -> Result<Read<models::ArtifactPackageList>, Error> {
-        let Ok(after) = cursor.map(decode::<PackageAfter>).transpose() else {
+        let after = cursor.map(decode::<PackageAfter>);
+        if matches!(after, Some(None)) {
             return Ok(Read::BadCursor);
-        };
+        }
+        let after = after.flatten();
         let texts = |after: &PackageAfter| {
             has_nul(&[
                 &after.name,
@@ -205,7 +210,7 @@ impl Software {
             return Ok(Read::NotFound);
         }
         let (rows, total) =
-            trail::packages(&mut transaction, id, after.as_ref(), i64::from(limit)).await?;
+            packages::packages(&mut transaction, id, after.as_ref(), i64::from(limit)).await?;
         let joined =
             end_of_life::join(&mut transaction, rows.iter().map(|row| row.purl.as_str())).await?;
         transaction.commit().await?;
@@ -234,44 +239,17 @@ impl Software {
         cursor: Option<&str>,
         limit: u32,
     ) -> Result<Read<models::AuditEntryList>, Error> {
-        let Ok(after) = cursor.map(decode::<EntryAfter>).transpose() else {
-            return Ok(Read::BadCursor);
-        };
-        if after.as_ref().is_some_and(|after| !after.in_range()) {
-            return Ok(Read::BadCursor);
-        }
         let mut transaction = self.snapshot().await?;
         if !store::in_scope(&mut transaction, id).await? {
             return Ok(Read::NotFound);
         }
-        let (rows, total) =
-            trail::entries(&mut transaction, id, after.as_ref(), i64::from(limit)).await?;
+        let filters = trail::Filters {
+            subjects: Some(vec![format!("artifact:{id}")]),
+            ..trail::Filters::default()
+        };
+        let list = trail::page(&mut transaction, &filters, cursor, limit).await?;
         transaction.commit().await?;
-        let mut page = models::Page::new(total);
-        if rows.len() == limit as usize {
-            page.next_cursor = rows.last().and_then(|row| {
-                encode(&EntryAfter {
-                    recorded_us: row.recorded_us,
-                    seq: row.seq,
-                })
-            });
-        }
-        let items = rows
-            .iter()
-            .map(|row| {
-                let recorded = time(row.recorded_us).map_err(posture_error)?;
-                let mut entry = models::AuditEntry::new(
-                    row.id,
-                    recorded,
-                    row.entry_type.clone(),
-                    row.actor.clone(),
-                    row.tool_versions()?,
-                );
-                entry.finding_count = row.finding_count;
-                Ok(entry)
-            })
-            .collect::<Result<_, Error>>()?;
-        Ok(Read::Found(models::AuditEntryList::new(items, page)))
+        Ok(list.map_or(Read::BadCursor, Read::Found))
     }
 
     /// Check again; false outside scope.
@@ -287,18 +265,6 @@ impl Software {
 
 fn posture_error(error: impl Into<crate::posture::Error>) -> Error {
     Error::Posture(error.into())
-}
-
-/// A cursor is its sort key as base64url JSON: opaque to clients, checked when read back.
-fn encode<T: Serialize>(after: &T) -> Option<String> {
-    serde_json::to_vec(after)
-        .ok()
-        .map(|json| URL_SAFE_NO_PAD.encode(json))
-}
-
-fn decode<T: DeserializeOwned>(cursor: &str) -> Result<T, ()> {
-    let json = URL_SAFE_NO_PAD.decode(cursor).map_err(|_| ())?;
-    serde_json::from_slice(&json).map_err(|_| ())
 }
 
 /// Postgres text refuses NUL, so a forged cursor with one would be a server error.

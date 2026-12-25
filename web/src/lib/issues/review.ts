@@ -180,10 +180,11 @@ export function showIssue(client: QueryClient, now: FindingGroup): void {
 	readAnew(client);
 }
 
-/** Asks for the lists and the Needs attention entry again. */
+/** Asks for the lists, the Needs attention entry and the audit trail again. */
 export function readAnew(client: QueryClient): void {
 	void client.invalidateQueries({ queryKey: ['findings', 'list'] });
 	void client.invalidateQueries({ queryKey: needsAttentionKey });
+	void client.invalidateQueries({ queryKey: ['evidence', 'entries'] });
 }
 
 /** "What to do": the update when a fix is known, else the state of the fix. */

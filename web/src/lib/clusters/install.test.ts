@@ -60,14 +60,14 @@ test('the trust text and the rules stand alone, and a caller that shows them get
 test('a long command scrolls in a paper block that the keyboard reaches, and Copy stays beside it (UX-DR42)', () => {
 	const html = render(AgentInstall, { props: { address: ADDRESS, token: TOKEN } }).body;
 	const block =
-		/<div\b([^>]*)>\s*<code\b([^>]*)>[^<]*<\/code>\s*<\/div>\s*(?:<!--[^-]*-->\s*)*<button\b/.exec(
+		/<div\b([^>]*)>\s*<pre\b([^>]*)><code>[^<]*<\/code><\/pre>\s*<\/div>\s*(?:<!--[^-]*-->\s*)*<button\b/.exec(
 			html
 		);
 	const [, scroller = '', code = ''] = block ?? [];
-	expect(scroller).toMatch(/class="[^"]*\boverflow-x-auto\b[^"]*\bbg-paper\b/);
+	expect(scroller).toMatch(/class="[^"]*\boverflow-auto\b[^"]*\bbg-paper\b/);
 	expect(scroller).toMatch(/tabindex="0"/);
 	expect(scroller).toMatch(/aria-label="The install command"/);
-	expect(code).toMatch(/class="[^"]*\bfont-mono\b[^"]*\btext-12\b[^"]*\bwhitespace-nowrap\b/);
+	expect(code).toMatch(/class="[^"]*\bfont-mono\b[^"]*\btext-12\b/);
 	// The command is never cut or broken inside a token.
 	expect(html).not.toMatch(/break-all|truncate|text-ellipsis|overflow-hidden/);
 });

@@ -301,6 +301,60 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
 
 
 
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct GetAuditEntryPathParams {
+                pub id: uuid::Uuid,
+    }
+
+
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct ListAuditEntriesQueryParams {
+            /// The `next_cursor` of the previous page.
+                #[serde(rename = "cursor")]
+                #[validate(
+                        length(max = 256),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub cursor: Option<String>,
+            /// Entries per page; 25 when omitted.
+                #[serde(rename = "limit")]
+                #[validate(
+                        range(min = 1u32, max = 100u32),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub limit: Option<u32>,
+            /// Only the entries of this recorded type, for example `scan.completed`.
+                #[serde(rename = "entry_type")]
+                #[validate(
+                        length(max = 200),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub entry_type: Option<String>,
+            /// Only the entries about this kind of subject.
+                #[serde(rename = "subject_kind")]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub subject_kind: Option<models::AuditSubjectKind>,
+            /// Only the entries about this exact subject. For `finding:<id>` of a finding in scope, also the decisions that apply to it and were made under an earlier vulnerability ID.
+                #[serde(rename = "subject")]
+                #[validate(
+                        length(max = 1024),
+              )]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub subject: Option<String>,
+            /// Only the entries recorded at this time or later.
+                #[serde(rename = "from")]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub from: Option<jiff::Timestamp>,
+            /// Only the entries recorded before this time.
+                #[serde(rename = "to")]
+                    #[serde(skip_serializing_if="Option::is_none")]
+                    pub to: Option<jiff::Timestamp>,
+    }
+
 
 
     #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
@@ -2485,12 +2539,149 @@ impl std::str::FromStr for ArtifactType {
 }
 
 
-/// One evidence ledger entry about the software; entries are never edited or removed.
+/// What a `triage.decision_recorded` entry decided.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct AuditDecision {
+    #[serde(rename = "status")]
+          #[validate(nested)]
+    pub status: models::DecisionStatus,
+
+    #[serde(rename = "reason")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub reason: Option<String>,
+
+}
+
+
+
+impl AuditDecision {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(status: models::DecisionStatus, ) -> AuditDecision {
+        AuditDecision {
+ status,
+ reason: None,
+        }
+    }
+}
+
+/// Converts the AuditDecision value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for AuditDecision {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping status in query parameter serialization
+
+
+            self.reason.as_ref().map(|reason| {
+                [
+                    "reason".to_string(),
+                    reason.to_string(),
+                ].join(",")
+            }),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a AuditDecision value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for AuditDecision {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub status: Vec<models::DecisionStatus>,
+            pub reason: Vec<String>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing AuditDecision".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "status" => intermediate_rep.status.push(<models::DecisionStatus as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "reason" => intermediate_rep.reason.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing AuditDecision".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(AuditDecision {
+            status: intermediate_rep.status.into_iter().next().ok_or_else(|| "status missing in AuditDecision".to_string())?,
+            reason: intermediate_rep.reason.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<AuditDecision> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<AuditDecision>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<AuditDecision>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for AuditDecision - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<AuditDecision> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <AuditDecision as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into AuditDecision - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// One evidence ledger entry; entries are never edited or removed.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct AuditEntry {
     #[serde(rename = "id")]
     pub id: uuid::Uuid,
+
+    /// The place of the entry in the ledger; the first is 1.
+    #[serde(rename = "seq")]
+    pub seq: i64,
 
     #[serde(rename = "recorded_at")]
     pub recorded_at: jiff::Timestamp,
@@ -2500,7 +2691,22 @@ pub struct AuditEntry {
           #[validate(custom(function = "check_xss_string"))]
     pub entry_type: String,
 
-    /// The name of the user who asked, else `armoury`.
+    /// The technical ID of what the entry is about, as recorded, for example `artifact:<id>`.
+    #[serde(rename = "subject")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub subject: String,
+
+    #[serde(rename = "subject_kind")]
+          #[validate(nested)]
+    pub subject_kind: models::AuditSubjectKind,
+
+    /// The subject in words, for example `payments-api 3.4.1`; absent when no name is known any more.
+    #[serde(rename = "subject_name")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub subject_name: Option<String>,
+
+    /// The name of the user who acted (the user ID when no name was recorded), `armoury-agent`, else `armoury`.
     #[serde(rename = "actor")]
           #[validate(custom(function = "check_xss_string"))]
     pub actor: String,
@@ -2509,10 +2715,30 @@ pub struct AuditEntry {
           #[validate(custom(function = "check_xss_map_string"))]
     pub tool_versions: std::collections::HashMap<String, String>,
 
+    /// The version of the feed that an `enrichment.*.activated` entry made current.
+    #[serde(rename = "feed_version")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub feed_version: Option<String>,
+
     /// `scan.completed` only.
     #[serde(rename = "finding_count")]
     #[serde(skip_serializing_if="Option::is_none")]
     pub finding_count: Option<i64>,
+
+    #[serde(rename = "decision")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub decision: Option<models::AuditDecision>,
+
+    /// The entry that this one replaces; that entry stays.
+    #[serde(rename = "supersedes")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub supersedes: Option<uuid::Uuid>,
+
+    /// The entries that replace this one, the oldest first: more than one when it was a decision that applied to several findings.
+    #[serde(rename = "superseded_by")]
+    pub superseded_by: Vec<uuid::Uuid>,
 
 }
 
@@ -2520,14 +2746,22 @@ pub struct AuditEntry {
 
 impl AuditEntry {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(id: uuid::Uuid, recorded_at: jiff::Timestamp, entry_type: String, actor: String, tool_versions: std::collections::HashMap<String, String>, ) -> AuditEntry {
+    pub fn new(id: uuid::Uuid, seq: i64, recorded_at: jiff::Timestamp, entry_type: String, subject: String, subject_kind: models::AuditSubjectKind, actor: String, tool_versions: std::collections::HashMap<String, String>, superseded_by: Vec<uuid::Uuid>, ) -> AuditEntry {
         AuditEntry {
  id,
+ seq,
  recorded_at,
  entry_type,
+ subject,
+ subject_kind,
+ subject_name: None,
  actor,
  tool_versions,
+ feed_version: None,
  finding_count: None,
+ decision: None,
+ supersedes: None,
+ superseded_by,
         }
     }
 }
@@ -2540,11 +2774,29 @@ impl std::fmt::Display for AuditEntry {
         let params: Vec<Option<String>> = vec![
             // Skipping id in query parameter serialization
 
+
+            Some("seq".to_string()),
+            Some(self.seq.to_string()),
+
             // Skipping recorded_at in query parameter serialization
 
 
             Some("entry_type".to_string()),
             Some(self.entry_type.to_string()),
+
+
+            Some("subject".to_string()),
+            Some(self.subject.to_string()),
+
+            // Skipping subject_kind in query parameter serialization
+
+
+            self.subject_name.as_ref().map(|subject_name| {
+                [
+                    "subject_name".to_string(),
+                    subject_name.to_string(),
+                ].join(",")
+            }),
 
 
             Some("actor".to_string()),
@@ -2553,12 +2805,26 @@ impl std::fmt::Display for AuditEntry {
             // Skipping tool_versions in query parameter serialization
 
 
+            self.feed_version.as_ref().map(|feed_version| {
+                [
+                    "feed_version".to_string(),
+                    feed_version.to_string(),
+                ].join(",")
+            }),
+
+
             self.finding_count.as_ref().map(|finding_count| {
                 [
                     "finding_count".to_string(),
                     finding_count.to_string(),
                 ].join(",")
             }),
+
+            // Skipping decision in query parameter serialization
+
+            // Skipping supersedes in query parameter serialization
+
+            // Skipping superseded_by in query parameter serialization
 
         ];
 
@@ -2578,11 +2844,19 @@ impl std::str::FromStr for AuditEntry {
         #[allow(dead_code)]
         struct IntermediateRep {
             pub id: Vec<uuid::Uuid>,
+            pub seq: Vec<i64>,
             pub recorded_at: Vec<jiff::Timestamp>,
             pub entry_type: Vec<String>,
+            pub subject: Vec<String>,
+            pub subject_kind: Vec<models::AuditSubjectKind>,
+            pub subject_name: Vec<String>,
             pub actor: Vec<String>,
             pub tool_versions: Vec<std::collections::HashMap<String, String>>,
+            pub feed_version: Vec<String>,
             pub finding_count: Vec<i64>,
+            pub decision: Vec<models::AuditDecision>,
+            pub supersedes: Vec<uuid::Uuid>,
+            pub superseded_by: Vec<Vec<uuid::Uuid>>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -2603,14 +2877,29 @@ impl std::str::FromStr for AuditEntry {
                     #[allow(clippy::redundant_clone)]
                     "id" => intermediate_rep.id.push(<uuid::Uuid as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
+                    "seq" => intermediate_rep.seq.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
                     "recorded_at" => intermediate_rep.recorded_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "entry_type" => intermediate_rep.entry_type.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
+                    "subject" => intermediate_rep.subject.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "subject_kind" => intermediate_rep.subject_kind.push(<models::AuditSubjectKind as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "subject_name" => intermediate_rep.subject_name.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
                     "actor" => intermediate_rep.actor.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     "tool_versions" => return std::result::Result::Err("Parsing a container in this style is not supported in AuditEntry".to_string()),
                     #[allow(clippy::redundant_clone)]
+                    "feed_version" => intermediate_rep.feed_version.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
                     "finding_count" => intermediate_rep.finding_count.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "decision" => intermediate_rep.decision.push(<models::AuditDecision as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "supersedes" => intermediate_rep.supersedes.push(<uuid::Uuid as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    "superseded_by" => return std::result::Result::Err("Parsing a container in this style is not supported in AuditEntry".to_string()),
                     _ => return std::result::Result::Err("Unexpected key while parsing AuditEntry".to_string())
                 }
             }
@@ -2622,11 +2911,19 @@ impl std::str::FromStr for AuditEntry {
         // Use the intermediate representation to return the struct
         std::result::Result::Ok(AuditEntry {
             id: intermediate_rep.id.into_iter().next().ok_or_else(|| "id missing in AuditEntry".to_string())?,
+            seq: intermediate_rep.seq.into_iter().next().ok_or_else(|| "seq missing in AuditEntry".to_string())?,
             recorded_at: intermediate_rep.recorded_at.into_iter().next().ok_or_else(|| "recorded_at missing in AuditEntry".to_string())?,
             entry_type: intermediate_rep.entry_type.into_iter().next().ok_or_else(|| "entry_type missing in AuditEntry".to_string())?,
+            subject: intermediate_rep.subject.into_iter().next().ok_or_else(|| "subject missing in AuditEntry".to_string())?,
+            subject_kind: intermediate_rep.subject_kind.into_iter().next().ok_or_else(|| "subject_kind missing in AuditEntry".to_string())?,
+            subject_name: intermediate_rep.subject_name.into_iter().next(),
             actor: intermediate_rep.actor.into_iter().next().ok_or_else(|| "actor missing in AuditEntry".to_string())?,
             tool_versions: intermediate_rep.tool_versions.into_iter().next().ok_or_else(|| "tool_versions missing in AuditEntry".to_string())?,
+            feed_version: intermediate_rep.feed_version.into_iter().next(),
             finding_count: intermediate_rep.finding_count.into_iter().next(),
+            decision: intermediate_rep.decision.into_iter().next(),
+            supersedes: intermediate_rep.supersedes.into_iter().next(),
+            superseded_by: intermediate_rep.superseded_by.into_iter().next().ok_or_else(|| "superseded_by missing in AuditEntry".to_string())?,
         })
     }
 }
@@ -2656,6 +2953,158 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<AuditEntry> 
                     match <AuditEntry as std::str::FromStr>::from_str(value) {
                         std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
                         std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into AuditEntry - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct AuditEntryDetail {
+    #[serde(rename = "entry")]
+          #[validate(nested)]
+    pub entry: models::AuditEntry,
+
+    /// What was recorded, as indented JSON text, so that no number changes; absent when only a digest was recorded.
+    #[serde(rename = "content")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub content: Option<String>,
+
+    /// `sha256:<hex>` of the content that is kept outside the ledger, for example an SBOM.
+    #[serde(rename = "content_digest")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub content_digest: Option<String>,
+
+}
+
+
+
+impl AuditEntryDetail {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(entry: models::AuditEntry, ) -> AuditEntryDetail {
+        AuditEntryDetail {
+ entry,
+ content: None,
+ content_digest: None,
+        }
+    }
+}
+
+/// Converts the AuditEntryDetail value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for AuditEntryDetail {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping entry in query parameter serialization
+
+
+            self.content.as_ref().map(|content| {
+                [
+                    "content".to_string(),
+                    content.to_string(),
+                ].join(",")
+            }),
+
+
+            self.content_digest.as_ref().map(|content_digest| {
+                [
+                    "content_digest".to_string(),
+                    content_digest.to_string(),
+                ].join(",")
+            }),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a AuditEntryDetail value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for AuditEntryDetail {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub entry: Vec<models::AuditEntry>,
+            pub content: Vec<String>,
+            pub content_digest: Vec<String>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing AuditEntryDetail".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "entry" => intermediate_rep.entry.push(<models::AuditEntry as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "content" => intermediate_rep.content.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "content_digest" => intermediate_rep.content_digest.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing AuditEntryDetail".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(AuditEntryDetail {
+            entry: intermediate_rep.entry.into_iter().next().ok_or_else(|| "entry missing in AuditEntryDetail".to_string())?,
+            content: intermediate_rep.content.into_iter().next(),
+            content_digest: intermediate_rep.content_digest.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<AuditEntryDetail> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<AuditEntryDetail>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<AuditEntryDetail>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for AuditEntryDetail - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<AuditEntryDetail> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <AuditEntryDetail as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into AuditEntryDetail - {err}"#))
                     }
              },
              std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
@@ -2787,6 +3236,74 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<AuditEntryLi
     }
 }
 
+
+
+/// What an entry is about. `vulnerability_data`: a Grype DB, an enrichment snapshot or a feed bundle; `audit_trail`: a checkpoint or a signing key; `other`: a subject of no known kind.
+/// Enumeration of values.
+/// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
+/// which helps with FFI.
+#[allow(non_camel_case_types, clippy::large_enum_variant)]
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "conversion", derive(frunk_enum_derive::LabelledGenericEnum))]
+pub enum AuditSubjectKind {
+    #[serde(rename = "software")]
+    Software,
+    #[serde(rename = "finding")]
+    Finding,
+    #[serde(rename = "connection")]
+    Connection,
+    #[serde(rename = "cluster")]
+    Cluster,
+    #[serde(rename = "vulnerability_data")]
+    VulnerabilityData,
+    #[serde(rename = "signature_policy")]
+    SignaturePolicy,
+    #[serde(rename = "audit_trail")]
+    AuditTrail,
+    #[serde(rename = "other")]
+    Other,
+}
+
+impl validator::Validate for AuditSubjectKind
+{
+    fn validate(&self) -> std::result::Result<(), validator::ValidationErrors> {
+        std::result::Result::Ok(())
+    }
+}
+
+impl std::fmt::Display for AuditSubjectKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match *self {
+            AuditSubjectKind::Software => write!(f, "software"),
+            AuditSubjectKind::Finding => write!(f, "finding"),
+            AuditSubjectKind::Connection => write!(f, "connection"),
+            AuditSubjectKind::Cluster => write!(f, "cluster"),
+            AuditSubjectKind::VulnerabilityData => write!(f, "vulnerability_data"),
+            AuditSubjectKind::SignaturePolicy => write!(f, "signature_policy"),
+            AuditSubjectKind::AuditTrail => write!(f, "audit_trail"),
+            AuditSubjectKind::Other => write!(f, "other"),
+        }
+    }
+}
+
+impl std::str::FromStr for AuditSubjectKind {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        match s {
+            "software" => std::result::Result::Ok(AuditSubjectKind::Software),
+            "finding" => std::result::Result::Ok(AuditSubjectKind::Finding),
+            "connection" => std::result::Result::Ok(AuditSubjectKind::Connection),
+            "cluster" => std::result::Result::Ok(AuditSubjectKind::Cluster),
+            "vulnerability_data" => std::result::Result::Ok(AuditSubjectKind::VulnerabilityData),
+            "signature_policy" => std::result::Result::Ok(AuditSubjectKind::SignaturePolicy),
+            "audit_trail" => std::result::Result::Ok(AuditSubjectKind::AuditTrail),
+            "other" => std::result::Result::Ok(AuditSubjectKind::Other),
+            _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
+        }
+    }
+}
 
 
 /// The resolved auth configuration from the Helm values; it never holds a secret value.
@@ -10853,18 +11370,24 @@ pub struct LatestCheckpoint {
     #[serde(rename = "made_at")]
     pub made_at: jiff::Timestamp,
 
+    /// The statement in the object store; its signature is this key with `.sigstore.json` after it.
+    #[serde(rename = "object_key")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub object_key: String,
+
 }
 
 
 
 impl LatestCheckpoint {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(id: String, seq: i64, head_seq: i64, made_at: jiff::Timestamp, ) -> LatestCheckpoint {
+    pub fn new(id: String, seq: i64, head_seq: i64, made_at: jiff::Timestamp, object_key: String, ) -> LatestCheckpoint {
         LatestCheckpoint {
  id,
  seq,
  head_seq,
  made_at,
+ object_key,
         }
     }
 }
@@ -10889,6 +11412,10 @@ impl std::fmt::Display for LatestCheckpoint {
 
             // Skipping made_at in query parameter serialization
 
+
+            Some("object_key".to_string()),
+            Some(self.object_key.to_string()),
+
         ];
 
         write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
@@ -10910,6 +11437,7 @@ impl std::str::FromStr for LatestCheckpoint {
             pub seq: Vec<i64>,
             pub head_seq: Vec<i64>,
             pub made_at: Vec<jiff::Timestamp>,
+            pub object_key: Vec<String>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -10935,6 +11463,8 @@ impl std::str::FromStr for LatestCheckpoint {
                     "head_seq" => intermediate_rep.head_seq.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "made_at" => intermediate_rep.made_at.push(<jiff::Timestamp as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "object_key" => intermediate_rep.object_key.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing LatestCheckpoint".to_string())
                 }
             }
@@ -10949,6 +11479,7 @@ impl std::str::FromStr for LatestCheckpoint {
             seq: intermediate_rep.seq.into_iter().next().ok_or_else(|| "seq missing in LatestCheckpoint".to_string())?,
             head_seq: intermediate_rep.head_seq.into_iter().next().ok_or_else(|| "head_seq missing in LatestCheckpoint".to_string())?,
             made_at: intermediate_rep.made_at.into_iter().next().ok_or_else(|| "made_at missing in LatestCheckpoint".to_string())?,
+            object_key: intermediate_rep.object_key.into_iter().next().ok_or_else(|| "object_key missing in LatestCheckpoint".to_string())?,
         })
     }
 }

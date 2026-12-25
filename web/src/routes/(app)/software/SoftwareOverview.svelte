@@ -8,17 +8,14 @@
 	import { number } from '$lib/messages/home';
 	import { review } from '$lib/messages/review';
 	import { software } from '$lib/messages/software';
+	import { trail } from '$lib/messages/trail';
 	import { lastDeployedWords, runningPaths } from '$lib/software/deployment';
 	import { endOfLifeCaveat, endOfLifeLines } from '$lib/software/end-of-life';
-	import {
-		issuesGap,
-		type ArtifactDetail,
-		type AuditEntry,
-		type FindingList
-	} from '$lib/software/software';
+	import { issuesGap, type ArtifactDetail, type FindingList } from '$lib/software/software';
+	import type { AuditEntry } from '$lib/trail/trail';
+	import TrailRows from '$lib/trail/TrailRows.svelte';
 	import IssueRows from './IssueRows.svelte';
 	import SoftwareInfo from './SoftwareInfo.svelte';
-	import TrailRows from './TrailRows.svelte';
 
 	let {
 		detail,
@@ -161,10 +158,10 @@
 	<h3 id="software-trail" class="{heading} px-detail-cell-x pt-detail-cell-y">
 		{software.latestTrail}
 	</h3>
-	<p class="px-detail-cell-x pb-3 text-13 text-text-3">{software.neverEdited}</p>
+	<p class="px-detail-cell-x pb-3 text-13 text-text-3">{trail.neverEdited}</p>
 	{#if latest && latest.length > 0}
 		<TrailRows entries={latest} {now} />
 	{:else if latest}
-		<p class="px-detail-cell-x text-14 text-text-2">{software.noEntries}</p>
+		<p class="px-detail-cell-x text-14 text-text-2">{trail.noEntries}</p>
 	{/if}
 </section>

@@ -11,13 +11,15 @@ use crate::{inventory::Error, posture::SCOPE};
 
 pub(super) const MICROS: &str = "* 1000000)::bigint";
 
-/// The artifacts in scope with their list fields and runtime. Version: the package version, else
-/// the lowest tag, else the short digest, so the sort key is never NULL.
+/// The version of artifact `a`: the package version, else the lowest tag, else the short digest, so
+/// the sort key is never NULL.
+pub const VERSION: &str = "coalesce(a.version, (SELECT min(tag) FROM unnest(a.tags) AS tag), \
+     substr(split_part(a.digest, ':', 2), 1, 12))";
+
+/// The artifacts in scope with their list fields and runtime.
 fn listed(stale_after: Duration) -> String {
     format!(
-        "{SCOPE}, {}, listed AS (SELECT s.id, a.repository AS name, coalesce(a.version, \
-         (SELECT min(tag) FROM unnest(a.tags) AS tag), substr(split_part(a.digest, ':', 2), 1, 12)) \
-         AS version, a.artifact_type, c.kind, c.id AS connection_id, c.url, s.state, \
+        "{SCOPE}, {}, listed AS (SELECT s.id, a.repository AS name, {VERSION} AS version, a.artifact_type, c.kind, c.id AS connection_id, c.url, s.state, \
          sb.package_count, {COLUMNS} FROM scope s JOIN inventory.artifacts a ON a.id = s.id \
          JOIN inventory.connections c ON c.id = s.connection_id \
          LEFT JOIN inventory.sboms sb ON sb.artifact_id = s.id AND sb.status = 'done' {}) ",

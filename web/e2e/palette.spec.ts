@@ -336,7 +336,7 @@ test('g then i, the old letter of Findings, changes neither the page nor the foc
 	await page.keyboard.press('i');
 	await expect(nav().locator('[data-key-hint]')).toHaveCount(0);
 	await page.waitForTimeout(300);
-	await expect(page).toHaveURL(/\/reports$/);
+	await expect(page).toHaveURL(/\/reports\/audit-trail$/);
 	await expect(link).toBeFocused();
 });
 
@@ -375,10 +375,10 @@ test('Settings lists Next panel and Previous panel in the palette; they leave wi
 	await page.keyboard.press('Escape');
 	// A surface without a list: Findings has J and K of its own (Story 5.2).
 	await nav().getByRole('link', { name: 'Reports' }).click();
-	await expect(page).toHaveURL(/\/reports$/);
+	await expect(page).toHaveURL(/\/reports\/audit-trail$/);
 	await page.keyboard.press('J');
 	await page.waitForTimeout(300);
-	await expect(page).toHaveURL(/\/reports$/);
+	await expect(page).toHaveURL(/\/reports\/audit-trail$/);
 	await opened(commandK);
 	await page.keyboard.type('panel');
 	await expect(dialog()).toContainText('No matches. Try a CVE ID, package@version or fingerprint.');

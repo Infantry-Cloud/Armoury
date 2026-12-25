@@ -7,7 +7,7 @@ use sqlx::{FromRow, PgConnection};
 use uuid::Uuid;
 
 use super::{Config, Connection, Error, authority::Issued};
-use crate::evidence;
+use crate::evidence::{self, Person};
 
 /// The cluster columns, with its last heartbeat, that heartbeat's age by the database clock and its transport.
 const COLUMNS: &str = "id, name, state, generation, \
@@ -78,7 +78,7 @@ pub async fn list(sql: &mut PgConnection) -> Result<Vec<Cluster>, Error> {
 pub async fn create(
     sql: &mut PgConnection,
     name: &str,
-    actor: &str,
+    person: &Person,
 ) -> Result<Option<Cluster>, Error> {
     let statement = format!(
         "INSERT INTO agentgw.clusters (id, name, created_by) VALUES ($1, $2, $3) \
@@ -87,7 +87,7 @@ pub async fn create(
     Ok(sqlx::query_as(sqlx::AssertSqlSafe(statement))
         .bind(Uuid::now_v7())
         .bind(name)
-        .bind(actor)
+        .bind(&person.actor)
         .fetch_optional(sql)
         .await?)
 }
@@ -116,7 +116,7 @@ pub async fn add_token(
     cluster: &Cluster,
     hash: &[u8; 32],
     lifetime: Duration,
-    actor: &str,
+    person: &Person,
 ) -> Result<i64, Error> {
     remove_unused_tokens(sql, cluster.id).await?;
     let expires_us: i64 = sqlx::query_scalar(
@@ -129,14 +129,18 @@ pub async fn add_token(
     .bind(lifetime.as_secs_f64())
     .fetch_one(&mut *sql)
     .await?;
-    let payload =
-        json!({"id": cluster.id, "name": cluster.name, "expires_at": rfc3339(expires_us)});
+    let payload = json!({
+        "id": cluster.id,
+        "name": cluster.name,
+        "expires_at": rfc3339(expires_us),
+        "user_name": person.name,
+    });
     record(
         sql,
         "cluster.enrollment_created",
         cluster.id,
         payload,
-        actor,
+        &person.actor,
     )
     .await?;
     Ok(expires_us)
@@ -146,7 +150,7 @@ pub async fn add_token(
 pub async fn revoke(
     sql: &mut PgConnection,
     cluster: &Cluster,
-    actor: &str,
+    person: &Person,
 ) -> Result<Cluster, Error> {
     remove_unused_tokens(sql, cluster.id).await?;
     let statement = format!(
@@ -162,8 +166,9 @@ pub async fn revoke(
         "name": revoked.name,
         "generation": revoked.generation,
         "revoked_at": revoked.revoked_us.map(rfc3339),
+        "user_name": person.name,
     });
-    record(sql, "cluster.revoked", revoked.id, payload, actor).await?;
+    record(sql, "cluster.revoked", revoked.id, payload, &person.actor).await?;
     Ok(revoked)
 }
 

@@ -115,6 +115,10 @@ async fn an_admin_import_activates_every_component_together(superuser: PgPool) -
     let payload: Value = serde_json::from_str(&payload)?;
     assert_eq!(subject, format!("feed_bundle:{}", manifest_digest(&first)?));
     assert_eq!(actor, "user:ada");
+    assert_eq!(
+        payload["user_name"], "admin-user",
+        "the audit trail shows the name"
+    );
     let manifest = manifest_of(&first)?;
     assert_eq!(
         time(&payload["created_at"])?,

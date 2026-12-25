@@ -110,6 +110,8 @@ function fileStrings(file: string): string[] {
 	const skipped = new Set<ts.Node>();
 	const visit = (node: ts.Node): void => {
 		if (ts.isImportDeclaration(node) || ts.isTypeNode(node)) return;
+		// A key names a recorded value (`artifact.removed`); only its words are shown.
+		if (ts.isPropertyAssignment(node)) return visit(node.initializer);
 		if (ts.isVariableDeclaration(node) && node.name.getText() === 'GLOSSARY') {
 			glossaryTerms(node).forEach((term) => skipped.add(term));
 		}

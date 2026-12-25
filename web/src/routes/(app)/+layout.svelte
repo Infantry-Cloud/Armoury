@@ -6,7 +6,7 @@
 	import type { Pathname } from '$app/types';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { onDestroy } from 'svelte';
-	import { signOut } from '$lib/auth/session';
+	import { leave as signOutAndForget } from '$lib/auth/session';
 	import { createKeyHandler } from '$lib/command/keymap';
 	import Palette from '$lib/command/Palette.svelte';
 	import {
@@ -90,14 +90,12 @@
 	async function leave() {
 		signOutError = '';
 		try {
-			await signOut();
+			await signOutAndForget(queryClient);
 		} catch (error) {
 			console.error('sign-out failed', error);
 			signOutError = shell.signOutFailed;
 			return;
 		}
-		// The next user of this browser must not see this user's cached answers.
-		queryClient.clear();
 		await goto(resolve('/sign-in'), { invalidateAll: true });
 	}
 </script>

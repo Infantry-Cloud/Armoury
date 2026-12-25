@@ -1,24 +1,19 @@
 //! Evidence capability: the hash-chained ledger that `evidence.append` writes, its signed
-//! checkpoints and its verification.
+//! checkpoints, its verification and the audit trail that people read.
 
+mod api;
 pub mod checkpoint;
+pub mod trail;
 mod verify;
 
 use std::sync::Arc;
 
-use armoury_httpapi::{
-    apis::evidence::{Evidence, GetEvidenceVerificationResponse},
-    models,
-};
-use async_trait::async_trait;
-use axum_extra::extract::CookieJar;
-use headers::Host;
-use http::Method;
+use armoury_httpapi::models;
 use sqlx::{PgConnection, PgPool};
 use tokio::sync::Semaphore;
 use uuid::Uuid;
 
-use crate::{auth::Claims, blob, httpapi::Api, signing};
+use crate::{auth::Claims, blob, signing};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -34,6 +29,8 @@ pub enum Error {
     Refused(String),
     #[error("the checkpoints outside the database: {0}")]
     Outside(String),
+    #[error("a stored time {0} is out of range")]
+    Time(i64),
 }
 
 /// One fact for the ledger: it holds its full content, never a credential.
@@ -46,6 +43,23 @@ pub struct Fact<'a> {
     /// The tool versions that made the fact, for example `{"syft": "1.57.2"}`; `{}` for none.
     pub tool_versions: serde_json::Value,
     pub actor: &'a str,
+}
+
+/// The user behind an entry: its actor `user:<id>`, and the name for the payload's `user_name`, which
+/// the audit trail shows, because no table keeps the name of a user (Story 5.5).
+#[derive(Clone, Debug)]
+pub struct Person {
+    pub actor: String,
+    pub name: String,
+}
+
+impl Person {
+    pub fn of(claims: &Claims) -> Self {
+        Self {
+            actor: format!("user:{}", claims.user_id),
+            name: claims.username.clone(),
+        }
+    }
 }
 
 /// Appends `fact` in the caller's READ COMMITTED transaction, so it commits with the data it records.
@@ -176,6 +190,7 @@ impl Ledger {
         body.latest_checkpoint = report
             .latest
             .map(|latest| -> Result<_, Error> {
+                let (object_key, _) = checkpoint::statement::outside_keys(&latest.made_at);
                 let made_at = latest.made_at.parse().map_err(|error| {
                     Error::Refused(format!("the checkpoint time {}: {error}", latest.made_at))
                 })?;
@@ -184,40 +199,10 @@ impl Ledger {
                     latest.seq,
                     latest.head_seq,
                     made_at,
+                    object_key,
                 ))
             })
             .transpose()?;
         Ok(body)
-    }
-}
-
-#[async_trait]
-impl Evidence for Api {
-    type Claims = Claims;
-
-    async fn get_evidence_verification(
-        &self,
-        _method: &Method,
-        _host: &Host,
-        _cookies: &CookieJar,
-        claims: &Claims,
-    ) -> Result<GetEvidenceVerificationResponse, ()> {
-        match self.ledger.verification().await {
-            Ok(body) => {
-                if let Some(broken) = &body.first_broken {
-                    tracing::warn!(
-                        seq = broken.seq,
-                        id = broken.id,
-                        reason = broken.reason,
-                        "the evidence ledger does not verify"
-                    );
-                }
-                Ok(GetEvidenceVerificationResponse::Status200_TheResultOfTheRecomputation(body))
-            }
-            Err(error) => {
-                tracing::error!(%error, user_id = claims.user_id, "verifying the ledger failed");
-                Err(())
-            }
-        }
     }
 }

@@ -70,6 +70,119 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /api/v1/evidence/entries:
+    get:
+      operationId: listAuditEntries
+      x-armoury-role: auditor
+      tags:
+        - evidence
+      summary: List the evidence ledger entries of the whole fleet or of one subject, newest first
+      description: The filters all apply together. Entries are only read; no operation edits or removes one.
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: The `next_cursor` of the previous page.
+          schema:
+            type: string
+            maxLength: 256
+        - name: limit
+          in: query
+          required: false
+          description: Entries per page; 25 when omitted.
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+        - name: entry_type
+          in: query
+          required: false
+          description: Only the entries of this recorded type, for example `scan.completed`.
+          schema:
+            type: string
+            maxLength: 200
+        - name: subject_kind
+          in: query
+          required: false
+          description: Only the entries about this kind of subject.
+          schema:
+            $ref: '#/components/schemas/AuditSubjectKind'
+        - name: subject
+          in: query
+          required: false
+          description: >-
+            Only the entries about this exact subject. For `finding:<id>` of a finding in scope, also
+            the decisions that apply to it and were made under an earlier vulnerability ID.
+          schema:
+            type: string
+            maxLength: 1024
+        - name: from
+          in: query
+          required: false
+          description: Only the entries recorded at this time or later.
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          description: Only the entries recorded before this time.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: One page of the ledger, newest first; the total counts what the filters match.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEntryList'
+        '400':
+          description: The cursor, the limit or a filter is not valid, or `from` is after `to` (code `invalid_request`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/evidence/entries/{id}:
+    get:
+      operationId: getAuditEntry
+      x-armoury-role: auditor
+      tags:
+        - evidence
+      summary: Read one evidence ledger entry with what it recorded
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The entry and its content.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEntryDetail'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: The ledger has no entry with this ID (code `not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /api/v1/evidence/verification:
     get:
       operationId: getEvidenceVerification
@@ -1530,6 +1643,7 @@ components:
         - seq
         - head_seq
         - made_at
+        - object_key
       properties:
         id:
           description: The checkpoint entry.
@@ -1544,6 +1658,9 @@ components:
         made_at:
           type: string
           format: date-time
+        object_key:
+          description: The statement in the object store; its signature is this key with `.sigstore.json` after it.
+          type: string
     BrokenEntry:
       description: The first entry whose sequence, previous hash or own hash does not verify, a checkpoint that does not hold, the head of the newest checkpoint kept outside the database that the ledger lacks, or the ledger copy of a newest outside checkpoint that does not verify.
       type: object
@@ -3586,36 +3703,106 @@ components:
             $ref: '#/components/schemas/ArtifactPackage'
         page:
           $ref: '#/components/schemas/Page'
+    AuditSubjectKind:
+      description: >-
+        What an entry is about. `vulnerability_data`: a Grype DB, an enrichment snapshot or a feed
+        bundle; `audit_trail`: a checkpoint or a signing key; `other`: a subject of no known kind.
+      type: string
+      enum:
+        - software
+        - finding
+        - connection
+        - cluster
+        - vulnerability_data
+        - signature_policy
+        - audit_trail
+        - other
     AuditEntry:
-      description: One evidence ledger entry about the software; entries are never edited or removed.
+      description: One evidence ledger entry; entries are never edited or removed.
       type: object
       required:
         - id
+        - seq
         - recorded_at
         - entry_type
+        - subject
+        - subject_kind
         - actor
         - tool_versions
+        - superseded_by
       properties:
         id:
           type: string
           format: uuid
+        seq:
+          description: The place of the entry in the ledger; the first is 1.
+          type: integer
+          format: int64
         recorded_at:
           type: string
           format: date-time
         entry_type:
           description: For example `sbom.generated`, `scan.completed` or `artifact.check_requested`.
           type: string
+        subject:
+          description: The technical ID of what the entry is about, as recorded, for example `artifact:<id>`.
+          type: string
+        subject_kind:
+          $ref: '#/components/schemas/AuditSubjectKind'
+        subject_name:
+          description: The subject in words, for example `payments-api 3.4.1`; absent when no name is known any more.
+          type: string
         actor:
-          description: The name of the user who asked, else `armoury`.
+          description: The name of the user who acted (the user ID when no name was recorded), `armoury-agent`, else `armoury`.
           type: string
         tool_versions:
           type: object
           additionalProperties:
             type: string
+        feed_version:
+          description: 'The version of the feed that an `enrichment.*.activated` entry made current.'
+          type: string
         finding_count:
           description: '`scan.completed` only.'
           type: integer
           format: int64
+        decision:
+          $ref: '#/components/schemas/AuditDecision'
+        supersedes:
+          description: The entry that this one replaces; that entry stays.
+          type: string
+          format: uuid
+        superseded_by:
+          description: >-
+            The entries that replace this one, the oldest first: more than one when it was a decision
+            that applied to several findings.
+          type: array
+          items:
+            type: string
+            format: uuid
+    AuditDecision:
+      description: What a `triage.decision_recorded` entry decided.
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          $ref: '#/components/schemas/DecisionStatus'
+        reason:
+          type: string
+    AuditEntryDetail:
+      type: object
+      required:
+        - entry
+      properties:
+        entry:
+          $ref: '#/components/schemas/AuditEntry'
+        content:
+          description: What was recorded, as indented JSON text, so that no number changes; absent when only a digest was recorded.
+          type: string
+        content_digest:
+          description: '`sha256:<hex>` of the content that is kept outside the ledger, for example an SBOM.'
+          type: string
     AuditEntryList:
       type: object
       required:

@@ -9,7 +9,10 @@ use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::{Error, Target, enumerate::Enumerate};
-use crate::{evidence, keyring::Sealed};
+use crate::{
+    evidence::{self, Person},
+    keyring::Sealed,
+};
 use row::{Row, fetch};
 
 /// What a save does with the stored credential.
@@ -105,7 +108,7 @@ impl Store {
         id: Uuid,
         target: &Target,
         credential: CredentialChange,
-        actor: &str,
+        person: &Person,
     ) -> Result<models::Connection, Error> {
         let mut transaction = begin_postgres(&self.pool).await?;
         sqlx::query(
@@ -119,7 +122,7 @@ impl Store {
         .bind(target.mode.to_string())
         .bind(provider(target))
         .bind(&target.repositories)
-        .bind(actor)
+        .bind(&person.actor)
         .execute(&mut *transaction)
         .await?;
         write_credential(&mut transaction, id, credential).await?;
@@ -129,7 +132,7 @@ impl Store {
             id,
             target,
             true,
-            actor,
+            person,
         )
         .await?;
         queue
@@ -149,7 +152,7 @@ impl Store {
         id: Uuid,
         target: &Target,
         credential: CredentialChange,
-        actor: &str,
+        person: &Person,
     ) -> Result<Option<models::Connection>, Error> {
         let mut transaction = begin_postgres(&self.pool).await?;
         let updated = sqlx::query(
@@ -180,7 +183,7 @@ impl Store {
             id,
             target,
             replaced,
-            actor,
+            person,
         )
         .await?;
         let job = queue
@@ -202,7 +205,7 @@ impl Store {
     }
 
     /// Deletes the row (its credential and progress with it); artifacts stay without a connection.
-    pub async fn delete(&self, id: Uuid, actor: &str) -> Result<bool, Error> {
+    pub async fn delete(&self, id: Uuid, person: &Person) -> Result<bool, Error> {
         let mut transaction = self.pool.begin().await?;
         let url: Option<String> =
             sqlx::query_scalar("DELETE FROM inventory.connections WHERE id = $1 RETURNING url")
@@ -215,10 +218,10 @@ impl Store {
         let fact = evidence::Fact {
             entry_type: "connection.deleted",
             subject: format!("connection:{id}"),
-            payload: json!({"id": id, "url": url}),
+            payload: json!({"id": id, "url": url, "user_name": person.name}),
             payload_digest: None,
             tool_versions: json!({}),
-            actor,
+            actor: &person.actor,
         };
         evidence::append(&mut transaction, &fact).await?;
         transaction.commit().await?;
@@ -271,7 +274,7 @@ async fn record(
     id: Uuid,
     target: &Target,
     credentials_changed: bool,
-    actor: &str,
+    person: &Person,
 ) -> Result<(), Error> {
     let fact = evidence::Fact {
         entry_type,
@@ -285,10 +288,11 @@ async fn record(
             "provider": provider(target),
             "repositories": target.repositories,
             "credentials_changed": credentials_changed,
+            "user_name": person.name,
         }),
         payload_digest: None,
         tool_versions: json!({}),
-        actor,
+        actor: &person.actor,
     };
     evidence::append(transaction, &fact).await?;
     Ok(())

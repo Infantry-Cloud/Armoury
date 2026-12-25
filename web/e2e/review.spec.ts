@@ -340,7 +340,10 @@ test('a move during a save happens after it, and not at all when the save fails'
 	expect(server.decisions.get('i9')?.status).toBe('fix_planned');
 
 	await open('/reports');
-	await page.getByRole('link', { name: /^Findings/ }).click();
+	await page
+		.getByRole('navigation', { name: 'Main' })
+		.getByRole('link', { name: /^Findings/ })
+		.click();
 	await expect(title()).toHaveText('pkg-1 1.0.0');
 	await answer();
 	wait();
@@ -353,7 +356,7 @@ test('a move during a save happens after it, and not at all when the save fails'
 	await page.waitForTimeout(200);
 	await expect(title()).toHaveText('pkg-1 1.0.0');
 	release();
-	await expect(page).toHaveURL(/\/reports$/);
+	await expect(page).toHaveURL(/\/reports\/audit-trail$/);
 
 	await open('/findings?issue=i5');
 	await answer();

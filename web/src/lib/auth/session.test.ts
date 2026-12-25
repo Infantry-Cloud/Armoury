@@ -1,6 +1,7 @@
 // Stories 1.3 and 1.4: the session client turns each server answer into the message or user that the pages show.
+import { QueryClient } from '@tanstack/svelte-query';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { currentUser, signIn, signInErrorMessage, signInOptions, signOut } from './session';
+import { currentUser, leave, signIn, signInErrorMessage, signInOptions, signOut } from './session';
 
 const ORIGIN = 'http://armoury.test';
 const user = { username: 'admin', role: 'admin' };
@@ -82,6 +83,17 @@ test('sign-out accepts an ended session and fails on a server error', async () =
 	await expect(signOut()).resolves.toBeUndefined();
 	answer = () => envelope(500, 'internal', 'Try again.');
 	await expect(signOut()).rejects.toThrow('500');
+});
+
+test('leaving clears the cached answers, but not while the session still stands', async () => {
+	const cache = new QueryClient();
+	cache.setQueryData(['findings'], ['of ada']);
+	answer = () => envelope(500, 'internal', 'Try again.');
+	await expect(leave(cache)).rejects.toThrow('500');
+	expect(cache.getQueryData(['findings'])).toEqual(['of ada']);
+	answer = () => new Response(null, { status: 204 });
+	await leave(cache);
+	expect(cache.getQueryCache().getAll()).toEqual([]);
 });
 
 test('the sign-in options follow oidc_sign_in of the instance', async () => {

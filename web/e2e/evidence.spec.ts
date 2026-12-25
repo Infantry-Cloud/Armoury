@@ -1,18 +1,31 @@
 // Story 2.1 (AC 7, AC 10): the bootstrap admin verifies the evidence ledger and reads the storage
 // health of a bundled install, where the database volume is the PersistentVolumeClaim of Postgres.
+// Story 5.5 (D9, O16, UX-DR27): Reports → Audit trail on the real ledger, then with stubs: the pager, a broken chain, the History of a finding,
+// which keeps the answers of its Review, and the way from a finding to its entries in Reports. axe passes.
 // NOTE: it signs in once per run; the address limit allows 20 attempts in 15 minutes.
-import { expect, test } from '@playwright/test';
-import {
-	AGE_IMAGE,
-	SESSION_COOKIE as COOKIE,
-	bootstrapAdmin,
-	kubectl,
-	pods,
-	statefulSet
-} from './cluster';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { AGE_IMAGE, kubectl, pods, statefulSet } from './cluster';
+import { ENTRIES, auditTrail, reset, serve, server } from './review-server';
+import { signInAdmin, signOut, type AdminSession } from './session';
 
-// NOTE: reading the credential through kubectl can take 10-20 s against a remote cluster.
-test.describe.configure({ timeout: 90_000 });
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
+
+const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+let session: AdminSession;
+let page: Page;
+
+test.beforeAll(async ({ browser, baseURL, request }) => {
+	// NOTE: reading the credential through kubectl can take 10-20 s against a remote cluster.
+	test.setTimeout(120_000);
+	session = await signInAdmin(browser, baseURL, request);
+	page = session.page;
+});
+
+test.afterAll(async () => {
+	await signOut(session);
+});
 
 const VERIFICATION = '/api/v1/evidence/verification';
 const HEALTH = '/api/v1/health';
@@ -42,59 +55,33 @@ function databaseVolume(): number[] {
 test('an admin verifies the ledger and reads the storage health of the bundled database', async ({
 	request
 }) => {
-	const admin = bootstrapAdmin();
-	const signedIn = await request.post('/api/v1/sessions', {
-		data: { username: admin.username, password: admin.password }
-	});
-	expect(signedIn.status()).toBe(201);
-	// The Secure cookie is passed explicitly: the request context runs over plain http.
-	const session = new RegExp(`${COOKIE}=([0-9a-f]{64})`).exec(
-		signedIn.headers()['set-cookie'] ?? ''
-	)?.[1];
-	expect(session).toBeDefined();
-	const headers = { cookie: `${COOKIE}=${session}` };
+	const { headers } = session;
+	const verification = await request.get(VERIFICATION, { headers });
+	expect(verification.status()).toBe(200);
+	const report = await verification.json();
+	expect(report.status).toBe('intact');
+	expect(Number.isInteger(report.entries) && report.entries >= 0, 'entries is a count').toBe(true);
+	expect(report.first_broken ?? null).toBeNull();
 
-	// A failed assertion must not leave the session in the deployment.
-	try {
-		const verification = await request.get(VERIFICATION, { headers });
-		expect(verification.status()).toBe(200);
-		const report = await verification.json();
-		expect(report.status).toBe('intact');
-		expect(Number.isInteger(report.entries) && report.entries >= 0, 'entries is a count').toBe(
-			true
-		);
-		expect(report.first_broken ?? null).toBeNull();
-
-		const response = await request.get(HEALTH, { headers });
-		expect(response.status()).toBe(200);
-		const health = await response.json();
-		const storage = health.storage;
-		expect(databaseVolume(), 'the capacity is the size of the Postgres claim').toContain(
-			storage.capacity_bytes
-		);
-		expect(storage.note ?? null, 'a bundled database needs no note').toBeNull();
-		for (const field of ['ledger_bytes', 'history_bytes', 'database_bytes']) {
-			expect(Number.isInteger(storage[field]) && storage[field] >= 0, `storage.${field}`).toBe(
-				true
-			);
-		}
-		expect(storage.database_bytes).toBeGreaterThan(storage.ledger_bytes + storage.history_bytes);
-		expect(storage.used_percent).toBeCloseTo(
-			(storage.database_bytes * 100) / storage.capacity_bytes,
-			0
-		);
-		// A fresh volume is far below the warning threshold, and migrate left three months of partitions.
-		expect(health.warnings).toEqual([]);
-		expect(health.status).toBe('ok');
-	} finally {
-		// A failed sign-out is reported, and it never hides the first failure.
-		// Only the first line of a network error: the call log below it holds the session cookie.
-		const signOut = await request.delete('/api/v1/sessions/current', { headers }).then(
-			(response) => response.status(),
-			(error: unknown) => String(error).split('\n', 1)[0]
-		);
-		expect.soft(signOut, 'sign-out').toBe(204);
+	const response = await request.get(HEALTH, { headers });
+	expect(response.status()).toBe(200);
+	const health = await response.json();
+	const storage = health.storage;
+	expect(databaseVolume(), 'the capacity is the size of the Postgres claim').toContain(
+		storage.capacity_bytes
+	);
+	expect(storage.note ?? null, 'a bundled database needs no note').toBeNull();
+	for (const field of ['ledger_bytes', 'history_bytes', 'database_bytes']) {
+		expect(Number.isInteger(storage[field]) && storage[field] >= 0, `storage.${field}`).toBe(true);
 	}
+	expect(storage.database_bytes).toBeGreaterThan(storage.ledger_bytes + storage.history_bytes);
+	expect(storage.used_percent).toBeCloseTo(
+		(storage.database_bytes * 100) / storage.capacity_bytes,
+		0
+	);
+	// A fresh volume is far below the warning threshold, and migrate left three months of partitions.
+	expect(health.warnings).toEqual([]);
+	expect(health.status).toBe('ok');
 });
 
 test('verification and storage health need a session', async ({ request }) => {
@@ -107,4 +94,175 @@ test('verification and storage health need a session', async ({ request }) => {
 	const probe = await request.get('/api/v1/healthz');
 	expect(probe.status()).toBe(200);
 	expect(await probe.json()).toEqual({ status: 'ok' });
+});
+
+const rows = () => page.locator('[data-entry-row]');
+const detail = () => page.locator('[data-entry-detail]');
+async function accessible() {
+	// A colour halfway through its transition has another contrast.
+	await page.waitForFunction(() =>
+		document.getAnimations().every((animation) => !(animation instanceof CSSTransition))
+	);
+	expect((await new AxeBuilder({ page }).withTags(WCAG).analyze()).violations).toEqual([]);
+}
+
+test('the real ledger: the chain verifies, a filter narrows the list, and an entry opens with its content', async () => {
+	await page.goto('/');
+	await page
+		.getByRole('navigation', { name: 'Main' })
+		.getByRole('link', { name: 'Reports' })
+		.click();
+	await expect(page).toHaveURL(/\/reports\/audit-trail$/);
+	await expect(rows().first()).toBeVisible();
+	await expect(page.locator('[data-intact]')).toHaveText(
+		/^\s*Chain intact — [\d,]+ entr(y|ies), verified just now\s*$/,
+		{ timeout: 60_000 }
+	);
+	await expect(detail()).toHaveCount(0);
+	const total = Number((await page.locator('[data-total]').innerText()).replaceAll(',', ''));
+
+	// Every install signs a checkpoint at its start (Story 4.11).
+	await page.getByRole('combobox', { name: 'Type' }).selectOption('ledger.checkpoint_signed');
+	await expect(page).toHaveURL(/\?type=ledger\.checkpoint_signed$/);
+	await expect(rows().first()).toContainText('Checkpoint signed');
+	const signed = Number((await page.locator('[data-total]').innerText()).replaceAll(',', ''));
+	expect(signed).toBeGreaterThan(0);
+	expect(signed).toBeLessThan(total);
+	const made = await page.locator('[data-checkpoint] time').getAttribute('datetime');
+	const command = page.getByRole('region', { name: 'Offline verification command' });
+	await expect(command).toContainText('cosign verify-blob --key signing.pub');
+	await expect(command).toContainText(`'${made?.slice(0, 19)}`);
+
+	await rows().first().click();
+	await expect(detail()).toContainText('armoury-ledger-checkpoint');
+	await page.reload();
+	await expect(detail()).toContainText('armoury-ledger-checkpoint');
+	await expect(page.locator('[data-entry-row][aria-current="true"]')).toHaveCount(1);
+
+	// Beside a long list, the entry shows without a scroll.
+	await page.getByRole('link', { name: 'Show all entries' }).click();
+	await expect(rows()).toHaveCount(Math.min(total, 25));
+	await rows().last().click();
+	await expect(detail().getByRole('heading', { level: 2 })).toBeInViewport();
+
+	// A day in the future has no entries; Show all entries clears each filter.
+	await page.getByLabel('From').fill('2999-12-31');
+	await expect(page.locator('[data-no-entries]')).toHaveText('No entries match these filters.');
+	await page.getByRole('link', { name: 'Show all entries' }).click();
+	await expect(rows()).toHaveCount(Math.min(total, 25));
+	await expect(page.getByLabel('From')).toHaveValue('');
+	// Nothing edits or removes an entry (NFR11, UX-DR36).
+	await expect(page.getByRole('button', { name: /edit|delete|remove/i })).toHaveCount(0);
+});
+
+test('History shows the decisions of the finding, keeps the answers of Review and saves nothing', async () => {
+	reset();
+	await serve(page, 'admin');
+	await auditTrail(page);
+	await page.goto('/findings');
+	const panel = page.locator('[data-review-panel]');
+	const history = page.getByRole('tabpanel', { name: 'History' });
+	const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+	await panel.getByRole('radio', { name: /^Yes/ }).check();
+	await panel.getByRole('radio', { name: /^Accept the risk/ }).check();
+	await panel.getByRole('textbox', { name: /^Why\?/ }).fill('A draft.');
+
+	await tab('History').click();
+	await expect(history).toContainText('Entries are never edited or removed.');
+	await expect(history).toContainText('Mitigated');
+	await expect(history).toContainText('Firewall rule 12.');
+	await expect(history).toContainText('Replaced by a newer entry');
+	await expect(panel).toBeHidden();
+	await accessible();
+	await page.keyboard.press('ControlOrMeta+Enter');
+	await page.waitForTimeout(300);
+	expect(server.sent).toEqual([]);
+
+	await tab('History').press('ArrowLeft');
+	await expect(tab('Review')).toBeFocused();
+	await expect(panel.getByRole('radio', { name: /^Accept the risk/ })).toBeChecked();
+	await expect(panel.getByRole('textbox', { name: /^Why\?/ })).toHaveValue('A draft.');
+
+	// The palette's Review opens the tab again, and another finding does too.
+	await tab('History').click();
+	await page.keyboard.press('ControlOrMeta+k');
+	await page.getByRole('dialog').getByRole('combobox').fill('Review');
+	await page.getByRole('option', { name: 'Review', exact: true }).click();
+	await expect(panel).toBeVisible();
+	await tab('History').click();
+	await page.locator('[data-issue-row]').nth(1).click();
+	await expect(tab('Review')).toHaveAttribute('aria-selected', 'true');
+	await tab('History').click();
+	await expect(history).toContainText('No decisions yet.');
+});
+
+test('a finding opens its entries in Reports, where an entry and its correction link to each other', async () => {
+	await page.goto('/findings?issue=i1');
+	await page.getByRole('tab', { name: 'History' }).click();
+	await page.getByRole('link', { name: 'See these entries in Reports' }).click();
+	await expect(page).toHaveURL(/\/reports\/audit-trail\?subject=finding%3Ai1$/);
+	await expect(rows()).toHaveCount(2);
+	const subject = page.getByRole('combobox', { name: 'Subject' });
+	await expect(subject).toHaveValue('one');
+	await rows().first().click();
+	await expect(detail()).toContainText('Firewall rule 12.');
+	await detail().getByRole('link', { name: 'Open the earlier entry' }).click();
+	await expect(detail()).toContainText('Fix planned');
+	await detail().getByRole('link', { name: 'Open the newer entry' }).click();
+	await expect(detail()).toContainText('Mitigated');
+	await accessible();
+	// A kind takes the place of the one subject, and All subjects ends both.
+	await subject.selectOption('Findings');
+	await expect(page).toHaveURL(/\/reports\/audit-trail\?kind=finding$/);
+	await subject.selectOption('All subjects');
+	await expect(page).toHaveURL(/\/reports\/audit-trail$/);
+});
+
+test('the pager shows the next page, and another filter starts at the first page again', async () => {
+	const all = Array.from({ length: 26 }, (_, at) => ({
+		...ENTRIES[2],
+		id: ENTRIES[2].id,
+		seq: 26 - at
+	}));
+	const asked: URLSearchParams[] = [];
+	await page.route('**/api/v1/evidence/entries?*', (route) => {
+		const query = new URL(route.request().url()).searchParams;
+		asked.push(query);
+		const second = query.get('cursor') === 'after-25';
+		return route.fulfill({
+			json: {
+				items: second ? all.slice(25) : all.slice(0, 25),
+				page: { total: 26, ...(second ? {} : { next_cursor: 'after-25' }) }
+			}
+		});
+	});
+	await page.goto('/reports/audit-trail');
+	const pager = page.locator('[data-pager]');
+	await expect(rows()).toHaveCount(25);
+	await pager.getByRole('button', { name: 'Next' }).click();
+	await expect(pager).toContainText('26–26 of 26 · page 2 of 2');
+	await expect(rows()).toHaveCount(1);
+	await page.getByRole('combobox', { name: 'Type' }).selectOption('scan.completed');
+	await expect(pager).toContainText('1–25 of 26 · page 1 of 2');
+	expect(asked.at(-1)?.get('entry_type')).toBe('scan.completed');
+	expect(asked.at(-1)?.get('cursor')).toBeNull();
+});
+
+test('a broken chain names its first broken entry with a link; stacked, the list and the band both show', async () => {
+	const [, , scan] = ENTRIES;
+	const first_broken = { id: scan.id, seq: scan.seq, reason: 'hash does not match' };
+	await page.unrouteAll({ behavior: 'ignoreErrors' });
+	await auditTrail(page, { status: 'broken', first_broken });
+	await page.setViewportSize({ width: 900, height: 800 });
+	await page.goto('/reports/audit-trail');
+	const band = page.locator('[data-error-band]');
+	await expect(band).toContainText('The audit trail does not verify');
+	await expect(band).toContainText('Entry 40: Checked for findings · payments-api 3.4.1');
+	await expect(rows().first()).toBeVisible();
+	await expect(page.locator('[data-intact]')).toHaveCount(0);
+	await accessible();
+	await band.getByRole('link', { name: 'Open entry 40' }).click();
+	await expect(detail()).toContainText('Checked for findings');
+	await page.getByRole('button', { name: 'Back', exact: true }).click();
+	await expect(rows()).toHaveCount(3);
 });

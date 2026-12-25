@@ -18,6 +18,7 @@ use uuid::Uuid;
 use super::connections::Refusal;
 use crate::{
     auth::Claims,
+    evidence::Person,
     httpapi::{Api, error_body},
 };
 
@@ -25,10 +26,6 @@ const DEFAULT_PAGE: u32 = 50;
 const INVALID: &str = "invalid_request";
 const NOT_FOUND: &str = "not_found";
 const TEST_FAILED: &str = "connection_test_failed";
-
-fn actor(claims: &Claims) -> String {
-    format!("user:{}", claims.user_id)
-}
 
 /// The 422 envelope: the test result in `error.details.test`.
 fn test_failed(result: &ConnectionTestResult) -> models::Error {
@@ -136,7 +133,7 @@ impl Connections for Api {
     ) -> Result<CreateConnectionResponse, ()> {
         match self
             .inventory
-            .save(&self.queue, body, None, &actor(claims))
+            .save(&self.queue, body, None, &Person::of(claims))
             .await
         {
             Ok(saved) => {
@@ -173,7 +170,7 @@ impl Connections for Api {
     ) -> Result<UpdateConnectionResponse, ()> {
         match self
             .inventory
-            .save(&self.queue, body, Some(path.id), &actor(claims))
+            .save(&self.queue, body, Some(path.id), &Person::of(claims))
             .await
         {
             Ok(saved) => {
@@ -208,7 +205,12 @@ impl Connections for Api {
         claims: &Claims,
         path: &models::DeleteConnectionPathParams,
     ) -> Result<DeleteConnectionResponse, ()> {
-        match self.inventory.store.delete(path.id, &actor(claims)).await {
+        match self
+            .inventory
+            .store
+            .delete(path.id, &Person::of(claims))
+            .await
+        {
             Ok(true) => {
                 tracing::info!(connection_id = %path.id, user_id = claims.user_id, "connection deleted");
                 Ok(DeleteConnectionResponse::Status204_Deleted)

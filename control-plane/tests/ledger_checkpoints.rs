@@ -51,6 +51,12 @@ async fn assert_named(
     assert_eq!(checkpoint["id"], latest.id.to_string(), "{report}");
     assert_eq!(checkpoint["seq"], latest.seq, "{report}");
     assert_eq!(checkpoint["head_seq"], statement.head_seq, "{report}");
+    // Story 5.5: the exact object, whose copy the offline command verifies.
+    assert_eq!(
+        checkpoint["object_key"],
+        latest.outside_keys()?.0,
+        "{report}"
+    );
     let made_at = checkpoint["made_at"].as_str().unwrap_or_default();
     let same = follows_by(sql, &statement.made_at, made_at, "0").await?
         && follows_by(sql, made_at, &statement.made_at, "0").await?;

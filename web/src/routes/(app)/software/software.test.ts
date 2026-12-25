@@ -138,7 +138,7 @@ describe('the detail', () => {
 			'Findings in payments-api · Last 30 days · from 9 to 2'
 		);
 		expect(text(section(body, 'data-latest-trail'))).toMatch(
-			/^Latest in the audit trail Entries are never edited or removed Checked for findings armoury · .* Check again requested ada · /
+			/^Latest in the audit trail Entries are never edited or removed\. Checked for findings armoury · .* Check again requested ada · /
 		);
 	});
 

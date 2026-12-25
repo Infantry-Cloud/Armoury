@@ -19,6 +19,7 @@ use tokio::sync::{Mutex, OwnedMutexGuard};
 use super::verify::{Failure, verify_into};
 use crate::{
     enrichment::{self, Enrichment},
+    evidence::Person,
     feeds::{Check, Feeds, UpdateFailure},
     signing::Cosign,
     tools::{self, RunFolder},
@@ -152,10 +153,10 @@ impl Importer {
         })
     }
 
-    /// Verifies and activates the uploaded `bundle.tar` of `running` for `actor` (`user:<id>`); a
+    /// Verifies and activates the uploaded `bundle.tar` of `running` for `person`; a
     /// rejection or failure marks every feed stale with its reason, a success clears them.
-    pub async fn import(&self, running: &Running, actor: &str) -> Result<Imported, Refusal> {
-        let result = self.run(running, actor).await;
+    pub async fn import(&self, running: &Running, person: &Person) -> Result<Imported, Refusal> {
+        let result = self.run(running, person).await;
         match failure_of(&result) {
             Mark::Clear => self.mark(None),
             Mark::Stale(reason) => {
@@ -170,7 +171,7 @@ impl Importer {
         result
     }
 
-    async fn run(&self, running: &Running, actor: &str) -> Result<Imported, Refusal> {
+    async fn run(&self, running: &Running, person: &Person) -> Result<Imported, Refusal> {
         let root = running.folder.path();
         let cosign = Cosign {
             program: self.cosign.clone(),
@@ -185,7 +186,7 @@ impl Importer {
         let changes = plan::changes(&self.feeds, &verified.manifest, &extracted).await?;
         let prepared =
             activate::prepare(&self.feeds, &verified.manifest, &changes, &extracted).await?;
-        activate::activate(&self.feeds, &verified, prepared, actor).await
+        activate::activate(&self.feeds, &verified, prepared, person).await
     }
 
     /// Each feed's failure state: the six feeds and, through the DB's, the bundle entry; the

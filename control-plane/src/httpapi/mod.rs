@@ -1,5 +1,7 @@
 //! HTTP entrypoint: mounts the generated API routes and serves the web app from the same origin.
 
+pub mod cursor;
+
 use std::{path::Path, sync::Arc};
 
 use armoury_httpapi::{apis::ErrorHandler, models};

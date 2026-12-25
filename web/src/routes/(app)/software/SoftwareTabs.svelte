@@ -8,6 +8,7 @@
 	import { keepPage } from '$lib/design/pager';
 	import { number } from '$lib/messages/home';
 	import { software } from '$lib/messages/software';
+	import { trail as words } from '$lib/messages/trail';
 	import { endOfLifeRow, endOfLifeSource } from '$lib/software/end-of-life';
 	import {
 		OVERVIEW_ENTRIES,
@@ -20,9 +21,9 @@
 		type ArtifactDetail,
 		type Tab
 	} from '$lib/software/software';
+	import ItemTrail from '$lib/trail/ItemTrail.svelte';
 	import IssueRows from './IssueRows.svelte';
 	import SoftwareOverview from './SoftwareOverview.svelte';
-	import TrailRows from './TrailRows.svelte';
 
 	let {
 		detail,
@@ -190,20 +191,6 @@
 			{/snippet}
 		</Loaded>
 	{:else}
-		<Loaded query={trail}>
-			{#snippet skeleton()}{@render rowsSkeleton()}{/snippet}
-			{#snippet children(list)}
-				<p class="px-detail-cell-x pt-4 text-13 text-text-3">{software.neverEdited}</p>
-				{#if list.items.length === 0}<p class={empty}>{software.noEntries}</p>{/if}
-				<TrailRows entries={list.items} {now} />
-				<Pager
-					total={list.page.total}
-					shown={list.items.length}
-					pageSize={PAGE_SIZE}
-					next={list.page.next_cursor}
-					bind:cursor
-				/>
-			{/snippet}
-		</Loaded>
+		<ItemTrail query={trail} subject={`artifact:${id}`} empty={words.noEntries} {now} bind:cursor />
 	{/if}
 </section>

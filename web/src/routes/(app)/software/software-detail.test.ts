@@ -2,12 +2,8 @@
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import type { User } from '$lib/auth/session';
 import { text } from '$lib/design/rendered';
-import type {
-	ArtifactDetail,
-	AuditEntryList,
-	FindingList,
-	PackageList
-} from '$lib/software/software';
+import type { ArtifactDetail, FindingList, PackageList } from '$lib/software/software';
+import { PAYMENTS, entry, listOf } from '$lib/trail/trail-fixtures';
 import { AS_OF, answer, auditor, section } from '../home-fixtures';
 import { DETAIL, GHCR, ISSUES, LIST, TRAIL, softwareView } from './software-fixtures';
 
@@ -96,19 +92,10 @@ const packagesCell = (html: string) => text(section(html, 'data-packages').split
 /** No severity colour: only the text greys (O13). */
 const SEVERITY =
 	/\b(?:text|bg|border)-(?:clay|amber|red|crimson|critical|high|medium|low|lime|forest|slate|sage)\b/;
-const THREE_ENTRIES: AuditEntryList = {
-	items: [
-		...TRAIL.items,
-		{
-			id: 't3',
-			recorded_at: '2026-12-07T09:00:00Z',
-			entry_type: 'sbom.generated',
-			actor: 'armoury',
-			tool_versions: { syft: '1.57.2' }
-		}
-	],
-	page: { total: 3 }
-};
+const THREE_ENTRIES = listOf([
+	...TRAIL.items,
+	entry({ recorded_at: '2026-12-07T09:00:00Z', entry_type: 'sbom.generated' })
+]);
 
 const info = (html: string) => section(html, 'data-software-info').split('</section>')[0];
 /** The open tab: what follows the tab bar, up to its pager; and the pager's words. */
@@ -249,72 +236,28 @@ describe('the tabs with rows', () => {
 		expect(tab.html).not.toMatch(SEVERITY);
 	});
 
-	test('Audit trail: "Entries are never edited or removed", then what happened, who and when', () => {
+	test('Audit trail: "Entries are never edited or removed.", the link to Reports, then what happened, who and when', () => {
 		const tab = openTab('audit-trail', THREE_ENTRIES);
 		expect(tab.current).toEqual(['Audit trail']);
 		expect(text(tab.html)).toBe(
-			'Entries are never edited or removed ' +
+			'Entries are never edited or removed. See these entries in Reports ' +
 				'Checked for findings armoury · 5 min ago ' +
 				'Check again requested ada · 10 min ago ' +
 				'Packages read armoury · 3 h ago'
 		);
+		expect(tab.html).toContain(
+			`href="/reports/audit-trail?subject=${encodeURIComponent(PAYMENTS)}"`
+		);
 		expect(tab.pager).toBe('1–3 of 3 · page 1 of 1');
 	});
 
-	test('Audit trail: a re-evaluation that changed findings reads in plain words (Story 4.2)', () => {
-		const reevaluated: AuditEntryList = {
-			items: [
-				{
-					id: 't4',
-					recorded_at: '2026-12-07T11:55:00Z',
-					entry_type: 'scan.reevaluated',
-					actor: 'armoury',
-					tool_versions: { grype: '0.122.1' }
-				}
-			],
-			page: { total: 1 }
-		};
-		const tab = openTab('audit-trail', reevaluated);
-		expect(text(tab.html)).toBe(
-			'Entries are never edited or removed Findings changed with new vulnerability data armoury · 5 min ago'
-		);
-	});
-
-	test('Audit trail: an OSV evaluation that changed findings reads in plain words (Story 4.13)', () => {
-		const evaluated: AuditEntryList = {
-			items: [
-				{
-					id: 't6',
-					recorded_at: '2026-12-07T11:55:00Z',
-					entry_type: 'scan.osv_evaluated',
-					actor: 'armoury',
-					tool_versions: { osv: '2026-12-07T11:00:00Z' }
-				}
-			],
-			page: { total: 1 }
-		};
-		expect(text(openTab('audit-trail', evaluated).html)).toBe(
-			'Entries are never edited or removed Findings changed with open source advisories armoury · 5 min ago'
-		);
-	});
-
-	test('Audit trail: a signature check reads in plain words (Story 4.10)', () => {
-		const checked: AuditEntryList = {
-			items: [
-				{
-					id: 't5',
-					recorded_at: '2026-12-07T11:55:00Z',
-					entry_type: 'artifact.signature_checked',
-					actor: 'armoury',
-					tool_versions: { cosign: 'v3.1.6' }
-				}
-			],
-			page: { total: 1 }
-		};
-		const tab = openTab('audit-trail', checked);
-		expect(text(tab.html)).toBe(
-			'Entries are never edited or removed Signature checked armoury · 5 min ago'
-		);
+	test.each([
+		['scan.reevaluated', 'Findings changed with new vulnerability data'],
+		['scan.osv_evaluated', 'Findings changed with open source advisories'],
+		['artifact.signature_checked', 'Signature checked']
+	])('Audit trail: %s reads in plain words (Stories 4.2, 4.13 and 4.10)', (entry_type, words) => {
+		const tab = openTab('audit-trail', listOf([entry({ entry_type })]));
+		expect(text(tab.html)).toContain(`${words} armoury · 5 min ago`);
 	});
 });
 

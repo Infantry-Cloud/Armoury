@@ -54,17 +54,6 @@ export const signatureDetails = {
 	reason: (reason: string): string => `Reason: ${reason}`
 } as const;
 
-/** The audit trail's entry types in plain words (`lib/software` maps the recorded types). */
-export const entries = {
-	sbomGenerated: 'Packages read',
-	scanCompleted: 'Checked for findings',
-	scanReevaluated: 'Findings changed with new vulnerability data',
-	/** Story 4.13: OSV advisories added or removed issues that Grype does not find. */
-	osvEvaluated: 'Findings changed with open source advisories',
-	checkRequested: 'Check again requested',
-	signatureChecked: 'Signature checked'
-} as const;
-
 /** Software copy (EXPERIENCE Software; Story 2.11 and 3.5 Decisions). */
 export const software = {
 	summary: (count: number): string =>
@@ -142,11 +131,8 @@ export const software = {
 	trend: (name: string, from: number, to: number): string =>
 		`Findings in ${name} · Last 30 days · from ${number(from)} to ${number(to)}`,
 	latestTrail: 'Latest in the audit trail',
-	neverEdited: 'Entries are never edited or removed',
-	noEntries: 'No entries yet.',
 	noIssuesListed: 'No findings in it.',
 	noPackagesListed: 'No packages in its SBOM.',
-	trailLine: (actor: string, at: string): string => `${actor} · ${at}`,
 	cantReach: (host: string): string => `We can’t reach ${host}`,
 	lastReached: (at: string): string => `Last reached ${at}.`,
 	neverReached: (added: string): string => `Not reached since it was added ${added}.`,

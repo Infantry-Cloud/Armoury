@@ -30,9 +30,9 @@ fn a_cursor_reads_back_and_anything_else_is_refused() {
         id: Uuid::now_v7(),
     };
     let cursor = encode(&after).unwrap();
-    assert_eq!(decode::<After>(&cursor), Ok(after));
+    assert_eq!(decode(&cursor), Some(after));
     for bad in ["", "not a cursor", "W10", "eyJuYW1lIjoxfQ"] {
-        assert!(decode::<After>(bad).is_err(), "{bad}");
+        assert!(decode::<After>(bad).is_none(), "{bad}");
     }
 }
 

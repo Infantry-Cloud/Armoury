@@ -41,6 +41,7 @@ pub use signatures::{
     WORKERS as SIGNATURE_WORKERS, sweep_run_folders as sweep_signature_folders,
 };
 pub use software::Software;
+pub(crate) use software::VERSION as SOFTWARE_VERSION;
 pub(crate) use software::deployment::{COPY, running_match};
 pub use store::Store;
 
@@ -85,6 +86,9 @@ pub enum Error {
     /// A shared posture read (state, trend, freshness) of the Software answers.
     #[error("{0}")]
     Posture(#[from] crate::posture::Error),
+    /// The shared read of the ledger (Story 5.5).
+    #[error("{0}")]
+    Trail(#[from] crate::evidence::Error),
 }
 
 /// Why a registry or provider call failed: the stable code and the registry's own words.

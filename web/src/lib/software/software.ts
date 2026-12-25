@@ -3,9 +3,9 @@ import createClient from 'openapi-fetch';
 import type { components, paths } from '$lib/api/schema';
 import { permits } from '$lib/command/registry';
 import { ApiError, apiError } from '$lib/envelope';
-import { dayWords } from '$lib/messages/issues';
 import { ageWords, shortDuration } from '$lib/messages/home';
-import { STATE_WORDS, STEP_WORDS, entries, software } from '$lib/messages/software';
+import { STATE_WORDS, STEP_WORDS, software } from '$lib/messages/software';
+import { dbWords, type AuditEntryList } from '$lib/trail/trail';
 import { clock, deploymentWords, type Line } from './deployment';
 
 type Schemas = components['schemas'];
@@ -13,8 +13,6 @@ export type Artifact = Schemas['Artifact'];
 export type ArtifactList = Schemas['ArtifactList'];
 export type ArtifactDetail = Schemas['ArtifactDetail'];
 export type PackageList = Schemas['ArtifactPackageList'];
-export type AuditEntry = Schemas['AuditEntry'];
-export type AuditEntryList = Schemas['AuditEntryList'];
 export type FindingList = Schemas['FindingGroupList'];
 export type Connection = Schemas['Connection'];
 type Role = Schemas['Role'];
@@ -208,12 +206,6 @@ const since = (at: string, now: number) => Math.max(0, (now - Date.parse(at)) / 
 export const builtWords = (at: string | undefined, now: number): string =>
 	at ? ageWords(since(at, now)) : software.unknown;
 
-/** "v6.1.10 (5 Dec)": the DB schema version and its build day, from `v6.1.10_2026-12-05T06:20:24Z`. */
-export function dbWords(version: string): string {
-	const [schema, built] = version.split('_');
-	return built && !Number.isNaN(Date.parse(built)) ? `${schema} (${dayWords(built)})` : version;
-}
-
 const withV = (value: string) => (value.startsWith('v') ? value : `v${value}`);
 
 /** "How we know: Syft v1.57.2 · Grype DB v6.1.10 (5 Dec) · checked 5 min ago", when both are
@@ -250,23 +242,6 @@ function inWords(at: string, now: number): string {
 	const seconds = (Date.parse(at) - now) / 1_000;
 	return seconds < 60 ? software.retryNow : software.retryIn(shortDuration(seconds));
 }
-
-/** The recorded entry types in plain words; another type shows as it is recorded. */
-const ENTRY_WORDS: Record<string, string> = {
-	'sbom.generated': entries.sbomGenerated,
-	'scan.completed': entries.scanCompleted,
-	'scan.reevaluated': entries.scanReevaluated,
-	'scan.osv_evaluated': entries.osvEvaluated,
-	'artifact.check_requested': entries.checkRequested,
-	'artifact.signature_checked': entries.signatureChecked
-};
-
-/** A trail entry in plain words: its type, then who and when. */
-export const entryWords = (entry: AuditEntry): string =>
-	ENTRY_WORDS[entry.entry_type] ?? entry.entry_type;
-
-export const entryLine = (entry: AuditEntry, now: number): string =>
-	software.trailLine(entry.actor, ageWords(since(entry.recorded_at, now)));
 
 /** The connections whose enumeration is failing, for the band and the amber rows. */
 export const failingConnections = (connections: Connection[] | undefined): Connection[] =>

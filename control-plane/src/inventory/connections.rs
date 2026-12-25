@@ -10,6 +10,7 @@ use super::{
     store::CredentialChange,
     validate::{self, Supplied},
 };
+use crate::evidence::Person;
 
 /// Why a save or a test cannot go on: the 4xx it answers, or a logged 500.
 pub enum Refusal {
@@ -112,7 +113,7 @@ impl Inventory {
         queue: &riverqueue::Client,
         input: &models::ConnectionInput,
         existing: Option<Uuid>,
-        actor: &str,
+        person: &Person,
     ) -> Result<models::Connection, Refusal> {
         let checked = self.check(input, existing).await?;
         let result = self.test(&checked).await;
@@ -131,11 +132,11 @@ impl Inventory {
         match existing {
             None => Ok(self
                 .store
-                .create(queue, id, &checked.target, change, actor)
+                .create(queue, id, &checked.target, change, person)
                 .await?),
             Some(id) => self
                 .store
-                .update(queue, id, &checked.target, change, actor)
+                .update(queue, id, &checked.target, change, person)
                 .await?
                 .ok_or(Refusal::NotFound),
         }

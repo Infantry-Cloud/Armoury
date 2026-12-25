@@ -55,6 +55,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evidence/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the evidence ledger entries of the whole fleet or of one subject, newest first
+         * @description The filters all apply together. Entries are only read; no operation edits or removes one.
+         */
+        get: operations["listAuditEntries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evidence/entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one evidence ledger entry with what it recorded */
+        get: operations["getAuditEntry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evidence/verification": {
         parameters: {
             query?: never;
@@ -673,6 +710,8 @@ export interface components {
             head_seq: number;
             /** Format: date-time */
             made_at: string;
+            /** @description The statement in the object store; its signature is this key with `.sigstore.json` after it. */
+            object_key: string;
         };
         /** @description The first entry whose sequence, previous hash or own hash does not verify, a checkpoint that does not hold, the head of the newest checkpoint kept outside the database that the ledger lacks, or the ledger copy of a newest outside checkpoint that does not verify. */
         BrokenEntry: {
@@ -1655,24 +1694,61 @@ export interface components {
             items: components["schemas"]["ArtifactPackage"][];
             page: components["schemas"]["Page"];
         };
-        /** @description One evidence ledger entry about the software; entries are never edited or removed. */
+        /**
+         * @description What an entry is about. `vulnerability_data`: a Grype DB, an enrichment snapshot or a feed bundle; `audit_trail`: a checkpoint or a signing key; `other`: a subject of no known kind.
+         * @enum {string}
+         */
+        AuditSubjectKind: "software" | "finding" | "connection" | "cluster" | "vulnerability_data" | "signature_policy" | "audit_trail" | "other";
+        /** @description One evidence ledger entry; entries are never edited or removed. */
         AuditEntry: {
             /** Format: uuid */
             id: string;
+            /**
+             * Format: int64
+             * @description The place of the entry in the ledger; the first is 1.
+             */
+            seq: number;
             /** Format: date-time */
             recorded_at: string;
             /** @description For example `sbom.generated`, `scan.completed` or `artifact.check_requested`. */
             entry_type: string;
-            /** @description The name of the user who asked, else `armoury`. */
+            /** @description The technical ID of what the entry is about, as recorded, for example `artifact:<id>`. */
+            subject: string;
+            subject_kind: components["schemas"]["AuditSubjectKind"];
+            /** @description The subject in words, for example `payments-api 3.4.1`; absent when no name is known any more. */
+            subject_name?: string;
+            /** @description The name of the user who acted (the user ID when no name was recorded), `armoury-agent`, else `armoury`. */
             actor: string;
             tool_versions: {
                 [key: string]: string;
             };
+            /** @description The version of the feed that an `enrichment.*.activated` entry made current. */
+            feed_version?: string;
             /**
              * Format: int64
              * @description `scan.completed` only.
              */
             finding_count?: number;
+            decision?: components["schemas"]["AuditDecision"];
+            /**
+             * Format: uuid
+             * @description The entry that this one replaces; that entry stays.
+             */
+            supersedes?: string;
+            /** @description The entries that replace this one, the oldest first: more than one when it was a decision that applied to several findings. */
+            superseded_by: string[];
+        };
+        /** @description What a `triage.decision_recorded` entry decided. */
+        AuditDecision: {
+            status: components["schemas"]["DecisionStatus"];
+            reason?: string;
+        };
+        AuditEntryDetail: {
+            entry: components["schemas"]["AuditEntry"];
+            /** @description What was recorded, as indented JSON text, so that no number changes; absent when only a digest was recorded. */
+            content?: string;
+            /** @description `sha256:<hex>` of the content that is kept outside the ledger, for example an SBOM. */
+            content_digest?: string;
         };
         AuditEntryList: {
             items: components["schemas"]["AuditEntry"][];
@@ -1850,6 +1926,99 @@ export interface operations {
             };
             /** @description No valid session (code `unauthenticated`). */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listAuditEntries: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: string;
+                /** @description Entries per page; 25 when omitted. */
+                limit?: number;
+                /** @description Only the entries of this recorded type, for example `scan.completed`. */
+                entry_type?: string;
+                /** @description Only the entries about this kind of subject. */
+                subject_kind?: components["schemas"]["AuditSubjectKind"];
+                /** @description Only the entries about this exact subject. For `finding:<id>` of a finding in scope, also the decisions that apply to it and were made under an earlier vulnerability ID. */
+                subject?: string;
+                /** @description Only the entries recorded at this time or later. */
+                from?: string;
+                /** @description Only the entries recorded before this time. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the ledger, newest first; the total counts what the filters match. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntryList"];
+                };
+            };
+            /** @description The cursor, the limit or a filter is not valid, or `from` is after `to` (code `invalid_request`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAuditEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entry and its content. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntryDetail"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The ledger has no entry with this ID (code `not_found`). */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

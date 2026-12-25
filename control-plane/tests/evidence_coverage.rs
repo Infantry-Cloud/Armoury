@@ -258,10 +258,10 @@ async fn no_cluster_secret_reaches_ledger_or_history(superuser: PgPool) -> TestR
     // Each cluster entry holds these keys only, so no secret joins a payload unnoticed.
     let certificate = "certificate_sha256,generation,id,not_after";
     for (entry_type, keys) in [
-        ("cluster.enrollment_created", "expires_at,id,name"),
+        ("cluster.enrollment_created", "expires_at,id,name,user_name"),
         ("cluster.enrolled", certificate),
         ("cluster.certificate_renewed", certificate),
-        ("cluster.revoked", "generation,id,name,revoked_at"),
+        ("cluster.revoked", "generation,id,name,revoked_at,user_name"),
     ] {
         let found: Vec<String> = query_scalar(
             "SELECT DISTINCT string_agg(key, ',' ORDER BY key) FROM evidence.ledger, \

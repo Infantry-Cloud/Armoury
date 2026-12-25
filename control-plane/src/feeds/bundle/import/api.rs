@@ -28,6 +28,7 @@ use serde_json::json;
 use super::{Busy, CAP, Imported, Importer, NOT_NEWER, Outcome, Refusal};
 use crate::{
     auth::{Claims, middleware::refuse},
+    evidence::Person,
     httpapi::{Api, envelope, internal_error},
 };
 
@@ -51,11 +52,7 @@ pub async fn take_over(State(importer): State<Importer>, request: Request, next:
 
 impl Importer {
     async fn answer(&self, request: Request) -> Response {
-        let Some(actor) = request
-            .extensions()
-            .get::<Claims>()
-            .map(|claims| format!("user:{}", claims.user_id))
-        else {
+        let Some(person) = request.extensions().get::<Claims>().map(Person::of) else {
             // RBAC admitted the request, so a session is there; fail closed all the same.
             return envelope(
                 StatusCode::UNAUTHORIZED,
@@ -114,7 +111,7 @@ impl Importer {
         // Its own task, so a client or proxy that stops waiting cannot cancel it halfway.
         let importer = self.clone();
         let task = tokio::spawn(async move {
-            let imported = importer.import(&running, &actor).await;
+            let imported = importer.import(&running, &person).await;
             drop(running);
             imported
         });

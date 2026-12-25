@@ -2,9 +2,10 @@
 title: 'Story 5.5: Audit trail in Reports and on every item'
 type: 'feature'
 created: '2026-12-25'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 risk: 'normal'
+baseline_commit: '0fc1ec99b5ce3a03cc100010b95495aa433692aa'
 review_loop_iteration: 0
 context:
   - '{project-root}/project-context.md'
@@ -77,28 +78,37 @@ Web (`web/src/`):
 
 **Execution:**
 
-- [ ] T1 `api/openapi.yaml` -- `listAuditEntries`, `getAuditEntry`; `AuditEntry` gains `seq`, `subject`, `subject_kind` (enum), `subject_name`, `feed_version`, `decision` (status, reason), `supersedes`, `superseded_by`; `AuditEntryDetail` adds the content and its digest; `LatestCheckpoint.object_key` -- the contract.
-- [ ] T2 `migrations/0035_ledger_reads.sql`, `evidence/trail/`, `triage/store.rs`, `inventory/software/` -- one read of the ledger for the fleet, a subject and one entry.
-- [ ] T3 `control-plane/tests/audit_trail.rs` (in `database.rs`) -- the matrix rows of the server, roles, and the old software tests with the new cursor.
-- [ ] T4 `web/src/lib/trail/`, `lib/messages/trail.ts`, `design/CodeBlock.svelte` -- calls, keys, URL filters, words, rows, the item trail with its link.
-- [ ] T5 `routes/(app)/reports/` -- the redirect, the page, filters, entry detail, verification and checkpoint.
-- [ ] T6 `SoftwareTabs`, `IssueOverview`, `ReviewPanel`, `findings/+page.svelte` -- the link on the Software tab and the History tab.
-- [ ] T7 Web unit tests beside the code, `surfaces.test.ts`, and `web/e2e/audit-trail.spec.ts` (stubs plus one pass on real data), `focus.spec.ts`, `okteto.yaml`.
-- [ ] T8 Item 107: `control-plane/src/commands.rs`; `AGENTS.md` layout.
-- [ ] T9 Item 123 (`cn` keeps the nine type sizes, with a unit test); item 110 (ESLint refuses `eval`, `new Function`, script URLs, HTML sinks in `.svelte`, with a test that lints a bad sample); item 117 (test of the insecure-origin warning; the sign-out alert already has one in `shell.spec.ts`); item 122 (test that sign-out clears the cache).
+- [x] T1 `api/openapi.yaml` -- `listAuditEntries`, `getAuditEntry`; `AuditEntry` gains `seq`, `subject`, `subject_kind` (enum), `subject_name`, `feed_version`, `decision` (status, reason), `supersedes`, `superseded_by`; `AuditEntryDetail` adds the content and its digest; `LatestCheckpoint.object_key` -- the contract.
+- [x] T2 `migrations/0035_ledger_reads.sql`, `evidence/trail/`, `triage/store.rs`, `inventory/software/` -- one read of the ledger for the fleet, a subject and one entry.
+- [x] T3 `control-plane/tests/audit_trail.rs` (in `database.rs`) -- the matrix rows of the server, roles, and the old software tests with the new cursor.
+- [x] T4 `web/src/lib/trail/`, `lib/messages/trail.ts`, `design/CodeBlock.svelte` -- calls, keys, URL filters, words, rows, the item trail with its link.
+- [x] T5 `routes/(app)/reports/` -- the redirect, the page, filters, entry detail, verification and checkpoint.
+- [x] T6 `SoftwareTabs`, `IssueOverview`, `ReviewPanel`, `findings/+page.svelte` -- the link on the Software tab and the History tab.
+- [x] T7 Web unit tests beside the code, `surfaces.test.ts`, and the Story 5.5 tests in `web/e2e/evidence.spec.ts` (stubs plus one pass on real data), `focus.spec.ts`.
+- [x] T8 Item 107: `control-plane/src/commands.rs`; `AGENTS.md` layout.
+- [x] T9 Item 123 (`cn` keeps the nine type sizes, with a unit test); item 110 (ESLint refuses `eval`, `new Function`, script URLs, HTML sinks in `.svelte`, with a test that lints a bad sample); item 117 (test of the insecure-origin warning; the sign-out alert already has one in `shell.spec.ts`); item 122 (test that sign-out clears the cache).
 
 ## AC-to-test
 
 | AC | Planned test | Level | Result |
 |---|---|---|---|
-| 1 | `control-plane/tests/audit_trail.rs` (pages, filters, names, versions, roles); `reports/audit-trail/*.test.ts` (rows, filters, URL); `web/e2e/audit-trail.spec.ts` | DB, unit, e2e | |
-| 2 | `audit_trail.rs` (both links, no write route); rows and detail tests | DB, unit | |
-| 3 | `reports/audit-trail/verification.test.ts` (intact, broken, missing entry, failed, no checkpoint, command); `evidence.spec.ts` or `audit-trail.spec.ts` on the real chain | unit, e2e | |
-| 4 | `audit_trail.rs` (earlier key); Software and Findings tab tests; `audit-trail.spec.ts` (History, link, draft kept) | DB, unit, e2e | |
+| 1 | `control-plane/tests/audit_trail.rs` (pages, filters), `audit_trail_names.rs` (names, actors, versions), `roles.rs`; `reports/audit-trail/audit-trail.test.ts` (rows, filters), `lib/trail/filters.test.ts` (URL, days), `surfaces.test.ts` (auditor); `web/e2e/evidence.spec.ts` "the real ledger", "the pager", "a finding opens its entries" | DB, unit, e2e | pass |
+| 2 | `audit_trail.rs` "one_entry_holds_its_content_…" (both links, 405 for each write), `mise-tasks/check/api.test.mjs`; `audit-trail.test.ts` and `lib/trail/item-trail.test.ts` (links, controls) | DB, tasks, unit | pass |
+| 3 | `reports/audit-trail/verification.test.ts` (intact, running, failed, broken, missing entry, checkpoint, command); `ledger_checkpoints.rs` (`object_key`); `evidence.spec.ts` "the real ledger", "a broken chain" | unit, DB, e2e | pass |
+| 4 | `audit_trail.rs` "the_history_of_a_finding_…"; `lib/trail/item-trail.test.ts`, `software-detail.test.ts`, `issues-list.test.ts`; `evidence.spec.ts` "History", "a finding opens its entries" | DB, unit, e2e | pass |
 
 **Open Portfolio items:** the story owns 107, 110, 117, 122 and 123: all are tasks above. Items on touched files that stay where they are: 23 (copied test helpers), 31 and 108 (Story 9.7), 34 (Story 9.7), 81 (`main.rs` bundle reasons), 52 (finding reads, Daniel).
 
 ## Implementation Notes
+
+- `superseded_by` is a list: one decision can apply to two findings through an alias, and each finding then gets its own newer decision, so one entry can have two replacements.
+- The page cursor holds `seq` and the entry time, which are the key of the table: a tampered ledger can hold one `seq` twice, and both rows stay readable.
+- Migration 0017 already had an index `ledger_subject (subject, recorded_at)`. 0035 replaces it with `(subject, seq)`, because no read uses the old order any more.
+- `commands.rs` has its own `thiserror` enum: `check/lob` (R6) allows `anyhow` only in `main.rs`. The printed reasons are the same.
+- The code records 29 entry types, not 27; all have words. A subject of no known kind has `subject_kind: other` and is not in the menu.
+- `httpapi/cursor.rs` holds the cursor pattern for Software and the trail; `posture/issues` and `agentgw/running` keep their copies.
+- `evidence::Person` (review pass 1): the entries of connections, cluster tokens, revocations and bundle imports now record the `user_name`, as decisions did. Older entries show the user ID.
+- The keyboard sweep of `a11y.spec.ts` counts the parts of a native date field as one control. The end of the Findings tab bar wraps under the tabs at 320px.
 
 ## Spec Change Log
 
@@ -108,7 +118,46 @@ Web (`web/src/`):
 - 2026-12-25 -- Unattended: `epic-5-context.md` is used as it is; the newer `EXPERIENCE.md` changes are those of Story 5.9 and of this plan.
 - 2026-12-25 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"), Portfolio request 11, answered by the loop. The spec is about 3,900 tokens, inside the target.
 
+- 2026-12-25 -- Build session, before the review: the rows of an item trail said that an entry is replaced, but did not link to the other entry (AC 2). They link now. An entry row in Reports keeps the keyboard focus.
+- 2026-12-25 -- Unattended: `user_name` goes into the entries of connections, clusters and bundle imports (review finding B3). The ledger is append-only, so a name that is not recorded now is never known. No append, hash or grant changes.
+- 2026-12-25 -- Unattended: the browser tests of the story are in `evidence.spec.ts`, which signs in one time already, so `ci:e2e` makes no more sign-ins (Story 5.10 note).
+- 2026-12-25 -- Build review pass 1 (Review Triage Log): 23 rows. Patched 17, measured 1, rejected 4, deferred 1 (Portfolio item 137). Items 107, 110, 117, 122 and 123 are resolved.
+- 2026-12-25 -- Dev deployment (`localhost:8080`, schema 35, 8,126 entries): Reports in Light and Dark at 1440px and in Light at 900px, a decision that replaces another, and the History of a decided finding show as planned. The verification took 2.6 s and answered `intact`. The two files of the newest checkpoint, made from the recorded content of its entry, and the recorded public key pass the offline command: "Verified OK".
+- 2026-12-25 -- Count for each page, on the dev ledger: 12 ms for all entries and 16 ms for a subject kind, in SQL. The page itself takes 1 ms (index scans).
+- 2026-12-25 -- `mise run e2e`, first run: 3 red. One was a check of the contrast during a colour transition; the test now waits for the end of it. Two were time limits on a loaded cluster (another project's CI): a sign-in hook of 30 s (DW-102) and a first load of 5 s. Second run on the final patch: 101 of 101 in 12.1 min.
+- 2026-12-25 -- Database tests: 139 of 140 of the touched groups in one run; the red one was a wrong expectation of a new test (the stored URL ends with `/`), corrected. The six `audit_trail*` tests pass on the final patch. The cluster had no free CPU for the test Pod, so that last run used a copy of the task outside the repository with a request of 200m in place of 1. The full `check:test-db` runs in CI.
+- 2026-12-25 -- `MISE_SHELLCHECK_VERSION=0.12.0 mise run check`: all steps passed (DW-136). `check:test-tasks`: 138 of 138.
+- 2026-12-25 -- Build ends: spec `done`, Portfolio `review`. `mise run dev` ends with this session, so the close stage must start it. No push.
+
 ## Review Triage Log
+
+Pass 1, 2026-12-25: four layers on `anthropic/claude-fable-5-2`, over the diff from `0fc1ec99b5ce` without generated code and planning files. The implementation subagent could not be continued, so the Build session applied the patches.
+
+| Finding | Claim | Verdict | Evidence and route |
+|---|---|---|---|
+| Blind 1 | The zone restore in `filters.test.ts` sets `TZ` to the text "undefined" | low | real: Node stores the text. Patched |
+| Blind 2, Edge 1, Auditor 2 | A From day after the To day gives a 400 that Try again cannot end | medium | real: `min`/`max` do not stop typed days. Patched: `parseTrail` drops such an end; test added |
+| Blind 3 | "Who" is a raw user ID for connections, clusters and bundle imports | medium | real: with OIDC it is `<issuer>#<sub>`. Patched: `evidence::Person`; tests use the real writes |
+| Blind 4, Edge 2 | A tool named `constructor` shows the source of a function | low | real for a tampered entry. Patched: `Object.hasOwn`, as `typeWords` does |
+| Blind 5 | The tab keys take Alt or Command with an arrow | low | real: Alt and an arrow is Back in a browser. Patched |
+| Blind 6 | The count reads the whole ledger, and no number is recorded | low | the plan accepts the read with a `ponytail:` note. Measured on the dev ledger: see the Change Log |
+| Blind 7 | Two copies of the cursor functions stay | low | rejected: both are in files that this story does not touch, and each has its own range checks. The Implementation Notes name them |
+| Blind 8a | The wiring rule of `AGENTS.md` names only `main.rs` | low | real wording. Deferred: an agent-context rule changes with Daniel |
+| Blind 8b | `kube_client` has a `map_err` that changes nothing | low | real. Patched: the line is as before |
+| Blind 9 | `audit_trail.rs` has 465 lines | low | real. Patched: the names have their own file |
+| Blind 10 | The offline check does not say where the public key is | medium | real: the command cannot run without it. Patched: a link to the recorded signing keys |
+| Blind 11 | The times have no zone, and the file beside them is in UTC | low | real. Patched in the entry detail and the checkpoint; the rows stay short |
+| Blind 12 | History can show an old list after a save | low | real until the next read. Patched: `readAnew` asks for the entries too |
+| Blind 13, Auditor 5 | The test of the entry words compares with a copy | medium | real: a new type fails nothing. Patched: the test reads the Rust sources; a type in a constant or a parameter is not found, and a `NOTE:` says so |
+| Blind 14, Auditor 7 | The new browser spec adds a sign-in | medium | real: 18 of 20 before it. Patched: its tests are in `evidence.spec.ts` |
+| Edge 3 | With one entry ID on two rows, only the first opens | low | rejected: only a superuser can make it; the list shows both rows and the verification names the number. The fix needs a new parameter |
+| Edge 4 | A year outside 1970 to 2999 stays in the field and is not applied | low | rejected: no ledger has such a day, and the check exists so that a half-typed year waits |
+| Gap 1, Auditor 1 | No test turns the page or changes a filter after it | medium | real. Patched: "the pager" in `evidence.spec.ts` |
+| Gap 2 | No test chooses in the Subject menu | medium | real. Patched: "a finding opens its entries" chooses a kind, then all |
+| Gap 3 | The names are checked only against made-up contents | low | real. Patched for decisions, connections and clusters. Rejected for the feeds and removed software: the auditor compared each writer with the reader, and they agree |
+| Auditor 3 | Two sentences are not in the UX decision | low | real. Patched: `EXPERIENCE.md` has both |
+| Auditor 4 | The `AC-to-test` table names the wrong files for two parts | low | real. Corrected in the table |
+| Auditor 6 | Two Rust unit tests check private helpers | low | rejected: harmless, and the cheapest place for the ranges |
 
 ## Design Notes
 

@@ -25,7 +25,7 @@ use crate::{
         store::{self, Entries, Snapshot},
         update::blocking,
     },
-    evidence,
+    evidence::{self, Person},
     feeds::{
         self, Feeds, STAGING,
         bundle::{manifest, verify::Verified},
@@ -143,7 +143,7 @@ pub(super) async fn activate(
     feeds: &Feeds,
     verified: &Verified,
     prepared: Prepared,
-    actor: &str,
+    person: &Person,
 ) -> Result<Imported, Refusal> {
     let manifest = &verified.manifest;
     let mut outcomes = [Outcome::Unchanged; 6];
@@ -228,7 +228,7 @@ pub(super) async fn activate(
         created_at: manifest.created_at.clone(),
         components,
     };
-    record_import(&mut transaction, verified, &answer, actor).await?;
+    record_import(&mut transaction, verified, &answer, person).await?;
     transaction.commit().await.map_err(sql)?;
     if let Some(staged) = prepared.grype {
         let version = &staged.candidate.version;
@@ -242,7 +242,7 @@ pub(super) async fn activate(
     }
     tracing::info!(
         manifest_digest = answer.manifest_digest,
-        actor,
+        actor = person.actor,
         "feed bundle imported"
     );
     Ok(answer)
@@ -253,7 +253,7 @@ async fn record_import(
     transaction: &mut sqlx::PgConnection,
     verified: &Verified,
     answer: &Imported,
-    actor: &str,
+    person: &Person,
 ) -> Result<(), Refusal> {
     let manifest = &verified.manifest;
     let components = json!(answer.components);
@@ -265,7 +265,7 @@ async fn record_import(
     .bind(&verified.digest)
     .bind(&manifest.created_at)
     .bind(&manifest.created_by)
-    .bind(actor)
+    .bind(&person.actor)
     .bind(components.to_string())
     .execute(&mut *transaction)
     .await
@@ -279,10 +279,11 @@ async fn record_import(
             "created_by": manifest.created_by,
             "scope": manifest.scope,
             "components": components,
+            "user_name": person.name,
         }),
         payload_digest: None,
         tool_versions: json!({}),
-        actor,
+        actor: &person.actor,
     };
     evidence::append(transaction, &fact).await.map_err(sql)?;
     Ok(())

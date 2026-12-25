@@ -35,7 +35,8 @@ mechanical check yet.
 | 20  | A separate graph-explorer screen                                                      | review                                                                                                                                                 |
 
 Earlier guards also cover theme-suffixed tokens, OS colour-scheme reads, per-component motion
-settings (`guards.ts`) and hard-coded copy (`lib/messages/copy-guard.ts`).
+settings (`guards.ts`) and hard-coded copy (`lib/messages/copy-guard.ts`). ESLint refuses `eval`,
+`new Function`, script URLs and HTML sinks in `src/`, because CodeQL does not read `.svelte` files.
 
 ## Lime jobs
 

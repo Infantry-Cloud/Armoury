@@ -49,6 +49,12 @@ export async function signOut(): Promise<void> {
 	}
 }
 
+/** Signs out and forgets every answer: the next user of this browser must not see this user's data. */
+export async function leave(cache: { clear: () => void }): Promise<void> {
+	await signOut();
+	cache.clear();
+}
+
 /** The sign-in methods of this instance: the bootstrap admin always, OIDC when configured. */
 export async function signInOptions(fetch: Fetch): Promise<{ oidc: boolean }> {
 	const { data, response } = await api(fetch).GET('/api/v1/instance');

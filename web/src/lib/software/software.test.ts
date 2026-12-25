@@ -3,7 +3,6 @@ import { expect, test } from 'vitest';
 import { ApiError } from '$lib/envelope';
 import {
 	builtWords,
-	dbWords,
 	isNotFound,
 	issuesGap,
 	pendingFor,
@@ -59,13 +58,11 @@ test('the right column: findings of checked software, else its state, and no pac
 	expect(rightColumn({ state: 'no_database' })).toBe('Waiting for vulnerability data');
 });
 
-test('the source, DB and built words', () => {
+test('the source and built words', () => {
 	expect(sourceWords(row.source)).toBe('Registry · ghcr.io');
 	expect(sourceWords({ kind: 'npm', connection_id: 'c', host: 'registry.npmjs.org' })).toBe(
 		'Package feed · npm'
 	);
-	expect(dbWords('v6.1.10_2026-12-05T06:20:24Z')).toBe('v6.1.10 (5 Dec)');
-	expect(dbWords('odd')).toBe('odd');
 	const now = Date.parse('2026-12-07T12:00:00Z');
 	expect(builtWords('2026-11-29T12:00:00Z', now)).toBe('8 days ago');
 	expect(builtWords(undefined, now)).toBe('Unknown');

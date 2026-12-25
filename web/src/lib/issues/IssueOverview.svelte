@@ -1,17 +1,19 @@
-<!-- The selected issue (FR12, UX-DR9): Overview on Home, Review on Findings (Story 5.4). A tab bar with one tab and what its end holds, the title, the record's first sentence with its source, severity, the Actively exploited pill with its KEV tag, the facts, what the page adds (a Review link, the review panel) and the technical details, which also ask why the issue has its place in the order (Story 5.1). -->
+<!-- The selected issue (FR12, UX-DR9): Overview on Home, Review and History on Findings (Stories 5.4 and 5.5). The tab bar and what its end holds, the title, the record's first sentence with its source, severity, the Actively exploited pill with its KEV tag, the facts, what the page adds (a Review link, the review panel) and the technical details, which also ask why the issue has its place in the order (Story 5.1). -->
 <script lang="ts">
 	import Activity from '@lucide/svelte/icons/activity';
 	import Scale from '@lucide/svelte/icons/scale';
 	import { resolve } from '$app/paths';
 	import { createQuery } from '@tanstack/svelte-query';
-	import type { Snippet } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import SeverityMarker from '$lib/design/SeverityMarker.svelte';
 	import StatusChip from '$lib/design/StatusChip.svelte';
 	import TechnicalDetails from '$lib/design/TechnicalDetails.svelte';
 	import { ageWords, pieces } from '$lib/messages/home';
 	import { GROUP_WORDS, issueList, issues, SOURCE_TERMS, SOURCE_WORDS } from '$lib/messages/issues';
 	import { reviewFacts } from '$lib/messages/review';
+	import { history as historyWords } from '$lib/messages/trail';
 	import type { EnrichmentLoaded } from '$lib/posture/posture';
+	import IssueHistory from './IssueHistory.svelte';
 	import { findingKey, fixWords, loadFinding, settled, type FindingGroup } from './issues';
 	import { exposureQuery, whatToDo } from './review';
 
@@ -19,13 +21,16 @@
 		issue,
 		loaded,
 		tab = 'overview',
+		history = $bindable(false),
 		end,
 		children
 	}: {
 		issue: FindingGroup;
 		loaded: EnrichmentLoaded;
-		/** The one tab and its facts: Overview on Home, Review on Findings. */
+		/** The first tab and its facts: Overview on Home, Review on Findings, where History follows it. */
 		tab?: 'overview' | 'review';
+		/** History shows in place of the first tab, whose answers stay. */
+		history?: boolean;
 		/** The end of the tab bar: the position and its keys on Findings. */
 		end?: Snippet;
 		/** Between the facts and the technical details; absent for an auditor. */
@@ -47,35 +52,86 @@
 			? ageWords(Math.max(0, (finding.dataUpdatedAt - Date.parse(finding.data.checked_at)) / 1_000))
 			: undefined
 	);
+
+	const tabs = $derived([
+		{
+			id: 'issue-tab',
+			panel: 'issue-panel',
+			label: tab === 'review' ? issueList.review : issues.overview,
+			history: false
+		},
+		...(tab === 'review'
+			? [
+					{
+						id: 'issue-history-tab',
+						panel: 'issue-history',
+						label: historyWords.tab,
+						history: true
+					}
+				]
+			: [])
+	]);
+	let bar = $state<HTMLElement>();
+	/** The keys of a tab list: the arrows go round, Home and End go to the ends; the focus follows. */
+	async function move(event: KeyboardEvent) {
+		// Alt and an arrow, or Command and one, are Back and Forward of the browser.
+		if (event.altKey || event.ctrlKey || event.metaKey) return;
+		const at = tabs.findIndex((item) => item.history === history);
+		const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: -1 }[event.key];
+		if (to === undefined || tabs.length === 1) return;
+		event.preventDefault();
+		history = tabs.at(to % tabs.length)?.history ?? false;
+		await tick();
+		bar?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+	}
 </script>
 
 <!-- NOTE: Exposure arrives with Story 6.3; How to fix and Details wait for UX (EXPERIENCE Open item 14). -->
 <section aria-label={title} data-issue-overview>
-	<div class="flex min-h-tab-height border-b border-rule">
-		<div role="tablist" aria-label={issues.tabs} class="flex">
-			<button
-				type="button"
-				role="tab"
-				id="issue-tab"
-				aria-selected="true"
-				aria-controls="issue-panel"
-				class="bg-forest px-6.5 text-15 font-semibold text-on-forest -outline-offset-2 focus-visible:outline-lime dark:inset-ring dark:inset-ring-forest-2"
-			>
-				{tab === 'review' ? issueList.review : issues.overview}
-			</button>
+	<!-- On a narrow screen the end wraps under the tabs. -->
+	<div class="flex flex-wrap border-b border-rule">
+		<div bind:this={bar} role="tablist" aria-label={issues.tabs} class="flex min-h-tab-height">
+			{#each tabs as item (item.id)}
+				{@const current = item.history === history}
+				<button
+					type="button"
+					role="tab"
+					id={item.id}
+					aria-selected={current}
+					aria-controls={item.panel}
+					tabindex={current ? 0 : -1}
+					class={[
+						'px-6.5 text-15 font-semibold -outline-offset-2',
+						current
+							? 'bg-forest text-on-forest focus-visible:outline-lime dark:inset-ring dark:inset-ring-forest-2'
+							: 'text-text-2 hover:bg-row-hover'
+					]}
+					onclick={() => (history = item.history)}
+					onkeydown={move}
+				>
+					{item.label}
+				</button>
+			{/each}
 		</div>
 		{@render end?.()}
 	</div>
+	<!-- Focused after Save and next, so `J` and `K` work on (Story 5.4). -->
+	<h2 tabindex="-1" class="mx-detail-cell-x mt-detail-cell-y text-24 font-semibold text-text">
+		{issue.package.name} <span class="font-normal text-text-3">{issue.package.version}</span>
+	</h2>
+	{#if history}
+		<div role="tabpanel" id="issue-history" aria-labelledby="issue-history-tab">
+			<IssueHistory id={issue.id} />
+		</div>
+	{/if}
+	<!-- Hidden, not removed: the answers that are not saved stay while the reader looks at History. -->
 	<div
 		role="tabpanel"
 		id="issue-panel"
 		aria-labelledby="issue-tab"
-		class="flex flex-col gap-4 px-detail-cell-x py-detail-cell-y"
+		hidden={history}
+		class="flex flex-col gap-4 px-detail-cell-x pt-4 pb-detail-cell-y"
 	>
-		<!-- Focused after Save and next, so `J` and `K` work on (Story 5.4). -->
-		<h2 tabindex="-1" class="text-24 font-semibold text-text">
-			{issue.package.name} <span class="font-normal text-text-3">{issue.package.version}</span>
-		</h2>
 		{#if issue.sentence}
 			<div class="flex max-w-[58ch] flex-col gap-1" data-sentence>
 				<p class="text-15 text-text-2">{issue.sentence.text}</p>

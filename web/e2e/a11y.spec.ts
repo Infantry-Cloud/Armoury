@@ -142,6 +142,8 @@ async function keyboardSweep(where: string) {
 		return controls.length;
 	}, FOCUSABLE);
 	const reached: string[] = [];
+	// A date field holds up to 4 Tab stops: its day, month and year, and its calendar (Story 5.5).
+	let parts = 0;
 	for (let step = 0; step <= expected; step += 1) {
 		await page.keyboard.press('Tab');
 		const focus = await page.evaluate(() => {
@@ -151,10 +153,17 @@ async function keyboardSweep(where: string) {
 			const box = element.getBoundingClientRect();
 			return {
 				sweep: element.dataset.sweep ?? element.outerHTML.slice(0, 80),
+				date: element instanceof HTMLInputElement && element.type === 'date',
 				outline: `${style.outlineStyle} ${style.outlineWidth}`,
 				inView: box.right > 0 && box.left < document.documentElement.clientWidth
 			};
 		});
+		if (focus?.date && focus.sweep === reached.at(-1) && parts < 3) {
+			parts += 1;
+			step -= 1;
+			continue;
+		}
+		parts = 0;
 		if (!focus || reached.includes(focus.sweep)) break;
 		reached.push(focus.sweep);
 		expect(focus.outline, `${where}: control ${focus.sweep}`).toBe('solid 2px');

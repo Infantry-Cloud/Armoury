@@ -8,7 +8,7 @@ use jiff::Timestamp;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use super::{Software, detail::EndOfLife, posture_error, store::Detail, trail};
+use super::{Software, detail::EndOfLife, packages, posture_error, store::Detail};
 use crate::{
     enrichment::{
         Check, Feed,
@@ -77,7 +77,7 @@ impl Joined {
     }
 
     /// One row of the Packages tab with its end of life.
-    pub fn item(&self, row: trail::Package) -> Result<models::ArtifactPackage, Error> {
+    pub fn item(&self, row: packages::Package) -> Result<models::ArtifactPackage, Error> {
         let end_of_life = self.package(&row.purl, &row.version)?;
         let mut package =
             models::ArtifactPackage::new(row.name, row.version, row.package_type, end_of_life);
@@ -141,7 +141,7 @@ async fn summary(
     if current.is_none() || !sbom {
         return Ok((current, None));
     }
-    let packages = trail::all_packages(connection, id).await?;
+    let packages = packages::all_packages(connection, id).await?;
     let purls = packages.iter().map(|(purl, _)| purl.as_str());
     let joined = join_to(connection, current, purls).await?;
     let mut counts = Counts {

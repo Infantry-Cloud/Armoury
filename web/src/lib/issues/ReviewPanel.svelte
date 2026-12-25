@@ -23,8 +23,18 @@
 		type ReviewWalk
 	} from './review';
 
-	let { issue, username, walk }: { issue: FindingGroup; username: string; walk: ReviewWalk } =
-		$props();
+	let {
+		issue,
+		username,
+		walk,
+		history = $bindable(false)
+	}: {
+		issue: FindingGroup;
+		username: string;
+		walk: ReviewWalk;
+		/** History hides the panel: no key saves answers that the person does not see. */
+		history?: boolean;
+	} = $props();
 
 	let impact = $state<Impact>();
 	let plan = $state<Plan>();
@@ -66,7 +76,7 @@
 	}
 
 	function submit() {
-		if (!status || save.isPending) return;
+		if (history || !status || save.isPending) return;
 		if (needsReason(status) && why.trim() === '') {
 			asked = true;
 			reasonField?.focus();
@@ -98,6 +108,7 @@
 				role: 'analyst',
 				// After the palette, when it ran this, has returned the focus.
 				run() {
+					history = false;
 					walk.show();
 					setTimeout(async () => {
 						await tick();

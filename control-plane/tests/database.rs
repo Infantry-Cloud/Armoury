@@ -19,6 +19,8 @@ mod agent_reports;
 mod agent_snapshot_bound;
 mod agent_transports;
 mod agent_unresolved;
+mod audit_trail;
+mod audit_trail_names;
 mod backlog;
 mod bundle_import;
 mod bundle_import_osv;

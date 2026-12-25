@@ -152,7 +152,7 @@ impl Triage {
         if new.seen.is_some_and(|seen| seen != supersedes) {
             return Ok(Outcome::Changed);
         }
-        let actor = format!("user:{}", author.user_id);
+        let person = evidence::Person::of(author);
         let (status, scope) = (new.status.to_string(), new.scope.to_string());
         let fact = evidence::Fact {
             entry_type: "triage.decision_recorded",
@@ -167,11 +167,11 @@ impl Triage {
                 "scope": scope,
                 "status": status,
                 "justification": new.justification,
-                "user_name": author.username,
+                "user_name": person.name,
             }),
             payload_digest: None,
             tool_versions: json!({}),
-            actor: &actor,
+            actor: &person.actor,
         };
         let entry = evidence::append_superseding(&mut transaction, &fact, supersedes).await?;
         let decision = sqlx::query_as(AssertSqlSafe(format!(
@@ -189,14 +189,32 @@ impl Triage {
         .bind(&scope)
         .bind(&status)
         .bind(&new.justification)
-        .bind(&actor)
-        .bind(&author.username)
+        .bind(&person.actor)
+        .bind(&person.name)
         .bind(supersedes)
         .fetch_one(&mut *transaction)
         .await?;
         transaction.commit().await?;
         Ok(Outcome::Recorded(decision))
     }
+}
+
+/// The ledger subjects of the decisions that apply to the issue in scope with this ID; none without one.
+/// A decision made under an earlier key ID has the subject of that ID.
+pub async fn subjects(sql: &mut PgConnection, issue_id: &str) -> sqlx::Result<Vec<String>> {
+    let Some(issue) = issue(&mut *sql, issue_id).await? else {
+        return Ok(Vec::new());
+    };
+    let aliases = aliases(&mut *sql, &issue).await?;
+    let entries: Vec<Uuid> = attached(&mut *sql, &issue.package, &aliases)
+        .await?
+        .into_iter()
+        .map(|decision| decision.decision_id)
+        .collect();
+    sqlx::query_scalar("SELECT DISTINCT subject FROM evidence.ledger WHERE id = ANY ($1)")
+        .bind(entries)
+        .fetch_all(sql)
+        .await
 }
 
 /// The issue in scope with this ID: the ID is a hash of the key, so it compares each finding's.

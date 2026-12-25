@@ -5,7 +5,7 @@ mod api;
 mod store;
 
 pub use api::take_over;
-pub(crate) use store::{Applied, Decision, Package, attached, current, decided};
+pub(crate) use store::{Applied, Decision, Package, attached, current, decided, subjects};
 
 use armoury_httpapi::{models, types::Nullable};
 use sqlx::PgPool;

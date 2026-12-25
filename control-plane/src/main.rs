@@ -3,6 +3,7 @@
 mod agentgw;
 mod auth;
 mod blob;
+mod commands;
 mod enrichment;
 mod evidence;
 mod feeds;
@@ -62,22 +63,21 @@ async fn main() -> anyhow::Result<()> {
     // takes the process default, so it must be set once before any client is built.
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
-    let database = || postgres::Config::from_env().context("database settings");
-    let store = || -> anyhow::Result<blob::Store> {
-        blob::Store::new(blob::Config::from_env().context("object store settings")?)
-            .context("object store client")
-    };
     match args.get(1).map(String::as_str) {
-        None | Some("serve") => serve(&database()?, store()?).await,
+        None | Some("serve") => serve(&commands::database()?, commands::store()?).await,
         Some("bundle") => {
-            if let Err(error) = bundle(args.get(2..).unwrap_or_default(), database).await {
-                eprintln!("armoury bundle: {error:#}");
+            if let Err(error) = commands::bundle(args.get(2..).unwrap_or_default()).await {
+                // `anyhow` prints the sources of the error too.
+                eprintln!("armoury bundle: {:#}", anyhow::Error::from(error));
                 std::process::exit(1);
             }
             Ok(())
         }
         Some("ledger") => {
-            if let Err(error) = ledger(args.get(2..).unwrap_or_default(), database, store).await {
+            if let Err(error) = commands::ledger(args.get(2..).unwrap_or_default())
+                .await
+                .map_err(anyhow::Error::from)
+            {
                 // One reason line: the operator and the tests read exactly one.
                 eprintln!(
                     "armoury ledger: {}",
@@ -87,107 +87,13 @@ async fn main() -> anyhow::Result<()> {
             }
             Ok(())
         }
-        Some("migrate") => migrate(&database()?, &store()?).await,
-        Some("maintain") => maintain(&database()?).await,
-        Some("store-check") => store_check(&store()?).await,
+        Some("migrate") => migrate(&commands::database()?, &commands::store()?).await,
+        Some("maintain") => maintain(&commands::database()?).await,
+        Some("store-check") => store_check(&commands::store()?).await,
         Some(other) => bail!(
             "unknown command {other:?}; use `armoury`, `armoury migrate`, `armoury maintain`, `armoury store-check`, `armoury bundle` or `armoury ledger`"
         ),
     }
-}
-
-/// The offline feed bundle commands: `scope` reads the database, `create` and `verify` never do.
-async fn bundle(
-    args: &[String],
-    database: impl FnOnce() -> anyhow::Result<postgres::Config>,
-) -> anyhow::Result<()> {
-    use feeds::bundle::{self, Command};
-    let cosign = || tools::program_from_env("cosign", "ARMOURY_TEST_COSIGN");
-    match bundle::parse(args)? {
-        Command::Scope { out } => {
-            let osv = enrichment::osv_settings_from_env().map_err(anyhow::Error::msg)?;
-            bundle::export(&database()?.lazy_pool(1), &osv, out.as_deref()).await?;
-        }
-        Command::Create(request) => {
-            let sources = bundle::Sources {
-                grype: feeds::Source::from_env().map_err(anyhow::Error::msg)?,
-                // `create` follows the scope's OSV mode, not this instance's.
-                enrichment: enrichment::Source::from_env(enrichment::OsvSettings::default())
-                    .map_err(anyhow::Error::msg)?,
-            };
-            let air_gapped = instance::air_gapped_from_env()?;
-            let password = std::env::var("COSIGN_PASSWORD").ok();
-            let report = bundle::create(&request, air_gapped, password, &sources, cosign());
-            print!("{}", report.await?);
-        }
-        Command::Verify { key, bundle: path } => {
-            let cosign = signing::Cosign {
-                program: cosign(),
-                scratch: std::env::temp_dir(),
-            };
-            bundle::verify(&cosign, &key, &path).await?;
-            println!("{} verifies", path.display());
-        }
-    }
-    Ok(())
-}
-
-/// `armoury ledger checkpoint` (one checkpoint job run now) and `armoury ledger record-restore
-/// --reason <text>` (after a database restore), run in the control-plane Pod.
-async fn ledger(
-    args: &[String],
-    database: impl FnOnce() -> anyhow::Result<postgres::Config>,
-    store: impl FnOnce() -> anyhow::Result<blob::Store>,
-) -> anyhow::Result<()> {
-    let reason = match args {
-        [command] if command == "checkpoint" => None,
-        [command, flag, reason] if command == "record-restore" && flag == "--reason" => {
-            Some(reason)
-        }
-        _ => bail!(
-            "use `armoury ledger checkpoint` or `armoury ledger record-restore --reason <text>`"
-        ),
-    };
-    let (key, seal) = signing(store()?).await?;
-    let checkpoints = evidence::checkpoint::Checkpoints::new(
-        database()?.lazy_pool(1),
-        seal,
-        key,
-        evidence::checkpoint::LastFailure::default(),
-    );
-    let outcome = match reason {
-        None => checkpoints.run().await?,
-        Some(reason) => checkpoints.record_restore(reason).await?,
-    };
-    println!("{outcome:?}");
-    Ok(())
-}
-
-/// The signing key of the mounted Secret and what checkpoint verification trusts.
-async fn signing(
-    store: blob::Store,
-) -> anyhow::Result<(signing::SigningKey, evidence::checkpoint::Seal)> {
-    let cosign = signing::Cosign {
-        program: tools::program_from_env("cosign", "ARMOURY_TEST_COSIGN"),
-        scratch: std::env::temp_dir(),
-    };
-    let previous = signing::previous_from_env()?;
-    let dir = std::env::var_os(signing::KEY_DIR_SETTING)
-        .filter(|dir| !dir.is_empty())
-        .with_context(|| format!("the signing key: {} is not set", signing::KEY_DIR_SETTING))?;
-    let key = signing::SigningKey::load(&cosign, std::path::Path::new(&dir))
-        .await
-        .with_context(|| format!("the signing key ({})", signing::KEY_DIR_SETTING))?;
-    tracing::info!(signing_key = ?key, previous_keys = previous.len(), "signing key loaded");
-    let trust = signing::Trust::new(key.public(), previous);
-    Ok((
-        key,
-        evidence::checkpoint::Seal {
-            cosign,
-            trust,
-            store,
-        },
-    ))
 }
 
 /// The daily maintenance CronJob, as the owner login: month partitions 3 months ahead.
@@ -266,7 +172,7 @@ async fn serve(database: &postgres::Config, store: blob::Store) -> anyhow::Resul
     let checkpoint_interval =
         evidence::checkpoint::interval_from_env().map_err(anyhow::Error::msg)?;
     tools::sweep(&std::env::temp_dir(), signing::KEY_FOLDER);
-    let (signing_key, seal) = signing(store.clone()).await?;
+    let (signing_key, seal) = commands::signing(store.clone()).await?;
     let checkpoint_failure = evidence::checkpoint::LastFailure::default();
     let checkpoints = evidence::checkpoint::Checkpoints::new(
         pool.clone(),

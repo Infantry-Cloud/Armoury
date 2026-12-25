@@ -11,10 +11,11 @@ import {
 	type Artifact,
 	type ArtifactDetail,
 	type ArtifactList,
-	type AuditEntryList,
 	type Connection,
 	type FindingList
 } from '$lib/software/software';
+import type { AuditEntryList } from '$lib/trail/trail';
+import { entry, listOf } from '$lib/trail/trail-fixtures';
 import { answer, asPage, counts, page } from '../home-fixtures';
 import Harness from '../query-harness.svelte';
 import Software from './+page.svelte';
@@ -107,26 +108,14 @@ export const ISSUES: FindingList = {
 	page: page(1, counts({ open: 1 }))
 };
 
-export const TRAIL: AuditEntryList = {
-	items: [
-		{
-			id: 't1',
-			recorded_at: '2026-12-07T11:55:00Z',
-			entry_type: 'scan.completed',
-			actor: 'armoury',
-			tool_versions: { grype: '0.122.1' },
-			finding_count: 2
-		},
-		{
-			id: 't2',
-			recorded_at: '2026-12-07T11:50:00Z',
-			entry_type: 'artifact.check_requested',
-			actor: 'ada',
-			tool_versions: {}
-		}
-	],
-	page: { total: 2 }
-};
+export const TRAIL: AuditEntryList = listOf([
+	entry({ tool_versions: { grype: '0.122.1' }, finding_count: 2 }),
+	entry({
+		recorded_at: '2026-12-07T11:50:00Z',
+		entry_type: 'artifact.check_requested',
+		actor: 'ada'
+	})
+]);
 
 /** The registry that cannot be reached, last reached at 14:02 UTC. */
 export const FAILING: Connection = {

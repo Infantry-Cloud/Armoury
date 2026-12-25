@@ -1,4 +1,4 @@
-<!-- Findings (FR13, UX-DR26, UX-DR38): the summary line, the filters, 25 issues a page by severity group and the gap rows; the selected issue's Review tab with the review panel (Story 5.4). The URL holds the filters and the issue; `walk.svelte.ts` goes through the list. -->
+<!-- Findings (FR13, UX-DR26, UX-DR38): the summary line, the filters, 25 issues a page by severity group and the gap rows; the selected issue's Review tab with the review panel (Story 5.4) and its History (Story 5.5). The URL holds the filters and the issue; `walk.svelte.ts` goes through the list. -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { createQuery } from '@tanstack/svelte-query';
@@ -69,6 +69,14 @@
 	});
 	const matching = $derived(found.data?.page.matching ?? lastMatching);
 
+	// A new selection opens Review again.
+	let history = $state(false);
+	const issueId = $derived(issue?.id);
+	$effect(() => {
+		void issueId;
+		history = false;
+	});
+
 	const reviewer = $derived(permits(data.user?.role, 'analyst'));
 	const summary = $derived(surfaceSummary(posture.data, fleet, attention.isPending));
 
@@ -120,14 +128,17 @@
 {#snippet panel()}
 	{#if issue && data.user}
 		{#key issue.id}
-			<ReviewPanel {issue} username={data.user.username} walk={walk.review} />
+			<ReviewPanel {issue} username={data.user.username} walk={walk.review} bind:history />
 		{/key}
 	{/if}
 {/snippet}
 
 {#snippet end()}
 	{#if walk.position}
-		<p class="ml-auto flex items-center gap-2 px-detail-cell-x text-13 text-text-2" data-position>
+		<p
+			class="ml-auto flex items-center gap-2 px-detail-cell-x py-2 text-13 text-text-2"
+			data-position
+		>
 			{issueList.position(walk.position.at, walk.position.total)}
 			<span class="inline-flex gap-1" aria-hidden="true">
 				<Kbd>{keys.caps.next}</Kbd><Kbd>{keys.caps.previous}</Kbd>
@@ -211,6 +222,7 @@
 					{issue}
 					loaded={enrichmentLoaded(posture.data)}
 					tab="review"
+					bind:history
 					{end}
 					children={reviewer ? panel : undefined}
 				/>

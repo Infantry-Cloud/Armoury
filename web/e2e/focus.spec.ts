@@ -2,7 +2,7 @@
 // control keeps it 2px outside, the active segment and tab have an edge in Dark only, and a link in text is underlined. Every answer is a stub.
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { themeColours } from '../src/lib/theme/design';
-import { reset, serve } from './review-server';
+import { ENTRIES, auditTrail, reset, serve } from './review-server';
 import { signInAdmin, signOut, type AdminSession } from './session';
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
@@ -32,6 +32,7 @@ async function stub(theme: 'light' | 'dark') {
 	reset();
 	await page.unrouteAll({ behavior: 'ignoreErrors' });
 	await serve(page, 'admin');
+	await auditTrail(page);
 	await page.route('**/api/v1/me/preferences', answer({ theme, single_key_shortcuts: true }));
 	const coverage = {
 		in_scope: 3,
@@ -158,6 +159,11 @@ for (const theme of ['light', 'dark'] as const) {
 		const activeEdge = async (item: Locator, name: string) =>
 			expect(await edge(item), name).toBe(theme === 'dark' ? colour('forest-2') : 'none');
 
+		/** The colour transitions have finished. */
+		const settled = () =>
+			page.waitForFunction(() =>
+				document.getAnimations().every((animation) => !(animation instanceof CSSTransition))
+			);
 		/** Opens `path` in the theme, with its colour transitions finished. */
 		async function open(path: string, ready: Locator) {
 			await page.goto(path);
@@ -165,9 +171,7 @@ for (const theme of ['light', 'dark'] as const) {
 			await expect(page.locator('html')).toHaveClass(
 				theme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b)/
 			);
-			await page.waitForFunction(() =>
-				document.getAnimations().every((animation) => !(animation instanceof CSSTransition))
-			);
+			await settled();
 		}
 		const nav = () => page.getByRole('navigation', { name: 'Main' });
 		const rows = () => page.locator('[data-issue-row]');
@@ -230,6 +234,38 @@ for (const theme of ['light', 'dark'] as const) {
 			const showAll = page.getByRole('link', { name: 'Show all groups' });
 			await open('/findings?group=high', showAll);
 			expect(await underline(showAll)).toBe('none');
+		});
+
+		test('Reports: the entry rows, the filters and the links (Story 5.5)', async () => {
+			const entries = page.locator('[data-entry-row]');
+			await open('/reports', entries.first());
+			await expect(entries).toHaveCount(3);
+			await plain(entries.first(), 'an entry row');
+			await outside(page.getByRole('combobox', { name: 'Type' }), 'the Type menu');
+			await outside(page.getByLabel('From'), 'the From day');
+			await open(
+				`/reports/audit-trail?entry=${ENTRIES[0].id}`,
+				page.locator('[data-entry-detail]')
+			);
+			await selected(entries.first(), 'the open entry row');
+			const only = page.getByRole('link', { name: 'Show only this subject' });
+			await outside(only, 'Show only this subject');
+			expect(await underline(only)).toBe('none');
+		});
+
+		test('Findings → History: the tabs and the link to Reports (Story 5.5)', async () => {
+			await open('/findings', issueTab());
+			await issueTab().focus();
+			await page.keyboard.press('ArrowRight');
+			const historyTab = page.getByRole('tab', { name: 'History' });
+			await expect(historyTab).toBeFocused();
+			await settled();
+			await selected(historyTab, 'the History tab');
+			await activeEdge(historyTab, 'the History tab');
+			await plain(issueTab(), 'the Review tab');
+			const link = page.locator('[data-trail-link]');
+			await outside(link, 'See these entries in Reports');
+			expect(await underline(link)).toBe('underline');
 		});
 
 		test('Software: the rows, the detail tabs and the finding rows', async () => {

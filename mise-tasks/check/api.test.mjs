@@ -108,11 +108,11 @@ test('the auth configuration is read-only and the OIDC steps are public redirect
 });
 
 // Story 2.1: the two read operations of the evidence ledger; the Kubernetes probes stay as they are.
-test('evidence verification and storage health are auditor reads, and the probes stay public', () => {
+test('the ledger entries, their verification and storage health are auditor reads, and the probes stay public', () => {
 	const spec = contract();
 	const resolve = (schema) => (schema?.$ref ? spec.components.schemas[schema.$ref.replace('#/components/schemas/', '')] : schema);
 	const body = (operation) => resolve(operation?.responses?.['200']?.content?.['application/json']?.schema);
-	for (const [path, id] of [['/api/v1/evidence/verification', 'getEvidenceVerification'], ['/api/v1/health', 'getHealth']]) {
+	for (const [path, id] of [['/api/v1/evidence/entries', 'listAuditEntries'], ['/api/v1/evidence/entries/{id}', 'getAuditEntry'], ['/api/v1/evidence/verification', 'getEvidenceVerification'], ['/api/v1/health', 'getHealth']]) {
 		const item = spec.paths[path] ?? {};
 		assert.deepEqual(Object.keys(item).filter((key) => METHODS.includes(key)), ['get'], `${path} has only GET: no API writes the ledger`);
 		assert.equal(item.get.operationId, id, `GET ${path}`);
@@ -128,8 +128,9 @@ test('evidence verification and storage health are auditor reads, and the probes
 	const broken = resolve(verification.properties.first_broken);
 	assert.deepEqual(Object.keys(broken.properties).sort(), ['id', 'reason', 'seq']);
 	const checkpoint = resolve(verification.properties.latest_checkpoint);
-	assert.deepEqual(Object.keys(checkpoint.properties).sort(), ['head_seq', 'id', 'made_at', 'seq']);
-	assert.deepEqual([...checkpoint.required].sort(), ['head_seq', 'id', 'made_at', 'seq']);
+	// Story 5.5: `object_key` names the object that the offline command verifies.
+	assert.deepEqual(Object.keys(checkpoint.properties).sort(), ['head_seq', 'id', 'made_at', 'object_key', 'seq']);
+	assert.deepEqual([...checkpoint.required].sort(), ['head_seq', 'id', 'made_at', 'object_key', 'seq']);
 
 	const health = body(spec.paths['/api/v1/health'].get);
 	assert.deepEqual(health.properties.status.enum, ['ok', 'warning']);

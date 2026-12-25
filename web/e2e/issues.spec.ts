@@ -232,7 +232,7 @@ test('quick J presses each move one row, though the detail and the session answe
 		expect(read.at(-1)).toBe('i13');
 		// The walk adds no step to the history: Back leaves it.
 		await page.goBack();
-		await expect(page).toHaveURL(/\/reports$/);
+		await expect(page).toHaveURL(/\/reports\/audit-trail$/);
 	} finally {
 		page.off('request', count);
 		await page.unroute('**/api/v1/findings/*', late);
@@ -317,7 +317,10 @@ test('changes made while the session answers late all apply, and typing adds no 
 		await route.fallback().catch(() => {});
 	};
 	await open('/reports');
-	await page.getByRole('link', { name: /^Findings/ }).click();
+	await page
+		.getByRole('navigation', { name: 'Main' })
+		.getByRole('link', { name: /^Findings/ })
+		.click();
 	await expect(rows()).toHaveCount(25);
 	await page.route('**/api/v1/me', late);
 	try {
@@ -337,14 +340,17 @@ test('changes made while the session answers late all apply, and typing adds no 
 		await page.unroute('**/api/v1/me', late);
 	}
 	await open('/reports');
-	await page.getByRole('link', { name: /^Findings/ }).click();
+	await page
+		.getByRole('navigation', { name: 'Main' })
+		.getByRole('link', { name: /^Findings/ })
+		.click();
 	await expect(rows()).toHaveCount(25);
 	for (const typed of ['p', 'pk', 'pkg']) {
 		await field().fill(typed);
 		await expect(page).toHaveURL(new RegExp(`q=${typed}$`));
 	}
 	await page.goBack();
-	await expect(page).toHaveURL(/\/reports$/);
+	await expect(page).toHaveURL(/\/reports\/audit-trail$/);
 });
 
 test('a page past the end of a list that shrank gives the first page', async () => {
@@ -405,7 +411,7 @@ test('a Software finding row opens that finding with its pill, KEV tag and techn
 	await rows().first().click();
 	await expect(page).toHaveURL(/\/findings\?review=all&issue=i1$/);
 	const detail = page.locator('[data-issue-overview]');
-	await expect(detail.getByRole('tab')).toHaveText(['Review']);
+	await expect(detail.getByRole('tab')).toHaveText(['Review', 'History']);
 	await expect(detail.getByText('Actively exploited')).toBeVisible();
 	await expect(detail.locator('[data-kev-tag]')).toHaveText('KEV');
 	await expect(detail.locator('[data-technical-details]')).toContainText('CVE-2026-1000');

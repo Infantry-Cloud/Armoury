@@ -31,7 +31,7 @@
 		/** Below 1024px with nothing open, the detail shows under the list instead of hiding (DW-110). */
 		stacked?: boolean;
 		/** The width class of the list column (DESIGN.md list-width). */
-		width?: 'w-list-width' | 'w-list-width-issues';
+		width?: 'w-list-width' | 'w-list-width-issues' | 'w-list-width-reports';
 		list?: Snippet;
 		children?: Snippet;
 	} = $props();

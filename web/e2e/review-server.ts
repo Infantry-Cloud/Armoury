@@ -1,5 +1,6 @@
-// The stubbed server of the review spec (Story 5.4): 27 issues, their decisions with the 409 of `supersedes`, and each POST that was sent.
+// The stubbed server of the review, focus and audit trail specs (Stories 5.4, 5.10 and 5.5): 27 issues, their decisions with the 409 of `supersedes`, and each POST that was sent.
 import type { Page, Route } from '@playwright/test';
+import type { AuditEntry, Verification } from '../src/lib/trail/trail';
 
 const DETAIL = /\/api\/v1\/findings\/i\d+$/;
 const DECISIONS = /\/api\/v1\/findings\/i\d+\/decisions$/;
@@ -151,4 +152,58 @@ export async function serve(page: Page, username: string) {
 		const stored = decide(idOf(route), { status, justification: reason, author: username });
 		await route.fulfill({ status: 201, json: stored });
 	});
+}
+
+const entry = (seq: number, more: Partial<AuditEntry>): AuditEntry => ({
+	id: `019b4f3a-0000-7000-8000-${String(seq).padStart(12, '0')}`,
+	seq,
+	recorded_at: new Date(Date.now() - (50 - seq) * 60_000).toISOString(),
+	entry_type: 'scan.completed',
+	subject: 'artifact:01930000-0000-7000-8000-000000000001',
+	subject_kind: 'software',
+	subject_name: 'payments-api 3.4.1',
+	actor: 'armoury',
+	tool_versions: { grype: '0.122.1' },
+	superseded_by: [],
+	...more
+});
+const decision: Partial<AuditEntry> = {
+	entry_type: 'triage.decision_recorded',
+	subject: 'finding:i1',
+	subject_kind: 'finding',
+	subject_name: 'pkg-1 1.0.0 · CVE-2026-i1',
+	actor: 'Priya',
+	tool_versions: {}
+};
+/** Three ledger entries: a decision, the one it replaces and a scan. */
+export const ENTRIES = [
+	entry(42, {
+		...decision,
+		decision: { status: 'mitigated', reason: 'Firewall rule 12.' },
+		supersedes: entry(41, {}).id
+	}),
+	entry(41, {
+		...decision,
+		decision: { status: 'fix_planned' },
+		superseded_by: [entry(42, {}).id]
+	}),
+	entry(40, {})
+];
+
+/** Answers the audit trail reads with `ENTRIES`, and the verification with `report`. */
+export async function auditTrail(page: Page, report: Partial<Verification> = {}) {
+	await page.route('**/api/v1/evidence/entries?*', (route) => {
+		const subject = new URL(route.request().url()).searchParams.get('subject');
+		const items = ENTRIES.filter((item) => subject === null || item.subject === subject);
+		return route.fulfill({ json: { items, page: { total: items.length } } });
+	});
+	await page.route('**/api/v1/evidence/entries/*', (route) => {
+		const found = ENTRIES.find((item) => route.request().url().endsWith(item.id));
+		return found
+			? route.fulfill({ json: { entry: found, content: '{\n    "status": "recorded"\n}' } })
+			: fail(404, 'not_found')(route).then(() => undefined);
+	});
+	await page.route('**/api/v1/evidence/verification', (route) =>
+		route.fulfill({ json: { status: 'intact', entries: 42, uncovered_entries: 2, ...report } })
+	);
 }
