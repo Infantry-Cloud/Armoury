@@ -1,4 +1,4 @@
-// AC-11/AC-14: `ci:publish` waits for green ci-gate and codeql check runs, then copies both images to GHCR and checks their digests.
+// AC-11/AC-14: `ci:publish` waits for green ci-gate, codeql, cluster and e2e check runs, then copies both images to GHCR and checks their digests.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -50,9 +50,9 @@ async function fakeApi(checks, queries) {
 	return server;
 }
 
-async function publish(dir, gate, digest, codeql = GREEN) {
+async function publish(dir, gate, digest, codeql = GREEN, e2e = GREEN) {
 	const queries = [];
-	const server = await fakeApi({ 'ci-gate': [...gate], codeql: [...codeql] }, queries);
+	const server = await fakeApi({ 'ci-gate': [...gate], codeql: [...codeql], cluster: GREEN, e2e: [...e2e] }, queries);
 	const calls = join(mkdtempSync(join(dir, 'case-')), 'calls.log');
 	const env = {
 		...process.env,
@@ -88,7 +88,7 @@ async function publish(dir, gate, digest, codeql = GREEN) {
 	};
 }
 
-test('AC-11 ci:publish copies to GHCR only after green ci-gate and codeql check runs and checks each digest', async (t) => {
+test('AC-11 ci:publish copies to GHCR only after green check runs of each required job and checks each digest', async (t) => {
 	const dir = mkdtempSync(join(tmpdir(), 'ci-publish-'));
 	t.after(() => rmSync(dir, { recursive: true, force: true }));
 	shimBin(dir);
@@ -103,13 +103,15 @@ test('AC-11 ci:publish copies to GHCR only after green ci-gate and codeql check 
 	assert.ok(green.queries.length >= 2, 'it waits while ci-gate is in progress');
 	assert.match(green.queries[0].url, new RegExp(`/repos/Infantry-Cloud/Armoury/commits/${SHA}/check-runs\\?check_name=ci-gate&app_id=15368`));
 	assert.equal(green.queries[0].auth, 'Bearer token-probe');
-	assert.match(green.queries.at(-1).url, /check-runs\?check_name=codeql&app_id=15368/);
+	const names = new Set(green.queries.map(({ url }) => new URL(url, 'http://x').searchParams.get('check_name')));
+	assert.deepEqual([...names], ['ci-gate', 'codeql', 'cluster', 'e2e']);
 
 	const observed = {
 		redCi: await publish(dir, [CHECK('completed', 'failure')], BUILT),
 		noCiRun: await publish(dir, [], BUILT),
 		redCodeql: await publish(dir, GREEN, BUILT, [CHECK('completed', 'failure')]),
 		noCodeqlRun: await publish(dir, GREEN, BUILT, []),
+		skippedE2e: await publish(dir, GREEN, BUILT, GREEN, [CHECK('completed', 'skipped')]),
 		digestMismatch: await publish(dir, GREEN, OTHER),
 	};
 	assert.deepEqual(
@@ -119,6 +121,7 @@ test('AC-11 ci:publish copies to GHCR only after green ci-gate and codeql check 
 			noCiRun: { failed: true, copies: 0 },
 			redCodeql: { failed: true, copies: 0 },
 			noCodeqlRun: { failed: true, copies: 0 },
+			skippedE2e: { failed: true, copies: 0 },
 			digestMismatch: { failed: true, copies: 1 },
 		},
 	);

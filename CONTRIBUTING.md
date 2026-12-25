@@ -13,11 +13,11 @@ coding agents alike.
 5. Push with `jj push --bookmark <name>` (alias in README.md "Init"). jj runs no Git hooks, so the
    alias runs the fast checks first and pushes nothing when one fails.
 
-## Fork pull requests
+## CI of a pull request
 
-A pull request from a fork runs only the hosted `fast` job. The cluster jobs need the project's
-self-hosted runners, so `ci-gate` stays red for a fork. When the change looks good, a maintainer
-pushes it to a branch of this repository, where the full CI runs. `main` requires `ci-gate`.
+A pull request runs the hosted jobs `fast` and `codeql`. The jobs `cluster` and `e2e` need the project's
+self-hosted runners, which accept only `develop`, so they run after the merge. A maintainer fixes or
+reverts a change that breaks them. `main` requires a green `ci-gate`.
 
 ## Stories
 

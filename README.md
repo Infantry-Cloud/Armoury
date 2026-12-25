@@ -68,30 +68,27 @@ your current Okteto or kube context.
 
 GitHub Actions only installs mise and runs one task per job (`.github/workflows/`):
 
-- `ci.yml`: `fast` (`ci:fast`, hosted, every event); `cluster` (`ci:cluster`) and `e2e`
-  (`ci:e2e`; for a pull request, the Okteto preview `pr-<n>`) on ARC runners for pushes and
-  same-repository pull requests only. Pushes run `ci.yml` only on `develop`; other
+- `ci.yml`: `fast` (`ci:fast`, hosted, every event); `codeql` (`ci:codeql`, hosted, every
+  event); `cluster` (`ci:cluster`) and `e2e` (`ci:e2e`) on ARC runners, only for a push to `develop`
+  (SD-23). Pushes run `ci.yml` only on `develop`; other
   branches get CI through their pull request. Move `main` only to a `develop` commit whose `ci-gate`
   has passed: the `main` ruleset needs that result, and a push to `main` runs no `ci.yml`.
-  `ci-gate` always runs and fails unless every job succeeded. `.github/rulesets/main.json` is a copy of the GitHub
+  `ci-gate` always runs and fails unless every job succeeded; outside `develop` it accepts that
+  `cluster` and `e2e` are skipped. `.github/rulesets/main.json` is a copy of the GitHub
   `main` ruleset; no job compares them.
-  A fork pull request therefore never passes `ci-gate`: a maintainer pushes its commits to a
-  branch of this repository to run the cluster tiers.
-- `ci.yml` also runs `codeql` (`ci:codeql`, ARC) in parallel with `cluster` and `e2e`, and
-  `ci-gate` needs it (SD-21): no story is done on a red CodeQL result.
-- `build.yml`: `ci:build` on every push (images with `okteto build`, chart with `helm package`);
-  `ci:publish` on `main` waits until `ci.yml` passed for the same commit, then copies both images
+  A green pull request therefore does not prove the cluster tiers: they run after the merge to
+  `develop`. To know before, run `mise run ci:cluster` and `mise run ci:e2e` on the workstation.
+- `build.yml`: `ci:build` on a push to `develop` or `main` (images with `okteto build`, chart with `helm package`);
+  `ci:publish` on `main` waits until every `ci.yml` job passed for the same commit, then copies both images
   by digest to `ghcr.io/<owner>/armoury-control-plane` and `ghcr.io/<owner>/armoury-agent`.
-- `preview-cleanup.yml`: destroys the preview of a closed same-repository pull request.
 
 Dependency updates come from the Mend Renovate GitHub App, not from a workflow. It reads
 `renovate.json` and opens pull requests that keep every pin exact; they run CI like any
-same-repository pull request. `mise run renovate` previews it locally as a dry run.
+pull request. `mise run renovate` previews it locally as a dry run.
 
 Repository setup (outside this repository): an ARC scale set named `armoury-arc` for the
 Infantry-Cloud organisation (GitOps `devops/arc`) whose runners provide `ARMOURY_OKTETO_CONTEXT`,
-`ARMOURY_KUBE_CONTEXT`, `ARMOURY_NAMESPACE` and an Okteto identity; Okteto access to the repository
-for previews; the Mend Renovate app (Renovate Only, Interactive mode); workflow approval required for all external
+`ARMOURY_KUBE_CONTEXT`, `ARMOURY_NAMESPACE` and an Okteto identity; the Mend Renovate app (Renovate Only, Interactive mode); workflow approval required for all external
 contributors on every public Infantry-Cloud repository, because any of them can use these runners.
 
 ## Licence

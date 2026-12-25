@@ -1,6 +1,9 @@
 #!/usr/bin/env node
-//MISE description="CI gate (ci.yml ci-gate job): fail unless every needed job succeeded; skipped or cancelled counts as failure"
-// Reads ARMOURY_CI_NEEDS, the `needs` context of the ci-gate job as JSON.
+//MISE description="CI gate (ci.yml ci-gate job): fail unless every needed job succeeded; only an ARC job may be skipped, and only outside develop"
+// Reads ARMOURY_CI_NEEDS, the `needs` context of the ci-gate job as JSON, and ARMOURY_CI_ON_DEVELOP.
+// The ARC jobs run only on develop (SD-23). Any value but `false` counts as develop, the strict side.
+const ARC_JOBS = ['cluster', 'e2e'];
+const onDevelop = process.env.ARMOURY_CI_ON_DEVELOP !== 'false';
 const raw = process.env.ARMOURY_CI_NEEDS;
 if (!raw) {
 	console.error('ci:gate: ARMOURY_CI_NEEDS is not set (pass ${{ toJSON(needs) }})');
@@ -12,9 +15,10 @@ if (needs.length === 0) {
 	process.exit(1);
 }
 for (const [job, { result }] of needs) console.log(`ci:gate: ${job} ${result}`);
-const failed = needs.filter(([, { result }]) => result !== 'success').map(([job]) => job);
+const maySkip = (job, result) => !onDevelop && ARC_JOBS.includes(job) && result === 'skipped';
+const failed = needs.filter(([job, { result }]) => result !== 'success' && !maySkip(job, result)).map(([job]) => job);
 if (failed.length > 0) {
 	console.error(`ci:gate: FAILED, not successful: ${failed.join(', ')}`);
 	process.exit(1);
 }
-console.log('ci:gate: every job succeeded');
+console.log(`ci:gate: every job succeeded${onDevelop ? '' : '; the ARC jobs run after the merge to develop'}`);

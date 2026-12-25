@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="CI publish (build.yml, main only): after ci-gate and codeql passed for the commit, copy both built images by digest from the Okteto Registry to GHCR with crane"
+#MISE description="CI publish (build.yml, main only): after ci-gate, codeql, cluster and e2e passed for the commit, copy both built images by digest from the Okteto Registry to GHCR with crane"
 set -euo pipefail
 : "${ARMOURY_OKTETO_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
 if [ "${GITHUB_REF:-}" != refs/heads/main ]; then
@@ -28,7 +28,7 @@ printf '%s' "$credentials" | json_field Secret |
 : "${GITHUB_TOKEN:?is not set; build.yml passes the job token (packages: write)}"
 printf '%s' "$GITHUB_TOKEN" | crane auth login ghcr.io --username "${GITHUB_ACTOR:-$GITHUB_REPOSITORY_OWNER}" --password-stdin
 
-# Publish only a commit with green ci-gate and codeql check runs from GitHub Actions (app 15368).
+# Publish only a commit with green check runs of these jobs from GitHub Actions (app 15368).
 # NOTE: not the ci.yml runs list: its head_sha filter missed run 46930851087 for over an hour (2026-12-02).
 : "${GITHUB_REPOSITORY:?is not set}"
 : "${GITHUB_SHA:?is not set}"
@@ -38,8 +38,8 @@ const api = process.env.GITHUB_API_URL ?? 'https://api.github.com';
 const pollMs = Number(process.env.ARMOURY_CI_POLL_SECONDS ?? 30) * 1000;
 const deadline = Date.now() + Number(process.env.ARMOURY_CI_WAIT_MINUTES ?? 60) * 60_000;
 const headers = { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json' };
-// ci-gate is what the main ruleset requires and includes codeql (SD-21); the codeql check is kept as a second guard.
-for (const name of ['ci-gate', 'codeql']) {
+// NOTE: a pull request can give this commit a green ci-gate without cluster and e2e (SD-23), so each one counts.
+for (const name of ['ci-gate', 'codeql', 'cluster', 'e2e']) {
 	const url = `${api}/repos/${repo}/commits/${sha}/check-runs?check_name=${name}&app_id=15368&filter=all&per_page=100`;
 	for (;;) {
 		const response = await fetch(url, { headers });

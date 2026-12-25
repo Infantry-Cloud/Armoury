@@ -30,15 +30,14 @@
 //   call passes `-n`/`--namespace` with a non-empty value. `okteto namespace create` passes
 //   `--use=false`.
 // - `gen/api` and `check/api` take ROOT as their first argument (see VAL-7).
-// - CI values come from the standard GitHub Actions variables: GITHUB_EVENT_NAME, GITHUB_EVENT_PATH
-//   (the event payload with the pull request number), GITHUB_REF, GITHUB_REPOSITORY and
+// - CI values come from the standard GitHub Actions variables: GITHUB_EVENT_NAME, GITHUB_REF, GITHUB_REPOSITORY and
 //   GITHUB_REPOSITORY_OWNER. `ci/publish` reads the built images as `repository@sha256:digest`
 //   from ARMOURY_CONTROL_PLANE_IMAGE and ARMOURY_AGENT_IMAGE, which `build.yml` passes from the
 //   outputs of its `build` job, and exits non-zero before any `crane` call unless GITHUB_REF is
 //   `refs/heads/main`.
 // - Each task bounds its own waits: a run that takes more than 60 seconds against the shims fails.
 // - Data-loss guard (AC-14): namespaces are deleted or destroyed only when they are the run's
-//   `armoury-ci-*` or `armoury-perf-*` namespace or the preview `pr-<n>`. The only delete in ARMOURY_NAMESPACE is
+//   `armoury-ci-*` or `armoury-perf-*` namespace. The only delete in ARMOURY_NAMESPACE is
 //   `kubectl delete pod <name>` (or `pod/<name>`) of the run-unique AGE Pod: no `--all`, label
 //   selector or `-f`, no `okteto down --volumes` or `okteto destroy` there.
 // - `check/test-db` names its Pod in the port-forward and the delete, treats the `Forwarding from`
@@ -59,8 +58,6 @@ import { fileURLToPath } from 'node:url';
 const TASKS_DIR = fileURLToPath(new URL('.', import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DEV_NAMESPACE = 'val-15-dev-namespace';
-const PR_NUMBER = 4242;
-const PREVIEW = `pr-${PR_NUMBER}`;
 const OWNER = 'val-15-owner';
 const DIGEST = `sha256:${'c'.repeat(64)}`;
 
@@ -86,32 +83,12 @@ const PUSH = (branch) => ({
 	GITHUB_REPOSITORY: `${OWNER}/armoury`,
 	GITHUB_REPOSITORY_OWNER: OWNER,
 });
-const PULL_REQUEST = (action) => ({
-	GITHUB_ACTIONS: 'true',
-	GITHUB_EVENT_NAME: 'pull_request',
-	GITHUB_REF: `refs/pull/${PR_NUMBER}/merge`,
-	GITHUB_HEAD_REF: 'val-15-branch',
-	GITHUB_BASE_REF: 'main',
-	GITHUB_REPOSITORY: `${OWNER}/armoury`,
-	GITHUB_REPOSITORY_OWNER: OWNER,
-	event: {
-		action,
-		number: PR_NUMBER,
-		pull_request: {
-			number: PR_NUMBER,
-			head: { ref: 'val-15-branch', repo: { full_name: `${OWNER}/armoury` } },
-			base: { ref: 'main', repo: { full_name: `${OWNER}/armoury` } },
-		},
-		repository: { full_name: `${OWNER}/armoury` },
-	},
-});
 const BUILT_IMAGES = {
 	ARMOURY_CONTROL_PLANE_IMAGE: `registry.invalid/val-15/armoury-control-plane@${DIGEST}`,
 	ARMOURY_AGENT_IMAGE: `registry.invalid/val-15/armoury-agent@${DIGEST}`,
 };
 
-// The AC-14 tasks. `ci/e2e` runs once locally (fresh namespace) and once for a pull request
-// (preview). `gen/api` and `check/api` get a temporary ROOT, so nothing is written to the repo.
+// The AC-14 tasks. `gen/api` and `check/api` get a temporary ROOT, so nothing is written to the repo.
 const CASES = [
 	{ name: 'gen:api', task: 'gen/api', root: true },
 	{ name: 'api', task: 'check/api', root: true },
@@ -120,10 +97,8 @@ const CASES = [
 	{ name: 'dev', task: 'dev/_default' },
 	{ name: 'dev:migrate', task: 'dev/migrate' },
 	{ name: 'ci:e2e (workstation)', task: 'ci/e2e' },
-	{ name: 'ci:e2e (pull request)', task: 'ci/e2e', github: PULL_REQUEST('opened') },
 	{ name: 'ci:build', task: 'ci/build' },
 	{ name: 'ci:publish', task: 'ci/publish', github: PUSH('main'), env: BUILT_IMAGES },
-	{ name: 'ci:preview-destroy', task: 'ci/preview-destroy', github: PULL_REQUEST('closed') },
 	// /dev/null: the run's row must not reach the committed record.
 	{ name: 'perf:minute-29', task: 'perf/minute-29', env: { ARMOURY_MINUTE29_RECORD: '/dev/null' } },
 	{ name: 'perf:scale-anchor', task: 'perf/scale-anchor', env: { ARMOURY_SCALE_RECORD: '/dev/null' } },
@@ -219,7 +194,7 @@ function lacksNamespace({ tool, words }) {
 	return namespaced && !namespaceOf(words);
 }
 
-const ownNamespace = (name) => name?.startsWith('armoury-ci-') || name?.startsWith('armoury-perf-') || name === PREVIEW;
+const ownNamespace = (name) => name?.startsWith('armoury-ci-') || name?.startsWith('armoury-perf-');
 const deletesNamespace = (words) =>
 	(words[0] === 'namespace' && words[1] === 'delete') ||
 	(words.includes('delete') && words.some((word) => ['namespace', 'namespaces', 'ns'].includes(word)));
@@ -229,7 +204,7 @@ const deletesNamespace = (words) =>
 function removesForeign(createdPods, { tool, words }) {
 	if (tool === 'okteto' && words[0] === 'destroy') return !ownNamespace(namespaceOf(words));
 	if (tool === 'okteto' && words[0] === 'down') return hasVolumes(words) && !ownNamespace(namespaceOf(words));
-	if (tool === 'okteto' && words[0] === 'preview' && words[1] === 'destroy') return !words.includes(PREVIEW);
+	if (tool === 'okteto' && words[0] === 'preview' && words[1] === 'destroy') return true;
 	if (deletesNamespace(words)) return words.includes(DEV_NAMESPACE) || !words.some(ownNamespace);
 	if (tool === 'kubectl' && positionals(words).includes('delete')) {
 		const namespace = namespaceOf(words);
@@ -245,7 +220,6 @@ function removesForeign(createdPods, { tool, words }) {
 function runCase(dir, bin, kase, variables, extra = {}) {
 	const workdir = mkdtempSync(join(dir, 'cwd-'));
 	const calls = join(workdir, 'calls.log');
-	const { event, ...github } = kase.github ?? {};
 	const env = {
 		PATH: `${bin}${delimiter}${process.env.PATH}`,
 		HOME: workdir,
@@ -253,15 +227,11 @@ function runCase(dir, bin, kase, variables, extra = {}) {
 		KUBECONFIG: join(dir, 'missing-kubeconfig'),
 		MISE_PROJECT_ROOT: REPO_ROOT,
 		VAL_15_CALLS: calls,
-		...github,
+		...kase.github,
 		...kase.env,
 		...Object.fromEntries(variables.map(({ variable, probe }) => [variable, probe])),
 		...extra,
 	};
-	if (event) {
-		env.GITHUB_EVENT_PATH = join(workdir, 'event.json');
-		writeFileSync(env.GITHUB_EVENT_PATH, JSON.stringify(event));
-	}
 	const args = [];
 	if (kase.root) {
 		const root = join(workdir, 'root');

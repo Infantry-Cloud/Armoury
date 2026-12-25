@@ -12,12 +12,13 @@ const WORKFLOWS = fileURLToPath(new URL('./workflows', import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const SHA = 'a'.repeat(40);
 const STEP = `      - uses: actions/checkout@${SHA} # v7\n      - run: mise run ci:fast\n`;
+const ON_DEVELOP = "github.event_name == 'push' && github.ref == 'refs/heads/develop'";
 const SAME_REPO = "github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository";
 
 const ci = ({
 	on = 'on:\n  push:\n  pull_request:\n',
 	permissions = 'permissions:\n  contents: read\n',
-	arcIf = `    if: ${SAME_REPO}\n`,
+	arcIf = `    if: ${ON_DEVELOP}\n`,
 	runsOn = '    runs-on: armoury-arc\n',
 	jobPermissions = '',
 } = {}) => `name: ci\n${on}${permissions}jobs:\n  fast:\n    runs-on: ubuntu-24.04\n    steps:\n${STEP}  cluster:\n${arcIf}${runsOn}${jobPermissions}    steps:\n${STEP}`;
@@ -26,7 +27,7 @@ const doubleIndent = (text) => text.replace(/^( +)/gm, (spaces) => spaces + spac
 const CLEAN = {
 	'.github/actionlint.yaml': 'self-hosted-runner:\n  labels:\n    - armoury-arc\n',
 	'.github/workflows/ci.yml': ci(),
-	'.github/workflows/build.yml': `name: build\non:\n  push:\npermissions:\n  contents: read\njobs:\n  build:\n    runs-on: armoury-arc\n    steps:\n${STEP}  publish:\n    runs-on: armoury-arc\n    permissions:\n      contents: read\n      packages: write\n    steps:\n${STEP}`,
+	'.github/workflows/build.yml': `name: build\non:\n  push:\n    branches: [develop, main]\npermissions:\n  contents: read\njobs:\n  build:\n    runs-on: armoury-arc\n    steps:\n${STEP}  publish:\n    runs-on: armoury-arc\n    permissions:\n      contents: read\n      packages: write\n    steps:\n${STEP}`,
 };
 
 // [defect, workflow content for ci.yml, text the output must contain]
@@ -35,11 +36,14 @@ const DEFECTS = [
 	['no top-level permissions', ci({ permissions: '' }), 'ci.yml:1: declare top-level'],
 	['write at top level', ci({ permissions: 'permissions:\n  contents: write\n' }), 'top-level permissions must be read-only'],
 	['pull_request_target', ci({ on: 'on:\n  pull_request_target:\n' }), 'pull_request_target'],
-	['ARC job without same-repo condition', ci({ arcIf: '' }), 'job cluster runs on armoury-arc for pull requests'],
+	['ARC job without a condition', ci({ arcIf: '' }), 'job cluster runs on armoury-arc outside develop'],
+	['ARC job for same-repo pull requests', ci({ arcIf: `    if: ${SAME_REPO}\n` }), 'job cluster runs on armoury-arc outside develop'],
+	['ARC job for a push to every branch', ci({ on: 'on:\n  push:\n', arcIf: '' }), 'job cluster runs on armoury-arc outside develop'],
+	['ARC job for a push to another branch', ci({ on: "on:\n  push:\n    branches: [develop, 'ci/**']\n", arcIf: '' }), 'job cluster runs on armoury-arc outside develop'],
 	['unagreed job write scope', ci({ jobPermissions: '    permissions:\n      contents: write\n' }), 'job cluster may not have contents: write'],
-	['ARC label in a runs-on list', ci({ arcIf: '', runsOn: '    runs-on: [self-hosted, armoury-arc]\n' }), 'job cluster runs on armoury-arc for pull requests'],
-	['ARC label in a runs-on group', ci({ arcIf: '', runsOn: '    runs-on:\n      group: arc\n      labels: armoury-arc\n' }), 'job cluster runs on armoury-arc for pull requests'],
-	['4-space indentation', doubleIndent(ci({ arcIf: '' })), 'job cluster runs on armoury-arc for pull requests'],
+	['ARC label in a runs-on list', ci({ arcIf: '', runsOn: '    runs-on: [self-hosted, armoury-arc]\n' }), 'job cluster runs on armoury-arc outside develop'],
+	['ARC label in a runs-on group', ci({ arcIf: '', runsOn: '    runs-on:\n      group: arc\n      labels: armoury-arc\n' }), 'job cluster runs on armoury-arc outside develop'],
+	['4-space indentation', doubleIndent(ci({ arcIf: '' })), 'job cluster runs on armoury-arc outside develop'],
 	['pull_request_target in an on list', ci({ on: 'on: [push, pull_request_target]\n' }), 'pull_request_target'],
 	['ci-gate misses a job', `${ci()}  ci-gate:\n    if: always()\n    needs: [fast]\n    runs-on: ubuntu-24.04\n    steps:\n${STEP}`, 'job ci-gate must need every other job; add cluster'],
 	['ci-gate without always()', `${ci()}  ci-gate:\n    needs: [fast, cluster]\n    runs-on: ubuntu-24.04\n    steps:\n${STEP}`, 'job ci-gate needs `if: always()`'],
@@ -48,10 +52,10 @@ const DEFECTS = [
 
 // Allowed forms that a line-based reader rejected or misread.
 const CLEAN_FORMS = [
-	['multi-line if', ci({ arcIf: `    if: >-\n      github.event_name == 'push' ||\n      github.event.pull_request.head.repo.full_name == github.repository\n` })],
+	['multi-line if', ci({ arcIf: `    if: >-\n      github.event_name == 'push' &&\n      github.ref == 'refs/heads/develop'\n` })],
 	['4-space indentation with the condition', doubleIndent(ci())],
 	['ci-gate needs every job', `${ci()}  ci-gate:\n    if: always()\n    needs: [fast, cluster]\n    runs-on: ubuntu-24.04\n    steps:\n${STEP}`],
-	['push-only workflow on ARC', ci({ on: 'on:\n  push:\n', arcIf: '' })],
+	['push-only workflow on ARC', ci({ on: 'on:\n  push:\n    branches: [develop, main]\n', arcIf: '' })],
 	['concurrency that cancels older pull request runs', ci({ permissions: "permissions:\n  contents: read\nconcurrency:\n  group: ci-${{ github.event.pull_request.number || github.run_id }}\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n" })],
 ];
 

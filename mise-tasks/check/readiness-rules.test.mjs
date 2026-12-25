@@ -42,6 +42,16 @@ test('AR L2 readiness extension refuses forbidden paths for every write tool', (
 	);
 });
 
+test('AR L2 refuses a path whose folders do not exist yet, also behind a symlink', () => {
+	// NOTE: on macOS tmpdir() is a symlink, which made the unresolved path look like one outside the repository.
+	const cwd = mkdtempSync(join(tmpdir(), 'readiness-l2-'));
+	mkdirSync(join(cwd, '.pi'));
+	writeFileSync(join(cwd, '.pi/readiness.rules.json'), JSON.stringify({ rules: [{ id: 'R1', pattern: '(^|/)utils/', reason: 'x' }] }));
+	let onToolCall;
+	extension({ on: (name, fn) => name === 'tool_call' && (onToolCall = fn) });
+	assert.match(onToolCall({ toolName: 'write', input: { path: 'new/deep/utils/a.rs' } }, { cwd }).reason, /^Readiness rule R1/);
+});
+
 test('R7 readiness extension warns after a write leaves a source file above 300 lines', () => {
 	const cwd = mkdtempSync(join(tmpdir(), 'readiness-r7-'));
 	mkdirSync(join(cwd, 'src'));

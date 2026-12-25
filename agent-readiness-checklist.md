@@ -98,7 +98,7 @@ This checklist is meant to live in the repo. Every area and item keeps its guida
     - Do you want coverage as a gate, or as a map of which areas are risky to change?
     - Which untested areas get changed most often?
 - [x] **E2E / integration tests** (L4, `e2e-tests`)
-  - Status: passing — Playwright smoke test `web/e2e/smoke.spec.ts` (VAL-10): `mise run e2e` against `mise run dev`, and `mise run ci:e2e` in a fresh Okteto namespace or the `pr-<n>` preview. Database tests run against an AGE Pod (`check/test-db`).
+  - Status: passing — Playwright smoke test `web/e2e/smoke.spec.ts` (VAL-10): `mise run e2e` against `mise run dev`, and `mise run ci:e2e` in a fresh Okteto namespace. Database tests run against an AGE Pod (`check/test-db`).
   - Why it matters: E2E tests give agents confidence that the whole application works correctly after changes, not just individual units
   - Goal: Add end-to-end or integration tests using Playwright, Cypress, or a similar framework (effort: high, impact: low)
   - Ask yourself:
@@ -218,7 +218,7 @@ This checklist is meant to live in the repo. Every area and item keeps its guida
 - Which checks run locally but not in CI, or the other way round?
 
 - [x] **CI configuration present** (L2, `ci-config`)
-  - Status: passing — `.github/workflows/ci.yml`, `build.yml`, `preview-cleanup.yml`; each job runs one mise task (D14).
+  - Status: passing — `.github/workflows/ci.yml`, `build.yml`; each job runs one mise task (D14).
   - Why it matters: CI pipelines give agents automated feedback on whether their changes pass all quality gates
   - Goal: Set up a CI pipeline configuration (GitHub Actions, GitLab CI, CircleCI, or similar) (effort: medium, impact: high)
   - Ask yourself:
@@ -242,7 +242,7 @@ This checklist is meant to live in the repo. Every area and item keeps its guida
   - Ask yourself:
     - Could a change pass tests but still fail to build or bundle? Where would that show up?
 - [x] **Deploy pipeline** (L4, `deploy-pipeline`)
-  - Status: passing — `ci:publish` copies the `main` images to GHCR by digest after `ci.yml` passed; every same-repository pull request gets an Okteto preview `pr-<n>`, destroyed on close. Releases (signing, chart publication) are Epic 10.
+  - Status: passing — `ci:publish` copies the `main` images to GHCR by digest after `ci.yml` passed. Pull requests have no preview (SD-23). Releases (signing, chart publication) are Epic 10.
   - Why it matters: Automated deployments let agents' changes reach production safely through a controlled pipeline
   - Goal: Configure a deploy pipeline or stage in your CI/CD system for automated deployments (effort: high, impact: low)
   - Ask yourself:
@@ -313,7 +313,7 @@ This checklist is meant to live in the repo. Every area and item keeps its guida
   - Ask yourself:
     - How are dependency updates handled today, and who notices when one is overdue?
 - [x] **Security scanning in CI** (L4, `security-scanning`)
-  - Status: passing — CodeQL for Rust, JS/TS and Actions (`check/codeql`, cluster tier, in `ci.yml` `cluster`); `cargo deny` and `npm audit signatures` in the fast tier.
+  - Status: passing — CodeQL for Rust, JS/TS and Actions (`check/codeql`, the hosted `ci.yml` job `codeql`); `cargo deny` and `npm audit signatures` in the fast tier.
   - Why it matters: Security scanning catches vulnerabilities agents might introduce before they reach production
   - Goal: Configure security scanning with CodeQL, Snyk, Trivy, or Semgrep in your CI pipeline (effort: high, impact: low)
   - Ask yourself:

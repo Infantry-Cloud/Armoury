@@ -9,7 +9,7 @@
  */
 import { readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 type Rule = { id: string; pattern: RegExp; reason: string };
 
@@ -22,15 +22,13 @@ const SOURCE = /\.(rs|ts|js|mjs|cjs|svelte|sh|py|css|proto|tpl)$/;
 const toolOf = (e: any): string => String(e?.toolName ?? e?.tool ?? "").toLowerCase();
 const inputOf = (e: any): any => e?.input ?? e?.args ?? {};
 
+/** The real path, also when the last folders do not exist yet. */
 function canonical(path: string): string {
   try {
     return realpathSync(path);
   } catch {
-    try {
-      return join(realpathSync(dirname(path)), path.slice(dirname(path).length + 1));
-    } catch {
-      return path;
-    }
+    const parent = dirname(path);
+    return parent === path ? path : join(canonical(parent), basename(path));
   }
 }
 

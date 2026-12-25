@@ -1,5 +1,6 @@
 # Each job installs mise and runs one `mise run ci:<tier>` task (D14); the logic lives in mise-tasks/.
-# Fork pull requests get only the hosted `fast` tier; ARC jobs run for pushes and same-repo PRs (D13).
+# ARC jobs run only for a push to develop (SD-23): the runner group on GitHub accepts only ci.yml and
+# build.yml on develop and main, so a pull request can never use them. It gets the hosted jobs.
 # Pushes run only for develop: a pull request already runs CI for its branch, and main moves only to
 # a commit whose ci-gate already passed (main ruleset), so a main run would repeat it (SD-17).
 # CodeQL is a job here again and ci-gate needs it (SD-21, which reverses SD-19).
@@ -31,7 +32,7 @@ jobs:
       - run: mise run ci:fast
 
   cluster:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     # Infantry-Cloud ARC scale set; the runner provides the ARMOURY_* site values (README).
     runs-on: armoury-arc
     steps:
@@ -47,7 +48,7 @@ jobs:
       - run: mise run ci:cluster
 
   e2e:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
     runs-on: armoury-arc
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,23 +62,23 @@ jobs:
           MISE_GITHUB_TOKEN: ${{ github.token }}
       - run: mise run ci:e2e
 
-  # The slowest job (about 15 min), on its own ARC runner so it overlaps cluster and e2e.
+  # Hosted, so a pull request gets it too, and our own runners stay free for cluster and e2e.
   codeql:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: armoury-arc
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Not mise-action: its one shared binary on the cache volume breaks parallel jobs (ci:mise-binary).
-      - run: mise-tasks/ci/mise-binary
-      # ARC runners keep tools in MISE_DATA_DIR on the shared cache volume (GitOps devops/arc).
-      - run: mise install --locked
-        env:
-          MISE_GITHUB_TOKEN: ${{ github.token }}
+      - uses: jdx/mise-action@90f833d396d0cc3674b631d2d225e306476c303a # v5.2.10
+        with:
+          version: 2026.11.8
       - run: mise run ci:codeql
+        env:
+          ARMOURY_CODEQL_RAM_MB: "6144"
 
-  # Always runs (never skipped), so a ruleset can require it; fails unless every job succeeded.
+  # Always runs, so a ruleset can require it; fails unless every job succeeded. Only cluster and e2e
+  # may be skipped, and only outside develop.
   ci-gate:
     if: always()
     needs: [fast, cluster, codeql, e2e]
@@ -93,3 +94,4 @@ jobs:
       - run: mise run ci:gate
         env:
           ARMOURY_CI_NEEDS: ${{ toJSON(needs) }}
+          ARMOURY_CI_ON_DEVELOP: ${{ github.event_name == 'push' && github.ref == 'refs/heads/develop' }}

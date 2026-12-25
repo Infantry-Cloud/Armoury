@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-//MISE description="Gate step workflows: actionlint plus R13 on the parsed YAML (read-only top-level permissions, no pull_request_target or workflow_run, fork code never on ARC)"
+//MISE description="Gate step workflows: actionlint plus R13 on the parsed YAML (read-only top-level permissions, no pull_request_target or workflow_run, ARC only for pushes to develop and main)"
 // Usage: check/workflows [root]  (default: this repository). Exit 1 names each file, line and rule.
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -8,7 +8,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = process.argv[2] ?? fileURLToPath(new URL('../..', import.meta.url));
 const ARC_LABEL = 'armoury-arc';
-const SAME_REPO = 'github.event.pull_request.head.repo.full_name == github.repository';
+// SD-23: the runner group on GitHub accepts only these branches, so any other ARC job would wait for ever.
+const ON_DEVELOP = "github.event_name == 'push' && github.ref == 'refs/heads/develop'";
+const ARC_BRANCHES = ['develop', 'main'];
 // The only agreed write scopes: build.yml publish copies images to GHCR (D5, AC-11).
 const WRITE_ALLOWED = { 'build.yml': { publish: ['packages'] } };
 
@@ -72,13 +74,14 @@ function checkWorkflow(file) {
 		if (!normalise(gate.if).includes('always()')) fail(file, line, 'job ci-gate needs `if: always()`, so a failed job cannot skip it');
 	}
 
-	const pullRequests = events.includes('pull_request');
+	const branches = asList(on?.push?.branches);
+	const onlyArcBranches = events.every((event) => event === 'push') && branches.length > 0 && branches.every((branch) => ARC_BRANCHES.includes(branch));
 	const jobsLine = lineOf(lines, 'jobs');
 	for (const [name, job] of Object.entries(workflow.jobs ?? {})) {
 		const line = lineOf(lines, name, jobsLine);
 		const onArc = runnerLabels(job?.['runs-on']).some((label) => normalise(label) === ARC_LABEL);
-		if (pullRequests && onArc && !normalise(job.if).includes(SAME_REPO)) {
-			fail(file, line, `job ${name} runs on ${ARC_LABEL} for pull requests; add \`if:\` with ${SAME_REPO}`);
+		if (onArc && !onlyArcBranches && normalise(job.if) !== ON_DEVELOP) {
+			fail(file, line, `job ${name} runs on ${ARC_LABEL} outside develop; add \`if: ${ON_DEVELOP}\``);
 		}
 		const allowed = WRITE_ALLOWED[file]?.[name] ?? [];
 		for (const scope of writeScopes(job?.permissions)) {

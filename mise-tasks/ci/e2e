@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="CI tier e2e: deploy to a fresh armoury-ci-* namespace (or the pr-<n> preview for a pull request), run the e2e specs with okteto test, redeploy air-gapped and run the air-gap spec, clean up"
+#MISE description="CI tier e2e: deploy to a fresh armoury-ci-* namespace, run the e2e specs with okteto test, redeploy air-gapped and run the air-gap spec, clean up"
 set -euo pipefail
 : "${ARMOURY_OKTETO_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
 : "${ARMOURY_KUBE_CONTEXT:?is not set; copy mise.local.toml.example to mise.local.toml}"
@@ -45,22 +45,12 @@ trap 'exit 143' TERM
 cd "$root"
 # Remove only this task's stale reports, before a deploy can fail: the rest of web/test-results is local Playwright output.
 rm -f web/test-results/e2e.xml web/test-results/e2e-durability.xml web/test-results/e2e-airgap.xml "$reports/e2e.xml"
-if [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then
-  : "${GITHUB_EVENT_PATH:?is not set for a pull_request event}"
-  number="$(node -e 'const e = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); const n = e.pull_request?.number ?? e.number; if (!Number.isInteger(n)) process.exit(1); console.log(n)' "$GITHUB_EVENT_PATH")"
-  namespace="pr-$number"
-  echo "ci:e2e: deploying preview $namespace from branch ${GITHUB_HEAD_REF:?}"
-  okteto preview deploy "$namespace" "${okteto_flags[@]}" --scope global \
-    --repository "https://github.com/${GITHUB_REPOSITORY:?}" --branch "$GITHUB_HEAD_REF" \
-    --sourceUrl "https://github.com/$GITHUB_REPOSITORY/pull/$number" --wait --timeout 20m
-else
-  namespace="armoury-ci-$(date +%Y%m%d%H%M%S)-$$-$RANDOM"
-  echo "ci:e2e: creating namespace $namespace"
-  # Set first: an interrupt during the create must still delete the namespace.
-  created=1
-  OKTETO_CONTEXT="$ARMOURY_OKTETO_CONTEXT" okteto namespace create "$namespace" --use=false
-  okteto deploy "${okteto_flags[@]}" --namespace "$namespace" --wait --timeout 20m
-fi
+namespace="armoury-ci-$(date +%Y%m%d%H%M%S)-$$-$RANDOM"
+echo "ci:e2e: creating namespace $namespace"
+# Set first: an interrupt during the create must still delete the namespace.
+created=1
+OKTETO_CONTEXT="$ARMOURY_OKTETO_CONTEXT" okteto namespace create "$namespace" --use=false
+okteto deploy "${okteto_flags[@]}" --namespace "$namespace" --wait --timeout 20m
 
 echo "ci:e2e: namespace $namespace"
 echo "ci:e2e: base URL http://armoury-control-plane.$namespace.svc.cluster.local:8080"

@@ -101,12 +101,12 @@ Conflicts and stale planning text, resolved with Daniel:
 | D5 | Superseded 2026-11-12: dev images go to the Okteto Registry (external). Official images still go to GHCR (`mise run ci:publish`). | 2026-11-06 |
 | D6 | The AGE test database is a digest-pinned Pod in the developer's (or the CI run's) Okteto namespace. `mise run check` reaches it by port-forward from the workstation; `ci:cluster` on ARC reaches it by Pod IP (`ARMOURY_TEST_DB_ACCESS=pod-ip`), so no tunnel is in its timings (Daniel, 2026-12-22, DW-129). No local database. Amended 2026-11-12. | 2026-11-06 |
 | D7 | `openapi-generator` runs from its digest-pinned image as an `okteto test` container whose `artifacts` return the generated files. No local Java, no local container. Amended 2026-11-12. | 2026-11-06 |
-| D8 | CI runs `ci:fast` on GitHub-hosted runners, and `ci:cluster`, `ci:e2e` and `ci:build` on ARC self-hosted runners in a separate runner cluster that reaches the dev cluster through Okteto (external identity). kind and Podman leave the project. Amended 2026-11-12. | 2026-11-06 |
+| D8 | CI runs `ci:fast` on GitHub-hosted runners, and `ci:cluster`, `ci:e2e` and `ci:build` on ARC self-hosted runners in a separate runner cluster that reaches the dev cluster through Okteto (external identity). kind and Podman leave the project. Amended 2026-11-12. ARC jobs run only for `develop` and `main`, and CodeQL is hosted (SD-23). | 2026-11-06 |
 | D9 | `mise run check` is the handoff gate and `mise run ci` runs the whole CI pipeline locally. Dagger and `act` are not used. Amended 2026-11-12. | 2026-11-06 |
 | D10 | Edit-time feedback: pi-lens plus the project readiness extension. | 2026-11-06 |
 | D11 | Security set: CodeQL (CI), gitleaks, cargo-deny, `npm audit signatures`, Renovate. | 2026-11-06 |
 | D12 | CI feedback for the agent: official GitHub MCP server, `actions` toolset, read-only. | 2026-11-06 |
-| D13 | Fork PRs: split CI tiers plus "require approval for all outside collaborators". `pull_request_target` is banned. | 2026-11-06 |
+| D13 | Fork PRs: split CI tiers plus "require approval for all outside collaborators". `pull_request_target` is banned. Since SD-23 no pull request can use ARC. | 2026-11-06 |
 | D14 | Every CI step (checks, CodeQL, gitleaks, image builds, publish, Renovate) is a mise task. Workflows only install mise and call `mise run ci:<tier>`. Okteto is installed and operated outside this repository; the repository assumes a working Okteto context. Amended 2026-11-13 (SD-6): a job may also upload or download JUnit reports with SHA-pinned `actions/upload-artifact`/`actions/download-artifact` steps; they move files and hold no logic. | 2026-11-12 |
 
 ## Environment threat model
@@ -124,9 +124,9 @@ of that user's permissions. Nothing here is sandboxed. A devcontainer was offere
 | Production credentials | None on this host | Must stay absent from dev sessions (project-context.md). |
 
 - Network egress: unrestricted host network. No proxy is claimed.
-- CI boundary: hosted runners for untrusted code (fork PRs); ARC runners only for `push` and
-  same-repo PRs, ephemeral, in the Infantry-Cloud organisation scale set `armoury-arc` (Free plan:
-  one `Default` runner group, so any Infantry-Cloud repository can request it), in a separate
+- CI boundary: hosted runners for untrusted code (fork PRs); ARC runners only for
+  `ci.yml` on `develop` and `build.yml` on `develop` and `main` (SD-23), ephemeral, in the
+  Infantry-Cloud organisation scale set `armoury-arc` (one `Default` runner group), in a separate
   runner cluster that reaches the dev cluster through an Okteto identity (external). Fork-PR
   approval for all external contributors is set on every public Infantry-Cloud repository.
 - Merge protection: ruleset 28435512 "main: require ci-gate" (active since 2026-11-30, no bypass):
@@ -170,9 +170,8 @@ fork-PR CI tier. `mise run e2e` runs Playwright against an Okteto deployment.
 Renovate GitHub App, installed outside this repository, opens the update pull requests (r3).
 
 `mise run ci` runs the CI tiers in CI order on the workstation: `ci:fast`, `ci:cluster`, `ci:e2e`.
-`ci:e2e` deploys an Okteto preview (`okteto preview deploy pr-<n>`) for a pull request in CI, or
-runs `okteto deploy` from the working tree into a fresh namespace locally, then runs the same
-`okteto test`. A closed pull request destroys its preview.
+`ci:e2e` runs `okteto deploy` from the working tree into a fresh namespace, then `okteto test`, in CI
+and on the workstation. A pull request has no preview (SD-23).
 
 ## Feedback Loop Register
 
@@ -223,7 +222,7 @@ Enforcement levels: hard, warning, context, manual. "Trigger" lists the agent-fa
 | R10 | P2 | No secrets in repo or history | hard | `check/secrets` (gitleaks dir, `.gitleaks.toml`); GitHub secret scanning and push protection; one-off full-history scan (OI-6) instead of a per-run history scan (SD-9) | gate; CI | H | active |
 | R11 | P2 | No known-vulnerable or disallowed dependency | hard | `cargo deny check` (`deny.toml`); `npm audit signatures`; Renovate; Dependabot alerts once public | gate; weekly | H | active: `cargo deny`, `npm audit signatures`, Renovate app |
 | R12 | P2 | SAST clean or reasoned dismissal | hard | `check/codeql` (Rust, JS/TS, Actions) in `ci.yml`, required by `ci-gate` (SD-21) | CI | A | active |
-| R13 | P2 | Workflows least privilege; no `pull_request_target` or `workflow_run`; fork code never on ARC | hard | `check/workflows` on the parsed YAML (SD-14); job `if:` conditions; `ci-gate` needs every job and fails when the ARC tier was skipped | gate; CI | H | active: `check/workflows` |
+| R13 | P2 | Workflows least privilege; no `pull_request_target` or `workflow_run`; no pull request on ARC | hard | `check/workflows` on the parsed YAML (SD-14); job `if:` conditions; `ci-gate` needs every job and fails when the ARC tier was skipped | gate; CI | H | active: `check/workflows` |
 | R14 | P2 | Agent image has no scanners (NFR12) | manual now | VAL-8 (STORY-1.1); mechanical in Story 10.1 (release SBOM) | review | - | active 1.1 |
 | R15 | P2 | Outbound only from owning modules; off in air-gap (NFR4) | hard later | Story 10.3 check | gate | H | deferred: Story 10.3 |
 | R16 | P2 | Evidence append-only (NFR11) | hard later | DB grant test (no UPDATE/DELETE for `armoury_app`) | gate | A | deferred: Story 1.2 / 2.1 |
@@ -300,13 +299,12 @@ overwrites another. Every mechanical VAL must appear in a report that reaches `c
 | Workflow | Job | Runner | Events | Runs |
 | --- | --- | --- | --- | --- |
 | `ci.yml` | `fast` | `ubuntu-24.04` (hosted) | push to `develop`, all PRs | `mise run ci:fast` (`check:fast`) |
-| `ci.yml` | `cluster` | ARC scale set | push; same-repo PRs | `mise run ci:cluster` (`api`, `test-db`, `test-tasks-cluster`) |
-| `ci.yml` | `codeql` | ARC scale set | push; same-repo PRs | `mise run ci:codeql`, in parallel with `cluster` and `e2e`; `ci-gate` needs it (SD-21) |
-| `ci.yml` | `e2e` | ARC scale set | push; same-repo PRs | `mise run ci:e2e` (Okteto preview `pr-<n>` or a fresh `armoury-ci-*` namespace, `okteto test`) |
-| `ci.yml` | `ci-gate` | hosted | always (`if: always()`) | Fails unless `fast`, `cluster`, `codeql` and `e2e` all succeeded (skipped or cancelled counts as failure) |
-| `build.yml` | `build` | ARC | push | `mise run ci:build` (`okteto build`, chart package); image digests as job outputs |
-| `build.yml` | `publish` | ARC | push to `main`; needs `build` | `mise run ci:publish`: waits for green `ci-gate` and `codeql` check runs (GitHub Actions) on the same commit, then `crane` copy to GHCR by digest; only job with `packages: write` (and `checks: read`) |
-| `preview-cleanup.yml` | `preview-destroy` | ARC | same-repo PR closed | `mise run ci:preview-destroy` |
+| `ci.yml` | `cluster` | ARC scale set | push to `develop` | `mise run ci:cluster` (`api`, `test-db`, `test-tasks-cluster`) |
+| `ci.yml` | `codeql` | `ubuntu-24.04` (hosted) | push to `develop`, all PRs | `mise run ci:codeql`; `ci-gate` needs it (SD-21, SD-23) |
+| `ci.yml` | `e2e` | ARC scale set | push to `develop` | `mise run ci:e2e` (a fresh `armoury-ci-*` namespace, `okteto test`) |
+| `ci.yml` | `ci-gate` | hosted | always (`if: always()`) | Fails unless `fast`, `cluster`, `codeql` and `e2e` all succeeded. Only `cluster` and `e2e` may be skipped, and only outside `develop` |
+| `build.yml` | `build` | ARC | push to `develop` or `main` | `mise run ci:build` (`okteto build`, chart package); image digests as job outputs |
+| `build.yml` | `publish` | ARC | push to `main`; needs `build` | `mise run ci:publish`: waits for green `ci-gate`, `codeql`, `cluster` and `e2e` check runs (GitHub Actions) on the same commit, then `crane` copy to GHCR by digest; only job with `packages: write` (and `checks: read`) |
 
 `ci.yml` has a `concurrency` group per pull request: a new push cancels the older run of that pull
 request, so no run reports on code it did not test (retro AI-7, DW-02, DW-07). Each `develop` push
@@ -756,6 +754,35 @@ deterministic check for it at the next RV.
 - Re-proof: `mise run check:test-tasks` passes with the approval tests of the loop
   (`bmad-flow-approval.test.mjs`).
 - Revisit: when Portfolio gets authentication, or when an outage blocks a story.
+
+### SD-23: ARC only for `develop` and `main`, CodeQL hosted (2026-12-25)
+
+- Trigger: Fixes and Infra got their own ARC runners. A review of the risk of self-hosted runners in a
+  public repository showed that a pull request can edit the `if:` guard out of `ci.yml`, so only the
+  manual approval stood between its code and the runner. A probe pod in the runner namespace also reached
+  other lab apps, the cluster API, a node and a kubelet.
+- Decision (Daniel): the same setup in Armoury, Fixes and Infra. ARC jobs run only for `develop` (and
+  `build.yml` for `main`). Every job that needs no cluster runs on a hosted runner.
+- Changed here: the `if:` of `cluster` and `e2e`; `codeql` on `ubuntu-24.04`; `build.yml` only for
+  `develop` and `main`; `ci:gate` accepts a skipped `cluster` or `e2e` outside `develop`; `ci:publish`
+  also needs green `cluster` and `e2e` check runs, because a pull request can now give a commit a green
+  `ci-gate` without them; no pull request previews, so `preview-cleanup.yml` and `ci:preview-destroy`
+  are removed. `check:workflows` refuses any other ARC job.
+- Changed outside: the GitHub runner group accepts only `ci.yml` on `develop` and `build.yml` on `develop`
+  and `main`; GitOps `devops/arc` has a network policy for these runners: the internet, Okteto, the dev
+  cluster API and the test database, and no other private address. The group is live since 2026-12-25.
+  Proof of the policy with a probe pod: GHCR, Okteto, its registry, the dev cluster API and the test
+  database answered; another database, Portfolio, the cluster API and a node did not.
+  TODO: record the first green run after the policy is live.
+- Gives up: a pull request, also one of Renovate, gets no `cluster` or `e2e` result. They run after the
+  merge to `develop`; run `mise run ci:cluster` and `mise run ci:e2e` from the workstation to know before.
+- Accepted risk: Armoury, Fixes and Infra use one Okteto token, so bad code on `develop` of one of them
+  can reach the namespaces of all three.
+- Also: `readiness-enforce.ts` now refuses a forbidden path whose folders do not exist yet; `shellcheck`
+  and `rust-analyzer` are pinned.
+- Re-proof: `check:workflows`, `gate.test.mjs`, `publish.test.mjs` and `readiness-rules.test.mjs`. The
+  first `develop` push must show `codeql` on a hosted runner; record its time here (about 25 min on ARC).
+- Revisit: if hosted CodeQL takes longer than `cluster` and `e2e`, or if a merged update often breaks `develop`.
 
 ## Open items
 

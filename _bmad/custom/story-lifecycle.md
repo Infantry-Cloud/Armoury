@@ -139,6 +139,10 @@ approval. `/bmad-stop` stops it. Each step also works without the loop.
   (retro DD-4, SD-21). No story is `done` on a red CodeQL result. Run `mise run check:<step>`
   yourself when a story changes that area, for example `check:test-db`; a high-risk story runs
   `mise run check:codeql` before its push.
+- **`develop` must pass every job.** `cluster` and `e2e` run only after a push to `develop`, on our own
+  runners (SD-23). A pull request skips them and can still have a green `ci-gate`, so that run does not prove
+  a story. Before you close one, check that both have the result `success`, not `skipped`, for its commit on
+  `develop`. `mise run ci:cluster` and `mise run ci:e2e` give the same checks on the workstation, without a push.
 - A red check is a defect to fix. Never skip a step or weaken a check to finish a story.
 
 ## Dev environment
