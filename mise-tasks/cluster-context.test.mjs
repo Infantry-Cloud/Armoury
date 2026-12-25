@@ -46,7 +46,7 @@
 //   With ARMOURY_TEST_DB_ACCESS=pod-ip it reads the Pod IP instead; an unreachable IP or another
 //   value fails before `cargo`, and the Pod is still deleted (DW-129).
 //   `ci/e2e` deletes its `armoury-ci-*` namespace also when `okteto test` fails, and reads the Pod
-//   state before the redeploy (DW-202).
+//   state before the redeploy (DW-202). The air-gap spec runs only after the rollout of the new Pod.
 // One flat test, no subtests, so the JUnit testcase keeps the planned check name.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -399,8 +399,9 @@ test('VAL-15 cluster tasks require and pass an explicit Okteto and kube context'
 	const testDbNoPodIp = runCase(dir, bin, byName('test-db'), VARIABLES, { ARMOURY_TEST_DB_ACCESS: 'pod-ip' });
 	const testDbBadAccess = runCase(dir, bin, byName('test-db'), VARIABLES, { ARMOURY_TEST_DB_ACCESS: 'tunnel' });
 	const e2eFail = runCase(dir, bin, byName('ci:e2e (workstation)'), VARIABLES, { VAL_15_FAIL: 'okteto test' });
+	const e2eStuck = runCase(dir, bin, byName('ci:e2e (workstation)'), VARIABLES, { VAL_15_FAIL: 'kubectl rollout' });
 	const publishBranch = runCase(dir, bin, { ...byName('ci:publish'), github: PUSH('val-15-branch') }, VARIABLES);
-	for (const run of [testDbPass, testDbFail, testDbInterrupt, testDbNoPodIp, testDbBadAccess, e2eFail, publishBranch]) {
+	for (const run of [testDbPass, testDbFail, testDbInterrupt, testDbNoPodIp, testDbBadAccess, e2eFail, e2eStuck, publishBranch]) {
 		foreignRemovals.push(...run.foreignRemovals);
 	}
 	assert.deepEqual(
@@ -429,6 +430,8 @@ test('VAL-15 cluster tasks require and pass an explicit Okteto and kube context'
 			e2eDeletesItsNamespaceOnFailure: e2eFail.clusterCalls.some(
 				({ words }) => deletesNamespace(words) && words.some((word) => word.startsWith('armoury-ci-')),
 			),
+			// The air-gap spec never tests the old Pod: a rollout that does not finish fails the task before it.
+			e2eStuckSkipsTheAirGapSpec: e2eStuck.failed && e2eStuck.called('okteto', 'e2e') && !e2eStuck.called('okteto', 'e2e-airgap'),
 			publishOffMainExitsNonZero: publishBranch.failed,
 			publishOffMainCraneCalls: publishBranch.craneCalls.length,
 		},
@@ -451,6 +454,7 @@ test('VAL-15 cluster tasks require and pass an explicit Okteto and kube context'
 			e2eFailExitsNonZero: true,
 			e2eFailReadsPodStateFirst: true,
 			e2eDeletesItsNamespaceOnFailure: true,
+			e2eStuckSkipsTheAirGapSpec: true,
 			publishOffMainExitsNonZero: true,
 			publishOffMainCraneCalls: 0,
 		},
