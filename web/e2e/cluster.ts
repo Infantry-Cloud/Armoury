@@ -182,8 +182,14 @@ export function environment(container: Container, only?: string[]): Record<strin
 
 export const SESSION_COOKIE = 'armoury_session';
 
+type Credential = { username: string; password: string };
+let credential: Credential | undefined;
+
+// NOTE: kept for the worker: each kubectl call can take 8 s, and three of them fill a 30 s sign-in hook (DW-102).
+export const bootstrapAdmin = (): Credential => (credential ??= readBootstrapAdmin());
+
 // The bootstrap admin credential from the serving control plane, read as an operator would read it.
-export function bootstrapAdmin(): { username: string; password: string } {
+function readBootstrapAdmin(): Credential {
 	const env = environment(armouryContainer(servingControlPlane()), [
 		'ARMOURY_BOOTSTRAP_ADMIN_USERNAME',
 		'ARMOURY_BOOTSTRAP_ADMIN_PASSWORD'

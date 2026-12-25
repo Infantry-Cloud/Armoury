@@ -14,17 +14,13 @@ const DARK_CANVAS = 'rgb(19, 26, 22)';
 
 type Preferences = { theme: 'light' | 'dark'; single_key_shortcuts: boolean };
 
-// NOTE: one credential read per run: each read is several kubectl calls, 7-8 s each on a slow lab API.
-let credential: ReturnType<typeof bootstrapAdmin> | undefined;
-const theAdmin = () => (credential ??= bootstrapAdmin());
-
 /** A new browser whose OS asks for `scheme`, signed in as the bootstrap admin on the home page. */
 async function signedIn(
 	browser: Browser,
 	scheme: 'light' | 'dark',
 	onFont: (url: string) => void = () => {}
 ): Promise<Page> {
-	const admin = theAdmin();
+	const admin = bootstrapAdmin();
 	const context = await browser.newContext({ colorScheme: scheme });
 	context.on('request', (request) => {
 		if (request.resourceType() === 'font') onFont(request.url());
@@ -125,7 +121,7 @@ test('the theme is Light under an OS dark scheme and a saved Dark follows the us
 		expect(await canvas(other)).toBe(DARK_CANVAS);
 
 		// Signing out of that browser returns its sign-in page to Light.
-		await other.getByRole('button', { name: theAdmin().username }).click();
+		await other.getByRole('button', { name: bootstrapAdmin().username }).click();
 		await other.getByRole('menuitem', { name: 'Sign out' }).click();
 		await expect(other).toHaveURL(/\/sign-in$/);
 		await expect(other.locator('html')).not.toHaveClass(/\bdark\b/);
