@@ -5,7 +5,7 @@
 # type mappings use jiff instead. Recheck that template against the upstream one at each generator bump.
 test:
   generate:
-    image: docker.io/openapitools/openapi-generator-cli:v7.27.0@sha256:949efd0d5cf3c093ef169887b2ebe0879ee2e8074b6476264232ce4fd8ef46d0
+    image: docker.io/openapitools/openapi-generator-cli:v7.29.0@sha256:78b78e238fabfed5bc9359acad3c91e8fe4b88b771a8abb89a4fc34c9dabb6da
     commands:
       - rm -rf out
       - >-
