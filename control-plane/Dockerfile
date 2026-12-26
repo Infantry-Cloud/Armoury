@@ -3,7 +3,7 @@
 # ponytail: slow Rust rebuilds are the ceiling; cargo-chef caches the dependency layer and the dev
 # container keeps a persistent cargo cache. Upgrade path: a remote build cache shared by Okteto and CI.
 
-FROM docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS chef
+FROM docker.io/library/rust:1.100.1-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS chef
 RUN cargo install cargo-chef --version 0.1.78 --locked
 WORKDIR /src
 
@@ -27,7 +27,7 @@ COPY control-plane control-plane
 RUN cargo build --profile "$CARGO_PROFILE" --locked --package armoury \
   && cp "target/$([ "$CARGO_PROFILE" = dev ] && echo debug || echo "$CARGO_PROFILE")/armoury" /armoury
 
-FROM docker.io/library/node:26.13.1-bookworm-slim@sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1 AS web-build
+FROM docker.io/library/node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS web-build
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json web/.npmrc ./
 RUN npm ci --no-audit --no-fund
@@ -36,7 +36,7 @@ RUN npm run build
 
 # Syft for central SBOM generation (ARCH7): the release archive of the target architecture, checked
 # against the SHA-256 of `syft_<version>_checksums.txt`. mise.toml pins the same version for the tests.
-FROM docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS syft
+FROM docker.io/library/rust:1.100.1-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS syft
 ARG TARGETARCH
 ARG SYFT_VERSION=1.57.2
 ARG SYFT_SHA256_AMD64=ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
@@ -57,7 +57,7 @@ RUN set -eu; \
 # Grype for uniform vulnerability scanning (ARCH7): its source with anchore/grype pull request 3947, since
 # the release hashes the whole DB two times in each scan. The pull request's own test runs here.
 # TODO: back to the release archive when a Grype release has the fix.
-FROM docker.io/library/golang:1.26.12-bookworm@sha256:d82c8c8dab5c865232fec0667bc1d1e7796800739ec1cac0c9ba88dd744adeb0 AS grype
+FROM docker.io/library/golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS grype
 ARG TARGETARCH
 ARG GRYPE_VERSION=0.122.1
 ARG GRYPE_SOURCE_SHA256=d801d084d24d19cd916a3cb4aaa1e12b26833f50698cd968c9ff815a0e7839b4
@@ -77,7 +77,7 @@ RUN set -eu; \
 
 # cosign for offline feed bundles (Story 4.5): the release binary of the target architecture, checked
 # against its published SHA-256. mise.toml pins the same version, and mise.lock holds the same sums.
-FROM docker.io/library/rust:1.100.0-bookworm@sha256:ade39a710ef85f3506cffcfec3e8a24ba090badef1dff2fb798f71d878833fea AS cosign
+FROM docker.io/library/rust:1.100.1-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS cosign
 ARG TARGETARCH
 ARG COSIGN_VERSION=3.1.6
 ARG COSIGN_SHA256_AMD64=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6

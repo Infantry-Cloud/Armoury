@@ -2,32 +2,32 @@
 lockfile = true
 
 [tools]
-codeql = { version = "2.27.4", bin_path = "codeql", platforms = { linux-x64 = { asset_pattern = "codeql-linux64.zip" }, macos-arm64 = { asset_pattern = "codeql-osx64.zip" }, macos-x64 = { asset_pattern = "codeql-osx64.zip" }, windows-x64 = { asset_pattern = "codeql-win64.zip" } } }
-jj = "0.46.0"
-okteto = "3.25.0"
+codeql = { version = "v2.27.7", bin_path = "codeql", platforms = { linux-x64 = { asset_pattern = "codeql-linux64.zip" }, macos-arm64 = { asset_pattern = "codeql-osx64.zip" }, macos-x64 = { asset_pattern = "codeql-osx64.zip" }, windows-x64 = { asset_pattern = "codeql-win64.zip" } } }
+jj = "0.48.0"
+okteto = "3.26.0"
 crane = "0.22.1"
 gitleaks = "8.30.1"
-helm = "4.3.1"
-kubectl = "1.37.2"
+helm = "4.3.3"
+kubectl = "1.38.0"
 actionlint = "1.7.12"
 # actionlint runs it on each `run:` step.
 shellcheck = "0.12.0"
 # YAML to JSON for check/workflows (R13). NOTE: github backend (checksum + GitHub attestations);
 # the aqua cosign check fails on this workstation (TUF "bad protocol version", 2026-12-02).
 # The release archive holds yq_<os>_<arch>; rename_exe installs it as yq (hosted runners also have a system yq).
-"github:mikefarah/yq" = { version = "4.54.3", rename_exe = "yq" }
-node = "26.13.1"
+"github:mikefarah/yq" = { version = "v4.55.1", rename_exe = "yq" }
+node = "26.15.1"
 # BMAD helper scripts (`_bmad/scripts`) and the Portfolio helper.
-python = "3.14.10"
-uv = "0.13.10"
-"npm:renovate" = { version = "44.236.3", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] }
-rust = { version = "1.100.0", components = "rustfmt,clippy,rust-analyzer", profile = "minimal" }
+python = "3.15.3"
+uv = "0.14.0"
+"npm:renovate" = { version = "44.264.1", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"] }
+rust = { version = "1.101.0", components = "rustfmt,clippy,rust-analyzer", profile = "minimal" }
 "aqua:nextest-rs/nextest/cargo-nextest" = "0.9.152"
-"aqua:EmbarkStudios/cargo-deny" = "0.22.2"
+"aqua:EmbarkStudios/cargo-deny" = "0.22.3"
 # The SBOM tests run the Syft that control-plane/Dockerfile installs (same version, Story 2.3).
-"aqua:anchore/syft" = "1.57.2"
+"aqua:anchore/syft" = "1.58.0"
 # The version that the image builds from source (Story 4.15; its Syft is 1.57.2 too), here as the official
 # release: local runs and the tests with a real Grype use it.
-"aqua:anchore/grype" = "0.122.1"
+"aqua:anchore/grype" = "0.124.0"
 # The image's cosign (Story 4.5): the bundle tests sign and verify with it. NOTE: github backend, as yq above.
-"github:sigstore/cosign" = "3.1.6"
+"github:sigstore/cosign" = "v3.1.7"
