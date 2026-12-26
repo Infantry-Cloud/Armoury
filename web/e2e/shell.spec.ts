@@ -109,7 +109,8 @@ test('the shell, Settings, the auditor view and sign-out', async ({ page }) => {
 
 	// The user menu by keyboard: Enter opens it, arrows move, Esc closes and returns focus.
 	await page.goto('/');
-	const userMenu = page.getByRole('button', { name: admin.username });
+	// In the sidebar only: a vendor document row in Settings → Sources names the person who imported it.
+	const userMenu = nav.locator('..').getByRole('button', { name: admin.username });
 	await userMenu.focus();
 	await page.keyboard.press('Enter');
 	const menu = page.getByRole('menu');
