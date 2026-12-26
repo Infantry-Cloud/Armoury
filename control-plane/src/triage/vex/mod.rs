@@ -1,5 +1,5 @@
 //! The VEX export (FR15): the decisions that apply now as OpenVEX or CycloneDX, one statement for each
-//! reviewed finding in each piece of software. The mapping is architecture.md "VEX export".
+//! reviewed finding in each piece of software (OpenVEX: in each product). The mapping is architecture.md "VEX export".
 
 mod api;
 mod cyclonedx;
@@ -31,11 +31,15 @@ struct Statement {
     /// Every other ID of the finding, over all its places.
     aliases: Vec<String>,
     software: Software,
+    /// Whether a feed version in scope with another digest has the same purl.
+    purl_shared: bool,
     /// The packages of the finding in the software: one name and version, each with its own purl.
     packages: Vec<Package>,
     /// The versions that fix it there; empty when none is known.
     fixed_in: Vec<String>,
     decision: TriageDecision,
+    /// The place of the decision in the ledger: the latest applies, whatever the clock said.
+    decision_seq: i64,
 }
 
 impl Statement {

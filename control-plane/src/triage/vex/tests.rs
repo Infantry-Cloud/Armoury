@@ -1,6 +1,8 @@
 //! Each status in each format, the purl and hash of each kind of software, and odd packages; every
 //! document is checked against the published schema of its format.
 
+mod copies;
+
 use armoury_httpapi::models::{DecisionScope, DecisionStatus, TriageDecision, VexFormat};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -63,9 +65,11 @@ fn statement(status: DecisionStatus, reason: Option<&str>, fixed_in: &[&str]) ->
         vulnerability_id: "CVE-2021-44228".to_owned(),
         aliases: vec!["GHSA-jfh8-c2jp-5v3q".to_owned(), "DSA-5020-1".to_owned()],
         software: Software::try_from(image()).unwrap(),
+        purl_shared: false,
         packages: vec![package("log4j-core", "2.17.0", Some(LOG4J))],
         fixed_in: fixed_in.iter().map(|&version| version.to_owned()).collect(),
         decision,
+        decision_seq: 1,
     }
 }
 
@@ -380,20 +384,6 @@ fn odd_packages_give_valid_documents() {
         affects,
         &json!([{ "ref": format!("{SOFTWARE}/{LOG4J}") }, { "ref": format!("{SOFTWARE}/{shaded}") }])
     );
-}
-
-/// One registry behind two connections: two artifacts with one purl, and one decision.
-#[test]
-fn software_behind_two_connections_is_one_openvex_statement() {
-    let first = statement(DecisionStatus::Accepted, Some(REASON), &[]);
-    let mut again = first.clone();
-    again.software.id = Uuid::from_u128(2);
-    let mut elsewhere = first.clone();
-    elsewhere.software.id = Uuid::from_u128(3);
-    elsewhere.software.purl = "pkg:oci/other@sha256%3A00".to_owned();
-    let (openvex, cyclonedx) = documents(&[first, elsewhere, again]);
-    assert_eq!(openvex["statements"].as_array().unwrap().len(), 2);
-    assert_eq!(cyclonedx["vulnerabilities"].as_array().unwrap().len(), 3);
 }
 
 #[test]

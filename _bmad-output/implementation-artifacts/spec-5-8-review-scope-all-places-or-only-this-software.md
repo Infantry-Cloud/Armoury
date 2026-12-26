@@ -137,6 +137,7 @@ Web (`web/src/`):
 - 2026-12-26 -- Trace stage. Unattended: the agent started `mise run dev`, because `localhost:8080` did not answer, and ended it with `okteto down` before the push. `/api/v1/readyz` answered 200 (schema 37), 935 files in the Pod equal the workstation's, and `mise run e2e` gave 114 of 114.
 - 2026-12-26 -- Trace stage. Unattended: Story 5.6 AC 4 is PARTIAL and the Epic 5 gate is FAIL (Portfolio decision 132). One registry behind two connections, with an own decision for one copy, gives two statuses for one product in the OpenVEX file (item 163). The two reviewers differed; the stricter rating was taken. Items 164 and 165 hold the two P1 gaps. `main` gets no commands.
 - 2026-12-26 -- Trace stage: `develop` pushed one time to `cdf56e83` (documents only). CI run https://github.com/Infantry-Cloud/Armoury/actions/runs/51958965103, attempt 1: `ci-gate` red, because one audit trail test lost a race (Portfolio item 166). Unattended: no rerun, no second push and no test change; `epic_end` stays `pending` (request 23).
+- 2026-12-26 -- Trace stage, second run. Unattended: the recommended option of request 23 was taken: items 163, 164 and 166 are fixed in one change (`pwuwutyy`, Change Log of Story 5.6), and the affected criteria were rated again. The gate is PASS (P0 17 of 17, P1 18 of 19). Item 165 stays open for Daniel.
 
 ## Review Triage Log
 

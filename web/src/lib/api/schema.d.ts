@@ -416,7 +416,7 @@ export interface paths {
         };
         /**
          * Export the review decisions of the fleet or of one piece of software as a VEX document
-         * @description One statement for each reviewed vulnerability finding in each piece of software in scope, with the decision that applies there now: the software's own, else the one for all places. A finding that is not reviewed yet is not in the document. Each request makes a new document; nothing is stored.
+         * @description One statement for each reviewed vulnerability finding in each piece of software in scope, with the decision that applies there now: the software's own, else the one for all places. A finding that is not reviewed yet is not in the document. In OpenVEX, the copies of one product (one registry behind two connections, or two feeds with equal contents) share one statement. Each request makes a new document; nothing is stored.
          */
         get: operations["exportVex"];
         put?: never;

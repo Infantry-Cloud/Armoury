@@ -92,10 +92,10 @@ Facts that are checked: Grype 0.122.1 matches an OpenVEX product by `pkg:oci` pu
 
 | AC | Planned test | Level | Result |
 |---|---|---|---|
-| 1 | `architecture.md` "VEX export", "IDs and aliases (N6)"; `vex_export.rs` (key ID, aliases, earlier key) | plan, DB | passed: `vex_export` 3 of 3 |
+| 1 | `architecture.md` "VEX export", "IDs and aliases (N6)"; `vex_export.rs` (key ID, aliases, earlier key) | plan, DB | passed: `vex_export` 6 of 6 |
 | 2 | `vex_export.rs` (both formats, default, `csaf` refused); `web/src/lib/issues/vex.test.ts` (the choice); `evidence.spec.ts` (both downloads) | DB, unit, e2e | passed; the real files in the browser only on a deployment with decisions, in `ci:e2e` with stubs |
-| 3 | `architecture.md` "VEX export", the mapping table; `triage/vex/tests.rs` (each status, each format, planned fix) | plan, unit | passed: `triage::vex::tests` 7 of 7 |
-| 4 | `triage/vex/tests.rs` and `vex_export.rs` (schemas, author, time, one statement for each product, fleet and software); `issues-list.test.ts` and `software-detail.test.ts` ("Review decisions (VEX)"), `software.spec.ts` (the file of one piece of software). Mixed: the decision of one place comes with Story 5.8 | unit, DB, e2e | passed: both documents valid against the published schemas |
+| 3 | `architecture.md` "VEX export", the mapping table; `triage/vex/tests.rs` (each status, each format, planned fix) | plan, unit | passed: `triage::vex::tests` 11 of 11 |
+| 4 | `triage/vex/tests.rs` and `vex_export.rs` (schemas, author, time, one statement for each product, fleet and software); `issues-list.test.ts` and `software-detail.test.ts` ("Review decisions (VEX)"), `software.spec.ts` (the file of one piece of software). Mixed and copies (Story 5.8, Epic 5 trace): `vex_export.rs` (`each_place_states_its_own_status`, `a_product_behind_two_connections_has_one_status`, `a_feed_version_is_not_mistaken_for_one_that_nobody_reviewed`), `triage/vex/tests/copies.rs` | unit, DB, e2e | passed: both documents valid against the published schemas |
 | 5 | `triage/vex/tests.rs` (`accepted`, `fix_planned`, `mitigated` keep the locked status); `vex_export.rs` (all four statuses in the file) | unit, DB | passed: unit and DB |
 
 **Open Portfolio items:** the story owns none. Items on touched files that stay where they are: 23 (copied test helpers), 52 (finding reads, Daniel), 108 (Story 9.7), 105 and 127 (Story 5.8), 90 and 137 (`AGENTS.md`, Daniel).
@@ -125,6 +125,10 @@ Facts that are checked: Grype 0.122.1 matches an OpenVEX product by `pkg:oci` pu
 - 2026-12-25 -- CI run https://github.com/Infantry-Cloud/Armoury/actions/runs/51816302515 on `89e94fc8`, attempt 1: `ci-gate` red. `fast`, `codeql` and `e2e` passed, and so did 333 of 333 database tests; VAL-7 reached its 300 s limit (DW-124, Portfolio item 61). It timed out on the workstation too, in its sixth generator run. The close stopped (Portfolio request 14).
 - 2026-12-25 -- Daniel agreed in the chat to a rerun of the failed job. No check, limit or code changed.
 - 2026-12-25 -- CI run https://github.com/Infantry-Cloud/Armoury/actions/runs/51816302515, attempt 2, on `89e94fc8`: `ci-gate` green. `cluster`: 333 of 333 database tests, VAL-7 in 278 s. From attempt 1: `fast`, `codeql` (no results), `e2e` (108, durability 1, air-gap 3). The story owns no open Portfolio item. Story closed in Portfolio.
+- 2026-12-26 -- Epic 5 end. Unattended: the recommended option of Portfolio request 23 was taken; Daniel did not answer it himself. The change `pwuwutyy` fixes items 163, 164 and 166 (Portfolio decision for the VEX rule recorded). The copies of one product share one OpenVEX statement, and a feed version that shares its purl has its digest in the ID (`architecture.md` "VEX export", Products).
+- 2026-12-26 -- Epic 5 end. Three fresh reviews of the change ran on the session model, because `anthropic/claude-fable-5-2` was rate limited (429). Patched: a feed version that nobody reviewed, the ledger order for "latest", a decision of another copy that was lost, the packages of each copy, five sentences, one browser assertion and three tests. Deferred: two package types with one identifier, and the label of two copies in the software list (Portfolio items).
+- 2026-12-26 -- Epic 5 end. Mutations of the precedence, of the checksum, and of the scroll place of the Findings list each made a new test fail. `cargo fmt --all` had also changed the generated code; the committed text was put back.
+- 2026-12-26 -- Epic 5 end, final patch: `MISE_SHELLCHECK_VERSION=0.12.0 mise run check` passed (530 Rust and 822 Vitest tests); the 12 related database tests passed; 936 files in the Pod equal the workstation's; `mise run e2e` gave 114 of 114 in 15.7 min. Unattended: `okteto down` ended the dev container, then a second push of `develop` for the epic end (`jj-vcs.md` "Story close", step 5).
 
 ## Review Triage Log
 

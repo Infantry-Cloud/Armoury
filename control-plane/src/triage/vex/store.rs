@@ -18,6 +18,7 @@ use crate::enrichment::records::IN_SCOPE;
 struct Row {
     #[sqlx(flatten)]
     artifact: Artifact,
+    purl_shared: bool,
     vulnerability_id: String,
     package_type: String,
     package_name: String,
@@ -29,20 +30,28 @@ struct Row {
     aliases: Vec<String>,
     #[sqlx(flatten)]
     decision: Applied,
+    decision_seq: i64,
 }
 
 /// The statements about `software`, or about the fleet, ordered by vulnerability, package and software.
 pub async fn statements(pool: &PgPool, software: Option<Uuid>) -> Result<Vec<Statement>, Error> {
     let key = "vulnerability_id, package_type, package_name, package_version";
+    // The name in the purl, as `pypi_name` writes it.
+    let named = "CASE a.ecosystem WHEN 'pypi' THEN lower(regexp_replace(a.repository, '[-_.]+', '-', 'g')) \
+                 ELSE a.repository END";
     let rows: Vec<Row> = sqlx::query_as(AssertSqlSafe(format!(
         "WITH {decided}, \
          named AS (SELECT {key}, array_agg(DISTINCT alias ORDER BY alias) AS aliases \
          FROM (SELECT DISTINCT {key} FROM decided) k JOIN scan.findings f USING ({key}) \
          JOIN inventory.artifacts a ON a.id = f.artifact_id \
-         CROSS JOIN LATERAL unnest(f.aliases) AS alias WHERE {IN_SCOPE} GROUP BY {key}) \
+         CROSS JOIN LATERAL unnest(f.aliases) AS alias WHERE {IN_SCOPE} GROUP BY {key}), \
+         shared AS (SELECT a.ecosystem, {named} AS name, a.version FROM inventory.artifacts a \
+         WHERE a.ecosystem IS NOT NULL AND {IN_SCOPE} \
+         GROUP BY a.ecosystem, {named}, a.version HAVING count(DISTINCT a.digest) > 1) \
          SELECT f.vulnerability_id, f.package_type, f.package_name, f.package_version, \
          f.artifact_id, a.artifact_type, a.repository, a.digest, a.ecosystem, \
-         a.version, c.url, f.purl, f.fix_state, f.fix_versions, n.aliases, {columns} \
+         a.version, c.url, (a.ecosystem, {named}, a.version) IN (TABLE shared) IS TRUE AS purl_shared, \
+         f.purl, f.fix_state, f.fix_versions, n.aliases, {columns}, d.entry_seq AS decision_seq \
          FROM named n JOIN scan.findings f USING ({key}) \
          JOIN inventory.artifacts a ON a.id = f.artifact_id \
          JOIN inventory.connections c ON c.id = a.connection_id \
@@ -103,9 +112,11 @@ fn folded(rows: Vec<Row>) -> Result<Vec<Statement>, Error> {
             vulnerability_id: row.vulnerability_id,
             aliases,
             software: Software::try_from(row.artifact)?,
+            purl_shared: row.purl_shared,
             packages: vec![package],
             fixed_in,
             decision: decision.model()?,
+            decision_seq: row.decision_seq,
         });
     }
     Ok(statements)

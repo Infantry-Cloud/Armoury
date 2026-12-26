@@ -17,8 +17,11 @@ use crate::blackbox::{
 
 const ENTRIES: &str = "/api/v1/evidence/entries";
 
-fn newest(list: &Value) -> Value {
-    list["items"][0].clone()
+/// The listed entry `id`: the server also appends in the background, so it is not always the newest.
+fn listed_entry(list: &Value, id: &str) -> TestResult<Value> {
+    let mut items = list["items"].as_array().into_iter().flatten();
+    let found = items.find(|entry| entry["id"] == id);
+    Ok(found.ok_or_else(|| format!("no {id} in {list}"))?.clone())
 }
 
 const A: &str = "00000000-0000-7000-8000-00000000000a";
@@ -149,9 +152,8 @@ async fn an_entry_names_its_subject_its_actor_and_its_versions(superuser: PgPool
             tool_versions: json!({"grype": "0.122.1"}),
             ..Entry::fact(subject, payload)
         };
-        let id = append(&mut sql, &entry).await?;
-        let listed = newest(&get(&server, &format!("{ENTRIES}?limit=1"), &auditor)?);
-        assert_eq!(listed["id"], id.to_string());
+        let id = append(&mut sql, &entry).await?.to_string();
+        let listed = listed_entry(&get(&server, ENTRIES, &auditor)?, &id)?;
         assert_eq!(listed["entry_type"], entry_type);
         assert_eq!(listed["subject"], subject);
         assert_eq!(listed["subject_name"].as_str(), name, "{listed}");

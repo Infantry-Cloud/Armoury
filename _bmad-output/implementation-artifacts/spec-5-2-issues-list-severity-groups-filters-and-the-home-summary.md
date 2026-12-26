@@ -91,7 +91,7 @@ context:
 | 4 | `routes/(app)/issues/issues-list.test.ts` (summary, groups, rows, more rows, pager, gaps, order words, OSV line); `tests/issue_filters.rs` (group counts) | web unit; served binary + test DB | web unit passed (gate); test DB passed (29 related tests) |
 | 5 | `tests/issue_filters.rs::the_filters_narrow_the_list_and_its_counts`; `lib/issues/filters.test.ts` (URL grammar); `issues-list.test.ts` (filters, scope, each empty state) | served binary + test DB; web unit | web unit passed (gate); test DB passed (29 related tests) |
 | 6 | `needs-attention.test.ts` (links, one number); `e2e/issues.spec.ts` (Home, summary, option and badge agree) | web unit; e2e | passed (gate; full e2e on dev) |
-| 7 | `e2e/issues.spec.ts` (J, K, click, announcement, page crossing, `/`); `issues-list.test.ts` (tabs, position) | e2e; web unit | passed (gate; full e2e on dev) |
+| 7 | `e2e/issues.spec.ts` (J, K, click, announcement, page crossing, the list keeps its place, `/`); `issues-list.test.ts` (tabs, position) | e2e; web unit | passed (gate; full e2e on dev) |
 | 8 | `software/IssueRows.test.ts` (link); `e2e/issues.spec.ts` (a Software row opens the pill, the KEV tag and the block) | web unit; e2e | passed (gate; full e2e on dev) |
 
 ## Implementation Notes
@@ -128,6 +128,7 @@ context:
 - 2026-12-24 (close) -- CI run 51572353561 (https://github.com/Infantry-Cloud/Armoury/actions/runs/51572353561) on `f0ae09e0`, attempt 1, read through the GitHub Actions MCP: `fast`, `codeql`, `cluster` (`check:test-db` 309 of 309, `issue_filters` included; VAL-7 in 374 s), `e2e` (71, 1, 3; the 10 tests of `issues.spec.ts` included) and `ci-gate` success (11:44:10Z). The `build` run 51572353631 passed too.
 - 2026-12-24 (close) -- Story closed: sprint status `done`. Review: the Build review layers (pass 1); the story is not high risk. Deferred work: DW-193 moves to Story 5.4 alone, because Story 5.2 delivered its part; DW-207 is new; this story owns no open entry. DW-102, DW-109 (Daniel), DW-124, DW-169, DW-177 and DW-206 keep their owners.
 - 2026-12-24 (close) -- Linear: INF-59 is Done, with its activity note. T1-T6 stay `pending` for Reconcile (free issue limit). The drift gate shows no step that needs Daniel; the content refresh of 11 items stays for Reconcile. The epic INF-17 stays In Progress.
+- 2026-12-26 -- Epic 5 end: `issues.spec.ts` now also shows that the Findings list keeps its scroll place after a click, `J` and `K` (Portfolio item 164). The product did not change.
 
 ## Review Triage Log
 

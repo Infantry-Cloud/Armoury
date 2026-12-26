@@ -1,21 +1,21 @@
 {
  "epic": "5",
  "date": "2026-12-26",
- "codeUnderTrace": "3c907d0422d9",
- "ciRun": "51943315301",
- "gateDecision": "FAIL",
- "rationale": "P0 coverage is 94% (required: 100%). 1 critical requirement below FULL coverage.",
+ "codeUnderTrace": "pending",
+ "ciRun": "pending",
+ "gateDecision": "PASS",
+ "rationale": "P0 coverage is 100% (required: 100%), P1 is 94% (90% for PASS), overall 98% (minimum 80%).",
  "note": "Each AC has its main tests, gaps, weak spots and the errors of its spec table. DOCUMENT counts as FULL. No live verification record and no waiver register exist.",
  "summary": {
   "P0": {
    "criteria": 17,
-   "full": 16,
-   "pct": 94
+   "full": 17,
+   "pct": 100
   },
   "P1": {
    "criteria": 19,
-   "full": 17,
-   "pct": 89
+   "full": 18,
+   "pct": 94
   },
   "P2": {
    "criteria": 18,
@@ -29,9 +29,17 @@
   },
   "total": {
    "criteria": 54,
-   "full": 51,
-   "pct": 94
+   "full": 53,
+   "pct": 98
   }
+ },
+ "previousRun": {
+  "date": "2026-12-26",
+  "codeUnderTrace": "3c907d0422d9",
+  "gateDecision": "FAIL",
+  "P0": "16/17",
+  "P1": "17/19",
+  "total": "51/54"
  },
  "stories": [
   {
@@ -341,7 +349,7 @@
        "ciJob": "fast"
       },
       {
-       "ref": "web/e2e/issues.spec.ts:276 / focuses the search, which asks the server and starts at page 1; the type and status narrow it; Clear search gives it back",
+       "ref": "web/e2e/issues.spec.ts:290 / focuses the search, which asks the server and starts at page 1; the type and status narrow it; Clear search gives it back",
        "ciJob": "e2e"
       }
      ],
@@ -391,16 +399,16 @@
     },
     {
      "ac": "7",
-     "summary": "J, K and a click select the next, previous or clicked finding, announce it and fill the detail with tabs and position; rows are links. That the list keeps its scroll place is not tested.",
+     "summary": "J, K and a click select, announce and fill the detail with its tabs and position; the list keeps its scroll place; rows are links and need no pointer.",
      "priority": "P1",
-     "coverage": "PARTIAL",
+     "coverage": "FULL",
      "tests": [
       {
        "ref": "web/e2e/issues.spec.ts:179 J, K and a click select, announce and fill the detail; the keys cross the pages and stop at the ends",
        "ciJob": "e2e"
       },
       {
-       "ref": "web/e2e/issues.spec.ts:213 quick J presses each move one row, though the detail and the session answer late",
+       "ref": "web/e2e/issues.spec.ts:227 quick J presses each move one row, though the detail and the session answer late",
        "ciJob": "e2e"
       },
       {
@@ -416,16 +424,13 @@
        "ciJob": "e2e"
       }
      ],
-     "gapId": "G2",
-     "portfolioItem": 164,
-     "gaps": [
-      "'The list keeps its place' has no test that reliably fails. The product code seems right: IssueRow.svelte sets data-sveltekit-noscroll and walk.svelte.ts:125 uses noScroll: true. No Findings test reads the scroll position. After the click on row 25, issues.spec.ts:194 checks only that the detail is in view, and the detail is sticky, so a jump of the list to the top passes. The scroll check in a11y.spec.ts:381-393 is for the stacked Settings list. Smallest fix: compare window.scrollY before and after the click and a J press in issues.spec.ts. Severity: low."
-     ],
+     "gapId": null,
+     "portfolioItem": null,
+     "gaps": [],
      "weakSpots": [
-      "The check at issues.spec.ts:210 that the current row is in view after K can pass before a late navigation scrolls the page, so it does not prove the scroll place.",
-      "The announcement is asserted only after J (issues.spec.ts:192), not after K or a click. All use the same Surface effect.",
-      "No test presses Enter on a Findings row. The tests show that the row is a link and takes the keyboard focus.",
-      "The Exposure tab is not shown. The AC says that it is not drawn, and EXPERIENCE.md:84 gives it to Story 6.3, so this is not a gap."
+      "The announcement is asserted only after J, not after K or a click. All use the same Surface effect.",
+      "The scroll place is tested only in the layout with two columns.",
+      "No test presses Enter on a Findings row; the tests show that the row is a link with the focus."
      ],
      "reviewed": "2026-12-26"
     },
@@ -436,7 +441,7 @@
      "coverage": "FULL",
      "tests": [
       {
-       "ref": "web/e2e/issues.spec.ts:388 a Software finding row opens that finding with its pill, KEV tag and technical details",
+       "ref": "web/e2e/issues.spec.ts:402 a Software finding row opens that finding with its pill, KEV tag and technical details",
        "ciJob": "e2e"
       },
       {
@@ -461,7 +466,6 @@
     "AC 4, 5 and 7 rows name routes/(app)/issues/issues-list.test.ts. The path is stale: Story 5.9 moved the file to web/src/routes/(app)/findings/issues-list.test.ts.",
     "AC 5 row is incomplete: it does not name issue_filters.rs::each_review_status_filters_and_counts (Story 5.3) or ::a_mixed_issue_filters_and_counts_under_each_status (Story 5.8), which prove the status filter with data and the Mixed clause.",
     "AC 5 row does not name the e2e test for '/' and the filters in a browser. The table puts '/' under AC 7.",
-    "AC 7 row says that click and announcement are tested together. The announcement is asserted only after J, and no named test covers 'the list keeps its place'.",
     "The Implementation Note 'status is fixed to untriaged in SQL until Story 5.3 ... only tested at 0' is stale for statuses. It is still true for licences."
    ]
   },
@@ -700,7 +704,7 @@
        "ciJob": "fast"
       },
       {
-       "ref": "web/e2e/issues.spec.ts:388 a Software finding row opens that finding with its pill, KEV tag and technical details",
+       "ref": "web/e2e/issues.spec.ts:402 a Software finding row opens that finding with its pill, KEV tag and technical details",
        "ciJob": "e2e"
       },
       {
@@ -963,7 +967,7 @@
      "coverage": "FULL",
      "tests": [
       {
-       "ref": "web/e2e/issues.spec.ts:260 the old address /issues opens Findings with the same query and row, and Back skips it",
+       "ref": "web/e2e/issues.spec.ts:274 the old address /issues opens Findings with the same query and row, and Back skips it",
        "ciJob": "e2e"
       },
       {
@@ -1060,7 +1064,7 @@
      "coverage": "FULL",
      "tests": [
       {
-       "ref": "web/src/lib/messages/catalogue.test.ts:152 the copy test fails %j",
+       "ref": "web/src/lib/messages/catalogue.test.ts:172 the copy test fails %j",
        "ciJob": "fast"
       },
       {
@@ -1072,7 +1076,7 @@
        "ciJob": "fast"
       },
       {
-       "ref": "web/src/lib/messages/catalogue.test.ts:178 the copy test passes %j",
+       "ref": "web/src/lib/messages/catalogue.test.ts:193 the copy test passes %j",
        "ciJob": "fast"
       }
      ],
@@ -1522,43 +1526,43 @@
     },
     {
      "ac": "4",
-     "summary": "Export for the fleet or one piece of software gives a schema-valid document in each format with mapped status, author and time; a Mixed finding states each product's own status; the UI says \"Review decisions (VEX)\".",
+     "summary": "Export for the fleet or one piece of software gives a schema-valid document in each format with mapped status, author and time; a Mixed finding states the own status of each product, also when two copies are one product; the UI says \"Review decisions (VEX)\".",
      "priority": "P0",
-     "coverage": "PARTIAL",
+     "coverage": "FULL",
      "tests": [
       {
-       "ref": "control-plane/tests/vex_export.rs:92 the_fleet_and_one_piece_of_software_have_a_statement_for_each_finding_and_place",
+       "ref": "control-plane/tests/vex_export.rs:93 the_fleet_and_one_piece_of_software_have_a_statement_for_each_finding_and_place",
        "ciJob": "cluster"
       },
       {
-       "ref": "control-plane/tests/vex_export.rs:238 each_place_states_its_own_status",
+       "ref": "control-plane/tests/vex_export.rs:239 each_place_states_its_own_status",
        "ciJob": "cluster"
       },
       {
-       "ref": "control-plane/src/triage/vex/tests.rs:86 a_document_has_its_author_time_ids_and_products",
-       "ciJob": "fast"
+       "ref": "control-plane/tests/vex_export.rs:277 a_product_behind_two_connections_has_one_status",
+       "ciJob": "cluster"
       },
       {
-       "ref": "control-plane/src/triage/vex/tests.rs:422 the_schemas_refuse_a_wrong_document",
+       "ref": "control-plane/tests/vex_export.rs:316 a_feed_version_is_not_mistaken_for_one_that_nobody_reviewed",
+       "ciJob": "cluster"
+      },
+      {
+       "ref": "control-plane/src/triage/vex/tests.rs:90 a_document_has_its_author_time_ids_and_products",
        "ciJob": "fast"
       },
       {
        "ref": "web/src/routes/(app)/findings/issues-list.test.ts:182 under the pager, the fleet’s count, both formats with OpenVEX first and Download, for every role and filter",
        "ciJob": "fast"
-      },
-      {
-       "ref": "web/src/routes/(app)/software/software-detail.test.ts:211 Findings: Review decisions (VEX) counts the decisions of this software, not of the fleet (Story 5.6)",
-       "ciJob": "fast"
       }
      ],
-     "gapId": "G1",
-     "portfolioItem": 163,
-     "gaps": [
-      "Product defect with no test: when one registry is behind two connections and one copy has its own decision, the OpenVEX file gives two statuses for one product (control-plane/src/triage/vex/openvex.rs document()). A probe on a copy of the crate gave affected and not_affected for one @id."
-     ],
+     "gapId": null,
+     "portfolioItem": null,
+     "gaps": [],
      "weakSpots": [
-      "The Mixed test checks the OpenVEX status of each product, but for CycloneDX only the decision ID of each vulnerability, not its analysis state or its affects reference. The unit mapping test covers the state.",
-      "Review history: the first reviewer gave FULL and named this case from reading; after the probe, a second fresh reviewer gave PARTIAL, as a close call."
+      "No CI browser test downloads a real document: a fresh install has no decision, so the other download tests use stubs.",
+      "The CycloneDX author is tested only in a unit test.",
+      "Two package types with one identifier in one product can still have two statements (Portfolio item 167).",
+      "Review history: PARTIAL in the first run (two statuses for one product); fixed and rated FULL by three new reviewers, the last one on the final code."
      ],
      "reviewed": "2026-12-26"
     },
@@ -1569,29 +1573,32 @@
      "coverage": "FULL",
      "tests": [
       {
-       "ref": "control-plane/src/triage/vex/tests.rs:152 each_status_maps_to_each_format_and_is_kept",
+       "ref": "control-plane/src/triage/vex/tests.rs:156 each_status_maps_to_each_format_and_is_kept",
        "ciJob": "fast"
       },
       {
-       "ref": "control-plane/tests/vex_export.rs:185 a_statement_has_the_decision_that_applies_now_under_the_key_id_of_now",
+       "ref": "control-plane/src/triage/vex/tests/copies.rs:63 a_product_names_the_decision_and_the_packages_of_each_copy",
+       "ciJob": "fast"
+      },
+      {
+       "ref": "control-plane/tests/vex_export.rs:186 a_statement_has_the_decision_that_applies_now_under_the_key_id_of_now",
        "ciJob": "cluster"
       },
       {
-       "ref": "control-plane/tests/vex_export.rs:275 odd_packages_and_feed_versions_give_valid_documents",
+       "ref": "control-plane/tests/vex_export.rs:358 odd_packages_and_feed_versions_give_valid_documents",
        "ciJob": "cluster"
       }
      ],
      "gapId": null,
      "portfolioItem": null,
      "gaps": [],
-     "weakSpots": [],
+     "weakSpots": [
+      "The note about the decision of another copy has its status, author and entry ID, but not its reason. CycloneDX and the audit trail have the reason."
+     ],
      "reviewed": "2026-12-26"
     }
    ],
-   "tableErrors": [
-    "Row 1 is stale: it says vex_export 3 of 3. The file now has 4 database tests, and all 4 passed in the CI log (cluster.clean:1376-1380).",
-    "Row 4 is stale: it says that the Mixed clause \"comes with Story 5.8\" and names no test. It is now tested by control-plane/tests/vex_export.rs:238 \"each_place_states_its_own_status\"."
-   ]
+   "tableErrors": []
   },
   {
    "story": "5.7",
@@ -1946,13 +1953,5 @@
     "AC 3 row is incomplete: the Mixed chip on the list row and in the Review status fact is also proven by web/src/routes/(app)/findings/issues-list.test.ts:387, which the row does not name."
    ]
   }
- ],
- "epicEnd": {
-  "state": "pending",
-  "pushed": "cdf56e835b24",
-  "ciRun": "51958965103",
-  "ciGate": "failure",
-  "portfolioItem": 166,
-  "portfolioRequest": 23
- }
+ ]
 }

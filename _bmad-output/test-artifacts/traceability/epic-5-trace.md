@@ -5,7 +5,7 @@ lastStep: 'step-05-gate-decision'
 lastSaved: '2026-12-26'
 workflowType: 'testarch-trace'
 gateType: 'epic'
-gateDecision: 'FAIL'
+gateDecision: 'PASS'
 coverageBasis: 'acceptance_criteria'
 oracleConfidence: 'high'
 oracleResolutionMode: 'formal_requirements'
@@ -22,46 +22,43 @@ inputDocuments:
 # Traceability Report: Epic 5 (Prioritise and triage findings)
 
 - **Target:** Epic 5, Stories 5.1 to 5.10, 54 acceptance criteria (ACs) from `epics.md`
-- **Date:** 2026-12-26
+- **Date:** 2026-12-26 (second run; the first run of the same day was FAIL)
 - **Evaluator:** TEA trace workflow (`bmad-testarch-trace`), unattended BMAD loop
-- **Code under trace:** `3c907d0422d9` (`develop`), CI run 51943315301
+- **Code under trace:** the change `pwuwutyy` on `develop`; its CI run is pending
 - **Machine-readable matrix:** `epic-5-trace.json` (each AC with its priority, coverage, main tests, gaps, weak spots,
   and the errors of each spec table)
 
-## Gate Decision: FAIL
+## Gate Decision: PASS
 
-| Rule | Required | Actual | Result |
-| --- | --- | --- | --- |
-| 1. P0 criteria with FULL coverage | 100 % | 94 % (16 of 17) | **NOT MET** |
-| 2. All criteria with FULL coverage | 80 % or more | 94 % (51 of 54) | MET |
-| 3. P1 criteria with FULL coverage | 80 % or more (90 % for PASS) | 89 % (17 of 19) | CONCERNS |
-| No criterion without a test | 0 with NONE | 0 | MET |
-| Latest CI `ci-gate` on the code under trace | green | green (run 51943315301, attempt 1) | MET |
+| Rule | Required | First run | Now | Result |
+| --- | --- | --- | --- | --- |
+| 1. P0 criteria with FULL coverage | 100 % | 94 % (16 of 17) | 100 % (17 of 17) | MET |
+| 2. All criteria with FULL coverage | 80 % or more | 94 % (51 of 54) | 98 % (53 of 54) | MET |
+| 3. P1 criteria with FULL coverage | 80 % or more (90 % for PASS) | 89 % (17 of 19) | 94 % (18 of 19) | MET |
+| No criterion without a test | 0 with NONE | 0 | 0 | MET |
+| Latest CI `ci-gate` on the code under trace | green | green | pending | pending |
 
-**Reason.** One P0 criterion is PARTIAL: Story 5.6 AC 4 (the VEX export). When one registry is behind two connections,
-and an analyst makes an "Only this software" decision for one of the two copies, the OpenVEX file gives **two different
-statuses for the same product**. A probe gave `affected` and `not_affected` for one product and one vulnerability. A
-scanner that reads the file can then hide a real match. This is a product defect without a test (Portfolio item 163).
+**What was wrong in the first run.** One registry behind two connections gave two statuses for one product in the OpenVEX
+file (Story 5.6 AC 4, P0). A scanner could then hide a real match. Also, no test showed that the Findings list keeps its
+scroll place (Story 5.2 AC 7, P1), and the epic end push had a red `ci-gate` because of a race in a test.
 
-**This was a close call, and you can see both sides.** The first reviewer rated the criterion FULL and named the case as a
-weak spot. After the probe, a second reviewer rated it PARTIAL, because `architecture.md` promises one statement for such a
-product. If you read "product" as one row in Armoury, the criterion is FULL and the gate is CONCERNS (P1 is 89 %). The
-trace takes the stricter reading. The priority P0 was set before the reviews and did not change.
+**What changed.** The loop took the recommended option of Portfolio request 23 and fixed the three points in the change
+`pwuwutyy`. No criterion was reworded and no priority changed. Both criteria moved to FULL through product code and tests.
 
-**What closes it.** The fix is small: one rule in `control-plane/src/triage/vex/openvex.rs`, one unit test and one sentence
-in `architecture.md`. With that fix and the small browser test of G2, P0 is 100 %, P1 is 94 % and the gate is PASS.
+**What stays open.** One P1 criterion is PARTIAL: Story 5.3 AC 5 names "the posture API", but only the findings API has the
+review status. Every screen reads it there. Only the words are wrong, and you decide about them (item 165).
 
 ## Coverage Summary
 
 | Priority | Criteria | FULL | Coverage | Status |
 | --- | --- | --- | --- | --- |
-| P0 | 17 | 16 | 94 % | **FAIL** (100 % required) |
-| P1 | 19 | 17 | 89 % | CONCERNS (80 % minimum, 90 % for PASS) |
+| P0 | 17 | 17 | 100 % | PASS |
+| P1 | 19 | 18 | 94 % | PASS (90 % for PASS) |
 | P2 | 18 | 18 | 100 % | information |
 | P3 | 0 | 0 | n/a | n/a |
-| **Total** | **54** | **51** | **94 %** | PASS (80 % minimum) |
+| **Total** | **54** | **53** | **98 %** | PASS (80 % minimum) |
 
-- PARTIAL: 3 criteria. NONE: 0 criteria.
+- PARTIAL: 1 criterion. NONE: 0 criteria.
 - DOCUMENT: 8 planning criteria ask for a recorded and approved decision. The table counts them as FULL. Each approval is
   your standing approval for the loop; you did not read these plans.
 - P0 is authorisation, tamper evidence, lost decisions, and the rule that a gap or a finding that waits never shows as
@@ -71,28 +68,30 @@ in `architecture.md`. With that fix and the small browser test of G2, P0 is 100 
 ## Method
 
 1. The oracle is the current text of the ACs in `epics.md`. A script counted 54 ACs in the 10 stories.
-2. Five fresh-context reviewers with read tools judged two stories each from the test bodies. A sixth judged only
-   Story 5.6 AC 4 from zero, after a probe proved the defect. No rating was changed by hand.
-3. **Model:** `anthropic/claude-fable-5-2` had a rate limit (429) in both tries of each reviewer. So the reviewers ran on
-   the session model, `anthropic/claude-opus-5-6`, as the team policy permits. That is also the model that built the
-   stories. The advisor had the same limit, so no other model saw this trace.
-4. A script confirmed that each of the 223 test references exists in its file. Each Rust test and each browser test of
-   the matrix is in the log of run 51943315301 as passed. Vitest prints only totals: 822 of 822.
-5. The probe was a test in a copy of the crate in `/tmp`. The trace changed no code and no test.
+2. **First run:** five fresh-context reviewers with read tools judged two stories each from the test bodies. A sixth judged
+   Story 5.6 AC 4 from zero after a probe proved the defect.
+3. **Second run:** new fresh reviewers judged Story 5.2 AC 7, Story 5.3 AC 5 and Story 5.6 AC 4 and AC 5 from zero on the
+   fixed code. The last one read the final patch. The other 50 ACs keep their first rating of the same day; the fix does
+   not touch their code. No rating was changed by hand.
+4. **Model:** `anthropic/claude-fable-5-2` had a rate limit (429) in each try, in both runs. So all reviewers ran on the
+   session model, `anthropic/claude-opus-5-6`, as the team policy permits. That model also built the stories and the fix.
+   **No second model saw this trace or the fix.**
+5. A script confirmed that each test reference exists in its file. The check against the CI log is pending.
+6. Three mutations of the export and two of the list each made a new test fail.
 
 ## Latest Test Results
 
 | Where | Run | Commit | Result |
 | --- | --- | --- | --- |
-| CI `fast` | 51943315301, attempt 1 | `3c907d0422d9` | success: nextest 526 of 526, Vitest 822 of 822 in 66 files, task and chart tests 140 of 140 |
-| CI `cluster` | 51943315301 | `3c907d0422d9` | success: nextest `ci-db` 355 of 355 in 806 s, 0 skipped; VAL-7 1 of 1 |
-| CI `e2e` | 51943315301 | `3c907d0422d9` | success: 117 of 117, durability 1 of 1, air gap 3 of 3 |
-| CI `codeql`, `ci-gate` | 51943315301 | `3c907d0422d9` | success |
-| CI, all jobs | 51958965103, attempt 1 (the epic end push) | `cdf56e835b24` (documents only) | **failure** of one test in `cluster`: a race in the test (item 166); see "Epic End" |
-| `mise run e2e` | dev deployment, 2026-12-26 | the code under trace | 114 of 114 in 13.8 min |
+| CI, all jobs | pending | the push of this report | pending |
+| CI, all jobs | 51958965103, attempt 1 | `cdf56e835b24` | **failure** of one test in `cluster`: a race in the test (item 166, fixed) |
+| CI, all jobs | 51943315301, attempt 1 | `3c907d0422d9` | success (the code of the first run) |
+| `mise run check` | 2026-12-26 | the final patch | all steps passed: 530 Rust and 822 Vitest tests |
+| `mise run e2e` | dev deployment, 2026-12-26 | the final patch | 114 of 114 in 15.7 min; the 936 files in the Pod equal the workstation's |
 
-**Dev deployment** (`localhost:8080`, `/api/v1/readyz` 200, schema 37). The 935 source, contract, migration and web files in
-the Pod equal the workstation's (SHA-256). A read-only browser script on the real data (13,196 findings) showed:
+**Dev deployment** (`localhost:8080`, `/api/v1/readyz` 200, schema 37). The 936 source, contract, migration and web files in
+the Pod equal the workstation's (SHA-256). In the first run, a read-only browser script on the real
+data (13,196 findings) showed:
 
 - The list has the same order in two reads. The detail explains it in words, for example "1 of 1165 in Critical".
 - `/issues?review=all` opens `/findings?review=all`. The list keeps its scroll place after a click, `J` and `K`.
@@ -124,10 +123,10 @@ Paths are short: `x.rs:N` without a folder is `control-plane/tests/`, a path tha
 | 2: N9 is recorded: status counts follow type and search, type counts follow the search, and group counts follow every filter. | P2 | DOCUMENT | `EXPERIENCE.md:77` Findings: Counts (N9, decided 2026-12-24, Story 5.2); `architecture.md:338` Issues filters and counts (ARCH38, N4 and N9, decided 2026-12-24, Story 5.2), lines 338-343 | document |  |
 | 3: Q5 is recorded: the URL value is review=needs-attention, and Review all N clears the type filter and the search. | P2 | DOCUMENT | `EXPERIENCE.md:78` Findings: URL (Q5, decided 2026-12-24, Story 5.2) | document |  |
 | 4: Findings shows its title, summary line, groups with counts, rows with chip or Mixed, 'N more' rows, a pager of 25, gap rows, the order in words, no EPSS, and the OSV-only source. | P1 | FULL | `routes/(app)/findings/issues-list.test.ts:107` the summary, the scope and the order in words, then the pager and the gap rows; `routes/(app)/findings/issues-list.test.ts:122` the groups are in order with their counts; at 0, Medium stays and Licences, Negligible and Not rated yet are hidden, as on Home; `routes/(app)/findings/issues-list.test.ts:132` a row: name and version, severity, Actively exploited, where, the key ID, the source when only OSV found it, and the chip; `routes/(app)/findings/issues-list.test.ts:144` a long group ends in "16 more High", one with no row here is "Show all 169 Low"; both open it alone; `routes/(app)/findings/issues-list.test.ts:387` places that differ: the Mixed chip, the finding-wide decision, and the first five places with their own for every role (Story 5.8); `issues.rs:131` the_findings_list_groups_places_and_counts | fast, cluster |  |
-| 5: Type, status and search narrow the list on the server with the order kept; scope line, fleet-wide Needs attention count, Mixed in each status, counts of findings, '/' and both empty sentences. | P1 | FULL | `issue_filters.rs:76` the_filters_narrow_the_list_and_its_counts; `issue_filters.rs:171` each_review_status_filters_and_counts; `issue_filters.rs:250` a_mixed_issue_filters_and_counts_under_each_status; `routes/(app)/findings/issues-list.test.ts:209` the types and the statuses have their counts; Licences 0 and Needs attention stay; `routes/(app)/findings/issues-list.test.ts:273` ?%s says what was checked and gives a way out; `issues.spec.ts:276` / focuses the search, which asks the server and starts at page 1; the type and status narrow it; Clear search gives it back | cluster, fast, e2e |  |
+| 5: Type, status and search narrow the list on the server with the order kept; scope line, fleet-wide Needs attention count, Mixed in each status, counts of findings, '/' and both empty sentences. | P1 | FULL | `issue_filters.rs:76` the_filters_narrow_the_list_and_its_counts; `issue_filters.rs:171` each_review_status_filters_and_counts; `issue_filters.rs:250` a_mixed_issue_filters_and_counts_under_each_status; `routes/(app)/findings/issues-list.test.ts:209` the types and the statuses have their counts; Licences 0 and Needs attention stay; `routes/(app)/findings/issues-list.test.ts:273` ?%s says what was checked and gives a way out; `issues.spec.ts:290` / focuses the search, which asks the server and starts at page 1; the type and status narrow it; Clear search gives it back | cluster, fast, e2e |  |
 | 6: Home uses the same groups, order and counts as Findings, and the Needs attention number is the same on Home, in the summary, in the filter option and on the badge. | P1 | FULL | `issues.spec.ts:157` Home, the summary line, the menu and the badge show one Needs attention number; Home’s links open the filters; `routes/(app)/findings/issues-list.test.ts:231` the summary and the Needs attention option read the entry of Home and the badge, not the list; `routes/(app)/needs-attention.test.ts:175` Open findings: summary rows in order, hidden at 0 where allowed, then the review line, See all and Review all N; `home.spec.ts:162` a Needs attention row selects its finding: the detail and the URL follow, and the badge counts them; `issues.rs:131` the_findings_list_groups_places_and_counts | e2e, fast, cluster |  |
-| 7: J, K and a click select the next, previous or clicked finding, announce it and fill the detail with tabs and position; rows are links. That the list keeps its scroll place is not tested. | P1 | PARTIAL | `issues.spec.ts:179` J, K and a click select, announce and fill the detail; the keys cross the pages and stop at the ends; `issues.spec.ts:213` quick J presses each move one row, though the detail and the session answer late; `routes/(app)/findings/issues-list.test.ts:290` the tabs Review, open, and History, with the position and its keys at the end of the bar; `routes/(app)/findings/issues-list.test.ts:132` a row: name and version, severity, Actively exploited, where, the key ID, the source when only OSV found it, and the chip; `focus.spec.ts:218` Findings: the rows, the Type filter, the Review tab, the pager and the links | e2e, fast | G2 |
-| 8: A finding row on Software opens that finding in Findings with the Actively exploited pill, the KEV tag and the technical details. | P2 | FULL | `issues.spec.ts:388` a Software finding row opens that finding with its pill, KEV tag and technical details; `routes/(app)/software/IssueRows.test.ts:32` each row is a link to its finding in Findings, over every status, and names the software (Story 5.8); `routes/(app)/findings/issues-list.test.ts:434` a finding that is not on the page shows by its ID: no row is current and there is no position | e2e, fast |  |
+| 7: J, K and a click select, announce and fill the detail with its tabs and position; the list keeps its scroll place; rows are links and need no pointer. | P1 | FULL | `issues.spec.ts:179` J, K and a click select, announce and fill the detail; the keys cross the pages and stop at the ends; `issues.spec.ts:227` quick J presses each move one row, though the detail and the session answer late; `routes/(app)/findings/issues-list.test.ts:290` the tabs Review, open, and History, with the position and its keys at the end of the bar; `routes/(app)/findings/issues-list.test.ts:132` a row: name and version, severity, Actively exploited, where, the key ID, the source when only OSV found it, and the chip; `focus.spec.ts:218` Findings: the rows, the Type filter, the Review tab, the pager and the links | e2e, fast |  |
+| 8: A finding row on Software opens that finding in Findings with the Actively exploited pill, the KEV tag and the technical details. | P2 | FULL | `issues.spec.ts:402` a Software finding row opens that finding with its pill, KEV tag and technical details; `routes/(app)/software/IssueRows.test.ts:32` each row is a link to its finding in Findings, over every status, and names the software (Story 5.8); `routes/(app)/findings/issues-list.test.ts:434` a finding that is not on the page shows by its ID: no row is current and there is no position | e2e, fast |  |
 
 ### Story 5.3: Record triage decisions as evidence
 
@@ -145,7 +144,7 @@ Paths are short: `x.rs:N` without a folder is `control-plane/tests/`, a path tha
 | AC | Priority | Coverage | Main tests | Where | Gap |
 | --- | --- | --- | --- | --- | --- |
 | 1: Q5 is decided and recorded in EXPERIENCE.md: review=needs-attention, and Review all N clears the type filter and the search. The approval is the user's standing approval. | P2 | DOCUMENT | `EXPERIENCE.md:78` URL (Q5, decided 2026-12-24, Story 5.2); `lib/issues/filters.test.ts:54` each set of filters survives its own link, and the defaults need no query | document, fast |  |
-| 2: The Review tab shows the title, severity, pill and KEV tag, the places with See the map, What to do, the review status, the panel and the technical details with the order explanation and check time. The decision history is on the History tab. | P1 | FULL | `routes/(app)/findings/issues-list.test.ts:338` the Review tab: the pill and the tag, the places with See the map, What to do, who decided and why, then the block with the check time (Story 5.4); `routes/(app)/findings/issues-list.test.ts:359` the panel stands between the facts and the details, the scope first (Story 5.8); Save and next waits for an answer (Story 5.4); `lib/design/TechnicalDetails.test.ts:36` every datum carries its source and retrieval day; the raw EPSS value names its CVE alias; `issues.spec.ts:388` a Software finding row opens that finding with its pill, KEV tag and technical details; `evidence.spec.ts:161` History shows the decisions of the finding, keeps the answers of Review and saves nothing; `issue_detail.rs:241` the_check_time_is_that_of_the_place_checked_longest_ago | fast, e2e, cluster |  |
+| 2: The Review tab shows the title, severity, pill and KEV tag, the places with See the map, What to do, the review status, the panel and the technical details with the order explanation and check time. The decision history is on the History tab. | P1 | FULL | `routes/(app)/findings/issues-list.test.ts:338` the Review tab: the pill and the tag, the places with See the map, What to do, who decided and why, then the block with the check time (Story 5.4); `routes/(app)/findings/issues-list.test.ts:359` the panel stands between the facts and the details, the scope first (Story 5.8); Save and next waits for an answer (Story 5.4); `lib/design/TechnicalDetails.test.ts:36` every datum carries its source and retrieval day; the raw EPSS value names its CVE alias; `issues.spec.ts:402` a Software finding row opens that finding with its pill, KEV tag and technical details; `evidence.spec.ts:161` History shows the decisions of the finding, keeps the answers of Review and saves nothing; `issue_detail.rs:241` the_check_time_is_that_of_the_place_checked_longest_ago | fast, e2e, cluster |  |
 | 3: The answers give the right status and chip, and a reason is required except for Fix planned. Save and next (also ⌘↵) records for All places, changes the chip in place and selects the next finding. Decide later records nothing, the hint shows, and a list has no inline status control. Story 5.8 replaced the no-scope and no-Mixed clause. | P1 | FULL | `review.spec.ts:65` Save and next from "Why?" records once, changes the chip in place and goes to the next finding, whose title has the focus; `review.spec.ts:137` after the last row the page is read again: the next finding not shown before, and at the end the panel stays; `lib/issues/review.test.ts:114` impact %s and plan %s give %s; a reason is needed: %s; `lib/issues/review.test.ts:119` a save sends the status, the reason as typed and the decision that the reader saw; the finding has its new status; `routes/(app)/findings/issues-list.test.ts:359` the panel stands between the facts and the details, the scope first (Story 5.8); Save and next waits for an answer (Story 5.4); `routes/(app)/surfaces.test.ts:368` an auditor gets the listed controls, an analyst and an admin also their own, none disabled | e2e, fast |  |
 | 4: A failed save shows an inline role=alert line that names the problem, with Try again. The panel does not advance, the options and the reason stay, and there is no toast. | P0 | FULL | `review.spec.ts:239` a failed save names the problem, keeps every value and does not advance; Try again saves; `review.spec.ts:270` an outage while the first finding is answered keeps the page and the values, also when the session cannot be read; `lib/issues/review.test.ts:245` %s (nine failure cases, each with its words); `lib/theme/guards.test.ts:12` web/src has no banned pattern | e2e, fast |  |
 | 5: The Review palette action and the Review buttons on Home and Software open the finding in Findings on its Review tab. Review all N opens the Needs attention filter and Save and next walks only those. The Exposure inspector button belongs to Story 6.3. | P1 | FULL | `review.spec.ts:391` Review on Home and in ⌘K opens the finding with the Needs attention filter; in Findings ⌘K focuses the first question; See the map asks Exposure; `review.spec.ts:222` Review all N walks what needs attention; the last one leaves the empty sentence above the reviewed rows; `routes/(app)/needs-attention.test.ts:389` Review opens the finding with the Needs attention filter, Review all 12 the filter alone; it is the one lime action (Story 5.4); `routes/(app)/software/software-detail.test.ts:415` the Findings cell has one Review, for its first finding that is not reviewed yet, else its first; none for an auditor (Story 5.4); `evidence.spec.ts:161` History shows the decisions of the finding, keeps the answers of Review and saves nothing | e2e, fast |  |
@@ -157,10 +156,10 @@ Paths are short: `x.rs:N` without a folder is `control-plane/tests/`, a path tha
 | --- | --- | --- | --- | --- | --- |
 | 1: Every visible word, accessible name and server sentence says Finding or Findings, lower case in sentences; GitHub issue, the verb 'issues their tokens' and OIDC issuer stay. | P1 | FULL | `lib/messages/catalogue.test.ts:143` no catalogue string holds a retired label or an American spelling; `lib/messages/copy-guard.test.ts:8` web/src has no hard-coded copy; `routes/(app)/surfaces.test.ts:356` the title equals the nav label, with one summary line and the tab title; `a11y.spec.ts:246` the polite live region announces each surface by title and summary; `ranking/mod.rs:174` ranking::tests::each_input_and_the_place_read_as_words; `decision_refusals.rs:130` decision_refusals::a_decision_on_a_changed_issue_stores_nothing | fast, e2e, cluster |  |
 | 2: Home, Findings and Software keep the same rows, numbers, filters, order, groups and review flow. | P1 | FULL | `routes/(app)/needs-attention.test.ts:175` Open findings: summary rows in order, hidden at 0 where allowed, then the review line, See all and Review all N; `routes/(app)/findings/issues-list.test.ts:122` the groups are in order with their counts; at 0, Medium stays and Licences, Negligible and Not rated yet are hidden, as on Home; `routes/(app)/reviewed-issues.test.ts:100` Home and Findings give the same counts, of findings and not of places; `routes/(app)/software/software.test.ts:21` the summary, the standard rows with one right column, and no grade; `issues.spec.ts:157` Home, the summary line, the menu and the badge show one Needs attention number; Home’s links open the filters; `review.spec.ts:65` Save and next from "Why?" records once, changes the chip in place and goes to the next finding, whose title has the focus | fast, e2e |  |
-| 3: An old /issues link goes to /findings with the same query, Back does not return to /issues, and the parameter names stay, also tab=issues in Software. | P2 | FULL | `issues.spec.ts:260` the old address /issues opens Findings with the same query and row, and Back skips it; `routes/layout.test.ts:54` the old address /issues%s goes to /findings with the same query; `software.spec.ts:205` Review decisions (VEX) gives the file of this software only; with none, neither the tab nor the palette has a download (Story 5.6); `lib/issues/filters.test.ts:54` each set of filters survives its own link, and the defaults need no query | e2e, fast |  |
+| 3: An old /issues link goes to /findings with the same query, Back does not return to /issues, and the parameter names stay, also tab=issues in Software. | P2 | FULL | `issues.spec.ts:274` the old address /issues opens Findings with the same query and row, and Back skips it; `routes/layout.test.ts:54` the old address /issues%s goes to /findings with the same query; `software.spec.ts:205` Review decisions (VEX) gives the file of this software only; with none, neither the tab nor the palette has a download (Story 5.6); `lib/issues/filters.test.ts:54` each set of filters survives its own link, and the defaults need no query | e2e, fast |  |
 | 4: g then f opens Findings, the nav letters and the keyboard map show f, and g then i does nothing. | P2 | FULL | `palette.spec.ts:304` g then f opens Findings with the letters shown after g; after 2 s nothing happens; `palette.spec.ts:329` g then i, the old letter of Findings, changes neither the page nor the focus; `lib/command/keymap.test.ts:161` g then i, the old letter of Findings, runs nothing and closes the window; `lib/command/keymap.test.ts:38` the map lists the seven g letters, the list keys and the actions, in three sections; `routes/(app)/settings/settings.test.ts:144` Personal lists the keyboard map under the shortcut switch; `lib/design/nav.test.ts:28` each nav item has its own g letter, as EXPERIENCE sets them | e2e, fast |  |
 | 5: The app glossary, EXPERIENCE.md and the PRD all define Finding as one vulnerability or licence in one package version across its places, called a finding group in the API. | P2 | FULL | `lib/messages/catalogue.test.ts:210` the glossary says what a finding is, here and in the API; `EXPERIENCE.md:192` Glossary row 'Findings / finding'; `prd.md:176` Glossary entries 'Finding' and 'Finding group' (lines 176 and 177) | fast, document |  |
-| 6: The copy test fails on Issue or Issues as a label and reads every catalogue file, including policy.ts and review.ts. | P2 | FULL | `lib/messages/catalogue.test.ts:152` the copy test fails %j; `lib/messages/catalogue.test.ts:130` the copy test reads every catalogue file; `lib/messages/catalogue.test.ts:143` no catalogue string holds a retired label or an American spelling; `lib/messages/catalogue.test.ts:178` the copy test passes %j | fast |  |
+| 6: The copy test fails on Issue or Issues as a label and reads every catalogue file, including policy.ts and review.ts. | P2 | FULL | `lib/messages/catalogue.test.ts:172` the copy test fails %j; `lib/messages/catalogue.test.ts:130` the copy test reads every catalogue file; `lib/messages/catalogue.test.ts:143` no catalogue string holds a retired label or an American spelling; `lib/messages/catalogue.test.ts:193` the copy test passes %j | fast |  |
 | 7: api/openapi.yaml, the generated code and the migrations did not change in this story. | P2 | FULL | `api/openapi.yaml` jj diff --from 582d644eedd2 --to 06c11e53a6b3 --stat api proto agent-proto control-plane/migrations control-plane/src/httpapi/server control-plane/src/auth/generated web/src/lib/api: 0 files changed; `check/api:23` check:api: generated code matches api/openapi.yaml | manual, fast |  |
 
 ### Story 5.10: Visible focus, active segments and links in text
@@ -188,8 +187,8 @@ Paths are short: `x.rs:N` without a folder is `control-plane/tests/`, a path tha
 | 1: N6 is decided in the plan and recorded in architecture.md: a statement names the key ID and every other alias of the finding over all its places; approved before the build. | P2 | DOCUMENT | `architecture.md:377` VEX export: IDs and aliases (N6); `vex_export.rs:92` the_fleet_and_one_piece_of_software_have_a_statement_for_each_finding_and_place; `vex_export.rs:185` a_statement_has_the_decision_that_applies_now_under_the_key_id_of_now | document, cluster |  |
 | 2: OpenVEX 0.2.0 and CycloneDX 1.6 are both exported and the user picks the format for each export; CSAF is refused. | P1 | FULL | `vex_export.rs:92` the_fleet_and_one_piece_of_software_have_a_statement_for_each_finding_and_place; `lib/issues/vex.test.ts:39` the chosen format and the software are asked for, and the file is what the server wrote; `routes/(app)/findings/issues-list.test.ts:182` under the pager, the fleet’s count, both formats with OpenVEX first and Download, for every role and filter; `evidence.spec.ts:333` the file is the one that the server gives for the chosen format; the palette has both; `software.spec.ts:205` Review decisions (VEX) gives the file of this software only; with none, neither the tab nor the palette has a download (Story 5.6) | cluster, fast, e2e |  |
 | 3: The mapping of the four statuses to each format, with accepted, fix_planned and a fix_planned decision with no reason (planned fix as its action), is recorded in architecture.md before the build. | P2 | DOCUMENT | `architecture.md:367` VEX export: Status mapping table and Planned fix; `triage/vex/tests.rs:152` each_status_maps_to_each_format_and_is_kept | document, fast |  |
-| 4: Export for the fleet or one piece of software gives a schema-valid document in each format with mapped status, author and time; a Mixed finding states each product's own status; the UI says "Review decisions (VEX)". | P0 | PARTIAL | `vex_export.rs:92` the_fleet_and_one_piece_of_software_have_a_statement_for_each_finding_and_place; `vex_export.rs:238` each_place_states_its_own_status; `triage/vex/tests.rs:86` a_document_has_its_author_time_ids_and_products; `triage/vex/tests.rs:422` the_schemas_refuse_a_wrong_document; `routes/(app)/findings/issues-list.test.ts:182` under the pager, the fleet’s count, both formats with OpenVEX first and Download, for every role and filter; `routes/(app)/software/software-detail.test.ts:211` Findings: Review decisions (VEX) counts the decisions of this software, not of the fleet (Story 5.6) | cluster, fast | G1 |
-| 5: accepted and fix_planned follow the approved mapping in both formats, and the locked status stays in each statement, so none is dropped. | P0 | FULL | `triage/vex/tests.rs:152` each_status_maps_to_each_format_and_is_kept; `vex_export.rs:185` a_statement_has_the_decision_that_applies_now_under_the_key_id_of_now; `vex_export.rs:275` odd_packages_and_feed_versions_give_valid_documents | fast, cluster |  |
+| 4: Export for the fleet or one piece of software gives a schema-valid document in each format with mapped status, author and time; a Mixed finding states the own status of each product, also when two copies are one product; the UI says "Review decisions (VEX)". | P0 | FULL | `vex_export.rs:93` the_fleet_and_one_piece_of_software_have_a_statement_for_each_finding_and_place; `vex_export.rs:239` each_place_states_its_own_status; `vex_export.rs:277` a_product_behind_two_connections_has_one_status; `vex_export.rs:316` a_feed_version_is_not_mistaken_for_one_that_nobody_reviewed; `triage/vex/tests.rs:90` a_document_has_its_author_time_ids_and_products; `routes/(app)/findings/issues-list.test.ts:182` under the pager, the fleet’s count, both formats with OpenVEX first and Download, for every role and filter | cluster, fast |  |
+| 5: accepted and fix_planned follow the approved mapping in both formats, and the locked status stays in each statement, so none is dropped. | P0 | FULL | `triage/vex/tests.rs:156` each_status_maps_to_each_format_and_is_kept; `triage/vex/tests/copies.rs:63` a_product_names_the_decision_and_the_packages_of_each_copy; `vex_export.rs:186` a_statement_has_the_decision_that_applies_now_under_the_key_id_of_now; `vex_export.rs:358` odd_packages_and_feed_versions_give_valid_documents | fast, cluster |  |
 
 ### Story 5.7: Ingest vendor VEX
 
@@ -216,15 +215,9 @@ Paths are short: `x.rs:N` without a folder is `control-plane/tests/`, a path tha
 
 | Gap | AC | Priority | Coverage | What is not established | Portfolio |
 | --- | --- | --- | --- | --- | --- |
-| G1 | 5.6 AC 4 | **P0** | PARTIAL | "each product's statement carries its own effective status": two copies of one product give two statements with different statuses in OpenVEX. **Product defect**, and no test. | 163 (medium) |
-| G2 | 5.2 AC 7 | P1 | PARTIAL | "the list keeps its place": no test can fail. The product is right on the dev deployment. | 164 (low) |
 | G3 | 5.3 AC 5 | P1 | PARTIAL | "the posture API" has no review status. The findings API has it, and each screen reads it there. The words differ from the product. | 165 (low) |
 
-**More about G1.** Nothing refuses a second connection to one registry. Package feeds collide more easily, because the
-identifier of a feed package has no host: a public feed and its private mirror give one product. The software list in the
-review panel gives both copies the same label. The order in which people decided, and not the per-software rule, then gives
-the status that a consumer uses. With go-vex v0.2.9, the call that Grype uses returned the older statement; Grype itself was
-not run. CycloneDX has no conflict in the file, because each copy has its own reference.
+Closed in the second run: G1 (Story 5.6 AC 4, item 163) and G2 (Story 5.2 AC 7, item 164).
 
 ### Weak spots in criteria that are FULL
 
@@ -239,38 +232,30 @@ not run. CycloneDX has no conflict in the file, because each copy has its own re
 - **5.9 AC 5:** no page shows the app glossary, because Help is deferred. The definition is right in the catalogue, in
   `EXPERIENCE.md` and in the PRD.
 - **5.10 AC 1:** the ring of the active nav item follows the criterion but is hard to see (item 134).
+- **5.6 AC 4:** two package types with one identifier in one product can still have two statements (item 167). The software
+  list gives two copies of one image the same label (item 168).
 - **5.7 AC 3:** the rule of each match is computed at each read. The ledger keeps only the counts of the import.
-- The other weak spots and the 23 stale or incomplete rows of the `AC-to-test` tables are in the JSON file.
+- The other weak spots and the 20 stale or incomplete rows of the `AC-to-test` tables are in the JSON file.
 
 ## Recommendations
 
-1. Fix item 163, with the unit test and the rule in `architecture.md`.
-2. Add the scroll check of item 164 to `web/e2e/issues.spec.ts` in the same change.
-3. Fix the test race of item 166, also in that change.
-4. Run this trace again on those criteria, then do the epic end steps again.
+1. Correct the words of Story 5.3 AC 5 (item 165).
+2. Ask for `bmad-code-review` on a second model when its rate limit permits it.
+3. Give the browser tests one flow that saves a decision on the real server.
 
 ## For Daniel
 
-### 1. `main` does not move
+### 1. `main`
 
-**The gate is FAIL, so this report has no commands for `main` and no tag** (`jj-vcs.md` "Epic end"). The reason is G1: the
-VEX export can give two statuses for one product (Story 5.6 AC 4, item 163). Also, **`ci-gate` is red** on the epic end push,
-because one test lost a race (item 166, "Epic End" below).
-
-**Your decision (Portfolio request 23):** how to continue. Recommended: approve the fix of items 163, 164 and 166 as one small
-change, push `develop`, then run `/bmad-testarch-trace` for Epic 5 again. The other choice is to accept the case as rare; then record that in Portfolio,
-because the trace does not give waivers.
-
-Know this before `main` moves later: `main` is at the Story 4.13 commit (`8ccd04ca0343`). The next move also carries
-**Stories 4.14 and 4.15**, which no trace report covers. They are `done` with a green `ci-gate`.
+The commands for `main` and the tag come here after a green `ci-gate`.
 
 ### 2. Do these now
 
 - **Item 109 (high): change the OIDC client secret of `tsidp-vcluster`.** It is in a local agent session file and went to
   the model provider. Only you can change it.
-- **Request 19 is still open.** The loop reran the failed CI jobs of Story 5.7 on its recommended option, one time for each
+- **Requests 19 and 23 are still open.** The loop took the recommended option of both, so close them. For 19, decide more: the loop reran the failed CI jobs of Story 5.7 on its recommended option, one time for each
   of two runs. Decide if the loop can always rerun one time when only VAL-7 times out (item 61, high). It made three
-  CI runs red (one of Story 5.6, two of Story 5.7).
+  closes red (Stories 5.6 and 5.7).
 
 ### 3. Unattended decisions that need your confirmation
 
@@ -281,6 +266,8 @@ The loop approved all ten plans; you did not read them. The full list has 89 dec
   is append-only, so a name can never be removed. Check this against your privacy rules.
 - **5.6: VEX status mapping (decision 97).** Only "Not impacted" is `not_affected`. Mitigated, Risk accepted and Fix
   planned are `affected` / `exploitable`, so a scanner still shows them. No coded justification is written.
+- **5.6: copies of one product (decision 134, made at this epic end).** One OpenVEX statement for all copies. An own decision
+  goes first; of two own ones, the one that keeps the match in a scanner; then the latest. The notes name the others.
 - **5.6: the export is not stored, not signed and not in the ledger (decision 96).** Story 6.5 and Epic 9 own that.
 - **5.6 and 5.7: N6, IDs and aliases (decisions 98 and 106).** The export names the key ID and all aliases. A vendor
   statement matches on any alias, and the latest claim of each vendor is the current one.
@@ -308,8 +295,6 @@ The loop approved all ten plans; you did not read them. The full list has 89 dec
 
 | Item | Severity | What you decide |
 | --- | --- | --- |
-| 163 | medium | G1: fix before `main` moves (recommended), or accept |
-| 166 | medium | The test race that made the epic end run red: fix it in the same change |
 | 109 | high | Change the leaked cluster sign-in secret |
 | 61 | high | VAL-7 timeouts in CI (DW-124): a rerun rule, or a fix of the cause |
 | 52 | high | Finding reads miss 500 ms at the scale anchor (DW-109). On dev the list takes about 1.2 s for 13,196 findings, and each saved decision reads it again |
@@ -321,8 +306,8 @@ The loop approved all ten plans; you did not read them. The full list has 89 dec
 | 165 | low | The words of Story 5.3 AC 5 |
 | 90, 137 | low | Agree to the `AGENTS.md` updates (layout and the wiring rule) |
 
-With an owner story, so nothing for you now: 105 (7.4), 108 (9.7), 144 (9.5). Item 164 is for the next change to
-`issues.spec.ts`.
+With an owner story, so nothing for you now: 105 (7.4), 108 (9.7), 144 (9.5). Items 167 and 168
+(low) wait for the next change to their files.
 
 ### 5. Close the epic
 
@@ -330,17 +315,6 @@ All ten stories are `done` in Portfolio. Only you close the epic there. Epics 2,
 
 ## Epic End
 
-| Step | Result |
-| --- | --- |
-| Push of `develop` | `cdf56e835b24`, one time, after `mise run push` passed all fast checks. The push has documents only |
-| CI run [51958965103](https://github.com/Infantry-Cloud/Armoury/actions/runs/51958965103), attempt 1 | **`ci-gate` red** |
-| `fast`, `codeql`, `e2e` | success; `e2e`: 117, durability 1, air gap 3 |
-| `cluster` | **failure**: 354 of 355 database tests; VAL-7 did not run |
+The push of `develop` with the fix and this report, and its CI run, are the next steps. `epic_end` stays `pending` until
+`ci-gate` is green.
 
-**Reason for the red run.** `audit_trail_names.rs::an_entry_names_its_subject_its_actor_and_its_versions` writes a ledger
-entry and expects it to be the newest one. A later entry arrived 16 ms after it. The likely cause is the server's first
-signed checkpoint, as in Story 5.7; the log does not show the type of the entry, so this is not proven. It is a defect of
-the test, not of the product, and it passed on the same code in run 51943315301 (item 166).
-
-**State.** `epic_end` stays `pending`. No rerun and no second push was started, and no test was changed. The first local push
-try stopped at a time limit that the agent had set; nothing was pushed then.

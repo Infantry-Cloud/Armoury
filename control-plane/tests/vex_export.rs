@@ -17,6 +17,7 @@ mod schema;
 const VEX: &str = "/api/v1/vex";
 const A: &str = "00000000-0000-7000-8000-00000000000a";
 const FEED: &str = "00000000-0000-7000-8000-00000000000b";
+const AGAIN: &str = "00000000-0000-7000-8000-00000000000c";
 const LOG4J: &str = "CVE-2021-44228";
 const GHSA: &str = "GHSA-jfh8-c2jp-5v3q";
 const OTHER: &str = "CVE-2021-45046";
@@ -268,6 +269,88 @@ async fn each_place_states_its_own_status(superuser: PgPool) -> TestResult {
     assert_eq!(ids, [&wide["id"], &own["decision"]["id"], &wide["id"]]);
     let (openvex, _) = exported(&server, &auditor, Some(2))?;
     assert_eq!(stated(&openvex), [is(LOG4J, 2, "not_affected")]);
+    Ok(())
+}
+
+/// One registry behind two connections, and a decision for one of the two copies of an image.
+#[sqlx::test(migrations = false)]
+async fn a_product_behind_two_connections_has_one_status(superuser: PgPool) -> TestResult {
+    let (store, server, auditor) = served(&superuser, "vexcopies").await?;
+    let mut sql = store.sql().await?;
+    fleet(&mut sql, 2).await?;
+    connection(&mut sql, AGAIN, "https://ghcr.io", "status = 'ok'").await?;
+    query(
+        "UPDATE inventory.artifacts SET connection_id = $1::uuid, repository = 'acme/app-1', \
+         digest = $2 WHERE repository = 'acme/app-2'",
+    )
+    .bind(AGAIN)
+    .bind(digest(1))
+    .execute(&mut sql)
+    .await?;
+    for n in 1..=2 {
+        finding(&mut sql, n, &log4j()).await?;
+    }
+    let analyst = store.session_for("analyst").await?;
+    let issue = issue_id(&server, &auditor, LOG4J)?;
+
+    server.decided_for(&analyst, &issue, 2, "not_affected")?;
+    server.decided(&analyst, &issue, "accepted")?;
+    let (openvex, cyclonedx) = exported(&server, &auditor, None)?;
+    assert_eq!(stated(&openvex), [is(LOG4J, 1, "not_affected")]);
+    let copies = cyclonedx["vulnerabilities"].as_array().map(Vec::len);
+    assert_eq!(copies, Some(2));
+    // The file of one copy has the decision of that copy.
+    let (openvex, _) = exported(&server, &auditor, Some(1))?;
+    assert_eq!(stated(&openvex), [is(LOG4J, 1, "accepted")]);
+    // Of two own decisions that both keep the match, the latest: first copy 1, then copy 2.
+    for (n, status) in [(1, "mitigated"), (2, "fix_planned"), (1, "accepted")] {
+        server.decided_for(&analyst, &issue, n, status)?;
+        let (openvex, _) = exported(&server, &auditor, None)?;
+        assert_eq!(stated(&openvex), [is(LOG4J, 1, status)]);
+    }
+    Ok(())
+}
+
+/// Two feeds with one name and version: equal contents share the purl, others have their digest in the ID.
+#[sqlx::test(migrations = false)]
+async fn a_feed_version_is_not_mistaken_for_one_that_nobody_reviewed(
+    superuser: PgPool,
+) -> TestResult {
+    let (store, server, auditor) = served(&superuser, "vexfeeds").await?;
+    let mut sql = store.sql().await?;
+    fleet(&mut sql, 2).await?;
+    let ok = "status = 'ok'";
+    connection(&mut sql, FEED, "https://pypi.org", ok).await?;
+    connection(&mut sql, AGAIN, "https://pypi.acme.example", ok).await?;
+    for (n, feed, name) in [(1, FEED, "Acme_Lib"), (2, AGAIN, "acme-lib")] {
+        query(
+            "UPDATE inventory.artifacts SET connection_id = $1::uuid, artifact_type = 'package', \
+             ecosystem = 'pypi', repository = $2, version = '1.0', tags = '{}' WHERE id = $3::uuid",
+        )
+        .bind(feed)
+        .bind(name)
+        .bind(software(n))
+        .execute(&mut sql)
+        .await?;
+        finding(&mut sql, n, &log4j()).await?;
+    }
+    let analyst = store.session_for("analyst").await?;
+    let issue = issue_id(&server, &auditor, LOG4J)?;
+    server.decided_for(&analyst, &issue, 1, "not_affected")?;
+
+    let id = |only| -> TestResult<Value> {
+        let (openvex, _) = exported(&server, &auditor, only)?;
+        assert_eq!(stated(&openvex), [is(LOG4J, 1, "not_affected")]);
+        Ok(openvex["statements"][0]["products"][0]["@id"].clone())
+    };
+    let own = format!("pkg:pypi/acme-lib@1.0?checksum={}", digest(1));
+    assert_eq!(id(None)?, own);
+    assert_eq!(id(Some(1))?, own);
+    query("UPDATE inventory.artifacts SET digest = $1")
+        .bind(digest(1))
+        .execute(&mut sql)
+        .await?;
+    assert_eq!(id(None)?, "pkg:pypi/acme-lib@1.0");
     Ok(())
 }
 

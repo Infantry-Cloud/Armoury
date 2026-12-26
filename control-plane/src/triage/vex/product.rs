@@ -7,7 +7,7 @@ use super::Error;
 use crate::inventory::{DOCKER_HUB_HOSTS, encoded_path, host, purl, pypi_name};
 
 /// A digest algorithm that an artifact can have.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Algorithm {
     Sha1,
     Sha256,
@@ -83,6 +83,18 @@ impl TryFrom<Artifact> for Software {
             algorithm,
             hash,
         })
+    }
+}
+
+impl Software {
+    /// The purl of a feed version with its digest, which tells it from another with the same purl.
+    pub fn purl_with_checksum(&self) -> String {
+        let algorithm = match self.algorithm {
+            Algorithm::Sha1 => "sha1",
+            Algorithm::Sha256 => "sha256",
+            Algorithm::Sha512 => "sha512",
+        };
+        format!("{}?checksum={algorithm}:{}", self.purl, self.hash)
     }
 }
 

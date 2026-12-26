@@ -150,6 +150,7 @@ const rows = () => page.locator('[data-issue-row]');
 const current = () => page.locator('[data-issue-row][aria-current="true"]');
 const title = () => page.locator('[data-issue-overview] h2');
 const position = () => page.locator('[data-position]');
+const scrollPlace = () => page.evaluate(() => window.scrollY);
 const region = () => page.locator('[role="status"][aria-live="polite"][aria-atomic="true"]');
 const menu = () => page.getByRole('combobox', { name: 'Review status' });
 const field = () => page.getByRole('searchbox', { name: 'Find a package or vulnerability' });
@@ -189,6 +190,19 @@ test('J, K and a click select, announce and fill the detail; the keys cross the 
 	await expect(title()).toHaveText('pkg-2 1.0.0');
 	await expect(position()).toContainText('2 of 27');
 	await expect(region()).toHaveText('Findings — pkg-2 1.0.0 CVE-2026-1001');
+	await rows().nth(12).scrollIntoViewIfNeeded();
+	const place = await scrollPlace();
+	expect(place).toBeGreaterThan(0);
+	for (const [select, name] of [
+		[() => rows().nth(12).click(), 'pkg-13 1.0.0'],
+		[() => page.keyboard.press('j'), 'pkg-14 1.0.0'],
+		[() => page.keyboard.press('k'), 'pkg-13 1.0.0']
+	] as const) {
+		await select();
+		await expect(title()).toHaveText(name);
+		await expect(page).toHaveURL(new RegExp(`issue=i${name.slice(4, 6)}$`));
+		expect(await scrollPlace()).toBe(place);
+	}
 	await rows().nth(24).click();
 	await expect(title()).toHaveText('pkg-25 1.0.0');
 	await expect(page.locator('[data-issue-overview]')).toBeInViewport();
