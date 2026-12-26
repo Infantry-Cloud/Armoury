@@ -62,7 +62,7 @@
  "5-5-audit-trail-in-reports-and-on-every-item": "done",
  "5-6-emit-vex-from-review-decisions": "done",
  "5-7-ingest-vendor-vex": "done",
- "5-8-review-scope-all-places-or-only-this-software": "review",
+ "5-8-review-scope-all-places-or-only-this-software": "done",
  "6-1-graph-projection-of-inventory-and-findings": "backlog",
  "6-2-blast-radius-query-api": "backlog",
  "6-3-exposure-surface-answer-and-table-from-k": "backlog",

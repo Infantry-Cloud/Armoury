@@ -125,6 +125,14 @@ Web (`web/src/`):
 - 2026-12-26 -- The advisor call before the end failed (rate limit), so it gave no advice.
 - 2026-12-26 -- Portfolio: items 127 and 143 resolved; item 105 moved to Story 7.4 with only its licence rows open.
 - 2026-12-26 -- Build ends: spec `done`, Portfolio `review`. `mise run dev` ends with this session, so the close stage must start it. No push.
+- 2026-12-26 -- Close stage (unattended run). `localhost:8080` answered 200 at the start through a `kubectl port-forward` of another terminal, but the server of the Build session stopped at 09:17:36. This stage started `mise run dev`, as the Build record asks.
+- 2026-12-26 -- Close stage, patch `0958dfe5`: `MISE_SHELLCHECK_VERSION=0.12.0 mise run check` passed (DW-136; 526 Rust and 822 Vitest tests). `/api/v1/readyz` answered 200 (schema 37), and the 1,051 source, contract, migration and web files in the Pod equal the workstation's (SHA-256). `mise run e2e`: 114 of 114 in 16.1 min.
+- 2026-12-26 -- Unattended: the close stage ended the dev container with `okteto down` before each push, as at the Story 5.7 close. `develop` was pushed to `0958dfe5`.
+- 2026-12-26 -- CI run https://github.com/Infantry-Cloud/Armoury/actions/runs/51931565024 on `0958dfe5`: `ci-gate` red. `fast`, `codeql` and `cluster` passed (355 of 355 database tests, VAL-7), and so did the 117 smoke tests of `e2e`. The durability spec (VAL-10) got 429 at its sign-in: the smoke run had made 20 sign-in attempts in 10 minutes, the limit of one address for 15 minutes, and `review-scope.spec.ts` had added one of them. A defect of this story's tests, not of the product, and a rerun would not fix it.
+- 2026-12-26 -- Unattended: the spec files that open a page as the bootstrap admin share one session for each worker (`web/e2e/session.ts`, change `uvltsmtv`). No assertion and no limit changed. The local `e2e` run now makes 10 attempts.
+- 2026-12-26 -- The next `mise run e2e` gave 104 passed, 1 failed and 9 not run: the first hook of `a11y.spec.ts` passed its 30 s limit, because one `kubectl` call took 6 to 9 s. The hook now has the 120 s that the hooks of `evidence.spec.ts` and `focus.spec.ts` have.
+- 2026-12-26 -- Final patch `3c907d04` (tested as `fce7711e`, only its description changed): `MISE_SHELLCHECK_VERSION=0.12.0 mise run check` passed (526 Rust and 822 Vitest tests), the 1,051 files in the Pod equal the workstation's, and `mise run e2e` gave 114 of 114 in 13.2 min. Unattended: a second push of `develop` (`jj-vcs.md` "Story close", step 5).
+- 2026-12-26 -- CI run https://github.com/Infantry-Cloud/Armoury/actions/runs/51943315301 on `3c907d04`: `ci-gate` green. `fast` and `codeql` passed; `cluster`: 355 of 355 database tests and VAL-7; `e2e`: 117, durability 1, air-gap 3. The story owns no open Portfolio item (127 and 143 resolved, 105 with Story 7.4, 160 with its files as the owner). Story closed in Portfolio.
 
 ## Review Triage Log
 
