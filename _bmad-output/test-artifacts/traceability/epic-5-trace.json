@@ -1946,5 +1946,13 @@
     "AC 3 row is incomplete: the Mixed chip on the list row and in the Review status fact is also proven by web/src/routes/(app)/findings/issues-list.test.ts:387, which the row does not name."
    ]
   }
- ]
+ ],
+ "epicEnd": {
+  "state": "pending",
+  "pushed": "cdf56e835b24",
+  "ciRun": "51958965103",
+  "ciGate": "failure",
+  "portfolioItem": 166,
+  "portfolioRequest": 23
+ }
 }

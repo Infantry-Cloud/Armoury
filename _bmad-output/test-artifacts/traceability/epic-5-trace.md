@@ -88,7 +88,7 @@ in `architecture.md`. With that fix and the small browser test of G2, P0 is 100 
 | CI `cluster` | 51943315301 | `3c907d0422d9` | success: nextest `ci-db` 355 of 355 in 806 s, 0 skipped; VAL-7 1 of 1 |
 | CI `e2e` | 51943315301 | `3c907d0422d9` | success: 117 of 117, durability 1 of 1, air gap 3 of 3 |
 | CI `codeql`, `ci-gate` | 51943315301 | `3c907d0422d9` | success |
-| CI, all jobs | the epic end push | see "Epic End" | see "Epic End" |
+| CI, all jobs | 51958965103, attempt 1 (the epic end push) | `cdf56e835b24` (documents only) | **failure** of one test in `cluster`: a race in the test (item 166); see "Epic End" |
 | `mise run e2e` | dev deployment, 2026-12-26 | the code under trace | 114 of 114 in 13.8 min |
 
 **Dev deployment** (`localhost:8080`, `/api/v1/readyz` 200, schema 37). The 935 source, contract, migration and web files in
@@ -246,17 +246,19 @@ not run. CycloneDX has no conflict in the file, because each copy has its own re
 
 1. Fix item 163, with the unit test and the rule in `architecture.md`.
 2. Add the scroll check of item 164 to `web/e2e/issues.spec.ts` in the same change.
-3. Run this trace again on those criteria, then do the epic end steps again.
+3. Fix the test race of item 166, also in that change.
+4. Run this trace again on those criteria, then do the epic end steps again.
 
 ## For Daniel
 
 ### 1. `main` does not move
 
 **The gate is FAIL, so this report has no commands for `main` and no tag** (`jj-vcs.md` "Epic end"). The reason is G1: the
-VEX export can give two statuses for one product (Story 5.6 AC 4, item 163).
+VEX export can give two statuses for one product (Story 5.6 AC 4, item 163). Also, **`ci-gate` is red** on the epic end push,
+because one test lost a race (item 166, "Epic End" below).
 
-**Your decision:** how to continue. Recommended: approve the fix of items 163 and 164 as one small change, then run
-`/bmad-testarch-trace` for Epic 5 again. The other choice is to accept the case as rare; then record that in Portfolio,
+**Your decision (Portfolio request 23):** how to continue. Recommended: approve the fix of items 163, 164 and 166 as one small
+change, push `develop`, then run `/bmad-testarch-trace` for Epic 5 again. The other choice is to accept the case as rare; then record that in Portfolio,
 because the trace does not give waivers.
 
 Know this before `main` moves later: `main` is at the Story 4.13 commit (`8ccd04ca0343`). The next move also carries
@@ -307,6 +309,7 @@ The loop approved all ten plans; you did not read them. The full list has 89 dec
 | Item | Severity | What you decide |
 | --- | --- | --- |
 | 163 | medium | G1: fix before `main` moves (recommended), or accept |
+| 166 | medium | The test race that made the epic end run red: fix it in the same change |
 | 109 | high | Change the leaked cluster sign-in secret |
 | 61 | high | VAL-7 timeouts in CI (DW-124): a rerun rule, or a fix of the cause |
 | 52 | high | Finding reads miss 500 ms at the scale anchor (DW-109). On dev the list takes about 1.2 s for 13,196 findings, and each saved decision reads it again |
@@ -327,5 +330,17 @@ All ten stories are `done` in Portfolio. Only you close the epic there. Epics 2,
 
 ## Epic End
 
-The push of `develop` with this report and its CI run are the next steps. `epic_end` stays `pending` until `ci-gate` is green.
+| Step | Result |
+| --- | --- |
+| Push of `develop` | `cdf56e835b24`, one time, after `mise run push` passed all fast checks. The push has documents only |
+| CI run [51958965103](https://github.com/Infantry-Cloud/Armoury/actions/runs/51958965103), attempt 1 | **`ci-gate` red** |
+| `fast`, `codeql`, `e2e` | success; `e2e`: 117, durability 1, air gap 3 |
+| `cluster` | **failure**: 354 of 355 database tests; VAL-7 did not run |
 
+**Reason for the red run.** `audit_trail_names.rs::an_entry_names_its_subject_its_actor_and_its_versions` writes a ledger
+entry and expects it to be the newest one. A later entry arrived 16 ms after it. The likely cause is the server's first
+signed checkpoint, as in Story 5.7; the log does not show the type of the entry, so this is not proven. It is a defect of
+the test, not of the product, and it passed on the same code in run 51943315301 (item 166).
+
+**State.** `epic_end` stays `pending`. No rerun and no second push was started, and no test was changed. The first local push
+try stopped at a time limit that the agent had set; nothing was pushed then.
