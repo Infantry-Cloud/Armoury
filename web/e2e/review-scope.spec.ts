@@ -2,7 +2,7 @@
 // a missing choice; a failed save and another person's decision keep the scope. Every answer is a stub; axe and reflow of the panel are in review.spec.ts.
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { decide, fail, reset, serve, server, SOFTWARE } from './review-server';
-import { signInAdmin, signOut, type AdminSession } from './session';
+import { closeAdmin, openAdmin, type AdminSession } from './session';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -10,12 +10,12 @@ let session: AdminSession;
 let page: Page;
 
 test.beforeAll(async ({ browser, baseURL, request }) => {
-	session = await signInAdmin(browser, baseURL, request);
+	session = await openAdmin(browser, baseURL, request);
 	page = session.page;
 	await serve(page, 'ana');
 });
 test.beforeEach(reset);
-test.afterAll(() => signOut(session));
+test.afterAll(() => closeAdmin(session));
 
 const row = (name: string) =>
 	page

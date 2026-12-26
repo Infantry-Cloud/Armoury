@@ -23,7 +23,7 @@ import {
 	type Pod,
 	type Selector
 } from './cluster';
-import { signInAdmin, signOut } from './session';
+import { closeAdmin, openAdmin } from './session';
 
 // Targets that the egress policy must block, as `host:port`. The Sigstore hosts are the public
 // Fulcio, Rekor and TUF repository, which a signature check must never call (Story 4.10, AC 4).
@@ -194,7 +194,7 @@ test('the posture names the bundle and Settings → Sources offers the import to
 }) => {
 	// Sign-in, two pages and an upload: the dev port-forward took 29 s for the upload steps alone.
 	test.setTimeout(2 * 60_000);
-	const session = await signInAdmin(browser, baseURL, request);
+	const session = await openAdmin(browser, baseURL, request);
 	try {
 		const answer = await session.page.request.get('/api/v1/posture', { headers: session.headers });
 		expect(answer.status()).toBe(200);
@@ -224,6 +224,6 @@ test('the posture names the bundle and Settings → Sources offers the import to
 		const envelope = (await response.json()) as { error: { message: string } };
 		await expect(bundle.getByRole('alert')).toHaveText(envelope.error.message);
 	} finally {
-		await signOut(session);
+		await closeAdmin(session);
 	}
 });

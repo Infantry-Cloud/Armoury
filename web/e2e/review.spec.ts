@@ -3,7 +3,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { decide, fail, reset, serve, server } from './review-server';
-import { signInAdmin, signOut, type AdminSession } from './session';
+import { closeAdmin, openAdmin, type AdminSession } from './session';
 import { CLAIM } from '../src/lib/issues/vendor-claim-fixture';
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
@@ -17,7 +17,7 @@ let before: object;
 let username: string;
 
 test.beforeAll(async ({ browser, baseURL, request }) => {
-	session = await signInAdmin(browser, baseURL, request);
+	session = await openAdmin(browser, baseURL, request);
 	page = session.page;
 	const { headers } = session;
 	before = await (await page.request.get(PREFERENCES, { headers })).json();
@@ -30,7 +30,7 @@ test.beforeEach(reset);
 
 test.afterAll(async () => {
 	if (before) await page.request.put(PREFERENCES, { headers: session.headers, data: before });
-	await signOut(session);
+	await closeAdmin(session);
 });
 
 /** Opens `path` once the preferences are here: single keys do nothing before that. */

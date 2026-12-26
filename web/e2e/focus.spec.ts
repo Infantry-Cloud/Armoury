@@ -3,7 +3,7 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { themeColours } from '../src/lib/theme/design';
 import { ENTRIES, auditTrail, reset, serve } from './review-server';
-import { signInAdmin, signOut, type AdminSession } from './session';
+import { closeAdmin, openAdmin, type AdminSession } from './session';
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
@@ -17,12 +17,12 @@ let page: Page;
 test.beforeAll(async ({ browser, baseURL, request }) => {
 	// NOTE: the timeout above does not reach a hook, and kubectl can take 10-20 s for the credential.
 	test.setTimeout(120_000);
-	session = await signInAdmin(browser, baseURL, request);
+	session = await openAdmin(browser, baseURL, request);
 	page = session.page;
 });
 
 test.afterAll(async () => {
-	await signOut(session);
+	await closeAdmin(session);
 });
 
 const answer = (json: object) => (route: Route) => route.fulfill({ json });

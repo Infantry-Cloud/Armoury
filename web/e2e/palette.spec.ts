@@ -1,9 +1,8 @@
 // Story 1.8 (UX-DR6, UX-DR7): the ⌘K palette from a field, the button and `?`; focus return; search, the
 // no-match answer and the theme; `g` navigation, its timeout and the switch; J and K in Settings; axe on the palette.
-// NOTE: it signs in 1 time per run, through the API; the address limit allows 20 attempts in 15 minutes.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { signInAdmin, signOut, type AdminSession } from './session';
+import { closeAdmin, openAdmin, type AdminSession } from './session';
 
 // NOTE: reading the credential through kubectl can take 10-20 s against a remote cluster.
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
@@ -28,7 +27,7 @@ const read = async (): Promise<Preferences> => {
 };
 
 test.beforeAll(async ({ browser, baseURL, request }) => {
-	session = await signInAdmin(browser, baseURL, request);
+	session = await openAdmin(browser, baseURL, request);
 	({ page, headers } = session);
 	// The shared admin may hold any saved preferences: start from Light with the shortcuts on.
 	before = await read();
@@ -37,7 +36,7 @@ test.beforeAll(async ({ browser, baseURL, request }) => {
 
 test.afterAll(async () => {
 	if (before) await save(before);
-	await signOut(session);
+	await closeAdmin(session);
 });
 
 /** Opens a route and waits for its surface and the preferences, which turn the single keys on. */

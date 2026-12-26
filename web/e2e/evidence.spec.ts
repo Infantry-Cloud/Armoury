@@ -4,13 +4,12 @@
 // which keeps the answers of its Review, and the way from a finding to its entries in Reports. axe passes.
 // Story 5.6 (FR15): the review decisions as a VEX file in each format, on the real data and with stubs, and a download that fails.
 // Story 5.7 (FR15): the import of a vendor's document with stubs, a refusal, and one import on the real data that matches nothing.
-// NOTE: it signs in once per run; the address limit allows 20 attempts in 15 minutes.
 import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { AGE_IMAGE, kubectl, pods, statefulSet } from './cluster';
 import { ENTRIES, auditTrail, decide, fail, reset, serve, server } from './review-server';
-import { signInAdmin, signOut, type AdminSession } from './session';
+import { closeAdmin, openAdmin, type AdminSession } from './session';
 import { vendorDocuments } from './vendor-server';
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
@@ -23,12 +22,12 @@ let page: Page;
 test.beforeAll(async ({ browser, baseURL, request }) => {
 	// NOTE: reading the credential through kubectl can take 10-20 s against a remote cluster.
 	test.setTimeout(120_000);
-	session = await signInAdmin(browser, baseURL, request);
+	session = await openAdmin(browser, baseURL, request);
 	page = session.page;
 });
 
 test.afterAll(async () => {
-	await signOut(session);
+	await closeAdmin(session);
 });
 
 const VERIFICATION = '/api/v1/evidence/verification';

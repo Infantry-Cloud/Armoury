@@ -4,7 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import type { components } from '../src/lib/api/schema';
-import { signInAdmin, signOut, type AdminSession } from './session';
+import { closeAdmin, openAdmin, type AdminSession } from './session';
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
@@ -20,12 +20,12 @@ let session: AdminSession;
 let page: Page;
 
 test.beforeAll(async ({ browser, baseURL, request }) => {
-	session = await signInAdmin(browser, baseURL, request);
+	session = await openAdmin(browser, baseURL, request);
 	page = session.page;
 });
 
 test.afterAll(async () => {
-	await signOut(session);
+	await closeAdmin(session);
 });
 
 /** A one-connection answer: 10 in scope with 4 waiting while `active`, else 3 all checked. */

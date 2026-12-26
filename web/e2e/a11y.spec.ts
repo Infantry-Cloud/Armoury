@@ -29,6 +29,8 @@ let page: Page;
 let headers: Record<string, string>;
 
 test.beforeAll(async ({ browser, baseURL, request }) => {
+	// NOTE: the timeout above does not reach a hook, and this first one reads the credential through kubectl.
+	test.setTimeout(120_000);
 	const admin = bootstrapAdmin();
 	const signedIn = await request.post('/api/v1/sessions', {
 		data: { username: admin.username, password: admin.password }

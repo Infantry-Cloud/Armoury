@@ -2,7 +2,7 @@
 // saved list, and shows a refusal inline, then reads the policy again. Every policy answer is a stub through
 // `page.route`, so the cluster's policy does not change.
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { signInAdmin, signOut, type AdminSession } from './session';
+import { closeAdmin, openAdmin, type AdminSession } from './session';
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
@@ -37,7 +37,7 @@ const keyless = (subject: string): Signer => ({ kind: 'keyless', issuer: ISSUER,
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 test.beforeAll(async ({ browser, baseURL, request }) => {
-	session = await signInAdmin(browser, baseURL, request);
+	session = await openAdmin(browser, baseURL, request);
 	page = session.page;
 	stored = { version: 0, source: 'settings', signers: [] };
 	saves = [];
@@ -64,7 +64,7 @@ test.beforeAll(async ({ browser, baseURL, request }) => {
 });
 
 test.afterAll(async () => {
-	await signOut(session);
+	await closeAdmin(session);
 });
 
 const form = (title: string) => page.locator('form', { hasText: title });

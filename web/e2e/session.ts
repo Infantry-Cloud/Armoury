@@ -1,4 +1,4 @@
-// Signs the bootstrap admin in through the API and opens a page with its session cookie (palette and Home specs).
+// Opens a page with a session of the bootstrap admin, which signed in through the API.
 import {
 	expect,
 	type APIRequestContext,
@@ -15,11 +15,10 @@ export type AdminSession = {
 	headers: Record<string, string>;
 };
 
-export async function signInAdmin(
-	browser: Browser,
-	baseURL: string | undefined,
-	request: APIRequestContext
-): Promise<AdminSession> {
+// NOTE: the spec files of a worker share one session: the address limit allows 20 sign-ins in 15 minutes.
+let shared: string | undefined;
+
+async function signIn(request: APIRequestContext): Promise<string> {
 	const admin = bootstrapAdmin();
 	const signedIn = await request.post('/api/v1/sessions', {
 		data: { username: admin.username, password: admin.password }
@@ -29,13 +28,22 @@ export async function signInAdmin(
 		signedIn.headers()['set-cookie'] ?? ''
 	)?.[1];
 	expect(session).toBeDefined();
+	return session ?? '';
+}
+
+export async function openAdmin(
+	browser: Browser,
+	baseURL: string | undefined,
+	request: APIRequestContext
+): Promise<AdminSession> {
+	shared ??= await signIn(request);
 	const context = await browser.newContext();
 	// The Secure flag only where the origin is https; the server reads the value alone.
 	const url = new URL(baseURL ?? '');
 	await context.addCookies([
 		{
 			name: COOKIE,
-			value: session ?? '',
+			value: shared,
 			url: url.origin,
 			httpOnly: true,
 			secure: url.protocol === 'https:',
@@ -44,11 +52,10 @@ export async function signInAdmin(
 	]);
 	const page = await context.newPage();
 	await page.setViewportSize({ width: 1280, height: 800 });
-	return { context, page, headers: { cookie: `${COOKIE}=${session}` } };
+	return { context, page, headers: { cookie: `${COOKIE}=${shared}` } };
 }
 
-/** Signs the session out and closes its context. */
-export async function signOut(session: AdminSession | undefined) {
-	await session?.page.request.delete('/api/v1/sessions/current', { headers: session.headers });
+/** Closes the context only: the next spec file uses the same session. */
+export async function closeAdmin(session: AdminSession | undefined) {
 	await session?.context.close();
 }

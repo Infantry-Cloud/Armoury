@@ -2,7 +2,7 @@
 // select, announce and cross the pages; the filters and `/` ask the server; a Software row opens its issue; axe passes. Every answer is a stub.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Request, type Route } from '@playwright/test';
-import { signInAdmin, signOut, type AdminSession } from './session';
+import { closeAdmin, openAdmin, type AdminSession } from './session';
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
@@ -96,7 +96,7 @@ const COVERAGE = {
 const PROVENANCE = { sources: [], coverage: COVERAGE, freshness: [], caveats: [] };
 
 test.beforeAll(async ({ browser, baseURL, request }) => {
-	session = await signInAdmin(browser, baseURL, request);
+	session = await openAdmin(browser, baseURL, request);
 	page = session.page;
 	const { headers } = session;
 	before = await (await page.request.get(PREFERENCES, { headers })).json();
@@ -134,7 +134,7 @@ test.beforeAll(async ({ browser, baseURL, request }) => {
 
 test.afterAll(async () => {
 	if (before) await page.request.put(PREFERENCES, { headers: session.headers, data: before });
-	await signOut(session);
+	await closeAdmin(session);
 });
 
 /** Opens `path` once the preferences are here: single keys do nothing before that. */

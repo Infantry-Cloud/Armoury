@@ -3,7 +3,7 @@
 // unreachable registry's band with Try again; the stubbed view passes axe. Every answer is a stub through `page.route`, so the cluster's state does not matter.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
-import { signInAdmin, signOut, type AdminSession } from './session';
+import { closeAdmin, openAdmin, type AdminSession } from './session';
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
@@ -18,12 +18,12 @@ let page: Page;
 let issueCalls: string[] = [];
 
 test.beforeAll(async ({ browser, baseURL, request }) => {
-	session = await signInAdmin(browser, baseURL, request);
+	session = await openAdmin(browser, baseURL, request);
 	page = session.page;
 });
 
 test.afterAll(async () => {
-	await signOut(session);
+	await closeAdmin(session);
 });
 
 const row = (n: number, name: string, more: object = {}) => ({
