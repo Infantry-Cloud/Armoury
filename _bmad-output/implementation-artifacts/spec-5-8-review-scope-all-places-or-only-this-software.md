@@ -133,6 +133,9 @@ Web (`web/src/`):
 - 2026-12-26 -- The next `mise run e2e` gave 104 passed, 1 failed and 9 not run: the first hook of `a11y.spec.ts` passed its 30 s limit, because one `kubectl` call took 6 to 9 s. The hook now has the 120 s that the hooks of `evidence.spec.ts` and `focus.spec.ts` have.
 - 2026-12-26 -- Final patch `3c907d04` (tested as `fce7711e`, only its description changed): `MISE_SHELLCHECK_VERSION=0.12.0 mise run check` passed (526 Rust and 822 Vitest tests), the 1,051 files in the Pod equal the workstation's, and `mise run e2e` gave 114 of 114 in 13.2 min. Unattended: a second push of `develop` (`jj-vcs.md` "Story close", step 5).
 - 2026-12-26 -- CI run https://github.com/Infantry-Cloud/Armoury/actions/runs/51943315301 on `3c907d04`: `ci-gate` green. `fast` and `codeql` passed; `cluster`: 355 of 355 database tests and VAL-7; `e2e`: 117, durability 1, air-gap 3. The story owns no open Portfolio item (127 and 143 resolved, 105 with Story 7.4, 160 with its files as the owner). Story closed in Portfolio.
+- 2026-12-26 -- Trace stage (Epic 5). Unattended: `anthropic/claude-fable-5-2` was rate limited (429), so the reviewers of the trace ran on the session model, as the team policy says. The advisor failed for the same reason.
+- 2026-12-26 -- Trace stage. Unattended: the agent started `mise run dev`, because `localhost:8080` did not answer, and ended it with `okteto down` before the push. `/api/v1/readyz` answered 200 (schema 37), 935 files in the Pod equal the workstation's, and `mise run e2e` gave 114 of 114.
+- 2026-12-26 -- Trace stage. Unattended: Story 5.6 AC 4 is PARTIAL and the Epic 5 gate is FAIL (Portfolio decision 132). One registry behind two connections, with an own decision for one copy, gives two statuses for one product in the OpenVEX file (item 163). The two reviewers differed; the stricter rating was taken. Items 164 and 165 hold the two P1 gaps. `main` gets no commands.
 
 ## Review Triage Log
 
