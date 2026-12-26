@@ -360,7 +360,7 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
     #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
     #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
     pub struct GetFindingPathParams {
-            /// The `id` that the issues list gave.
+            /// The `id` that the findings list gave.
                 pub id: String,
     }
 
@@ -376,30 +376,30 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
               )]
                     #[serde(skip_serializing_if="Option::is_none")]
                     pub cursor: Option<String>,
-            /// Issues per page; 25 when omitted.
+            /// Finding groups per page; 25 when omitted.
                 #[serde(rename = "limit")]
                 #[validate(
                         range(min = 1u32, max = 100u32),
               )]
                     #[serde(skip_serializing_if="Option::is_none")]
                     pub limit: Option<u32>,
-            /// True returns only the issues that need attention, in the same order.
+            /// True returns only the finding groups that need attention, in the same order.
                 #[serde(rename = "needs_attention")]
                     #[serde(skip_serializing_if="Option::is_none")]
                     pub needs_attention: Option<bool>,
-            /// Only the issues with a place on this artifact; `page.total` and `page.matching` count them, `page.counts` stays fleet-wide.
+            /// Only the finding groups with a place on this artifact; `page.total` and `page.matching` count them, `page.counts` stays fleet-wide. Each one then has `artifact_status`, which `status` and `page.matching` read.
                 #[serde(rename = "artifact_id")]
                     #[serde(skip_serializing_if="Option::is_none")]
                     pub artifact_id: Option<uuid::Uuid>,
-            /// Only the vulnerabilities, or only the licence issues.
+            /// Only the vulnerabilities, or only the licence finding groups.
                 #[serde(rename = "kind")]
                     #[serde(skip_serializing_if="Option::is_none")]
                     pub kind: Option<models::FindingKind>,
-            /// Only the issues with this review status at any place.
+            /// Only the finding groups with this review status at any place; with `artifact_id`, at that artifact.
                 #[serde(rename = "status")]
                     #[serde(skip_serializing_if="Option::is_none")]
                     pub status: Option<models::TriageStatus>,
-            /// Only the issues of this severity group.
+            /// Only the finding groups of this severity group.
                 #[serde(rename = "group")]
                     #[serde(skip_serializing_if="Option::is_none")]
                     pub group: Option<models::SeverityGroup>,
@@ -433,8 +433,17 @@ pub fn check_xss_map<T>(v: &std::collections::HashMap<String, T>) -> std::result
 
     #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
     #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+    pub struct ListFindingPlacesPathParams {
+            /// The `id` that the findings list gave.
+                pub id: String,
+    }
+
+
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+    #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
     pub struct RecordDecisionPathParams {
-            /// The `id` that the issues list gave.
+            /// The `id` that the findings list gave.
                 pub id: String,
     }
 
@@ -582,7 +591,7 @@ pub struct Artifact {
     #[serde(skip_serializing_if="Option::is_none")]
     pub step: Option<models::ArtifactStep>,
 
-    /// `checked` only: the issues (key ID and package version) among its findings.
+    /// `checked` only: the finding groups (key ID and package version) among its findings.
     #[serde(rename = "issues")]
     #[serde(skip_serializing_if="Option::is_none")]
     pub issues: Option<i64>,
@@ -959,7 +968,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ArtifactDepl
 
 
 
-/// One piece of software: the list fields, its fingerprint, tags, packages, failure, its own issue trend (as posture's, restricted to it) and provenance (its coverage, the SBOM caveats).
+/// One piece of software: the list fields, its fingerprint, tags, packages, failure, its own finding group trend (as posture's, restricted to it) and provenance (its coverage, the SBOM caveats).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct ArtifactDetail {
@@ -2104,7 +2113,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<ArtifactPack
 
 
 
-/// The signature check of this software under the current signature policy (FR32). `verified`: a trusted signer's signature verifies; `not_signed`: no signature; `untrusted`: signed, but by no trusted signer or not for this digest; `failed`: the check could not run (`reason`); `not_checked`: a type that is not checked; `no_policy`: no trusted signer is set; `pending`: no result for the current policy version yet. The other fields come with a check (`verified`, `not_signed`, `untrusted`, `failed`). Shown only: never an issue or a Needs attention count.
+/// The signature check of this software under the current signature policy (FR32). `verified`: a trusted signer's signature verifies; `not_signed`: no signature; `untrusted`: signed, but by no trusted signer or not for this digest; `failed`: the check could not run (`reason`); `not_checked`: a type that is not checked; `no_policy`: no trusted signer is set; `pending`: no result for the current policy version yet. The other fields come with a check (`verified`, `not_signed`, `untrusted`, `failed`). Shown only: never a finding group or a Needs attention count.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct ArtifactSignature {
@@ -2614,6 +2623,12 @@ pub struct AuditDecision {
     #[serde(skip_serializing_if="Option::is_none")]
     pub reason: Option<String>,
 
+    /// The one piece of software that it covers, as recorded; absent for all places.
+    #[serde(rename = "software")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub software: Option<models::FindingPlace>,
+
 }
 
 
@@ -2624,6 +2639,7 @@ impl AuditDecision {
         AuditDecision {
  status,
  reason: None,
+ software: None,
         }
     }
 }
@@ -2644,6 +2660,8 @@ impl std::fmt::Display for AuditDecision {
                 ].join(",")
             }),
 
+            // Skipping software in query parameter serialization
+
         ];
 
         write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
@@ -2663,6 +2681,7 @@ impl std::str::FromStr for AuditDecision {
         struct IntermediateRep {
             pub status: Vec<models::DecisionStatus>,
             pub reason: Vec<String>,
+            pub software: Vec<models::FindingPlace>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -2684,6 +2703,8 @@ impl std::str::FromStr for AuditDecision {
                     "status" => intermediate_rep.status.push(<models::DecisionStatus as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "reason" => intermediate_rep.reason.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "software" => intermediate_rep.software.push(<models::FindingPlace as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing AuditDecision".to_string())
                 }
             }
@@ -2696,6 +2717,7 @@ impl std::str::FromStr for AuditDecision {
         std::result::Result::Ok(AuditDecision {
             status: intermediate_rep.status.into_iter().next().ok_or_else(|| "status missing in AuditDecision".to_string())?,
             reason: intermediate_rep.reason.into_iter().next(),
+            software: intermediate_rep.software.into_iter().next(),
         })
     }
 }
@@ -4743,7 +4765,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<CnaCvss> {
 
 
 
-/// The CVE List v5 record that joins the issue: the `PUBLISHED` record of the key ID, else of the first other CVE alias, with its CNA's CVSS.
+/// The CVE List v5 record that joins the finding group: the `PUBLISHED` record of the key ID, else of the first other CVE alias, with its CNA's CVSS.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct CnaDetail {
@@ -6346,7 +6368,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Credentials>
 
 
 
-/// One CVSS entry of a vulnerability record of the issue: a Grype record, or for an issue that OSV found an OSV record (`source` `osv`, Story 4.13).
+/// One CVSS entry of a vulnerability record of the finding group: a Grype record, or for a finding group that OSV found an OSV record (`source` `osv`, Story 4.13).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct CvssDetail {
@@ -6372,7 +6394,7 @@ pub struct CvssDetail {
     #[serde(rename = "base_score")]
     pub base_score: f64,
 
-    /// When the Grype DB that gave the record was retrieved (`activated_at`); for source `osv`, the `retrieved_at` of the OSV snapshot of the record that the issue joins.
+    /// When the Grype DB that gave the record was retrieved (`activated_at`); for source `osv`, the `retrieved_at` of the OSV snapshot of the record that the finding group joins.
     #[serde(rename = "retrieved_at")]
     pub retrieved_at: jiff::Timestamp,
 
@@ -6532,7 +6554,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<CvssDetail> 
 
 
 
-/// What a decision covers. `all_places`: this vulnerability in this package version on every piece of software that has it, also software found later.
+/// What a decision covers. `all_places`: this vulnerability in this package version on every piece of software that has it, also software found later. `artifact`: the same on one piece of software only (one digest or package version), where it overrides the `all_places` one.
 /// Enumeration of values.
 /// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
 /// which helps with FFI.
@@ -6543,6 +6565,8 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<CvssDetail> 
 pub enum DecisionScope {
     #[serde(rename = "all_places")]
     AllPlaces,
+    #[serde(rename = "artifact")]
+    Artifact,
 }
 
 impl validator::Validate for DecisionScope
@@ -6556,6 +6580,7 @@ impl std::fmt::Display for DecisionScope {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match *self {
             DecisionScope::AllPlaces => write!(f, "all_places"),
+            DecisionScope::Artifact => write!(f, "artifact"),
         }
     }
 }
@@ -6566,6 +6591,7 @@ impl std::str::FromStr for DecisionScope {
     fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
         match s {
             "all_places" => std::result::Result::Ok(DecisionScope::AllPlaces),
+            "artifact" => std::result::Result::Ok(DecisionScope::Artifact),
             _ => std::result::Result::Err(format!(r#"Value not valid: {s}"#)),
         }
     }
@@ -6800,7 +6826,7 @@ impl std::str::FromStr for DiscoveryMode {
 }
 
 
-/// The EPSS score of the issue in the current EPSS snapshot.
+/// The EPSS score of the finding group in the current EPSS snapshot.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct EpssDetail {
@@ -8346,7 +8372,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FeedVersion>
 
 
 
-/// Fleet-wide issue counts; no filter changes them.
+/// Fleet-wide finding group counts; no filter changes them.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FindingCounts {
@@ -8354,7 +8380,7 @@ pub struct FindingCounts {
           #[validate(nested)]
     pub groups: models::SeverityGroupCounts,
 
-    /// The critical issues that are actively exploited.
+    /// The critical finding groups that are actively exploited.
     #[serde(rename = "exploited")]
     pub exploited: i64,
 
@@ -8362,13 +8388,17 @@ pub struct FindingCounts {
           #[validate(nested)]
     pub statuses: models::TriageStatusCounts,
 
-    /// All issues.
+    /// All finding groups.
     #[serde(rename = "open")]
     pub open: i64,
 
-    /// The issues with no place Not reviewed yet.
+    /// The finding groups with no place Not reviewed yet.
     #[serde(rename = "reviewed")]
     pub reviewed: i64,
+
+    /// The finding groups with a decision at any place, which a VEX export covers.
+    #[serde(rename = "decided")]
+    pub decided: i64,
 
     #[serde(rename = "needs_attention")]
     pub needs_attention: i64,
@@ -8379,13 +8409,14 @@ pub struct FindingCounts {
 
 impl FindingCounts {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(groups: models::SeverityGroupCounts, exploited: i64, statuses: models::TriageStatusCounts, open: i64, reviewed: i64, needs_attention: i64, ) -> FindingCounts {
+    pub fn new(groups: models::SeverityGroupCounts, exploited: i64, statuses: models::TriageStatusCounts, open: i64, reviewed: i64, decided: i64, needs_attention: i64, ) -> FindingCounts {
         FindingCounts {
  groups,
  exploited,
  statuses,
  open,
  reviewed,
+ decided,
  needs_attention,
         }
     }
@@ -8414,6 +8445,10 @@ impl std::fmt::Display for FindingCounts {
             Some(self.reviewed.to_string()),
 
 
+            Some("decided".to_string()),
+            Some(self.decided.to_string()),
+
+
             Some("needs_attention".to_string()),
             Some(self.needs_attention.to_string()),
 
@@ -8439,6 +8474,7 @@ impl std::str::FromStr for FindingCounts {
             pub statuses: Vec<models::TriageStatusCounts>,
             pub open: Vec<i64>,
             pub reviewed: Vec<i64>,
+            pub decided: Vec<i64>,
             pub needs_attention: Vec<i64>,
         }
 
@@ -8468,6 +8504,8 @@ impl std::str::FromStr for FindingCounts {
                     #[allow(clippy::redundant_clone)]
                     "reviewed" => intermediate_rep.reviewed.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
+                    "decided" => intermediate_rep.decided.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
                     "needs_attention" => intermediate_rep.needs_attention.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing FindingCounts".to_string())
                 }
@@ -8484,6 +8522,7 @@ impl std::str::FromStr for FindingCounts {
             statuses: intermediate_rep.statuses.into_iter().next().ok_or_else(|| "statuses missing in FindingCounts".to_string())?,
             open: intermediate_rep.open.into_iter().next().ok_or_else(|| "open missing in FindingCounts".to_string())?,
             reviewed: intermediate_rep.reviewed.into_iter().next().ok_or_else(|| "reviewed missing in FindingCounts".to_string())?,
+            decided: intermediate_rep.decided.into_iter().next().ok_or_else(|| "decided missing in FindingCounts".to_string())?,
             needs_attention: intermediate_rep.needs_attention.into_iter().next().ok_or_else(|| "needs_attention missing in FindingCounts".to_string())?,
         })
     }
@@ -8523,7 +8562,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingCount
 
 
 
-/// One issue as the list gives it, with its order explanation, its decisions and what vendors say.
+/// One finding group as the list gives it, with its order explanation, its decisions and what vendors say.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FindingDetail {
@@ -8535,12 +8574,12 @@ pub struct FindingDetail {
           #[validate(nested)]
     pub order: models::FindingOrder,
 
-    /// Every decision on this issue, the newest first; the first one applies.
+    /// Every decision on this finding group, of both scopes, the newest first. The first `all_places` one gives its `decision`; the first `artifact` one of a place is that place's own.
     #[serde(rename = "decisions")]
           #[validate(nested)]
     pub decisions: Vec<models::TriageDecision>,
 
-    /// When the place of this issue that was checked longest ago was checked, so it is true for every place.
+    /// When the place of this finding group that was checked longest ago was checked, so it is true for every place.
     #[serde(rename = "checked_at")]
     pub checked_at: jiff::Timestamp,
 
@@ -8682,7 +8721,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingDetai
 
 
 
-/// The fix from the vulnerability record: `state` as Grype reports it (`fixed`, `not-fixed`, `wont-fix` or `unknown`), or for an OSV-found issue `fixed` when a range that holds the version has a `fixed` event, else `unknown`; and the fixed versions.
+/// The fix from the vulnerability record: `state` as Grype reports it (`fixed`, `not-fixed`, `wont-fix` or `unknown`), or for an OSV-found finding group `fixed` when a range that holds the version has a `fixed` event, else `unknown`; and the fixed versions.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FindingFix {
@@ -8811,7 +8850,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingFix> 
 
 
 
-/// An issue: one vulnerability (its key ID) in one package version, across all its places (the artifacts in scope with it). Severity, sentence and fix come from one representative place: the highest severity, then the latest scan, then the artifact ID.
+/// A finding group: one vulnerability (its key ID) in one package version, across all its places (the artifacts in scope with it). Severity, sentence and fix come from one representative place: the highest severity, then the latest scan, then the artifact ID.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FindingGroup {
@@ -8837,7 +8876,7 @@ pub struct FindingGroup {
     #[serde(rename = "kev")]
     pub kev: bool,
 
-    /// The artifacts in scope that have this issue.
+    /// The artifacts in scope that have this finding group.
     #[serde(rename = "places")]
     pub places: i64,
 
@@ -8845,9 +8884,24 @@ pub struct FindingGroup {
           #[validate(nested)]
     pub first_place: models::FindingPlace,
 
+    /// The finding-wide status, that of the latest `all_places` decision.
     #[serde(rename = "triage_status")]
           #[validate(nested)]
     pub triage_status: models::TriageStatus,
+
+    /// The places whose own decision has another status than `triage_status`.
+    #[serde(rename = "mixed")]
+    pub mixed: i64,
+
+    /// The places with their own decision, whatever its status.
+    #[serde(rename = "own_decisions")]
+    pub own_decisions: i64,
+
+    /// The status that applies at the software of the `artifact_id` filter; absent without it.
+    #[serde(rename = "artifact_status")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub artifact_status: Option<models::TriageStatus>,
 
     /// Any place Not reviewed yet AND (actively exploited OR critical); or a licence violation with any place Not reviewed yet.
     #[serde(rename = "needs_attention")]
@@ -8868,7 +8922,7 @@ pub struct FindingGroup {
           #[validate(nested)]
     pub fix: models::FindingFix,
 
-    /// What found the issue: the distinct sources of its places, sorted. `osv` is a local evaluation of an OSV record that Grype does not match (Story 4.13).
+    /// What found the finding group: the distinct sources of its places, sorted. `osv` is a local evaluation of an OSV record that Grype does not match (Story 4.13).
     #[serde(rename = "sources")]
     #[validate(
             length(min = 1),
@@ -8887,7 +8941,7 @@ pub struct FindingGroup {
 
 impl FindingGroup {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(id: String, vulnerability_id: String, package: models::FindingPackage, group: models::SeverityGroup, kev: bool, places: i64, first_place: models::FindingPlace, triage_status: models::TriageStatus, needs_attention: bool, fix: models::FindingFix, sources: Vec<models::FindingSource>, ) -> FindingGroup {
+    pub fn new(id: String, vulnerability_id: String, package: models::FindingPackage, group: models::SeverityGroup, kev: bool, places: i64, first_place: models::FindingPlace, triage_status: models::TriageStatus, mixed: i64, own_decisions: i64, needs_attention: bool, fix: models::FindingFix, sources: Vec<models::FindingSource>, ) -> FindingGroup {
         FindingGroup {
  id,
  vulnerability_id,
@@ -8897,6 +8951,9 @@ impl FindingGroup {
  places,
  first_place,
  triage_status,
+ mixed,
+ own_decisions,
+ artifact_status: None,
  needs_attention,
  decision: None,
  sentence: None,
@@ -8938,6 +8995,16 @@ impl std::fmt::Display for FindingGroup {
             // Skipping triage_status in query parameter serialization
 
 
+            Some("mixed".to_string()),
+            Some(self.mixed.to_string()),
+
+
+            Some("own_decisions".to_string()),
+            Some(self.own_decisions.to_string()),
+
+            // Skipping artifact_status in query parameter serialization
+
+
             Some("needs_attention".to_string()),
             Some(self.needs_attention.to_string()),
 
@@ -8976,6 +9043,9 @@ impl std::str::FromStr for FindingGroup {
             pub places: Vec<i64>,
             pub first_place: Vec<models::FindingPlace>,
             pub triage_status: Vec<models::TriageStatus>,
+            pub mixed: Vec<i64>,
+            pub own_decisions: Vec<i64>,
+            pub artifact_status: Vec<models::TriageStatus>,
             pub needs_attention: Vec<bool>,
             pub decision: Vec<models::TriageDecision>,
             pub sentence: Vec<models::IssueSentence>,
@@ -9016,6 +9086,12 @@ impl std::str::FromStr for FindingGroup {
                     #[allow(clippy::redundant_clone)]
                     "triage_status" => intermediate_rep.triage_status.push(<models::TriageStatus as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
+                    "mixed" => intermediate_rep.mixed.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "own_decisions" => intermediate_rep.own_decisions.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "artifact_status" => intermediate_rep.artifact_status.push(<models::TriageStatus as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
                     "needs_attention" => intermediate_rep.needs_attention.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "decision" => intermediate_rep.decision.push(<models::TriageDecision as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
@@ -9044,6 +9120,9 @@ impl std::str::FromStr for FindingGroup {
             places: intermediate_rep.places.into_iter().next().ok_or_else(|| "places missing in FindingGroup".to_string())?,
             first_place: intermediate_rep.first_place.into_iter().next().ok_or_else(|| "first_place missing in FindingGroup".to_string())?,
             triage_status: intermediate_rep.triage_status.into_iter().next().ok_or_else(|| "triage_status missing in FindingGroup".to_string())?,
+            mixed: intermediate_rep.mixed.into_iter().next().ok_or_else(|| "mixed missing in FindingGroup".to_string())?,
+            own_decisions: intermediate_rep.own_decisions.into_iter().next().ok_or_else(|| "own_decisions missing in FindingGroup".to_string())?,
+            artifact_status: intermediate_rep.artifact_status.into_iter().next(),
             needs_attention: intermediate_rep.needs_attention.into_iter().next().ok_or_else(|| "needs_attention missing in FindingGroup".to_string())?,
             decision: intermediate_rep.decision.into_iter().next(),
             sentence: intermediate_rep.sentence.into_iter().next(),
@@ -9212,7 +9291,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingGroup
 
 
 
-/// The cursor page of the issues, with the fleet-wide counts and those of the filters.
+/// The cursor page of the finding groups, with the fleet-wide counts and those of the filters.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FindingGroupPage {
@@ -9221,7 +9300,7 @@ pub struct FindingGroupPage {
     #[serde(skip_serializing_if="Option::is_none")]
     pub next_cursor: Option<String>,
 
-    /// The issues of the list as filtered, on every page.
+    /// The finding groups of the list as filtered, on every page.
     #[serde(rename = "total")]
     pub total: i64,
 
@@ -9369,7 +9448,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingGroup
 
 
 
-/// What an issue is; `licence` holds the licence violations and warnings.
+/// What a finding group is; `licence` holds the licence violations and warnings.
 /// Enumeration of values.
 /// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
 /// which helps with FFI.
@@ -9413,7 +9492,7 @@ impl std::str::FromStr for FindingKind {
 }
 
 
-/// The issues of each kind.
+/// The finding groups of each kind.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FindingKindCounts {
@@ -9553,7 +9632,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingKindC
 
 
 
-/// Why an issue has its place: its group, its position over all the issues in scope (no filter) and each input of the order. An explanation, never a rating.
+/// Why a finding group has its place: its group, its position over all the finding groups in scope (no filter) and each input of the order. An explanation, never a rating.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FindingOrder {
@@ -9565,7 +9644,7 @@ pub struct FindingOrder {
     #[serde(rename = "position")]
     pub position: i64,
 
-    /// The issues in the group.
+    /// The finding groups in the group.
     #[serde(rename = "group_size")]
     pub group_size: i64,
 
@@ -9719,7 +9798,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingOrder
 
 
 
-/// The package version of an issue; purl qualifiers (arch, distro) never split an issue.
+/// The package version of a finding group; purl qualifiers (arch, distro) never split a finding group.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FindingPackage {
@@ -9882,7 +9961,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingPacka
 
 
 
-/// One piece of software that has the issue.
+/// One piece of software, as people name it.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct FindingPlace {
@@ -10010,6 +10089,471 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingPlace
                     match <FindingPlace as std::str::FromStr>::from_str(value) {
                         std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
                         std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into FindingPlace - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// One place of a finding group and the review status that applies there.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct FindingPlaceReview {
+    #[serde(rename = "artifact_id")]
+    pub artifact_id: uuid::Uuid,
+
+    /// The repository or package name.
+    #[serde(rename = "name")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub name: String,
+
+    /// The package version, else the lowest tag; absent when there is neither.
+    #[serde(rename = "version")]
+          #[validate(custom(function = "check_xss_string"))]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub version: Option<String>,
+
+    #[serde(rename = "digest")]
+          #[validate(custom(function = "check_xss_string"))]
+    pub digest: String,
+
+    /// That of its own decision, else the finding-wide one.
+    #[serde(rename = "triage_status")]
+          #[validate(nested)]
+    pub triage_status: models::TriageStatus,
+
+    /// Its own decision; absent when the finding-wide status applies.
+    #[serde(rename = "decision")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub decision: Option<models::TriageDecision>,
+
+}
+
+
+
+impl FindingPlaceReview {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(artifact_id: uuid::Uuid, name: String, digest: String, triage_status: models::TriageStatus, ) -> FindingPlaceReview {
+        FindingPlaceReview {
+ artifact_id,
+ name,
+ version: None,
+ digest,
+ triage_status,
+ decision: None,
+        }
+    }
+}
+
+/// Converts the FindingPlaceReview value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for FindingPlaceReview {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping artifact_id in query parameter serialization
+
+
+            Some("name".to_string()),
+            Some(self.name.to_string()),
+
+
+            self.version.as_ref().map(|version| {
+                [
+                    "version".to_string(),
+                    version.to_string(),
+                ].join(",")
+            }),
+
+
+            Some("digest".to_string()),
+            Some(self.digest.to_string()),
+
+            // Skipping triage_status in query parameter serialization
+
+            // Skipping decision in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a FindingPlaceReview value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for FindingPlaceReview {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub artifact_id: Vec<uuid::Uuid>,
+            pub name: Vec<String>,
+            pub version: Vec<String>,
+            pub digest: Vec<String>,
+            pub triage_status: Vec<models::TriageStatus>,
+            pub decision: Vec<models::TriageDecision>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing FindingPlaceReview".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "artifact_id" => intermediate_rep.artifact_id.push(<uuid::Uuid as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "name" => intermediate_rep.name.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "version" => intermediate_rep.version.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "digest" => intermediate_rep.digest.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "triage_status" => intermediate_rep.triage_status.push(<models::TriageStatus as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "decision" => intermediate_rep.decision.push(<models::TriageDecision as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing FindingPlaceReview".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(FindingPlaceReview {
+            artifact_id: intermediate_rep.artifact_id.into_iter().next().ok_or_else(|| "artifact_id missing in FindingPlaceReview".to_string())?,
+            name: intermediate_rep.name.into_iter().next().ok_or_else(|| "name missing in FindingPlaceReview".to_string())?,
+            version: intermediate_rep.version.into_iter().next(),
+            digest: intermediate_rep.digest.into_iter().next().ok_or_else(|| "digest missing in FindingPlaceReview".to_string())?,
+            triage_status: intermediate_rep.triage_status.into_iter().next().ok_or_else(|| "triage_status missing in FindingPlaceReview".to_string())?,
+            decision: intermediate_rep.decision.into_iter().next(),
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<FindingPlaceReview> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<FindingPlaceReview>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<FindingPlaceReview>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for FindingPlaceReview - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingPlaceReview> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <FindingPlaceReview as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into FindingPlaceReview - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct FindingPlaceReviewList {
+    #[serde(rename = "items")]
+          #[validate(nested)]
+    pub items: Vec<models::FindingPlaceReview>,
+
+}
+
+
+
+impl FindingPlaceReviewList {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(items: Vec<models::FindingPlaceReview>, ) -> FindingPlaceReviewList {
+        FindingPlaceReviewList {
+ items,
+        }
+    }
+}
+
+/// Converts the FindingPlaceReviewList value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for FindingPlaceReviewList {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping items in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a FindingPlaceReviewList value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for FindingPlaceReviewList {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub items: Vec<Vec<models::FindingPlaceReview>>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing FindingPlaceReviewList".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    "items" => return std::result::Result::Err("Parsing a container in this style is not supported in FindingPlaceReviewList".to_string()),
+                    _ => return std::result::Result::Err("Unexpected key while parsing FindingPlaceReviewList".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(FindingPlaceReviewList {
+            items: intermediate_rep.items.into_iter().next().ok_or_else(|| "items missing in FindingPlaceReviewList".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<FindingPlaceReviewList> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<FindingPlaceReviewList>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<FindingPlaceReviewList>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for FindingPlaceReviewList - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingPlaceReviewList> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <FindingPlaceReviewList as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into FindingPlaceReviewList - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// The review state of a finding group over all its places.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct FindingReview {
+    /// The finding-wide status, that of the latest `all_places` decision.
+    #[serde(rename = "triage_status")]
+          #[validate(nested)]
+    pub triage_status: models::TriageStatus,
+
+    #[serde(rename = "places")]
+    pub places: i64,
+
+    /// The places whose own decision has another status than `triage_status`.
+    #[serde(rename = "mixed")]
+    pub mixed: i64,
+
+    /// The places with their own decision, whatever its status.
+    #[serde(rename = "own_decisions")]
+    pub own_decisions: i64,
+
+    /// Whether no place is Not reviewed yet.
+    #[serde(rename = "reviewed")]
+    pub reviewed: bool,
+
+}
+
+
+
+impl FindingReview {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(triage_status: models::TriageStatus, places: i64, mixed: i64, own_decisions: i64, reviewed: bool, ) -> FindingReview {
+        FindingReview {
+ triage_status,
+ places,
+ mixed,
+ own_decisions,
+ reviewed,
+        }
+    }
+}
+
+/// Converts the FindingReview value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for FindingReview {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping triage_status in query parameter serialization
+
+
+            Some("places".to_string()),
+            Some(self.places.to_string()),
+
+
+            Some("mixed".to_string()),
+            Some(self.mixed.to_string()),
+
+
+            Some("own_decisions".to_string()),
+            Some(self.own_decisions.to_string()),
+
+
+            Some("reviewed".to_string()),
+            Some(self.reviewed.to_string()),
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a FindingReview value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for FindingReview {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub triage_status: Vec<models::TriageStatus>,
+            pub places: Vec<i64>,
+            pub mixed: Vec<i64>,
+            pub own_decisions: Vec<i64>,
+            pub reviewed: Vec<bool>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing FindingReview".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "triage_status" => intermediate_rep.triage_status.push(<models::TriageStatus as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "places" => intermediate_rep.places.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "mixed" => intermediate_rep.mixed.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "own_decisions" => intermediate_rep.own_decisions.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "reviewed" => intermediate_rep.reviewed.push(<bool as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing FindingReview".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(FindingReview {
+            triage_status: intermediate_rep.triage_status.into_iter().next().ok_or_else(|| "triage_status missing in FindingReview".to_string())?,
+            places: intermediate_rep.places.into_iter().next().ok_or_else(|| "places missing in FindingReview".to_string())?,
+            mixed: intermediate_rep.mixed.into_iter().next().ok_or_else(|| "mixed missing in FindingReview".to_string())?,
+            own_decisions: intermediate_rep.own_decisions.into_iter().next().ok_or_else(|| "own_decisions missing in FindingReview".to_string())?,
+            reviewed: intermediate_rep.reviewed.into_iter().next().ok_or_else(|| "reviewed missing in FindingReview".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<FindingReview> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<FindingReview>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<FindingReview>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for FindingReview - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<FindingReview> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <FindingReview as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into FindingReview - {err}"#))
                     }
              },
              std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
@@ -10968,7 +11512,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Instance> {
 
 
 
-/// The technical details of an issue, each datum with its source and retrieval time. `kev` and `epss` join the current snapshots on any alias of any place (the earliest KEV `dateAdded`, the highest EPSS value); `cvss` is the representative place's, absent when it was scanned before CVSS was recorded. `cna` and `osv` are the CVE List and OSV records that join on any alias; each source keeps its own values, and none replaces another. EPSS is a raw value, never a rating.
+/// The technical details of a finding group, each datum with its source and retrieval time. `kev` and `epss` join the current snapshots on any alias of any place (the earliest KEV `dateAdded`, the highest EPSS value); `cvss` is the representative place's, absent when it was scanned before CVSS was recorded. `cna` and `osv` are the CVE List and OSV records that join on any alias; each source keeps its own values, and none replaces another. EPSS is a raw value, never a rating.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct IssueDetails {
@@ -11286,7 +11830,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<IssueSentenc
 
 
 
-/// The KEV entry of the issue in the current KEV snapshot.
+/// The KEV entry of the finding group in the current KEV snapshot.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct KevDetail {
@@ -11595,7 +12139,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<LatestCheckp
 
 
 
-/// The issue counts beside the filters, each over the filters it names.
+/// The finding group counts beside the filters, each over the filters it names.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct MatchingCounts {
@@ -11614,17 +12158,22 @@ pub struct MatchingCounts {
           #[validate(nested)]
     pub statuses: models::TriageStatusCounts,
 
+    /// The finding groups with a decision at any place, or with `artifact_id` at that artifact; over `kind`, `q` and `artifact_id`.
+    #[serde(rename = "decided")]
+    pub decided: i64,
+
 }
 
 
 
 impl MatchingCounts {
     #[allow(clippy::new_without_default, clippy::too_many_arguments)]
-    pub fn new(groups: models::SeverityGroupCounts, kinds: models::FindingKindCounts, statuses: models::TriageStatusCounts, ) -> MatchingCounts {
+    pub fn new(groups: models::SeverityGroupCounts, kinds: models::FindingKindCounts, statuses: models::TriageStatusCounts, decided: i64, ) -> MatchingCounts {
         MatchingCounts {
  groups,
  kinds,
  statuses,
+ decided,
         }
     }
 }
@@ -11640,6 +12189,10 @@ impl std::fmt::Display for MatchingCounts {
             // Skipping kinds in query parameter serialization
 
             // Skipping statuses in query parameter serialization
+
+
+            Some("decided".to_string()),
+            Some(self.decided.to_string()),
 
         ];
 
@@ -11661,6 +12214,7 @@ impl std::str::FromStr for MatchingCounts {
             pub groups: Vec<models::SeverityGroupCounts>,
             pub kinds: Vec<models::FindingKindCounts>,
             pub statuses: Vec<models::TriageStatusCounts>,
+            pub decided: Vec<i64>,
         }
 
         let mut intermediate_rep = IntermediateRep::default();
@@ -11684,6 +12238,8 @@ impl std::str::FromStr for MatchingCounts {
                     "kinds" => intermediate_rep.kinds.push(<models::FindingKindCounts as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "statuses" => intermediate_rep.statuses.push(<models::TriageStatusCounts as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "decided" => intermediate_rep.decided.push(<i64 as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     _ => return std::result::Result::Err("Unexpected key while parsing MatchingCounts".to_string())
                 }
             }
@@ -11697,6 +12253,7 @@ impl std::str::FromStr for MatchingCounts {
             groups: intermediate_rep.groups.into_iter().next().ok_or_else(|| "groups missing in MatchingCounts".to_string())?,
             kinds: intermediate_rep.kinds.into_iter().next().ok_or_else(|| "kinds missing in MatchingCounts".to_string())?,
             statuses: intermediate_rep.statuses.into_iter().next().ok_or_else(|| "statuses missing in MatchingCounts".to_string())?,
+            decided: intermediate_rep.decided.into_iter().next().ok_or_else(|| "decided missing in MatchingCounts".to_string())?,
         })
     }
 }
@@ -12085,7 +12642,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<OidcRoleMapp
 
 
 
-/// One input of the order, from the snapshot that was read. Without `value` the source has none for the issue; without `version` too, no data of the source is loaded.
+/// One input of the order, from the snapshot that was read. Without `value` the source has none for the finding group; without `version` too, no data of the source is loaded.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct OrderInput {
@@ -12342,7 +12899,7 @@ impl std::str::FromStr for OrderInputName {
 }
 
 
-/// Where an input comes from; a severity is from the Grype DB, or from the OSV record of an issue that OSV found.
+/// Where an input comes from; a severity is from the Grype DB, or from the OSV record of a finding group that OSV found.
 /// Enumeration of values.
 /// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
 /// which helps with FFI.
@@ -12394,7 +12951,7 @@ impl std::str::FromStr for OrderInputSource {
 }
 
 
-/// The OSV record that joins the issue on its ID, `aliases` or `upstream`: one whose ID is an alias of the issue first, an NVD-derived `CVE-` record last.
+/// The OSV record that joins the finding group on its ID, `aliases` or `upstream`: one whose ID is an alias of the finding group first, an NVD-derived `CVE-` record last.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct OsvDetail {
@@ -12726,7 +13283,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<OsvSeverity>
 
 
 
-/// A package's end of life by the current endoflife.date snapshot, matched on its exact purl (type, namespace and name) and the longest release cycle that its version starts with. `past`: the cycle's end of life is on or before today (UTC). `supported`: any other matched cycle. `unknown`: no purl, no product with that purl, no matching cycle, or no snapshot; never `supported`. `date` is the cycle's end of life when announced; `release` is `<product> <cycle>` when matched; `version` and `retrieved_at` are the snapshot's, absent without one. Shown only: it makes no issue and no Needs attention count.
+/// A package's end of life by the current endoflife.date snapshot, matched on its exact purl (type, namespace and name) and the longest release cycle that its version starts with. `past`: the cycle's end of life is on or before today (UTC). `supported`: any other matched cycle. `unknown`: no purl, no product with that purl, no matching cycle, or no snapshot; never `supported`. `date` is the cycle's end of life when announced; `release` is `<product> <cycle>` when matched; `version` and `retrieved_at` are the snapshot's, absent without one. Shown only: it makes no finding group and no Needs attention count.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct PackageEndOfLife {
@@ -13063,7 +13620,7 @@ pub struct Posture {
           #[validate(nested)]
     pub gaps: Vec<models::PostureGap>,
 
-    /// Open issues once a day from `as_of` minus 30 days to `as_of`, oldest first, counted from the findings and their history on the software in scope at each point. Points before the first recorded finding are left out; the last point is `as_of`.
+    /// Open finding groups once a day from `as_of` minus 30 days to `as_of`, oldest first, counted from the findings and their history on the software in scope at each point. Points before the first recorded finding are left out; the last point is `as_of`.
     #[serde(rename = "issues_trend")]
           #[validate(nested)]
     pub issues_trend: Vec<models::TrendPoint>,
@@ -13221,7 +13778,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Posture> {
 
 
 
-/// A coverage gap; its software is counted but its issues are unknown, not absent.
+/// A coverage gap; its software is counted but its finding groups are unknown, not absent.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct PostureGap {
@@ -13691,7 +14248,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Provenance> 
 
 
 
-/// One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan (grype) with it, or when the DB (grype_db) or the newest enrichment snapshot (kev, epss, cve_list, osv, end_of_life) was retrieved. In the posture answer, the enrichment sources are listed for every checked artifact, whose issues join their snapshots and records at read time. `end_of_life` (endoflife.date) is listed only by Software detail, whose packages join it at read time; its `count` is 1 when the artifact has a stored SBOM.
+/// One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan (grype) with it, or when the DB (grype_db) or the newest enrichment snapshot (kev, epss, cve_list, osv, end_of_life) was retrieved. In the posture answer, the enrichment sources are listed for every checked artifact, whose finding groups join their snapshots and records at read time. `end_of_life` (endoflife.date) is listed only by Software detail, whose packages join it at read time; its `count` is 1 when the artifact has a stored SBOM.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct ProvenanceSource {
@@ -14033,6 +14590,132 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<Readiness> {
                     match <Readiness as std::str::FromStr>::from_str(value) {
                         std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
                         std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into Readiness - {err}"#))
+                    }
+             },
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
+        }
+    }
+}
+
+
+
+/// A decision as stored, and the review state of its finding group after it.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
+#[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
+pub struct RecordedDecision {
+    #[serde(rename = "decision")]
+          #[validate(nested)]
+    pub decision: models::TriageDecision,
+
+    #[serde(rename = "finding")]
+          #[validate(nested)]
+    pub finding: models::FindingReview,
+
+}
+
+
+
+impl RecordedDecision {
+    #[allow(clippy::new_without_default, clippy::too_many_arguments)]
+    pub fn new(decision: models::TriageDecision, finding: models::FindingReview, ) -> RecordedDecision {
+        RecordedDecision {
+ decision,
+ finding,
+        }
+    }
+}
+
+/// Converts the RecordedDecision value to the Query Parameters representation (style=form, explode=false)
+/// specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde serializer
+impl std::fmt::Display for RecordedDecision {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let params: Vec<Option<String>> = vec![
+            // Skipping decision in query parameter serialization
+
+            // Skipping finding in query parameter serialization
+
+        ];
+
+        write!(f, "{}", params.into_iter().flatten().collect::<Vec<_>>().join(","))
+    }
+}
+
+/// Converts Query Parameters representation (style=form, explode=false) to a RecordedDecision value
+/// as specified in https://swagger.io/docs/specification/serialization/
+/// Should be implemented in a serde deserializer
+impl std::str::FromStr for RecordedDecision {
+    type Err = String;
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        /// An intermediate representation of the struct to use for parsing.
+        #[derive(Default)]
+        #[allow(dead_code)]
+        struct IntermediateRep {
+            pub decision: Vec<models::TriageDecision>,
+            pub finding: Vec<models::FindingReview>,
+        }
+
+        let mut intermediate_rep = IntermediateRep::default();
+
+        // Parse into intermediate representation
+        let mut string_iter = s.split(',');
+        let mut key_result = string_iter.next();
+
+        while key_result.is_some() {
+            let val = match string_iter.next() {
+                Some(x) => x,
+                None => return std::result::Result::Err("Missing value while parsing RecordedDecision".to_string())
+            };
+
+            if let Some(key) = key_result {
+                #[allow(clippy::match_single_binding)]
+                match key {
+                    #[allow(clippy::redundant_clone)]
+                    "decision" => intermediate_rep.decision.push(<models::TriageDecision as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "finding" => intermediate_rep.finding.push(<models::FindingReview as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    _ => return std::result::Result::Err("Unexpected key while parsing RecordedDecision".to_string())
+                }
+            }
+
+            // Get the next key
+            key_result = string_iter.next();
+        }
+
+        // Use the intermediate representation to return the struct
+        std::result::Result::Ok(RecordedDecision {
+            decision: intermediate_rep.decision.into_iter().next().ok_or_else(|| "decision missing in RecordedDecision".to_string())?,
+            finding: intermediate_rep.finding.into_iter().next().ok_or_else(|| "finding missing in RecordedDecision".to_string())?,
+        })
+    }
+}
+
+// Methods for converting between header::IntoHeaderValue<RecordedDecision> and HeaderValue
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<header::IntoHeaderValue<RecordedDecision>> for HeaderValue {
+    type Error = String;
+
+    fn try_from(hdr_value: header::IntoHeaderValue<RecordedDecision>) -> std::result::Result<Self, Self::Error> {
+        let hdr_value = hdr_value.to_string();
+        match HeaderValue::from_str(&hdr_value) {
+             std::result::Result::Ok(value) => std::result::Result::Ok(value),
+             std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Invalid header value for RecordedDecision - value: {hdr_value} is invalid {e}"#))
+        }
+    }
+}
+
+#[cfg(feature = "server")]
+impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<RecordedDecision> {
+    type Error = String;
+
+    fn try_from(hdr_value: HeaderValue) -> std::result::Result<Self, Self::Error> {
+        match hdr_value.to_str() {
+             std::result::Result::Ok(value) => {
+                    match <RecordedDecision as std::str::FromStr>::from_str(value) {
+                        std::result::Result::Ok(value) => std::result::Result::Ok(header::IntoHeaderValue(value)),
+                        std::result::Result::Err(err) => std::result::Result::Err(format!(r#"Unable to convert header value '{value}' into RecordedDecision - {err}"#))
                     }
              },
              std::result::Result::Err(e) => std::result::Result::Err(format!(r#"Unable to convert header: {hdr_value:?} to string: {e}"#))
@@ -15308,7 +15991,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<SessionConfi
 
 
 
-/// An issue's group: `licence`, or the highest severity among its places; `negligible` is Grype's Negligible and `unrated` Grype's Unknown or no severity (UI \"Not rated yet\").
+/// The severity group of a finding group: `licence`, or the highest severity among its places; `negligible` is Grype's Negligible and `unrated` Grype's Unknown or no severity (UI \"Not rated yet\").
 /// Enumeration of values.
 /// Since this enum's variants do not hold data, we can easily define them as `#[repr(C)]`
 /// which helps with FFI.
@@ -15372,7 +16055,7 @@ impl std::str::FromStr for SeverityGroup {
 }
 
 
-/// The issues in each group.
+/// The finding groups in each group.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct SeverityGroupCounts {
@@ -16726,14 +17409,14 @@ impl std::str::FromStr for Theme {
 }
 
 
-/// The open issues at one point in time.
+/// The open finding groups at one point in time.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct TrendPoint {
     #[serde(rename = "at")]
     pub at: jiff::Timestamp,
 
-    /// The issues (finding groups) open at `at`.
+    /// The finding groups open at `at`.
     #[serde(rename = "open")]
     pub open: i64,
 
@@ -16875,7 +17558,18 @@ pub struct TriageDecision {
           #[validate(nested)]
     pub scope: models::DecisionScope,
 
-    /// The key ID that the decision was made on; it stays attached to the issue when the key ID changes.
+    /// The software that the decision covers; `artifact` only.
+    #[serde(rename = "artifact_id")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub artifact_id: Option<uuid::Uuid>,
+
+    /// The name and version that this software has now; `artifact` only.
+    #[serde(rename = "software")]
+          #[validate(nested)]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub software: Option<models::FindingPlace>,
+
+    /// The key ID that the decision was made on; it stays attached to the finding group when the key ID changes.
     #[serde(rename = "vulnerability_id")]
           #[validate(custom(function = "check_xss_string"))]
     pub vulnerability_id: String,
@@ -16900,6 +17594,8 @@ impl TriageDecision {
  status,
  justification: None,
  scope,
+ artifact_id: None,
+ software: None,
  vulnerability_id,
  author,
  decided_at,
@@ -16926,6 +17622,10 @@ impl std::fmt::Display for TriageDecision {
             }),
 
             // Skipping scope in query parameter serialization
+
+            // Skipping artifact_id in query parameter serialization
+
+            // Skipping software in query parameter serialization
 
 
             Some("vulnerability_id".to_string()),
@@ -16958,6 +17658,8 @@ impl std::str::FromStr for TriageDecision {
             pub status: Vec<models::DecisionStatus>,
             pub justification: Vec<String>,
             pub scope: Vec<models::DecisionScope>,
+            pub artifact_id: Vec<uuid::Uuid>,
+            pub software: Vec<models::FindingPlace>,
             pub vulnerability_id: Vec<String>,
             pub author: Vec<String>,
             pub decided_at: Vec<jiff::Timestamp>,
@@ -16987,6 +17689,10 @@ impl std::str::FromStr for TriageDecision {
                     #[allow(clippy::redundant_clone)]
                     "scope" => intermediate_rep.scope.push(<models::DecisionScope as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
+                    "artifact_id" => intermediate_rep.artifact_id.push(<uuid::Uuid as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "software" => intermediate_rep.software.push(<models::FindingPlace as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
                     "vulnerability_id" => intermediate_rep.vulnerability_id.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "author" => intermediate_rep.author.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
@@ -17006,6 +17712,8 @@ impl std::str::FromStr for TriageDecision {
             status: intermediate_rep.status.into_iter().next().ok_or_else(|| "status missing in TriageDecision".to_string())?,
             justification: intermediate_rep.justification.into_iter().next(),
             scope: intermediate_rep.scope.into_iter().next().ok_or_else(|| "scope missing in TriageDecision".to_string())?,
+            artifact_id: intermediate_rep.artifact_id.into_iter().next(),
+            software: intermediate_rep.software.into_iter().next(),
             vulnerability_id: intermediate_rep.vulnerability_id.into_iter().next().ok_or_else(|| "vulnerability_id missing in TriageDecision".to_string())?,
             author: intermediate_rep.author.into_iter().next().ok_or_else(|| "author missing in TriageDecision".to_string())?,
             decided_at: intermediate_rep.decided_at.into_iter().next().ok_or_else(|| "decided_at missing in TriageDecision".to_string())?,
@@ -17065,12 +17773,18 @@ pub struct TriageDecisionInput {
     #[serde(skip_serializing_if="Option::is_none")]
     pub justification: Option<String>,
 
+    /// `all_places` when omitted.
     #[serde(rename = "scope")]
           #[validate(nested)]
     #[serde(skip_serializing_if="Option::is_none")]
     pub scope: Option<models::DecisionScope>,
 
-    /// The ID of the `decision` that the author saw on the issue, or null when it had none. When another one applies by then, nothing is stored (409). Absent: no check.
+    /// The piece of software that the decision covers; it must have the finding now. Required for the scope `artifact`, refused for any other.
+    #[serde(rename = "artifact_id")]
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub artifact_id: Option<uuid::Uuid>,
+
+    /// The ID of the decision of the same scope that the author saw (`decision` of the finding group, or for `artifact` that of the place), or null when there was none. When another one applies by then, nothing is stored (409). Absent: no check.
     #[serde(rename = "supersedes")]
     #[serde(deserialize_with = "deserialize_optional_nullable")]
     #[serde(default = "default_optional_nullable")]
@@ -17088,6 +17802,7 @@ impl TriageDecisionInput {
  status,
  justification: None,
  scope: None,
+ artifact_id: None,
  supersedes: None,
         }
     }
@@ -17111,6 +17826,8 @@ impl std::fmt::Display for TriageDecisionInput {
 
             // Skipping scope in query parameter serialization
 
+            // Skipping artifact_id in query parameter serialization
+
             // Skipping supersedes in query parameter serialization
 
         ];
@@ -17133,6 +17850,7 @@ impl std::str::FromStr for TriageDecisionInput {
             pub status: Vec<models::DecisionStatus>,
             pub justification: Vec<String>,
             pub scope: Vec<models::DecisionScope>,
+            pub artifact_id: Vec<uuid::Uuid>,
             pub supersedes: Vec<uuid::Uuid>,
         }
 
@@ -17157,6 +17875,8 @@ impl std::str::FromStr for TriageDecisionInput {
                     "justification" => intermediate_rep.justification.push(<String as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     #[allow(clippy::redundant_clone)]
                     "scope" => intermediate_rep.scope.push(<models::DecisionScope as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
+                    #[allow(clippy::redundant_clone)]
+                    "artifact_id" => intermediate_rep.artifact_id.push(<uuid::Uuid as std::str::FromStr>::from_str(val).map_err(|x| x.to_string())?),
                     "supersedes" => return std::result::Result::Err("Parsing a nullable type in this style is not supported in TriageDecisionInput".to_string()),
                     _ => return std::result::Result::Err("Unexpected key while parsing TriageDecisionInput".to_string())
                 }
@@ -17171,6 +17891,7 @@ impl std::str::FromStr for TriageDecisionInput {
             status: intermediate_rep.status.into_iter().next().ok_or_else(|| "status missing in TriageDecisionInput".to_string())?,
             justification: intermediate_rep.justification.into_iter().next(),
             scope: intermediate_rep.scope.into_iter().next(),
+            artifact_id: intermediate_rep.artifact_id.into_iter().next(),
             supersedes: std::result::Result::Err("Nullable types not supported in TriageDecisionInput".to_string())?,
         })
     }
@@ -17266,7 +17987,7 @@ impl std::str::FromStr for TriageStatus {
 }
 
 
-/// The issues with any place in each status, so an issue can count in more than one.
+/// The finding groups with any place in each status, so one can count in more than one status. With `artifact_id`, `page.matching` counts each one time, by its status at that artifact.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct TriageStatusCounts {
@@ -17558,7 +18279,7 @@ impl std::convert::TryFrom<HeaderValue> for header::IntoHeaderValue<User> {
 
 
 
-/// What a vendor says now about an issue, at the places that the statement covers. Display-only: it never sets a status, a count, a filter match or Needs attention.
+/// What a vendor says now about a finding group, at the places that the statement covers. Display-only: it never sets a status, a count, a filter match or Needs attention.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, validator::Validate)]
 #[cfg_attr(feature = "conversion", derive(frunk::LabelledGeneric))]
 pub struct VendorClaim {
@@ -17604,7 +18325,7 @@ pub struct VendorClaim {
           #[validate(nested)]
     pub rule: models::VexMatchRule,
 
-    /// The places of the issue that this claim covers.
+    /// The places of the finding group that this claim covers.
     #[serde(rename = "places")]
     pub places: i64,
 

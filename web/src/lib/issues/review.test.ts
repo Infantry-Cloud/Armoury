@@ -1,8 +1,9 @@
-// Story 5.4 (FR13, FR14, UX-DR16, UX-DR41): the status that each answer gives, what a save sends, why it failed in words, and what a second person's decision does.
+// Stories 5.4 and 5.8 (FR13, FR14, UX-DR16, UX-DR41): the status that each answer gives, what a save sends, why it failed in words, and what a second person's decision does.
 import { QueryClient } from '@tanstack/svelte-query';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { issuesKey, parseFilters } from './filters';
 import { findingKey, needsAttentionKey, type FindingDetail, type FindingGroup } from './issues';
+import { placesKey } from './places';
 import {
 	answeredStatus,
 	exposureQuery,
@@ -36,6 +37,8 @@ const ISSUE: FindingGroup = {
 	places: 14,
 	first_place: { name: 'payments-api' },
 	triage_status: 'untriaged',
+	mixed: 0,
+	own_decisions: 0,
 	needs_attention: true,
 	fix: { state: 'fixed', versions: ['2.17.2'] },
 	sources: ['grype_db']
@@ -52,6 +55,18 @@ const decision = (more: Partial<Decision> = {}): Decision => ({
 	...more
 });
 const ANSWER: Answer = { status: 'accepted', why: ' Known.\n', seen: null };
+const SOFTWARE = '01930000-0000-7000-8000-000000000001';
+/** An answer about one piece of software (Story 5.8). */
+const ONLY: Answer = { ...ANSWER, software: SOFTWARE };
+/** The finding's state after a save, as the server answers it. */
+const after = (more: object = {}) => ({
+	triage_status: 'accepted',
+	places: 14,
+	mixed: 0,
+	own_decisions: 0,
+	reviewed: true,
+	...more
+});
 
 type Reply = [status: number, body: unknown] | 'no answer';
 const failure = (code: string, message = 'No.') => ({ error: { code, message } });
@@ -75,6 +90,7 @@ function server(replies: Record<string, Reply>) {
 }
 const POST = 'POST /api/v1/findings/i1/decisions';
 const DETAIL = 'GET /api/v1/findings/i1';
+const PLACES = 'GET /api/v1/findings/i1/places';
 const READYZ = 'GET /api/v1/readyz';
 const READY: Reply = [200, { status: 'ready', schema_version: 34 }];
 
@@ -102,10 +118,13 @@ test.each<[Impact | undefined, Plan | undefined, string | undefined, boolean]>([
 
 test('a save sends the status, the reason as typed and the decision that the reader saw; the finding has its new status', async () => {
 	const stored = decision();
-	const { calls, fetch } = server({ [POST]: [201, stored] });
+	const { calls, fetch } = server({ [POST]: [201, { decision: stored, finding: after() }] });
 	const saved = await save(fetch);
 	expect(calls).toEqual([
-		[POST, { status: 'accepted', justification: ' Known.\n', supersedes: null }]
+		[
+			POST,
+			{ status: 'accepted', justification: ' Known.\n', scope: 'all_places', supersedes: null }
+		]
 	]);
 	expect(saved).toEqual({
 		...ISSUE,
@@ -114,7 +133,66 @@ test('a save sends the status, the reason as typed and the decision that the rea
 		needs_attention: false
 	});
 	await save(fetch, { status: 'fix_planned', why: ' \n', seen: SEEN });
-	expect(calls[1]).toEqual([POST, { status: 'fix_planned', supersedes: SEEN }]);
+	expect(calls[1]).toEqual([
+		POST,
+		{ status: 'fix_planned', scope: 'all_places', supersedes: SEEN }
+	]);
+});
+
+test('a save for one piece of software names it, and the finding keeps its finding-wide decision with the counts of the server (Story 5.8)', async () => {
+	const stored = decision({ scope: 'artifact', artifact_id: SOFTWARE });
+	const finding = after({
+		triage_status: 'untriaged',
+		mixed: 1,
+		own_decisions: 1,
+		reviewed: false
+	});
+	const { calls, fetch } = server({ [POST]: [201, { decision: stored, finding }] });
+	const saved = await save(fetch, { ...ONLY, seen: SEEN });
+	expect(calls).toEqual([
+		[
+			POST,
+			{
+				status: 'accepted',
+				justification: ' Known.\n',
+				scope: 'artifact',
+				artifact_id: SOFTWARE,
+				supersedes: SEEN
+			}
+		]
+	]);
+	// A place still waits, so the finding needs attention as before.
+	expect(saved).toEqual({ ...ISSUE, mixed: 1, own_decisions: 1 });
+	const last = server({
+		[POST]: [201, { decision: stored, finding: { ...finding, reviewed: true } }]
+	});
+	expect((await save(last.fetch, ONLY)).needs_attention).toBe(false);
+	const calm = { ...ISSUE, needs_attention: false };
+	const quiet = await saveDecision(fetch, calm, 'priya', ONLY);
+	expect(quiet.needs_attention).toBe(false);
+});
+
+test('someone decided first for that software: the line names them, and the places say which decision it is (Story 5.8)', async () => {
+	const theirs = decision({ author: 'Marta', scope: 'artifact', artifact_id: SOFTWARE });
+	const now = { ...ISSUE, decision: decision({ id: SEEN, author: 'Ana' }) };
+	const place = (more: object) => ({ artifact_id: SOFTWARE, name: 'payments-api', ...more });
+	const replies = (places: object[]): Record<string, Reply> => ({
+		[POST]: [409, failure('decision_changed')],
+		[DETAIL]: [200, { issue: now }],
+		[PLACES]: [200, { items: places }]
+	});
+	const other = { artifact_id: 'other', decision: decision() };
+	const error = await refused(replies([other, place({ decision: theirs })]), ONLY);
+	expect(error.message).toBe('Changed by Marta 5 min ago. Review again.');
+	expect(error.now).toEqual(now);
+	expect(error.decision).toEqual(theirs);
+	const none = await refused(replies([other, place({})]), ONLY);
+	expect(none.message).toMatch(/^The last decision no longer applies/);
+	expect(none.decision).toBeUndefined();
+
+	// A second try after a lost answer: the stored decision is this user's own.
+	const mine = replies([place({ decision: decision({ artifact_id: SOFTWARE }) })]);
+	await expect(save(server(mine).fetch, ONLY)).resolves.toEqual(now);
 });
 
 test.each<[string, Record<string, Reply>, string]>([
@@ -171,7 +249,7 @@ test.each<[string, Record<string, Reply>, string]>([
 });
 
 test('a save that gets no answer in time ends, and says so', async () => {
-	const { fetch } = server({ [POST]: [201, decision()], [READYZ]: READY });
+	const { fetch } = server({ [POST]: [201, {}], [READYZ]: READY });
 	vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(AbortSignal.abort());
 	await expect(save(fetch)).rejects.toThrow(
 		'Your decision wasn’t saved: the server did not answer.'
@@ -224,6 +302,7 @@ test('a decided finding replaces its row in every cached list and detail, and th
 	);
 	for (const key of lists) client.setQueryData(key, { items: [ISSUE, other], page: {} });
 	client.setQueryData(needsAttentionKey, { items: [ISSUE], page: {} });
+	client.setQueryData(placesKey(ISSUE), []);
 	const earlier = decision({ id: SEEN });
 	client.setQueryData(findingKey(ISSUE), { issue: ISSUE, decisions: [earlier] });
 	const now: FindingGroup = { ...ISSUE, triage_status: 'accepted', decision: decision() };
@@ -234,6 +313,8 @@ test('a decided finding replaces its row in every cached list and detail, and th
 		expect(client.getQueryState(key)?.isInvalidated).toBe(true);
 	}
 	expect(client.getQueryState(needsAttentionKey)?.isInvalidated).toBe(true);
+	// An own decision that replaces one with the same status changes no count, so no key.
+	expect(client.getQueryState(placesKey(ISSUE))?.isInvalidated).toBe(true);
 	const detail = client.getQueryData<FindingDetail>(findingKey(ISSUE));
 	expect(detail?.issue).toEqual(now);
 	expect(detail?.decisions).toEqual([now.decision, earlier]);

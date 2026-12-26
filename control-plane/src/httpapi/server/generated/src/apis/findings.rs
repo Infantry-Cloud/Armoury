@@ -12,16 +12,16 @@ use crate::{models, types::*};
 #[must_use]
 #[allow(clippy::large_enum_variant)]
 pub enum GetFindingResponse {
-    /// The issue and why it has its place in the order.
-    Status200_TheIssueAndWhyItHasItsPlaceInTheOrder
+    /// The finding group and why it has its place in the order.
+    Status200_TheFindingGroupAndWhyItHasItsPlaceInTheOrder
     (models::FindingDetail)
     ,
     /// No valid session (code `unauthenticated`).
     Status401_NoValidSession
     (models::Error)
     ,
-    /// No issue in scope has this ID (code `not_found`).
-    Status404_NoIssueInScopeHasThisID
+    /// No finding group in scope has this ID (code `not_found`).
+    Status404_NoFindingGroupInScopeHasThisID
     (models::Error)
 }
 
@@ -29,8 +29,8 @@ pub enum GetFindingResponse {
 #[must_use]
 #[allow(clippy::large_enum_variant)]
 pub enum ListFindingsResponse {
-    /// One page of issues: by group (Licences, Critical to Negligible, Not rated yet), actively exploited first (in Licences, violations first), the highest EPSS value, issues without one after every issue with one, the most places, then key ID, package name, version and type byte by byte.
-    Status200_OnePageOfIssues
+    /// One page of finding groups: by group (Licences, Critical to Negligible, Not rated yet), actively exploited first (in Licences, violations first), the highest EPSS value, finding groups without one after every finding group with one, the most places, then key ID, package name, version and type byte by byte.
+    Status200_OnePageOfFindingGroups
     (models::FindingGroupList)
     ,
     /// The list parameters are not valid (code `invalid_request`).
@@ -51,7 +51,7 @@ pub enum ListFindingsResponse {
 pub trait Findings<E: std::fmt::Debug + Send + Sync + 'static = ()>: super::ErrorHandler<E> {
     type Claims;
 
-    /// One issue of the software in scope, and why it has its place in the order.
+    /// One finding group of the software in scope, and why it has its place in the order.
     ///
     /// GetFinding - GET /api/v1/findings/{id}
     async fn get_finding(
@@ -64,7 +64,7 @@ pub trait Findings<E: std::fmt::Debug + Send + Sync + 'static = ()>: super::Erro
       path_params: &models::GetFindingPathParams,
     ) -> Result<GetFindingResponse, E>;
 
-    /// List the issues (finding groups) of the software in scope, with fleet-wide counts.
+    /// List the finding groups of the software in scope, with fleet-wide counts.
     ///
     /// ListFindings - GET /api/v1/findings
     async fn list_findings(

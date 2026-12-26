@@ -3,12 +3,15 @@
 //! holds what vendors say, which never sets a status.
 
 mod api;
+mod places;
+mod record;
 mod store;
 mod vendor;
 mod vex;
 
 pub use api::take_over;
-pub(crate) use store::{Applied, Decision, Package, attached, current, decided, subjects};
+pub(crate) use places::PLACE_VERSION;
+pub(crate) use store::{Applied, Decision, Package, applied, attached, current, decided, subjects};
 pub(crate) use vendor::claims as vendor_claims;
 
 use armoury_httpapi::{models, types::Nullable};
@@ -44,7 +47,9 @@ struct New {
     status: models::DecisionStatus,
     justification: Option<String>,
     scope: models::DecisionScope,
-    /// The decision that the author saw on the issue, `Some(None)` for none; None: do not check it.
+    /// The one piece of software that an `artifact` decision covers; None: every place.
+    artifact: Option<Uuid>,
+    /// The decision of the same scope that the author saw, `Some(None)` for none; None: do not check it.
     seen: Option<Option<Uuid>>,
 }
 
@@ -71,10 +76,21 @@ impl New {
             }
             _ => {}
         }
+        let scope = input.scope.unwrap_or(models::DecisionScope::AllPlaces);
+        match (scope, input.artifact_id) {
+            (models::DecisionScope::Artifact, None) => {
+                return Err("The scope artifact needs the artifact_id of the software.".to_owned());
+            }
+            (models::DecisionScope::AllPlaces, Some(_)) => {
+                return Err("An artifact_id goes with the scope artifact only.".to_owned());
+            }
+            _ => {}
+        }
         Ok(Self {
             status: input.status,
             justification,
-            scope: input.scope.unwrap_or(models::DecisionScope::AllPlaces),
+            scope,
+            artifact: input.artifact_id,
             seen: input.supersedes.map(|seen| match seen {
                 Nullable::Present(id) => Some(id),
                 Nullable::Null => None,

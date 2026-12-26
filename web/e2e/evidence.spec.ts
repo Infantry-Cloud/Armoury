@@ -304,10 +304,10 @@ test('the real review decisions download in each format, or the block and the se
 	const { status, body } = await request
 		.get(VEX, { headers })
 		.then(async (response) => ({ status: response.status(), body: await response.json() }));
-	expect(status).toBe(counts.reviewed > 0 ? 200 : 409);
+	expect(status).toBe(counts.decided > 0 ? 200 : 409);
 	await page.goto('/findings');
 	if (checked === 0) return void (await expect(vexBlock()).toHaveCount(0));
-	if (counts.reviewed === 0) {
+	if (counts.decided === 0) {
 		expect(body.error.code).toBe('no_decisions');
 		await expect(vexBlock()).toContainText('No finding is reviewed yet');
 		return;
@@ -322,7 +322,7 @@ test('the real review decisions download in each format, or the block and the se
 		statements.map((statement: { vulnerability: { name: string } }) => statement.vulnerability.name)
 	);
 	expect(named.size).toBeGreaterThan(0);
-	expect(named.size).toBeLessThanOrEqual(counts.reviewed);
+	expect(named.size).toBeLessThanOrEqual(counts.decided);
 
 	const cyclonedx = await downloaded('CycloneDX');
 	expect(cyclonedx.name).toBe('review-decisions.cdx.json');
@@ -344,7 +344,7 @@ test('the file is the one that the server gives for the chosen format; the palet
 	);
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto('/findings?q=anything');
-	await expect(vexBlock()).toContainText('The decision on 1 reviewed finding, for scanners');
+	await expect(vexBlock()).toContainText('The decision on 1 finding, for scanners');
 	expect((await downloaded('OpenVEX')).text).toBe(file('openvex'));
 	expect((await downloaded('CycloneDX')).text).toBe(file('cyclonedx'));
 	await expect(vexBlock().getByRole('button', { name: 'CycloneDX' })).toHaveAttribute(

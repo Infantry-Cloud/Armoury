@@ -35,7 +35,8 @@ const groups = (more: Partial<Record<SeverityGroup, number>>): MatchingCounts['g
 const MATCHING: MatchingCounts = {
 	groups: groups({}),
 	kinds: { all: 9, vulnerability: 7, licence: 2 },
-	statuses: { untriaged: 5, not_affected: 1, mitigated: 2, accepted: 3, fix_planned: 4 }
+	statuses: { untriaged: 5, not_affected: 1, mitigated: 2, accepted: 3, fix_planned: 4 },
+	decided: 10
 };
 
 test('the URL gives the filters; an absent or unknown value is the default', () => {
@@ -54,6 +55,9 @@ test('each set of filters survives its own link, and the defaults need no query'
 	expect(issuesQuery(DEFAULTS)).toBe('');
 	expect(issuesQuery({ review: 'needs-attention' })).toBe('?review=needs-attention');
 	expect(issuesQuery({ review: 'all' }, 'abc')).toBe('?review=all&issue=abc');
+	// The software is for the review of an issue, so it never stands alone (Story 5.8).
+	expect(issuesQuery({}, 'abc', 's1')).toBe('?issue=abc&software=s1');
+	expect(issuesQuery({}, undefined, 's1')).toBe('');
 	for (const review of REVIEWS) {
 		const filters: Filters = { review, kind: 'vulnerability', group: 'low', q: 'a&b=c %_“é”' };
 		expect(parse(issuesQuery(filters, 'abc'))).toEqual(filters);

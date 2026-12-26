@@ -4,7 +4,7 @@
 	import SeverityMarker from '$lib/design/SeverityMarker.svelte';
 	import StatusChip from '$lib/design/StatusChip.svelte';
 	import { GROUP_WORDS, issues } from '$lib/messages/issues';
-	import type { FindingGroup } from './issues';
+	import { statusAt, type FindingGroup } from './issues';
 
 	let {
 		row,
@@ -92,6 +92,12 @@
 	{#if surface === 'home'}
 		<span class={['shrink-0 text-14', quiet]}>{issues.places(row.places)}</span>
 	{:else}
-		<StatusChip status={row.triage_status} selected={current} />
+		<!-- A software's row has the status there, never Mixed (Story 5.8). -->
+		<StatusChip
+			status={surface === 'software' ? statusAt(row) : row.triage_status}
+			mixed={surface === 'software' ? 0 : row.mixed}
+			places={row.places}
+			selected={current}
+		/>
 	{/if}
 </a>

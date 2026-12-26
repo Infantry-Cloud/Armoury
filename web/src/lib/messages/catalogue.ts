@@ -1,5 +1,6 @@
 // The message catalogue (UX-DR33): every user-facing string in British English; a message with values is a function that returns whole sentences.
 import type { components } from '$lib/api/schema';
+import { number } from './home';
 
 type Role = components['schemas']['Role'];
 
@@ -41,6 +42,21 @@ export const REVIEW_STATUSES: Record<ReviewStatus, string> = {
 	mitigated: 'Mitigated',
 	accepted: 'Risk accepted'
 };
+
+/** The chip of a finding whose places differ (UX-DR38): `differ` places have their own status, of `places`. */
+export const mixedStatus = {
+	/** "Mixed · 3 of 14"; "Mixed" when every place has its own. */
+	label: (differ: number, places: number): string =>
+		differ === places ? 'Mixed' : `Mixed · ${number(differ)} of ${number(places)}`,
+	/** "Mixed: 3 of 14 places have a different status", "All 14 places have their own status" */
+	name: (differ: number, places: number): string => {
+		if (differ < places)
+			return `Mixed: ${number(differ)} of ${number(places)} places ${differ === 1 ? 'has' : 'have'} a different status`;
+		return places === 1
+			? 'The only place has its own status'
+			: `All ${number(places)} places have their own status`;
+	}
+} as const;
 
 /** The roles as plain labels. */
 export const ROLE_LABELS: Record<Role, string> = {

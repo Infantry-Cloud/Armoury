@@ -3,12 +3,22 @@
 	import { number } from '$lib/messages/home';
 
 	type Option = { label: string; count?: number; pressed: boolean; choose: () => void };
-	let { label, options }: { label: string; options: Option[] } = $props();
+	let {
+		label,
+		labelledby,
+		options
+	}: {
+		options: Option[];
+	} & (
+		| { label: string; labelledby?: undefined }
+		| { label?: undefined; /** The ID of a visible label. */ labelledby: string }
+	) = $props();
 </script>
 
 <div
 	role="group"
 	aria-label={label}
+	aria-labelledby={labelledby}
 	class="inline-flex w-fit max-w-full flex-wrap gap-1 rounded-md border border-rule bg-canvas p-0.75"
 >
 	{#each options as option (option.label)}

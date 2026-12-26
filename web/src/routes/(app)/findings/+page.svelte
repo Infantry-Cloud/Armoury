@@ -129,7 +129,13 @@
 {#snippet panel()}
 	{#if issue && data.user}
 		{#key issue.id}
-			<ReviewPanel {issue} username={data.user.username} walk={walk.review} bind:history />
+			<ReviewPanel
+				{issue}
+				username={data.user.username}
+				from={walk.software}
+				walk={walk.review}
+				bind:history
+			/>
 		{/key}
 	{/if}
 {/snippet}
@@ -213,7 +219,7 @@
 					{#if fleet}
 						<div class="px-list-gutter py-6">
 							<!-- Below 1024px an open issue hides the list, and a failure with it. -->
-							<VexExport reviewed={fleet.reviewed} show={() => walk.go({ filters, issue: null })} />
+							<VexExport decided={fleet.decided} show={() => walk.go({ filters, issue: null })} />
 						</div>
 					{/if}
 				{/if}

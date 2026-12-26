@@ -45,6 +45,18 @@ test('the decisions of a finding, newest first, both of a corrected pair', () =>
 	expect(html).toContain('href="/reports/audit-trail?entry=b"');
 });
 
+test('a decision about one piece of software names it, between its status and its reason (Story 5.8)', () => {
+	const software = { name: 'payments-api', version: '3.4.1' };
+	const html = view([
+		decided({ decision: { status: 'not_affected', reason: 'Unused.', software } }),
+		decided({ decision: { status: 'accepted', software: { name: 'billing' } } }),
+		decided({ decision: { status: 'accepted' } })
+	]);
+	expect(text(html)).toContain('Not impacted Only payments-api 3.4.1 Unused. Priya');
+	expect(text(html)).toContain('Risk accepted Only billing Priya');
+	expect(html.match(/data-only/g)).toHaveLength(2);
+});
+
 test('no decision says so and keeps the link', () => {
 	expect(text(view([]))).toBe(
 		'Entries are never edited or removed. See these entries in Reports No decisions yet.'

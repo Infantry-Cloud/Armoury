@@ -343,7 +343,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the issues (finding groups) of the software in scope, with fleet-wide counts */
+        /** List the finding groups of the software in scope, with fleet-wide counts */
         get: operations["listFindings"];
         put?: never;
         post?: never;
@@ -360,8 +360,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One issue of the software in scope, and why it has its place in the order */
+        /** One finding group of the software in scope, and why it has its place in the order */
         get: operations["getFinding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/findings/{id}/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the places of a finding group, each with the review status that applies there */
+        get: operations["listFindingPlaces"];
         put?: never;
         post?: never;
         delete?: never;
@@ -380,8 +397,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Record how an issue is handled; the decision supersedes the one that applied until now
-         * @description Insert-only: no operation changes or deletes a decision. The signed-in user is its author. It applies to the vulnerability in this package version on every piece of software that has it, also software found later.
+         * Record how a finding group is handled; the decision supersedes the last one of its scope
+         * @description Insert-only: no operation changes or deletes a decision. The signed-in user is its author. It applies to the vulnerability in this package version: on every piece of software that has it, also software found later, or with the scope `artifact` on one piece of software, where it overrides every `all_places` decision, also a later one.
          */
         post: operations["recordDecision"];
         delete?: never;
@@ -399,7 +416,7 @@ export interface paths {
         };
         /**
          * Export the review decisions of the fleet or of one piece of software as a VEX document
-         * @description One statement for each reviewed vulnerability finding in each piece of software in scope, with the decision that applies to it now. A finding that is not reviewed yet is not in the document. Each request makes a new document; nothing is stored.
+         * @description One statement for each reviewed vulnerability finding in each piece of software in scope, with the decision that applies there now: the software's own, else the one for all places. A finding that is not reviewed yet is not in the document. Each request makes a new document; nothing is stored.
          */
         get: operations["exportVex"];
         put?: never;
@@ -455,7 +472,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the software in scope with its state, step and issue count */
+        /** List the software in scope with its state, step and finding group count */
         get: operations["listArtifacts"];
         put?: never;
         post?: never;
@@ -966,7 +983,7 @@ export interface components {
             checking: components["schemas"]["Checking"];
             /** @description One per kind with a count above 0, one `feed_missing` per never-loaded feed and one `unreachable` per failing connection, in the order waiting, failed, unsupported, no_database, feed_missing, unreachable. */
             gaps: components["schemas"]["PostureGap"][];
-            /** @description Open issues once a day from `as_of` minus 30 days to `as_of`, oldest first, counted from the findings and their history on the software in scope at each point. Points before the first recorded finding are left out; the last point is `as_of`. */
+            /** @description Open finding groups once a day from `as_of` minus 30 days to `as_of`, oldest first, counted from the findings and their history on the software in scope at each point. Points before the first recorded finding are left out; the last point is `as_of`. */
             issues_trend: components["schemas"]["TrendPoint"][];
             provenance: components["schemas"]["Provenance"];
         };
@@ -990,7 +1007,7 @@ export interface components {
          * @enum {string}
          */
         GapKind: "waiting" | "failed" | "unsupported" | "no_database" | "feed_missing" | "unreachable" | "not_reporting" | "unmatched";
-        /** @description A coverage gap; its software is counted but its issues are unknown, not absent. */
+        /** @description A coverage gap; its software is counted but its finding groups are unknown, not absent. */
         PostureGap: {
             kind: components["schemas"]["GapKind"];
             /**
@@ -1034,7 +1051,7 @@ export interface components {
             /** @description Plain technical sentences on what the answer does not cover. */
             caveats: string[];
         };
-        /** @description One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan (grype) with it, or when the DB (grype_db) or the newest enrichment snapshot (kev, epss, cve_list, osv, end_of_life) was retrieved. In the posture answer, the enrichment sources are listed for every checked artifact, whose issues join their snapshots and records at read time. `end_of_life` (endoflife.date) is listed only by Software detail, whose packages join it at read time; its `count` is 1 when the artifact has a stored SBOM. */
+        /** @description One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan (grype) with it, or when the DB (grype_db) or the newest enrichment snapshot (kev, epss, cve_list, osv, end_of_life) was retrieved. In the posture answer, the enrichment sources are listed for every checked artifact, whose finding groups join their snapshots and records at read time. `end_of_life` (endoflife.date) is listed only by Software detail, whose packages join it at read time; its `count` is 1 when the artifact has a stored SBOM. */
         ProvenanceSource: {
             /** @enum {string} */
             name: "syft" | "grype" | "grype_db" | "kev" | "epss" | "cve_list" | "osv" | "end_of_life";
@@ -1159,18 +1176,18 @@ export interface components {
             /** @enum {string} */
             outcome: "activated" | "unchanged";
         };
-        /** @description The open issues at one point in time. */
+        /** @description The open finding groups at one point in time. */
         TrendPoint: {
             /** Format: date-time */
             at: string;
             /**
              * Format: int64
-             * @description The issues (finding groups) open at `at`.
+             * @description The finding groups open at `at`.
              */
             open: number;
         };
         /**
-         * @description An issue's group: `licence`, or the highest severity among its places; `negligible` is Grype's Negligible and `unrated` Grype's Unknown or no severity (UI "Not rated yet").
+         * @description The severity group of a finding group: `licence`, or the highest severity among its places; `negligible` is Grype's Negligible and `unrated` Grype's Unknown or no severity (UI "Not rated yet").
          * @enum {string}
          */
         SeverityGroup: "licence" | "critical" | "high" | "medium" | "low" | "negligible" | "unrated";
@@ -1185,10 +1202,10 @@ export interface components {
          */
         DecisionStatus: "not_affected" | "mitigated" | "accepted" | "fix_planned";
         /**
-         * @description What a decision covers. `all_places`: this vulnerability in this package version on every piece of software that has it, also software found later.
+         * @description What a decision covers. `all_places`: this vulnerability in this package version on every piece of software that has it, also software found later. `artifact`: the same on one piece of software only (one digest or package version), where it overrides the `all_places` one.
          * @enum {string}
          */
-        DecisionScope: "all_places";
+        DecisionScope: "all_places" | "artifact";
         /**
          * @description The VEX formats that Armoury writes and reads.
          * @enum {string}
@@ -1296,7 +1313,7 @@ export interface components {
             items: components["schemas"]["VexStatement"][];
             page: components["schemas"]["Page"];
         };
-        /** @description What a vendor says now about an issue, at the places that the statement covers. Display-only: it never sets a status, a count, a filter match or Needs attention. */
+        /** @description What a vendor says now about a finding group, at the places that the statement covers. Display-only: it never sets a status, a count, a filter match or Needs attention. */
         VendorClaim: {
             vendor: string;
             status: components["schemas"]["VendorStatus"];
@@ -1317,7 +1334,7 @@ export interface components {
             rule: components["schemas"]["VexMatchRule"];
             /**
              * Format: int64
-             * @description The places of the issue that this claim covers.
+             * @description The places of the finding group that this claim covers.
              */
             places: number;
         };
@@ -1326,10 +1343,16 @@ export interface components {
             status: components["schemas"]["DecisionStatus"];
             /** @description Why; required for `not_affected`, `mitigated` and `accepted`. Stored as written, without the outer whitespace, which the limit does not count; null or blank is none. */
             justification?: string;
+            /** @description `all_places` when omitted. */
             scope?: components["schemas"]["DecisionScope"];
             /**
              * Format: uuid
-             * @description The ID of the `decision` that the author saw on the issue, or null when it had none. When another one applies by then, nothing is stored (409). Absent: no check.
+             * @description The piece of software that the decision covers; it must have the finding now. Required for the scope `artifact`, refused for any other.
+             */
+            artifact_id?: string;
+            /**
+             * Format: uuid
+             * @description The ID of the decision of the same scope that the author saw (`decision` of the finding group, or for `artifact` that of the place), or null when there was none. When another one applies by then, nothing is stored (409). Absent: no check.
              */
             supersedes?: string | null;
         };
@@ -1344,14 +1367,62 @@ export interface components {
             /** @description As the author wrote it; absent when a `fix_planned` decision has none. */
             justification?: string;
             scope: components["schemas"]["DecisionScope"];
-            /** @description The key ID that the decision was made on; it stays attached to the issue when the key ID changes. */
+            /**
+             * Format: uuid
+             * @description The software that the decision covers; `artifact` only.
+             */
+            artifact_id?: string;
+            /** @description The name and version that this software has now; `artifact` only. */
+            software?: components["schemas"]["FindingPlace"];
+            /** @description The key ID that the decision was made on; it stays attached to the finding group when the key ID changes. */
             vulnerability_id: string;
             /** @description The user name of the person who recorded it. */
             author: string;
             /** Format: date-time */
             decided_at: string;
         };
-        /** @description The package version of an issue; purl qualifiers (arch, distro) never split an issue. */
+        /** @description A decision as stored, and the review state of its finding group after it. */
+        RecordedDecision: {
+            decision: components["schemas"]["TriageDecision"];
+            finding: components["schemas"]["FindingReview"];
+        };
+        /** @description The review state of a finding group over all its places. */
+        FindingReview: {
+            /** @description The finding-wide status, that of the latest `all_places` decision. */
+            triage_status: components["schemas"]["TriageStatus"];
+            /** Format: int64 */
+            places: number;
+            /**
+             * Format: int64
+             * @description The places whose own decision has another status than `triage_status`.
+             */
+            mixed: number;
+            /**
+             * Format: int64
+             * @description The places with their own decision, whatever its status.
+             */
+            own_decisions: number;
+            /** @description Whether no place is Not reviewed yet. */
+            reviewed: boolean;
+        };
+        /** @description One place of a finding group and the review status that applies there. */
+        FindingPlaceReview: {
+            /** Format: uuid */
+            artifact_id: string;
+            /** @description The repository or package name. */
+            name: string;
+            /** @description The package version, else the lowest tag; absent when there is neither. */
+            version?: string;
+            digest: string;
+            /** @description That of its own decision, else the finding-wide one. */
+            triage_status: components["schemas"]["TriageStatus"];
+            /** @description Its own decision; absent when the finding-wide status applies. */
+            decision?: components["schemas"]["TriageDecision"];
+        };
+        FindingPlaceReviewList: {
+            items: components["schemas"]["FindingPlaceReview"][];
+        };
+        /** @description The package version of a finding group; purl qualifiers (arch, distro) never split a finding group. */
         FindingPackage: {
             name: string;
             version: string;
@@ -1360,7 +1431,7 @@ export interface components {
             /** @description The package URL without qualifiers; absent when Syft gave none. */
             purl?: string;
         };
-        /** @description One piece of software that has the issue. */
+        /** @description One piece of software, as people name it. */
         FindingPlace: {
             /** @description The repository or package name. */
             name: string;
@@ -1378,7 +1449,7 @@ export interface components {
              */
             retrieved_at: string;
         };
-        /** @description The technical details of an issue, each datum with its source and retrieval time. `kev` and `epss` join the current snapshots on any alias of any place (the earliest KEV `dateAdded`, the highest EPSS value); `cvss` is the representative place's, absent when it was scanned before CVSS was recorded. `cna` and `osv` are the CVE List and OSV records that join on any alias; each source keeps its own values, and none replaces another. EPSS is a raw value, never a rating. */
+        /** @description The technical details of a finding group, each datum with its source and retrieval time. `kev` and `epss` join the current snapshots on any alias of any place (the earliest KEV `dateAdded`, the highest EPSS value); `cvss` is the representative place's, absent when it was scanned before CVSS was recorded. `cna` and `osv` are the CVE List and OSV records that join on any alias; each source keeps its own values, and none replaces another. EPSS is a raw value, never a rating. */
         IssueDetails: {
             /** @description The key ID and every related ID of every place, sorted. */
             aliases: string[];
@@ -1388,7 +1459,7 @@ export interface components {
             cna?: components["schemas"]["CnaDetail"];
             osv?: components["schemas"]["OsvDetail"];
         };
-        /** @description The CVE List v5 record that joins the issue: the `PUBLISHED` record of the key ID, else of the first other CVE alias, with its CNA's CVSS. */
+        /** @description The CVE List v5 record that joins the finding group: the `PUBLISHED` record of the key ID, else of the first other CVE alias, with its CNA's CVSS. */
         CnaDetail: {
             cve_id: string;
             /** @description The CNA's short name, else its organisation ID; empty when the record names neither. */
@@ -1407,7 +1478,7 @@ export interface components {
             /** Format: double */
             base_score: number;
         };
-        /** @description The OSV record that joins the issue on its ID, `aliases` or `upstream`: one whose ID is an alias of the issue first, an NVD-derived `CVE-` record last. */
+        /** @description The OSV record that joins the finding group on its ID, `aliases` or `upstream`: one whose ID is an alias of the finding group first, an NVD-derived `CVE-` record last. */
         OsvDetail: {
             id: string;
             /** @description Each `severity[]` entry as OSV gives it, then the word of its `database_specific.severity`; empty when it has neither. */
@@ -1424,7 +1495,7 @@ export interface components {
             /** @description The vector or value as OSV gives it. */
             score: string;
         };
-        /** @description The KEV entry of the issue in the current KEV snapshot. */
+        /** @description The KEV entry of the finding group in the current KEV snapshot. */
         KevDetail: {
             /** @description The entry's `dateAdded` (YYYY-MM-DD). */
             added: string;
@@ -1433,7 +1504,7 @@ export interface components {
             /** Format: date-time */
             retrieved_at: string;
         };
-        /** @description The EPSS score of the issue in the current EPSS snapshot. */
+        /** @description The EPSS score of the finding group in the current EPSS snapshot. */
         EpssDetail: {
             /**
              * Format: double
@@ -1447,7 +1518,7 @@ export interface components {
             /** Format: date-time */
             retrieved_at: string;
         };
-        /** @description One CVSS entry of a vulnerability record of the issue: a Grype record, or for an issue that OSV found an OSV record (`source` `osv`, Story 4.13). */
+        /** @description One CVSS entry of a vulnerability record of the finding group: a Grype record, or for a finding group that OSV found an OSV record (`source` `osv`, Story 4.13). */
         CvssDetail: {
             /** @description The ID of the Grype or OSV record that carries it. */
             record: string;
@@ -1459,16 +1530,16 @@ export interface components {
             base_score: number;
             /**
              * Format: date-time
-             * @description When the Grype DB that gave the record was retrieved (`activated_at`); for source `osv`, the `retrieved_at` of the OSV snapshot of the record that the issue joins.
+             * @description When the Grype DB that gave the record was retrieved (`activated_at`); for source `osv`, the `retrieved_at` of the OSV snapshot of the record that the finding group joins.
              */
             retrieved_at: string;
         };
-        /** @description The fix from the vulnerability record: `state` as Grype reports it (`fixed`, `not-fixed`, `wont-fix` or `unknown`), or for an OSV-found issue `fixed` when a range that holds the version has a `fixed` event, else `unknown`; and the fixed versions. */
+        /** @description The fix from the vulnerability record: `state` as Grype reports it (`fixed`, `not-fixed`, `wont-fix` or `unknown`), or for an OSV-found finding group `fixed` when a range that holds the version has a `fixed` event, else `unknown`; and the fixed versions. */
         FindingFix: {
             state: string;
             versions: string[];
         };
-        /** @description An issue: one vulnerability (its key ID) in one package version, across all its places (the artifacts in scope with it). Severity, sentence and fix come from one representative place: the highest severity, then the latest scan, then the artifact ID. */
+        /** @description A finding group: one vulnerability (its key ID) in one package version, across all its places (the artifacts in scope with it). Severity, sentence and fix come from one representative place: the highest severity, then the latest scan, then the artifact ID. */
         FindingGroup: {
             /** @description Opaque and stable while the key ID and package version stay the same. */
             id: string;
@@ -1480,36 +1551,49 @@ export interface components {
             kev: boolean;
             /**
              * Format: int64
-             * @description The artifacts in scope that have this issue.
+             * @description The artifacts in scope that have this finding group.
              */
             places: number;
             first_place: components["schemas"]["FindingPlace"];
+            /** @description The finding-wide status, that of the latest `all_places` decision. */
             triage_status: components["schemas"]["TriageStatus"];
+            /**
+             * Format: int64
+             * @description The places whose own decision has another status than `triage_status`.
+             */
+            mixed: number;
+            /**
+             * Format: int64
+             * @description The places with their own decision, whatever its status.
+             */
+            own_decisions: number;
+            /** @description The status that applies at the software of the `artifact_id` filter; absent without it. */
+            artifact_status?: components["schemas"]["TriageStatus"];
             /** @description Any place Not reviewed yet AND (actively exploited OR critical); or a licence violation with any place Not reviewed yet. */
             needs_attention: boolean;
             /** @description The decision that gives `triage_status`; absent while it is `untriaged`. */
             decision?: components["schemas"]["TriageDecision"];
             sentence?: components["schemas"]["IssueSentence"];
             fix: components["schemas"]["FindingFix"];
-            /** @description What found the issue: the distinct sources of its places, sorted. `osv` is a local evaluation of an OSV record that Grype does not match (Story 4.13). */
+            /** @description What found the finding group: the distinct sources of its places, sorted. `osv` is a local evaluation of an OSV record that Grype does not match (Story 4.13). */
             sources: components["schemas"]["FindingSource"][];
             details?: components["schemas"]["IssueDetails"];
         };
-        /** @description One issue as the list gives it, with its order explanation, its decisions and what vendors say. */
+        /** @description One finding group as the list gives it, with its order explanation, its decisions and what vendors say. */
         FindingDetail: {
             issue: components["schemas"]["FindingGroup"];
             order: components["schemas"]["FindingOrder"];
-            /** @description Every decision on this issue, the newest first; the first one applies. */
+            /** @description Every decision on this finding group, of both scopes, the newest first. The first `all_places` one gives its `decision`; the first `artifact` one of a place is that place's own. */
             decisions: components["schemas"]["TriageDecision"][];
             /**
              * Format: date-time
-             * @description When the place of this issue that was checked longest ago was checked, so it is true for every place.
+             * @description When the place of this finding group that was checked longest ago was checked, so it is true for every place.
              */
             checked_at: string;
             /** @description The current claims of vendors, by vendor and then the newest first: for each place and vendor the latest statement that covers it. Equal claims about several places are one item. */
             vendor_claims: components["schemas"]["VendorClaim"][];
         };
-        /** @description Why an issue has its place: its group, its position over all the issues in scope (no filter) and each input of the order. An explanation, never a rating. */
+        /** @description Why a finding group has its place: its group, its position over all the finding groups in scope (no filter) and each input of the order. An explanation, never a rating. */
         FindingOrder: {
             group: components["schemas"]["SeverityGroup"];
             /**
@@ -1519,7 +1603,7 @@ export interface components {
             position: number;
             /**
              * Format: int64
-             * @description The issues in the group.
+             * @description The finding groups in the group.
              */
             group_size: number;
             /** @description The severity, the KEV status and the EPSS value, in the order they apply. */
@@ -1527,7 +1611,7 @@ export interface components {
             /** @description The position and the rule of the group, in words. */
             words: string;
         };
-        /** @description One input of the order, from the snapshot that was read. Without `value` the source has none for the issue; without `version` too, no data of the source is loaded. */
+        /** @description One input of the order, from the snapshot that was read. Without `value` the source has none for the finding group; without `version` too, no data of the source is loaded. */
         OrderInput: {
             input: components["schemas"]["OrderInputName"];
             /** @description The severity, the KEV `dateAdded` (YYYY-MM-DD) or the raw EPSS value as an exact decimal. */
@@ -1551,7 +1635,7 @@ export interface components {
          */
         OrderInputName: "severity" | "exploited" | "epss";
         /**
-         * @description Where an input comes from; a severity is from the Grype DB, or from the OSV record of an issue that OSV found.
+         * @description Where an input comes from; a severity is from the Grype DB, or from the OSV record of a finding group that OSV found.
          * @enum {string}
          */
         OrderInputSource: "grype_db" | "osv" | "kev" | "epss";
@@ -1560,7 +1644,7 @@ export interface components {
          * @enum {string}
          */
         FindingSource: "grype_db" | "osv";
-        /** @description The issues in each group. */
+        /** @description The finding groups in each group. */
         SeverityGroupCounts: {
             /** Format: int64 */
             licence: number;
@@ -1577,7 +1661,7 @@ export interface components {
             /** Format: int64 */
             unrated: number;
         };
-        /** @description The issues with any place in each status, so an issue can count in more than one. */
+        /** @description The finding groups with any place in each status, so one can count in more than one status. With `artifact_id`, `page.matching` counts each one time, by its status at that artifact. */
         TriageStatusCounts: {
             /** Format: int64 */
             untriaged: number;
@@ -1590,34 +1674,39 @@ export interface components {
             /** Format: int64 */
             fix_planned: number;
         };
-        /** @description Fleet-wide issue counts; no filter changes them. */
+        /** @description Fleet-wide finding group counts; no filter changes them. */
         FindingCounts: {
             groups: components["schemas"]["SeverityGroupCounts"];
             /**
              * Format: int64
-             * @description The critical issues that are actively exploited.
+             * @description The critical finding groups that are actively exploited.
              */
             exploited: number;
             statuses: components["schemas"]["TriageStatusCounts"];
             /**
              * Format: int64
-             * @description All issues.
+             * @description All finding groups.
              */
             open: number;
             /**
              * Format: int64
-             * @description The issues with no place Not reviewed yet.
+             * @description The finding groups with no place Not reviewed yet.
              */
             reviewed: number;
+            /**
+             * Format: int64
+             * @description The finding groups with a decision at any place, which a VEX export covers.
+             */
+            decided: number;
             /** Format: int64 */
             needs_attention: number;
         };
         /**
-         * @description What an issue is; `licence` holds the licence violations and warnings.
+         * @description What a finding group is; `licence` holds the licence violations and warnings.
          * @enum {string}
          */
         FindingKind: "vulnerability" | "licence";
-        /** @description The issues of each kind. */
+        /** @description The finding groups of each kind. */
         FindingKindCounts: {
             /** Format: int64 */
             all: number;
@@ -1626,7 +1715,7 @@ export interface components {
             /** Format: int64 */
             licence: number;
         };
-        /** @description The issue counts beside the filters, each over the filters it names. */
+        /** @description The finding group counts beside the filters, each over the filters it names. */
         MatchingCounts: {
             /** @description Over every filter except `group`. */
             groups: components["schemas"]["SeverityGroupCounts"];
@@ -1634,13 +1723,18 @@ export interface components {
             kinds: components["schemas"]["FindingKindCounts"];
             /** @description Over `kind`, `q` and `artifact_id`. */
             statuses: components["schemas"]["TriageStatusCounts"];
+            /**
+             * Format: int64
+             * @description The finding groups with a decision at any place, or with `artifact_id` at that artifact; over `kind`, `q` and `artifact_id`.
+             */
+            decided: number;
         };
-        /** @description The cursor page of the issues, with the fleet-wide counts and those of the filters. */
+        /** @description The cursor page of the finding groups, with the fleet-wide counts and those of the filters. */
         FindingGroupPage: {
             next_cursor?: string;
             /**
              * Format: int64
-             * @description The issues of the list as filtered, on every page.
+             * @description The finding groups of the list as filtered, on every page.
              */
             total: number;
             counts: components["schemas"]["FindingCounts"];
@@ -1687,7 +1781,7 @@ export interface components {
             step?: components["schemas"]["ArtifactStep"];
             /**
              * Format: int64
-             * @description `checked` only: the issues (key ID and package version) among its findings.
+             * @description `checked` only: the finding groups (key ID and package version) among its findings.
              */
             issues?: number;
             /**
@@ -1785,7 +1879,7 @@ export interface components {
             /** Format: date-time */
             next_attempt_at?: string;
         };
-        /** @description One piece of software: the list fields, its fingerprint, tags, packages, failure, its own issue trend (as posture's, restricted to it) and provenance (its coverage, the SBOM caveats). */
+        /** @description One piece of software: the list fields, its fingerprint, tags, packages, failure, its own finding group trend (as posture's, restricted to it) and provenance (its coverage, the SBOM caveats). */
         ArtifactDetail: {
             /** Format: uuid */
             id: string;
@@ -1821,7 +1915,7 @@ export interface components {
             locations?: components["schemas"]["RunningLocation"][];
             signature: components["schemas"]["ArtifactSignature"];
         };
-        /** @description The signature check of this software under the current signature policy (FR32). `verified`: a trusted signer's signature verifies; `not_signed`: no signature; `untrusted`: signed, but by no trusted signer or not for this digest; `failed`: the check could not run (`reason`); `not_checked`: a type that is not checked; `no_policy`: no trusted signer is set; `pending`: no result for the current policy version yet. The other fields come with a check (`verified`, `not_signed`, `untrusted`, `failed`). Shown only: never an issue or a Needs attention count. */
+        /** @description The signature check of this software under the current signature policy (FR32). `verified`: a trusted signer's signature verifies; `not_signed`: no signature; `untrusted`: signed, but by no trusted signer or not for this digest; `failed`: the check could not run (`reason`); `not_checked`: a type that is not checked; `no_policy`: no trusted signer is set; `pending`: no result for the current policy version yet. The other fields come with a check (`verified`, `not_signed`, `untrusted`, `failed`). Shown only: never a finding group or a Needs attention count. */
         ArtifactSignature: {
             /** @enum {string} */
             state: "verified" | "not_signed" | "untrusted" | "failed" | "not_checked" | "no_policy" | "pending";
@@ -1871,7 +1965,7 @@ export interface components {
             purl?: string;
             end_of_life: components["schemas"]["PackageEndOfLife"];
         };
-        /** @description A package's end of life by the current endoflife.date snapshot, matched on its exact purl (type, namespace and name) and the longest release cycle that its version starts with. `past`: the cycle's end of life is on or before today (UTC). `supported`: any other matched cycle. `unknown`: no purl, no product with that purl, no matching cycle, or no snapshot; never `supported`. `date` is the cycle's end of life when announced; `release` is `<product> <cycle>` when matched; `version` and `retrieved_at` are the snapshot's, absent without one. Shown only: it makes no issue and no Needs attention count. */
+        /** @description A package's end of life by the current endoflife.date snapshot, matched on its exact purl (type, namespace and name) and the longest release cycle that its version starts with. `past`: the cycle's end of life is on or before today (UTC). `supported`: any other matched cycle. `unknown`: no purl, no product with that purl, no matching cycle, or no snapshot; never `supported`. `date` is the cycle's end of life when announced; `release` is `<product> <cycle>` when matched; `version` and `retrieved_at` are the snapshot's, absent without one. Shown only: it makes no finding group and no Needs attention count. */
         PackageEndOfLife: {
             /** @enum {string} */
             status: "past" | "supported" | "unknown";
@@ -1934,6 +2028,8 @@ export interface components {
         AuditDecision: {
             status: components["schemas"]["DecisionStatus"];
             reason?: string;
+            /** @description The one piece of software that it covers, as recorded; absent for all places. */
+            software?: components["schemas"]["FindingPlace"];
         };
         AuditEntryDetail: {
             entry: components["schemas"]["AuditEntry"];
@@ -2865,17 +2961,17 @@ export interface operations {
             query?: {
                 /** @description The `next_cursor` of the previous page. */
                 cursor?: string;
-                /** @description Issues per page; 25 when omitted. */
+                /** @description Finding groups per page; 25 when omitted. */
                 limit?: number;
-                /** @description True returns only the issues that need attention, in the same order. */
+                /** @description True returns only the finding groups that need attention, in the same order. */
                 needs_attention?: boolean;
-                /** @description Only the issues with a place on this artifact; `page.total` and `page.matching` count them, `page.counts` stays fleet-wide. */
+                /** @description Only the finding groups with a place on this artifact; `page.total` and `page.matching` count them, `page.counts` stays fleet-wide. Each one then has `artifact_status`, which `status` and `page.matching` read. */
                 artifact_id?: string;
-                /** @description Only the vulnerabilities, or only the licence issues. */
+                /** @description Only the vulnerabilities, or only the licence finding groups. */
                 kind?: components["schemas"]["FindingKind"];
-                /** @description Only the issues with this review status at any place. */
+                /** @description Only the finding groups with this review status at any place; with `artifact_id`, at that artifact. */
                 status?: components["schemas"]["TriageStatus"];
-                /** @description Only the issues of this severity group. */
+                /** @description Only the finding groups of this severity group. */
                 group?: components["schemas"]["SeverityGroup"];
                 /** @description A literal part, in upper or lower case, of the package name with its version (`name version` or `name@version`) or of any alias at any place; blank is no filter. */
                 q?: string;
@@ -2886,7 +2982,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of issues: by group (Licences, Critical to Negligible, Not rated yet), actively exploited first (in Licences, violations first), the highest EPSS value, issues without one after every issue with one, the most places, then key ID, package name, version and type byte by byte. */
+            /** @description One page of finding groups: by group (Licences, Critical to Negligible, Not rated yet), actively exploited first (in Licences, violations first), the highest EPSS value, finding groups without one after every finding group with one, the most places, then key ID, package name, version and type byte by byte. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2920,14 +3016,14 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The `id` that the issues list gave. */
+                /** @description The `id` that the findings list gave. */
                 id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The issue and why it has its place in the order. */
+            /** @description The finding group and why it has its place in the order. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2945,7 +3041,48 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description No issue in scope has this ID (code `not_found`). */
+            /** @description No finding group in scope has this ID (code `not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listFindingPlaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The `id` that the findings list gave. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every place, by name and version (the fleet at most, so no pages). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingPlaceReviewList"];
+                };
+            };
+            /** @description No valid session (code `unauthenticated`). */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No finding group in scope has this ID (code `not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2961,7 +3098,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description The `id` that the issues list gave. */
+                /** @description The `id` that the findings list gave. */
                 id: string;
             };
             cookie?: never;
@@ -2978,7 +3115,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TriageDecision"];
+                    "application/json": components["schemas"]["RecordedDecision"];
                 };
             };
             /** @description The body is not JSON (code `invalid_request`). */
@@ -2999,7 +3136,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description No issue in scope has this ID (code `not_found`). */
+            /** @description No finding group in scope has this ID (code `not_found`). */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3008,7 +3145,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Another decision applies than the one that `supersedes` names (code `decision_changed`). Nothing is stored. */
+            /** @description Another decision of the same scope applies than the one that `supersedes` names (code `decision_changed`). Nothing is stored. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3026,7 +3163,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description The status or scope is not one that can be recorded, the status needs a justification, the justification or `supersedes` is not valid, or the body has another field (code `invalid_decision`). Nothing is stored. */
+            /** @description The status or scope is not one that can be recorded, the status needs a justification, the justification or `supersedes` is not valid, `artifact_id` does not go with the scope or names software without the finding, or the body has another field (code `invalid_decision`). Nothing is stored. */
             422: {
                 headers: {
                     [name: string]: unknown;

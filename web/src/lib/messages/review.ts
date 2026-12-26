@@ -5,6 +5,52 @@ import { dateWords, dayWords } from './issues';
 
 type Schemas = components['schemas'];
 
+const placesKeep = (count: number): string =>
+	count === 1 ? '1 place keeps its own status.' : `${number(count)} places keep their own status.`;
+
+/** Where a decision applies (EXPERIENCE Findings → Review scope, Story 5.8). */
+export const reviewScope = {
+	legend: 'Where does this decision apply?',
+	all: 'All places',
+	/** "All 14 places" */
+	allPlaces: (places: number): string =>
+		places === 1 ? reviewScope.all : `All ${number(places)} places`,
+	one: 'Only this software',
+	software: 'Software',
+	choose: 'Choose the software',
+	loading: 'Loading…',
+	missing: 'Choose the software.',
+	/** "payments-api 3.4.1 · 1a2b3c4d5e6f", where two places have one name. */
+	withFingerprint: (name: string, fingerprint: string): string => `${name} · ${fingerprint}`,
+	/** "Changes 12 places now, and covers software found later. 2 places keep their own status." */
+	changesAll: (places: number, own: number): string => {
+		const now = places - own;
+		const changes = now === 0 ? 'no place' : now === 1 ? '1 place' : `${number(now)} places`;
+		const found = `Changes ${changes} now, and covers software found later.`;
+		return own === 0 ? found : `${found} ${placesKeep(own)}`;
+	},
+	/** "Changes 1 place now, this version only. The other 13 places keep their status." */
+	changesOne: (places: number): string => {
+		const change = 'Changes 1 place now, this version only.';
+		if (places < 2) return change;
+		return places === 2
+			? `${change} The other place keeps its status.`
+			: `${change} The other ${number(places - 1)} places keep their status.`;
+	},
+	/** "All places — Priya, 3 Nov 2026" */
+	allNow: (author: string, at: string): string =>
+		`${reviewScope.all} — ${author}, ${dateWords(at)}`,
+	/** "Only this software — Priya, 3 Nov 2026. It differs from the status for all places." */
+	oneNow: (author: string, at: string, differs: boolean): string =>
+		`${reviewScope.one} — ${author}, ${dateWords(at)}. ${differs ? 'It differs from the status for all places.' : 'It is the same as for all places.'}`,
+	noneNow: 'No decision yet.',
+	/** After the first five places with their own decision: "7 more places have their own status." */
+	more: (count: number): string =>
+		count === 1
+			? '1 more place has its own status.'
+			: `${number(count)} more places have their own status.`
+} as const;
+
 /** The two questions, copy as approved (EXPERIENCE Review flow). */
 export const review = {
 	impact: 'Does this vulnerability impact us?',
@@ -125,7 +171,7 @@ export const notSaved = {
 export const vexExport = {
 	title: 'Review decisions (VEX)',
 	summary: (count: number): string =>
-		`${count === 1 ? 'The decision on 1 reviewed finding' : `The decisions on ${number(count)} reviewed findings`}, for scanners and auditors. Findings that are not reviewed yet are not in the file.`,
+		`${count === 1 ? 'The decision on 1 finding' : `The decisions on ${number(count)} findings`}, for scanners and auditors. A finding is in the file only for the software where it is reviewed.`,
 	none: 'No finding is reviewed yet, so there is no file to download.',
 	format: 'Format',
 	formats: { openvex: 'OpenVEX', cyclonedx: 'CycloneDX' },

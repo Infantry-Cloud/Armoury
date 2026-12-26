@@ -63,14 +63,18 @@ export function parseFilters(params: URLSearchParams): Filters {
 	};
 }
 
-/** The query part of a Findings link ("?review=all&issue=…"); empty for the defaults alone. */
-export function issuesQuery(filters: Partial<Filters>, issue?: string): string {
+/**
+ * The query part of a Findings link ("?review=all&issue=…"); empty for the defaults alone.
+ * `software` is the piece of software that the reader came from, for the review of `issue` (Story 5.8).
+ */
+export function issuesQuery(filters: Partial<Filters>, issue?: string, software?: string): string {
 	const params = new URLSearchParams();
 	if (filters.review && filters.review !== 'not-reviewed') params.set('review', filters.review);
 	if (filters.kind) params.set('type', KINDS[filters.kind]);
 	if (filters.q) params.set('q', filters.q);
 	if (filters.group) params.set('group', filters.group);
 	if (issue) params.set('issue', issue);
+	if (issue && software) params.set('software', software);
 	const query = params.toString();
 	return query && `?${query}`;
 }

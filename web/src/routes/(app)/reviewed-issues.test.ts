@@ -35,6 +35,8 @@ function issue(status: FindingGroup['triage_status']): FindingGroup {
 		places: 14,
 		first_place: { name: 'payments-api', version: '3.4.1' },
 		triage_status: status,
+		mixed: 0,
+		own_decisions: 0,
 		needs_attention: status === 'untriaged',
 		...(status !== 'untriaged' && {
 			decision: {
@@ -82,7 +84,7 @@ function issuesPage(query: string): string {
 
 test('Findings and Software show the status of each decision on its row', () => {
 	expect(chips(issuesPage('review=all'))).toEqual(LABELS);
-	expect(chips(render(IssueRows, { props: { rows: ROWS } }).body)).toEqual(LABELS);
+	expect(chips(render(IssueRows, { props: { rows: ROWS, software: 's1' } }).body)).toEqual(LABELS);
 });
 
 test('the selected finding shows its status on Findings and on Home', () => {

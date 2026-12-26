@@ -18,7 +18,8 @@ import { readAnew, showIssue, type ReviewWalk } from '$lib/issues/review';
 import { isNotFound } from '$lib/software/software';
 import { createSaveGate } from './save-gate';
 
-type Target = { filters: Filters; issue: string | null };
+/** `software`: where the reader opened the review of `issue`; a move to another issue has none. */
+type Target = { filters: Filters; issue: string | null; software?: string };
 // The page of the list named `of`: another filter starts at page 1 without a request for a mixed page.
 // `land`: the page turned, or (`beyond`) is read again after its last row, and a row of it is selected when it is here.
 type Place = Trail & {
@@ -116,7 +117,7 @@ export function createWalk({ url, enabled, pollInterval, reveal, arrive }: Optio
 		if (gate.waits(() => void go(target, replace))) return;
 		if (target.filters !== filters) stay();
 		ahead = target;
-		const query = issuesQuery(target.filters, target.issue ?? undefined);
+		const query = issuesQuery(target.filters, target.issue ?? undefined, target.software);
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the path is resolve('/findings') with the filter query
 		await goto(`${resolve('/findings')}${query}`, {
 			replaceState: replace,
@@ -321,6 +322,11 @@ export function createWalk({ url, enabled, pollInterval, reveal, arrive }: Optio
 		},
 		get issue() {
 			return issue;
+		},
+		/** The software that the review of the shown issue was opened from. */
+		get software() {
+			const { issue: from, software } = ahead ?? url();
+			return from === issue?.id ? software : undefined;
 		},
 		/** The named issue is not on the page: its detail is read by ID. */
 		get away() {

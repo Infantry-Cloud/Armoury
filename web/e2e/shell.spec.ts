@@ -53,12 +53,14 @@ const NO_ISSUES = {
 			statuses: STATUSES,
 			open: 0,
 			reviewed: 0,
+			decided: 0,
 			needs_attention: 0
 		},
 		matching: {
 			groups: GROUPS,
 			kinds: { all: 0, vulnerability: 0, licence: 0 },
-			statuses: STATUSES
+			statuses: STATUSES,
+			decided: 0
 		}
 	}
 };

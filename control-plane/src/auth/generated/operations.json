@@ -216,6 +216,15 @@
     "ci_token": false
   },
   {
+    "method": "GET",
+    "path": "/api/v1/findings/{id}/places",
+    "operation_id": "listFindingPlaces",
+    "role": "auditor",
+    "public": false,
+    "role_setting": null,
+    "ci_token": false
+  },
+  {
     "method": "POST",
     "path": "/api/v1/findings/{id}/decisions",
     "operation_id": "recordDecision",

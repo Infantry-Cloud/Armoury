@@ -2,7 +2,7 @@
 
 use crate::{
     ranking::order::{SEVERITY_RANK, order_by},
-    triage,
+    triage::{self, PLACE_VERSION},
 };
 
 /// One issue as `select` reads it.
@@ -19,7 +19,13 @@ pub struct Row {
     /// `epss_rank` as text: the exact decimal the order compares.
     pub epss_key: String,
     pub places: i64,
+    /// The finding-wide status.
     pub triage_status: String,
+    /// The places whose own decision has another status, and those with their own decision.
+    pub mixed: i64,
+    pub own_decisions: i64,
+    /// The status at the software that the list is about; None: the list is not of one.
+    pub artifact_status: Option<String>,
     /// The decision that gives `triage_status`.
     #[sqlx(flatten)]
     pub decision: triage::Applied,
@@ -110,7 +116,7 @@ pub fn select(artifact: &str) -> String {
          FROM enrichment.osv_records o JOIN enrichment.snapshots s ON s.id = o.snapshot_id \
          WHERE r.severity_by = 'osv' AND o.id = r.severity_source) sv ON true \
          CROSS JOIN LATERAL (SELECT a.repository AS place_name, \
-         coalesce(a.version, (SELECT min(tag) FROM unnest(a.tags) AS tag)) AS place_version \
+         {PLACE_VERSION} AS place_version \
          FROM scan.findings f JOIN inventory.artifacts a ON a.id = f.artifact_id \
          WHERE {PLACES_OF} ORDER BY 1, 2 NULLS LAST, a.id LIMIT 1) p \
          CROSS JOIN LATERAL (SELECT array_agg(DISTINCT alias ORDER BY alias) AS aliases, \

@@ -59,6 +59,7 @@ export function counts(more: Partial<FindingCounts> = {}): FindingCounts {
 		statuses: { untriaged: 0, not_affected: 0, mitigated: 0, accepted: 0, fix_planned: 0 },
 		open: 0,
 		reviewed: 0,
+		decided: 0,
 		needs_attention: 0,
 		...more
 	};
@@ -72,7 +73,8 @@ export const matching = (fleet: FindingCounts): FindingList['page']['matching'] 
 		vulnerability: fleet.open - fleet.groups.licence,
 		licence: fleet.groups.licence
 	},
-	statuses: fleet.statuses
+	statuses: fleet.statuses,
+	decided: fleet.decided
 });
 
 /** One page answer of the findings call. */

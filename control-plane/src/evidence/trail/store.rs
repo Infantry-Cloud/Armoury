@@ -18,7 +18,9 @@ const COLUMNS: &str = "l.id, l.seq, \
      l.payload->>'vendor' AS vendor, l.payload->>'name' AS name, l.payload->>'repository' AS repository, \
      l.payload->>'version' AS version, l.payload->>'vulnerability_id' AS vulnerability_id, \
      l.payload->'package'->>'name' AS package_name, \
-     l.payload->'package'->>'version' AS package_version";
+     l.payload->'package'->>'version' AS package_version, \
+     l.payload->'software'->>'name' AS software_name, \
+     l.payload->'software'->>'version' AS software_version";
 
 /// One ledger entry; the content parts are absent where the entry has none.
 #[derive(Debug, Default, FromRow)]
@@ -43,6 +45,9 @@ pub struct Row {
     pub vulnerability_id: Option<String>,
     pub package_name: Option<String>,
     pub package_version: Option<String>,
+    /// The one piece of software that a decision covers, as recorded.
+    pub software_name: Option<String>,
+    pub software_version: Option<String>,
 }
 
 /// One entry with what it recorded.

@@ -6,7 +6,7 @@ use uuid::Uuid;
 use super::{
     super::{
         Applied,
-        store::{COLUMNS, decided},
+        store::{applied, columns, decided},
     },
     Error, Statement,
     product::{Artifact, Package, Software},
@@ -37,20 +37,22 @@ pub async fn statements(pool: &PgPool, software: Option<Uuid>) -> Result<Vec<Sta
     let rows: Vec<Row> = sqlx::query_as(AssertSqlSafe(format!(
         "WITH {decided}, \
          named AS (SELECT {key}, array_agg(DISTINCT alias ORDER BY alias) AS aliases \
-         FROM decided JOIN scan.findings f USING ({key}) \
+         FROM (SELECT DISTINCT {key} FROM decided) k JOIN scan.findings f USING ({key}) \
          JOIN inventory.artifacts a ON a.id = f.artifact_id \
          CROSS JOIN LATERAL unnest(f.aliases) AS alias WHERE {IN_SCOPE} GROUP BY {key}) \
          SELECT f.vulnerability_id, f.package_type, f.package_name, f.package_version, \
          f.artifact_id, a.artifact_type, a.repository, a.digest, a.ecosystem, \
-         a.version, c.url, f.purl, f.fix_state, f.fix_versions, n.aliases, {COLUMNS} \
-         FROM decided JOIN named n USING ({key}) JOIN scan.findings f USING ({key}) \
+         a.version, c.url, f.purl, f.fix_state, f.fix_versions, n.aliases, {columns} \
+         FROM named n JOIN scan.findings f USING ({key}) \
          JOIN inventory.artifacts a ON a.id = f.artifact_id \
          JOIN inventory.connections c ON c.id = a.connection_id \
-         JOIN triage.decisions d ON d.id = decided.decision_id \
+         {applied} JOIN triage.decisions d ON d.id = coalesce(own.decision_id, wide.decision_id) \
          WHERE {IN_SCOPE} AND ($1::uuid IS NULL OR f.artifact_id = $1) \
          ORDER BY f.vulnerability_id, f.package_name, f.package_version, f.package_type, \
          a.repository, a.version, f.artifact_id, f.package_id",
+        columns = columns(),
         decided = decided(),
+        applied = applied("f"),
     )))
     .bind(software)
     .fetch_all(pool)

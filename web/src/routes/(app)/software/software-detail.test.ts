@@ -216,11 +216,10 @@ describe('the tabs with rows', () => {
 					'data-vex-export'
 				).split('</section>')[0]
 			);
-		const statuses = { untriaged: 1, not_affected: 0, mitigated: 1, accepted: 1, fix_planned: 0 };
 		const { page } = THREE_ISSUES;
-		const decided = { ...page, matching: { ...page.matching, statuses } };
+		const decided = { ...page, matching: { ...page.matching, decided: 2 } };
 		expect(block({ ...THREE_ISSUES, page: decided })).toContain(
-			'The decisions on 2 reviewed findings, for scanners and auditors.'
+			'The decisions on 2 findings, for scanners and auditors.'
 		);
 		expect(block(THREE_ISSUES)).toContain('No finding is reviewed yet');
 	});
@@ -426,10 +425,22 @@ test('the Findings cell has one Review, for its first finding that is not review
 		triage_status: at === 1 ? ('untriaged' as const) : ('mitigated' as const)
 	}));
 	// Save and next then walks what is not reviewed yet, not every issue of the fleet.
-	expect(review({ ...THREE_ISSUES, items })).toEqual(['/findings?issue=r1']);
+	expect(review({ ...THREE_ISSUES, items })).toEqual([
+		`/findings?issue=r1&amp;software=${DETAIL.id}`
+	]);
 	const reviewed = items.map((issue) => ({ ...issue, triage_status: 'accepted' as const }));
 	expect(review({ ...THREE_ISSUES, items: reviewed })).toEqual([
-		'/findings?review=all&amp;issue=r0'
+		`/findings?review=all&amp;issue=r0&amp;software=${DETAIL.id}`
+	]);
+	// The status at this software counts, not the finding-wide one (Story 5.8).
+	const own = items.map((issue, at) => ({
+		...issue,
+		mixed: 1,
+		own_decisions: 1,
+		artifact_status: at === 2 ? ('untriaged' as const) : ('accepted' as const)
+	}));
+	expect(review({ ...THREE_ISSUES, items: own })).toEqual([
+		`/findings?issue=r2&amp;software=${DETAIL.id}`
 	]);
 	expect(review({ ...THREE_ISSUES, items }, auditor)).toEqual([]);
 });

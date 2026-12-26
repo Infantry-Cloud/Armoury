@@ -140,6 +140,7 @@ async fn every_route_admits_its_role_and_above_and_refuses_every_other_caller(
         "revokeCluster",
         "listClusterContainers",
         "recordDecision",
+        "listFindingPlaces",
         "exportVex",
         "importVexDocument",
         "listVexDocuments",
@@ -157,6 +158,8 @@ async fn every_route_admits_its_role_and_above_and_refuses_every_other_caller(
         ("revokeCluster", "admin"),
         // Story 5.3: an auditor reads the decisions and records none.
         ("recordDecision", "analyst"),
+        // Story 5.8: every role reads the status of each place.
+        ("listFindingPlaces", "auditor"),
         // Story 5.5: every role reads the whole audit trail.
         ("listAuditEntries", "auditor"),
         ("getAuditEntry", "auditor"),

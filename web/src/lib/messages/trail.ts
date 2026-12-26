@@ -86,6 +86,8 @@ export const trail = {
 	seeInReports: 'See these entries in Reports',
 	replaced: 'Replaced by a newer entry',
 	replaces: 'Replaces an earlier entry',
+	/** A decision for one piece of software: "Only payments-api 3.4.1" */
+	only: (software: string): string => `Only ${software}`,
 	/** "armoury · 5 min ago" */
 	actorAt: (actor: string, at: string): string => `${actor} · ${at}`,
 

@@ -75,6 +75,12 @@ export async function loadVerification(fetch: typeof globalThis.fetch): Promise<
 	return data;
 }
 
+/** "Only payments-api 3.4.1" for a decision about one piece of software; none for all places. */
+export const onlyWords = ({ decision }: AuditEntry): string | undefined => {
+	const software = decision?.software;
+	return software && trail.only([software.name, software.version].filter(Boolean).join(' '));
+};
+
 /** A recorded type in plain words, else as it is recorded. */
 export const typeWords = (type: string): string =>
 	Object.hasOwn(ENTRY_WORDS, type) ? ENTRY_WORDS[type] : type;

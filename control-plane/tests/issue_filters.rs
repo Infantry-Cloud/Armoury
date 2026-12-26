@@ -1,13 +1,13 @@
 //! Story 5.2 filter tests (`test-db` step, served binary): the type, status, group and search filters
 //! narrow the list in SQL, page with it, and each count beside them leaves out its own filter. Story 5.3:
-//! an issue in each review status.
+//! an issue in each review status. Story 5.8: an issue whose places have different statuses.
 
 use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool, query};
 
 use crate::blackbox::{
     TestResult,
-    decisions::issue_id,
+    decisions::{issue_id, software},
     findings::{Finding, checked, finding, get, grype_db, served},
     posture::connection,
 };
@@ -112,20 +112,20 @@ async fn the_filters_narrow_the_list_and_its_counts(superuser: PgPool) -> TestRe
     assert_eq!(&high["page"]["counts"], fleet_wide);
     assert_eq!(
         high["page"]["matching"],
-        json!({ "groups": groups(0, 3, 0, 1), "kinds": kinds(4), "statuses": untriaged(4) })
+        json!({ "groups": groups(0, 3, 0, 1), "kinds": kinds(4), "statuses": untriaged(4), "decided": 0 })
     );
     let mitigated = list("q=lib&status=mitigated")?;
     assert_eq!(keys(&mitigated), Vec::<&str>::new());
     assert_eq!(mitigated["page"]["total"], 0);
     assert_eq!(
         mitigated["page"]["matching"],
-        json!({ "groups": groups(0, 0, 0, 0), "kinds": kinds(4), "statuses": untriaged(4) })
+        json!({ "groups": groups(0, 0, 0, 0), "kinds": kinds(4), "statuses": untriaged(4), "decided": 0 })
     );
     let licences = list("kind=licence")?;
     assert_eq!(licences["page"]["total"], 0);
     assert_eq!(
         licences["page"]["matching"],
-        json!({ "groups": groups(0, 0, 0, 0), "kinds": kinds(6), "statuses": untriaged(0) })
+        json!({ "groups": groups(0, 0, 0, 0), "kinds": kinds(6), "statuses": untriaged(0), "decided": 0 })
     );
     let attention = list("needs_attention=true&q=lib")?;
     assert_eq!(attention["page"]["total"], 0);
@@ -224,6 +224,7 @@ async fn each_review_status_filters_and_counts(superuser: PgPool) -> TestResult 
     let counts = &all["page"]["counts"];
     assert_eq!(counts["open"], 6);
     assert_eq!(counts["reviewed"], 4);
+    assert_eq!(counts["decided"], 4);
     assert_eq!(counts["needs_attention"], 0);
     assert_eq!(all["items"][0]["needs_attention"], false);
     assert_eq!(list("needs_attention=true")?["page"]["total"], 0);
@@ -241,5 +242,78 @@ async fn each_review_status_filters_and_counts(superuser: PgPool) -> TestResult 
         json!({ "untriaged": 2,
         "not_affected": 0, "mitigated": 1, "accepted": 1, "fix_planned": 0 })
     );
+    Ok(())
+}
+
+/// A Mixed issue is under each status that a place has; with `artifact_id` only under that software's.
+#[sqlx::test(migrations = false)]
+async fn a_mixed_issue_filters_and_counts_under_each_status(superuser: PgPool) -> TestResult {
+    let (store, server, auditor) = served(&superuser, "issuemixed").await?;
+    let mut sql = store.sql().await?;
+    fleet(&mut sql).await?;
+    let analyst = store.session_for("analyst").await?;
+    let list = |filters: &str| get(&server, &format!("/api/v1/findings?{filters}"), &auditor);
+    let log4j = issue_id(&server, &auditor, LOG4J)?;
+
+    // Only software 2 has a decision: the finding still waits for one.
+    server.decided_for(&analyst, &log4j, 2, "mitigated")?;
+    for filter in [
+        "status=untriaged&q=log4j",
+        "status=mitigated",
+        "needs_attention=true",
+    ] {
+        let found = list(filter)?;
+        assert_eq!(keys(&found), [LOG4J], "{filter}");
+        let item = &found["items"][0];
+        assert_eq!(item["triage_status"], "untriaged", "{filter}");
+        assert_eq!(
+            (&item["mixed"], &item["own_decisions"]),
+            (&json!(1), &json!(1))
+        );
+        assert_eq!(item.get("artifact_status"), None);
+        assert_eq!(item.get("decision"), None);
+    }
+    let page = &list("")?["page"];
+    let statuses = json!({ "untriaged": 6, "not_affected": 0, "mitigated": 1, "accepted": 0,
+        "fix_planned": 0 });
+    for counts in ["counts", "matching"] {
+        assert_eq!(page[counts]["statuses"], statuses, "{counts}");
+        assert_eq!(page[counts]["decided"], 1, "{counts}");
+    }
+    assert_eq!(page["counts"]["reviewed"], 0);
+    assert_eq!(page["counts"]["needs_attention"], 1);
+
+    // Each piece of software has its one status; the fleet counts do not change.
+    let of = |n: u32, more: &str| list(&format!("artifact_id={}{more}", software(n)));
+    let second = of(2, "")?;
+    assert_eq!(second["items"][0]["artifact_status"], "mitigated");
+    assert_eq!(second["items"][0]["triage_status"], "untriaged");
+    assert_eq!(second["page"]["matching"]["decided"], 1);
+    assert_eq!(
+        second["page"]["matching"]["statuses"],
+        json!({ "untriaged": 0, "not_affected": 0, "mitigated": 1, "accepted": 0, "fix_planned": 0 })
+    );
+    assert_eq!(second["page"]["counts"], page["counts"]);
+    assert_eq!(keys(&of(2, "&status=mitigated")?), [LOG4J]);
+    assert_eq!(of(2, "&status=untriaged")?["page"]["total"], 0);
+    let first = of(1, "&status=untriaged")?;
+    assert_eq!(first["page"]["total"], 6);
+    assert_eq!(first["items"][0]["artifact_status"], "untriaged");
+    assert_eq!(first["page"]["matching"]["decided"], 0);
+    assert_eq!(of(1, "&status=mitigated")?["page"]["total"], 0);
+
+    // Every place has its own: nothing waits, and no All places decision was made.
+    server.decided_for(&analyst, &log4j, 1, "accepted")?;
+    let item = &list("q=log4j")?["items"][0];
+    assert_eq!((&item["mixed"], &item["places"]), (&json!(2), &json!(2)));
+    assert_eq!(item["triage_status"], "untriaged");
+    assert_eq!(item["needs_attention"], false);
+    assert_eq!(list("status=untriaged&q=log4j")?["page"]["total"], 0);
+    let counts = &list("")?["page"]["counts"];
+    assert_eq!(
+        (&counts["reviewed"], &counts["decided"]),
+        (&json!(1), &json!(1))
+    );
+    assert_eq!(counts["needs_attention"], 0);
     Ok(())
 }

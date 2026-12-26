@@ -1,4 +1,4 @@
-// Reviewing an issue (Story 5.4, FR13, FR14): the status that each answer gives, the call that records it with the decision that the reader saw, and why a save failed.
+// Reviewing an issue (Stories 5.4 and 5.8, FR13, FR14): the status that each answer gives, the call that records it for all places or one, with the decision that the reader saw, and why a save failed.
 import type { QueryClient } from '@tanstack/svelte-query';
 import createClient from 'openapi-fetch';
 import type { components, paths } from '$lib/api/schema';
@@ -13,11 +13,14 @@ import {
 	type FindingGroup,
 	type FindingList
 } from './issues';
+import { loadPlaces } from './places';
 
 type Schemas = components['schemas'];
 type Fetch = typeof globalThis.fetch;
 export type DecisionStatus = Schemas['DecisionStatus'];
 export type Decision = Schemas['TriageDecision'];
+export type Scope = Schemas['DecisionScope'];
+type Recorded = Schemas['RecordedDecision'];
 
 /** "Does this vulnerability impact us?" */
 export type Impact = 'no' | 'yes';
@@ -44,7 +47,9 @@ export const needsReason = (status: DecisionStatus | undefined): boolean =>
 export type Answer = {
 	status: DecisionStatus;
 	why: string;
-	/** The ID of the decision that the reader saw; null when the issue had none. */
+	/** The ID of the one piece of software that it is about; absent for all places. */
+	software?: string;
+	/** The ID of the decision of that scope that the reader saw; null when there was none. */
 	seen: string | null;
 };
 
@@ -64,20 +69,25 @@ export type ReviewWalk = {
 	show: () => void;
 };
 
-/** `issue` as it reads once `decision` applies to it. */
-export const decided = (issue: FindingGroup, decision: Decision): FindingGroup => ({
-	...issue,
-	decision,
-	triage_status: decision.status,
-	needs_attention: false
-});
+/** `issue` as it reads after a save; the server gives its status and its counts. */
+export function decided(issue: FindingGroup, { decision, finding }: Recorded): FindingGroup {
+	const { reviewed, ...state } = finding;
+	return {
+		...issue,
+		...state,
+		...(decision.scope === 'all_places' ? { decision } : {}),
+		needs_attention: issue.needs_attention && !reviewed
+	};
+}
 
 /** A decision that was not recorded: `message` is the panel's line. */
 export class NotSaved extends Error {
 	constructor(
 		message: string,
 		/** The issue as it is now, when another decision applies than the one that the reader saw. */
-		readonly now?: FindingGroup
+		readonly now?: FindingGroup,
+		/** That decision, in the scope of the answer; absent when none applies any more. */
+		readonly decision?: Decision
 	) {
 		super(message);
 		this.name = 'NotSaved';
@@ -91,11 +101,20 @@ const READY_MS = 10_000;
 /** Moves wait for the save, so it must end: the server gives up on its database after 10 s. A second try is safe (`isOwn`). */
 const SAVE_MS = 30_000;
 
-async function record(fetch: Fetch, id: string, { status, why, seen }: Answer): Promise<Decision> {
+async function record(
+	fetch: Fetch,
+	id: string,
+	{ status, why, software, seen }: Answer
+): Promise<Recorded> {
 	const api = createClient<paths>({ fetch: (request) => fetch(request) });
 	const { data, error, response } = await api.POST(DECISIONS, {
 		params: { path: { id } },
-		body: { status, ...(why.trim() ? { justification: why } : {}), supersedes: seen },
+		body: {
+			status,
+			...(why.trim() ? { justification: why } : {}),
+			...(software ? { scope: 'artifact', artifact_id: software } : { scope: 'all_places' }),
+			supersedes: seen
+		},
 		signal: AbortSignal.timeout(SAVE_MS)
 	});
 	if (!data) throw apiError('POST', DECISIONS, error, response);
@@ -151,14 +170,23 @@ export async function saveDecision(
 		if (!(error instanceof ApiError && error.status === 409))
 			throw new NotSaved(notSaved.because(await failureReason(fetch, error)));
 	}
+	const { software } = answer;
+	// These reads must end too, as moves wait for the save.
+	const bounded: Fetch = (input, init) =>
+		fetch(input, { ...init, signal: AbortSignal.timeout(SAVE_MS) });
 	let now: FindingGroup;
+	let decision: Decision | undefined;
 	try {
-		now = (await loadFinding(fetch, issue.id)).issue;
+		now = (await loadFinding(bounded, issue.id)).issue;
+		decision = software
+			? (await loadPlaces(bounded, issue.id)).find((place) => place.artifact_id === software)
+					?.decision
+			: now.decision;
 	} catch (error) {
 		throw new NotSaved(notSaved.because(await failureReason(fetch, error)));
 	}
-	if (isOwn(now.decision, username, answer)) return now;
-	throw new NotSaved(changedWords(now.decision), now);
+	if (isOwn(decision, username, answer)) return now;
+	throw new NotSaved(changedWords(decision), now, decision);
 }
 
 /** Puts `now` into every cached list and detail, then asks for the lists and the Needs attention entry again. */
@@ -169,6 +197,7 @@ export function showIssue(client: QueryClient, now: FindingGroup): void {
 	);
 	client.setQueriesData<FindingDetail>({ queryKey: ['findings', 'detail', now.id] }, (detail) => {
 		if (!detail) return undefined;
+		// NOTE: only an All places decision comes with the finding; an own one is among the places, read again below.
 		const { decision } = now;
 		const isNew = decision && detail.decisions.every(({ id }) => id !== decision.id);
 		return {
@@ -180,10 +209,11 @@ export function showIssue(client: QueryClient, now: FindingGroup): void {
 	readAnew(client);
 }
 
-/** Asks for the lists, the Needs attention entry and the audit trail again. */
+/** Asks for the lists, the Needs attention entry, the places and the audit trail again. */
 export function readAnew(client: QueryClient): void {
 	void client.invalidateQueries({ queryKey: ['findings', 'list'] });
 	void client.invalidateQueries({ queryKey: needsAttentionKey });
+	void client.invalidateQueries({ queryKey: ['findings', 'places'] });
 	void client.invalidateQueries({ queryKey: ['evidence', 'entries'] });
 }
 

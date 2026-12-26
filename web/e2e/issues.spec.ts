@@ -24,6 +24,8 @@ const ISSUES = Array.from({ length: 27 }, (_, at) => ({
 	places: 1,
 	first_place: { name: 'payments-api', version: '3.4.1' },
 	triage_status: 'untriaged',
+	mixed: 0,
+	own_decisions: 0,
 	needs_attention: at < 3,
 	fix: { state: 'not-fixed', versions: [] },
 	sources: ['grype_db'],
@@ -68,12 +70,14 @@ function findings(route: Route) {
 					statuses: { ...STATUSES, untriaged: 27 },
 					open: 27,
 					reviewed: 0,
+					decided: 0,
 					needs_attention: 3
 				},
 				matching: {
 					groups: groupsOf(reviewed),
 					kinds: { all: searched.length, vulnerability: searched.length, licence: 0 },
-					statuses: { ...STATUSES, untriaged: typed.length }
+					statuses: { ...STATUSES, untriaged: typed.length },
+					decided: 0
 				}
 			}
 		}
@@ -409,7 +413,7 @@ test('a Software finding row opens that finding with its pill, KEV tag and techn
 	);
 	await open(`/software?software=${SOFTWARE}&tab=issues`);
 	await rows().first().click();
-	await expect(page).toHaveURL(/\/findings\?review=all&issue=i1$/);
+	await expect(page).toHaveURL(new RegExp(`/findings\\?review=all&issue=i1&software=${SOFTWARE}$`));
 	const detail = page.locator('[data-issue-overview]');
 	await expect(detail.getByRole('tab')).toHaveText(['Review', 'History']);
 	await expect(detail.getByText('Actively exploited')).toBeVisible();

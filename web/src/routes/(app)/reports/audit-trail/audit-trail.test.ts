@@ -119,6 +119,10 @@ test('an entry links to every entry that replaced it and to the one it replaced'
 		'a:Open the earlier entry'
 	]);
 	expect(text(middle)).toContain('Decision Risk accepted Tested. Replaced by');
+	// A decision for one piece of software names it (Story 5.8).
+	const software = { name: 'payments-api', version: '3.4.1' };
+	const own = opened({ decision: { status: 'not_affected', reason: 'Unused.', software } });
+	expect(text(own)).toContain('Decision Not impacted Only payments-api 3.4.1 Unused.');
 });
 
 test('an entry that the ledger does not hold says so; one that was not read offers another try', () => {

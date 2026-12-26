@@ -1,9 +1,9 @@
-<!-- The entries of one item as standard rows (EXPERIENCE Open item 15): what happened, a decision with its status and reason, then who and when. -->
+<!-- The entries of one item as standard rows (EXPERIENCE Open item 15): what happened, a decision with its status, its software when it is about one, and its reason, then who and when. -->
 <script lang="ts">
 	import StatusChip from '$lib/design/StatusChip.svelte';
 	import { trail } from '$lib/messages/trail';
 	import { trailHref } from './filters';
-	import { agoWords, timeWords, typeWords, type AuditEntry } from './trail';
+	import { agoWords, onlyWords, timeWords, typeWords, type AuditEntry } from './trail';
 
 	let {
 		entries,
@@ -29,10 +29,12 @@
 <div data-trail-rows>
 	<!-- NOTE: a tampered ledger can hold an ID or a number twice, so the rows go by their place. -->
 	{#each entries as entry, at (at)}
+		{@const only = onlyWords(entry)}
 		<div class="flex flex-col items-start gap-1 border-t border-rule px-detail-cell-x py-row-y">
 			<p class="text-15 font-semibold text-text">{typeWords(entry.entry_type)}</p>
 			{#if entry.decision}
 				<StatusChip status={entry.decision.status} />
+				{#if only}<p class="text-14 break-words text-text" data-only>{only}</p>{/if}
 				{#if entry.decision.reason}
 					<p class="max-w-[58ch] text-14 break-words whitespace-pre-wrap text-text">
 						{entry.decision.reason}

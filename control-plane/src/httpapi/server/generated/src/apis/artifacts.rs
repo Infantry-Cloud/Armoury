@@ -133,7 +133,7 @@ pub trait Artifacts<E: std::fmt::Debug + Send + Sync + 'static = ()>: super::Err
       query_params: &models::ListArtifactPackagesQueryParams,
     ) -> Result<ListArtifactPackagesResponse, E>;
 
-    /// List the software in scope with its state, step and issue count.
+    /// List the software in scope with its state, step and finding group count.
     ///
     /// ListArtifacts - GET /api/v1/artifacts
     async fn list_artifacts(

@@ -12,6 +12,7 @@ import {
 	type FindingList,
 	type VendorClaim
 } from '$lib/issues/issues';
+import { placesKey } from '$lib/issues/places';
 import { CLAIM } from '$lib/issues/vendor-claim-fixture';
 import { postureKey, type Posture } from '$lib/posture/posture';
 import { limeFills } from '$lib/theme/lime';
@@ -52,6 +53,8 @@ function issue(id: string, more: Partial<FindingGroup> = {}): FindingGroup {
 		places: 1,
 		first_place: { name: 'payments-api', version: '3.4.1' },
 		triage_status: 'untriaged',
+		mixed: 0,
+		own_decisions: 0,
 		needs_attention: false,
 		fix: { state: 'fixed', versions: ['1.0.1'] },
 		sources: ['grype_db'],
@@ -161,7 +164,7 @@ describe('the list', () => {
 
 describe('Review decisions (VEX) (Story 5.6)', () => {
 	const block = (html: string) => section(html, 'data-vex-export').split('</section>')[0];
-	const reviewed = (count: number, query?: string, list?: FindingList, user = auditor) =>
+	const decided = (count: number, query?: string, list?: FindingList, user = auditor) =>
 		block(
 			view(
 				query,
@@ -170,17 +173,17 @@ describe('Review decisions (VEX) (Story 5.6)', () => {
 				(client) =>
 					client.setQueryData(needsAttentionKey, {
 						items: [],
-						page: page(3, { ...FLEET, reviewed: count })
+						page: page(3, { ...FLEET, decided: count })
 					}),
 				user
 			)
 		);
 
 	test('under the pager, the fleet’s count, both formats with OpenVEX first and Download, for every role and filter', () => {
-		const body = reviewed(1782);
+		const body = decided(1782);
 		expect(text(body)).toBe(
-			'Review decisions (VEX) The decisions on 1,782 reviewed findings, for scanners and auditors. ' +
-				'Findings that are not reviewed yet are not in the file. OpenVEX CycloneDX Download'
+			'Review decisions (VEX) The decisions on 1,782 findings, for scanners and auditors. ' +
+				'A finding is in the file only for the software where it is reviewed. OpenVEX CycloneDX Download'
 		);
 		expect(controls(body)).toEqual(['button:OpenVEX', 'button:CycloneDX', 'button:Download']);
 		expect(body.match(/aria-pressed="(true|false)"/g)).toEqual([
@@ -188,13 +191,13 @@ describe('Review decisions (VEX) (Story 5.6)', () => {
 			'aria-pressed="false"'
 		]);
 		const plain = (html: string) => controls(html).concat(text(html));
-		expect(plain(reviewed(1782, 'q=nothing', NONE, admin))).toEqual(plain(body));
+		expect(plain(decided(1782, 'q=nothing', NONE, admin))).toEqual(plain(body));
 		const whole = view();
 		expect(whole.indexOf('data-pager')).toBeLessThan(whole.indexOf('data-vex-export'));
 	});
 
 	test('with nothing reviewed it says so and has no controls', () => {
-		const body = reviewed(0);
+		const body = decided(0);
 		expect(text(body)).toBe(
 			'Review decisions (VEX) No finding is reviewed yet, so there is no file to download.'
 		);
@@ -340,7 +343,7 @@ describe('the detail', () => {
 			expect(facts).toBe(
 				'Vulnerability CVE-2026-d Exposure 14 pieces of software See the map ' +
 					'What to do Update @acme/log4j to 1.0.1 ' +
-					'Review status Risk accepted priya · 24 Dec Known. See &lt;b>OPS-12&lt;/b>.'
+					'Review status Risk accepted All places priya · 24 Dec Known. See &lt;b>OPS-12&lt;/b>.'
 			);
 			expect(tab).toContain('href="/exposure?q=%40acme%2Flog4j@2.17.0"');
 			const block = text(part(tab, 'data-technical-details', '</section>'));
@@ -353,18 +356,21 @@ describe('the detail', () => {
 		expect(open).toMatch(/What to do No fix yet Review status Not reviewed yet$/);
 	});
 
-	test('the panel stands between the facts and the details, with no scope control; Save and next waits for an answer (Story 5.4)', () => {
+	test('the panel stands between the facts and the details, the scope first (Story 5.8); Save and next waits for an answer (Story 5.4)', () => {
 		const tab = reviewTab(DECIDED);
 		const panel = part(tab, 'data-review-panel', '</form>');
 		expect(text(panel)).toBe(
-			'Does this vulnerability impact us? No, not impacted Our software doesn’t use the vulnerable code. ' +
+			'Where does this decision apply? All 14 places Only this software ' +
+				'Changes 14 places now, and covers software found later. ' +
+				'Risk accepted All places — priya, 24 Dec 2026 ' +
+				'Does this vulnerability impact us? No, not impacted Our software doesn’t use the vulnerable code. ' +
 				'Not impacted Yes Why? (shown in the audit report) Save and next ⌘↵ Decide later ' +
 				'Saved with your name in the audit trail.'
 		);
 		expect(panel).toMatch(/<button type="submit" disabled/);
 		expect(tab.indexOf('data-review-status')).toBeLessThan(tab.indexOf('data-review-panel'));
 		expect(tab.indexOf('data-review-panel')).toBeLessThan(tab.indexOf('data-technical-details'));
-		expect(tab).not.toMatch(/places keep|Only this software|Mixed/);
+		expect(tab).not.toMatch(/places keep|data-own-decisions|Mixed/);
 	});
 
 	test('what vendors say stands between the facts and the questions for every role, and only when a claim is current (Story 5.7)', () => {
@@ -376,6 +382,46 @@ describe('the detail', () => {
 		// The claim leaves the facts, the person's decision among them, as they are.
 		const facts = (html: string) => text(part(html, '<dl', '</dl>'));
 		expect(facts(tab)).toBe(facts(reviewTab(DECIDED)));
+	});
+
+	test('places that differ: the Mixed chip, the finding-wide decision, and the first five places with their own for every role (Story 5.8)', () => {
+		const wide = DECIDED.decision!;
+		const mixed = { ...DECIDED, mixed: 6, own_decisions: 7 };
+		const reviews = Array.from({ length: 14 }, (_, at) => ({
+			artifact_id: `s${at}`,
+			name: `app-${at}`,
+			version: '1.0',
+			digest: `sha256:${at}`,
+			triage_status: at < 7 ? ('not_affected' as const) : wide.status,
+			...(at < 7
+				? {
+						decision: {
+							...wide,
+							status: 'not_affected' as const,
+							scope: 'artifact' as const,
+							justification: `Unused in ${at}.`
+						}
+					}
+				: {})
+		}));
+		for (const user of [admin, auditor]) {
+			const body = view(
+				'review=all',
+				{ ...LIST, items: [mixed] },
+				checked,
+				(client) => client.setQueryData(placesKey(mixed), reviews),
+				user
+			);
+			expect(rows(body)[0]).toContain('Mixed: 6 of 14 places have a different status');
+			const facts = text(part(body, 'data-review-status', '</dl>'));
+			expect(facts).toMatch(
+				/Mixed · 6 of 14 Mixed: 6 of 14 places have a different status All places Risk accepted priya · 24 Dec Known\./
+			);
+			expect(facts).toContain(
+				'Only this software app-0 1.0 Not impacted priya · 24 Dec Unused in 0. app-1 1.0'
+			);
+			expect(facts).toMatch(/Unused in 4\. 2 more places have their own status\.$/);
+		}
 	});
 
 	test('an auditor has no review panel (Story 5.4)', () => {

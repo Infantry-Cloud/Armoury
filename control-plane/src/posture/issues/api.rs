@@ -43,7 +43,7 @@ impl Findings for Api {
             .page(query.cursor.as_deref(), limit, filters)
             .await
         {
-            Ok(Some(list)) => Ok(ListFindingsResponse::Status200_OnePageOfIssues(list)),
+            Ok(Some(list)) => Ok(ListFindingsResponse::Status200_OnePageOfFindingGroups(list)),
             Ok(None) => Ok(
                 ListFindingsResponse::Status400_TheListParametersAreNotValid(error_body(
                     "invalid_request",
@@ -65,12 +65,15 @@ impl Findings for Api {
         path: &models::GetFindingPathParams,
     ) -> Result<GetFindingResponse, ()> {
         match self.issues.detail(&path.id).await {
-            Ok(Some(detail)) => {
-                Ok(GetFindingResponse::Status200_TheIssueAndWhyItHasItsPlaceInTheOrder(detail))
-            }
-            Ok(None) => Ok(GetFindingResponse::Status404_NoIssueInScopeHasThisID(
-                error_body("not_found", "No finding in scope has this ID."),
-            )),
+            Ok(Some(detail)) => Ok(
+                GetFindingResponse::Status200_TheFindingGroupAndWhyItHasItsPlaceInTheOrder(detail),
+            ),
+            Ok(None) => Ok(
+                GetFindingResponse::Status404_NoFindingGroupInScopeHasThisID(error_body(
+                    "not_found",
+                    "No finding in scope has this ID.",
+                )),
+            ),
             Err(error) => {
                 tracing::error!(%error, user_id = claims.user_id, "reading the issue failed");
                 Err(())

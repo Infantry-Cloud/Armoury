@@ -25,11 +25,12 @@ use crate::{
 /// join on any alias of any place at read time (Story 4.3: no re-match).
 /// NOTE: findings share few alias lists, so each distinct one is joined once; a probe per finding
 /// cost about 1 s at 39k findings (JIT).
-/// The status is that of the decision that applies to the issue, so every place has it until Story 5.8.
+/// A place has the status of its own decision, else the finding-wide one (Story 5.8); `triage_status` is
+/// the finding-wide status, and `artifact_status` that of the place on `artifact`.
 /// `artifact` and `search` are filters, each a placeholder or `NULL`: `on_artifact` is NULL without the
 /// first, `matches` true without the second. `strpos`, never a pattern, so `%` and `_` are characters.
 fn listed(artifact: &str, search: &str) -> String {
-    let (ranked, decided) = (ranked("grouped"), triage::decided());
+    let (ranked, decided, applied) = (ranked("grouped"), triage::decided(), triage::applied("p"));
     format!(
         "WITH snapshot_ids AS (SELECT max(id) FILTER (WHERE source = 'kev') AS kev, \
      max(id) FILTER (WHERE source = 'epss') AS epss FROM enrichment.snapshots), \
@@ -54,14 +55,17 @@ fn listed(artifact: &str, search: &str) -> String {
      max(epss) AS epss, count(*) AS places, \
      bool_or(status = 'untriaged') AS untriaged, bool_or(status = 'not_affected') AS not_affected, \
      bool_or(status = 'mitigated') AS mitigated, bool_or(status = 'accepted') AS accepted, \
-     bool_or(status = 'fix_planned') AS fix_planned, min(status) AS triage_status, \
+     bool_or(status = 'fix_planned') AS fix_planned, bool_or(status <> 'untriaged') AS has_decision, \
+     min(wide_status) AS triage_status, count(own_status) AS own_decisions, \
+     count(*) FILTER (WHERE own_status <> wide_status) AS mixed, \
      bool_or(artifact_id = {artifact}::uuid) AS on_artifact, \
+     min(status) FILTER (WHERE artifact_id = {artifact}::uuid) AS artifact_status, \
      ({search}::text IS NULL OR coalesce(bool_or(alias_matches), false) \
      OR strpos(lower(package_name || ' ' || package_version), lower({search}::text)) > 0 \
      OR strpos(lower(package_name || '@' || package_version), lower({search}::text)) > 0) \
      AS matches \
-     FROM (SELECT p.*, coalesce(d.status, 'untriaged') AS status FROM places p LEFT JOIN decided d \
-     USING (vulnerability_id, package_type, package_name, package_version)) p GROUP BY vulnerability_id, package_type, package_name, package_version), \
+     FROM (SELECT p.*, own.status AS own_status, coalesce(wide.status, 'untriaged') AS wide_status, \
+     coalesce(own.status, wide.status, 'untriaged') AS status FROM places p {applied}) p GROUP BY vulnerability_id, package_type, package_name, package_version), \
      ranked AS ({ranked}), \
      listed AS (SELECT *, untriaged AND (kind = 'license_violation' \
      OR (kind = 'vulnerability' AND (kev OR rank = 1))) AS needs_attention FROM ranked) "
@@ -113,11 +117,15 @@ pub struct Filters {
 pub const SEARCH: &str = "(matches AND ($2::uuid IS NULL OR on_artifact))";
 pub const KIND: &str =
     "($3::text IS NULL OR (kind = 'vulnerability') = ($3::text = 'vulnerability'))";
-/// An issue has a status when any of its places has it.
+/// An issue has a status when any of its places has it; of one piece of software, when that one has it.
 pub const STATUS: &str = "((NOT $1::bool OR needs_attention) AND ($4::text IS NULL \
-     OR CASE $4::text WHEN 'untriaged' THEN untriaged WHEN 'not_affected' THEN not_affected \
+     OR CASE WHEN $2::uuid IS NOT NULL THEN artifact_status = $4::text ELSE CASE $4::text WHEN 'untriaged' THEN untriaged WHEN 'not_affected' THEN not_affected \
      WHEN 'mitigated' THEN mitigated WHEN 'accepted' THEN accepted \
-     WHEN 'fix_planned' THEN fix_planned END))";
+     WHEN 'fix_planned' THEN fix_planned END END))";
+/// `at_software` when the list is of one piece of software, else `at_any_place`.
+pub fn here(at_software: &str, at_any_place: &str) -> String {
+    format!("CASE WHEN $2::uuid IS NULL THEN {at_any_place} ELSE {at_software} END")
+}
 pub const GROUP: &str = "($5::int4 IS NULL OR rank = $5::int4)";
 
 fn bind<'q, T>(

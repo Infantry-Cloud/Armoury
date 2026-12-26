@@ -197,6 +197,11 @@ fn model(row: Row, known: &names::Known) -> Result<models::AuditEntry, Error> {
             entry.decision = row.status.and_then(|status| {
                 let mut decision = models::AuditDecision::new(status.parse().ok()?);
                 decision.reason = row.justification;
+                decision.software = row.software_name.map(|name| {
+                    let mut software = models::FindingPlace::new(name);
+                    software.version = row.software_version;
+                    software
+                });
                 Some(decision)
             });
         }

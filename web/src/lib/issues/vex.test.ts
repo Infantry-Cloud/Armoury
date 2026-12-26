@@ -1,7 +1,7 @@
-// Story 5.6 (FR15, UX-DR41): the file of each format and scope as the server wrote it, its name, why a download failed in words, and how many decisions it has. The rendered block is in the tests of Findings and Software.
+// Story 5.6 (FR15, UX-DR41): the file of each format and scope as the server wrote it, its name, why a download failed in words, and what it says about the number of findings. The rendered block is in the tests of Findings and Software.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { vexExport } from '$lib/messages/review';
-import { loadVex, reviewedCount, vexFilename, type VexSoftware } from './vex';
+import { loadVex, vexFilename, type VexSoftware } from './vex';
 
 // Node's Request needs an absolute URL; the browser resolves the client's relative paths itself.
 class OriginRequest extends Request {
@@ -95,14 +95,9 @@ test('the file name says the software and the format, and is safe on every syste
 	expect(named('../..')).toBe('review-decisions.openvex.json');
 });
 
-test('a finding counts as reviewed with any decision', () => {
-	const statuses = { untriaged: 9, not_affected: 1, mitigated: 2, accepted: 3, fix_planned: 4 };
-	expect(reviewedCount(statuses)).toBe(10);
-});
-
 test('the block says how many decisions the file has', () => {
 	expect(vexExport.summary(1782)).toBe(
-		'The decisions on 1,782 reviewed findings, for scanners and auditors. Findings that are not reviewed yet are not in the file.'
+		'The decisions on 1,782 findings, for scanners and auditors. A finding is in the file only for the software where it is reviewed.'
 	);
-	expect(vexExport.summary(1)).toMatch(/^The decision on 1 reviewed finding, for /);
+	expect(vexExport.summary(1)).toMatch(/^The decision on 1 finding, for /);
 });

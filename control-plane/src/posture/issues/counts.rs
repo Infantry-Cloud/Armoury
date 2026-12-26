@@ -3,7 +3,7 @@
 use armoury_httpapi::models;
 use sqlx::{FromRow, Row as _, postgres::PgRow};
 
-use super::store::{GROUP, KIND, SEARCH, STATUS};
+use super::store::{GROUP, KIND, SEARCH, STATUS, here};
 
 /// The groups by rank and the statuses, as the columns of `listed` and the API name them.
 const GROUPS: [&str; 7] = [
@@ -38,6 +38,14 @@ pub fn select() -> String {
         "count(*) AS open".to_owned(),
         count("exploited".to_owned(), "kev AND rank = 1".to_owned()),
         count("reviewed".to_owned(), "NOT untriaged".to_owned()),
+        count("fleet_decided".to_owned(), "has_decision".to_owned()),
+        count(
+            "matching_decided".to_owned(),
+            format!(
+                "searched AND of_kind AND {}",
+                here("artifact_status <> 'untriaged'", "has_decision")
+            ),
+        ),
         count("attention".to_owned(), "needs_attention".to_owned()),
         count("kind_all".to_owned(), "searched".to_owned()),
         count(
@@ -64,7 +72,10 @@ pub fn select() -> String {
         columns.push(count(format!("fleet_{status}"), status.to_owned()));
         columns.push(count(
             format!("matching_{status}"),
-            format!("searched AND of_kind AND {status}"),
+            format!(
+                "searched AND of_kind AND {}",
+                here(&format!("artifact_status = '{status}'"), status)
+            ),
         ));
     }
     format!(
@@ -108,6 +119,7 @@ impl FromRow<'_, PgRow> for Counts {
                 statuses(row, "fleet")?,
                 row.try_get("open")?,
                 row.try_get("reviewed")?,
+                row.try_get("fleet_decided")?,
                 row.try_get("attention")?,
             ),
             matching: models::MatchingCounts::new(
@@ -118,6 +130,7 @@ impl FromRow<'_, PgRow> for Counts {
                     row.try_get("kind_licence")?,
                 ),
                 statuses(row, "matching")?,
+                row.try_get("matching_decided")?,
             ),
         })
     }

@@ -25,6 +25,7 @@ function counts(more: Partial<FindingCounts> = {}): FindingCounts {
 		statuses: { untriaged: 210, not_affected: 0, mitigated: 0, accepted: 0, fix_planned: 0 },
 		open: 210,
 		reviewed: 0,
+		decided: 0,
 		needs_attention: 2,
 		...more
 	};

@@ -9,12 +9,12 @@
 	import { FORMATS, loadVex, saveFile, vexFilename, type VexFormat, type VexSoftware } from './vex';
 
 	let {
-		reviewed,
+		decided,
 		software,
 		show
 	}: {
-		/** The findings with a decision in the file's scope. */
-		reviewed: number;
+		/** The findings with a decision in the file's scope, as the server counts them. */
+		decided: number;
 		software?: VexSoftware;
 		/** Brings the block into view where another part of the page hides it. */
 		show?: () => Promise<void>;
@@ -58,7 +58,7 @@
 	}
 
 	$effect(() => {
-		if (!registry || reviewed === 0) return;
+		if (!registry || decided === 0) return;
 		return registry.register(
 			FORMATS.map((option) => ({
 				id: `vex.${option}`,
@@ -83,10 +83,10 @@
 	data-vex-export
 >
 	<h2 id="vex-{uid}" class="text-17 font-semibold text-text">{words.title}</h2>
-	{#if reviewed === 0}
+	{#if decided === 0}
 		<p class="text-14 text-text-2">{words.none}</p>
 	{:else}
-		<p class="text-14 text-text-2">{words.summary(reviewed)}</p>
+		<p class="text-14 text-text-2">{words.summary(decided)}</p>
 		<div class="flex flex-wrap items-center gap-3">
 			<Segmented
 				label={words.format}

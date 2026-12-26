@@ -127,7 +127,7 @@ signing:
   previousPublicKeys: []
 
 # Artifact signature checks (Story 4.10): cosign verifies each registry image and OCI artifact
-# against the trusted signers; a result is shown only, never an issue.
+# against the trusted signers; a result is shown only, never a finding group.
 signatures:
   # The trusted signers: `{kind: key, publicKey: <PEM, ECDSA P-256>}` or `{kind: keyless, issuer:
   # <OIDC issuer>, subject: <certificate subject>}`, exact strings. Not empty: this list is the

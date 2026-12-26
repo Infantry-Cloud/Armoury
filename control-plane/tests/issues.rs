@@ -145,7 +145,7 @@ async fn the_findings_list_groups_places_and_counts(superuser: PgPool) -> TestRe
         "exploited": 0,
         "statuses": { "untriaged": 31, "not_affected": 0, "mitigated": 0, "accepted": 0,
                       "fix_planned": 0 },
-        "open": 31, "reviewed": 0, "needs_attention": 2,
+        "open": 31, "reviewed": 0, "decided": 0, "needs_attention": 2,
     });
     assert_eq!(first["page"]["counts"], counts, "the orphan is not counted");
     assert_eq!(first["page"]["total"], 31);
@@ -178,7 +178,8 @@ async fn the_findings_list_groups_places_and_counts(superuser: PgPool) -> TestRe
                          "purl": "pkg:maven/org.apache.logging.log4j/log4j-core@2.17.0" },
             "group": "critical", "kev": false, "places": 2,
             "first_place": { "name": "billing", "version": "2.0.0" },
-            "triage_status": "untriaged", "needs_attention": true,
+            "triage_status": "untriaged", "mixed": 0, "own_decisions": 0,
+            "needs_attention": true,
             "sentence": { "text": "Apache Log4j2 JNDI features do not protect against attacker-controlled LDAP endpoints.",
                           "source": "grype_db", "retrieved_at": null },
             "fix": { "state": "fixed", "versions": ["2.17.1", "2.12.4"] },

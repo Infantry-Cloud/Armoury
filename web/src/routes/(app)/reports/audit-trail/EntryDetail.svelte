@@ -10,6 +10,7 @@
 	import { isNotFound } from '$lib/software/software';
 	import { trailHref, type TrailFilters } from '$lib/trail/filters';
 	import {
+		onlyWords,
 		subjectWords,
 		typeWords,
 		versionWords,
@@ -40,6 +41,7 @@
 		{#snippet children({ entry, content, content_digest })}
 			{@const subject = subjectWords(entry)}
 			{@const versions = versionWords(entry)}
+			{@const only = onlyWords(entry)}
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- `trailHref` resolves the path -->
 			<section aria-labelledby="entry-title" class={cell} data-entry-detail>
 				<h2 id="entry-title" class="text-24 font-semibold text-text">
@@ -70,6 +72,7 @@
 						<dt>{trail.decision}</dt>
 						<dd class="flex flex-col items-start gap-1.5">
 							<StatusChip status={entry.decision.status} />
+							{#if only}<p class="text-14 break-words" data-only>{only}</p>{/if}
 							{#if entry.decision.reason}
 								<p class="max-w-[58ch] text-14 whitespace-pre-wrap">{entry.decision.reason}</p>
 							{/if}

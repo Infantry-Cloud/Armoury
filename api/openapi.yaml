@@ -711,7 +711,7 @@ paths:
       x-armoury-role: auditor
       tags:
         - findings
-      summary: List the issues (finding groups) of the software in scope, with fleet-wide counts
+      summary: List the finding groups of the software in scope, with fleet-wide counts
       parameters:
         - name: cursor
           in: query
@@ -723,7 +723,7 @@ paths:
         - name: limit
           in: query
           required: false
-          description: Issues per page; 25 when omitted.
+          description: Finding groups per page; 25 when omitted.
           schema:
             type: integer
             format: int32
@@ -732,34 +732,37 @@ paths:
         - name: needs_attention
           in: query
           required: false
-          description: True returns only the issues that need attention, in the same order.
+          description: True returns only the finding groups that need attention, in the same order.
           schema:
             type: boolean
         - name: artifact_id
           in: query
           required: false
           description: >-
-            Only the issues with a place on this artifact; `page.total` and `page.matching` count them,
-            `page.counts` stays fleet-wide.
+            Only the finding groups with a place on this artifact; `page.total` and `page.matching` count them,
+            `page.counts` stays fleet-wide. Each one then has `artifact_status`, which `status` and
+            `page.matching` read.
           schema:
             type: string
             format: uuid
         - name: kind
           in: query
           required: false
-          description: Only the vulnerabilities, or only the licence issues.
+          description: Only the vulnerabilities, or only the licence finding groups.
           schema:
             $ref: '#/components/schemas/FindingKind'
         - name: status
           in: query
           required: false
-          description: Only the issues with this review status at any place.
+          description: >-
+            Only the finding groups with this review status at any place; with `artifact_id`, at that
+            artifact.
           schema:
             $ref: '#/components/schemas/TriageStatus'
         - name: group
           in: query
           required: false
-          description: Only the issues of this severity group.
+          description: Only the finding groups of this severity group.
           schema:
             $ref: '#/components/schemas/SeverityGroup'
         - name: q
@@ -774,9 +777,9 @@ paths:
       responses:
         '200':
           description: >-
-            One page of issues: by group (Licences, Critical to Negligible, Not rated yet), actively
-            exploited first (in Licences, violations first), the highest EPSS value, issues without
-            one after every issue with one, the most places, then key ID, package name, version and
+            One page of finding groups: by group (Licences, Critical to Negligible, Not rated yet), actively
+            exploited first (in Licences, violations first), the highest EPSS value, finding groups without
+            one after every finding group with one, the most places, then key ID, package name, version and
             type byte by byte.
           content:
             application/json:
@@ -800,17 +803,17 @@ paths:
       x-armoury-role: auditor
       tags:
         - findings
-      summary: One issue of the software in scope, and why it has its place in the order
+      summary: One finding group of the software in scope, and why it has its place in the order
       parameters:
         - name: id
           in: path
           required: true
-          description: The `id` that the issues list gave.
+          description: The `id` that the findings list gave.
           schema:
             type: string
       responses:
         '200':
-          description: The issue and why it has its place in the order.
+          description: The finding group and why it has its place in the order.
           content:
             application/json:
               schema:
@@ -822,7 +825,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          description: No issue in scope has this ID (code `not_found`).
+          description: No finding group in scope has this ID (code `not_found`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/v1/findings/{id}/places:
+    get:
+      operationId: listFindingPlaces
+      x-armoury-role: auditor
+      tags:
+        - triage
+      summary: List the places of a finding group, each with the review status that applies there
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The `id` that the findings list gave.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Every place, by name and version (the fleet at most, so no pages).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FindingPlaceReviewList'
+        '401':
+          description: No valid session (code `unauthenticated`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No finding group in scope has this ID (code `not_found`).
           content:
             application/json:
               schema:
@@ -833,16 +869,17 @@ paths:
       x-armoury-role: analyst
       tags:
         - triage
-      summary: Record how an issue is handled; the decision supersedes the one that applied until now
+      summary: Record how a finding group is handled; the decision supersedes the last one of its scope
       description: >-
         Insert-only: no operation changes or deletes a decision. The signed-in user is its author. It
-        applies to the vulnerability in this package version on every piece of software that has it,
-        also software found later.
+        applies to the vulnerability in this package version: on every piece of software that has it,
+        also software found later, or with the scope `artifact` on one piece of software, where it
+        overrides every `all_places` decision, also a later one.
       parameters:
         - name: id
           in: path
           required: true
-          description: The `id` that the issues list gave.
+          description: The `id` that the findings list gave.
           schema:
             type: string
       requestBody:
@@ -857,7 +894,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TriageDecision'
+                $ref: '#/components/schemas/RecordedDecision'
         '400':
           description: The body is not JSON (code `invalid_request`).
           content:
@@ -871,15 +908,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          description: No issue in scope has this ID (code `not_found`).
+          description: No finding group in scope has this ID (code `not_found`).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
           description: >-
-            Another decision applies than the one that `supersedes` names (code `decision_changed`).
-            Nothing is stored.
+            Another decision of the same scope applies than the one that `supersedes` names (code
+            `decision_changed`). Nothing is stored.
           content:
             application/json:
               schema:
@@ -893,7 +930,8 @@ paths:
         '422':
           description: >-
             The status or scope is not one that can be recorded, the status needs a justification, the
-            justification or `supersedes` is not valid, or the body has another field (code
+            justification or `supersedes` is not valid, `artifact_id` does not go with the scope or
+            names software without the finding, or the body has another field (code
             `invalid_decision`). Nothing is stored.
           content:
             application/json:
@@ -908,7 +946,8 @@ paths:
       summary: Export the review decisions of the fleet or of one piece of software as a VEX document
       description: >-
         One statement for each reviewed vulnerability finding in each piece of software in scope, with
-        the decision that applies to it now. A finding that is not reviewed yet is not in the document.
+        the decision that applies there now: the software's own, else the one for all places. A finding
+        that is not reviewed yet is not in the document.
         Each request makes a new document; nothing is stored.
       parameters:
         - name: format
@@ -1123,7 +1162,7 @@ paths:
       x-armoury-role: auditor
       tags:
         - artifacts
-      summary: List the software in scope with its state, step and issue count
+      summary: List the software in scope with its state, step and finding group count
       parameters:
         - name: cursor
           in: query
@@ -2310,7 +2349,7 @@ components:
             $ref: '#/components/schemas/PostureGap'
         issues_trend:
           description: >-
-            Open issues once a day from `as_of` minus 30 days to `as_of`, oldest first, counted from
+            Open finding groups once a day from `as_of` minus 30 days to `as_of`, oldest first, counted from
             the findings and their history on the software in scope at each point. Points before the
             first recorded finding are left out; the last point is `as_of`.
           type: array
@@ -2361,7 +2400,7 @@ components:
         - not_reporting
         - unmatched
     PostureGap:
-      description: A coverage gap; its software is counted but its issues are unknown, not absent.
+      description: A coverage gap; its software is counted but its finding groups are unknown, not absent.
       type: object
       required:
         - kind
@@ -2452,7 +2491,7 @@ components:
         One tool or feed version behind the checked artifacts. `at` is the latest SBOM (syft) or scan
         (grype) with it, or when the DB (grype_db) or the newest enrichment snapshot (kev, epss, cve_list,
         osv, end_of_life) was retrieved. In the posture answer, the enrichment sources are listed for every
-        checked artifact, whose issues join their snapshots and records at read time. `end_of_life`
+        checked artifact, whose finding groups join their snapshots and records at read time. `end_of_life`
         (endoflife.date) is listed only by Software detail, whose packages join it at read time; its
         `count` is 1 when the artifact has a stored SBOM.
       type: object
@@ -2747,7 +2786,7 @@ components:
             - activated
             - unchanged
     TrendPoint:
-      description: The open issues at one point in time.
+      description: The open finding groups at one point in time.
       type: object
       required:
         - at
@@ -2757,12 +2796,12 @@ components:
           type: string
           format: date-time
         open:
-          description: The issues (finding groups) open at `at`.
+          description: The finding groups open at `at`.
           type: integer
           format: int64
     SeverityGroup:
       description: >-
-        An issue's group: `licence`, or the highest severity among its places; `negligible` is Grype's
+        The severity group of a finding group: `licence`, or the highest severity among its places; `negligible` is Grype's
         Negligible and `unrated` Grype's Unknown or no severity (UI "Not rated yet").
       type: string
       enum:
@@ -2793,10 +2832,12 @@ components:
     DecisionScope:
       description: >-
         What a decision covers. `all_places`: this vulnerability in this package version on every
-        piece of software that has it, also software found later.
+        piece of software that has it, also software found later. `artifact`: the same on one piece of
+        software only (one digest or package version), where it overrides the `all_places` one.
       type: string
       enum:
         - all_places
+        - artifact
     VexFormat:
       description: The VEX formats that Armoury writes and reads.
       type: string
@@ -2986,7 +3027,7 @@ components:
           $ref: '#/components/schemas/Page'
     VendorClaim:
       description: >-
-        What a vendor says now about an issue, at the places that the statement covers. Display-only: it
+        What a vendor says now about a finding group, at the places that the statement covers. Display-only: it
         never sets a status, a count, a filter match or Needs attention.
       type: object
       required:
@@ -3026,7 +3067,7 @@ components:
         rule:
           $ref: '#/components/schemas/VexMatchRule'
         places:
-          description: The places of the issue that this claim covers.
+          description: The places of the finding group that this claim covers.
           type: integer
           format: int64
     TriageDecisionInput:
@@ -3045,11 +3086,20 @@ components:
           type: string
           maxLength: 4000
         scope:
-          $ref: '#/components/schemas/DecisionScope'
+          description: '`all_places` when omitted.'
+          allOf:
+            - $ref: '#/components/schemas/DecisionScope'
+        artifact_id:
+          description: >-
+            The piece of software that the decision covers; it must have the finding now. Required for
+            the scope `artifact`, refused for any other.
+          type: string
+          format: uuid
         supersedes:
           description: >-
-            The ID of the `decision` that the author saw on the issue, or null when it had none. When
-            another one applies by then, nothing is stored (409). Absent: no check.
+            The ID of the decision of the same scope that the author saw (`decision` of the finding group,
+            or for `artifact` that of the place), or null when there was none. When another one applies by
+            then, nothing is stored (409). Absent: no check.
           type: string
           format: uuid
           nullable: true
@@ -3075,9 +3125,17 @@ components:
           type: string
         scope:
           $ref: '#/components/schemas/DecisionScope'
+        artifact_id:
+          description: The software that the decision covers; `artifact` only.
+          type: string
+          format: uuid
+        software:
+          description: The name and version that this software has now; `artifact` only.
+          allOf:
+            - $ref: '#/components/schemas/FindingPlace'
         vulnerability_id:
           description: >-
-            The key ID that the decision was made on; it stays attached to the issue when the key ID
+            The key ID that the decision was made on; it stays attached to the finding group when the key ID
             changes.
           type: string
         author:
@@ -3086,8 +3144,84 @@ components:
         decided_at:
           type: string
           format: date-time
+    RecordedDecision:
+      description: A decision as stored, and the review state of its finding group after it.
+      type: object
+      required:
+        - decision
+        - finding
+      properties:
+        decision:
+          $ref: '#/components/schemas/TriageDecision'
+        finding:
+          $ref: '#/components/schemas/FindingReview'
+    FindingReview:
+      description: The review state of a finding group over all its places.
+      type: object
+      required:
+        - triage_status
+        - places
+        - mixed
+        - own_decisions
+        - reviewed
+      properties:
+        triage_status:
+          description: The finding-wide status, that of the latest `all_places` decision.
+          allOf:
+            - $ref: '#/components/schemas/TriageStatus'
+        places:
+          type: integer
+          format: int64
+        mixed:
+          description: The places whose own decision has another status than `triage_status`.
+          type: integer
+          format: int64
+        own_decisions:
+          description: The places with their own decision, whatever its status.
+          type: integer
+          format: int64
+        reviewed:
+          description: Whether no place is Not reviewed yet.
+          type: boolean
+    FindingPlaceReview:
+      description: One place of a finding group and the review status that applies there.
+      type: object
+      required:
+        - artifact_id
+        - name
+        - digest
+        - triage_status
+      properties:
+        artifact_id:
+          type: string
+          format: uuid
+        name:
+          description: The repository or package name.
+          type: string
+        version:
+          description: The package version, else the lowest tag; absent when there is neither.
+          type: string
+        digest:
+          type: string
+        triage_status:
+          description: That of its own decision, else the finding-wide one.
+          allOf:
+            - $ref: '#/components/schemas/TriageStatus'
+        decision:
+          description: Its own decision; absent when the finding-wide status applies.
+          allOf:
+            - $ref: '#/components/schemas/TriageDecision'
+    FindingPlaceReviewList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FindingPlaceReview'
     FindingPackage:
-      description: The package version of an issue; purl qualifiers (arch, distro) never split an issue.
+      description: The package version of a finding group; purl qualifiers (arch, distro) never split a finding group.
       type: object
       required:
         - name
@@ -3105,7 +3239,7 @@ components:
           description: The package URL without qualifiers; absent when Syft gave none.
           type: string
     FindingPlace:
-      description: One piece of software that has the issue.
+      description: One piece of software, as people name it.
       type: object
       required:
         - name
@@ -3144,7 +3278,7 @@ components:
           format: date-time
     IssueDetails:
       description: >-
-        The technical details of an issue, each datum with its source and retrieval time. `kev` and
+        The technical details of a finding group, each datum with its source and retrieval time. `kev` and
         `epss` join the current snapshots on any alias of any place (the earliest KEV `dateAdded`, the
         highest EPSS value); `cvss` is the representative place's, absent when it was scanned before
         CVSS was recorded. `cna` and `osv` are the CVE List and OSV records that join on any alias; each
@@ -3172,7 +3306,7 @@ components:
           $ref: '#/components/schemas/OsvDetail'
     CnaDetail:
       description: >-
-        The CVE List v5 record that joins the issue: the `PUBLISHED` record of the key ID, else of the
+        The CVE List v5 record that joins the finding group: the `PUBLISHED` record of the key ID, else of the
         first other CVE alias, with its CNA's CVSS.
       type: object
       required:
@@ -3215,8 +3349,8 @@ components:
           format: double
     OsvDetail:
       description: >-
-        The OSV record that joins the issue on its ID, `aliases` or `upstream`: one whose ID is an alias
-        of the issue first, an NVD-derived `CVE-` record last.
+        The OSV record that joins the finding group on its ID, `aliases` or `upstream`: one whose ID is an alias
+        of the finding group first, an NVD-derived `CVE-` record last.
       type: object
       required:
         - id
@@ -3255,7 +3389,7 @@ components:
           description: The vector or value as OSV gives it.
           type: string
     KevDetail:
-      description: The KEV entry of the issue in the current KEV snapshot.
+      description: The KEV entry of the finding group in the current KEV snapshot.
       type: object
       required:
         - added
@@ -3272,7 +3406,7 @@ components:
           type: string
           format: date-time
     EpssDetail:
-      description: The EPSS score of the issue in the current EPSS snapshot.
+      description: The EPSS score of the finding group in the current EPSS snapshot.
       type: object
       required:
         - value
@@ -3295,7 +3429,7 @@ components:
           format: date-time
     CvssDetail:
       description: >-
-        One CVSS entry of a vulnerability record of the issue: a Grype record, or for an issue that
+        One CVSS entry of a vulnerability record of the finding group: a Grype record, or for a finding group that
         OSV found an OSV record (`source` `osv`, Story 4.13).
       type: object
       required:
@@ -3323,13 +3457,13 @@ components:
         retrieved_at:
           description: >-
             When the Grype DB that gave the record was retrieved (`activated_at`); for source `osv`,
-            the `retrieved_at` of the OSV snapshot of the record that the issue joins.
+            the `retrieved_at` of the OSV snapshot of the record that the finding group joins.
           type: string
           format: date-time
     FindingFix:
       description: >-
         The fix from the vulnerability record: `state` as Grype reports it (`fixed`, `not-fixed`,
-        `wont-fix` or `unknown`), or for an OSV-found issue `fixed` when a range that holds the
+        `wont-fix` or `unknown`), or for an OSV-found finding group `fixed` when a range that holds the
         version has a `fixed` event, else `unknown`; and the fixed versions.
       type: object
       required:
@@ -3344,7 +3478,7 @@ components:
             type: string
     FindingGroup:
       description: >-
-        An issue: one vulnerability (its key ID) in one package version, across all its places (the
+        A finding group: one vulnerability (its key ID) in one package version, across all its places (the
         artifacts in scope with it). Severity, sentence and fix come from one representative place:
         the highest severity, then the latest scan, then the artifact ID.
       type: object
@@ -3357,6 +3491,8 @@ components:
         - places
         - first_place
         - triage_status
+        - mixed
+        - own_decisions
         - needs_attention
         - fix
         - sources
@@ -3377,13 +3513,27 @@ components:
             place; false while there is no KEV snapshot.
           type: boolean
         places:
-          description: The artifacts in scope that have this issue.
+          description: The artifacts in scope that have this finding group.
           type: integer
           format: int64
         first_place:
           $ref: '#/components/schemas/FindingPlace'
         triage_status:
-          $ref: '#/components/schemas/TriageStatus'
+          description: The finding-wide status, that of the latest `all_places` decision.
+          allOf:
+            - $ref: '#/components/schemas/TriageStatus'
+        mixed:
+          description: The places whose own decision has another status than `triage_status`.
+          type: integer
+          format: int64
+        own_decisions:
+          description: The places with their own decision, whatever its status.
+          type: integer
+          format: int64
+        artifact_status:
+          description: The status that applies at the software of the `artifact_id` filter; absent without it.
+          allOf:
+            - $ref: '#/components/schemas/TriageStatus'
         needs_attention:
           description: >-
             Any place Not reviewed yet AND (actively exploited OR critical); or a licence violation
@@ -3399,7 +3549,7 @@ components:
           $ref: '#/components/schemas/FindingFix'
         sources:
           description: >-
-            What found the issue: the distinct sources of its places, sorted. `osv` is a local
+            What found the finding group: the distinct sources of its places, sorted. `osv` is a local
             evaluation of an OSV record that Grype does not match (Story 4.13).
           type: array
           minItems: 1
@@ -3409,7 +3559,7 @@ components:
           $ref: '#/components/schemas/IssueDetails'
     FindingDetail:
       description: >-
-        One issue as the list gives it, with its order explanation, its decisions and what vendors say.
+        One finding group as the list gives it, with its order explanation, its decisions and what vendors say.
       type: object
       required:
         - issue
@@ -3423,13 +3573,15 @@ components:
         order:
           $ref: '#/components/schemas/FindingOrder'
         decisions:
-          description: Every decision on this issue, the newest first; the first one applies.
+          description: >-
+            Every decision on this finding group, of both scopes, the newest first. The first
+            `all_places` one gives its `decision`; the first `artifact` one of a place is that place's own.
           type: array
           items:
             $ref: '#/components/schemas/TriageDecision'
         checked_at:
           description: >-
-            When the place of this issue that was checked longest ago was checked, so it is true for
+            When the place of this finding group that was checked longest ago was checked, so it is true for
             every place.
           type: string
           format: date-time
@@ -3442,7 +3594,7 @@ components:
             $ref: '#/components/schemas/VendorClaim'
     FindingOrder:
       description: >-
-        Why an issue has its place: its group, its position over all the issues in scope (no filter)
+        Why a finding group has its place: its group, its position over all the finding groups in scope (no filter)
         and each input of the order. An explanation, never a rating.
       type: object
       required:
@@ -3459,7 +3611,7 @@ components:
           type: integer
           format: int64
         group_size:
-          description: The issues in the group.
+          description: The finding groups in the group.
           type: integer
           format: int64
         inputs:
@@ -3473,7 +3625,7 @@ components:
     OrderInput:
       description: >-
         One input of the order, from the snapshot that was read. Without `value` the source has none
-        for the issue; without `version` too, no data of the source is loaded.
+        for the finding group; without `version` too, no data of the source is loaded.
       type: object
       required:
         - input
@@ -3510,7 +3662,7 @@ components:
         - epss
     OrderInputSource:
       description: >-
-        Where an input comes from; a severity is from the Grype DB, or from the OSV record of an issue
+        Where an input comes from; a severity is from the Grype DB, or from the OSV record of a finding group
         that OSV found.
       type: string
       enum:
@@ -3525,7 +3677,7 @@ components:
         - grype_db
         - osv
     SeverityGroupCounts:
-      description: The issues in each group.
+      description: The finding groups in each group.
       type: object
       required:
         - licence
@@ -3558,7 +3710,9 @@ components:
           type: integer
           format: int64
     TriageStatusCounts:
-      description: The issues with any place in each status, so an issue can count in more than one.
+      description: >-
+        The finding groups with any place in each status, so one can count in more than one status. With
+        `artifact_id`, `page.matching` counts each one time, by its status at that artifact.
       type: object
       required:
         - untriaged
@@ -3583,7 +3737,7 @@ components:
           type: integer
           format: int64
     FindingCounts:
-      description: Fleet-wide issue counts; no filter changes them.
+      description: Fleet-wide finding group counts; no filter changes them.
       type: object
       required:
         - groups
@@ -3591,35 +3745,40 @@ components:
         - statuses
         - open
         - reviewed
+        - decided
         - needs_attention
       properties:
         groups:
           $ref: '#/components/schemas/SeverityGroupCounts'
         exploited:
-          description: The critical issues that are actively exploited.
+          description: The critical finding groups that are actively exploited.
           type: integer
           format: int64
         statuses:
           $ref: '#/components/schemas/TriageStatusCounts'
         open:
-          description: All issues.
+          description: All finding groups.
           type: integer
           format: int64
         reviewed:
-          description: The issues with no place Not reviewed yet.
+          description: The finding groups with no place Not reviewed yet.
+          type: integer
+          format: int64
+        decided:
+          description: The finding groups with a decision at any place, which a VEX export covers.
           type: integer
           format: int64
         needs_attention:
           type: integer
           format: int64
     FindingKind:
-      description: What an issue is; `licence` holds the licence violations and warnings.
+      description: What a finding group is; `licence` holds the licence violations and warnings.
       type: string
       enum:
         - vulnerability
         - licence
     FindingKindCounts:
-      description: The issues of each kind.
+      description: The finding groups of each kind.
       type: object
       required:
         - all
@@ -3636,12 +3795,13 @@ components:
           type: integer
           format: int64
     MatchingCounts:
-      description: The issue counts beside the filters, each over the filters it names.
+      description: The finding group counts beside the filters, each over the filters it names.
       type: object
       required:
         - groups
         - kinds
         - statuses
+        - decided
       properties:
         groups:
           description: Over every filter except `group`.
@@ -3655,8 +3815,14 @@ components:
           description: Over `kind`, `q` and `artifact_id`.
           allOf:
             - $ref: '#/components/schemas/TriageStatusCounts'
+        decided:
+          description: >-
+            The finding groups with a decision at any place, or with `artifact_id` at that artifact; over
+            `kind`, `q` and `artifact_id`.
+          type: integer
+          format: int64
     FindingGroupPage:
-      description: The cursor page of the issues, with the fleet-wide counts and those of the filters.
+      description: The cursor page of the finding groups, with the fleet-wide counts and those of the filters.
       type: object
       required:
         - total
@@ -3666,7 +3832,7 @@ components:
         next_cursor:
           type: string
         total:
-          description: The issues of the list as filtered, on every page.
+          description: The finding groups of the list as filtered, on every page.
           type: integer
           format: int64
         counts:
@@ -3758,7 +3924,7 @@ components:
         step:
           $ref: '#/components/schemas/ArtifactStep'
         issues:
-          description: '`checked` only: the issues (key ID and package version) among its findings.'
+          description: '`checked` only: the finding groups (key ID and package version) among its findings.'
           type: integer
           format: int64
         package_count:
@@ -3928,7 +4094,7 @@ components:
     ArtifactDetail:
       description: >-
         One piece of software: the list fields, its fingerprint, tags, packages, failure, its own
-        issue trend (as posture's, restricted to it) and provenance (its coverage, the SBOM caveats).
+        finding group trend (as posture's, restricted to it) and provenance (its coverage, the SBOM caveats).
       type: object
       required:
         - id
@@ -4007,7 +4173,7 @@ components:
         by no trusted signer or not for this digest; `failed`: the check could not run (`reason`);
         `not_checked`: a type that is not checked; `no_policy`: no trusted signer is set; `pending`:
         no result for the current policy version yet. The other fields come with a check (`verified`,
-        `not_signed`, `untrusted`, `failed`). Shown only: never an issue or a Needs attention count.
+        `not_signed`, `untrusted`, `failed`). Shown only: never a finding group or a Needs attention count.
       type: object
       required:
         - state
@@ -4129,7 +4295,7 @@ components:
         cycle. `unknown`: no purl, no product with that purl, no matching cycle, or no snapshot; never
         `supported`. `date` is the cycle's end of life when announced; `release` is
         `<product> <cycle>` when matched; `version` and `retrieved_at` are the snapshot's, absent
-        without one. Shown only: it makes no issue and no Needs attention count.
+        without one. Shown only: it makes no finding group and no Needs attention count.
       type: object
       required:
         - status
@@ -4251,6 +4417,10 @@ components:
           $ref: '#/components/schemas/DecisionStatus'
         reason:
           type: string
+        software:
+          description: The one piece of software that it covers, as recorded; absent for all places.
+          allOf:
+            - $ref: '#/components/schemas/FindingPlace'
     AuditEntryDetail:
       type: object
       required:

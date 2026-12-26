@@ -156,8 +156,10 @@ const ISSUES_CONTROLS = [
 	'button:History',
 	'a:See the map'
 ];
-/** The review panel before an answer: two options, "Why?" and the two actions; no scope control (Story 5.8). */
+/** The review panel before an answer: the scope (Story 5.8), two options, "Why?" and the two actions. */
 const REVIEW_PANEL = [
+	'button:All 3 places',
+	'button:Only this software',
 	'input:',
 	'input:',
 	'textarea:',

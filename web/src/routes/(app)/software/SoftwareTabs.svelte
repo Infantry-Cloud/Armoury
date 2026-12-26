@@ -7,7 +7,6 @@
 	import Pager from '$lib/design/Pager.svelte';
 	import { keepPage } from '$lib/design/pager';
 	import VexExport from '$lib/issues/VexExport.svelte';
-	import { reviewedCount } from '$lib/issues/vex';
 	import { number } from '$lib/messages/home';
 	import { software } from '$lib/messages/software';
 	import { trail as words } from '$lib/messages/trail';
@@ -147,7 +146,7 @@
 			{#snippet skeleton()}{@render rowsSkeleton()}{/snippet}
 			{#snippet children(list)}
 				{#if list.items.length === 0}<p class={empty}>{software.noIssuesListed}</p>{/if}
-				<IssueRows rows={list.items} />
+				<IssueRows rows={list.items} software={id} />
 				<Pager
 					total={list.page.total}
 					shown={list.items.length}
@@ -161,7 +160,7 @@
 			{#key id}
 				<div class="px-detail-cell-x py-detail-cell-y">
 					<VexExport
-						reviewed={reviewedCount(issues.data.page.matching.statuses)}
+						decided={issues.data.page.matching.decided}
 						software={{ id, title: title(detail) }}
 					/>
 				</div>

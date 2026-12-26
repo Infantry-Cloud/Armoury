@@ -10,11 +10,12 @@
 	import TechnicalDetails from '$lib/design/TechnicalDetails.svelte';
 	import { ageWords, pieces } from '$lib/messages/home';
 	import { GROUP_WORDS, issueList, issues, SOURCE_TERMS, SOURCE_WORDS } from '$lib/messages/issues';
-	import { reviewFacts } from '$lib/messages/review';
+	import { reviewFacts, reviewScope } from '$lib/messages/review';
 	import { history as historyWords } from '$lib/messages/trail';
 	import type { EnrichmentLoaded } from '$lib/posture/posture';
 	import IssueHistory from './IssueHistory.svelte';
 	import { findingKey, fixWords, loadFinding, settled, type FindingGroup } from './issues';
+	import OwnDecisions from './OwnDecisions.svelte';
 	import { exposureQuery, whatToDo } from './review';
 	import VendorClaims from './VendorClaims.svelte';
 
@@ -193,15 +194,29 @@
 			{/if}
 			<dt class="text-text-2">{issues.reviewStatus}</dt>
 			<dd class="flex flex-col items-start gap-1.5" data-review-status>
-				<StatusChip status={issue.triage_status} />
-				{#if tab === 'review' && issue.decision}
-					<p class="text-14 text-text-2">
-						{reviewFacts.decided(issue.decision.author, issue.decision.decided_at)}
-					</p>
-					{#if issue.decision.justification}
-						<p class="max-w-[58ch] text-14 break-words whitespace-pre-wrap text-text">
-							{issue.decision.justification}
+				<StatusChip status={issue.triage_status} mixed={issue.mixed} places={issue.places} />
+				{#if tab === 'review'}
+					<!-- The finding-wide status is the chip itself while no place differs. -->
+					{#if issue.decision || issue.mixed > 0}
+						<p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-14 text-text">
+							<span class="font-semibold">{reviewScope.all}</span>
+							{#if issue.mixed > 0}
+								<StatusChip status={issue.triage_status} />
+							{/if}
 						</p>
+					{/if}
+					{#if issue.decision}
+						<p class="text-14 text-text-2">
+							{reviewFacts.decided(issue.decision.author, issue.decision.decided_at)}
+						</p>
+						{#if issue.decision.justification}
+							<p class="max-w-[58ch] text-14 break-words whitespace-pre-wrap text-text">
+								{issue.decision.justification}
+							</p>
+						{/if}
+					{/if}
+					{#if issue.own_decisions > 0}
+						<OwnDecisions {issue} />
 					{/if}
 				{/if}
 			</dd>

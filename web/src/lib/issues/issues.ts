@@ -70,6 +70,10 @@ export async function loadFinding(
 	return data;
 }
 
+/** The status at the software that the list is about, else the finding-wide one. */
+export const statusAt = (issue: FindingGroup): FindingGroup['triage_status'] =>
+	issue.artifact_status ?? issue.triage_status;
+
 /** The selected issue: the one `?issue=` names, else the first row. */
 export const selected = (rows: FindingGroup[], id: string | null): FindingGroup | undefined =>
 	rows.find((row) => row.id === id) ?? rows[0];

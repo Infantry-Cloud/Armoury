@@ -1,7 +1,7 @@
-<!-- The review panel (EXPERIENCE Review flow, UX-DR16, UX-DR39, UX-DR41): two questions, "Why?", Save and next and Decide later. The page shows it for an analyst or admin only and makes a new one for each issue. -->
+<!-- The review panel (EXPERIENCE Review flow, UX-DR16, UX-DR39, UX-DR41): where the decision applies (Story 5.8), two questions, "Why?", Save and next and Decide later. The page shows it for an analyst or admin only and makes a new one for each issue. -->
 <script lang="ts">
-	import { createMutation } from '@tanstack/svelte-query';
-	import { onDestroy, tick } from 'svelte';
+	import { createMutation, createQuery } from '@tanstack/svelte-query';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { registerActions } from '$lib/command/registry';
 	import InlineError from '$lib/design/InlineError.svelte';
 	import StatusChip from '$lib/design/StatusChip.svelte';
@@ -9,6 +9,7 @@
 	import { keys } from '$lib/messages/catalogue';
 	import { review } from '$lib/messages/review';
 	import type { FindingGroup } from './issues';
+	import { placesQuery } from './places';
 	import {
 		answeredStatus,
 		fixHint,
@@ -20,17 +21,22 @@
 		type DecisionStatus,
 		type Impact,
 		type Plan,
-		type ReviewWalk
+		type ReviewWalk,
+		type Scope
 	} from './review';
+	import ReviewScope from './ReviewScope.svelte';
 
 	let {
 		issue,
 		username,
+		from,
 		walk,
 		history = $bindable(false)
 	}: {
 		issue: FindingGroup;
 		username: string;
+		/** The ID of the software that Review was opened from: the choice of Only this software. */
+		from?: string;
 		walk: ReviewWalk;
 		/** History hides the panel: no key saves answers that the person does not see. */
 		history?: boolean;
@@ -39,14 +45,32 @@
 	let impact = $state<Impact>();
 	let plan = $state<Plan>();
 	let why = $state('');
-	/** The decision on the issue when the person began to answer; a later one is a change to review. */
-	let seen = $state<string | null>();
-	/** Save and next was used without the reason that the status needs. */
+	let scope = $state<Scope>('all_places');
+	let software = $state(untrack(() => from ?? ''));
+	const places = createQuery(() => placesQuery(issue, scope === 'artifact'));
+	const place = $derived(places.data?.find(({ artifact_id }) => artifact_id === software));
+	/** The decision of the chosen scope, which this one replaces. */
+	const before = $derived(scope === 'artifact' ? place?.decision : issue.decision);
+	/** The scope that is chosen: a place by its ID; none before a known place is chosen. */
+	const chosen = $derived(scope === 'artifact' ? place?.artifact_id : scope);
+	let begun = $state(false);
+	/** The decision of each scope when the person first saw it while answering; a later one is a change to review. */
+	let seen = $state<Record<string, string | null>>({});
+	/** The places are read, so what the person sees of the software can be from before their last save. */
+	const reading = $derived(
+		scope === 'artifact' && places.isFetching && !(chosen && chosen in seen)
+	);
+	$effect.pre(() => {
+		if (begun && chosen && !reading && !(chosen in seen)) seen[chosen] = before?.id ?? null;
+	});
+	/** Save and next was used without the software, or without the reason that the status needs. */
 	let asked = $state(false);
 	const status = $derived(answeredStatus(impact, plan));
 	const missing = $derived(asked && needsReason(status) && why.trim() === '');
+	const noSoftware = $derived(asked && !chosen);
 
 	let questions = $state<HTMLFieldSetElement>();
+	let softwareField = $state<HTMLSelectElement>();
 	let reasonField = $state<HTMLTextAreaElement>();
 	let saveButton = $state<HTMLButtonElement>();
 
@@ -54,36 +78,51 @@
 		mutationFn: (answer: Answer) => saveDecision(globalThis.fetch, issue, username, answer),
 		onSuccess: (now: FindingGroup) => {
 			// At the end of the list the panel stays, and a second ⌘↵ must not record the same again.
-			impact = plan = seen = undefined;
+			impact = plan = undefined;
 			why = '';
-			asked = false;
+			scope = 'all_places';
+			seen = {};
+			begun = asked = false;
 			walk.saved(now);
 		},
-		onError: (error: Error) => {
-			const now = error instanceof NotSaved ? error.now : undefined;
+		onError: (error: Error, { software }: Answer) => {
+			const changed = error instanceof NotSaved && error.now ? error : undefined;
 			// The person now sees the other decision, so the next save supersedes it knowingly.
-			if (now) seen = now.decision?.id ?? null;
-			walk.failed(now);
+			if (changed) seen[software ?? 'all_places'] = changed.decision?.id ?? null;
+			walk.failed(changed?.now);
 		}
 	}));
 	const failure = $derived(save.error);
 	const changed = $derived(failure instanceof NotSaved && failure.now !== undefined);
 
 	function edited() {
-		if (seen !== undefined) return;
-		seen = issue.decision?.id ?? null;
+		if (begun) return;
+		begun = true;
 		walk.begin();
 	}
 
+	function choose(next: Scope) {
+		if (save.isPending || next === scope) return;
+		scope = next;
+		asked = false;
+		edited();
+	}
+
 	function submit() {
-		if (history || !status || save.isPending) return;
-		if (needsReason(status) && why.trim() === '') {
+		if (history || !status || reading || save.isPending) return;
+		const noReason = needsReason(status) && why.trim() === '';
+		if (!chosen || noReason) {
 			asked = true;
-			reasonField?.focus();
+			(chosen ? reasonField : softwareField)?.focus();
 			return;
 		}
 		walk.saving();
-		save.mutate({ status, why, seen: seen ?? null });
+		save.mutate({
+			status,
+			why,
+			software: place && scope === 'artifact' ? place.artifact_id : undefined,
+			seen: seen[chosen] ?? null
+		});
 	}
 
 	function retry() {
@@ -156,6 +195,23 @@
 	novalidate
 	data-review-panel
 >
+	<ReviewScope
+		{issue}
+		places={places.data}
+		{scope}
+		bind:software
+		now={before ?? (chosen ? issue.decision : undefined)}
+		missing={noSoftware}
+		busy={save.isPending}
+		{choose}
+		bind:field={softwareField}
+	/>
+	{#if scope === 'artifact' && places.isError && !places.data}
+		<InlineError
+			message={errorMessage(places.error)}
+			onRetry={() => places.refetch({ cancelRefetch: false })}
+		/>
+	{/if}
 	<fieldset bind:this={questions} class="min-w-0">
 		<legend class={legend}>{review.impact}</legend>
 		<div class="flex flex-col gap-2">
@@ -220,7 +276,7 @@
 			<button
 				type="submit"
 				bind:this={saveButton}
-				disabled={!status}
+				disabled={!status || reading}
 				class="inline-flex min-h-button-height items-center gap-2 rounded-sm bg-primary px-4 font-medium text-primary-foreground hover:bg-lime-hover disabled:opacity-45"
 			>
 				{save.isPending ? review.saving : keys.saveNext}

@@ -6,7 +6,7 @@ use sqlx::{PgConnection, PgPool, query};
 
 use crate::blackbox::{
     Server, TestResult,
-    decisions::issue_id,
+    decisions::{issue_id, software},
     findings::{Finding, aliased, checked, finding, get, grype_db, place, resolve, served},
     posture::{connection, digest},
 };
@@ -21,10 +21,6 @@ const LOG4J: &str = "CVE-2021-44228";
 const GHSA: &str = "GHSA-jfh8-c2jp-5v3q";
 const OTHER: &str = "CVE-2021-45046";
 const TWICE: &str = "CVE-2026-2222";
-
-fn software(n: u32) -> String {
-    format!("00000000-0000-7000-8000-{n:012}")
-}
 
 /// Artifacts 1 to `count`, checked, with no finding: `acme/app-<n>` in ghcr.io.
 async fn fleet(sql: &mut PgConnection, count: u32) -> TestResult {
@@ -115,7 +111,7 @@ async fn the_fleet_and_one_piece_of_software_have_a_statement_for_each_finding_a
     let issue = issue_id(&server, &auditor, LOG4J)?;
     let decision = server.decide(&analyst, &issue, &json!({ "status": "fix_planned" }))?;
     assert_eq!(decision.status, 201, "{}", decision.body);
-    let decision = decision.json()?;
+    let decision = decision.json()?["decision"].clone();
     server.decided(&analyst, &issue_id(&server, &auditor, OTHER)?, "accepted")?;
 
     let (openvex, cyclonedx) = exported(&server, &auditor, None)?;
@@ -234,6 +230,44 @@ async fn a_statement_has_the_decision_that_applies_now_under_the_key_id_of_now(
     assert_eq!(found["id"], LOG4J);
     assert_eq!(found["references"][0]["id"], GHSA);
     assert_eq!(found["properties"][2]["value"], second["id"]);
+    Ok(())
+}
+
+/// Story 5.8: a place with its own decision states that one, also when no other place has any.
+#[sqlx::test(migrations = false)]
+async fn each_place_states_its_own_status(superuser: PgPool) -> TestResult {
+    let (store, server, auditor) = served(&superuser, "vexscope").await?;
+    let mut sql = store.sql().await?;
+    fleet(&mut sql, 3).await?;
+    let analyst = store.session_for("analyst").await?;
+    for n in 1..=3 {
+        finding(&mut sql, n, &log4j()).await?;
+    }
+    let issue = issue_id(&server, &auditor, LOG4J)?;
+
+    let own = server.decided_for(&analyst, &issue, 2, "not_affected")?;
+    let (openvex, _) = exported(&server, &auditor, None)?;
+    assert_eq!(stated(&openvex), [is(LOG4J, 2, "not_affected")]);
+    let only_first = format!("?artifact_id={}", software(1));
+    refused(&server, &auditor, &only_first, (409, "no_decisions"))?;
+
+    let wide = server.decided(&analyst, &issue, "accepted")?;
+    let (openvex, cyclonedx) = exported(&server, &auditor, None)?;
+    let expected = [
+        is(LOG4J, 1, "accepted"),
+        is(LOG4J, 2, "not_affected"),
+        is(LOG4J, 3, "accepted"),
+    ];
+    assert_eq!(stated(&openvex), expected);
+    let ids: Vec<&Value> = cyclonedx["vulnerabilities"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|found| &found["properties"][2]["value"])
+        .collect();
+    assert_eq!(ids, [&wide["id"], &own["decision"]["id"], &wide["id"]]);
+    let (openvex, _) = exported(&server, &auditor, Some(2))?;
+    assert_eq!(stated(&openvex), [is(LOG4J, 2, "not_affected")]);
     Ok(())
 }
 

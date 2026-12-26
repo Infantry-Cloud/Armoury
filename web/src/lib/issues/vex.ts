@@ -14,10 +14,6 @@ export type VexSoftware = { id: string; title: string };
 /** The formats in the order of the control; the first is the default. */
 export const FORMATS: readonly VexFormat[] = ['openvex', 'cyclonedx'];
 
-/** The findings of one piece of software that have a decision. */
-export const reviewedCount = (statuses: Schemas['TriageStatusCounts']): number =>
-	statuses.not_affected + statuses.mitigated + statuses.accepted + statuses.fix_planned;
-
 const EXTENSIONS: Record<VexFormat, string> = { openvex: 'openvex.json', cyclonedx: 'cdx.json' };
 
 /** "review-decisions.openvex.json", "payments-api-3.4.1-review-decisions.cdx.json". */

@@ -4,14 +4,14 @@
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use sqlx::{Connection, PgPool, query, query_scalar};
+use sqlx::{Connection, PgConnection, PgPool, query, query_scalar};
 
 use crate::blackbox::{
     TestResult,
     auth::COOKIE,
     database::sqlstate,
-    decisions::{LOG4J, issue_id, one_issue, path, recorded, stored},
-    findings::served,
+    decisions::{LOG4J, issue_id, one_issue, path, recorded, software, stored},
+    findings::{Finding, checked, finding, served},
     osv::count_becomes,
 };
 
@@ -50,7 +50,16 @@ async fn a_bad_decision_stores_nothing(superuser: PgPool) -> TestResult {
         json!({ "status": "accepted", "justification": "a\u{0}b" }),
         // A decision is permanent, so a field that would be ignored refuses it.
         json!({ "status": "accepted", "justification": "x", "scopes": "artifact" }),
-        json!({ "status": "accepted", "justification": "x", "artifact_id": A }),
+        // Story 5.8: the scope and the software go together.
+        json!({ "status": "accepted", "justification": "x", "artifact_id": software(1) }),
+        json!({ "status": "accepted", "justification": "x", "scope": "all_places",
+            "artifact_id": software(1) }),
+        json!({ "status": "accepted", "justification": "x", "scope": "artifact",
+            "artifact_id": null }),
+        json!({ "status": "accepted", "justification": "x", "scope": "artifact",
+            "artifact_id": "x" }),
+        json!({ "status": "accepted", "justification": "x", "scope": "repository",
+            "artifact_id": software(1) }),
         json!({ "status": "accepted", "justification": "x", "author": "mallory" }),
         json!({ "status": "accepted", "justification": "x", "supersedes": "x" }),
         json!({ "status": "accepted", "justification": "x", "supersedes": 7 }),
@@ -141,7 +150,7 @@ async fn a_decision_on_a_changed_issue_stores_nothing(superuser: PgPool) -> Test
     refused(json!(A))?;
     let first = server.decide(&analyst, &issue, &saw(Value::Null))?;
     assert_eq!(first.status, 201, "{}", first.body);
-    let first = first.json()?["id"].clone();
+    let first = first.json()?["decision"]["id"].clone();
 
     refused(Value::Null)?;
     refused(json!(A))?;
@@ -162,12 +171,116 @@ async fn a_decision_on_a_changed_issue_stores_nothing(superuser: PgPool) -> Test
     Ok(())
 }
 
+/// Story 5.8: the software of a decision must have the finding, and it must be in scope.
+#[sqlx::test(migrations = false)]
+async fn software_without_the_finding_gets_no_decision(superuser: PgPool) -> TestResult {
+    let (store, server, auditor) = served(&superuser, "decisionplace").await?;
+    let mut sql = store.sql().await?;
+    two_places(&mut sql).await?;
+    let analyst = store.session_for("analyst").await?;
+    let issue = issue_id(&server, &auditor, LOG4J)?;
+    query("UPDATE inventory.artifacts SET removed_at = now() WHERE id = $1::uuid")
+        .bind(software(2))
+        .execute(&mut sql)
+        .await?;
+    // 2 is no longer present, 3 has no finding and 9 does not exist.
+    for n in [2, 3, 9] {
+        let body =
+            json!({ "status": "fix_planned", "scope": "artifact", "artifact_id": software(n) });
+        let response = server.decide(&analyst, &issue, &body)?;
+        assert_eq!(response.status, 422, "{n}: {}", response.body);
+        let (code, message) = response.error()?;
+        assert_eq!(code, "invalid_decision");
+        assert_eq!(message, "This software does not have the finding now.");
+    }
+    assert_eq!(stored(&mut sql).await?, []);
+    assert_eq!(recorded(&mut sql).await?, []);
+    Ok(())
+}
+
+/// Story 5.8: a decision of the other scope is no change; one of the same scope is.
+#[sqlx::test(migrations = false)]
+async fn a_changed_decision_is_one_of_the_same_scope(superuser: PgPool) -> TestResult {
+    let (store, server, auditor) = served(&superuser, "decisionscopes").await?;
+    let mut sql = store.sql().await?;
+    two_places(&mut sql).await?;
+    let analyst = store.session_for("analyst").await?;
+    let issue = issue_id(&server, &auditor, LOG4J)?;
+    let send = |n: Option<u32>, seen: Value| {
+        let mut body = json!({ "status": "fix_planned", "supersedes": seen });
+        if let Some(n) = n {
+            body["scope"] = json!("artifact");
+            body["artifact_id"] = json!(software(n));
+        }
+        server.decide(&analyst, &issue, &body)
+    };
+    let mut kept = Vec::new();
+    for n in [None, Some(1), Some(2)] {
+        let first = send(n, Value::Null)?;
+        assert_eq!(first.status, 201, "{n:?}: {}", first.body);
+        kept.push(first.json()?["decision"]["id"].clone());
+    }
+    let [wide, one, two] = &kept[..] else {
+        return Err("three decisions".into());
+    };
+    for (n, seen) in [
+        (None, one),
+        (Some(1), wide),
+        (Some(1), two),
+        (Some(2), &Value::Null),
+    ] {
+        let response = send(n, seen.clone())?;
+        assert_eq!(response.status, 409, "{n:?}: {}", response.body);
+        assert_eq!(response.error()?.0, "decision_changed");
+    }
+    assert_eq!(stored(&mut sql).await?.len(), 3);
+    assert_eq!(recorded(&mut sql).await?.len(), 3);
+    assert_eq!(send(Some(1), one.clone())?.status, 201);
+    Ok(())
+}
+
+/// `one_issue` also in artifact 2, and artifact 3 without it.
+async fn two_places(sql: &mut PgConnection) -> TestResult {
+    one_issue(sql).await?;
+    let db: String = query_scalar("SELECT version FROM feeds.grype_databases")
+        .fetch_one(&mut *sql)
+        .await?;
+    checked(sql, &db, &[(2, A, false), (3, A, false)]).await?;
+    let log4j = Finding {
+        name: "log4j-core",
+        version: "2.17.0",
+        package_type: "java-archive",
+        ..Finding::new(LOG4J, "critical")
+    };
+    finding(sql, 2, &log4j).await
+}
+
 /// A scan can resolve the issue while its decision waits behind other ledger writers.
 #[sqlx::test(migrations = false)]
 async fn an_issue_that_goes_while_the_decision_waits_gets_none(superuser: PgPool) -> TestResult {
-    let (store, server, auditor) = served(&superuser, "decisiongone").await?;
+    let body = json!({ "status": "fix_planned" });
+    gone_while_waiting(superuser, "decisiongone", None, body, 404).await
+}
+
+/// Story 5.8: the finding stays at another place, and goes at the software of the decision.
+#[sqlx::test(migrations = false)]
+async fn software_that_goes_while_its_decision_waits_gets_none(superuser: PgPool) -> TestResult {
+    let body = json!({ "status": "fix_planned", "scope": "artifact", "artifact_id": software(2) });
+    gone_while_waiting(superuser, "decisionleft", Some(2), body, 422).await
+}
+
+/// Sends `body` behind another ledger writer; the findings of artifact `goes` (all without one) are
+/// resolved before it can go on, and the answer is `expected`.
+async fn gone_while_waiting(
+    superuser: PgPool,
+    label: &str,
+    goes: Option<u32>,
+    body: Value,
+    expected: u16,
+) -> TestResult {
+    let (store, server, auditor) = served(&superuser, label).await?;
     let mut sql = store.sql().await?;
-    one_issue(&mut sql).await?;
+    two_places(&mut sql).await?;
     let analyst = store.session_for("analyst").await?;
     let issue = issue_id(&server, &auditor, LOG4J)?;
     server.decided(&analyst, &issue, "accepted")?;
@@ -182,7 +295,6 @@ async fn an_issue_that_goes_while_the_decision_waits_gets_none(superuser: PgPool
     let call = {
         let (server, issue) = (Arc::clone(&server), issue.clone());
         std::thread::spawn(move || {
-            let body = json!({ "status": "fix_planned" });
             server
                 .decide(&analyst, &issue, &body)
                 .map(|response| response.status)
@@ -194,10 +306,13 @@ async fn an_issue_that_goes_while_the_decision_waits_gets_none(superuser: PgPool
         "{}",
         server.log()
     );
-    query("DELETE FROM scan.findings").execute(&mut sql).await?;
+    query("DELETE FROM scan.findings WHERE $1::uuid IS NULL OR artifact_id = $1::uuid")
+        .bind(goes.map(software))
+        .execute(&mut sql)
+        .await?;
     chain.commit().await?;
     let status = call.join().map_err(|_| "the call panicked")??;
-    assert_eq!(status, 404);
+    assert_eq!(status, expected);
     assert_eq!(stored(&mut sql).await?.len(), 1);
     assert_eq!(recorded(&mut sql).await?.len(), 1);
     Ok(())

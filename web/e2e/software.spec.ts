@@ -83,12 +83,14 @@ const EMPTY_FINDINGS = {
 			statuses: { untriaged: 0, not_affected: 0, mitigated: 0, accepted: 0, fix_planned: 0 },
 			open: 0,
 			reviewed: 0,
+			decided: 0,
 			needs_attention: 0
 		},
 		matching: {
 			groups: { licence: 0, critical: 0, high: 0, medium: 0, low: 0, negligible: 0, unrated: 0 },
 			kinds: { all: 0, vulnerability: 0, licence: 0 },
-			statuses: { untriaged: 0, not_affected: 0, mitigated: 0, accepted: 0, fix_planned: 0 }
+			statuses: { untriaged: 0, not_affected: 0, mitigated: 0, accepted: 0, fix_planned: 0 },
+			decided: 0
 		}
 	}
 };
@@ -215,8 +217,7 @@ test('Review decisions (VEX) gives the file of this software only; with none, ne
 	await page.keyboard.press('Escape');
 
 	const { page: counts } = EMPTY_FINDINGS;
-	const statuses = { ...counts.matching.statuses, accepted: 2 };
-	const reviewed = { ...counts, matching: { ...counts.matching, statuses } };
+	const reviewed = { ...counts, matching: { ...counts.matching, decided: 2 } };
 	await page.route('**/api/v1/findings?*', (route) =>
 		route.fulfill({ json: { items: [], page: reviewed } })
 	);
@@ -226,7 +227,7 @@ test('Review decisions (VEX) gives the file of this software only; with none, ne
 		return route.fulfill({ json: {} });
 	});
 	await page.reload();
-	await expect(block).toContainText('The decisions on 2 reviewed findings');
+	await expect(block).toContainText('The decisions on 2 findings');
 	const names: string[] = [];
 	page.on('download', (file) => names.push(file.suggestedFilename()));
 	await block.getByRole('button', { name: 'Download', exact: true }).click();

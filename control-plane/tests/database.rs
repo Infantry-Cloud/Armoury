@@ -32,6 +32,7 @@ mod clusters;
 mod connections;
 mod decision_attachment;
 mod decision_refusals;
+mod decision_scope;
 mod decisions;
 mod end_of_life;
 mod enrichment_catch_up;

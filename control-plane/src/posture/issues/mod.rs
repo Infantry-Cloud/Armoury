@@ -172,10 +172,7 @@ fn item(row: Row) -> Result<models::FindingGroup, Error> {
     package.purl = row.purl.clone().filter(|purl| !purl.is_empty());
     let mut place = models::FindingPlace::new(row.place_name.clone());
     place.version = row.place_version.clone();
-    let triage_status = row
-        .triage_status
-        .parse::<TriageStatus>()
-        .map_err(Error::Status)?;
+    let status = |stored: &str| stored.parse::<TriageStatus>().map_err(Error::Status);
     let sources = row
         .sources
         .iter()
@@ -190,11 +187,14 @@ fn item(row: Row) -> Result<models::FindingGroup, Error> {
         row.kev,
         row.places,
         place,
-        triage_status,
+        status(&row.triage_status)?,
+        row.mixed,
+        row.own_decisions,
         row.needs_attention,
         models::FindingFix::new(row.fix_state.clone(), row.fix_versions.clone()),
         sources,
     );
+    issue.artifact_status = row.artifact_status.as_deref().map(status).transpose()?;
     issue.sentence = details::sentence(&row)?;
     issue.details = Some(details::details(&row)?);
     issue.decision = row.decision.0.map(triage::Decision::model).transpose()?;

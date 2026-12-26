@@ -352,7 +352,7 @@ elsewhere is accepted.
   artifact reports "no vulnerability database yet — the download has not finished".
 - **Air-gapped mode:** no update runs and no request reaches the listing, so there is no DB and
   no scan runs; each artifact reports "no vulnerability database — import a feed bundle", a
-  coverage gap, never zero issues. An offline feed bundle carries the data across and its import
+  coverage gap, never zero findings. An offline feed bundle carries the data across and its import
   activates it (next section).
 - **KEV and EPSS enrichment:** in connected mode, at start and then every
   `control-plane.enrichment.updateInterval` (default `6h`), the control plane fetches the CISA KEV
@@ -360,7 +360,7 @@ elsewhere is accepted.
   and the EPSS scores (`https://epss.empiricalsecurity.com/epss_scores-current.csv.gz`). Each
   document is validated whole; a new one (another SHA-256) becomes the current snapshot with its
   version, retrieval time and an `enrichment.kev.activated` or `enrichment.epss.activated` ledger
-  entry, in one transaction. Issues join the current snapshots on any alias when they are read, so
+  entry, in one transaction. Finding groups join the current snapshots on any alias when they are read, so
   no rescan runs. Any failure keeps the previous snapshot: `GET /api/v1/posture` reports the source
   stale with the reason and retries after 1 min, doubling to at most 1 h or the interval. With
   `networkPolicy.enabled: true` in connected mode, admit `www.cisa.gov` and
@@ -399,8 +399,8 @@ elsewhere is accepted.
   control plane also evaluates the stored OSV records itself, with no network call, against the npm,
   PyPI, Go, crates.io, Maven, NuGet, RubyGems and Packagist packages of each stored SBOM: a record
   whose `SEMVER` or `ECOSYSTEM` range holds a package version, and that no Grype finding of the same
-  package aliases, becomes a finding with the source `osv` (`GET /api/v1/findings` gives each issue
-  its `sources`). It runs in each Grype scan and, within 30 s of each new OSV snapshot, a mode
+  package aliases, becomes a finding with the source `osv` (`GET /api/v1/findings` gives each finding
+  group its `sources`). It runs in each Grype scan and, within 30 s of each new OSV snapshot, a mode
   change or an upgrade that changes the evaluation rules, over every artifact in scope, with
   `scan.osv_evaluated` and `scan.osv_fleet_evaluated` ledger entries. A later Grype match or a
   withdrawn record removes the finding. Its severity comes from the record's CVSS vector, else its
@@ -424,7 +424,7 @@ elsewhere is accepted.
   `enrichment.end_of_life.activated` ledger entry. Software detail joins each package to it at read
   time by exact purl (type, namespace and name) and the longest release cycle that the version
   starts with; a package without such a match reads "No end-of-life data", never supported. OS
-  releases are not covered. End-of-life status makes no issue and no Needs attention count. A
+  releases are not covered. End-of-life status makes no finding group and no Needs attention count. A
   distribution package is judged by its upstream release cycle, and a distribution may still patch
   it after that upstream end of life.
   Failures behave as for KEV and EPSS. With `networkPolicy.enabled: true` in connected mode, admit
@@ -577,7 +577,7 @@ uploads) against the trusted signers: at its first discovery, at Check again and
 of the signers. It reads the cosign signature (`sha256-<hex>.sig`) and the Sigstore bundle attached
 as a referrer, by digest, from the same registry with the connection's read-only credentials, which
 reach cosign only in a Docker `config.json` in its private run folder. A result is shown on
-Software detail and appended to the evidence ledger; it is never an issue and never counts toward
+Software detail and appended to the evidence ledger; it is never a finding group and never counts toward
 Needs attention.
 
 A signature check never calls public Fulcio, Rekor or the Sigstore TUF repository, connected or

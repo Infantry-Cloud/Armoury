@@ -63,8 +63,10 @@ control-plane/             `armoury` binary: web app + REST API on one origin, p
                            runtime coverage (clusters by connection, running digests by match), the
                            `not_reporting` and `unmatched` gaps and their caveats (Story 3.6)
   src/triage/              review decisions, insert-only, each with its ledger entry, and which one applies to
-                           an issue (Story 5.3); vex/: `GET /api/v1/vex`, the decisions of the fleet or of one
-                           piece of software as OpenVEX or CycloneDX, checked against `tests/fixtures/vex/` (Story 5.6);
+                           an issue (Story 5.3); record.rs: the write under the chain lock; places.rs: all places
+                           or one piece of software, the status at each place and `mixed` (Story 5.8);
+                           vex/: `GET /api/v1/vex`, the decisions of the fleet or of one piece of software as
+                           OpenVEX or CycloneDX, checked against `tests/fixtures/vex/` (Story 5.6);
                            vendor/: `/api/v1/vex-documents`, a vendor's OpenVEX or CycloneDX document, its match on
                            exact identifiers (purl.rs, matching.rs) and the current claims about a finding, which
                            never set a status (Story 5.7)
@@ -117,7 +119,8 @@ web/                       SvelteKit SPA (adapter-static, SSR off), Tailwind v4,
   src/lib/posture/         the posture call, its words and the gap rows that Home and Software share
   src/lib/issues/          the findings call that Home and the Findings badge share, and its words; the review
                            panel and the Review decisions (VEX) block of Findings and Software (Stories 5.4, 5.6);
-                           what vendors say about a finding (Story 5.7)
+                           what vendors say about a finding (Story 5.7); the scope of a decision and the places
+                           with their own (ReviewScope, OwnDecisions, places.ts, Story 5.8)
   src/lib/software/        the Software calls, query keys and the words of its rows and detail
   src/lib/clusters/        the agent install block, its one-liner and the rules it shows (agent-rbac.json and
                            agent-install.json, which the chart test compares with the rendered chart)

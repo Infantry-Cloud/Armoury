@@ -1,13 +1,25 @@
-<!-- The review-status chip (DESIGN.md status-chip, UX-DR9): the word with its drawn icon, neutral grey in every status. -->
+<!-- The review-status chip (DESIGN.md status-chip, UX-DR9): the word with its drawn icon, neutral grey in every status; Mixed when places have their own status (UX-DR38). -->
 <script lang="ts">
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Check from '@lucide/svelte/icons/check';
 	import Circle from '@lucide/svelte/icons/circle';
 	import Contrast from '@lucide/svelte/icons/contrast';
 	import Flag from '@lucide/svelte/icons/flag';
-	import { REVIEW_STATUSES, type ReviewStatus } from '$lib/messages/catalogue';
+	import Layers from '@lucide/svelte/icons/layers';
+	import { mixedStatus, REVIEW_STATUSES, type ReviewStatus } from '$lib/messages/catalogue';
 
-	let { status, selected = false }: { status: ReviewStatus; selected?: boolean } = $props();
+	let {
+		status,
+		mixed = 0,
+		places = 0,
+		selected = false
+	}: {
+		status: ReviewStatus;
+		/** The places of a finding that differ from `status`, of its `places`. */
+		mixed?: number;
+		places?: number;
+		selected?: boolean;
+	} = $props();
 
 	const ICONS = {
 		untriaged: Circle,
@@ -16,7 +28,7 @@
 		mitigated: Contrast,
 		accepted: Flag
 	} as const;
-	const Icon = $derived(ICONS[status]);
+	const Icon = $derived(mixed > 0 ? Layers : ICONS[status]);
 </script>
 
 <span
@@ -26,5 +38,8 @@
 	]}
 	data-status-chip
 >
-	<Icon class="size-3" aria-hidden="true" />{REVIEW_STATUSES[status]}
+	<Icon class="size-3" aria-hidden="true" />{#if mixed > 0}
+		<span aria-hidden="true">{mixedStatus.label(mixed, places)}</span>
+		<span class="sr-only">{mixedStatus.name(mixed, places)}</span>
+	{:else}{REVIEW_STATUSES[status]}{/if}
 </span>

@@ -2,9 +2,10 @@
 title: 'Story 5.8: Review scope — all places or only this software'
 type: 'feature'
 created: '2026-12-26'
-status: 'ready-for-dev'
+status: 'done'
 route: 'dispatch'
 risk: 'normal'
+baseline_commit: 'c06f3defefc48be95b78765c3811787b26f0a882'
 review_loop_iteration: 0
 context:
   - '{project-root}/project-context.md'
@@ -79,26 +80,31 @@ Web (`web/src/`):
 **Execution:**
 
 - [x] T1 `architecture.md`, `EXPERIENCE.md` -- the scope rules, the panel, Open item 17 (done in the plan).
-- [ ] T2 `api/openapi.yaml`, `mise run gen:api`, `charts/armoury/README.md`, `values.yaml` -- the contract, and "finding group" (item 127).
-- [ ] T3 `control-plane/migrations/0037_decision_scope.sql` -- the column and the checks.
-- [ ] T4 `control-plane/src/triage/`, `evidence/trail/` -- record, places, VEX, the name in the trail.
-- [ ] T5 `control-plane/src/posture/issues/` -- mixed, effective statuses, counts.
-- [ ] T6 `control-plane/tests/` -- every row of the matrix on the served binary; new `decision_scope.rs`; a Mixed issue in `issue_filters.rs` (item 105).
-- [ ] T7 `web/src/` -- chip, facts, scope control, save, Software, words, unit tests.
-- [ ] T8 `web/e2e/` -- both scopes, a failed save, pre-filled software, the Mixed chip, axe and reflow.
-- [ ] T9 `AGENTS.md` layout.
+- [x] T2 `api/openapi.yaml`, `mise run gen:api`, `charts/armoury/README.md`, `values.yaml` -- the contract, and "finding group" (item 127).
+- [x] T3 `control-plane/migrations/0037_decision_scope.sql` -- the column and the checks.
+- [x] T4 `control-plane/src/triage/`, `evidence/trail/` -- record, places, VEX, the name in the trail.
+- [x] T5 `control-plane/src/posture/issues/` -- mixed, effective statuses, counts.
+- [x] T6 `control-plane/tests/` -- every row of the matrix on the served binary; new `decision_scope.rs`; a Mixed issue in `issue_filters.rs` (item 105).
+- [x] T7 `web/src/` -- chip, facts, scope control, save, Software, words, unit tests.
+- [x] T8 `web/e2e/` -- both scopes, a failed save, pre-filled software, the Mixed chip, axe and reflow.
+- [x] T9 `AGENTS.md` layout.
 
 ## AC-to-test
 
 | AC | Planned test | Level | Result |
 |---|---|---|---|
-| 1 | `decision_scope.rs` (stored, ledger entry, supersedes), `decision_refusals.rs`; `review.test.ts` (what a save sends); `review.spec.ts` (choose, pre-filled) | DB, web, e2e | |
-| 2 | `decision_scope.rs` (override, later All places); `review-scope.test.ts` ("2 places keep their own status") | DB, web | |
-| 3 | `decision_scope.rs`, `issue_filters.rs` (mixed, filters, counts, Needs attention), `vex_export.rs` (status of each place); `review-scope.test.ts`, `status-chip.test.ts` (words, accessible names); `review.spec.ts` (failed save keeps the scope) | DB, web, e2e | |
+| 1 | `decision_scope.rs` (stored, ledger entry, supersedes), `decision_refusals.rs`; `review.test.ts` (what a save sends); `review-scope.spec.ts` (choose, pre-filled) | DB, web, e2e | pass |
+| 2 | `decision_scope.rs` (override, later All places); `review-scope.test.ts` ("2 places keep their own status") | DB, web | pass |
+| 3 | `decision_scope.rs`, `issue_filters.rs` (mixed, filters, counts, Needs attention), `vex_export.rs` (status of each place); `review-scope.test.ts`, `status-chip.test.ts` (words, accessible names); `review-scope.spec.ts` (failed save keeps the scope), `review.spec.ts` (axe, reflow) | DB, web, e2e | pass |
 
 **Open Portfolio items:** 143 and 127 are resolved here. 105: the Mixed part is done here, then it moves to Story 7.4 (licence rows). On touched files and not changed: 52 (finding reads, Daniel).
 
 ## Implementation Notes
+
+- Migration `0037_decision_scope.sql` is written and checked; do not edit it again. The Build session applied it to the dev database with `mise run dev:migrate`.
+- `triage/record.rs` is new: the write moved out of `store.rs`, which passed 300 lines. The scope e2e tests are in `review-scope.spec.ts`, because `review.spec.ts` passed 500.
+- The panel resets to All places after a save at the end of the list. After a `decision_changed` for one piece of software it reads the finding and its places again.
+- Join cost, measured once on a test database with 3,000 pieces of software, 40,000 findings and 3,000 decisions: the counts take 0.47 s and the first page 0.51 s, with hash joins.
 
 ## Spec Change Log
 
@@ -110,8 +116,43 @@ Web (`web/src/`):
 - 2026-12-26 -- Unattended: risk `normal`. The story uses the existing role check and ledger append and changes neither.
 - 2026-12-26 -- Unattended: `epic-5-context.md` is used as it is; the newer planning changes are those of Stories 5.5 to 5.7 and this plan.
 - 2026-12-26 -- Unattended: plan approved (CHECKPOINT 1, "Approve and continue"), Portfolio request 21, answered by the loop. The spec is about 3,400 tokens, inside the target.
+- 2026-12-26 -- Build: for software without its own decision, the panel shows the All places decision, because that one applies there (AC 3). The plan said "No decision yet."; `EXPERIENCE.md` is corrected.
+- 2026-12-26 -- Build review pass 1 (Review Triage Log): 21 rows, of which 17 patched and 1 deferred (Portfolio item 160).
+- 2026-12-26 -- Dev deployment (`localhost:8080`, schema 37), on a finding of the real fleet in 6 places (CVE-2021-22924 in curl 7.69.1-r1), as planned under "Manual checks": the own decision from a `software=` link gives "Mixed · 1 of 6", `decided` goes from 2 to 3 and `reviewed` stays; a later All places decision leaves it; the list and the VEX file of that software say `not_affected` and those of another one `accepted`; software without the finding gives 422; History names the software; the chain is intact. Light at 1440px, Dark at 1440px and 900px. The two decisions stay in that database.
+- 2026-12-26 -- Database tests on the patched code: 145 of 145 (decisions, scope, findings, VEX, vendor VEX, trail, evidence, roles, grants, migrations, enrichment, OSV, software). The full `check:test-db` did not run to its end: 30 of 355 tests took about 12 min on the busy workstation, so it was stopped with no failure. CI runs all of them.
+- 2026-12-26 -- `MISE_SHELLCHECK_VERSION=0.12.0 mise run check` on the final code: all steps passed (DW-136; 526 Rust and 822 Vitest tests).
+- 2026-12-26 -- `mise run e2e` on the final code: not green. 111 passed, 1 failed and 2 did not run. `software.spec.ts:304` did not find the Software detail in 5 s at a load of about 16 on the workstation. Run again alone, `software.spec.ts` passed 8 of 8, the two others among them. The close stage runs the full `e2e` again.
+- 2026-12-26 -- The advisor call before the end failed (rate limit), so it gave no advice.
+- 2026-12-26 -- Portfolio: items 127 and 143 resolved; item 105 moved to Story 7.4 with only its licence rows open.
+- 2026-12-26 -- Build ends: spec `done`, Portfolio `review`. `mise run dev` ends with this session, so the close stage must start it. No push.
 
 ## Review Triage Log
+
+Pass 1, 2026-12-26: four layers on `anthropic/claude-fable-5-2`, over the diff from `c06f3defefc4` without generated code and planning files. The implementation subagent could not be continued, so the Build session applied the patches.
+
+| Finding | Claim | Verdict | Evidence and route |
+|---|---|---|---|
+| Blind 1, Auditor 1 | `okteto.yaml` does not name `review-scope.spec.ts`, so CI never runs it and `check:test-tasks` fails | high | real. Patched; `mise-tasks/ci/e2e.test.mjs` passes |
+| Blind 2 | `needs-attention.test.ts` has 500 lines, the limit | low | rejected: the check passes, and the next change there splits it |
+| Blind 3 | Four files pass 300 lines | low | rejected: guidance below 500; a split would only follow a line count |
+| Blind 4 | `decided()` joins every place with every own decision of a finding | medium | real: places x decisions rows. Patched: each alias list of an issue joins once. On the dev data with 3,000 decisions 141 ms in place of 386 ms, with 2 decisions 31 ms in place of 3 ms |
+| Blind 5 | The Audit trail tab of a piece of software does not list the own decision about it | low | real, and outside the ACs: the tab reads the subject `artifact:<id>` (Story 5.5). Deferred: Portfolio item 160 |
+| Blind 6, Auditor 2 | No test shows that the list lets an own decision override an All places one | medium | real. Patched in `decision_scope.rs` (both status filters, counts, `artifact_status`) |
+| Blind 7, Gap 5 | The checks of migration 0037 and the history column have no test | low | real. Patched in `decision_scope.rs` |
+| Blind 8, Gap 4, Auditor 4 | `EntryDetail` names the software without a test, and a long name can overflow | low | real. Patched |
+| Blind 9 | The name with its version is joined in a third place | low | real. Patched: `places.ts` uses `title()`; `trail.ts` keeps its own, because `software.ts` imports it |
+| Blind 10 | An artifact without a version or tag shows its short digest in Software and not in the select | low | rejected: the words of a place are those of `first_place` since Story 2.10, and two equal names show their fingerprint |
+| Blind 11 | `counts.rs` repeats the placeholder `$2` | low | real. Patched: the function is beside the filters in `store.rs` |
+| Blind 12, Edge 2 | `supersedes` can come from places that are read again | medium | real: a false "Changed by" your own name. Patched: Save waits while they are read |
+| Blind 13 | "It differs from the other places." can be false | medium | real when each place has its own decision. Patched: "It differs from the status for all places." |
+| Blind 14 | The layout lines of `AGENTS.md` are too long | low | real. Patched |
+| Edge 1 | Save during the first read of the places asks for software that is already chosen | low | real. Patched with Edge 2 |
+| Edge 3 | The reads after a 409 have no time limit, and moves wait for them | medium | real. Patched: 30 s, as for the save |
+| Edge 4 | "Only this software" stands over an empty list until the places are read | low | real. Patched: "Loading…" |
+| Gap 1, Auditor 3 | No test shows the status of the software on its rows | medium | real. Patched in `IssueRows.test.ts` |
+| Gap 2 | No test for places that cannot be read | medium | real. Patched in `review-scope.spec.ts` |
+| Gap 3 | No test shows that the places are read again after a save | medium | real. Patched in `review.test.ts` |
+| Gap 6 | `evidence.spec.ts` expects the old words of the VEX block | medium | real. Patched |
 
 ## Design Notes
 

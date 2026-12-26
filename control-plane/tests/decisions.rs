@@ -24,7 +24,13 @@ async fn a_decision_is_stored_with_its_ledger_entry(superuser: PgPool) -> TestRe
     let sent = json!({ "status": "not_affected", "justification": format!(" {reason}\n") });
     let response = server.decide(&analyst, &issue, &sent)?;
     assert_eq!(response.status, 201, "{}", response.body);
-    let decision = response.json()?;
+    let answer = response.json()?;
+    assert_eq!(
+        answer["finding"],
+        json!({ "triage_status": "not_affected", "places": 1, "mixed": 0, "own_decisions": 0,
+            "reviewed": true })
+    );
+    let decision = answer["decision"].clone();
     let decided_at = decision["decided_at"].as_str().unwrap_or_default();
     assert!(decided_at.ends_with('Z'), "UTC: {decided_at}");
     let id: Uuid = decision["id"].as_str().unwrap_or_default().parse()?;
@@ -80,7 +86,8 @@ async fn a_decision_is_stored_with_its_ledger_entry(superuser: PgPool) -> TestRe
     ] {
         let response = server.decide(&analyst, &issue, &body)?;
         assert_eq!(response.status, 201, "{body}: {}", response.body);
-        assert_eq!(response.json()?.get("justification"), None, "{body}");
+        let decision = &response.json()?["decision"];
+        assert_eq!(decision.get("justification"), None, "{body}");
     }
     // The longest reason, in characters of more than one byte, reaches the row whole.
     let longest = "é".repeat(4000);

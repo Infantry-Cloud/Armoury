@@ -17,6 +17,8 @@ const issue = (
 	places: 1,
 	first_place: { name: 'podinfo' },
 	triage_status: 'untriaged',
+	mixed: 0,
+	own_decisions: 0,
 	needs_attention: false,
 	fix: { state: 'fixed', versions: ['1.82.1'] },
 	sources,

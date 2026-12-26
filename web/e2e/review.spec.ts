@@ -1,5 +1,5 @@
 // Story 5.4 (UX-DR6, UX-DR16, UX-DR22, UX-DR39, UX-DR41): the review panel in a browser. Save and next records once, changes the chip in place and walks the
-// filter over the page end; a failed save and another person's decision keep every value; a move waits for a save; Review opens it; axe passes. Every answer is a stub.
+// filter over the page end; a failed save and another person's decision keep every value; a move waits for a save; Review opens it; axe passes. Every answer is a stub. The scope of a decision is in review-scope.spec.ts.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { decide, fail, reset, serve, server } from './review-server';
@@ -52,6 +52,9 @@ const option = (name: string | RegExp) => panel().getByRole('radio', { name });
 const why = () => panel().getByRole('textbox', { name: /^Why\?/ });
 const saveNext = () => panel().getByRole('button', { name: /^Save and next/ });
 const alert = () => panel().getByRole('alert');
+const scope = (name: string) => panel().getByRole('button', { name, exact: true });
+const software = () => panel().getByRole('combobox', { name: 'Software' });
+const status = () => page.locator('[data-review-status]');
 const palette = async (action: string) => {
 	await page.keyboard.press('ControlOrMeta+k');
 	await page.getByRole('dialog').getByRole('combobox').fill(action);
@@ -91,7 +94,15 @@ test('Save and next from "Why?" records once, changes the chip in place and goes
 	await expect(title()).toBeFocused();
 	await expect(page).toHaveURL(/\/findings\?issue=i2$/);
 	expect(server.sent).toEqual([
-		['i1', { status: 'mitigated', justification: ' Firewall rule 12.', supersedes: null }]
+		[
+			'i1',
+			{
+				status: 'mitigated',
+				justification: ' Firewall rule 12.',
+				scope: 'all_places',
+				supersedes: null
+			}
+		]
 	]);
 	await expect(chip('pkg-1')).toHaveText('Mitigated');
 	// The counts are the server's at once; the rows and the position stay as the page began.
@@ -111,7 +122,10 @@ test('Save and next from "Why?" records once, changes the chip in place and goes
 	await option(/^Fix it/).check();
 	await saveNext().click();
 	await expect(title()).toHaveText('pkg-3 1.0.0');
-	expect(server.sent.at(-1)).toEqual(['i2', { status: 'fix_planned', supersedes: null }]);
+	expect(server.sent.at(-1)).toEqual([
+		'i2',
+		{ status: 'fix_planned', scope: 'all_places', supersedes: null }
+	]);
 	await option(/^No, not impacted/).check();
 	await panel().getByRole('button', { name: 'Decide later' }).click();
 	await expect(title()).toHaveText('pkg-4 1.0.0');
@@ -436,8 +450,10 @@ test('the open panel with its messages passes axe and reflows with no horizontal
 	for (const width of [1440, 1100, 900, 320]) {
 		await page.setViewportSize({ width, height: 800 });
 		server.claims.set('i4', [CLAIM]);
+		decide('i4', { status: 'mitigated', justification: 'x', author: 'Marta' }, 's1');
 		await open('/findings?issue=i4');
 		await expect(page.locator('[data-vendor-claim]')).toBeVisible();
+		await expect(status().locator('[data-own-decisions] li')).toHaveCount(1);
 		await option(/^Yes/).check();
 		await option(/^Reduce the risk/).check();
 		await why().fill('x');
@@ -445,8 +461,11 @@ test('the open panel with its messages passes axe and reflows with no horizontal
 		await saveNext().click();
 		await expect(alert()).toBeVisible();
 		await why().fill('');
+		await scope('Only this software').click();
+		await expect(software().locator('option')).toHaveCount(15);
 		await saveNext().click();
 		await expect(panel().locator('[data-why-missing]')).toBeVisible();
+		await expect(panel().locator('[data-software-missing]')).toBeVisible();
 		await page.waitForFunction(() =>
 			document.getAnimations().every((animation) => !(animation instanceof CSSTransition))
 		);

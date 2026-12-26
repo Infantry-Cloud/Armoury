@@ -1,5 +1,6 @@
-//! Story 5.3 helpers: a fleet of one issue, a decision sent as a role, the ID of the only issue with a key
-//! ID, an issue's detail, the stored rows and the ledger entries.
+//! Story 5.3 helpers: a fleet of one issue, a decision sent as a role (for every place or for one piece of
+//! software, Story 5.8), the ID of the only issue with a key ID, an issue's detail, the stored rows and
+//! the ledger entries.
 
 use serde_json::{Value, json};
 use sqlx::{PgConnection, query_as, types::Uuid};
@@ -26,6 +27,8 @@ pub struct Row {
     pub decided_by: String,
     pub user_name: String,
     pub supersedes: Option<Uuid>,
+    pub scope: String,
+    pub artifact_id: Option<Uuid>,
 }
 
 /// One critical issue, log4j-core 2.17.0, in one artifact.
@@ -55,10 +58,15 @@ pub async fn recorded(sql: &mut PgConnection) -> TestResult<Vec<Stored>> {
 pub async fn stored(sql: &mut PgConnection) -> sqlx::Result<Vec<Row>> {
     query_as(
         "SELECT id, entry_seq, vulnerability_id, status, justification, decided_by, user_name, \
-         supersedes FROM triage.decisions ORDER BY entry_seq",
+         supersedes, scope, artifact_id FROM triage.decisions ORDER BY entry_seq",
     )
     .fetch_all(sql)
     .await
+}
+
+/// The ID of artifact `n`.
+pub fn software(n: u32) -> String {
+    format!("00000000-0000-7000-8000-{n:012}")
 }
 
 pub fn path(issue: &str) -> String {
@@ -97,6 +105,21 @@ impl Server {
         let body = json!({ "status": status, "justification": format!("{status}, as tested") });
         let response = self.decide(session, issue, &body)?;
         assert_eq!(response.status, 201, "{status}: {}", response.body);
+        Ok(response.json()?["decision"].clone())
+    }
+
+    /// Records `status` on `issue` for artifact `n` only and gives the whole answer.
+    pub fn decided_for(
+        &self,
+        session: &str,
+        issue: &str,
+        n: u32,
+        status: &str,
+    ) -> TestResult<Value> {
+        let body = json!({ "status": status, "justification": format!("{status} in {n}"),
+            "scope": "artifact", "artifact_id": software(n) });
+        let response = self.decide(session, issue, &body)?;
+        assert_eq!(response.status, 201, "{status} in {n}: {}", response.body);
         response.json()
     }
 }

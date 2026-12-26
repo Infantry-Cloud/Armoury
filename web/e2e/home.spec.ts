@@ -62,7 +62,15 @@ function noIssues() {
 		items: [],
 		page: {
 			total: 0,
-			counts: { groups, exploited: 0, statuses, open: 0, reviewed: 0, needs_attention: 0 }
+			counts: {
+				groups,
+				exploited: 0,
+				statuses,
+				open: 0,
+				reviewed: 0,
+				decided: 0,
+				needs_attention: 0
+			}
 		}
 	};
 }
@@ -127,6 +135,8 @@ function needsAttention() {
 		places,
 		first_place: { name: 'payments-api' },
 		triage_status: 'untriaged',
+		mixed: 0,
+		own_decisions: 0,
 		needs_attention: true,
 		fix: { state: 'not-fixed', versions: [] }
 	});
@@ -136,7 +146,15 @@ function needsAttention() {
 		items: [issue('a', 3), issue('b', 1)],
 		page: {
 			total: 2,
-			counts: { groups, exploited: 0, statuses, open: 2, reviewed: 0, needs_attention: 2 }
+			counts: {
+				groups,
+				exploited: 0,
+				statuses,
+				open: 2,
+				reviewed: 0,
+				decided: 0,
+				needs_attention: 2
+			}
 		}
 	};
 }
