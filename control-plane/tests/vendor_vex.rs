@@ -214,7 +214,12 @@ async fn a_statement_matches_the_fleet_by_exact_identifiers_only(superuser: PgPo
     for ((products, expected), found) in cases.iter().zip(&matches) {
         assert_eq!(found, expected, "{products}");
     }
-    let entry = entries(&mut sql).await?.pop().ok_or("no entry")?;
+    // By type: the server signs a ledger checkpoint in the background, also after the import.
+    let entry = entries(&mut sql)
+        .await?
+        .into_iter()
+        .find(|entry| entry.entry_type == "triage.vendor_vex_imported")
+        .ok_or("no entry")?;
     let payload: Value = serde_json::from_str(entry.payload.as_deref().unwrap_or_default())?;
     assert_eq!(
         payload["matched"],
